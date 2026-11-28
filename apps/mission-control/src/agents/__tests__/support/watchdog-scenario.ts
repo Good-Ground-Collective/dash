@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -10,6 +12,10 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 export const heardAt = new Date('2026-11-27T10:00:00Z');
 export const reportedBy = '00000000-0000-4000-8000-0000000000b1';
 
+const watchdogScenarioPropsSchema = z.object({
+  principals: z.custom<Awaited<ReturnType<typeof ReporterOwners.of>>>(),
+});
+
 /** A watchdog over in-memory records on a fixed clock that starts at `heardAt`. */
 export class WatchdogScenario {
   readonly records = new InMemoryAgentRecords();
@@ -17,7 +23,8 @@ export class WatchdogScenario {
   readonly published: LiveEvent[] = [];
   readonly watchdog: PublishingAgentSessionWatchdog;
 
-  constructor(principals: Awaited<ReturnType<typeof ReporterOwners.of>>) {
+  constructor(props: z.input<typeof watchdogScenarioPropsSchema>) {
+    const { principals } = watchdogScenarioPropsSchema.parse(props);
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => this.published.push(event));
     this.watchdog = new PublishingAgentSessionWatchdog({

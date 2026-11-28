@@ -1,5 +1,5 @@
 {
-  "id": "ed4aefbd-fdba-499d-b95f-eb7ea7d0703b",
+  "id": "c59e6263-3b55-4f0b-aae3-9aaf5d8e93f8",
   "prevId": "8a2b4681-4711-44e0-a800-66b4d062c9d9",
   "version": "7",
   "dialect": "postgresql",
@@ -1715,6 +1715,10 @@
         "briefing_tokens_check": {
           "name": "briefing_tokens_check",
           "value": "\"briefing\".\"input_tokens\" >= 0 and \"briefing\".\"cached_input_tokens\" >= 0 and \"briefing\".\"output_tokens\" >= 0 and \"briefing\".\"reasoning_tokens\" >= 0"
+        },
+        "briefing_failure_reason_check": {
+          "name": "briefing_failure_reason_check",
+          "value": "\"briefing\".\"failure_reason\" is null or \"briefing\".\"failure_reason\" in ('ceiling', 'refused', 'unreadable', 'incomplete', 'provider', 'over_budget')"
         },
         "briefing_cost_check": {
           "name": "briefing_cost_check",

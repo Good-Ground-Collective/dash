@@ -8,7 +8,7 @@ import {
   it,
 } from 'vitest';
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { BriefingRuns } from '#src/briefing/__tests__/support/briefing-runs.ts';
@@ -305,6 +305,17 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)(
   'DrizzleBriefingRepository constraints',
   () => {
+    it('rejects an unknown failure reason in the database', async () => {
+      const { database } = BriefingsDatabase.required(store);
+
+      await expect(
+        database.orm.execute(sql`
+        insert into briefing (trigger, status, started_at, finished_at, error, failure_reason)
+        values ('manual', 'failed', now(), now(), 'error', 'unknown')
+      `),
+      ).rejects.toThrow();
+    });
+
     it('refuses a failed run without an error note', async () => {
       const { briefings } = BriefingsDatabase.required(store);
 

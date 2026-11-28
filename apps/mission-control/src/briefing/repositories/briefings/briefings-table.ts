@@ -13,7 +13,9 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import type { BriefingCounts } from '#src/briefing/contracts/briefing-snapshot.ts';
+import { briefingFailureReasonSchema } from '#src/briefing/contracts/briefings.ts';
 import type {
+  BriefingFailureReason,
   BriefingParagraph,
   BriefingPrices,
   BriefingSections,
@@ -55,13 +57,10 @@ export const briefingTable = pgTable(
     unknownRefs: integer('unknown_refs').notNull().default(0),
     error: text('error'),
     failureReason: text('failure_reason', {
-      enum: [
-        'ceiling',
-        'refused',
-        'unreadable',
-        'incomplete',
-        'provider',
-        'over_budget',
+      // SAFETY: The Zod enum is declared with a nonempty literal list.
+      enum: briefingFailureReasonSchema.options as [
+        BriefingFailureReason,
+        ...BriefingFailureReason[],
       ],
     }),
   },
@@ -79,6 +78,15 @@ export const briefingTable = pgTable(
     check(
       'briefing_tokens_check',
       sql`${table.inputTokens} >= 0 and ${table.cachedInputTokens} >= 0 and ${table.outputTokens} >= 0 and ${table.reasoningTokens} >= 0`,
+    ),
+    check(
+      'briefing_failure_reason_check',
+      sql`${table.failureReason} is null or ${table.failureReason} in (${sql.join(
+        briefingFailureReasonSchema.options.map((reason) =>
+          sql.raw(`'${reason}'`),
+        ),
+        sql`, `,
+      )})`,
     ),
     check('briefing_cost_check', sql`${table.costMicroUsd} >= 0`),
     check('briefing_unknown_refs_check', sql`${table.unknownRefs} >= 0`),

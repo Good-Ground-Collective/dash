@@ -25,7 +25,9 @@ let scenario: WatchdogScenario;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(heardAt);
-  scenario = new WatchdogScenario(await ReporterOwners.of([reportedBy]));
+  scenario = new WatchdogScenario({
+    principals: await ReporterOwners.of([reportedBy]),
+  });
 });
 
 afterEach(() => {
@@ -180,7 +182,9 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
 
 describe('PublishingAgentSessionWatchdog without a reporting account', () => {
   it('stores the stopped_responding item but publishes no needs-you event when the reporting service account is gone', async () => {
-    const orphaned = new WatchdogScenario(await ReporterOwners.of([]));
+    const orphaned = new WatchdogScenario({
+      principals: await ReporterOwners.of([]),
+    });
     await orphaned.hear({ seq: 1 });
 
     await orphaned.sweepAfter(31);
@@ -253,9 +257,9 @@ describe('PublishingAgentSessionWatchdog Needs you kinds', () => {
     await scenario.sweepAfter(11);
     expect(await scenario.liveness()).toEqual(['stale']);
 
-    const subagents = new WatchdogScenario(
-      await ReporterOwners.of([reportedBy]),
-    );
+    const subagents = new WatchdogScenario({
+      principals: await ReporterOwners.of([reportedBy]),
+    });
     await subagents.hear({ seq: 1, agentId: 'plan-1' });
     await subagents.sweepAfter(31);
     expect(await subagents.liveness()).toEqual(['lost']);

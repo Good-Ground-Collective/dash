@@ -8,17 +8,13 @@ import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-pe
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { LiveEventsSignInRequiredError } from '#src/live/errors.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import {
-  type WorkspaceAudience,
-  workspaceAudience,
-} from '#src/live/services/workspace-audience/workspace-audience.ts';
+import { workspaceAudience } from '#src/live/services/workspace-audience/workspace-audience.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 const eventsRoutesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   sessionCheckMilliseconds: z.int().positive().default(60_000),
-  workspace: z.custom<WorkspaceAudience>().default(() => workspaceAudience),
 });
 
 const keepAliveMilliseconds = 15_000;
@@ -39,14 +35,12 @@ export class EventsRoutes {
   private readonly liveEvents: LiveEvents;
   private readonly person: SignedInPerson;
   private readonly sessionCheckMilliseconds: number;
-  private readonly workspace: WorkspaceAudience;
 
   constructor(props: z.input<typeof eventsRoutesPropsSchema>) {
     const parsed = eventsRoutesPropsSchema.parse(props);
     this.liveEvents = parsed.liveEvents;
     this.person = new SignedInPerson({ identity: parsed.identity });
     this.sessionCheckMilliseconds = parsed.sessionCheckMilliseconds;
-    this.workspace = parsed.workspace;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -121,7 +115,7 @@ export class EventsRoutes {
     const { audience } = props.event;
     return audience.kind === 'person'
       ? audience.userId === props.userId
-      : this.workspace.includes({ userId: props.userId });
+      : workspaceAudience.includes({ userId: props.userId });
   }
 
   private format(event: LiveEvent): string {
