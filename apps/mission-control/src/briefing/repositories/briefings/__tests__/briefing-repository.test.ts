@@ -103,6 +103,30 @@ describe.skipIf(databaseUrl === null)('DrizzleBriefingRepository', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)(
+  'DrizzleBriefingRepository failure reasons',
+  () => {
+    it.each([
+      [
+        'a failed run',
+        BriefingRuns.failed({ failureReason: 'ceiling' }),
+        'ceiling',
+      ],
+      ['a skipped run', BriefingRuns.skipped(), 'over_budget'],
+      ['a succeeded run', BriefingRuns.succeeded(), null],
+    ])('keeps the failure reason of %s', async (_label, run, reason) => {
+      const { briefings } = BriefingsDatabase.required(store);
+
+      const recorded = await briefings.record(run);
+
+      expect(recorded.failureReason).toBe(reason);
+      await expect(briefings.latestRun({ userId: adaId })).resolves.toEqual(
+        recorded,
+      );
+    });
+  },
+);
+
 describe.skipIf(databaseUrl === null)('DrizzleBriefingRepository empty', () => {
   it('has no latest briefing before any run', async () => {
     const { briefings } = BriefingsDatabase.required(store);

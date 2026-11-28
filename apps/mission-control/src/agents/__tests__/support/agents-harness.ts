@@ -208,6 +208,7 @@ export class AgentsHarness {
           sessionRepository: records,
           needsYouRepository: needsYouItems,
           liveEvents,
+          principals: accounts.repository,
         }),
       ],
     }).build();

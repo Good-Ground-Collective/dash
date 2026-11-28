@@ -70,6 +70,7 @@ export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
     for (const session of marked) {
       this.liveEvents.publish({
         type: 'agent.session.updated',
+        audience: { kind: 'workspace' },
         data: z.json().parse(session),
       });
       const outcome = outcomes.get(PublishingAgentSessionWatchdog.key(session));

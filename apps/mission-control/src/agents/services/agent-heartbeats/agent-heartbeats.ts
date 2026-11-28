@@ -89,6 +89,7 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
     if (recorded.session !== null) {
       this.liveEvents.publish({
         type: 'agent.session.updated',
+        audience: { kind: 'workspace' },
         data: z.json().parse(recorded.session),
       });
       await this.triage.triage(recorded.session);

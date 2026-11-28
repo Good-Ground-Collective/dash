@@ -5,22 +5,25 @@ import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { NeedsYouDecision } from '#src/agents/services/needs-you-triage/needs-you-triage-rule.ts';
 import { needsYouTriageRules } from '#src/agents/services/needs-you-triage/needs-you-triage-rules.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const rulesNeedsYouTriagePropsSchema = z.object({
   repository: z.custom<NeedsYouItemRepository>(),
   liveEvents: z.custom<LiveEvents>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });
 
-/** What a lost session did to its Needs you items, held until the change has committed. */
+/** What a lost session did to its Needs you items, held until the change has committed. `ownerUserId` is the person who owns the reporting service account, or `null` once that account is gone. */
 export interface SessionLostOutcome {
+  ownerUserId: string | null;
   resolved: NeedsYouItem[];
   opened: NeedsYouItem | null;
 }
 
 export interface NeedsYouTriage {
-  /** Runs every rule over the state a heartbeat moved forward, opens and resolves items to match, and publishes `needs-you.opened` and `needs-you.resolved` for each. */
+  /** Runs every rule over the state a heartbeat moved forward, opens and resolves items to match, and publishes `needs-you.opened` and `needs-you.resolved` for each to the person who owns the reporting service account. */
   triage(state: AgentSessionState): Promise<void>;
   /** Resolves every open item of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. */
   sessionLost(props: {
@@ -34,11 +37,13 @@ export interface NeedsYouTriage {
 export class RulesNeedsYouTriage implements NeedsYouTriage {
   private readonly repository: NeedsYouItemRepository;
   private readonly liveEvents: LiveEvents;
+  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
 
   constructor(props: z.input<typeof rulesNeedsYouTriagePropsSchema>) {
     const parsed = rulesNeedsYouTriagePropsSchema.parse(props);
     this.repository = parsed.repository;
     this.liveEvents = parsed.liveEvents;
+    this.principals = parsed.principals;
   }
 
   async triage(state: AgentSessionState): Promise<void> {
@@ -69,15 +74,21 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
       kind: 'stopped_responding',
       transaction,
     });
-    return { resolved, opened };
+    const ownerUserId = await this.ownerOf(state.reportedBy);
+    return { ownerUserId, resolved, opened };
   }
 
   announceSessionLost(outcome: SessionLostOutcome): void {
+    const { ownerUserId } = outcome;
     for (const item of outcome.resolved) {
-      this.publish('needs-you.resolved', item);
+      this.publish({ type: 'needs-you.resolved', ownerUserId, item });
     }
     if (outcome.opened !== null) {
-      this.publish('needs-you.opened', outcome.opened);
+      this.publish({
+        type: 'needs-you.opened',
+        ownerUserId,
+        item: outcome.opened,
+      });
     }
   }
 
@@ -86,6 +97,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     decision: NeedsYouDecision;
   }): Promise<void> {
     const { state, decision } = props;
+    const ownerUserId = await this.ownerOf(state.reportedBy);
 
     if (decision.action === 'open') {
       const opened = await this.repository.open({
@@ -96,15 +108,20 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
         kind: 'needs_input',
       });
       if (opened !== null) {
-        this.publish('needs-you.opened', opened);
+        this.publish({ type: 'needs-you.opened', ownerUserId, item: opened });
       }
       return;
     }
 
     const resolved = await this.resolve({ state, scope: decision.scope });
     for (const item of resolved) {
-      this.publish('needs-you.resolved', item);
+      this.publish({ type: 'needs-you.resolved', ownerUserId, item });
     }
+  }
+
+  private async ownerOf(principalId: string): Promise<string | null> {
+    const principal = await this.principals.find({ id: principalId });
+    return principal?.ownerUserId ?? null;
   }
 
   private async resolve(props: {
@@ -121,10 +138,18 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     }
   }
 
-  private publish(
-    type: 'needs-you.opened' | 'needs-you.resolved',
-    item: NeedsYouItem,
-  ): void {
-    this.liveEvents.publish({ type, data: z.json().parse(item) });
+  private publish(props: {
+    type: 'needs-you.opened' | 'needs-you.resolved';
+    ownerUserId: string | null;
+    item: NeedsYouItem;
+  }): void {
+    if (props.ownerUserId === null) {
+      return;
+    }
+    this.liveEvents.publish({
+      type: props.type,
+      audience: { kind: 'person', userId: props.ownerUserId },
+      data: z.json().parse(props.item),
+    });
   }
 }

@@ -8,7 +8,20 @@ describe('InProcessLiveEvents', () => {
     const liveEvents = new InProcessLiveEvents();
 
     expect(() =>
-      liveEvents.publish({ type: 'a\ndata: x', data: null }),
+      liveEvents.publish({
+        type: 'a\ndata: x',
+        audience: { kind: 'workspace' },
+        data: null,
+      }),
     ).toThrow(ZodError);
+  });
+
+  it('rejects an event with no audience', () => {
+    const liveEvents = new InProcessLiveEvents();
+
+    // @ts-expect-error The type requires an audience; this proves the runtime check too.
+    expect(() => liveEvents.publish({ type: 'heartbeat', data: null })).toThrow(
+      ZodError,
+    );
   });
 });

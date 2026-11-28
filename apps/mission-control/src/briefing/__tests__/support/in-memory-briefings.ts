@@ -37,6 +37,7 @@ export class InMemoryBriefingRepository implements BriefingRepository {
       paragraphs: run.paragraphs,
       unknownRefs: run.unknownRefs,
       error: run.error,
+      failureReason: run.failureReason,
     };
     this.briefings.push({
       userId: run.userId,

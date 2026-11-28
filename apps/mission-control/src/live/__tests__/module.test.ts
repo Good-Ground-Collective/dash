@@ -50,6 +50,23 @@ class LiveHarness {
     });
   }
 
+  /** Reads from `reader` until the text received contains `marker`, and answers all of it. */
+  static async readThrough(
+    reader: ReadableStreamDefaultReader<Uint8Array> | undefined,
+    marker: string,
+  ): Promise<string> {
+    const decoder = new TextDecoder();
+    let received = '';
+    while (!received.includes(marker)) {
+      const chunk = await reader?.read();
+      if (chunk === undefined || chunk.done) {
+        break;
+      }
+      received += decoder.decode(chunk.value, { stream: true });
+    }
+    return received;
+  }
+
   static async start(): Promise<LiveHarness> {
     const accounts = new ServiceAccountHarness();
     const liveEvents = new InProcessLiveEvents();
@@ -124,7 +141,11 @@ describe('LiveModule', () => {
     const reader = response.body?.getReader();
     const decoder = new TextDecoder();
     const opening = await reader?.read();
-    served.liveEvents.publish({ type: 'heartbeat', data: { id: 'one' } });
+    served.liveEvents.publish({
+      type: 'heartbeat',
+      audience: { kind: 'workspace' },
+      data: { id: 'one' },
+    });
     const event = await reader?.read();
     abort.abort();
 
@@ -151,6 +172,51 @@ describe('LiveModule', () => {
   });
 });
 
+describe('LiveModule audiences', () => {
+  const grace = 'grace@example.com';
+
+  it('sends a person event only to that person and a workspace event to everyone, without the audience in the frame', async () => {
+    served = await LiveHarness.start();
+    const graceCookie = await served.accounts.signIn({ email: grace });
+    const adaId = served.accounts.personIdOf({ email: 'ada@example.com' });
+    const abort = new AbortController();
+    const adaStream = await served.open({
+      headers: { cookie: served.cookie },
+      signal: abort.signal,
+    });
+    const graceStream = await served.open({
+      headers: { cookie: graceCookie },
+      signal: abort.signal,
+    });
+    const adaReader = adaStream.body?.getReader();
+    const graceReader = graceStream.body?.getReader();
+    await adaReader?.read();
+    await graceReader?.read();
+
+    served.liveEvents.publish({
+      type: 'briefing.ready',
+      audience: { kind: 'person', userId: adaId },
+      data: { id: 'private' },
+    });
+    served.liveEvents.publish({
+      type: 'objective.updated',
+      audience: { kind: 'workspace' },
+      data: { id: 'shared' },
+    });
+    const adaFrames = await LiveHarness.readThrough(adaReader, 'shared');
+    const graceFrames = await LiveHarness.readThrough(graceReader, 'shared');
+    abort.abort();
+
+    expect(adaFrames).toBe(
+      'event: briefing.ready\ndata: {"id":"private"}\n\n' +
+        'event: objective.updated\ndata: {"id":"shared"}\n\n',
+    );
+    expect(graceFrames).toBe(
+      'event: objective.updated\ndata: {"id":"shared"}\n\n',
+    );
+  });
+});
+
 describe('LiveModule session checks', () => {
   it('keeps a stream open while the person stays signed in', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
@@ -161,7 +227,11 @@ describe('LiveModule session checks', () => {
     await reader?.read();
 
     await vi.advanceTimersByTimeAsync(sessionCheckMilliseconds * 3);
-    served.liveEvents.publish({ type: 'heartbeat', data: { id: 'two' } });
+    served.liveEvents.publish({
+      type: 'heartbeat',
+      audience: { kind: 'workspace' },
+      data: { id: 'two' },
+    });
     const event = await reader?.read();
     await reader?.cancel();
 

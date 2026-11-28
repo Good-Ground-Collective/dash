@@ -63,6 +63,15 @@ export class ServiceAccountHarness {
     return `${context.authCookies.sessionToken.name}=${session.token}.${signature}`;
   }
 
+  /** The id of the person who signed in with `email`, failing the test when nobody did. */
+  personIdOf(props: { email: string }): string {
+    const person = this.tables.user.find((user) => user.email === props.email);
+    if (person === undefined) {
+      throw new Error(`Nobody has signed in as ${props.email}`);
+    }
+    return person.id;
+  }
+
   /** Writes a session straight into the table for any principal, skipping the guard that keeps service principals out, and returns its cookie. */
   async forgeSession(props: { userId: string }): Promise<string> {
     const context = await this.auth.identity.auth.$context;

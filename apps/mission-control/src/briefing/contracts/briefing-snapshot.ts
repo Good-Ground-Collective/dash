@@ -29,7 +29,7 @@ const refSchema = z
 const titleSchema = z.string().max(briefingLimits.titleLength);
 const textSchema = z.string().max(briefingLimits.textLength);
 const nameSchema = z.string().max(briefingLimits.nameLength);
-const urlSchema = z.url().max(2000);
+const urlSchema = z.url({ protocol: /^https?$/u }).max(2000);
 const repositorySchema = nameSchema.describe('The repository’s full name.');
 const withRef = { ref: refSchema };
 

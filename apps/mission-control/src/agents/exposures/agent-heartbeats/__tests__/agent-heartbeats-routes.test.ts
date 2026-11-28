@@ -84,6 +84,28 @@ describe('POST /api/agents/:reporterName/heartbeats', () => {
   });
 });
 
+describe('POST /api/agents/:reporterName/heartbeats audiences', () => {
+  it('publishes the session update to the workspace and Needs you items to the person who owns the reporting account', async () => {
+    const ownerId = served.accounts.personIdOf({ email: 'ada@example.com' });
+
+    await served.heartbeat({
+      seq: 1,
+      status: 'question',
+      question: { text: 'Merge it?' },
+    });
+    await served.heartbeat({ seq: 2, status: 'working' });
+
+    const owner = { kind: 'person', userId: ownerId };
+    const workspace = { kind: 'workspace' };
+    expect(served.published).toMatchObject([
+      { type: 'agent.session.updated', audience: workspace },
+      { type: 'needs-you.opened', audience: owner },
+      { type: 'agent.session.updated', audience: workspace },
+      { type: 'needs-you.resolved', audience: owner },
+    ]);
+  });
+});
+
 describe('POST /api/agents/:reporterName/heartbeats reporters', () => {
   it('gives another key replaying the same (sessionId, seq) its own row, without the first key’s content or session', async () => {
     const first = await served.send(

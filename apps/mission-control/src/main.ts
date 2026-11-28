@@ -114,6 +114,7 @@ const agents = new AgentsModule({
   sessionRepository: agentSessions,
   needsYouRepository: new DrizzleNeedsYouItemRepository({ database }),
   liveEvents,
+  principals: servicePrincipals,
 });
 
 const briefings = new DrizzleBriefingRepository({ database });

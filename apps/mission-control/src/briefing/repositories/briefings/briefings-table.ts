@@ -54,6 +54,16 @@ export const briefingTable = pgTable(
     paragraphs: jsonb('paragraphs').$type<BriefingParagraph[]>(),
     unknownRefs: integer('unknown_refs').notNull().default(0),
     error: text('error'),
+    failureReason: text('failure_reason', {
+      enum: [
+        'ceiling',
+        'refused',
+        'unreadable',
+        'incomplete',
+        'provider',
+        'over_budget',
+      ],
+    }),
   },
   (table) => [
     index('briefing_user_id_started_at_idx').on(table.userId, table.startedAt),

@@ -1,10 +1,22 @@
 import { z } from 'zod';
 
+export const liveEventAudienceSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('person'), userId: z.uuid() }),
+    z.object({ kind: z.literal('workspace') }),
+  ])
+  .describe(
+    'Who may receive the event: one person, or every member of the workspace. Used to filter the stream and never sent to the browser',
+  );
+
+export type LiveEventAudience = z.infer<typeof liveEventAudienceSchema>;
+
 export const liveEventSchema = z.object({
   type: z
     .string()
     .regex(/^[\w.:-]+$/u)
     .describe('An SSE event name: no whitespace, so it cannot break the frame'),
+  audience: liveEventAudienceSchema,
   data: z.json(),
 });
 

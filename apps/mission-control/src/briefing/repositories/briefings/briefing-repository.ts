@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { BriefingCounts } from '#src/briefing/contracts/briefing-snapshot.ts';
 import type {
+  BriefingFailureReason,
   BriefingParagraph,
   BriefingPrices,
   BriefingRun,
@@ -35,6 +36,7 @@ export interface NewBriefingRun {
   paragraphs: BriefingParagraph[] | null;
   unknownRefs: number;
   error: string | null;
+  failureReason: BriefingFailureReason | null;
 }
 
 export interface BriefingRepository {
@@ -85,6 +87,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
         paragraphs: run.paragraphs,
         unknownRefs: run.unknownRefs,
         error: run.error,
+        failureReason: run.failureReason,
       })
       .returning();
     if (row === undefined) {
@@ -181,6 +184,7 @@ export class DrizzleBriefingRepository implements BriefingRepository {
       paragraphs: row.paragraphs,
       unknownRefs: row.unknownRefs,
       error: row.error,
+      failureReason: row.failureReason,
     };
   }
 }

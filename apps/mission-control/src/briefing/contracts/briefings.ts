@@ -13,6 +13,19 @@ export const briefingStatusSchema = z
     '`skipped_over_budget` runs never called the model and cost nothing. `failed` runs may still have cost tokens.',
   );
 
+export const briefingFailureReasonSchema = z
+  .enum([
+    'ceiling',
+    'refused',
+    'unreadable',
+    'incomplete',
+    'provider',
+    'over_budget',
+  ])
+  .describe(
+    'Why a failed or skipped run produced no briefing, in a fixed set a page can word safely.',
+  );
+
 export const briefingPricesSchema = z
   .object({
     inputUsdPerMTok: z.number().nonnegative(),
@@ -80,7 +93,14 @@ export const briefingRunSchema = z.object({
   error: z
     .string()
     .nullable()
-    .describe('Why a failed or skipped run produced no briefing.'),
+    .describe(
+      'Operator-facing text for why a failed or skipped run produced no briefing. Not for display; show `failureReason` wording instead.',
+    ),
+  failureReason: briefingFailureReasonSchema
+    .nullable()
+    .describe(
+      'Null for a succeeded run, and for runs stored before the reason was kept.',
+    ),
 });
 
 export const briefingBudgetSchema = z.object({
@@ -148,6 +168,7 @@ export const briefingsSchema = z.object({
 export type BriefingRunning = z.infer<typeof briefingRunningSchema>;
 export type BriefingProgressEvent = z.infer<typeof briefingProgressEventSchema>;
 export type BriefingReadyEvent = z.infer<typeof briefingReadyEventSchema>;
+export type BriefingFailureReason = z.infer<typeof briefingFailureReasonSchema>;
 export type BriefingRun = z.infer<typeof briefingRunSchema>;
 export type BriefingPrices = z.infer<typeof briefingPricesSchema>;
 export type BriefingSections = z.infer<typeof briefingSectionsSchema>;

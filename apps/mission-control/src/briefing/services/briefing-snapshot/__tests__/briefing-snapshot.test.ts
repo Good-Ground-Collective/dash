@@ -84,6 +84,26 @@ class StockedWorld {
   }
 }
 
+describe('briefingSnapshotSchema links', () => {
+  it.each([
+    ['https://github.com/acme/app/pull/1', true],
+    ['javascript:alert(1)', false],
+    ['data:text/html,<script>alert(1)</script>', false],
+  ])('parses an item link of %s: %s', async (url, accepted) => {
+    const world = await StockedWorld.build();
+    const digest = await world
+      .snapshot()
+      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+
+    const parsed = briefingSnapshotSchema.safeParse({
+      ...digest,
+      objectives: digest.objectives.map((objective) => ({ ...objective, url })),
+    });
+
+    expect(parsed.success).toBe(accepted);
+  });
+});
+
 describe('SourcedBriefingSnapshot assembly', () => {
   it('assembles every section for the person, parsing against the schema', async () => {
     const world = await StockedWorld.build();
