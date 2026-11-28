@@ -152,8 +152,15 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1795888901290,
-      "tag": "0021_watched_checks",
+      "when": 1795889694821,
+      "tag": "0021_briefing_user_set_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795900441713,
+      "tag": "0022_watched_checks",
       "breakpoints": true
     }
   ]
