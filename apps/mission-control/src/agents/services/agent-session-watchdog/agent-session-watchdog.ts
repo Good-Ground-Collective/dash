@@ -75,7 +75,7 @@ export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
       });
       const outcome = outcomes.get(PublishingAgentSessionWatchdog.key(session));
       if (outcome !== undefined) {
-        this.triage.announceSessionLost(outcome);
+        await this.triage.announceSessionLost(outcome);
       }
     }
     if (failures.length > 0) {

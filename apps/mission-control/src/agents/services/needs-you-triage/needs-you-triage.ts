@@ -15,16 +15,16 @@ const rulesNeedsYouTriagePropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });
 
-/** What a lost session did to its Needs you items, held until the change has committed. `ownerUserId` is the person who owns the reporting service account, or `null` once that account is gone. */
+/** What a lost session did to its Needs you items, held until the change has committed. `reportedBy` is the reporting service account, whose owner is looked up only when the items are announced. */
 export interface SessionLostOutcome {
-  ownerUserId: string | null;
+  reportedBy: string;
   resolved: NeedsYouItem[];
   opened: NeedsYouItem | null;
 }
 
-/** What a heartbeat did to Needs you items, held until the heartbeat has committed. `ownerUserId` is the person who owns the reporting service account, or `null` once that account is gone. */
+/** What a heartbeat did to Needs you items, held until the heartbeat has committed. `reportedBy` is the reporting service account, whose owner is looked up only when the items are announced. */
 export interface HeartbeatTriageOutcome {
-  ownerUserId: string | null;
+  reportedBy: string;
   opened: NeedsYouItem[];
   resolved: NeedsYouItem[];
 }
@@ -35,15 +35,15 @@ export interface NeedsYouTriage {
     state: AgentSessionState;
     transaction: DatabaseExecutor | null;
   }): Promise<HeartbeatTriageOutcome>;
-  /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, once they have committed. */
-  announce(outcome: HeartbeatTriageOutcome): void;
+  /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, once they have committed, to the owner of the reporting service account. Publishes nothing, and looks nobody up, when nothing changed or that account no longer exists. */
+  announce(outcome: HeartbeatTriageOutcome): Promise<void>;
   /** Resolves every open item of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. */
   sessionLost(props: {
     state: AgentSessionState;
     transaction: DatabaseExecutor | null;
   }): Promise<SessionLostOutcome>;
-  /** Publishes `needs-you.resolved` for each item `sessionLost` resolved and `needs-you.opened` for the one it opened, once they have committed. */
-  announceSessionLost(outcome: SessionLostOutcome): void;
+  /** Publishes `needs-you.resolved` for each item `sessionLost` resolved and `needs-you.opened` for the one it opened, once they have committed, to the owner of the reporting service account. Publishes nothing, and looks nobody up, when nothing changed or that account no longer exists. */
+  announceSessionLost(outcome: SessionLostOutcome): Promise<void>;
 }
 
 export class RulesNeedsYouTriage implements NeedsYouTriage {
@@ -65,7 +65,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     const { state } = props;
     const transaction = props.transaction ?? undefined;
     const outcome: HeartbeatTriageOutcome = {
-      ownerUserId: await this.ownerOf(state.reportedBy),
+      reportedBy: state.reportedBy,
       opened: [],
       resolved: [],
     };
@@ -85,8 +85,11 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     return outcome;
   }
 
-  announce(outcome: HeartbeatTriageOutcome): void {
-    const { ownerUserId } = outcome;
+  async announce(outcome: HeartbeatTriageOutcome): Promise<void> {
+    if (outcome.resolved.length === 0 && outcome.opened.length === 0) {
+      return;
+    }
+    const ownerUserId = await this.ownerOf(outcome.reportedBy);
     for (const item of outcome.resolved) {
       this.publish({ type: 'needs-you.resolved', ownerUserId, item });
     }
@@ -114,12 +117,14 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
       kind: 'stopped_responding',
       transaction,
     });
-    const ownerUserId = await this.ownerOf(state.reportedBy);
-    return { ownerUserId, resolved, opened };
+    return { reportedBy: state.reportedBy, resolved, opened };
   }
 
-  announceSessionLost(outcome: SessionLostOutcome): void {
-    const { ownerUserId } = outcome;
+  async announceSessionLost(outcome: SessionLostOutcome): Promise<void> {
+    if (outcome.resolved.length === 0 && outcome.opened === null) {
+      return;
+    }
+    const ownerUserId = await this.ownerOf(outcome.reportedBy);
     for (const item of outcome.resolved) {
       this.publish({ type: 'needs-you.resolved', ownerUserId, item });
     }

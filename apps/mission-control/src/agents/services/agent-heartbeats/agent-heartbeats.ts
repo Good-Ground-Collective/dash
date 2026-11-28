@@ -103,7 +103,7 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
       });
     }
     for (const outcome of triaged) {
-      this.triage.announce(outcome);
+      await this.triage.announce(outcome);
     }
     return { outcome: recorded.outcome, heartbeat: recorded.heartbeat };
   }
