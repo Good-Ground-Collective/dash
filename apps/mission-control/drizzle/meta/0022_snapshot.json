@@ -1,5 +1,5 @@
 {
-  "id": "5cf23aed-eab2-4de1-a631-076fabc88f66",
+  "id": "9e0a2880-9a93-4ce4-bd4a-08e535da7ca1",
   "prevId": "6aebd417-2d08-440d-ad0d-5a29da57a1b4",
   "version": "7",
   "dialect": "postgresql",
@@ -259,13 +259,6 @@
           "notNull": true,
           "default": "'live'"
         },
-        "liveness_changed_at": {
-          "name": "liveness_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
         "summary": {
           "name": "summary",
           "type": "text",
@@ -397,13 +390,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'needs_input'"
         },
         "question": {
           "name": "question",
@@ -1611,6 +1597,12 @@
         },
         "source_counts": {
           "name": "source_counts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sections": {
+          "name": "sections",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
