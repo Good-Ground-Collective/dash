@@ -12,7 +12,7 @@ const needsYouRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** `GET /api/needs-you`, for a signed-in person: the open items, newest first. */
+/** `GET /api/needs-you`, for a signed-in person: the 100 newest open items, newest first. */
 export class NeedsYouRoutes {
   private readonly items: NeedsYouItemRepository;
   private readonly person: SignedInPerson;

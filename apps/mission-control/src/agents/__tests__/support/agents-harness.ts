@@ -188,7 +188,7 @@ export class AgentsHarness {
   static async start(): Promise<AgentsHarness> {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
-    const needsYouItems = new InMemoryNeedsYouItems();
+    const needsYouItems = new InMemoryNeedsYouItems({ records });
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
     liveEvents.subscribe((event) => published.push(event));

@@ -48,7 +48,9 @@ export const needsYouItemSchema = z.object({
 
 /** `GET /api/needs-you` on Mission Control. */
 export const needsYouItemsSchema = z.object({
-  items: z.array(needsYouItemSchema).describe('Open items, newest first.'),
+  items: z
+    .array(needsYouItemSchema)
+    .describe('Open items, newest first, at most the 100 newest.'),
 });
 
 export type NeedsYouQuestion = z.infer<typeof needsYouQuestionSchema>;

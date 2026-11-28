@@ -33,5 +33,7 @@ export const needsYouItemSchema = z.object({
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
 
 export const needsYouItemsSchema = z.object({
-  items: z.array(needsYouItemSchema).describe('Open items, newest first.'),
+  items: z
+    .array(needsYouItemSchema)
+    .describe('Open items, newest first, at most the 100 newest.'),
 });

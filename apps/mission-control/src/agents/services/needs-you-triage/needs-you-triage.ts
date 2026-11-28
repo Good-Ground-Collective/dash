@@ -22,9 +22,21 @@ export interface SessionLostOutcome {
   opened: NeedsYouItem | null;
 }
 
+/** What a heartbeat did to Needs you items, held until the heartbeat has committed. `ownerUserId` is the person who owns the reporting service account, or `null` once that account is gone. */
+export interface HeartbeatTriageOutcome {
+  ownerUserId: string | null;
+  opened: NeedsYouItem[];
+  resolved: NeedsYouItem[];
+}
+
 export interface NeedsYouTriage {
-  /** Runs every rule over the state a heartbeat moved forward, opens and resolves items to match, and publishes `needs-you.opened` and `needs-you.resolved` for each to the person who owns the reporting service account. */
-  triage(state: AgentSessionState): Promise<void>;
+  /** Runs every rule over the state a heartbeat moved forward and opens and resolves items to match, on `transaction` when given, and answers what changed without publishing it. */
+  triage(props: {
+    state: AgentSessionState;
+    transaction: DatabaseExecutor | null;
+  }): Promise<HeartbeatTriageOutcome>;
+  /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, once they have committed. */
+  announce(outcome: HeartbeatTriageOutcome): void;
   /** Resolves every open item of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. */
   sessionLost(props: {
     state: AgentSessionState;
@@ -46,12 +58,40 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     this.principals = parsed.principals;
   }
 
-  async triage(state: AgentSessionState): Promise<void> {
+  async triage(props: {
+    state: AgentSessionState;
+    transaction: DatabaseExecutor | null;
+  }): Promise<HeartbeatTriageOutcome> {
+    const { state } = props;
+    const transaction = props.transaction ?? undefined;
+    const outcome: HeartbeatTriageOutcome = {
+      ownerUserId: await this.ownerOf(state.reportedBy),
+      opened: [],
+      resolved: [],
+    };
+    if (state.agentId !== null) {
+      await this.repository.lockParent({
+        reportedBy: state.reportedBy,
+        sessionId: state.sessionId,
+        transaction,
+      });
+    }
     for (const rule of needsYouTriageRules) {
       const decision = rule.decide(state);
       if (decision !== null) {
-        await this.apply({ state, decision });
+        await this.apply({ state, decision, transaction, outcome });
       }
+    }
+    return outcome;
+  }
+
+  announce(outcome: HeartbeatTriageOutcome): void {
+    const { ownerUserId } = outcome;
+    for (const item of outcome.resolved) {
+      this.publish({ type: 'needs-you.resolved', ownerUserId, item });
+    }
+    for (const item of outcome.opened) {
+      this.publish({ type: 'needs-you.opened', ownerUserId, item });
     }
   }
 
@@ -95,9 +135,10 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   private async apply(props: {
     state: AgentSessionState;
     decision: NeedsYouDecision;
+    transaction: DatabaseExecutor | undefined;
+    outcome: HeartbeatTriageOutcome;
   }): Promise<void> {
-    const { state, decision } = props;
-    const ownerUserId = await this.ownerOf(state.reportedBy);
+    const { state, decision, transaction, outcome } = props;
 
     if (decision.action === 'open') {
       const opened = await this.repository.open({
@@ -106,17 +147,17 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
         agentId: state.agentId,
         question: decision.question,
         kind: 'needs_input',
+        transaction,
       });
       if (opened !== null) {
-        this.publish({ type: 'needs-you.opened', ownerUserId, item: opened });
+        outcome.opened.push(opened);
       }
       return;
     }
 
-    const resolved = await this.resolve({ state, scope: decision.scope });
-    for (const item of resolved) {
-      this.publish({ type: 'needs-you.resolved', ownerUserId, item });
-    }
+    outcome.resolved.push(
+      ...(await this.resolve({ state, scope: decision.scope, transaction })),
+    );
   }
 
   private async ownerOf(principalId: string): Promise<string | null> {
@@ -127,14 +168,24 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   private async resolve(props: {
     state: AgentSessionState;
     scope: 'row' | 'session' | 'stopped';
+    transaction: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem[]> {
+    const { state, transaction } = props;
+    const target = {
+      reportedBy: state.reportedBy,
+      sessionId: state.sessionId,
+      transaction,
+    };
     switch (props.scope) {
       case 'session':
-        return this.repository.resolveSession(props.state);
+        return this.repository.resolveSession(target);
       case 'stopped':
-        return this.repository.resolveStopped(props.state);
+        return this.repository.resolveStopped(target);
       case 'row':
-        return this.repository.resolveOne(props.state);
+        return this.repository.resolveOne({
+          ...target,
+          agentId: state.agentId,
+        });
     }
   }
 
