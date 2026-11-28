@@ -18,6 +18,7 @@ export const briefingFailureReasonSchema = z
     'provider',
     'over_budget',
   ])
+  .transform((reason) => (reason === 'over_budget' ? 'overBudget' : reason))
   .describe(
     'Why a failed or skipped run produced no briefing, in a fixed set the page words itself.',
   );

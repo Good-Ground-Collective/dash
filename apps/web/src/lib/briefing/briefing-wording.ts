@@ -46,7 +46,7 @@ const failureReasonSentences = {
   unreadable: 'The model’s answer wasn’t usable.',
   incomplete: 'The model stopped before it finished.',
   provider: 'The model provider couldn’t be reached.',
-  over_budget: 'This month’s budget was reached.',
+  overBudget: 'This month’s budget was reached.',
 } satisfies Record<BriefingFailureReason, string>;
 
 const unknownFailureSentence = 'Something went wrong while writing it.';

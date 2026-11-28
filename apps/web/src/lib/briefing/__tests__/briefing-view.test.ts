@@ -1,3 +1,4 @@
+import { briefingRunSchema } from '#lib/api/briefings/briefing-contracts.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LegacyBriefings,
@@ -170,6 +171,22 @@ describe('BriefingView, how a failed run is worded', () => {
       );
     },
   );
+
+  it('maps the over-budget wire reason before wording a failed run', () => {
+    const failed = briefingRunSchema.parse({
+      ...SampleBriefings.run({
+        status: 'failed',
+        id: '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0002',
+        finishedAt: new Date('2026-11-27T11:50:00Z'),
+      }),
+      failureReason: 'over_budget',
+    });
+
+    expect(failed.failureReason).toBe('overBudget');
+    expect(Sample.loaded({ latest, lastRun: failed }).note).toContain(
+      'This month’s budget was reached.',
+    );
+  });
 
   it('never shows the stored error, even when it holds markup or a link', () => {
     const failed = SampleBriefings.run({
