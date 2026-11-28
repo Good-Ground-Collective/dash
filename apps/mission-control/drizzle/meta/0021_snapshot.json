@@ -1,5 +1,5 @@
 {
-  "id": "acf7af08-3e5b-4648-b7bd-6df9d96f4239",
+  "id": "6aebd417-2d08-440d-ad0d-5a29da57a1b4",
   "prevId": "4e2ccd0e-953f-4d45-bf73-63a253ca81b6",
   "version": "7",
   "dialect": "postgresql",
@@ -1516,7 +1516,7 @@
           "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "trigger": {
           "name": "trigger",
@@ -1601,12 +1601,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sections": {
-          "name": "sections",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "paragraphs": {
           "name": "paragraphs",
           "type": "jsonb",
@@ -1676,7 +1670,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
