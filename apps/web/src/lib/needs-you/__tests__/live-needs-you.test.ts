@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
+import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
 import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+import { Following, Wire } from '#lib/needs-you/__tests__/support/following.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
 const first = SampleNeedsYouItems.open({
@@ -13,50 +15,6 @@ const second = SampleNeedsYouItems.open({
   id: 'aaaaaaaa-0000-4000-8000-000000000002',
   openedAt: '2026-11-27T12:10:00.000Z',
 });
-
-class Wire {
-  static frame(item: NeedsYouItem): string {
-    return JSON.stringify({
-      ...item,
-      openedAt: item.openedAt.toISOString(),
-      resolvedAt: item.resolvedAt?.toISOString() ?? null,
-    });
-  }
-}
-
-class Reads {
-  calls = 0;
-  answers: NeedsYouItem[][] = [];
-  sessionReads = 0;
-
-  listOpen = async (): Promise<NeedsYouItem[]> => {
-    this.calls += 1;
-    return this.answers.shift() ?? [];
-  };
-
-  listSessions = async (): Promise<never[]> => {
-    this.sessionReads += 1;
-    return [];
-  };
-}
-
-class Following {
-  static async flush(): Promise<void> {
-    await vi.advanceTimersByTimeAsync(0);
-  }
-
-  static of(props: { initial: NeedsYouItem[] }) {
-    const reads = new Reads();
-    const feed = new LiveNeedsYou({
-      initial: props.initial,
-      stream: new BrowserLiveEventStream({
-        baseUrl: 'https://api.example.test',
-      }),
-      reads,
-    });
-    return { feed, reads };
-  }
-}
 
 beforeEach(() => {
   FakeEventSource.INSTANCES = [];
@@ -191,6 +149,36 @@ describe('LiveNeedsYou resync', () => {
   });
 });
 
+describe('LiveNeedsYou resync transport', () => {
+  it('only requests open Needs you items when the connection opens and reconnects', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) =>
+      Response.json({ items: [first] }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const baseUrl = 'https://api.example.test';
+    const feed = new LiveNeedsYou({
+      initial: [],
+      stream: new BrowserLiveEventStream({ baseUrl }),
+      reads: HttpNeedsYou.inBrowser({ baseUrl }),
+    });
+    const stop = feed.start();
+
+    FakeEventSource.latest().open();
+    await Following.flush();
+    expect(feed.items).toEqual([first]);
+
+    FakeEventSource.latest().dropAndRetry();
+    FakeEventSource.latest().open();
+    await Following.flush();
+
+    expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual([
+      `${baseUrl}/api/needs-you`,
+      `${baseUrl}/api/needs-you`,
+    ]);
+    stop();
+  });
+});
+
 describe('LiveNeedsYou resync under a busy stream', () => {
   it('applies the final read and replays the events that landed during it', async () => {
     const third = SampleNeedsYouItems.open({
@@ -203,20 +191,23 @@ describe('LiveNeedsYou resync under a busy stream', () => {
     });
     const { feed, reads } = Following.of({ initial: [] });
     feed.start();
-    const reading = [[first], [first], [first, second, third, fourth]];
+    const reading = [[first], [first, second], [first, second, fourth]];
     const during = [
-      { type: 'needs-you.opened', data: Wire.frame(second) },
-      { type: 'needs-you.opened', data: Wire.frame(third) },
-      {
-        type: 'needs-you.resolved',
-        data: Wire.frame(SampleNeedsYouItems.resolved(first)),
-      },
+      [{ type: 'needs-you.opened', data: Wire.frame(second) }],
+      [{ type: 'needs-you.opened', data: Wire.frame(second) }],
+      [
+        { type: 'needs-you.opened', data: Wire.frame(third) },
+        {
+          type: 'needs-you.resolved',
+          data: Wire.frame(SampleNeedsYouItems.resolved(first)),
+        },
+      ],
     ];
     reads.listOpen = async () => {
       const answer = reading[reads.calls] ?? [];
-      const event = during[reads.calls];
+      const events = during[reads.calls] ?? [];
       reads.calls += 1;
-      if (event !== undefined) FakeEventSource.latest().send(event);
+      for (const event of events) FakeEventSource.latest().send(event);
       return answer;
     };
 
@@ -301,7 +292,7 @@ describe('LiveNeedsYou where', () => {
     expect(feed.where(elsewhere)).toBeNull();
   });
 
-  it('knows where an item opened by an event runs without reading any sessions', async () => {
+  it('knows where an item opened by an event runs from the event itself', async () => {
     const { feed, reads } = Following.of({ initial: [] });
     feed.start();
 
@@ -313,6 +304,6 @@ describe('LiveNeedsYou where', () => {
     await Following.flush();
 
     expect(feed.where(first)).toBe('claude-code on studio-mini');
-    expect(reads.sessionReads).toBe(0);
+    expect(reads.calls).toBe(1);
   });
 });

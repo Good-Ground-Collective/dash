@@ -1,5 +1,5 @@
-import { isRedirect } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RedirectCatcher } from '#lib/server/__tests__/support/redirect-catcher.ts';
 import { MissionControlShellLoader } from '#lib/server/shell-loader.ts';
 import {
   ada,
@@ -116,19 +116,6 @@ describe('ShellLoader failures', () => {
     ).toThrow();
   });
 });
-
-class RedirectCatcher {
-  static async location(load: Promise<unknown>): Promise<string | null> {
-    try {
-      await load;
-      return null;
-    } catch (thrown) {
-      if (!isRedirect(thrown)) throw thrown;
-      expect(thrown.status).toBe(303);
-      return thrown.location;
-    }
-  }
-}
 
 describe('ShellLoader recovery codes', () => {
   it('sends a viewer without confirmed codes to the codes step', async () => {
@@ -265,8 +252,11 @@ describe('ShellLoader needs you', () => {
     );
 
     expect(data.needsYou).toEqual([]);
+    expect(counter.paths).toContain('/api/needs-you');
   });
+});
 
+describe('ShellLoader needs you on a data request', () => {
   it('makes no Needs you or sessions request on a data request, and says so with null', async () => {
     const counter = new CountingFetch({
       response: () => Response.json(ada),
@@ -283,6 +273,26 @@ describe('ShellLoader needs you', () => {
 
     expect(data.needsYou).toBeNull();
     expect(data.viewer?.name).toBe('Ada');
+    expect(counter.paths).not.toContain('/api/needs-you');
+    expect(counter.paths).not.toContain('/api/agents/sessions');
+  });
+
+  it('answers a signed-out data request with an empty list, not null, and no viewer', async () => {
+    const counter = new CountingFetch({
+      response: () => Response.json(null),
+      needsYou: () => Response.json({ items: [waitingItem] }),
+    });
+
+    const data = await shellLoader.load(
+      ShellVisit.event({
+        fetch: counter.fetch,
+        hasSessionCookie: false,
+        isDataRequest: true,
+      }),
+    );
+
+    expect(data.needsYou).toEqual([]);
+    expect(data.viewer).toBeNull();
     expect(counter.paths).not.toContain('/api/needs-you');
     expect(counter.paths).not.toContain('/api/agents/sessions');
   });

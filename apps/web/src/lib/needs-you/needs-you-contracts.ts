@@ -52,7 +52,7 @@ export const needsYouItemSchema = z.object({
   where: needsYouWhereSchema
     .nullable()
     .describe(
-      'Where the agent is running. `null` while the session has not reported its own state.',
+      'Where the agent is running. `null` only when the session has no state at all.',
     ),
   openedAt: timestampSchema.describe('When Mission Control raised the item.'),
   resolvedAt: timestampSchema
