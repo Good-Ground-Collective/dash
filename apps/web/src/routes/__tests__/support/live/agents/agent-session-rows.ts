@@ -62,6 +62,8 @@ export class AgentSessionRows {
     agentId: string | null;
     status: string;
     minutesAgo: number;
+    /** When liveness last changed, which is `minutesAgo` unless a test needs it to differ. */
+    livenessChangedMinutesAgo?: number;
     reportedBy?: string;
     reporterName?: string;
     benchId?: string | null;
@@ -91,7 +93,9 @@ export class AgentSessionRows {
       workspace: props.workspace ?? null,
       machine: props.machine ?? null,
       agent: null,
-      livenessChangedAt: AgentSessionRows.minutesAgo(props.minutesAgo + 30),
+      livenessChangedAt: AgentSessionRows.minutesAgo(
+        props.livenessChangedMinutesAgo ?? props.minutesAgo,
+      ),
       highestSeq: props.highestSeq ?? 1,
       startedAt: AgentSessionRows.minutesAgo(props.minutesAgo + 30),
       reportedAt: at,
