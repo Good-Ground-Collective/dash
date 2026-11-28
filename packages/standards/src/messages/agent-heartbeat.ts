@@ -16,7 +16,7 @@ export const agentHeartbeatStatuses = [
 ] as const;
 
 /** Harnesses Dash knows about. `harness` also accepts any other lowercase dotted or dashed name. */
-export const knownHarnesses = ['claude-code'] as const;
+export const knownHarnesses = ['claude-code', 'codex'] as const;
 
 /** What an agent is doing right now, sent by a harness hook on every state change. */
 export const agentHeartbeat = new MessageDefinition({
