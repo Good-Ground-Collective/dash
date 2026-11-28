@@ -249,18 +249,17 @@ test('coming back to the tab gives a looked-up organisation a fresh install link
 });
 
 test('the list shows as soon as it loads, without waiting for the organisation lookups', async () => {
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
   await page.route('**/integrations/github/accounts/lookup*', async (route) => {
     await held;
     await route.continue();
   });
-  await page.request.get(
-    `${missionControl}/integrations/github/__stub/install?login=rate-limited`,
-    { maxRedirects: 0 },
-  );
+  for (const step of ['install?login=rate-limited', 'request?login=initech']) {
+    await page.request.get(
+      `${missionControl}/integrations/github/__stub/${step}`,
+      { maxRedirects: 0 },
+    );
+  }
 
   await page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
@@ -269,6 +268,9 @@ test('the list shows as soon as it loads, without waiting for the organisation l
   await expect(ConnectStep.row('rate-limited')).toContainText(
     'All repositories (12)',
   );
+  await expect(
+    page.getByRole('status').filter({ hasText: /^7 GitHub accounts,/u }),
+  ).toBeAttached();
   const answered = page.waitForResponse((response) =>
     response.url().includes('/accounts/lookup'),
   );
@@ -299,6 +301,11 @@ test('no organisation lookups run when the list isn’t linked', async () => {
   await expect(
     ConnectStep.accounts().getByRole('link', { name: 'Connect GitHub' }),
   ).toBeVisible();
+  await expect(
+    page.waitForRequest('**/integrations/github/accounts/lookup*', {
+      timeout: 1000,
+    }),
+  ).rejects.toThrow();
   expect(lookups).toBe(0);
   await page.unroute('**/integrations/github/accounts/lookup*');
   await ConnectStep.scenario('linked');
