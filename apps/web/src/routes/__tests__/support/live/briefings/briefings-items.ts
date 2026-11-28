@@ -86,6 +86,7 @@ export class BriefingsItems {
     finishedMinutesAgo: number;
     sections: StubSections | null;
     error?: string;
+    failureReason?: 'provider' | 'over_budget';
   }) {
     const answered = props.status !== 'skipped_over_budget';
     return {
@@ -116,6 +117,7 @@ export class BriefingsItems {
       paragraphs: null,
       unknownRefs: 0,
       error: props.error ?? null,
+      failureReason: props.failureReason ?? null,
     };
   }
 
@@ -144,6 +146,7 @@ export class BriefingsItems {
       finishedMinutesAgo: 5,
       sections: null,
       error: 'The writer timed out.',
+      failureReason: 'provider',
     });
   }
 
@@ -153,6 +156,7 @@ export class BriefingsItems {
       status: 'skipped_over_budget',
       finishedMinutesAgo: 5,
       sections: null,
+      failureReason: 'over_budget',
     });
   }
 

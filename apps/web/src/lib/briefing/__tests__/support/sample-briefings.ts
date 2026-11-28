@@ -54,6 +54,7 @@ export class SampleBriefings {
       paragraphs: null,
       unknownRefs: 0,
       error: null,
+      failureReason: null,
       ...overrides,
     };
   }
