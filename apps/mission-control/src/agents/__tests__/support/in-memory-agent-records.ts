@@ -7,6 +7,7 @@ import type {
   AgentHeartbeatRepository,
   RecordedAgentHeartbeat,
 } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 
 /** Heartbeats and session state in memory, deduplicating and advancing per reporting principal as the Drizzle repositories do. */
@@ -83,19 +84,52 @@ export class InMemoryAgentRecords
   async markSilent(props: {
     staleBefore: Date;
     lostBefore: Date;
+    whenMarked?: (marked: {
+      state: AgentSessionState;
+      transaction: DatabaseExecutor | null;
+    }) => Promise<void>;
+    whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]> {
     const changed: AgentSessionState[] = [];
+    const states = [...this.states.values()];
     for (const [key, state] of this.states) {
       const updatedAt = Date.parse(state.updatedAt);
       const liveness =
         updatedAt <= props.lostBefore.getTime() ? 'lost' : 'stale';
+      const childIsFresh =
+        state.agentId === null &&
+        states.some(
+          (child) =>
+            child.agentId !== null &&
+            child.reportedBy === state.reportedBy &&
+            child.sessionId === state.sessionId &&
+            (Date.parse(child.updatedAt) > props.staleBefore.getTime() ||
+              child.status === 'question'),
+        );
       if (
         state.status === 'working' &&
         updatedAt <= props.staleBefore.getTime() &&
+        !childIsFresh &&
         state.liveness !== liveness
       ) {
-        const marked = { ...state, liveness } as const;
+        const marked = {
+          ...state,
+          liveness,
+          livenessChangedAt: new Date().toISOString(),
+        } as const;
         this.states.set(key, marked);
+        try {
+          await props.whenMarked?.({ state: marked, transaction: null });
+        } catch (error) {
+          this.states.set(key, state);
+          if (props.whenFailed === undefined) {
+            throw error;
+          }
+          props.whenFailed(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+          continue;
+        }
         changed.push(marked);
       }
     }
@@ -122,6 +156,10 @@ export class InMemoryAgentRecords
       harness: heartbeat.harness,
       status: heartbeat.status,
       liveness: 'live',
+      livenessChangedAt:
+        current?.liveness === 'live'
+          ? current.livenessChangedAt
+          : heartbeat.receivedAt,
       summary: heartbeat.summary ?? current?.summary ?? null,
       question: heartbeat.question,
       error: heartbeat.error,

@@ -8,8 +8,12 @@ import {
   it,
 } from 'vitest';
 
-import { AgentRecordsDatabase } from '#src/agents/__tests__/support/agent-records-database.ts';
+import {
+  AgentRecordsDatabase,
+  reporterIds,
+} from '#src/agents/__tests__/support/agent-records-database.ts';
 import { DbosWatchdogFixture } from '#src/agents/__tests__/support/dbos-watchdog-fixture.ts';
+import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import {
   agentSessionWatchdogScheduleName,
   retiredExampleScheduleName,
@@ -53,6 +57,66 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog on DBOS', () => {
     expect(fixture.published).toMatchObject([
       { type: 'agent.session.updated', data: { liveness: 'stale' } },
       { type: 'agent.session.updated', data: { liveness: 'lost' } },
+      { type: 'needs-you.opened', data: { kind: 'stopped_responding' } },
+    ]);
+  }, 30_000);
+});
+
+describe.skipIf(databaseUrl === null)(
+  'Agent session watchdog Needs you',
+  () => {
+    it('resolves a lost session’s open items and opens one stopped_responding item', async () => {
+      await fixture.hear({ sessionId: 'quiet', seq: 1 });
+      const asked = await fixture.records.needsYou.open({
+        reportedBy: reporterIds.bench,
+        sessionId: 'quiet',
+        agentId: 'plan-1',
+        question: { text: 'Which?' },
+        kind: 'needs_input',
+      });
+
+      await fixture.tick(31);
+
+      const open = await fixture.records.needsYou.listOpen();
+      expect(open).toMatchObject([
+        { sessionId: 'quiet', agentId: null, kind: 'stopped_responding' },
+      ]);
+      expect(fixture.published).toMatchObject([
+        { type: 'agent.session.updated', data: { liveness: 'lost' } },
+        { type: 'needs-you.resolved', data: { id: asked?.id } },
+        { type: 'needs-you.opened', data: { kind: 'stopped_responding' } },
+      ]);
+    }, 30_000);
+  },
+);
+
+describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
+  it('rolls a lost mark back when opening the stopped_responding item fails, and marks it on the next sweep', async () => {
+    await fixture.hear({ sessionId: 'quiet', seq: 1 });
+    const real = fixture.records.needsYou;
+    const failing: NeedsYouItemRepository = {
+      open: () => Promise.reject(new Error('open failed')),
+      resolveOne: (props) => real.resolveOne(props),
+      resolveSession: (props) => real.resolveSession(props),
+      resolveStopped: (props) => real.resolveStopped(props),
+      listOpen: () => real.listOpen(),
+    };
+
+    const thrown = await fixture.sweepWith({
+      needsYou: failing,
+      minutes: 31,
+    });
+
+    expect(thrown).toBeInstanceOf(AggregateError);
+    expect(await fixture.liveness()).toEqual({ quiet: 'live' });
+    expect(await real.listOpen()).toEqual([]);
+    expect(fixture.published).toEqual([]);
+
+    await fixture.tick(32);
+
+    expect(await fixture.liveness()).toEqual({ quiet: 'lost' });
+    expect(await real.listOpen()).toMatchObject([
+      { sessionId: 'quiet', kind: 'stopped_responding' },
     ]);
   }, 30_000);
 

@@ -37,11 +37,23 @@ export class AgentScenarios {
           summary: 'late-joiner is working',
         });
       case 'session-stale':
-        return AgentScenarios.cloudLive({ liveness: 'stale', minutesAgo: 11 });
+        return AgentScenarios.cloudLive({
+          liveness: 'stale',
+          minutesAgo: 11,
+          livenessChangedMinutesAgo: 10,
+        });
       case 'session-lost':
-        return AgentScenarios.cloudLive({ liveness: 'lost', minutesAgo: 31 });
+        return AgentScenarios.cloudLive({
+          liveness: 'lost',
+          minutesAgo: 31,
+          livenessChangedMinutesAgo: 1,
+        });
       case 'session-live-again':
-        return AgentScenarios.cloudLive({ liveness: 'live', minutesAgo: 0 });
+        return AgentScenarios.cloudLive({
+          liveness: 'live',
+          minutesAgo: 0,
+          livenessChangedMinutesAgo: 0,
+        });
       case 'new-session':
         return row({
           sessionId: 'session-new-1',
@@ -88,6 +100,7 @@ export class AgentScenarios {
         agentId: null,
         status: 'working',
         minutesAgo: 3,
+        livenessChangedMinutesAgo: 40,
         reporterName: 'cloud-1',
         benchId: 'cloud-1',
         harness: 'codex',
@@ -185,6 +198,7 @@ export class AgentScenarios {
   private static cloudLive(props: {
     liveness: StubAgentRow['liveness'];
     minutesAgo: number;
+    livenessChangedMinutesAgo: number;
   }): StubAgentRow {
     return AgentSessionRows.row({
       sessionId: 'session-cloud-live',
