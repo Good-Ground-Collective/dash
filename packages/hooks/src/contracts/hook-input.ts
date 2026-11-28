@@ -33,9 +33,10 @@ const askedQuestionSchema = z.union([
 ]);
 
 /**
- * The JSON a Claude Code or Codex hook receives on stdin, across every event dash-hooks handles. Both harnesses send the same fields under the same names. Fields
- * that only some events carry are optional, unknown fields are ignored, and a malformed optional
- * field is dropped rather than failing the heartbeat.
+ * The JSON a Claude Code or Codex hook receives on stdin, across every event dash-hooks handles.
+ * Both harnesses send the same fields under the same names. Fields that only some events carry are
+ * optional, unknown fields are ignored, and a malformed optional field is dropped rather than
+ * failing the heartbeat.
  */
 export const hookInputSchema = z
   .looseObject({

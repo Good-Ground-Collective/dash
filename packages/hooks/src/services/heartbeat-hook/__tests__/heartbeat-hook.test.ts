@@ -261,12 +261,14 @@ describe('FileHeartbeatHook failures', () => {
       stdin: '{"not": "a hook payload"',
       now: new Date(),
     });
+
     expect(heartbeat).toBeUndefined();
     expect(await state.log()).toContain('stop');
   });
 
   it('logs an unknown subcommand', async () => {
     await state.run('pre-compact', Payloads.for('stop'));
+
     expect(await state.log()).toContain('UnknownHookEventError');
   });
 });
@@ -279,7 +281,9 @@ describe('FileHeartbeatHook upkeep', () => {
     });
     const longAgo = new Date('2026-01-01T00:00:00Z');
     await utimes(state.outboxPath('old-session'), longAgo, longAgo);
+
     await state.run('session-start', Payloads.for('session-start'));
+
     expect(await state.heartbeats('old-session')).toEqual([]);
     expect(await state.heartbeats(sessionId)).toHaveLength(1);
   });

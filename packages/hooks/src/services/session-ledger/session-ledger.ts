@@ -329,7 +329,7 @@ export class FileSessionLedger implements SessionLedger {
     };
   }
 
-  /** Every written heartbeat clears the agent's open prompt-answered question, except the one that asks it. */
+  /** `awaitingPromptAfter` keeps deferred questions through unrelated PostToolUse events; `awaitsAnswer` suppresses liveness until prompt or session end. */
   private static awaitingPromptAfter(
     plan: HeartbeatPlan,
     state: SessionState,

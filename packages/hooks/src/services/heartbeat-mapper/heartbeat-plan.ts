@@ -8,11 +8,13 @@ export type HeartbeatDraft = Omit<HeartbeatPayload, 'seq'>;
 /**
  * When the ledger writes a planned heartbeat: `always`; `liveness`, a `working` heartbeat from a
  * finished tool call that the ledger throttles; `answer`, only while the agent is still waiting
- * on the AskUserQuestion with the plan's `toolUseId`, so a late answer can't overwrite a newer
+ * on the question tool with the plan's `toolUseId`, so a late answer can't overwrite a newer
  * question or a finished turn; or `known-subagent`, only for a subagent whose start was
  * recorded, so Claude Code's internal agents don't appear as finished subagents; or
  * `unless-awaiting-prompt`, not while the agent has a question open that only the person's next
- * prompt answers, so ending the turn can't clear it.
+ * prompt answers, so ending the turn can't clear it. Deferred questions reuse `awaitsAnswer`
+ * to suppress liveness and `awaitsPrompt` to survive unrelated `PostToolUse` events until the
+ * next user prompt.
  */
 export type HeartbeatCondition =
   | 'always'
@@ -26,11 +28,11 @@ export interface HeartbeatPlan {
   condition: HeartbeatCondition;
   /** A model to remember for the session's later heartbeats. */
   sessionModel?: string | undefined;
-  /** The heartbeat asks an AskUserQuestion question, which stays open until its own tool call finishes. */
+  /** The heartbeat asks a question that suppresses liveness until its answer arrives. */
   awaitsAnswer?: boolean | undefined;
-  /** The question returns at once and is answered by the person's next prompt, not by its own tool call finishing. */
+  /** A deferred question survives unrelated PostToolUse events and is answered by the next prompt or session end. */
   awaitsPrompt?: boolean | undefined;
-  /** The AskUserQuestion tool call this heartbeat asks or answers. */
+  /** The question tool call this heartbeat asks or answers. */
   toolUseId?: string | undefined;
   /** A `complete` heartbeat is sent as `waiting` while the agent's recorded background children are still running. Set on every `SubagentStop`, and on a main-agent `Stop` only when Claude Code reported no `background_tasks` list; a reported list decides the status instead. */
   waitsOnRecordedChildren?: boolean | undefined;

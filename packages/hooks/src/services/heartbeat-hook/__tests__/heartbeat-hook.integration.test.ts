@@ -13,8 +13,8 @@ afterEach(async () => {
   await state.remove();
 });
 
-describe('Codex sessions', () => {
-  it('turn a session with a subagent into the heartbeats a Claude Code session would send', async () => {
+describe('FileHeartbeatHook with Codex sessions', () => {
+  it('replays a Codex session and its subagent as heartbeats', async () => {
     const beats = await state.replayCodex('run1-subagent');
 
     expect(beats.every((beat) => beat.harness === 'codex')).toBe(true);
@@ -23,17 +23,15 @@ describe('Codex sessions', () => {
       status: 'complete',
       workspace: { directory: '/Users/dev/scratch/codex-demo' },
     });
-    expect(beats.at(-1)).toMatchObject({ status: 'complete' });
-
     const subagent = beats.filter(
       (beat) => beat.agentId === '01a22442-01fc-7f93-b5dc-f68a2da2cb9a',
     );
-    expect(subagent.map((beat) => beat.status)).toContain('working');
     expect(subagent.at(-1)).toMatchObject({
       status: 'complete',
       summary: 'README.md contains 1 word.',
       agent: { type: 'default' },
     });
+    expect(subagent.map((beat) => beat.status)).toContain('working');
     expect(
       beats.find(
         (beat) =>
@@ -43,7 +41,7 @@ describe('Codex sessions', () => {
     expect(await state.log()).toBe('');
   });
 
-  it('turn a permission request into a question with the harness explanation', async () => {
+  it('records a Codex permission request as a question', async () => {
     const beats = await state.replayCodex('run3-permission-request');
 
     expect(
@@ -52,8 +50,8 @@ describe('Codex sessions', () => {
   });
 });
 
-describe('Codex question tools', () => {
-  it('open a question for request_user_input that its answer clears', async () => {
+describe('FileHeartbeatHook with Codex question tools', () => {
+  it('opens a request_user_input question until its answer', async () => {
     const beats = await state.replayCodex('run2-request-user-input');
     const statuses = beats.map((beat) => beat.status);
 
@@ -67,9 +65,28 @@ describe('Codex question tools', () => {
     expect(statuses[statuses.indexOf('question') + 1]).toBe('working');
     expect(statuses.at(-1)).toBe('complete');
   });
+});
 
-  it('keep a request_user_input_async question open through its instant result and the turn end', async () => {
-    const beats = await state.replayCodex('run4-request-user-input-async');
+describe('FileHeartbeatHook with Codex async questions', () => {
+  it('keeps an async question open through tool results and the turn end', async () => {
+    const run = CodexFixtures.run('run4-request-user-input-async');
+    const toolResult = run.find((item) => item.command === 'post-tool-use');
+    const beats = await state.replayCodex('run4-request-user-input-async', [
+      ...run.slice(0, 4),
+      ...(toolResult === undefined
+        ? []
+        : [
+            {
+              ...toolResult,
+              payload: {
+                ...toolResult.payload,
+                tool_name: 'exec',
+                tool_use_id: 'unrelated-tool-result',
+              },
+            },
+          ]),
+      ...run.slice(4),
+    ]);
 
     expect(beats.map((beat) => beat.status)).toEqual([
       'complete',
@@ -83,7 +100,7 @@ describe('Codex question tools', () => {
     });
   });
 
-  it('clear a request_user_input_async question on the next prompt', async () => {
+  it('clears an async question on the next prompt', async () => {
     const run = CodexFixtures.run('run4-request-user-input-async');
     const prompt = run.find((item) => item.command === 'user-prompt-submit');
     const beats = await state.replayCodex('run4-request-user-input-async', [

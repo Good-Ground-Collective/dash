@@ -58,15 +58,15 @@ describe('TranscriptReader with Claude Code transcripts', () => {
 
   it.each([
     ['a missing file', '/nonexistent/rollout.jsonl'],
-    ['an unknown format', undefined],
     ['no path', undefined],
-  ])('gives no excerpt for %s', (name, file) => {
-    const target =
-      name === 'an unknown format'
-        ? transcripts.write(['{"kind":"other"}', 'not json'])
-        : file;
+  ])('gives no excerpt for %s', (_name, file) => {
+    expect(TranscriptReader.lastAssistantText(file)).toBeUndefined();
+  });
 
-    expect(TranscriptReader.lastAssistantText(target)).toBeUndefined();
+  it('gives no excerpt for an unknown format', () => {
+    const file = transcripts.write(['{"kind":"other"}', 'not json']);
+
+    expect(TranscriptReader.lastAssistantText(file)).toBeUndefined();
   });
 });
 
