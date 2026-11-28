@@ -139,5 +139,78 @@ describe.skipIf(databaseUrl === null)(
 
       expect(items.map((item) => item.agentId)).toEqual(['b', 'a']);
     });
+
+    it('lists at most the 100 newest open items', async () => {
+      const { needsYou } = AgentRecordsDatabase.required(store);
+      for (let index = 0; index < 101; index += 1) {
+        await needsYou.open({
+          ...session,
+          agentId: `agent-${index}`,
+          question,
+          kind,
+        });
+      }
+
+      const items = await needsYou.listOpen();
+
+      expect(items).toHaveLength(100);
+      expect(items[0]?.agentId).toBe('agent-100');
+      expect(items.at(-1)?.agentId).toBe('agent-1');
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository ended sessions',
+  () => {
+    it.each(['complete', 'failed', 'error'] as const)(
+      'opens no subagent item once the session itself is %s, but still opens the session’s own',
+      async (status) => {
+        const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+        await heartbeats.record(
+          AgentRecordsDatabase.record({
+            seq: 1,
+            status,
+            sessionId: session.sessionId,
+          }),
+        );
+
+        const subagent = await needsYou.open({
+          ...session,
+          agentId: 'plan-1',
+          question,
+          kind,
+        });
+        const own = await needsYou.open({
+          ...session,
+          agentId: null,
+          question: null,
+          kind: 'stopped_responding',
+        });
+
+        expect(subagent).toBeNull();
+        expect(own).toMatchObject({ agentId: null });
+      },
+    );
+
+    it('opens a subagent item while the session is still working', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          status: 'working',
+          sessionId: session.sessionId,
+        }),
+      );
+
+      const subagent = await needsYou.open({
+        ...session,
+        agentId: 'plan-1',
+        question,
+        kind,
+      });
+
+      expect(subagent).toMatchObject({ agentId: 'plan-1' });
+    });
   },
 );

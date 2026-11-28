@@ -96,6 +96,7 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
     const real = fixture.records.needsYou;
     const failing: NeedsYouItemRepository = {
       open: () => Promise.reject(new Error('open failed')),
+      lockParent: (props) => real.lockParent(props),
       resolveOne: (props) => real.resolveOne(props),
       resolveSession: (props) => real.resolveSession(props),
       resolveStopped: (props) => real.resolveStopped(props),

@@ -20,7 +20,7 @@ export type HttpNeedsYouProps = z.input<typeof httpNeedsYouPropsSchema>;
 
 /** What is waiting on the signed-in person. */
 export interface NeedsYouReads {
-  /** Open items, newest first. Rejects with a `MissionControlError` when signed out. */
+  /** Open items, newest first, at most the 100 newest. Rejects with a `MissionControlError` when signed out. */
   listOpen(): Promise<NeedsYouItem[]>;
   /** The sessions agents reported in the last 24 hours, which say where an item's agent is running. */
   listSessions(): Promise<NeedsYouSession[]>;
