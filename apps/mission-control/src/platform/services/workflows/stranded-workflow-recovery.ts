@@ -2,6 +2,8 @@ import { DBOS, type WorkflowStatus } from '@dbos-inc/dbos-sdk';
 import { getFunctionRegistrationByName } from '@dbos-inc/dbos-sdk/internal/decorators';
 import { z } from 'zod';
 
+import { StrandedWorkflowLookupError } from '#src/platform/services/workflows/stranded-workflow-recovery-errors.ts';
+
 /**
  * How long a process must have been up before it may move work off another version. A deploy
  * starts the new container, waits up to Kamal's 60 s `deploy_timeout` (deploy/mission-control.yml)
@@ -26,7 +28,9 @@ const strandedWorkflowRecoveryPropsSchema = z.object({
       'How long after this recovery is created, at startup, before it counts or moves any work, so a previous container still draining is left to finish.',
     ),
   findRegistration: z
-    .custom<typeof getFunctionRegistrationByName>()
+    .custom<typeof getFunctionRegistrationByName>(
+      (value) => value instanceof Function,
+    )
     .default(() => getFunctionRegistrationByName)
     .describe(
       'Looks up the workflow function this process registered under a class and workflow name. Defaults to the DBOS lookup; it is a prop so tests can simulate a changed DBOS lookup.',
@@ -172,7 +176,7 @@ export class DbosStrandedWorkflowRecovery implements StrandedWorkflowRecovery {
    * Whether this process registered a workflow function under the listed name. The DBOS lookup
    * returns `undefined` for an unknown workflow name but throws for an unknown class name, as when
    * a class-based workflow has since been removed; recovery treats that throw as not registered.
-   * A throw for a free-function row (`workflowClassName === ''`) is not that case and propagates,
+   * A throw for a free-function row (`workflowClassName === ''`) is not that case and propagates as a `StrandedWorkflowLookupError` naming the row,
    * so a change in DBOS cannot silently leave every stranded workflow alone.
    *
    * The lookup is `getFunctionRegistrationByName` from `@dbos-inc/dbos-sdk/internal/decorators`,
@@ -187,7 +191,11 @@ export class DbosStrandedWorkflowRecovery implements StrandedWorkflowRecovery {
       );
     } catch (error) {
       if (workflow.workflowClassName === '') {
-        throw error;
+        throw new StrandedWorkflowLookupError({
+          workflowId: workflow.workflowID,
+          workflowName: workflow.workflowName,
+          cause: error,
+        });
       }
       return false;
     }
