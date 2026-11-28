@@ -7,6 +7,7 @@ import {
   postgresUrlSchema,
 } from '#src/platform/definitions/config/app-config.ts';
 import { WorkflowRuntimeError } from '#src/platform/errors.ts';
+import { StrandedWorkflowLookupError } from '#src/platform/services/workflows/stranded-workflow-recovery-errors.ts';
 import {
   DbosStrandedWorkflowRecovery,
   type StrandedWorkflowRecovery,
@@ -155,7 +156,13 @@ export class DbosWorkflowRuntime implements WorkflowRuntime {
       await this.recovery.recover();
     } catch (error) {
       DBOS.logger.warn(
-        `Recovering stranded workflows failed: ${error instanceof Error ? error.name : 'non-error thrown'}`,
+        `Recovering stranded workflows failed: ${
+          error instanceof StrandedWorkflowLookupError
+            ? `${error.name} for workflow ${error.workflowId} (${error.workflowName})`
+            : error instanceof Error
+              ? error.name
+              : 'non-error thrown'
+        }`,
       );
     }
   }
