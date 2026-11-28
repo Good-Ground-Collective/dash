@@ -47,9 +47,7 @@ beforeEach(() => {
 afterEach(async () => {
   fixture.end();
   if (databaseUrl !== null) {
-    await vi.waitFor(async () => {
-      expect(await fixture.unfinished()).toHaveLength(0);
-    }, settle);
+    await fixture.untilSettled();
   }
 });
 
@@ -121,13 +119,21 @@ describe.skipIf(databaseUrl === null)(
       await off.activate();
       writer.release();
 
-      await vi.waitFor(async () => {
-        expect(await fixture.unfinished()).toHaveLength(0);
-      }, settle);
+      await fixture.untilSettled();
       await expect(fixture.statusesOf(runIds)).resolves.toEqual([
         'CANCELLED',
         'CANCELLED',
       ]);
+    }, 30_000);
+
+    it('ends a run dequeued before activation with no briefing, no writer call and no error', async () => {
+      const [, ...queuedIds] = await fixture.queueBehindHeldRun();
+
+      await fixture.releaseHeldRunWithoutWriter();
+
+      await expect(fixture.statusesOf(queuedIds)).resolves.toEqual(['SUCCESS']);
+      expect(briefings.briefings.map(({ userId }) => userId)).toEqual([adaId]);
+      expect(writer.calls).toBe(1);
     }, 30_000);
 
     it('deletes the leftover hourly schedule and resolves', async () => {

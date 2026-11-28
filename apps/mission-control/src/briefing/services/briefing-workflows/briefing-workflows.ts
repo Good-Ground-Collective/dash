@@ -81,7 +81,8 @@ export interface BriefingWorkflows extends WorkflowModule {
  * person whose own clock reads one of the briefing hours; see `BriefingSchedule` for why
  * zones on a 30- or 45-minute offset are briefed at :30 or :45. Without a configured writer
  * nothing is scheduled, and activation deletes a leftover schedule and cancels any run still
- * waiting on the queue, since such a run could only fail.
+ * waiting on the queue, since such a run could only fail. A run that is dequeued before
+ * activation cancels it ends without a briefing, rather than failing.
  */
 export class DbosBriefingWorkflows implements BriefingWorkflows {
   private readonly briefings: BriefingRepository;
@@ -210,7 +211,7 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
   }): Promise<void> {
     const generation = this.generation;
     if (generation === null) {
-      throw new BriefingNotConfiguredError();
+      return;
     }
     const runId = DBOS.workflowID;
     if (runId === undefined) {

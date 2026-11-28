@@ -238,6 +238,33 @@ export class BriefingWorkflowsFixture {
     return Object.create(this.workflows, { generation: { value: null } });
   }
 
+  /**
+   * Releases the held run and lets every run still queued be dequeued while the launched
+   * instance has no writer, as in a process restarted without `OPENAI_API_KEY`. The writer
+   * comes back once nothing is unfinished.
+   */
+  async releaseHeldRunWithoutWriter(): Promise<void> {
+    const configured = Object.getOwnPropertyDescriptor(
+      this.workflows,
+      'generation',
+    );
+    Object.defineProperty(this.workflows, 'generation', { value: null });
+    try {
+      this.writer.release();
+      await this.untilSettled();
+    } finally {
+      if (configured !== undefined) {
+        Object.defineProperty(this.workflows, 'generation', configured);
+      }
+    }
+  }
+
+  async untilSettled(): Promise<void> {
+    await vi.waitFor(async () => {
+      expect(await this.unfinished()).toHaveLength(0);
+    }, settle);
+  }
+
   async unfinished() {
     return DBOS.listWorkflows({
       workflowName: 'briefingGenerate',
