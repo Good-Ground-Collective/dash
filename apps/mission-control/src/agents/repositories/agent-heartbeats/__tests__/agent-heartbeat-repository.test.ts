@@ -259,3 +259,49 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentHeartbeatRepository whenAdvanced',
+  () => {
+    it('runs whenAdvanced on the heartbeat’s transaction only when the state moved, and rolls the heartbeat back when it throws', async () => {
+      const { heartbeats, sessions } = AgentRecordsDatabase.required(store);
+      const advanced: number[] = [];
+      const whenAdvanced = async (props: {
+        state: { highestSeq: number };
+      }): Promise<void> => {
+        advanced.push(props.state.highestSeq);
+        await Promise.resolve();
+      };
+
+      await heartbeats.record(
+        AgentRecordsDatabase.record({ seq: 6 }),
+        whenAdvanced,
+      );
+      await heartbeats.record(
+        AgentRecordsDatabase.record({ seq: 5 }),
+        whenAdvanced,
+      );
+      await heartbeats.record(
+        AgentRecordsDatabase.record({ seq: 6 }),
+        whenAdvanced,
+      );
+      const failed = heartbeats.record(
+        AgentRecordsDatabase.record({ seq: 7, status: 'complete' }),
+        async () => {
+          await Promise.resolve();
+          throw new Error('triage failed');
+        },
+      );
+      await expect(failed).rejects.toThrow('triage failed');
+      const retry = await heartbeats.record(
+        AgentRecordsDatabase.record({ seq: 7, status: 'complete' }),
+        whenAdvanced,
+      );
+      const [state] = await sessions.listUpdatedSince({ since: new Date(0) });
+
+      expect(advanced).toEqual([6, 7]);
+      expect(retry.outcome).toBe('created');
+      expect(state).toMatchObject({ highestSeq: 7, status: 'complete' });
+    });
+  },
+);

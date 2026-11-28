@@ -18,44 +18,38 @@ export class InMemoryAgentRecords
   private readonly reporters = new Map<string, string>();
   private readonly states = new Map<string, AgentSessionState>();
 
-  async record(record: AgentHeartbeatRecord): Promise<RecordedAgentHeartbeat> {
-    const { payload } = record.message;
-    const stored = this.heartbeats.find(
-      (heartbeat) =>
-        this.reporters.get(heartbeat.id) === record.reportedBy &&
-        heartbeat.sessionId === payload.sessionId &&
-        heartbeat.seq === payload.seq,
+  /** The status of a session's own row, or `null` when it has none. */
+  parentStatus(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): string | null {
+    return (
+      this.states.get(`${props.reportedBy}/${props.sessionId}/`)?.status ?? null
     );
-    if (stored !== undefined) {
-      return { outcome: 'duplicate', heartbeat: stored, session: null };
-    }
+  }
 
-    const heartbeat: StoredAgentHeartbeat = {
-      id: crypto.randomUUID(),
-      reporterName: record.reporterName,
-      benchId: record.benchId,
-      sessionId: payload.sessionId,
-      seq: payload.seq,
-      agentId: payload.agentId ?? null,
-      harness: payload.harness,
-      status: payload.status,
-      summary: payload.summary ?? null,
-      question: payload.question ?? null,
-      error: payload.error ?? null,
-      taskId: payload.taskId ?? null,
-      workspace: payload.workspace ?? null,
-      machine: payload.machine ?? null,
-      agent: payload.agent ?? null,
-      emittedAt: record.message.emittedAt,
-      receivedAt: new Date().toISOString(),
+  async record(
+    record: AgentHeartbeatRecord,
+    whenAdvanced?: (advanced: {
+      state: AgentSessionState;
+      transaction: DatabaseExecutor | null;
+    }) => Promise<void>,
+  ): Promise<RecordedAgentHeartbeat> {
+    const before = {
+      heartbeats: [...this.heartbeats],
+      reporters: new Map(this.reporters),
+      states: new Map(this.states),
     };
-    this.heartbeats.push(heartbeat);
-    this.reporters.set(heartbeat.id, record.reportedBy);
-    return {
-      outcome: 'created',
-      heartbeat,
-      session: this.advance({ reportedBy: record.reportedBy, heartbeat }),
-    };
+    try {
+      return await this.store(record, whenAdvanced);
+    } catch (error) {
+      this.heartbeats.splice(0, this.heartbeats.length, ...before.heartbeats);
+      this.reporters.clear();
+      before.reporters.forEach((value, key) => this.reporters.set(key, value));
+      this.states.clear();
+      before.states.forEach((value, key) => this.states.set(key, value));
+      throw error;
+    }
   }
 
   async deleteReceivedBefore(props: { cutoff: Date }): Promise<number> {
@@ -134,6 +128,54 @@ export class InMemoryAgentRecords
       }
     }
     return changed;
+  }
+
+  private async store(
+    record: AgentHeartbeatRecord,
+    whenAdvanced:
+      | ((advanced: {
+          state: AgentSessionState;
+          transaction: DatabaseExecutor | null;
+        }) => Promise<void>)
+      | undefined,
+  ): Promise<RecordedAgentHeartbeat> {
+    const { payload } = record.message;
+    const stored = this.heartbeats.find(
+      (heartbeat) =>
+        this.reporters.get(heartbeat.id) === record.reportedBy &&
+        heartbeat.sessionId === payload.sessionId &&
+        heartbeat.seq === payload.seq,
+    );
+    if (stored !== undefined) {
+      return { outcome: 'duplicate', heartbeat: stored, session: null };
+    }
+
+    const heartbeat: StoredAgentHeartbeat = {
+      id: crypto.randomUUID(),
+      reporterName: record.reporterName,
+      benchId: record.benchId,
+      sessionId: payload.sessionId,
+      seq: payload.seq,
+      agentId: payload.agentId ?? null,
+      harness: payload.harness,
+      status: payload.status,
+      summary: payload.summary ?? null,
+      question: payload.question ?? null,
+      error: payload.error ?? null,
+      taskId: payload.taskId ?? null,
+      workspace: payload.workspace ?? null,
+      machine: payload.machine ?? null,
+      agent: payload.agent ?? null,
+      emittedAt: record.message.emittedAt,
+      receivedAt: new Date().toISOString(),
+    };
+    this.heartbeats.push(heartbeat);
+    this.reporters.set(heartbeat.id, record.reportedBy);
+    const session = this.advance({ reportedBy: record.reportedBy, heartbeat });
+    if (session !== null) {
+      await whenAdvanced?.({ state: session, transaction: null });
+    }
+    return { outcome: 'created', heartbeat, session };
   }
 
   private advance(props: {

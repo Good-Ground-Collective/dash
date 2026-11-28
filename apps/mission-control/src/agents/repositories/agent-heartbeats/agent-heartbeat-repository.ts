@@ -12,7 +12,10 @@ import { AgentHeartbeatRows } from '#src/agents/repositories/agent-heartbeats/ag
 import { agentHeartbeatTable } from '#src/agents/repositories/agent-heartbeats/agent-heartbeats-table.ts';
 import { AgentSessionRows } from '#src/agents/repositories/agent-sessions/agent-session-rows.ts';
 import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 type Transaction = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
 
@@ -26,8 +29,14 @@ export interface RecordedAgentHeartbeat extends AgentHeartbeatReport {
 }
 
 export interface AgentHeartbeatRepository {
-  /** Stores a heartbeat unless the same principal already stored its `(sessionId, seq)`, and moves that principal's session or subagent state forward when its `seq` is the highest seen. A duplicate answers only the caller's own row, and no principal can read or move another's. */
-  record(record: AgentHeartbeatRecord): Promise<RecordedAgentHeartbeat>;
+  /** Stores a heartbeat unless the same principal already stored its `(sessionId, seq)`, and moves that principal's session or subagent state forward when its `seq` is the highest seen. A duplicate answers only the caller's own row, and no principal can read or move another's. When the state moved, `whenAdvanced` runs on the same transaction, under the row lock the move took, before it commits; if it throws, the heartbeat and the move are rolled back with it. */
+  record(
+    record: AgentHeartbeatRecord,
+    whenAdvanced?: (advanced: {
+      state: AgentSessionState;
+      transaction: DatabaseExecutor | null;
+    }) => Promise<void>,
+  ): Promise<RecordedAgentHeartbeat>;
   /** Deletes heartbeats received before `cutoff`, and answers how many. Session state stays. */
   deleteReceivedBefore(props: { cutoff: Date }): Promise<number>;
 }
@@ -42,7 +51,13 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
       drizzleAgentHeartbeatRepositoryPropsSchema.parse(props).database;
   }
 
-  async record(record: AgentHeartbeatRecord): Promise<RecordedAgentHeartbeat> {
+  async record(
+    record: AgentHeartbeatRecord,
+    whenAdvanced?: (advanced: {
+      state: AgentSessionState;
+      transaction: DatabaseExecutor | null;
+    }) => Promise<void>,
+  ): Promise<RecordedAgentHeartbeat> {
     return this.database.orm.transaction(async (transaction) => {
       const [inserted] = await transaction
         .insert(agentHeartbeatTable)
@@ -73,6 +88,9 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
         transaction,
         record,
       });
+      if (session !== null) {
+        await whenAdvanced?.({ state: session, transaction });
+      }
       return {
         outcome: 'created',
         heartbeat: AgentHeartbeatRows.heartbeat(inserted),

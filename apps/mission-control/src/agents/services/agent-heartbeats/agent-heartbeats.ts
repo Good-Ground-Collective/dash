@@ -9,7 +9,10 @@ import type {
 import { AgentMismatchError } from '#src/agents/errors.ts';
 import type { AgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
-import type { NeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import type {
+  HeartbeatTriageOutcome,
+  NeedsYouTriage,
+} from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const callerCheckedAgentHeartbeatsPropsSchema = z.object({
@@ -33,7 +36,7 @@ export interface AgentHeartbeats {
   }): Promise<AgentHeartbeatBatchResult[]>;
 }
 
-/** Publishes `agent.session.updated` and triages Needs you each time a heartbeat moves a session or subagent forward. */
+/** Publishes `agent.session.updated` each time a heartbeat moves a session or subagent forward. Needs you is triaged in the heartbeat's own transaction, so a triage failure rolls the heartbeat back for the sender's retry, and its events are published once the transaction has committed. */
 export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
   private readonly repository: AgentHeartbeatRepository;
   private readonly liveEvents: LiveEvents;
@@ -79,19 +82,27 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
     message: AgentHeartbeatMessage;
   }): Promise<AgentHeartbeatReport> {
     const { account } = props.caller;
-    const recorded = await this.repository.record({
-      reporterName: props.reporterName,
-      benchId: account.kind === 'bench' ? account.benchId : null,
-      reportedBy: props.caller.principalId,
-      message: props.message,
-    });
+    const triaged: HeartbeatTriageOutcome[] = [];
+    const recorded = await this.repository.record(
+      {
+        reporterName: props.reporterName,
+        benchId: account.kind === 'bench' ? account.benchId : null,
+        reportedBy: props.caller.principalId,
+        message: props.message,
+      },
+      async ({ state, transaction }) => {
+        triaged.push(await this.triage.triage({ state, transaction }));
+      },
+    );
 
     if (recorded.session !== null) {
       this.liveEvents.publish({
         type: 'agent.session.updated',
         data: z.json().parse(recorded.session),
       });
-      await this.triage.triage(recorded.session);
+    }
+    for (const outcome of triaged) {
+      this.triage.announce(outcome);
     }
     return { outcome: recorded.outcome, heartbeat: recorded.heartbeat };
   }
