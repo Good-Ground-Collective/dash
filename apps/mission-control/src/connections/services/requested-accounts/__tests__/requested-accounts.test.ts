@@ -102,4 +102,20 @@ describe('RequestedAccounts through an expired link', () => {
     );
     expect(harness.installRequests.requests.size).toBe(0);
   });
+
+  it('treats a request with no state as an ordinary request, and records nothing', async () => {
+    const harness = await reads.linked();
+
+    const response = await (
+      await harness.start()
+    ).inject({
+      url: '/integrations/github/setup?setup_action=request',
+      headers: ConnectionsHarness.cookie(adaId),
+    });
+
+    expect(response.headers.location).toBe(
+      `${webOrigin}/setup/github?connect=requested&provider=github`,
+    );
+    expect(harness.installRequests.requests.size).toBe(0);
+  });
 });

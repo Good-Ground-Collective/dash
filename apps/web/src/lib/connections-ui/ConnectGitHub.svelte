@@ -69,8 +69,8 @@
   };
 
   /**
-   * Loads the list, and looks the looked-up organisations up again so their install links are
-   * fresh. A quiet reload, as when the tab comes back into view, keeps what's shown until the
+   * Loads the list and shows it, then, when it is linked, looks the looked-up organisations up
+   * again so their install links are fresh. A quiet reload, as when the tab comes back into view, keeps what's shown until the
    * answer arrives. After Try again, focus moves to the list so it's announced.
    */
   const load = async (props: { quiet: boolean; refocus: boolean }) => {
@@ -79,16 +79,16 @@
     if (!props.quiet) current = ConnectGithubFlow.start();
 
     const before = lookedUp;
-    const [next, refreshed] = await Promise.all([
-      flow.load(),
-      requests.refresh(before),
-    ]);
+    const next = await flow.load();
     if (!(props.quiet && next.state === 'failed')) current = next;
-    lookedUp = OrganizationRequestFlow.withRefreshed({
-      before,
-      refreshed,
-      current: lookedUp,
-    });
+    if (next.state === 'linked' && before.length > 0) {
+      const refreshed = await requests.refresh(before);
+      lookedUp = OrganizationRequestFlow.withRefreshed({
+        before,
+        refreshed,
+        current: lookedUp,
+      });
+    }
     busy = false;
 
     summary = ConnectGithubFlow.summary(current);

@@ -130,7 +130,9 @@ export class ConnectRoutes {
     const returnTo = state?.returnTo ?? this.paths.defaultReturnTo;
 
     if (query.setupAction === 'request') {
-      return this.request({ reply, userId, state });
+      return query.state === undefined
+        ? this.finish({ reply, outcome: 'requested' })
+        : this.request({ reply, userId, state });
     }
     if (query.installationId === undefined) {
       return this.finish({
@@ -150,9 +152,9 @@ export class ConnectRoutes {
   }
 
   /**
-   * The provider has already sent the request to the organisation's owners. Without a valid
-   * state, as when the link expired, Dash can't tell which account it was for, so the person
-   * hears that it wasn't recorded rather than that it was.
+   * The provider has already sent the request to the organisation's owners. One with no state at
+   * all, as from the provider's own picker, is handled before this. With a state that expired or
+   * is invalid, Dash can't tell which account it was for, so the person hears it wasn't recorded.
    */
   private async request(props: {
     reply: FastifyReply;

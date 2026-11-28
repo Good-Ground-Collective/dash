@@ -248,6 +248,61 @@ test('coming back to the tab gives a looked-up organisation a fresh install link
   await expect(link).not.toHaveAttribute('href', before);
 });
 
+test('the list shows as soon as it loads, without waiting for the organisation lookups', async () => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/integrations/github/accounts/lookup*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.request.get(
+    `${missionControl}/integrations/github/__stub/install?login=rate-limited`,
+    { maxRedirects: 0 },
+  );
+
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  await expect(ConnectStep.row('rate-limited')).toContainText(
+    'All repositories (12)',
+  );
+  const answered = page.waitForResponse((response) =>
+    response.url().includes('/accounts/lookup'),
+  );
+  release();
+  await answered;
+  await page.unroute('**/integrations/github/accounts/lookup*');
+});
+
+test('no organisation lookups run when the list isn’t linked', async () => {
+  await ConnectStep.scenario('authorize');
+  let lookups = 0;
+  await page.route('**/integrations/github/accounts/lookup*', async (route) => {
+    lookups += 1;
+    await route.continue();
+  });
+  const answered = page.waitForResponse(
+    (response) =>
+      /\/integrations\/github\/accounts\?/u.test(response.url()) &&
+      response.status() === 200,
+  );
+
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await answered;
+
+  await expect(
+    ConnectStep.accounts().getByRole('link', { name: 'Connect GitHub' }),
+  ).toBeVisible();
+  expect(lookups).toBe(0);
+  await page.unroute('**/integrations/github/accounts/lookup*');
+  await ConnectStep.scenario('linked');
+});
+
 test('a request through a link that expired says Dash didn’t record it', async () => {
   await page.goto(
     '/setup/github?connect=error&provider=github&reason=request-unrecorded',
