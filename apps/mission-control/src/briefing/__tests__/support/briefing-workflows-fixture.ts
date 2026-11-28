@@ -1,5 +1,6 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
+import { expect, vi } from 'vitest';
 
 import {
   FixedOwnerTimeZone,
@@ -14,6 +15,10 @@ import { DbosBriefingWorkflows } from '#src/briefing/services/briefing-workflows
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import {
+  adaId,
+  graceId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 
 export const settle = { timeout: 15_000, interval: 100 };
@@ -197,6 +202,67 @@ export class BriefingWorkflowsFixture {
 
   async started() {
     return DBOS.listWorkflows({ workflowName: 'briefingGenerate' });
+  }
+
+  /** Holds the writer so one run is in progress, then queues a run for another person behind it. Returns both run ids. */
+  async queueBehindHeldRun(): Promise<string[]> {
+    this.writer.held = true;
+    const running = await this.workflows.regenerate({
+      userId: adaId,
+      trigger: 'manual',
+    });
+    await vi.waitFor(() => {
+      expect(this.writer.calls).toBe(1);
+    }, settle);
+    const queued = await this.workflows.regenerate({
+      userId: graceId,
+      trigger: 'manual',
+    });
+    return [running.runId, queued.runId];
+  }
+
+  async statusesOf(runIds: string[]) {
+    return Promise.all(
+      runIds.map(
+        async (runId) => (await DBOS.getWorkflowStatus(runId))?.status,
+      ),
+    );
+  }
+
+  /**
+   * An instance with no writer that stands in for the process restarting without
+   * `OPENAI_API_KEY`. DBOS fixes its registry at launch, so it inherits the registrations this
+   * fixture's launched instance made rather than registering its own.
+   */
+  registeredWithoutWriter(): DbosBriefingWorkflows {
+    return Object.create(this.workflows, { generation: { value: null } });
+  }
+
+  /**
+   * Releases the held run and lets every run still queued be dequeued while the launched
+   * instance has no writer, as in a process restarted without `OPENAI_API_KEY`. The writer
+   * comes back once nothing is unfinished.
+   */
+  async releaseHeldRunWithoutWriter(): Promise<void> {
+    const configured = Object.getOwnPropertyDescriptor(
+      this.workflows,
+      'generation',
+    );
+    Object.defineProperty(this.workflows, 'generation', { value: null });
+    try {
+      this.writer.release();
+      await this.untilSettled();
+    } finally {
+      if (configured !== undefined) {
+        Object.defineProperty(this.workflows, 'generation', configured);
+      }
+    }
+  }
+
+  async untilSettled(): Promise<void> {
+    await vi.waitFor(async () => {
+      expect(await this.unfinished()).toHaveLength(0);
+    }, settle);
   }
 
   async unfinished() {
