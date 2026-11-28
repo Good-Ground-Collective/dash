@@ -106,22 +106,6 @@ describe('FeedRows.checks', () => {
   });
 });
 
-describe('FeedRows.failedRun', () => {
-  it('names the workflow, branch and run number', () => {
-    expect(
-      FeedRows.failedRun(SampleFeed.run({ conclusion: 'timed_out' })),
-    ).toEqual({
-      id: 'RUN_1',
-      href: 'https://github.com/acme-labs/api/actions/runs/9',
-      title: 'CI',
-      context: 'acme-labs/api · main',
-      detail: 'Run #9',
-      updatedAt: new Date('2026-11-27T09:00:00Z'),
-      badges: [{ label: 'Timed out', tone: 'bad' }],
-    });
-  });
-});
-
 describe('FeedRows.assignedIssue', () => {
   it('links to the issue and names its author', () => {
     const row = FeedRows.assignedIssue(SampleFeed.issue());

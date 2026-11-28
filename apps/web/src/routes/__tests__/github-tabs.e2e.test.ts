@@ -35,10 +35,15 @@ test('the tabs are links with counts, and the active one survives a reload', asy
   ).toHaveAttribute('aria-current', 'page');
   await expect(
     tabs.getByRole('link', { name: /^Review requests/u }),
-  ).toContainText('4');
-  await expect(tabs.getByRole('link', { name: /^My PRs/u })).toContainText('3');
-  await expect(tabs.getByRole('link', { name: /^Assigned/u })).toContainText(
-    '2',
+  ).toHaveText(/^Review requests\s*4\s*in total$/u);
+  await expect(tabs.getByRole('link', { name: /^My PRs/u })).toHaveText(
+    /^My PRs\s*3\s*in total$/u,
+  );
+  await expect(tabs.getByRole('link', { name: /^Assigned/u })).toHaveText(
+    /^Assigned\s*2\s*in total$/u,
+  );
+  await expect(tabs.getByRole('link', { name: /^CI/u })).toHaveText(
+    /^CI\s*2\s*in total$/u,
   );
 
   await tabs.getByRole('link', { name: /^My PRs/u }).click();

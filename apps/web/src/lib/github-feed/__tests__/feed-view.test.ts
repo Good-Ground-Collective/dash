@@ -148,7 +148,7 @@ describe('GithubFeedView account filter', () => {
 
     expect(view.account).toBe('night-shift');
     expect(view.unknownAccount).toBeNull();
-    expect(view.tabs.map((tab) => tab.count)).toEqual([1, 0, 0]);
+    expect(view.tabs.map((tab) => tab.count)).toEqual([1, 0, 0, 0]);
     expect(view.connectionStatuses.map((status) => status.login)).toEqual([
       'night-shift',
     ]);
@@ -159,7 +159,7 @@ describe('GithubFeedView account filter', () => {
 
     expect(view.account).toBeNull();
     expect(view.unknownAccount).toBe('nobody');
-    expect(view.tabs.map((tab) => tab.count)).toEqual([3, 0, 1]);
+    expect(view.tabs.map((tab) => tab.count)).toEqual([3, 0, 1, 0]);
   });
 
   it('treats an empty account as no filter', () => {
@@ -200,12 +200,19 @@ describe('GithubFeedView tabs', () => {
         href: '/github?account=acme-labs&tab=assigned',
         current: true,
       },
+      {
+        key: 'ci',
+        label: 'CI',
+        count: 0,
+        href: '/github?account=acme-labs&tab=ci',
+        current: false,
+      },
     ]);
   });
 
   it('defaults to review for a missing or unknown tab', () => {
     expect(new GithubFeedView({ feed }).tab).toBe('review');
-    expect(new GithubFeedView({ feed, tab: 'ci' }).tab).toBe('review');
+    expect(new GithubFeedView({ feed, tab: 'bogus' }).tab).toBe('review');
     expect(new GithubFeedView({ feed, tab: null }).tab).toBe('review');
   });
 
@@ -216,6 +223,7 @@ describe('GithubFeedView tabs', () => {
       '/github?tab=review',
       '/github?tab=mine',
       '/github?tab=assigned',
+      '/github?tab=ci',
     ]);
   });
 });

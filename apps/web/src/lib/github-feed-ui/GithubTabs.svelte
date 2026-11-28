@@ -26,10 +26,12 @@
 
 <style>
   .tabs {
+    min-width: 0;
     border-bottom: var(--border-hairline) solid var(--line);
   }
 
   ul {
+    position: relative;
     display: flex;
     gap: var(--space-1);
     overflow-x: auto;
