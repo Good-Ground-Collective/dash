@@ -5,6 +5,19 @@ import { needsYouKindSchema } from '#src/agents/definitions/needs-you-kind/needs
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
+/** Where the item's agent is running, read from its session when the item is listed or opened. */
+export const needsYouWhereSchema = z.object({
+  harness: z.string(),
+  machine: z
+    .string()
+    .nullable()
+    .describe('The latest machine the session reported.'),
+  benchId: z.string().nullable(),
+  reporterName: z.string().describe('The name the hooks report as.'),
+});
+
+export type NeedsYouWhere = z.infer<typeof needsYouWhereSchema>;
+
 /** Something waiting on a person. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
 export const needsYouItemSchema = z.object({
   id: z.uuid(),
@@ -21,6 +34,11 @@ export const needsYouItemSchema = z.object({
     .nullable()
     .describe(
       'The question exactly as the agent sent it. `null` when it reported needing input without one.',
+    ),
+  where: needsYouWhereSchema
+    .nullable()
+    .describe(
+      'Where the agent is running. `null` while the session has not reported its own state.',
     ),
   openedAt: timestampSchema.describe('When Mission Control raised the item.'),
   resolvedAt: timestampSchema

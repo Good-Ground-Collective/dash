@@ -62,6 +62,7 @@ export class InMemoryNeedsYouItems
       agentId: props.agentId,
       question: props.question,
       kind: props.kind,
+      where: this.whereOf(props),
       openedAt: new Date().toISOString(),
       resolvedAt: null,
     };
@@ -109,6 +110,20 @@ export class InMemoryNeedsYouItems
     return this.items
       .filter((item) => item.resolvedAt === null)
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+  }
+
+  private whereOf(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): NeedsYouItem['where'] {
+    const state = this.records?.parentState(props) ?? null;
+    if (state === null) return null;
+    return {
+      harness: state.harness,
+      machine: state.machine,
+      benchId: state.benchId,
+      reporterName: state.reporterName,
+    };
   }
 
   private resolveWhere(

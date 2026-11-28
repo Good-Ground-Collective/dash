@@ -62,6 +62,48 @@ describe('GET /api/needs-you', () => {
   });
 });
 
+describe('Needs you where', () => {
+  it('carries where the agent runs on the listed item and on needs-you.opened', async () => {
+    await served.heartbeat({
+      seq: 1,
+      status: 'question',
+      question,
+      machine: 'studio-mini',
+    });
+    const where = {
+      harness: 'claude-code',
+      machine: 'studio-mini',
+      benchId: 'studio-mac',
+      reporterName: 'seth-laptop',
+    };
+
+    expect(await served.openNeedsYou()).toMatchObject([{ where }]);
+    const opened = served.published.filter(
+      (event) => event.type === 'needs-you.opened',
+    );
+    expect(opened).toMatchObject([{ data: { where } }]);
+  });
+
+  it('says where a session that has not reported a machine runs without one', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { where: { harness: 'claude-code', machine: null } },
+    ]);
+  });
+
+  it('has no where while only a subagent has reported', async () => {
+    await served.heartbeat({
+      seq: 1,
+      agentId: 'plan-1',
+      status: 'question',
+      question,
+    });
+
+    expect(await served.openNeedsYou()).toMatchObject([{ where: null }]);
+  });
+});
+
 describe('Needs you triage opening', () => {
   it('opens one item carrying the question verbatim for a needs-input heartbeat', async () => {
     await served.heartbeat({ seq: 1, status: 'question', question });

@@ -41,6 +41,14 @@ export class InMemoryAgentRecords
     );
   }
 
+  /** A session's own row, or `null` when it has none. */
+  parentState(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): AgentSessionState | null {
+    return this.states.get(`${props.reportedBy}/${props.sessionId}/`) ?? null;
+  }
+
   async record(
     record: AgentHeartbeatRecord,
     whenAdvanced?: (advanced: {

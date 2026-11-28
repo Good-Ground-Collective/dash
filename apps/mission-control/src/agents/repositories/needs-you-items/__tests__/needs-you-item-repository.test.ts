@@ -161,6 +161,76 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository where',
+  () => {
+    const where = {
+      harness: 'claude-code',
+      machine: 'studio-mini',
+      benchId: 'studio-mac',
+      reporterName: 'seth-laptop',
+    };
+
+    it('carries where the session runs when opening, listing and resolving', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          sessionId: session.sessionId,
+          machine: 'studio-mini',
+        }),
+      );
+
+      const opened = await needsYou.open({
+        ...session,
+        agentId: 'plan-1',
+        question,
+        kind,
+      });
+      const listed = await needsYou.listOpen();
+      const resolved = await needsYou.resolveSession(session);
+
+      expect(opened).toMatchObject({ where });
+      expect(listed).toMatchObject([{ where }]);
+      expect(resolved).toMatchObject([{ where }]);
+    });
+
+    it('has no where when the session has not reported its own row, or another key reported it', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          sessionId: session.sessionId,
+          agentId: 'plan-1',
+        }),
+      );
+      await heartbeats.record(
+        AgentRecordsDatabase.record(
+          { seq: 1, sessionId: 'session-1' },
+          { reportedBy: reporterIds.other },
+        ),
+      );
+
+      const noParent = await needsYou.open({
+        ...session,
+        agentId: 'plan-1',
+        question,
+        kind,
+      });
+
+      expect(noParent?.where).toBeNull();
+      const other = await needsYou.open({
+        reportedBy: reporterIds.other,
+        sessionId: 'session-1',
+        agentId: null,
+        question,
+        kind,
+      });
+      expect(other?.where).toMatchObject({ harness: 'claude-code' });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleNeedsYouItemRepository ended sessions',
   () => {
     it.each(['complete', 'failed', 'error'] as const)(
