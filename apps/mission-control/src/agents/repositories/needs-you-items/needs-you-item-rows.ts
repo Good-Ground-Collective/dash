@@ -24,18 +24,26 @@ export class NeedsYouItemRows {
     return agentId ?? parentAgentId;
   }
 
-  /** Where a session's own row says its agent runs, or `null` when it has no such row. */
-  static where(session: SessionRow | undefined): NeedsYouWhere | null {
-    if (session === undefined) return null;
+  /** Where a session runs, from its own row, or else from the earliest of its subagents' rows, or `null` when it has none. A subagent's row never supplies `machine`. */
+  static where(sessions: SessionRow[]): NeedsYouWhere | null {
+    const own = sessions.find((row) => row.agentId === parentAgentId);
+    const source =
+      own ??
+      sessions.toSorted(
+        (a, b) =>
+          a.startedAt.getTime() - b.startedAt.getTime() ||
+          a.agentId.localeCompare(b.agentId),
+      )[0];
+    if (source === undefined) return null;
     return {
-      harness: session.harness,
-      machine: session.machine,
-      benchId: session.benchId,
-      reporterName: session.reporterName,
+      harness: source.harness,
+      machine: own?.machine ?? null,
+      benchId: source.benchId,
+      reporterName: source.reporterName,
     };
   }
 
-  static item(row: NeedsYouItemRow, session?: SessionRow): NeedsYouItem {
+  static item(row: NeedsYouItemRow, sessions: SessionRow[] = []): NeedsYouItem {
     return {
       id: row.id,
       reportedBy: row.reportedBy,
@@ -43,7 +51,7 @@ export class NeedsYouItemRows {
       agentId: storedAgentIdSchema.parse(row.agentId),
       kind: row.kind,
       question: row.question,
-      where: NeedsYouItemRows.where(session),
+      where: NeedsYouItemRows.where(sessions),
       openedAt: row.openedAt.toISOString(),
       resolvedAt: row.resolvedAt?.toISOString() ?? null,
     };

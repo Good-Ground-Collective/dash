@@ -58,7 +58,7 @@ export interface NeedsYouItemRepository {
     sessionId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem[]>;
-  /** The 100 newest open items, newest first. Each carries `where` from its session. */
+  /** The 100 newest open items, newest first. Each carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(): Promise<NeedsYouItem[]>;
 }
 
@@ -199,7 +199,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return DrizzleNeedsYouItemRepository.withWhere({ executor, rows });
   }
 
-  /** The rows as items, each with where its session's own row says it runs. */
+  /** The rows as items, each with where its session runs, read from the session's own row or else a subagent's. */
   private static async withWhere(props: {
     executor: DatabaseExecutor;
     rows: (typeof needsYouItemTable.$inferSelect)[];
@@ -209,14 +209,11 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       .select()
       .from(agentSessionTable)
       .where(
-        and(
-          eq(agentSessionTable.agentId, parentAgentId),
-          or(
-            ...props.rows.map((row) =>
-              and(
-                eq(agentSessionTable.reportedBy, row.reportedBy),
-                eq(agentSessionTable.sessionId, row.sessionId),
-              ),
+        or(
+          ...props.rows.map((row) =>
+            and(
+              eq(agentSessionTable.reportedBy, row.reportedBy),
+              eq(agentSessionTable.sessionId, row.sessionId),
             ),
           ),
         ),
@@ -224,7 +221,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return props.rows.map((row) =>
       NeedsYouItemRows.item(
         row,
-        sessions.find(
+        sessions.filter(
           (session) =>
             session.reportedBy === row.reportedBy &&
             session.sessionId === row.sessionId,

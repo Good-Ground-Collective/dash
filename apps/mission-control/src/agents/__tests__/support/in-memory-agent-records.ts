@@ -41,12 +41,16 @@ export class InMemoryAgentRecords
     );
   }
 
-  /** A session's own row, or `null` when it has none. */
-  parentState(props: {
+  /** Every row of a session, its own and its subagents'. */
+  sessionStates(props: {
     reportedBy: string;
     sessionId: string;
-  }): AgentSessionState | null {
-    return this.states.get(`${props.reportedBy}/${props.sessionId}/`) ?? null;
+  }): AgentSessionState[] {
+    return [...this.states.values()].filter(
+      (state) =>
+        state.reportedBy === props.reportedBy &&
+        state.sessionId === props.sessionId,
+    );
   }
 
   async record(

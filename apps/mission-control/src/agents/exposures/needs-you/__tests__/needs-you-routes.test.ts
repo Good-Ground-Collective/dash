@@ -91,16 +91,68 @@ describe('Needs you where', () => {
       { where: { harness: 'claude-code', machine: null } },
     ]);
   });
+});
 
-  it('has no where while only a subagent has reported', async () => {
+describe('Needs you where from subagents', () => {
+  it('takes where from a subagent’s row while only a subagent has reported, without a machine', async () => {
+    await served.heartbeat({
+      seq: 1,
+      agentId: 'plan-1',
+      status: 'question',
+      question,
+      machine: 'studio-mini',
+    });
+    const where = {
+      harness: 'claude-code',
+      machine: null,
+      benchId: 'studio-mac',
+      reporterName: 'seth-laptop',
+    };
+
+    expect(await served.openNeedsYou()).toMatchObject([{ where }]);
+    const opened = served.published.filter(
+      (event) => event.type === 'needs-you.opened',
+    );
+    expect(opened).toMatchObject([{ data: { where } }]);
+  });
+
+  it('reads where when listing and resolving, so a machine the session reports later shows', async () => {
     await served.heartbeat({
       seq: 1,
       agentId: 'plan-1',
       status: 'question',
       question,
     });
+    await served.heartbeat({
+      seq: 2,
+      status: 'working',
+      machine: 'studio-mini',
+    });
 
-    expect(await served.openNeedsYou()).toMatchObject([{ where: null }]);
+    expect(await served.openNeedsYou()).toMatchObject([
+      { where: { machine: 'studio-mini' } },
+    ]);
+    await served.heartbeat({ seq: 3, agentId: 'plan-1', status: 'working' });
+    const resolved = served.published.filter(
+      (event) => event.type === 'needs-you.resolved',
+    );
+    expect(resolved).toMatchObject([
+      { data: { where: { machine: 'studio-mini' } } },
+    ]);
+  });
+
+  it('says where the session’s own row runs ahead of a subagent’s', async () => {
+    await served.heartbeat({
+      seq: 1,
+      agentId: 'plan-1',
+      status: 'question',
+      question,
+    });
+    await served.heartbeat({ seq: 2, status: 'working', machine: 'own-box' });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { where: { machine: 'own-box', benchId: 'studio-mac' } },
+    ]);
   });
 });
 

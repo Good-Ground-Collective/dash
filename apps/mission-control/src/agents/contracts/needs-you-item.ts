@@ -5,7 +5,7 @@ import { needsYouKindSchema } from '#src/agents/definitions/needs-you-kind/needs
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
-/** Where the item's agent is running, read from its session when the item is listed or opened. */
+/** Where the item's agent is running, read from its session when the item is opened, listed or resolved, so open, listed and resolved items all carry it. The session's own row supplies it, else a subagent's row, which never supplies `machine`. */
 export const needsYouWhereSchema = z.object({
   harness: z.string(),
   machine: z
@@ -38,7 +38,7 @@ export const needsYouItemSchema = z.object({
   where: needsYouWhereSchema
     .nullable()
     .describe(
-      'Where the agent is running. `null` while the session has not reported its own state.',
+      'Where the agent is running. `null` only when the session has no state at all.',
     ),
   openedAt: timestampSchema.describe('When Mission Control raised the item.'),
   resolvedAt: timestampSchema
