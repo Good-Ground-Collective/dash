@@ -278,6 +278,7 @@ test('the list shows as soon as it loads, without waiting for the organisation l
 });
 
 test('no organisation lookups run when the list isn’t linked', async () => {
+  await expect(ConnectStep.row('initech')).toBeVisible();
   await ConnectStep.scenario('authorize');
   let lookups = 0;
   await page.route('**/integrations/github/accounts/lookup*', async (route) => {
