@@ -4,8 +4,9 @@ const briefingHours: readonly number[] = [7, 9, 12, 17];
 export class BriefingSchedule {
   /**
    * True when `firedAt` falls in one of the briefing hours on the person's wall clock. The
-   * check follows the zone's daylight-saving rules, so it holds across clock changes. A zone
-   * on a half-hour offset gets its briefing at half past.
+   * check follows the zone's daylight-saving rules, so it holds across clock changes. The
+   * schedule fires on the UTC hour, so a zone on a 30- or 45-minute offset (India, Nepal) gets
+   * its briefing at :30 or :45 rather than on the hour. That is intended.
    */
   static isBriefingHour(props: { firedAt: Date; timeZone: string }): boolean {
     const hour = Number(

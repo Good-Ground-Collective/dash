@@ -78,8 +78,10 @@ export interface BriefingWorkflows extends WorkflowModule {
  * Durable briefing runs. One queue takes a run at a time, whoever it is for, and a person
  * with a run queued or in progress is never given a second: a scheduled tick or a press of
  * Regenerate joins the run that is already there. The hourly schedule queues a run for each
- * person whose own clock reads one of the briefing hours. Without a configured writer
- * nothing is scheduled.
+ * person whose own clock reads one of the briefing hours; see `BriefingSchedule` for why
+ * zones on a 30- or 45-minute offset are briefed at :30 or :45. Without a configured writer
+ * nothing is scheduled, and activation deletes a leftover schedule and cancels any run still
+ * waiting on the queue, since such a run could only fail.
  */
 export class DbosBriefingWorkflows implements BriefingWorkflows {
   private readonly briefings: BriefingRepository;
@@ -120,8 +122,11 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
           schedule: '0 0 * * * *',
         },
       ]);
-    } else if ((await DBOS.getSchedule(scheduleName)) !== null) {
-      await DBOS.deleteSchedule(scheduleName);
+    } else {
+      if ((await DBOS.getSchedule(scheduleName)) !== null) {
+        await DBOS.deleteSchedule(scheduleName);
+      }
+      await this.cancelWaitingRuns();
     }
   }
 
@@ -174,6 +179,18 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
         { name: 'briefingScheduled' },
       ),
     };
+  }
+
+  private async cancelWaitingRuns(): Promise<void> {
+    const waiting = await DBOS.listQueuedWorkflows({
+      queueName,
+      status: ['ENQUEUED', 'DELAYED', 'PENDING'],
+      loadInput: false,
+      loadOutput: false,
+    });
+    for (const run of waiting) {
+      await DBOS.cancelWorkflow(run.workflowID);
+    }
   }
 
   private async enqueueDue(props: { firedAt: Date }): Promise<void> {

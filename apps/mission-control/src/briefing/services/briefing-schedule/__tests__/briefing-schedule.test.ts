@@ -45,4 +45,22 @@ describe('BriefingSchedule', () => {
       FiredOn.utcHours({ day: '2026-11-27', timeZone: 'Asia/Tokyo' }),
     ).toEqual([0, 3, 8, 22]);
   });
+
+  it.each(['Asia/Kolkata', 'Asia/Kathmandu'])(
+    'briefs %s at half or quarter past on the UTC hour',
+    (timeZone) => {
+      expect(
+        BriefingSchedule.isBriefingHour({
+          firedAt: new Date('2026-11-27T02:00:00Z'),
+          timeZone,
+        }),
+      ).toBe(true);
+      expect(
+        BriefingSchedule.isBriefingHour({
+          firedAt: new Date('2026-11-27T01:00:00Z'),
+          timeZone,
+        }),
+      ).toBe(false);
+    },
+  );
 });
