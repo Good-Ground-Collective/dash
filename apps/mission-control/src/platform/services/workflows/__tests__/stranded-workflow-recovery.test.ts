@@ -7,6 +7,7 @@ import {
   Sweep,
   startedAt,
 } from '#src/platform/services/workflows/__tests__/support/stranded-recovery-spies.ts';
+import { StrandedWorkflowLookupError } from '#src/platform/services/workflows/stranded-workflow-recovery-errors.ts';
 import {
   DbosStrandedWorkflowRecovery,
   previousContainerGoneAfterMs,
@@ -303,5 +304,37 @@ describe('the DBOS registration lookup that unregistered-work detection depends 
     expect(lookedUp).toContain('');
     expect(spies.cancel).not.toHaveBeenCalled();
     expect(spies.rewind).not.toHaveBeenCalled();
+  });
+
+  it('names the workflow row and keeps the lookup error as the cause', async () => {
+    const lookupError = new LookupChangedError('lookup changed');
+    const lookedUp: string[] = [];
+    const recovery = new DbosStrandedWorkflowRecovery({
+      findRegistration: (className) => {
+        lookedUp.push(className);
+        throw lookupError;
+      },
+    });
+    spies.list.mockResolvedValue([Queued.workflow()]);
+    Sweep.openGate();
+
+    const failure = expect(recovery.count()).rejects;
+
+    await failure.toBeInstanceOf(StrandedWorkflowLookupError);
+    await failure.toMatchObject({
+      workflowId: 'wf-1',
+      workflowName: 'githubReconcileConnection',
+      cause: lookupError,
+    });
+    await failure.toHaveProperty('message', expect.stringContaining('wf-1'));
+  });
+
+  it('rejects a findRegistration that is not a function', () => {
+    expect(
+      () =>
+        new DbosStrandedWorkflowRecovery({
+          findRegistration: Object.create(null),
+        }),
+    ).toThrow();
   });
 });

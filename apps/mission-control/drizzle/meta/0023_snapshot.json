@@ -1,5 +1,5 @@
 {
-  "id": "e60e3eb0-d134-442b-8f7a-ec175b68430d",
+  "id": "376b58d4-171e-4b72-a021-07adc744c2d7",
   "prevId": "9e0a2880-9a93-4ce4-bd4a-08e535da7ca1",
   "version": "7",
   "dialect": "postgresql",
@@ -259,13 +259,6 @@
           "notNull": true,
           "default": "'live'"
         },
-        "liveness_changed_at": {
-          "name": "liveness_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
         "summary": {
           "name": "summary",
           "type": "text",
@@ -397,13 +390,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'needs_input'"
         },
         "question": {
           "name": "question",
@@ -2671,6 +2657,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "closing_issues": {
+          "name": "closing_issues",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "merged_at": {
           "name": "merged_at",

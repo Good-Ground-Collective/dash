@@ -8,6 +8,7 @@ import {
   LaunchFixture,
   Versions,
 } from '#src/platform/services/workflows/__tests__/support/workflow-launch-fixture.ts';
+import { StrandedWorkflowLookupError } from '#src/platform/services/workflows/stranded-workflow-recovery-errors.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 
 describe('DbosWorkflowRuntime', () => {
@@ -75,6 +76,24 @@ describe('DbosWorkflowRuntime stranded work sweep', () => {
       'Recovering stranded workflows failed: TypeError',
     );
     expect(DBOS.applySchedules).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the failing workflow row when a sweep fails on a registration lookup', async () => {
+    fixture.recovery.recover.mockRejectedValue(
+      new StrandedWorkflowLookupError({
+        workflowId: 'wf-123',
+        workflowName: 'doomedFn',
+        cause: new Error('secret detail'),
+      }),
+    );
+
+    await expect(fixture.runtime().launch()).resolves.toBeUndefined();
+    await vi.advanceTimersByTimeAsync(gateMs);
+
+    const message = String(fixture.warn.mock.calls[0]?.[0]);
+    expect(message).toContain('wf-123');
+    expect(message).toContain('doomedFn');
+    expect(message).not.toContain('secret detail');
   });
 
   it('does not sweep after shutdown', async () => {

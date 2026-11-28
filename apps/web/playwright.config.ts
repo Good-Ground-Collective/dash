@@ -45,6 +45,10 @@ const agentsPort = 4334;
 const agentsStubPort = 59984;
 const githubTabsPort = 4335;
 const githubTabsStubPort = 59983;
+const sinceYesterdayPort = 4336;
+const sinceYesterdayStubPort = 59982;
+const briefingCardPort = 4337;
+const briefingCardStubPort = 59981;
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
@@ -91,6 +95,7 @@ export default defineConfig({
         '**/time-zone.e2e.test.ts',
         '**/needs-you.e2e.test.ts',
         '**/agents.e2e.test.ts',
+        '**/since-yesterday.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
@@ -165,21 +170,19 @@ export default defineConfig({
         baseURL: `http://localhost:${secondPasskeyPort}`,
       },
     },
-    {
-      name: 'home',
-      testMatch: ['**/home.e2e.test.ts', '**/briefing-card.e2e.test.ts'],
-      metadata: { missionControlUrl: `http://localhost:${homeStubPort}` },
-      use: {
-        ...devices['Desktop Chrome'],
-        baseURL: `http://localhost:${homePort}`,
-      },
-    },
+    StubProjects.of('home', homePort, homeStubPort),
+    StubProjects.of('briefing-card', briefingCardPort, briefingCardStubPort),
     StubProjects.of('github-feed', feedPort, feedStubPort),
     StubProjects.of('github-tabs', githubTabsPort, githubTabsStubPort),
     StubProjects.of('objectives', objectivesPort, objectivesStubPort),
     StubProjects.of('time-zone', timeZonePort, timeZoneStubPort),
     StubProjects.of('needs-you', needsYouPort, needsYouStubPort),
     StubProjects.of('agents', agentsPort, agentsStubPort),
+    StubProjects.of(
+      'since-yesterday',
+      sinceYesterdayPort,
+      sinceYesterdayStubPort,
+    ),
   ],
   webServer: [
     {
@@ -248,6 +251,8 @@ export default defineConfig({
       { port: needsYouPort, stubPort: needsYouStubPort },
       { port: agentsPort, stubPort: agentsStubPort },
       { port: githubTabsPort, stubPort: githubTabsStubPort },
+      { port: sinceYesterdayPort, stubPort: sinceYesterdayStubPort },
+      { port: briefingCardPort, stubPort: briefingCardStubPort },
     ].flatMap(({ port, stubPort }) => [
       {
         command: 'node build',
