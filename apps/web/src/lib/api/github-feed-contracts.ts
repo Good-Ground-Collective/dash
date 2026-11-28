@@ -145,6 +145,11 @@ export const githubFeedCheckSchema = z.object({
 
 export const githubFeedDefaultBranchSchema = z.object({
   repository: z.object({ fullName: z.string(), url: linkSchema }),
+  connectionIds: z
+    .array(z.string())
+    .describe(
+      'Every connection that read this repository, sorted. The checks come from the one that synced most recently.',
+    ),
   branch: z.string(),
   headSha: z.string(),
   state: checkStateSchema

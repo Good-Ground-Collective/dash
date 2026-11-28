@@ -15,7 +15,7 @@
     <button
       type="button"
       class="tile"
-      class:bad={tile.tone === 'bad' && tile.count > 0}
+      class:bad={tile.tone === 'bad'}
       onclick={(event) => {
         onOpen(tile.panel, event.currentTarget);
       }}

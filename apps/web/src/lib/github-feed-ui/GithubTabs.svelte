@@ -2,10 +2,28 @@
   import type { GithubTab } from '#lib/github-feed/feed-view.ts';
 
   let { tabs }: { tabs: GithubTab[] } = $props();
+
+  let strip = $state<HTMLUListElement>();
+  let activeKey = $derived(tabs.find((tab) => tab.current)?.key);
+
+  $effect(() => {
+    if (strip === undefined || activeKey === undefined) return;
+
+    const active = strip.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active === null) return;
+
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < strip.scrollLeft) {
+      strip.scrollLeft = left;
+    } else if (right > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = right - strip.clientWidth;
+    }
+  });
 </script>
 
 <nav class="tabs" aria-label="GitHub views">
-  <ul>
+  <ul bind:this={strip}>
     {#each tabs as tab (tab.key)}
       <li>
         <a

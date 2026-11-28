@@ -43,7 +43,9 @@
   <div class="column side">
     <HomeSection id="ci-needs-look-title" title="Needs a look">
       {#snippet aside()}
-        <a href="/settings/watched-checks">Watched checks</a>
+        <a class="settings-link" href="/settings/watched-checks">
+          Watched checks
+        </a>
       {/snippet}
       {#if attention.length === 0}
         <p class="empty">Nothing you watch is failing.</p>
@@ -104,6 +106,26 @@
 
   .side {
     flex: 2 1 21rem;
+  }
+
+  .settings-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+    color: var(--ink-muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .settings-link:hover {
+    color: var(--ink);
+  }
+
+  .settings-link:focus-visible {
+    color: var(--ink);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 
   .empty {

@@ -58,6 +58,7 @@ const wire = {
   defaultBranches: [
     {
       repository: { fullName: 'acme/web', url: 'https://github.com/acme/web' },
+      connectionIds: ['c-acme'],
       branch: 'main',
       headSha: 'c0ffee',
       state: 'failure',

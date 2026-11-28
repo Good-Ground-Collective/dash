@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type {
   GithubFeed,
-  GithubFeedCheck,
   GithubFeedDefaultBranch,
   GithubFeedMyPullRequest,
 } from '#lib/api/github-feed-contracts.ts';
@@ -51,27 +50,25 @@ const squareOrder: readonly CiSquareState[] = [
   'unwatched',
 ];
 
-const squareStates = new Map<
-  GithubFeedDefaultBranch['watchedState'],
-  CiSquareState
->([
-  ['failing', 'failing'],
-  ['pending', 'running'],
-  ['passing', 'passing'],
-  ['none', 'unwatched'],
-]);
+const squareStates = {
+  failing: 'failing',
+  pending: 'running',
+  passing: 'passing',
+  none: 'unwatched',
+} satisfies Record<GithubFeedDefaultBranch['watchedState'], CiSquareState>;
 
-const squareWords = new Map<CiSquareState, string>([
-  ['failing', 'failing'],
-  ['running', 'running'],
-  ['passing', 'passing'],
-  ['unwatched', 'nothing watched'],
-]);
+const squareWords = {
+  failing: 'failing',
+  running: 'running',
+  passing: 'passing',
+  unwatched: 'nothing watched',
+} satisfies Record<CiSquareState, string>;
 
 /** The CI tab as the viewer sees it: counts, one square per default branch, and the lists behind them. */
 export class CiView {
   private readonly feed: GithubFeed;
   private readonly connectionIds: ReadonlySet<string> | null;
+  private readonly branches: readonly GithubFeedDefaultBranch[];
   private readonly now: Date;
   private readonly dayKey: Intl.DateTimeFormat;
   private readonly panels: CiPanels;
@@ -81,6 +78,9 @@ export class CiView {
     this.feed = valid.feed;
     this.connectionIds =
       valid.connectionIds === null ? null : new Set(valid.connectionIds);
+    this.branches = valid.feed.defaultBranches.filter((branch) =>
+      this.readInView(branch),
+    );
     this.now = valid.now;
     this.dayKey = new Intl.DateTimeFormat('en-CA', {
       timeZone: valid.timeZone,
@@ -89,7 +89,7 @@ export class CiView {
       day: '2-digit',
     });
     this.panels = new CiPanels({
-      branches: this.feed.defaultBranches,
+      branches: this.branches,
       failingPulls: this.failingPulls,
       now: valid.now,
     });
@@ -98,13 +98,13 @@ export class CiView {
   /** Watched failures on default branches plus your pull requests with failing checks. */
   get tabCount(): number {
     return (
-      this.checksWhere({ watched: true, state: 'failure' }).length +
+      this.panels.checksWhere({ watched: true, state: 'failure' }).length +
       this.failingPulls.length
     );
   }
 
   get tiles(): CiTile[] {
-    const watchedFailing = this.checksWhere({
+    const watchedFailing = this.panels.checksWhere({
       watched: true,
       state: 'failure',
     });
@@ -131,14 +131,16 @@ export class CiView {
       {
         key: 'running',
         label: 'Running',
-        count: this.checksWhere({ watched: true, state: 'pending' }).length,
+        count: this.panels.checksWhere({ watched: true, state: 'pending' })
+          .length,
         detail: 'watched, in progress',
         tone: 'neutral',
       },
       {
         key: 'unwatched',
         label: 'Not watched, failing',
-        count: this.checksWhere({ watched: false, state: 'failure' }).length,
+        count: this.panels.checksWhere({ watched: false, state: 'failure' })
+          .length,
         detail: 'hidden from the page',
         tone: 'neutral',
       },
@@ -151,7 +153,7 @@ export class CiView {
 
   /** Failing first, then running, passing and unwatched, each by repository name. */
   get squares(): CiSquare[] {
-    return this.feed.defaultBranches
+    return this.branches
       .map((branch) => CiView.square(branch))
       .toSorted(
         (a, b) =>
@@ -162,7 +164,7 @@ export class CiView {
 
   /** Watched default-branch failures, then your pull requests with failing checks. */
   get needsLook(): CiAttention[] {
-    const branches = this.feed.defaultBranches.flatMap((branch) => {
+    const branches = this.branches.flatMap((branch) => {
       const names = branch.checks
         .filter((check) => check.watched && check.state === 'failure')
         .map((check) => check.name);
@@ -218,22 +220,15 @@ export class CiView {
     return this.connectionIds === null || this.connectionIds.has(connectionId);
   }
 
-  private checksWhere(props: {
-    watched: boolean;
-    state: GithubFeedCheck['state'];
-  }): { branch: GithubFeedDefaultBranch; check: GithubFeedCheck }[] {
-    return this.feed.defaultBranches.flatMap((branch) =>
-      branch.checks
-        .filter(
-          (check) =>
-            check.watched === props.watched && check.state === props.state,
-        )
-        .map((check) => ({ branch, check })),
+  private readInView(branch: GithubFeedDefaultBranch): boolean {
+    return (
+      this.connectionIds === null ||
+      branch.connectionIds.some((id) => this.inView(id))
     );
   }
 
   private static square(branch: GithubFeedDefaultBranch): CiSquare {
-    const state = squareStates.get(branch.watchedState) ?? 'unwatched';
+    const state = squareStates[branch.watchedState];
     const named = branch.checks
       .filter(
         (check) =>
@@ -242,7 +237,7 @@ export class CiView {
             (state === 'running' && check.state === 'pending')),
       )
       .map((check) => check.name);
-    const word = squareWords.get(state) ?? 'nothing watched';
+    const word = squareWords[state];
     const detail = named.length === 0 ? word : `${named.join(', ')} ${word}`;
 
     return {

@@ -169,12 +169,47 @@ test('the tiles open their lists, with how long unwatched checks have failed', a
   ).toContainText('2 of 6 failing');
 });
 
+test('an account filter shows only that account’s branches', async () => {
+  await Ci.scenario('ci-states');
+  await page.goto('/github?tab=ci&account=night-shift');
+
+  await expect(
+    page.getByRole('button', {
+      name: 'night-shift/ops: Deploy to Staging running',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^acme-labs\//u })).toHaveCount(
+    0,
+  );
+  await expect(Ci.tile('Watched checks failing')).toContainText(
+    'on 0 default branches',
+  );
+  await expect(Ci.tile('Running')).toContainText('1');
+  await expect(Ci.tile('Not watched, failing')).toContainText('0');
+});
+
 test('on a phone the CI tab keeps tiles two by two, tappable squares and full-width sheets', async () => {
   await Ci.scenario('many-repos');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/github?tab=ci');
 
   expect(await Ci.overflow()).toBeLessThanOrEqual(0);
+
+  const settingsLink = Ci.group('Needs a look').getByRole('link', {
+    name: 'Watched checks',
+  });
+  const linkBox = await settingsLink.boundingBox();
+  expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(linkBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+
+  const ciTab = page
+    .getByRole('navigation', { name: 'GitHub views' })
+    .getByRole('link', { name: /^CI/u });
+  const tabBox = await ciTab.boundingBox();
+  expect(tabBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((tabBox?.x ?? 0) + (tabBox?.width ?? 0)).toBeLessThanOrEqual(390);
+
   const boxes = await Promise.all(
     [
       'Watched checks failing',

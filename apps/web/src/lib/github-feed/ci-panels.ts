@@ -91,6 +91,21 @@ export class CiPanels {
     return null;
   }
 
+  /** The checks on default branches that are watched or not and in the given state, each with its branch. */
+  checksWhere(props: {
+    watched: boolean;
+    state: GithubFeedCheck['state'];
+  }): { branch: GithubFeedDefaultBranch; check: GithubFeedCheck }[] {
+    return this.branches.flatMap((branch) =>
+      branch.checks
+        .filter(
+          (check) =>
+            check.watched === props.watched && check.state === props.state,
+        )
+        .map((check) => ({ branch, check })),
+    );
+  }
+
   private tile(name: string): CiPanel | null {
     const parsed = z.enum(ciTileKeys).safeParse(name);
     if (!parsed.success) return null;
@@ -119,14 +134,7 @@ export class CiPanels {
     watched: boolean;
     state: GithubFeedCheck['state'];
   }): CiRow[] {
-    return this.branches.flatMap((branch) =>
-      branch.checks
-        .filter(
-          (check) =>
-            check.watched === props.watched && check.state === props.state,
-        )
-        .map((check) => this.checkRow({ branch, check })),
-    );
+    return this.checksWhere(props).map((pair) => this.checkRow(pair));
   }
 
   private repository(fullName: string): CiPanel | null {
@@ -177,7 +185,10 @@ export class CiPanels {
         id: `${pull.id}/checks`,
         title: 'All checks on the pull request',
         context: `${pull.repository.fullName}#${pull.number}`,
-        detail: null,
+        detail:
+          pull.failingChecks.length === 0
+            ? 'GitHub named none of the failing checks.'
+            : null,
         href: `${pull.url}/checks`,
         badges: [],
       },
@@ -186,7 +197,7 @@ export class CiPanels {
       id: `${pullPanelPrefix}${id}`,
       title: pull.title,
       meta: `${pull.repository.fullName}#${pull.number} · ${CiPanels.pullFailureSummary(pull)}`,
-      empty: 'GitHub named none of the failing checks.',
+      empty: null,
       groups: [{ heading: null, rows }],
       note: 'Only the latest push counts.',
     };

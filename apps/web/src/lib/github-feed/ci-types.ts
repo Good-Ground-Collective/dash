@@ -45,7 +45,7 @@ export interface CiPanel {
   id: string;
   title: string;
   meta: string;
-  empty: string;
+  empty: string | null;
   groups: CiPanelGroup[];
   note: string;
 }

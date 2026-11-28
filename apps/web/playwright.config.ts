@@ -101,6 +101,7 @@ export default defineConfig({
         '**/agents.e2e.test.ts',
         '**/since-yesterday.e2e.test.ts',
         '**/watched-checks.e2e.test.ts',
+        '**/github-ci.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

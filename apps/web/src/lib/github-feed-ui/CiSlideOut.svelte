@@ -59,7 +59,7 @@
           </header>
 
           <div class="body">
-            {#if isEmpty}
+            {#if isEmpty && panel.empty !== null}
               <p class="empty">{panel.empty}</p>
             {/if}
             {#each panel.groups as group, index (index)}

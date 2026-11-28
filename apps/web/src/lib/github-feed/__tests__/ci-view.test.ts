@@ -1,55 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  GithubFeedCheck,
-  GithubFeedDefaultBranch,
-} from '#lib/api/github-feed-contracts.ts';
 import { CiView } from '#lib/github-feed/ci-view.ts';
 import { GithubFeedView } from '#lib/github-feed/feed-view.ts';
+import { CiSamples, now, threeDaysAgo } from './support/ci-samples.ts';
 import { SampleFeed } from './support/sample-feed.ts';
-
-const now = new Date('2026-11-27T12:00:00Z');
-const threeDaysAgo = new Date('2026-11-24T10:00:00Z');
-
-/** Feed pieces for the CI view, with only what a test cares about spelled out. */
-class CiSamples {
-  static watchedFailing(name: string): GithubFeedCheck {
-    return SampleFeed.check({
-      name,
-      state: 'failure',
-      watched: true,
-      watchSource: 'rule',
-      failingSince: threeDaysAgo,
-    });
-  }
-
-  static branch(
-    fullName: string,
-    watchedState: GithubFeedDefaultBranch['watchedState'],
-    checks: GithubFeedCheck[],
-  ): GithubFeedDefaultBranch {
-    return SampleFeed.defaultBranch({
-      repository: { fullName, url: `https://github.com/${fullName}` },
-      watchedState,
-      checks,
-    });
-  }
-
-  static failingPull(overrides: Parameters<typeof SampleFeed.myPull>[0] = {}) {
-    return SampleFeed.myPull({
-      id: 'PR_FAIL',
-      number: 141,
-      title: 'Ingest heartbeats',
-      url: 'https://github.com/acme-labs/api/pull/141',
-      checks: { state: 'failure', success: 7, failure: 2, pending: 0 },
-      failingChecks: [
-        { name: 'test', url: 'https://github.com/acme-labs/api/runs/1' },
-        { name: 'review', url: null },
-      ],
-      checkCount: 9,
-      ...overrides,
-    });
-  }
-}
 
 const feed = SampleFeed.feed({
   defaultBranches: [
@@ -114,6 +67,15 @@ describe('CiView tiles', () => {
 
   it('counts failing checks nobody watches', () => {
     expect(tiles[3]).toMatchObject({ key: 'unwatched', count: 2 });
+  });
+
+  it('has a panel with as many rows as its count', () => {
+    const ci = new CiView({ feed, now });
+
+    for (const tile of ci.tiles) {
+      const rows = ci.panel(tile.panel)?.groups[0]?.rows;
+      expect(rows).toHaveLength(tile.count);
+    }
   });
 
   it('is calm when nothing fails', () => {

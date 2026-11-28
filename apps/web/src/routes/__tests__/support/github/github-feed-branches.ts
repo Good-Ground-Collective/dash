@@ -1,8 +1,11 @@
+import { acme, night } from './github-feed-connections.ts';
+
 type CheckState = 'success' | 'failure' | 'pending';
 
 /** A default branch as `GithubFeedStub` serves it before the person's watched checks are applied. */
 export interface StubBranch {
   repository: { fullName: string; url: string };
+  connectionIds: string[];
   branch: string;
   headSha: string;
   state: CheckState;
@@ -102,6 +105,7 @@ export class GithubFeedBranches {
         fullName: props.fullName,
         url: `https://github.com/${props.fullName}`,
       },
+      connectionIds: [props.fullName.startsWith('night-shift/') ? night : acme],
       branch: 'main',
       headSha: props.sha,
       state,
