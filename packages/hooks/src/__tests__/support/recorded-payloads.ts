@@ -116,6 +116,15 @@ export class RecordedPayloads {
         message: 'Claude needs your permission to use Bash',
         notification_type: 'permission_prompt',
       },
+      'permission-request': {
+        ...common,
+        hook_event_name: 'PermissionRequest',
+        tool_name: 'Bash',
+        tool_input: {
+          command: 'touch ~/probe',
+          description: 'May I create the probe file?',
+        },
+      },
     };
   }
 

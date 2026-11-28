@@ -61,7 +61,7 @@
         },
         "harness": {
           "description": "The harness that sent the heartbeat. An open enum: a known value such as `claude-code`, or any lowercase dotted or dashed name.",
-          "examples": ["claude-code"],
+          "examples": ["claude-code", "codex"],
           "maxLength": 64,
           "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
           "type": "string"

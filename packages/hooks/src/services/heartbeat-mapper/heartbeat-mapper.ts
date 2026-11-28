@@ -1,6 +1,5 @@
-import type { knownHarnesses } from '@good-ground-collective/agentic-communication-standards';
-
 import type { HookEvent } from '#src/contracts/hook-event.js';
+import type { HookHarness } from '#src/contracts/hook-harness.js';
 import type { HookInput } from '#src/contracts/hook-input.js';
 import type {
   HeartbeatDraft,
@@ -18,16 +17,24 @@ type Question = NonNullable<HeartbeatPayload['question']>;
 /** What the mapper needs besides the hook's own input. */
 export interface HeartbeatContext {
   event: HookEvent;
+  harness: HookHarness;
   input: HookInput;
   machine?: string | undefined;
 }
 
-/** Decides which heartbeat, if any, a Claude Code hook event becomes. */
+/** Decides which heartbeat, if any, a harness hook event becomes. */
 export class HeartbeatMapper {
-  static readonly HARNESS: (typeof knownHarnesses)[number] = 'claude-code';
+  /** The tools each harness asks the person a question with and waits for. Their finishing is the answer. */
+  static readonly ASK_TOOLS = {
+    'claude-code': new Set(['AskUserQuestion']),
+    codex: new Set(['request_user_input']),
+  } satisfies Record<HookHarness, ReadonlySet<string>>;
 
-  /** The tool Claude Code asks the person a multiple-choice question with. Its finishing is the answer. */
-  static readonly ASK_TOOL = 'AskUserQuestion';
+  /** The tools that ask a question and return at once, so the person's next prompt is the answer and the tool call finishing is not. */
+  static readonly DEFERRED_ASK_TOOLS = {
+    'claude-code': new Set<string>(),
+    codex: new Set(['request_user_input_async']),
+  } satisfies Record<HookHarness, ReadonlySet<string>>;
 
   /** Notifications that mean Claude Code is waiting on the person. The idle prompt isn't one: `Stop` already said the turn is complete. */
   static readonly NEEDS_INPUT_NOTIFICATIONS: ReadonlySet<string> = new Set([
@@ -76,7 +83,7 @@ export class HeartbeatMapper {
         };
       }
 
-      return input.toolName === HeartbeatMapper.ASK_TOOL
+      return HeartbeatMapper.isAskTool(context, HeartbeatMapper.ASK_TOOLS)
         ? {
             draft: HeartbeatMapper.draft(context, 'working'),
             condition: 'answer',
@@ -92,6 +99,9 @@ export class HeartbeatMapper {
     }
     if (event === 'Notification') {
       return HeartbeatMapper.notification(context);
+    }
+    if (event === 'PermissionRequest') {
+      return HeartbeatMapper.permissionRequest(context);
     }
 
     return HeartbeatMapper.turnEnd(context);
@@ -114,7 +124,7 @@ export class HeartbeatMapper {
             input.transcriptPath,
           ),
         },
-        condition: 'always',
+        condition: 'unless-awaiting-prompt',
         waitsOnRecordedChildren: reported === undefined,
         reportedBackgroundTasks: reported,
       };
@@ -166,15 +176,22 @@ export class HeartbeatMapper {
     return input.launchedAgentId;
   }
 
-  /** AskUserQuestion can ask up to four questions at once; their texts are joined, and options are kept only when there is one. */
+  /** A question tool such as AskUserQuestion can ask several questions at once; their texts are joined, and options are kept only when there is one. */
   private static askedQuestion(
     context: HeartbeatContext,
   ): HeartbeatPlan | undefined {
     const asked = (context.input.questions ?? []).filter(
       (item) => item.question !== '',
     );
+    const deferred = HeartbeatMapper.isAskTool(
+      context,
+      HeartbeatMapper.DEFERRED_ASK_TOOLS,
+    );
     if (
-      context.input.toolName !== HeartbeatMapper.ASK_TOOL ||
+      !(
+        deferred ||
+        HeartbeatMapper.isAskTool(context, HeartbeatMapper.ASK_TOOLS)
+      ) ||
       asked.length === 0
     ) {
       return undefined;
@@ -194,8 +211,17 @@ export class HeartbeatMapper {
         options: kept.length > 0 ? kept : undefined,
       }),
       awaitsAnswer: true,
+      awaitsPrompt: deferred,
       toolUseId: context.input.toolUseId,
     };
+  }
+
+  private static isAskTool(
+    context: HeartbeatContext,
+    tools: Readonly<Record<HookHarness, ReadonlySet<string>>>,
+  ): boolean {
+    const { toolName } = context.input;
+    return toolName !== undefined && tools[context.harness].has(toolName);
   }
 
   private static notification(
@@ -208,6 +234,18 @@ export class HeartbeatMapper {
 
     return HeartbeatMapper.question(context, {
       text: context.input.message || type,
+    });
+  }
+
+  /** Codex's counterpart of a Claude Code permission prompt: the harness's own explanation when it gives one, else the tool and its command. */
+  private static permissionRequest(context: HeartbeatContext): HeartbeatPlan {
+    const { toolName, toolCommand, toolDescription } = context.input;
+    const subject = [toolName ?? 'a tool', toolCommand]
+      .filter((part) => part !== undefined && part !== '')
+      .join(': ');
+
+    return HeartbeatMapper.question(context, {
+      text: toolDescription || `Approval needed for ${subject}`,
     });
   }
 
@@ -241,14 +279,14 @@ export class HeartbeatMapper {
     context: HeartbeatContext,
     status: Status,
   ): HeartbeatDraft {
-    const { input, machine } = context;
+    const { input, machine, harness } = context;
     const agentType = TextTrimmer.trim(input.agentType, 100);
 
     return {
       sessionId: input.sessionId,
       agentId: TextTrimmer.trim(input.agentId, 256),
       agent: agentType === undefined ? undefined : { type: agentType },
-      harness: HeartbeatMapper.HARNESS,
+      harness,
       status,
       workspace: WorkspaceProbe.describe(input.cwd),
       machine,

@@ -2,14 +2,15 @@ import { text } from 'node:stream/consumers';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
-import { ClaudeCodeHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
+import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
+import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
- * The `dash-hooks <event>` command Claude Code runs for each hook. It always exits 0 and prints
- * nothing. After writing a heartbeat it starts the relay if none is running. `dash-hooks relay`
- * runs the relay itself.
+ * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
+ * always exits 0 and prints nothing. After writing a heartbeat it starts the relay if none is
+ * running. `dash-hooks relay` runs the relay itself.
  */
 export class DashHooksCommand {
   /** A hook that is still running after this long gives up, so a stuck disk can't hold up the agent's turn. */
@@ -24,12 +25,16 @@ export class DashHooksCommand {
 
     setTimeout(() => process.exit(0), DashHooksCommand.DEADLINE_MS).unref();
 
+    const event = DashHooksCommand.eventArgument(args);
+
     try {
+      const { command, harness } = HookArgumentParser.parse(args);
       const stdin = process.stdin.isTTY ? '' : await text(process.stdin);
       const config = HooksConfig.fromEnvironment();
-      const hook = new ClaudeCodeHeartbeatHook({ config });
+      const hook = new FileHeartbeatHook({ config });
       const heartbeat = await hook.handle({
-        command: args[0],
+        command,
+        harness,
         stdin,
         now: new Date(),
       });
@@ -37,10 +42,23 @@ export class DashHooksCommand {
         await DashHooksCommand.startRelay(config);
       }
     } catch (cause) {
-      DashHooksCommand.logFailure(args[0], cause);
+      DashHooksCommand.logFailure(event, cause);
     }
 
     process.exitCode = 0;
+  }
+
+  private static eventArgument(args: readonly string[]): string | undefined {
+    for (let index = 0; index < args.length; index += 1) {
+      const argument = args[index];
+      if (argument === '--harness') {
+        index += 1;
+        continue;
+      }
+      if (argument?.startsWith('--harness=')) continue;
+      if (argument !== undefined && !argument.startsWith('--')) return argument;
+    }
+    return undefined;
   }
 
   private static async startRelay(config: HooksConfig): Promise<void> {

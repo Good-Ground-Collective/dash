@@ -115,6 +115,9 @@ export class FileSessionLedger implements SessionLedger {
     if (plan.condition === 'answer') {
       return state.awaitingAnswer[key] === (plan.toolUseId ?? '');
     }
+    if (plan.condition === 'unless-awaiting-prompt') {
+      return !state.awaitingPrompt.includes(key);
+    }
 
     return true;
   }
@@ -320,9 +323,20 @@ export class FileSessionLedger implements SessionLedger {
       awaitingAnswer: plan.awaitsAnswer
         ? { ...awaitingAnswer, [key]: plan.toolUseId ?? '' }
         : awaitingAnswer,
+      awaitingPrompt: FileSessionLedger.awaitingPromptAfter(plan, state, key),
       model: plan.sessionModel ?? state.model,
       ended: plan.endsSession === true,
     };
+  }
+
+  /** `awaitingPromptAfter` keeps deferred questions through unrelated PostToolUse events; `awaitsAnswer` suppresses liveness until prompt or session end. */
+  private static awaitingPromptAfter(
+    plan: HeartbeatPlan,
+    state: SessionState,
+    key: string,
+  ): string[] {
+    const others = state.awaitingPrompt.filter((agent) => agent !== key);
+    return plan.awaitsPrompt ? [...others, key] : others;
   }
 
   /** Writes to a temporary file and renames it, so a reader never sees half a counter file. */

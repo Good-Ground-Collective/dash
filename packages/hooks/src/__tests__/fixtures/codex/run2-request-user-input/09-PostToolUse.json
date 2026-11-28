@@ -1,0 +1,15 @@
+{
+  "session_id": "01a22442-9410-7a31-ad3c-3379269851a3",
+  "turn_id": "01a22442-9896-7f10-9141-5ed5d1b8fe4e",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-24-33-01a22442-9410-7a31-ad3c-3379269851a3.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Update File: /Users/dev/scratch/codex-demo/README.md\n@@\n hello\n+\n+Colour: red.\n*** End Patch"
+  },
+  "tool_response": "Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:\nM /Users/dev/scratch/codex-demo/README.md\n",
+  "tool_use_id": "exec-d2d6e650-42ec-439f-8b6a-0999bd02a9a1"
+}

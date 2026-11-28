@@ -1,4 +1,4 @@
-/** The `dash-hooks` subcommand for each Claude Code hook event it handles. */
+/** The `dash-hooks` subcommand for each hook event it handles, from Claude Code or Codex. */
 export const hookCommands = {
   'session-start': 'SessionStart',
   'session-end': 'SessionEnd',
@@ -6,6 +6,7 @@ export const hookCommands = {
   'pre-tool-use': 'PreToolUse',
   'post-tool-use': 'PostToolUse',
   notification: 'Notification',
+  'permission-request': 'PermissionRequest',
   stop: 'Stop',
   'stop-failure': 'StopFailure',
   'subagent-start': 'SubagentStart',

@@ -1,0 +1,10 @@
+{
+  "session_id": "01a22447-5955-72d0-8283-637f5a940f90",
+  "turn_id": "01a22447-5baf-7e32-9103-2a50d545aa70",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-29-45-01a22447-5955-72d0-8283-637f5a940f90.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "prompt": "List the exact names of every tool you have whose name contains 'user_input'. If request_user_input_async is among them, call it once to ask me which colour I prefer (options red, blue). Otherwise call request_user_input once with that question. Then reply with the tool names you saw."
+}

@@ -74,7 +74,7 @@ afterEach(async () => {
   await state.remove();
 });
 
-describe('ClaudeCodeHeartbeatHook subagents with background children', () => {
+describe('FileHeartbeatHook subagents with background children', () => {
   it('reports waiting, not complete, when a subagent stops while its background child works', async () => {
     await Agents.start(launcher);
     await Agents.start(child);
@@ -126,7 +126,7 @@ describe('ClaudeCodeHeartbeatHook subagents with background children', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook launches that arrive late', () => {
+describe('FileHeartbeatHook launches that arrive late', () => {
   it('moves a launcher that already reported complete to waiting when the launch arrives late', async () => {
     await Agents.start(launcher);
     await Agents.stop(launcher);
@@ -185,6 +185,7 @@ describe('ClaudeCodeHeartbeatHook launches that arrive late', () => {
     });
     await state.hook().handle({
       command: 'post-tool-use',
+      harness: 'claude-code',
       stdin: JSON.stringify({
         ...foreground,
         agent_id: launcher,
@@ -197,7 +198,7 @@ describe('ClaudeCodeHeartbeatHook launches that arrive late', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook launches while waiting', () => {
+describe('FileHeartbeatHook launches while waiting', () => {
   it('keeps a waiting subagent launcher waiting when a second launch arrives late', async () => {
     const second = 'agent-child-b';
     await Agents.start(launcher);
@@ -221,7 +222,7 @@ describe('ClaudeCodeHeartbeatHook launches while waiting', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook stops of launched children', () => {
+describe('FileHeartbeatHook stops of launched children', () => {
   it('records the stop of a launched child whose start was never seen', async () => {
     await Agents.start(launcher);
     await Agents.launch(launcher, child);
@@ -242,7 +243,7 @@ describe('ClaudeCodeHeartbeatHook stops of launched children', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook main agent waiting', () => {
+describe('FileHeartbeatHook main agent waiting', () => {
   it('reports the main agent as waiting while a background child works, then complete', async () => {
     await Agents.start(child);
     await Agents.launch(undefined, child);
@@ -284,7 +285,7 @@ describe('ClaudeCodeHeartbeatHook main agent waiting', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook main agent background_tasks', () => {
+describe('FileHeartbeatHook main agent background_tasks', () => {
   it('reports complete on an empty background_tasks list even if a recorded child never finished', async () => {
     await Agents.start(child);
     await Agents.launch(undefined, child);

@@ -4,21 +4,72 @@ import { z } from 'zod';
 
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 
-const assistantEntrySchema = z.looseObject({
-  type: z.literal('assistant'),
-  message: z.looseObject({
-    content: z.array(
-      z.looseObject({ type: z.string(), text: z.string().optional() }),
-    ),
-  }),
-});
+const contentBlocksSchema = z.array(
+  z.looseObject({ type: z.string(), text: z.string().optional() }),
+);
 
-const assistantLineSchema = jsonLineSchema.pipe(assistantEntrySchema);
+const claudeCodeTextSchema = contentBlocksSchema.transform((blocks) =>
+  blocks
+    .flatMap((block) =>
+      block.type === 'text' && block.text ? [block.text] : [],
+    )
+    .join('\n'),
+);
 
-/** Reads the last thing the agent said from a Claude Code transcript, a JSONL file of conversation entries. */
+const codexTextSchema = contentBlocksSchema.transform((blocks) =>
+  blocks
+    .flatMap((block) =>
+      block.type === 'output_text' && block.text ? [block.text] : [],
+    )
+    .join('\n'),
+);
+
+const claudeCodeEntrySchema = z
+  .looseObject({
+    type: z.literal('assistant'),
+    message: z.looseObject({ content: claudeCodeTextSchema }),
+  })
+  .transform((entry) => entry.message.content);
+
+const codexMessageEntrySchema = z
+  .looseObject({
+    type: z.literal('response_item'),
+    payload: z.looseObject({
+      type: z.literal('message'),
+      role: z.literal('assistant'),
+      content: codexTextSchema,
+    }),
+  })
+  .transform((entry) => entry.payload.content);
+
+const codexTurnCompleteEntrySchema = z
+  .looseObject({
+    type: z.literal('event_msg'),
+    payload: z.looseObject({
+      type: z.literal('task_complete'),
+      last_agent_message: z.string(),
+    }),
+  })
+  .transform((entry) => entry.payload.last_agent_message);
+
+const transcriptLineSchema = jsonLineSchema
+  .pipe(
+    z.union([
+      claudeCodeEntrySchema,
+      codexMessageEntrySchema,
+      codexTurnCompleteEntrySchema,
+    ]),
+  )
+  .transform((text) => text.trim() || undefined);
+
+/** Reads the last thing the agent said from a Claude Code transcript or a Codex rollout, each a JSONL file of conversation entries. A format it does not know yields nothing. */
 export class TranscriptReader {
   /** Only the end of the file is read, so a long session's transcript costs the same as a short one's. */
   static readonly TAIL_BYTES = 256 * 1024;
+
+  /** A cheap filter so lines that cannot hold the agent's words are never parsed. */
+  private static readonly MAY_HOLD_ASSISTANT_TEXT =
+    /"assistant"|"last_agent_message"/;
 
   /** The text of the last assistant entry, or `undefined` when the transcript is missing, unreadable or has none. */
   static lastAssistantText(
@@ -57,21 +108,15 @@ export class TranscriptReader {
   }
 
   private static assistantText(line: string): string | undefined {
-    if (!line.includes('"assistant"')) {
+    if (!TranscriptReader.MAY_HOLD_ASSISTANT_TEXT.test(line)) {
       return undefined;
     }
 
-    const parsed = assistantLineSchema.safeParse(line);
+    const parsed = transcriptLineSchema.safeParse(line);
     if (!parsed.success) {
       return undefined;
     }
 
-    const text = parsed.data.message.content
-      .flatMap((block) =>
-        block.type === 'text' && block.text ? [block.text] : [],
-      )
-      .join('\n')
-      .trim();
-    return text === '' ? undefined : text;
+    return parsed.data;
   }
 }

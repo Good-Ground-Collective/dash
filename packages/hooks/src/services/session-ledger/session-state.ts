@@ -32,7 +32,13 @@ export const sessionStateSchema = z.object({
     .record(z.string(), z.string())
     .default({})
     .describe(
-      "Agents whose AskUserQuestion is still open, each with that tool call's ID, or an empty string when Claude Code sent none. Only that answer, or the end of the turn, moves them back to `working`.",
+      "Agents whose blocking harness question is still open, each with that tool call's ID, or an empty string when the harness sent none. Its tool result, or the end of the turn, moves them back to `working`.",
+    ),
+  awaitingPrompt: z
+    .array(z.string())
+    .default([])
+    .describe(
+      "Agents whose async harness question is still open. Unrelated tool results do not answer it or send liveness heartbeats; the person's next prompt answers it, and session end clears it.",
     ),
   model: z
     .string()

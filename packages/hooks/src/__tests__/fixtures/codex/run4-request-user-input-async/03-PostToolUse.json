@@ -1,0 +1,20 @@
+{
+  "session_id": "01a22447-5955-72d0-8283-637f5a940f90",
+  "turn_id": "01a22447-5baf-7e32-9103-2a50d545aa70",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-29-45-01a22447-5955-72d0-8283-637f5a940f90.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "tool_name": "request_user_input_async",
+  "tool_input": {
+    "questions": [
+      {
+        "options": ["red", "blue"],
+        "title": "Which colour do you prefer?"
+      }
+    ]
+  },
+  "tool_response": "{\"accepted\":true}",
+  "tool_use_id": "call_6c3b4c93deb34a4dbb7eba7eb8d9ea66"
+}

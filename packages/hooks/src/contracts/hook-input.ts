@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const textSchema = z.string().optional().catch(undefined);
 
-const askedQuestionSchema = z.looseObject({
+const blockingQuestionSchema = z.looseObject({
   question: z.string(),
   options: z
     .array(
@@ -14,10 +14,29 @@ const askedQuestionSchema = z.looseObject({
     .optional(),
 });
 
+const deferredQuestionSchema = z
+  .looseObject({
+    title: z.string(),
+    options: z.array(z.string()).optional(),
+  })
+  .transform((asked) => ({
+    question: asked.title,
+    options: asked.options?.map((label) => ({
+      label,
+      description: undefined,
+    })),
+  }));
+
+const askedQuestionSchema = z.union([
+  blockingQuestionSchema,
+  deferredQuestionSchema,
+]);
+
 /**
- * The JSON a Claude Code hook receives on stdin, across every event dash-hooks handles. Fields
- * that only some events carry are optional, unknown fields are ignored, and a malformed optional
- * field is dropped rather than failing the heartbeat.
+ * The JSON a Claude Code or Codex hook receives on stdin, across every event dash-hooks handles.
+ * Both harnesses send the same fields under the same names. Fields that only some events carry are
+ * optional, unknown fields are ignored, and a malformed optional field is dropped rather than
+ * failing the heartbeat.
  */
 export const hookInputSchema = z
   .looseObject({
@@ -33,6 +52,8 @@ export const hookInputSchema = z
     tool_input: z
       .looseObject({
         questions: z.array(askedQuestionSchema).optional().catch(undefined),
+        command: textSchema,
+        description: textSchema,
       })
       .optional()
       .catch(undefined),
@@ -59,6 +80,8 @@ export const hookInputSchema = z
     toolName: input.tool_name,
     toolUseId: input.tool_use_id,
     questions: input.tool_input?.questions,
+    toolCommand: input.tool_input?.command,
+    toolDescription: input.tool_input?.description,
     message: input.message,
     notificationType: input.notification_type,
     lastAssistantMessage: input.last_assistant_message,

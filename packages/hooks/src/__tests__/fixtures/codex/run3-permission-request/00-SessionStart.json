@@ -1,0 +1,9 @@
+{
+  "session_id": "01a22442-ffca-7d53-9f3e-509bd68709b4",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-25-00-01a22442-ffca-7d53-9f3e-509bd68709b4.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "SessionStart",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "source": "startup"
+}

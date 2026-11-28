@@ -33,7 +33,7 @@ afterEach(async () => {
   await state.remove();
 });
 
-describe('ClaudeCodeHeartbeatHook across a session', () => {
+describe('FileHeartbeatHook across a session', () => {
   it('turns a session that asks, delegates and finishes into valid heartbeats', async () => {
     const commands: HookCommand[] = [
       'session-start',
@@ -95,7 +95,7 @@ describe('ClaudeCodeHeartbeatHook across a session', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook questions', () => {
+describe('FileHeartbeatHook questions', () => {
   it('copies an AskUserQuestion question and its options verbatim', async () => {
     const heartbeat = await state.run(
       'pre-tool-use',
@@ -160,7 +160,7 @@ describe('ClaudeCodeHeartbeatHook questions', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook turn ends', () => {
+describe('FileHeartbeatHook turn ends', () => {
   it('summarises a finished turn with the last assistant message', async () => {
     const heartbeat = await state.run('stop', Payloads.for('stop'));
 
@@ -217,7 +217,7 @@ describe('ClaudeCodeHeartbeatHook turn ends', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook subagents', () => {
+describe('FileHeartbeatHook subagents', () => {
   it("reports a subagent under its parent's session", async () => {
     const started = await state.run(
       'subagent-start',
@@ -253,10 +253,11 @@ describe('ClaudeCodeHeartbeatHook subagents', () => {
   });
 });
 
-describe('ClaudeCodeHeartbeatHook failures and upkeep', () => {
+describe('FileHeartbeatHook failures', () => {
   it('logs a failure instead of throwing', async () => {
     const heartbeat = await state.hook().handle({
       command: 'stop',
+      harness: 'claude-code',
       stdin: '{"not": "a hook payload"',
       now: new Date(),
     });
@@ -270,7 +271,9 @@ describe('ClaudeCodeHeartbeatHook failures and upkeep', () => {
 
     expect(await state.log()).toContain('UnknownHookEventError');
   });
+});
 
+describe('FileHeartbeatHook upkeep', () => {
   it('prunes outbox files past retention when a session starts', async () => {
     await state.run('stop', {
       ...Payloads.for('stop'),

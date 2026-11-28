@@ -52,11 +52,12 @@ class HookProcess {
     command: string;
     stdin: string;
     env?: Record<string, string>;
+    args?: string[];
   }): Promise<HookRun> {
     return new Promise((resolve) => {
       const child = execFile(
         process.execPath,
-        [...HookProcess.ARGS, props.command],
+        [...HookProcess.ARGS, ...(props.args ?? [props.command])],
         { env: HookProcess.env(props.stateDirectory, props.env) },
         (_error, stdout, stderr) => {
           resolve({ code: child.exitCode, stdout, stderr });
@@ -130,6 +131,18 @@ describe('dash-hooks', () => {
 
     expect(run.code).toBe(0);
     expect(await state.log()).toContain('user-prompt-submit');
+  });
+
+  it('logs an unknown harness against the event positional', async () => {
+    await HookProcess.run({
+      stateDirectory: state.directory,
+      command: 'stop',
+      args: ['--harness', 'vim', 'stop'],
+      stdin: '',
+    });
+
+    expect(await state.log()).toContain(' stop pid=');
+    expect(await state.log()).not.toContain('--harness pid=');
   });
 });
 

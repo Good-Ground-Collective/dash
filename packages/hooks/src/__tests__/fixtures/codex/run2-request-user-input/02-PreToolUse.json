@@ -1,0 +1,30 @@
+{
+  "session_id": "01a22442-9410-7a31-ad3c-3379269851a3",
+  "turn_id": "01a22442-9896-7f10-9141-5ed5d1b8fe4e",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-24-33-01a22442-9410-7a31-ad3c-3379269851a3.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "tool_name": "request_user_input",
+  "tool_input": {
+    "questions": [
+      {
+        "header": "Colour",
+        "id": "readme_colour",
+        "options": [
+          {
+            "label": "Red",
+            "description": "Mention red in README.md."
+          },
+          {
+            "label": "Blue",
+            "description": "Mention blue in README.md."
+          }
+        ],
+        "question": "Which colour should the README mention?"
+      }
+    ]
+  },
+  "tool_use_id": "call_a06a5bb2ad8f49099049e163eb026435"
+}

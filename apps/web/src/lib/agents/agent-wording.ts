@@ -3,6 +3,7 @@ import type {
   AgentLiveness,
   AgentStatus,
 } from '#lib/agents/agent-session-contracts.ts';
+import type { knownHarnesses } from '@good-ground-collective/agentic-communication-standards';
 
 export type AgentTone = 'ok' | 'warn' | 'bad' | 'muted';
 
@@ -25,6 +26,11 @@ const statusTones = {
   failed: 'bad',
   error: 'bad',
 } satisfies Record<AgentStatus, AgentTone>;
+
+const harnessLabels = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+} satisfies Record<(typeof knownHarnesses)[number], string>;
 
 /** The words and tones the Agents page uses for what agents report. */
 export class AgentWording {
@@ -70,6 +76,13 @@ export class AgentWording {
     return `${activity.error.kind}: ${activity.error.message}`;
   }
 
+  /** “Claude Code”, “Codex”; a harness Dash has no name for shows as it reports itself. */
+  static harnessLabel(harness: string): string {
+    return AgentWording.isHarnessLabelKey(harness)
+      ? harnessLabels[harness]
+      : harness;
+  }
+
   /** The repository and branch it works in, else its directory, else its machine. `null` when it reported none. */
   static where(activity: AgentActivity | null): string | null {
     if (activity === null) return null;
@@ -82,5 +95,11 @@ export class AgentWording {
         (place) => place !== undefined && place !== null && place !== '',
       ) ?? null
     );
+  }
+
+  private static isHarnessLabelKey(
+    harness: string,
+  ): harness is keyof typeof harnessLabels {
+    return Object.hasOwn(harnessLabels, harness);
   }
 }

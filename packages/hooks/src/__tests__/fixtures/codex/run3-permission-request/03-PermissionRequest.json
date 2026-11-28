@@ -1,0 +1,14 @@
+{
+  "session_id": "01a22442-ffca-7d53-9f3e-509bd68709b4",
+  "turn_id": "01a22443-02c4-7a71-9df4-84724cd4fdd0",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-25-00-01a22442-ffca-7d53-9f3e-509bd68709b4.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "PermissionRequest",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "touch /Users/dev/.dash-256-probe",
+    "description": "May I create the requested probe file outside the workspace?"
+  }
+}

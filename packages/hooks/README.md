@@ -1,6 +1,6 @@
 # @good-ground-collective/dash-hooks
 
-Claude Code hooks that turn session events into [`agent.heartbeat`](../standards/README.md#agent-heartbeats) messages and append them to a local outbox. A relay sends the outbox to Mission Control later, so a heartbeat survives Mission Control restarting or the laptop going offline.
+Claude Code and Codex hooks that turn session events into [`agent.heartbeat`](../standards/README.md#agent-heartbeats) messages and append them to a local outbox. A relay sends the outbox to Mission Control later, so a heartbeat survives Mission Control restarting or the laptop going offline.
 
 The package has two commands. `dash-hooks <event>` reads the hook payload Claude Code writes to stdin. It never fails the session: whatever goes wrong, it prints nothing, exits 0 and writes the error to a log file. `dash-hooks relay` sends the outbox to Mission Control; the hooks start it in the background (see [Sending the outbox to Mission Control](#sending-the-outbox-to-mission-control)).
 
@@ -17,6 +17,32 @@ npm install --global @good-ground-collective/dash-hooks
 ```
 
 Then copy the `hooks` object from [`hooks/hooks.json`](hooks/hooks.json) (also exported as `@good-ground-collective/dash-hooks/hooks.json`) into `~/.claude/settings.json`. It runs `dash-hooks` from your `PATH`.
+
+## Using it with Codex
+
+`dash-hooks` also runs under the Codex CLI. The harness is named by the `--harness claude-code|codex` flag and is never guessed from the payload; without the flag it is `claude-code`, so existing installs keep working. Each heartbeat records its harness in `harness`, which Mission Control stores and the Agents page shows as a label next to the session. A `--harness` value `dash-hooks` doesn't know writes nothing and logs why.
+
+Codex hooks use the same event names and payload fields as Claude Code, so the mapping below is shared. [`hooks/codex-hooks.json`](hooks/codex-hooks.json) (also exported as `@good-ground-collective/dash-hooks/codex-hooks.json`) registers every event Codex sends that Claude Code's config handles, plus `PermissionRequest`, each passing `--harness codex`. Codex has no `Notification` or `StopFailure` event.
+
+Install the package as above, then enable the hooks one of two ways:
+
+- **User-level `hooks.json`.** Copy the `hooks` object of `codex-hooks.json` into `~/.codex/hooks.json`. It runs `dash-hooks` from your `PATH`.
+- **As a plugin.** Put `codex-hooks.json` at `hooks/hooks.json` in a Codex plugin (a directory with a `.codex-plugin/plugin.json`), and install the plugin. The hook commands are plain `dash-hooks …` strings, so the package still has to be on `PATH`.
+
+Codex asks you to trust each new hook before it runs; approve them in the `/hooks` review, or in a `codex exec` run pass `--dangerously-bypass-hook-trust`.
+
+Codex's tool calls reach the same heartbeats, with these differences:
+
+| Codex event                                                                          | Heartbeat                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PreToolUse` on `request_user_input`                                                 | `question`, mapped like `AskUserQuestion`. The tool blocks, so its own `PostToolUse` (or the next prompt) answers it. Codex offers it only in Plan mode, or with `tools.experimental_request_user_input.enabled`, and only on the root thread. |
+| `PreToolUse` on `request_user_input_async`                                           | `question`, with each question's `title` as its text and its string options as labels. The tool returns at once, so its instant `PostToolUse` and the `Stop` that follows leave the question open, and the next `UserPromptSubmit` answers it. |
+| `PermissionRequest`                                                                  | `question`, with the request's `description` as the text, else the tool and its command. The next tool call finishing clears it, as with a Claude Code permission prompt.                                                                      |
+| `SubagentStart`, `SubagentStop`, `Stop`, `SessionStart`, `SessionEnd`, `PostToolUse` | The same event mapping as Claude Code. Codex `spawn_agent` background children are not currently tracked for `waiting` status.                                                                                                                 |
+
+A live capture of Codex CLI 0.171 showed `PreToolUse` fires for both question tools, so no transcript fallback is needed to raise the question. The captured payloads are the fixtures under `src/__tests__/fixtures/codex/`. When a `Stop` payload carries no `last_assistant_message`, the summary comes from the Codex rollout (`rollout-*.jsonl` under `~/.codex/sessions/`): its last assistant message, or the turn's `last_agent_message`. A rollout in a format the reader doesn't know leaves `summary` out.
+
+Codex runs hooks inline, so unlike the Claude Code config the `PostToolUse` hook isn't asynchronous and adds its roughly 50 ms to each tool call.
 
 ## What each event writes
 
