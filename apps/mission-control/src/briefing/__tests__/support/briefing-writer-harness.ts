@@ -54,3 +54,14 @@ export class BriefingWriterHarness {
     throw new Error('Expected the write to fail');
   }
 }
+
+/** Drafts built from plain sentences, and the text the written paragraphs read as. */
+export class BriefingDrafts {
+  static sentences(...texts: string[]) {
+    return { segments: texts.map((text) => ({ text, ref: null })) };
+  }
+
+  static joined(paragraph: { segments: { text: string }[] }): string {
+    return paragraph.segments.map(({ text }) => text).join('');
+  }
+}

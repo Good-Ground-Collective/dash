@@ -33,16 +33,28 @@ export const briefingParagraphSchema = z.object({
   segments: z.array(briefingSegmentSchema).min(1),
 });
 
-const framingSchema = briefingParagraphSchema.refine(
+const openingSchema = briefingParagraphSchema.refine(
   ({ segments }) =>
     BriefingSentences.isWithin({
       segments,
-      ...briefingLimits.framingSentences,
+      ...briefingLimits.openingSentences,
     }),
   {
-    message: `Expected ${briefingLimits.framingSentences.min} to ${briefingLimits.framingSentences.max} sentences`,
+    message: `Expected ${briefingLimits.openingSentences.min} to ${briefingLimits.openingSentences.max} sentences`,
   },
 );
+const closingSchema = z
+  .object({ segments: z.array(briefingSegmentSchema) })
+  .refine(
+    ({ segments }) =>
+      BriefingSentences.isWithin({
+        segments,
+        ...briefingLimits.closingSentences,
+      }),
+    {
+      message: `Expected ${briefingLimits.closingSentences.min} to ${briefingLimits.closingSentences.max} sentences`,
+    },
+  );
 const actionSchema = briefingParagraphSchema.refine(
   ({ segments }) =>
     BriefingSentences.isWithin({
@@ -54,11 +66,11 @@ const actionSchema = briefingParagraphSchema.refine(
   },
 );
 
-/** The briefing's fixed shape: what changed, what to do about it, and what the pace says comes next. */
+/** The briefing's fixed shape: what changed, what to do about it, and what the pace says comes next. The closing is left out when the model had nothing usable to say. */
 export const briefingWrittenTextSchema = z.object({
-  opening: framingSchema,
+  opening: openingSchema,
   actions: z.array(actionSchema).max(briefingLimits.maxActions),
-  closing: framingSchema,
+  closing: closingSchema,
 });
 
 /** One run of the briefing writer: the text with its links, and what the run used and cost. */

@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  briefingDraft as draft,
+  BriefingDrafts,
+  BriefingWriterHarness as Harness,
+} from '#src/briefing/__tests__/support/briefing-writer-harness.ts';
+import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
+import { BriefingSentences } from '#src/briefing/services/briefing-sentences/briefing-sentences.ts';
+
+describe('Writing a briefing whose segments lack spaces', () => {
+  it('counts three sentence segments written without spaces as three sentences', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: {
+        ...draft,
+        opening: {
+          segments: [
+            { text: 'Two reviews wait for you.', ref: 'rv1' },
+            { text: 'The failed CI run is recorded here.', ref: 'run1' },
+            { text: 'The agent is still working.', ref: 'ag1' },
+          ],
+        },
+      },
+    });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(BriefingSentences.count(written.opening.segments)).toBe(3);
+    expect(BriefingDrafts.joined(written.opening)).toBe(
+      'Two reviews wait for you. The failed CI run is recorded here. The agent is still working.',
+    );
+  });
+
+  it('spaces a mid-sentence link and leaves no space before closing punctuation', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: {
+        ...draft,
+        opening: {
+          segments: [
+            { text: 'Review', ref: null },
+            { text: 'the card', ref: 'pr1' },
+            { text: ' today.', ref: null },
+            { text: 'Merged ', ref: null },
+            { text: 'the goal', ref: 'o1' },
+            { text: '.', ref: null },
+          ],
+        },
+      },
+    });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(BriefingDrafts.joined(written.opening)).toBe(
+      'Review the card today. Merged the goal.',
+    );
+  });
+});
+
+describe('Writing a briefing of any length', () => {
+  it('trims an opening and a closing to three sentences, actions to one, and the list to three', async () => {
+    const harness = new Harness();
+    const twoSentences = BriefingDrafts.sentences('Do this.', 'Then that.');
+    harness.fake.replyWithDraft({
+      draft: {
+        opening: BriefingDrafts.sentences('A.', 'B.', 'C.', 'D.'),
+        actions: [twoSentences, twoSentences, twoSentences, twoSentences],
+        closing: BriefingDrafts.sentences('A.', 'B.', 'C.', 'D.'),
+      },
+    });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(BriefingSentences.count(written.opening.segments)).toBe(3);
+    expect(BriefingSentences.count(written.closing.segments)).toBe(3);
+    expect(written.actions).toHaveLength(3);
+    for (const action of written.actions) {
+      expect(BriefingSentences.count(action.segments)).toBe(1);
+    }
+  });
+
+  it('allows no actions when nothing needs the owner', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({ draft: { ...draft, actions: [] } });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(written.actions).toEqual([]);
+  });
+});
+
+describe('Writing a briefing that needs cleanup', () => {
+  it('drops an action that is empty after cleanup', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: {
+        ...draft,
+        actions: [
+          BriefingDrafts.sentences('pr1 '),
+          ...draft.actions,
+          { segments: [{ text: '   ', ref: null }] },
+        ],
+      },
+    });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(written.actions).toHaveLength(1);
+  });
+
+  it('drops a closing that is empty after cleanup', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: { ...draft, closing: BriefingDrafts.sentences('rv1', '  ') },
+    });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(written.closing.segments).toEqual([]);
+  });
+
+  it('fails with the spend when the opening has no usable text', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: { ...draft, opening: BriefingDrafts.sentences('rv1', '   ') },
+    });
+
+    const error = await harness.failure();
+
+    expect(error.reason).toBe('noOpening');
+    expect(error.message).toBe('The model’s draft had no opening.');
+    expect(error.costMicroUsd).toBeGreaterThan(0);
+  });
+});

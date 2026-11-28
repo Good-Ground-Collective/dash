@@ -11,7 +11,7 @@ import type { BriefingWriter } from '#src/briefing/services/briefing-writer/brie
 
 /** One try at writing the briefing, settled the way a durable step needs: an outcome to keep, or an error worth trying again. */
 export class BriefingWriteAttempt {
-  /** A failed write comes back as an outcome. Only a draft that was too short, a rate limit or a connection that never sent the request is thrown, so the step runs once more. A timeout may already be billed, so it is not retried. */
+  /** A failed write comes back as an outcome. Only a draft with no opening, a rate limit or a connection that never sent the request is thrown, so the step runs once more. A timeout may already be billed, so it is not retried. */
   static async of(props: {
     writer: BriefingWriter;
     snapshot: BriefingSnapshotDigest;
@@ -32,7 +32,7 @@ export class BriefingWriteAttempt {
     }
   }
 
-  /** A too-short draft is written again, so a run can pay for every attempt the step allows. */
+  /** A draft with no opening is written again, so a run can pay for every attempt the step allows. */
   static worstCaseCostMicroUsd(props: {
     writer: BriefingWriter;
     snapshot: BriefingSnapshotDigest;
@@ -149,7 +149,7 @@ export class BriefingWriteAttempt {
 
   private static worthRetrying(error: BriefingWriteFailedError): boolean {
     return (
-      error.reason === 'tooShort' ||
+      error.reason === 'noOpening' ||
       (error.reason === 'provider' &&
         !(error.cause instanceof OpenAI.APIConnectionTimeoutError) &&
         (error.cause instanceof OpenAI.APIConnectionError ||

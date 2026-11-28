@@ -52,3 +52,43 @@ describe('BriefingRefLinks citation ids', () => {
     expect(unknownRefs).toBe(0);
   });
 });
+
+describe('BriefingRefLinks spacing', () => {
+  const read = (segments: { text: string; ref: string | null }[]) =>
+    BriefingRefLinks.attach({
+      composition: Compositions.of(segments),
+      snapshot: SampleSnapshot.build(),
+    }).opening.segments;
+
+  it('re-spaces a link boundary whose leading space was stripped', () => {
+    const segments = read([
+      { text: 'Review', ref: null },
+      { text: 'the auth PR', ref: 'ch1' },
+      { text: ' today.', ref: null },
+    ]);
+
+    expect(segments.map(({ text }) => text).join('')).toBe(
+      'Review the auth PR today.',
+    );
+    expect(segments[1]).toEqual({ text: 'the auth PR', url: changeUrl });
+  });
+
+  it('adds no space before closing punctuation', () => {
+    const segments = read([
+      { text: 'Merged ', ref: null },
+      { text: '#241', ref: 'ch1' },
+      { text: '.', ref: null },
+    ]);
+
+    expect(segments.map(({ text }) => text).join('')).toBe('Merged #241.');
+  });
+
+  it('puts the space after the earlier link when two links meet', () => {
+    const segments = read([
+      { text: 'First', ref: 'ch1' },
+      { text: 'second', ref: 'ch1' },
+    ]);
+
+    expect(segments.map(({ text }) => text)).toEqual(['First ', 'second']);
+  });
+});

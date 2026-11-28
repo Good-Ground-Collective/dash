@@ -1,13 +1,18 @@
 import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
 
 export type BriefingWriteFailureReason =
-  'ceiling' | 'refused' | 'unreadable' | 'tooShort' | 'incomplete' | 'provider';
+  | 'ceiling'
+  | 'refused'
+  | 'unreadable'
+  | 'noOpening'
+  | 'incomplete'
+  | 'provider';
 
 const reasonMessages = {
   ceiling: 'The model used up the output token ceiling before it finished.',
   refused: 'The model declined to write the briefing.',
   unreadable: 'The model’s answer was not a usable briefing.',
-  tooShort: 'The model’s opening, closing or an action was too short.',
+  noOpening: 'The model’s draft had no opening.',
   incomplete: 'The model stopped before it finished the briefing.',
   provider: 'The model provider could not be reached or rejected the request.',
 } satisfies Record<BriefingWriteFailureReason, string>;
