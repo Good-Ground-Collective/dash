@@ -204,6 +204,38 @@ describe.skipIf(databaseUrl === null)(
         marked.map(({ agentId, liveness }) => ({ agentId, liveness })),
       ).toEqual([{ agentId: 'plan-1', liveness: 'lost' }]);
     });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionRepository parent liveness and questions',
+  () => {
+    it('leaves a session’s own row while a subagent waits on a question, and never marks the question row itself', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({ sessionId: 'asked', seq: 1 }),
+      );
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({
+          sessionId: 'asked',
+          seq: 2,
+          agentId: 'plan-1',
+          status: 'question',
+          question: { text: 'Which?' },
+        }),
+      );
+      await database.heardAt({
+        sessionId: 'asked',
+        at: new Date('2026-11-27T09:00:00Z'),
+      });
+
+      const marked = await database.sessions.markSilent({
+        staleBefore: new Date('2026-11-27T09:50:00Z'),
+        lostBefore: new Date('2026-11-27T09:30:00Z'),
+      });
+
+      expect(marked).toEqual([]);
+    });
 
     it('marks a session’s own row once none of its subagents is fresh', async () => {
       const database = AgentRecordsDatabase.required(store);

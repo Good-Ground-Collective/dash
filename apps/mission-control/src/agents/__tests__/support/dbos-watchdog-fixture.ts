@@ -9,6 +9,7 @@ import {
   agentSessionWatchdogScheduleName,
   retiredExampleScheduleName,
 } from '#src/agents/services/agent-session-watchdog-workflows/agent-session-watchdog-workflows.ts';
+import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -139,6 +140,29 @@ export class DbosWatchdogFixture {
     return Object.fromEntries(
       states.map(({ sessionId, liveness }) => [sessionId, liveness]),
     );
+  }
+
+  /** Sweeps once, `minutes` after `startedAt`, with Needs you items kept in `needsYou` in place of the database's, and answers what the sweep threw, if anything. */
+  async sweepWith(props: {
+    needsYou: NeedsYouItemRepository;
+    minutes: number;
+  }): Promise<Error | null> {
+    const watchdog = new PublishingAgentSessionWatchdog({
+      repository: this.records.sessions,
+      liveEvents: this.liveEvents,
+      triage: new RulesNeedsYouTriage({
+        repository: props.needsYou,
+        liveEvents: this.liveEvents,
+      }),
+    });
+    try {
+      await watchdog.sweep({
+        now: new Date(this.startedAt.getTime() + props.minutes * 60_000),
+      });
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error : new Error(String(error));
+    }
   }
 
   /** Runs the schedule's tick that falls `minutes` after `startedAt` through DBOS, and waits for it to finish. */

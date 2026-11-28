@@ -13,6 +13,7 @@ import {
   reporterIds,
 } from '#src/agents/__tests__/support/agent-records-database.ts';
 import { DbosWatchdogFixture } from '#src/agents/__tests__/support/dbos-watchdog-fixture.ts';
+import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import {
   agentSessionWatchdogScheduleName,
   retiredExampleScheduleName,
@@ -86,41 +87,72 @@ describe.skipIf(databaseUrl === null)(
         { type: 'needs-you.opened', data: { kind: 'stopped_responding' } },
       ]);
     }, 30_000);
-
-    it('goes live again on the next heartbeat', async () => {
-      await fixture.hear({ sessionId: 'quiet', seq: 1 });
-      await fixture.tick(31);
-      expect(await fixture.liveness()).toEqual({ quiet: 'lost' });
-
-      await fixture.records.heartbeats.record(
-        AgentRecordsDatabase.record({ sessionId: 'quiet', seq: 2 }),
-      );
-
-      expect(await fixture.liveness()).toEqual({ quiet: 'live' });
-    }, 30_000);
-
-    it('never marks a session that is waiting on an answer', async () => {
-      await fixture.hear({ sessionId: 'asking', seq: 1, status: 'question' });
-
-      await fixture.tick(120);
-
-      expect(await fixture.liveness()).toEqual({ asking: 'live' });
-      expect(fixture.published).toEqual([]);
-    }, 30_000);
-
-    it('deletes the retired example schedule on activation, and activates again once it is gone', async () => {
-      expect(await fixture.scheduleNames()).not.toContain(
-        retiredExampleScheduleName,
-      );
-
-      await fixture.activate();
-
-      expect(await fixture.scheduleNames()).toEqual(
-        expect.arrayContaining([agentSessionWatchdogScheduleName]),
-      );
-      expect(await fixture.scheduleNames()).not.toContain(
-        retiredExampleScheduleName,
-      );
-    }, 30_000);
   },
 );
+
+describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
+  it('rolls a lost mark back when opening the stopped_responding item fails, and marks it on the next sweep', async () => {
+    await fixture.hear({ sessionId: 'quiet', seq: 1 });
+    const real = fixture.records.needsYou;
+    const failing: NeedsYouItemRepository = {
+      open: () => Promise.reject(new Error('open failed')),
+      resolveOne: (props) => real.resolveOne(props),
+      resolveSession: (props) => real.resolveSession(props),
+      resolveStopped: (props) => real.resolveStopped(props),
+      listOpen: () => real.listOpen(),
+    };
+
+    const thrown = await fixture.sweepWith({
+      needsYou: failing,
+      minutes: 31,
+    });
+
+    expect(thrown).toBeInstanceOf(AggregateError);
+    expect(await fixture.liveness()).toEqual({ quiet: 'live' });
+    expect(await real.listOpen()).toEqual([]);
+    expect(fixture.published).toEqual([]);
+
+    await fixture.tick(32);
+
+    expect(await fixture.liveness()).toEqual({ quiet: 'lost' });
+    expect(await real.listOpen()).toMatchObject([
+      { sessionId: 'quiet', kind: 'stopped_responding' },
+    ]);
+  }, 30_000);
+
+  it('goes live again on the next heartbeat', async () => {
+    await fixture.hear({ sessionId: 'quiet', seq: 1 });
+    await fixture.tick(31);
+    expect(await fixture.liveness()).toEqual({ quiet: 'lost' });
+
+    await fixture.records.heartbeats.record(
+      AgentRecordsDatabase.record({ sessionId: 'quiet', seq: 2 }),
+    );
+
+    expect(await fixture.liveness()).toEqual({ quiet: 'live' });
+  }, 30_000);
+
+  it('never marks a session that is waiting on an answer', async () => {
+    await fixture.hear({ sessionId: 'asking', seq: 1, status: 'question' });
+
+    await fixture.tick(120);
+
+    expect(await fixture.liveness()).toEqual({ asking: 'live' });
+    expect(fixture.published).toEqual([]);
+  }, 30_000);
+
+  it('deletes the retired example schedule on activation, and activates again once it is gone', async () => {
+    expect(await fixture.scheduleNames()).not.toContain(
+      retiredExampleScheduleName,
+    );
+
+    await fixture.activate();
+
+    expect(await fixture.scheduleNames()).toEqual(
+      expect.arrayContaining([agentSessionWatchdogScheduleName]),
+    );
+    expect(await fixture.scheduleNames()).not.toContain(
+      retiredExampleScheduleName,
+    );
+  }, 30_000);
+});

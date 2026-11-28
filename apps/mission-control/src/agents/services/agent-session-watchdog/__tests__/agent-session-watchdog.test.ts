@@ -162,12 +162,7 @@ describe('PublishingAgentSessionWatchdog parent liveness', () => {
 describe('PublishingAgentSessionWatchdog Needs you', () => {
   it('resolves every open Needs you item of a session whose own row goes lost, and opens one stopped_responding item', async () => {
     await scenario.hear({ seq: 1 });
-    await scenario.hear({
-      seq: 2,
-      agentId: 'plan-1',
-      status: 'question',
-      question: { text: 'Which?' },
-    });
+    await scenario.hear({ seq: 2, agentId: 'plan-1' });
     await scenario.hear({ seq: 3, agentId: 'plan-2' });
     await scenario.needsYouItems.open({
       reportedBy,
@@ -189,6 +184,86 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
     ]);
   });
 
+  it('leaves a silent parent live while a subagent waits on a question, keeping the question open', async () => {
+    await scenario.hear({ seq: 1 });
+    await scenario.hear({
+      seq: 2,
+      agentId: 'plan-1',
+      status: 'question',
+      question: { text: 'Which?' },
+    });
+    await scenario.needsYouItems.open({
+      reportedBy,
+      sessionId,
+      agentId: 'plan-1',
+      question: { text: 'Which?' },
+      kind: 'needs_input',
+    });
+
+    const changed = await scenario.sweepAfter(45);
+
+    expect(changed).toBe(0);
+    expect(await scenario.liveness()).toEqual(['live', 'live']);
+    expect(await scenario.needsYouItems.listOpen()).toMatchObject([
+      { kind: 'needs_input', agentId: 'plan-1' },
+    ]);
+    expect(scenario.published).toEqual([]);
+  });
+});
+
+describe('PublishingAgentSessionWatchdog failures', () => {
+  it('continues past a session whose Needs you change throws, rolls it back, and throws after publishing the rest', async () => {
+    const records = new InMemoryAgentRecords();
+    class FailingOpen extends InMemoryNeedsYouItems {
+      override async open(
+        props: Parameters<InMemoryNeedsYouItems['open']>[0],
+      ): ReturnType<InMemoryNeedsYouItems['open']> {
+        if (props.sessionId === 'broken') {
+          throw new Error('open failed');
+        }
+        return super.open(props);
+      }
+    }
+    const needsYouItems = new FailingOpen();
+    const published: LiveEvent[] = [];
+    const liveEvents = new InProcessLiveEvents();
+    liveEvents.subscribe((event) => published.push(event));
+    const watchdog = new PublishingAgentSessionWatchdog({
+      repository: records,
+      liveEvents,
+      triage: new RulesNeedsYouTriage({
+        repository: needsYouItems,
+        liveEvents,
+      }),
+    });
+    for (const [seq, id] of ['broken', 'fine'].entries()) {
+      await records.record({
+        reporterName: 'seth-laptop',
+        benchId: 'studio-mac',
+        reportedBy,
+        message: AgentHeartbeatFixtures.message({ seq, sessionId: id }),
+      });
+    }
+
+    await expect(
+      watchdog.sweep({ now: new Date(heardAt.getTime() + 31 * 60_000) }),
+    ).rejects.toThrow(AggregateError);
+
+    const states = await records.listUpdatedSince({ since: new Date(0) });
+    expect(
+      states.map(({ sessionId: id, liveness }) => ({ id, liveness })),
+    ).toEqual([
+      { id: 'broken', liveness: 'live' },
+      { id: 'fine', liveness: 'lost' },
+    ]);
+    expect(published.map((event) => event.type)).toEqual([
+      'agent.session.updated',
+      'needs-you.opened',
+    ]);
+  });
+});
+
+describe('PublishingAgentSessionWatchdog Needs you kinds', () => {
   it('raises no Needs you item for a subagent marked lost, or a parent marked only stale', async () => {
     await scenario.hear({ seq: 1 });
     await scenario.sweepAfter(11);

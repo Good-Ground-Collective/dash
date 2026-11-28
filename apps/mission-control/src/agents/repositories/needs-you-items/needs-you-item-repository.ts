@@ -6,20 +6,24 @@ import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleNeedsYouItemRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
 export interface NeedsYouItemRepository {
-  /** Opens an item of `kind` for the session or subagent unless it already has an open one, and answers `null` when it has. A session is its `(reportedBy, sessionId)`. */
+  /** Opens an item of `kind` for the session or subagent unless it already has an open one, and answers `null` when it has. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
   open(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
     question: AgentHeartbeatQuestion | null;
     kind: NeedsYouKind;
+    transaction?: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem | null>;
   /** Resolves the open item of one session or subagent, and answers it, or nothing when it had none. */
   resolveOne(props: {
@@ -27,10 +31,11 @@ export interface NeedsYouItemRepository {
     sessionId: string;
     agentId: string | null;
   }): Promise<NeedsYouItem[]>;
-  /** Resolves every open item of a session and its subagents. */
+  /** Resolves every open item of a session and its subagents. Runs on `transaction` when given. */
   resolveSession(props: {
     reportedBy: string;
     sessionId: string;
+    transaction?: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem[]>;
   /** Resolves the open `stopped_responding` item of a session, and answers it, or nothing when it had none. */
   resolveStopped(props: {
@@ -55,8 +60,9 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     agentId: string | null;
     question: AgentHeartbeatQuestion | null;
     kind: NeedsYouKind;
+    transaction?: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem | null> {
-    const [row] = await this.database.orm
+    const [row] = await (props.transaction ?? this.database.orm)
       .insert(needsYouItemTable)
       .values({
         reportedBy: props.reportedBy,
@@ -94,12 +100,14 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   async resolveSession(props: {
     reportedBy: string;
     sessionId: string;
+    transaction?: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem[]> {
     return this.resolveWhere(
       and(
         eq(needsYouItemTable.reportedBy, props.reportedBy),
         eq(needsYouItemTable.sessionId, props.sessionId),
       ),
+      props.transaction,
     );
   }
 
@@ -127,8 +135,9 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
 
   private async resolveWhere(
     scope: ReturnType<typeof and>,
+    transaction?: DatabaseExecutor,
   ): Promise<NeedsYouItem[]> {
-    const rows = await this.database.orm
+    const rows = await (transaction ?? this.database.orm)
       .update(needsYouItemTable)
       .set({ resolvedAt: sql`now()` })
       .where(and(scope, isNull(needsYouItemTable.resolvedAt)))
