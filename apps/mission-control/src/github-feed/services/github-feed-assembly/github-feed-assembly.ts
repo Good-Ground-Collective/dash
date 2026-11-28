@@ -117,7 +117,7 @@ export class GithubFeedAssembly {
     };
   }
 
-  /** A repository two connections both read appears once, by the connection that synced most recently, whatever the order they come in. A connection never synced counts as oldest. */
+  /** A repository two connections both read appears once, with the checks of the connection that synced most recently, whatever the order they come in, and the ids of every connection that read it. A connection never synced counts as oldest. */
   private static byRepository(
     reads: readonly {
       branch: GithubFeedDefaultBranch;
@@ -126,17 +126,34 @@ export class GithubFeedAssembly {
   ): GithubFeedDefaultBranch[] {
     const unique = new Map<
       string,
-      { branch: GithubFeedDefaultBranch; syncedAt: string }
+      {
+        branch: GithubFeedDefaultBranch;
+        syncedAt: string;
+        connectionIds: Set<string>;
+      }
     >();
     for (const { branch, syncedAt } of reads) {
       const stamp = syncedAt ?? '';
       const kept = unique.get(branch.repository.fullName);
+      const connectionIds = new Set([
+        ...(kept?.connectionIds ?? []),
+        ...branch.connectionIds,
+      ]);
       if (kept === undefined || stamp > kept.syncedAt) {
-        unique.set(branch.repository.fullName, { branch, syncedAt: stamp });
+        unique.set(branch.repository.fullName, {
+          branch,
+          syncedAt: stamp,
+          connectionIds,
+        });
+      } else {
+        kept.connectionIds = connectionIds;
       }
     }
     return [...unique.values()]
-      .map(({ branch }) => branch)
+      .map(({ branch, connectionIds }) => ({
+        ...branch,
+        connectionIds: [...connectionIds].toSorted(),
+      }))
       .toSorted((left, right) =>
         left.repository.fullName.localeCompare(right.repository.fullName),
       );

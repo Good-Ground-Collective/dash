@@ -89,6 +89,7 @@ export class SampleFeed {
         fullName: 'acme-labs/api',
         url: 'https://github.com/acme-labs/api',
       },
+      connectionIds: ['c-acme'],
       branch: 'main',
       headSha: 'def456',
       state: 'success',

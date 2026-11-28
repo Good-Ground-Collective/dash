@@ -201,6 +201,7 @@ test('the feed fits a phone without scrolling sideways', async () => {
     '/github?tab=review',
     '/github?tab=mine',
     '/github?tab=assigned',
+    '/github?tab=ci',
     '/settings',
   ]) {
     await page.goto(path);

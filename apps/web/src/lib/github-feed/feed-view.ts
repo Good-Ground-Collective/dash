@@ -3,6 +3,7 @@ import type {
   GithubFeed,
   GithubFeedConnection,
 } from '#lib/api/github-feed-contracts.ts';
+import { CiView } from '#lib/github-feed/ci-view.ts';
 import { type FeedRow, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import {
   type MyPullGroupKey,
@@ -20,7 +21,7 @@ const staleAfterMinutes = 60;
 export const tabParam = 'tab';
 
 /** The tabs the page offers, in order. A tab is one entry here and one entry in `tabCopy`. */
-export const githubTabKeys = ['review', 'mine', 'assigned'] as const;
+export const githubTabKeys = ['review', 'mine', 'assigned', 'ci'] as const;
 export type GithubTabKey = (typeof githubTabKeys)[number];
 export const defaultTab: GithubTabKey = 'review';
 
@@ -71,6 +72,7 @@ const tabCopy = {
   review: 'Review requests',
   mine: 'My PRs',
   assigned: 'Assigned',
+  ci: 'CI',
 } satisfies Record<GithubTabKey, string>;
 
 const groupCopy = {
@@ -226,6 +228,16 @@ export class GithubFeedView {
       : new Date(Math.max(...times.map((time) => time.getTime())));
   }
 
+  /** The CI tab's figures for the accounts in view, read at `timeZone` as of `now`. */
+  ci(props: { timeZone?: string; now?: Date } = {}): CiView {
+    return new CiView({
+      feed: this.feed,
+      connectionIds: this.connections.map((connection) => connection.id),
+      timeZone: props.timeZone,
+      now: props.now,
+    });
+  }
+
   private href(change: {
     tab?: GithubTabKey;
     account?: string | null;
@@ -239,6 +251,7 @@ export class GithubFeedView {
   }
 
   private rowCount(tab: GithubTabKey): number {
+    if (tab === 'ci') return this.ci().tabCount;
     return this.groupsOf(tab).reduce(
       (total, group) => total + group.rows.length,
       0,
@@ -246,6 +259,8 @@ export class GithubFeedView {
   }
 
   private groupsOf(tab: GithubTabKey): FeedGroup[] {
+    if (tab === 'ci') return [];
+
     const ids = new Set(this.connections.map((connection) => connection.id));
     const inView = <T extends { connectionId: string; updatedAt: Date }>(
       items: readonly T[],

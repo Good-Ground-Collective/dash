@@ -2,7 +2,6 @@ import type {
   GithubFeedIssue,
   GithubFeedPullRequest,
   GithubFeedRelease,
-  GithubFeedRun,
 } from '#lib/api/github-feed-contracts.ts';
 
 export type FeedBadgeTone = 'ok' | 'warn' | 'bad' | 'neutral';
@@ -32,12 +31,6 @@ const reviewBadges = new Map<
   ['approved', { label: 'Approved', tone: 'ok' }],
   ['changes_requested', { label: 'Changes requested', tone: 'bad' }],
   ['review_required', { label: 'Review required', tone: 'warn' }],
-]);
-
-const conclusions = new Map<GithubFeedRun['conclusion'], string>([
-  ['failure', 'Failed'],
-  ['timed_out', 'Timed out'],
-  ['startup_failure', 'Couldn’t start'],
 ]);
 
 export class FeedRows {
@@ -100,20 +93,6 @@ export class FeedRows {
         ...(release.prerelease
           ? [{ label: 'Pre-release', tone: 'neutral' } satisfies FeedBadge]
           : []),
-      ],
-    };
-  }
-
-  static failedRun(run: GithubFeedRun): FeedRow {
-    return {
-      id: run.id,
-      href: run.url,
-      title: run.workflowName,
-      context: `${run.repository.fullName} · ${run.branch}`,
-      detail: `Run #${run.runNumber}`,
-      updatedAt: run.updatedAt,
-      badges: [
-        { label: conclusions.get(run.conclusion) ?? 'Failed', tone: 'bad' },
       ],
     };
   }

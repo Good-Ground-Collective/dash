@@ -8,6 +8,7 @@
   } from '#lib/github-feed/feed-view.ts';
   import { ClockRefresh } from '#lib/home/clock-refresh.ts';
   import AccountFilter from '#lib/github-feed-ui/AccountFilter.svelte';
+  import CiDashboard from '#lib/github-feed-ui/CiDashboard.svelte';
   import ConnectionStatusList from '#lib/github-feed-ui/ConnectionStatusList.svelte';
   import FeedGroupCard from '#lib/github-feed-ui/FeedGroupCard.svelte';
   import FeedNotice from '#lib/github-feed-ui/FeedNotice.svelte';
@@ -29,6 +30,12 @@
         })
       : null;
   });
+
+  let ci = $derived(
+    view !== null && view.tab === 'ci'
+      ? view.ci({ timeZone: data.viewer?.timeZone ?? 'UTC', now })
+      : null,
+  );
 
   onMount(() =>
     new ClockRefresh({
@@ -75,13 +82,17 @@
       <FeedNotice kind="first-sync" />
     {:else}
       <GithubTabs tabs={view.tabs} />
-      <div class="groups">
-        {#each view.groups as group (group.key)}
-          <div class="group-panel">
-            <FeedGroupCard {group} />
-          </div>
-        {/each}
-      </div>
+      {#if ci !== null}
+        <CiDashboard {ci} />
+      {:else}
+        <div class="groups">
+          {#each view.groups as group (group.key)}
+            <div class="group-panel">
+              <FeedGroupCard {group} />
+            </div>
+          {/each}
+        </div>
+      {/if}
     {/if}
   {/if}
 </section>

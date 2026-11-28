@@ -1,0 +1,59 @@
+import type { FeedBadge } from '#lib/github-feed/feed-rows.ts';
+
+export const ciTileKeys = ['watched', 'pulls', 'running', 'unwatched'] as const;
+
+export type CiTileKey = (typeof ciTileKeys)[number];
+
+export type CiTileTone = 'bad' | 'neutral';
+
+export interface CiTile {
+  key: CiTileKey;
+  label: string;
+  count: number;
+  detail: string;
+  tone: CiTileTone;
+  panel: string;
+}
+
+export type CiSquareState = 'failing' | 'running' | 'passing' | 'unwatched';
+
+/** One default branch in the repo grid. `name` is what a screen reader says, such as “acme/web: Deploy to Staging failing”. */
+export interface CiSquare {
+  repository: string;
+  state: CiSquareState;
+  name: string;
+  panel: string;
+}
+
+/** One line in a slide-out. `href` is where GitHub shows it. */
+export interface CiRow {
+  id: string;
+  title: string;
+  context: string;
+  detail: string | null;
+  href: string;
+  badges: FeedBadge[];
+}
+
+export interface CiPanelGroup {
+  heading: string | null;
+  rows: CiRow[];
+}
+
+/** What a slide-out shows: a heading, a monospace line under it, its lists and a footer note. */
+export interface CiPanel {
+  id: string;
+  title: string;
+  meta: string;
+  empty: string | null;
+  groups: CiPanelGroup[];
+  note: string;
+}
+
+/** A line in “Needs a look”. Choosing it opens `panel`. */
+export interface CiAttention {
+  id: string;
+  title: string;
+  detail: string;
+  panel: string;
+}

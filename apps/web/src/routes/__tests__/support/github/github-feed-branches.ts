@@ -1,8 +1,11 @@
+import { acme, night } from './github-feed-connections.ts';
+
 type CheckState = 'success' | 'failure' | 'pending';
 
 /** A default branch as `GithubFeedStub` serves it before the person's watched checks are applied. */
 export interface StubBranch {
   repository: { fullName: string; url: string };
+  connectionIds: string[];
   branch: string;
   headSha: string;
   state: CheckState;
@@ -53,6 +56,18 @@ export class GithubFeedBranches {
     ];
   }
 
+  /** The populated branches plus one repository none of the person's rules watch, so the CI grid shows all four states. */
+  static withNothingWatched(): StubBranch[] {
+    return [
+      ...GithubFeedBranches.all(),
+      GithubFeedBranches.branch({
+        fullName: 'acme-labs/docs',
+        sha: 'c0ffee4',
+        checks: [GithubFeedBranches.run('lint', 'success')],
+      }),
+    ];
+  }
+
   /** `count` more repositories across four accounts, a few of them failing, for a table that has to hold over a hundred. */
   static many(count: number): StubBranch[] {
     return [
@@ -90,6 +105,7 @@ export class GithubFeedBranches {
         fullName: props.fullName,
         url: `https://github.com/${props.fullName}`,
       },
+      connectionIds: [props.fullName.startsWith('night-shift/') ? night : acme],
       branch: 'main',
       headSha: props.sha,
       state,
