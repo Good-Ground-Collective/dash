@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GithubFeedBranches } from './github-feed-branches.ts';
+import { GithubFeedBusyDay } from './github-feed-busy-day.ts';
 import { acme, ada, GithubFeedItems, night } from './github-feed-items.ts';
 import type { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 
@@ -11,6 +12,7 @@ const feedScenarioSchema = z.enum([
   'many-repos',
   'failing',
   'truncated',
+  'busy-day',
 ]);
 
 type FeedScenario = z.infer<typeof feedScenarioSchema>;
@@ -87,17 +89,25 @@ export class GithubFeedStub {
     if (this.scenario === 'empty') {
       return { status: 200, body: { connections, ...empty } };
     }
+    return { status: 200, body: { connections, ...this.populated() } };
+  }
+
+  private populated() {
     const branches =
       this.scenario === 'many-repos'
         ? GithubFeedBranches.many(110)
         : GithubFeedBranches.all();
+    const busyDay =
+      this.scenario === 'busy-day'
+        ? {
+            recentMerges: GithubFeedBusyDay.merges(),
+            releases: GithubFeedBusyDay.releases(),
+          }
+        : {};
     return {
-      status: 200,
-      body: {
-        connections,
-        ...GithubFeedItems.all(),
-        defaultBranches: this.watched.decorate(branches),
-      },
+      ...GithubFeedItems.all(),
+      defaultBranches: this.watched.decorate(branches),
+      ...busyDay,
     };
   }
 

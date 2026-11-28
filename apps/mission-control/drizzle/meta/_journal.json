@@ -166,8 +166,22 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1795900699408,
-      "tag": "0023_watched_checks",
+      "when": 1795900603151,
+      "tag": "0023_closing_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795901691918,
+      "tag": "0024_liveness_changed_and_needs_you_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795902011329,
+      "tag": "0025_watched_checks",
       "breakpoints": true
     }
   ]

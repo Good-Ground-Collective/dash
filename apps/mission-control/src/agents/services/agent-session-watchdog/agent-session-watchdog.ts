@@ -4,7 +4,12 @@ import {
   agentLostAfterMinutes,
   agentStaleAfterMinutes,
 } from '#src/agents/definitions/agent-liveness/agent-liveness.ts';
+import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
+import type {
+  NeedsYouTriage,
+  SessionLostOutcome,
+} from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const minuteMilliseconds = 60 * 1000;
@@ -12,6 +17,8 @@ const minuteMilliseconds = 60 * 1000;
 const publishingAgentSessionWatchdogPropsSchema = z.object({
   repository: z.custom<Pick<AgentSessionRepository, 'markSilent'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  triage:
+    z.custom<Pick<NeedsYouTriage, 'sessionLost' | 'announceSessionLost'>>(),
 });
 
 export interface AgentSessionWatchdog {
@@ -19,10 +26,14 @@ export interface AgentSessionWatchdog {
   sweep(props: { now: Date }): Promise<number>;
 }
 
-/** A working agent silent for 10 minutes is `stale`, and for 30 is `lost`. Publishes `agent.session.updated` for each row it marks. */
+/** A working agent silent for 10 minutes is `stale`, and for 30 is `lost`. Publishes `agent.session.updated` for each row it marks. When a session's own row goes `lost`, its open Needs you items resolve and one "stopped responding" item opens, in the same transaction as the mark, and events are published once it has committed. A row that fails is rolled back and retried by the next sweep, after the rest of this one has finished and the failures have been thrown together. */
 export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
   private readonly repository: Pick<AgentSessionRepository, 'markSilent'>;
   private readonly liveEvents: LiveEvents;
+  private readonly triage: Pick<
+    NeedsYouTriage,
+    'sessionLost' | 'announceSessionLost'
+  >;
 
   constructor(
     props: z.input<typeof publishingAgentSessionWatchdogPropsSchema>,
@@ -30,9 +41,12 @@ export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
     const parsed = publishingAgentSessionWatchdogPropsSchema.parse(props);
     this.repository = parsed.repository;
     this.liveEvents = parsed.liveEvents;
+    this.triage = parsed.triage;
   }
 
   async sweep(props: { now: Date }): Promise<number> {
+    const outcomes = new Map<string, SessionLostOutcome>();
+    const failures: unknown[] = [];
     const marked = await this.repository.markSilent({
       staleBefore: PublishingAgentSessionWatchdog.minutesBefore({
         now: props.now,
@@ -42,6 +56,15 @@ export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
         now: props.now,
         minutes: agentLostAfterMinutes,
       }),
+      whenMarked: async ({ state, transaction }) => {
+        if (state.agentId === null && state.liveness === 'lost') {
+          outcomes.set(
+            PublishingAgentSessionWatchdog.key(state),
+            await this.triage.sessionLost({ state, transaction }),
+          );
+        }
+      },
+      whenFailed: (error) => failures.push(error),
     });
 
     for (const session of marked) {
@@ -49,8 +72,22 @@ export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
         type: 'agent.session.updated',
         data: z.json().parse(session),
       });
+      const outcome = outcomes.get(PublishingAgentSessionWatchdog.key(session));
+      if (outcome !== undefined) {
+        this.triage.announceSessionLost(outcome);
+      }
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(
+        failures,
+        `${failures.length} silent agent sessions could not be marked`,
+      );
     }
     return marked.length;
+  }
+
+  private static key(session: AgentSessionState): string {
+    return `${session.reportedBy}/${session.sessionId}/${session.agentId ?? ''}`;
   }
 
   private static minutesBefore(props: { now: Date; minutes: number }): Date {

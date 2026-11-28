@@ -18,6 +18,12 @@ export const databasePropsSchema = z.object({
     ),
 });
 
+/** What a query runs on: the database itself, or the transaction a caller opened on it. */
+export type DatabaseExecutor = Pick<
+  NodePgDatabase,
+  'select' | 'insert' | 'update' | 'delete'
+>;
+
 export interface Database extends HealthProbe {
   readonly orm: NodePgDatabase;
   close(): Promise<void>;

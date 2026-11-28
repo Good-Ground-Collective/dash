@@ -45,8 +45,12 @@ const agentsPort = 4334;
 const agentsStubPort = 4434;
 const githubTabsPort = 4335;
 const githubTabsStubPort = 4435;
-const watchedChecksPort = 4336;
-const watchedChecksStubPort = 4436;
+const sinceYesterdayPort = 4336;
+const sinceYesterdayStubPort = 4436;
+const briefingCardPort = 4337;
+const briefingCardStubPort = 4437;
+const watchedChecksPort = 4338;
+const watchedChecksStubPort = 4438;
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
@@ -93,6 +97,7 @@ export default defineConfig({
         '**/time-zone.e2e.test.ts',
         '**/needs-you.e2e.test.ts',
         '**/agents.e2e.test.ts',
+        '**/since-yesterday.e2e.test.ts',
         '**/watched-checks.e2e.test.ts',
       ],
       use: {
@@ -168,21 +173,19 @@ export default defineConfig({
         baseURL: `http://localhost:${secondPasskeyPort}`,
       },
     },
-    {
-      name: 'home',
-      testMatch: ['**/home.e2e.test.ts', '**/briefing-card.e2e.test.ts'],
-      metadata: { missionControlUrl: `http://localhost:${homeStubPort}` },
-      use: {
-        ...devices['Desktop Chrome'],
-        baseURL: `http://localhost:${homePort}`,
-      },
-    },
+    StubProjects.of('home', homePort, homeStubPort),
+    StubProjects.of('briefing-card', briefingCardPort, briefingCardStubPort),
     StubProjects.of('github-feed', feedPort, feedStubPort),
     StubProjects.of('github-tabs', githubTabsPort, githubTabsStubPort),
     StubProjects.of('objectives', objectivesPort, objectivesStubPort),
     StubProjects.of('time-zone', timeZonePort, timeZoneStubPort),
     StubProjects.of('needs-you', needsYouPort, needsYouStubPort),
     StubProjects.of('agents', agentsPort, agentsStubPort),
+    StubProjects.of(
+      'since-yesterday',
+      sinceYesterdayPort,
+      sinceYesterdayStubPort,
+    ),
     StubProjects.of('watched-checks', watchedChecksPort, watchedChecksStubPort),
   ],
   webServer: [
@@ -252,6 +255,8 @@ export default defineConfig({
       { port: needsYouPort, stubPort: needsYouStubPort },
       { port: agentsPort, stubPort: agentsStubPort },
       { port: githubTabsPort, stubPort: githubTabsStubPort },
+      { port: sinceYesterdayPort, stubPort: sinceYesterdayStubPort },
+      { port: briefingCardPort, stubPort: briefingCardStubPort },
       { port: watchedChecksPort, stubPort: watchedChecksStubPort },
     ].flatMap(({ port, stubPort }) => [
       {

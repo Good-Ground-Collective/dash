@@ -1,5 +1,5 @@
 {
-  "id": "4d73046c-844e-457f-b5cc-febb73caf4b2",
+  "id": "376b58d4-171e-4b72-a021-07adc744c2d7",
   "prevId": "9e0a2880-9a93-4ce4-bd4a-08e535da7ca1",
   "version": "7",
   "dialect": "postgresql",
@@ -2658,6 +2658,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "closing_issues": {
+          "name": "closing_issues",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "merged_at": {
           "name": "merged_at",
           "type": "timestamp with time zone",
@@ -3182,133 +3189,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.github_watch_override": {
-      "name": "github_watch_override",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "repository": {
-          "name": "repository",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "check_name": {
-          "name": "check_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "github_watch_override_user_id_user_id_fk": {
-          "name": "github_watch_override_user_id_user_id_fk",
-          "tableFrom": "github_watch_override",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "github_watch_override_user_id_repository_check_name_pk": {
-          "name": "github_watch_override_user_id_repository_check_name_pk",
-          "columns": [
-            "user_id",
-            "repository",
-            "check_name"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "github_watch_override_mode_check": {
-          "name": "github_watch_override_mode_check",
-          "value": "\"github_watch_override\".\"mode\" in ('watch', 'ignore')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.github_watch_rule": {
-      "name": "github_watch_rule",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pattern": {
-          "name": "pattern",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "github_watch_rule_user_id_user_id_fk": {
-          "name": "github_watch_rule_user_id_user_id_fk",
-          "tableFrom": "github_watch_rule",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "github_watch_rule_user_pattern_unique": {
-          "name": "github_watch_rule_user_pattern_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "pattern"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
