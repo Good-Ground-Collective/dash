@@ -152,8 +152,22 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1795888814679,
-      "tag": "0021_closing_issues",
+      "when": 1795889694821,
+      "tag": "0021_briefing_user_set_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795900357841,
+      "tag": "0022_briefing_sections",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795900603151,
+      "tag": "0023_closing_issues",
       "breakpoints": true
     }
   ]
