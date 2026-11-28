@@ -1,5 +1,5 @@
 {
-  "id": "eb0165b6-37bc-4b46-8354-408de1253f72",
+  "id": "6aebd417-2d08-440d-ad0d-5a29da57a1b4",
   "prevId": "4e2ccd0e-953f-4d45-bf73-63a253ca81b6",
   "version": "7",
   "dialect": "postgresql",
@@ -259,13 +259,6 @@
           "notNull": true,
           "default": "'live'"
         },
-        "liveness_changed_at": {
-          "name": "liveness_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
         "summary": {
           "name": "summary",
           "type": "text",
@@ -397,13 +390,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'needs_input'"
         },
         "question": {
           "name": "question",
@@ -1530,7 +1516,7 @@
           "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "trigger": {
           "name": "trigger",
@@ -1684,7 +1670,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
