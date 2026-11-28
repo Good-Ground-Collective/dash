@@ -248,6 +248,69 @@ test('coming back to the tab gives a looked-up organisation a fresh install link
   await expect(link).not.toHaveAttribute('href', before);
 });
 
+test('the list shows as soon as it loads, without waiting for the organisation lookups', async () => {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  await page.route('**/integrations/github/accounts/lookup*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  for (const step of ['install?login=rate-limited', 'request?login=initech']) {
+    await page.request.get(
+      `${missionControl}/integrations/github/__stub/${step}`,
+      { maxRedirects: 0 },
+    );
+  }
+
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  await expect(ConnectStep.row('rate-limited')).toContainText(
+    'All repositories (12)',
+  );
+  await expect(
+    page.getByRole('status').filter({ hasText: /^7 GitHub accounts,/u }),
+  ).toBeAttached();
+  const answered = page.waitForResponse((response) =>
+    response.url().includes('/accounts/lookup'),
+  );
+  release();
+  await answered;
+  await page.unroute('**/integrations/github/accounts/lookup*');
+});
+
+test('no organisation lookups run when the list isn’t linked', async () => {
+  await expect(ConnectStep.row('initech')).toBeVisible();
+  await ConnectStep.scenario('authorize');
+  let lookups = 0;
+  await page.route('**/integrations/github/accounts/lookup*', async (route) => {
+    lookups += 1;
+    await route.continue();
+  });
+  const answered = page.waitForResponse(
+    (response) =>
+      /\/integrations\/github\/accounts\?/u.test(response.url()) &&
+      response.status() === 200,
+  );
+
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await answered;
+
+  await expect(
+    ConnectStep.accounts().getByRole('link', { name: 'Connect GitHub' }),
+  ).toBeVisible();
+  await expect(
+    page.waitForRequest('**/integrations/github/accounts/lookup*', {
+      timeout: 1000,
+    }),
+  ).rejects.toThrow();
+  expect(lookups).toBe(0);
+  await page.unroute('**/integrations/github/accounts/lookup*');
+  await ConnectStep.scenario('linked');
+});
+
 test('a request through a link that expired says Dash didn’t record it', async () => {
   await page.goto(
     '/setup/github?connect=error&provider=github&reason=request-unrecorded',

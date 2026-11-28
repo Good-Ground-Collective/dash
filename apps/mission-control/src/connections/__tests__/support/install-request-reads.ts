@@ -77,7 +77,9 @@ export class InstallRequestReads {
     props: { lateByMs?: number } = {},
   ) {
     const lookedUp = await InstallRequestReads.lookUp(harness, 'globex');
-    vi.setSystemTime(Date.now() + (props.lateByMs ?? 0));
+    if (props.lateByMs !== undefined) {
+      vi.setSystemTime(Date.now() + props.lateByMs);
+    }
     const installUrl =
       lookedUp.status === 'found' &&
       lookedUp.entry.install.state === 'requestable'

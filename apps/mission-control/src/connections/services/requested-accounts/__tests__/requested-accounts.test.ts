@@ -103,3 +103,39 @@ describe('RequestedAccounts through an expired link', () => {
     expect(harness.installRequests.requests.size).toBe(0);
   });
 });
+
+describe('RequestedAccounts from GitHub’s own picker', () => {
+  it('treats a request with no state as an ordinary request, and records nothing', async () => {
+    const harness = await reads.linked();
+
+    const response = await (
+      await harness.start()
+    ).inject({
+      url: '/integrations/github/setup?setup_action=request',
+      headers: ConnectionsHarness.cookie(adaId),
+    });
+
+    expect(response.headers.location).toBe(
+      `${webOrigin}/setup/github?connect=requested&provider=github`,
+    );
+    expect(harness.installRequests.requests.size).toBe(0);
+  });
+});
+
+describe('RequestedAccounts through a link Dash didn’t issue', () => {
+  it('says a request with an unreadable state wasn’t recorded, and lists nothing', async () => {
+    const harness = await reads.linked();
+
+    const response = await (
+      await harness.start()
+    ).inject({
+      url: '/integrations/github/setup?setup_action=request&state=not-a-real-state',
+      headers: ConnectionsHarness.cookie(adaId),
+    });
+
+    expect(response.headers.location).toBe(
+      `${webOrigin}/setup/github?connect=error&provider=github&reason=request-unrecorded`,
+    );
+    expect(harness.installRequests.requests.size).toBe(0);
+  });
+});
