@@ -109,6 +109,7 @@ describe('GithubFeedAssembly default branches', () => {
           fullName: 'acme/app',
           url: 'https://github.com/acme/app',
         },
+        connectionIds: [ownedId],
         branch: 'main',
         headSha: 'main-head',
         state: 'failure',
@@ -139,6 +140,21 @@ describe('GithubFeedAssembly default branches', () => {
     ]);
 
     expect(feed.defaultBranches).toHaveLength(1);
+  });
+
+  it('names every connection that read a repository, sorted, whichever synced last', () => {
+    const feed = GithubFeedAssembly.assemble([
+      CheckedConnections.read({
+        connectionId: guestId,
+        kind: 'guest',
+        lastSyncedAt: '2026-11-26T12:00:00.000Z',
+      }),
+      CheckedConnections.read({ lastSyncedAt: '2026-11-26T11:00:00.000Z' }),
+    ]);
+
+    expect(feed.defaultBranches[0]?.connectionIds).toEqual(
+      [ownedId, guestId].toSorted(),
+    );
   });
 });
 

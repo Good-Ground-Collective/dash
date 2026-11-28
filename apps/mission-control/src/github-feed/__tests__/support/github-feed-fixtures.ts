@@ -240,7 +240,10 @@ export class GithubFeedFixtures {
       recentMerges: feed?.recentMerges.map(item),
       releases: feed?.releases.map(item),
       failedRuns: feed?.failedRuns.map(item),
-      defaultBranches: feed?.defaultBranches,
+      defaultBranches: feed?.defaultBranches.map((branch) => ({
+        ...branch,
+        connectionIds: ['any'],
+      })),
       assignedIssues: feed?.assignedIssues.map(item),
     };
   }

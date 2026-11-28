@@ -137,6 +137,7 @@ export class FeedView {
       return [
         {
           repository: { fullName: repository.fullName, url: repository.url },
+          connectionIds: [this.connectionId],
           branch: defaultBranch,
           headSha,
           state: repository.defaultBranchState,
