@@ -26,6 +26,11 @@ const statusTones = {
   error: 'bad',
 } satisfies Record<AgentStatus, AgentTone>;
 
+const harnessLabels = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+} satisfies Record<string, string>;
+
 /** The words and tones the Agents page uses for what agents report. */
 export class AgentWording {
   static readonly STALE_AFTER_MINUTES = 10;
@@ -68,6 +73,14 @@ export class AgentWording {
   static errorText(activity: AgentActivity): string | null {
     if (activity.error === null) return null;
     return `${activity.error.kind}: ${activity.error.message}`;
+  }
+
+  /** “Claude Code”, “Codex”; a harness Dash has no name for shows as it reports itself. */
+  static harnessLabel(harness: string): string {
+    return (
+      Object.entries(harnessLabels).find(([known]) => known === harness)?.[1] ??
+      harness
+    );
   }
 
   /** The repository and branch it works in, else its directory, else its machine. `null` when it reported none. */

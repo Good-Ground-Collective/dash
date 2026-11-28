@@ -108,7 +108,7 @@ test('sessions are grouped by bench with the latest activity first', async () =>
   ]);
 
   const orchestrator = Sessions.session('studio-hooks');
-  await expect(orchestrator).toContainText('claude-code · 7 subagents');
+  await expect(orchestrator).toContainText('Claude Code · 7 subagents');
   await expect(orchestrator).toContainText('Splitting the outbox relay');
   await expect(orchestrator).toContainText('dash · feat/outbox-relay');
   await expect(orchestrator).toContainText('1 minute ago');

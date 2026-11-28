@@ -23,10 +23,11 @@
   let liveness = $derived(AgentSessionActivity.liveness(session));
   let reportedAt = $derived(AgentSessionActivity.lastReportedAt(session));
   let hasSubagents = $derived(session.subagents.length > 0);
+  let harness = $derived(AgentWording.harnessLabel(session.harness));
   let kind = $derived(
     hasSubagents
-      ? `${session.harness} · ${SubagentRollup.total(session.subagents)}`
-      : session.harness,
+      ? `${harness} · ${SubagentRollup.total(session.subagents)}`
+      : harness,
   );
   let where = $derived(AgentWording.where(session.parent));
   let since = $derived.by(() => {

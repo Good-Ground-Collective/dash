@@ -26,6 +26,14 @@ describe('AgentWording', () => {
     expect(AgentWording.where(null)).toBeNull();
   });
 
+  it('names each harness Dash knows and shows any other as it reports itself', () => {
+    expect(AgentWording.harnessLabel('claude-code')).toBe('Claude Code');
+    expect(AgentWording.harnessLabel('codex')).toBe('Codex');
+    expect(AgentWording.harnessLabel('example-harness.cli')).toBe(
+      'example-harness.cli',
+    );
+  });
+
   it('flags only agents that went silent', () => {
     expect(AgentWording.livenessPill('live')).toBeNull();
     expect(AgentWording.livenessPill('stale')).toBe('Stale');
