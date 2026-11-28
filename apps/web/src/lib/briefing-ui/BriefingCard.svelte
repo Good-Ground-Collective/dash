@@ -15,6 +15,7 @@
     type BriefingState,
     BriefingView,
   } from '#lib/briefing/briefing-view.ts';
+  import { BriefingWords } from '#lib/briefing/briefing-words.ts';
   import { BriefingWording } from '#lib/briefing/briefing-wording.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
@@ -143,11 +144,12 @@
 <svelte:document onvisibilitychange={refreshWhenVisible} />
 
 {#snippet words(paragraph: BriefingParagraph)}
-  {#each paragraph as segment, position (position)}
-    {#if segment.href !== null}
-      <a href={segment.href}>{segment.text}</a>
+  {#each BriefingWords.of(paragraph) as word, position (position)}
+    {#if word.spaceBefore}{' '}{/if}
+    {#if word.href !== null}
+      <a href={word.href}>{word.text}</a>
     {:else}
-      {segment.text}
+      {word.text}
     {/if}
   {/each}
 {/snippet}
@@ -183,7 +185,11 @@
             {/each}
           </ul>
         {/if}
-        <p class="paragraph closing">{@render words(view.sections.closing)}</p>
+        {#if view.sections.closing.length > 0}
+          <p class="paragraph closing">
+            {@render words(view.sections.closing)}
+          </p>
+        {/if}
       {:else}
         {#each view.paragraphs as paragraph, index (index)}
           <p class="paragraph">{@render words(paragraph)}</p>
@@ -267,13 +273,19 @@
   }
 
   a {
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
+    color: inherit;
+    text-decoration: underline dotted 1px var(--ink-muted);
+    text-underline-offset: 0.2em;
   }
 
   a:hover {
-    color: var(--ink-muted);
+    text-decoration-style: solid;
+    text-decoration-color: currentcolor;
+  }
+
+  a:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 
   footer {

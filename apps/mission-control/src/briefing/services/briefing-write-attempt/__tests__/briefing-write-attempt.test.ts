@@ -81,10 +81,10 @@ describe.skipIf(databaseUrl === null)('BriefingWriteAttempt retrying', () => {
     expect(briefings.briefings[0]?.run.status).toBe('succeeded');
   }, 30_000);
 
-  it('tries a too-short draft once more and adds the first call spend to the run', async () => {
+  it('tries a draft with no opening once more and adds the first call spend to the run', async () => {
     writer.queue(
       new BriefingWriteFailedError({
-        reason: 'tooShort',
+        reason: 'noOpening',
         model: 'gpt-test',
         tokens: { input: 500, cachedInput: 0, output: 100, reasoning: 0 },
         costMicroUsd: 77,
@@ -101,16 +101,16 @@ describe.skipIf(databaseUrl === null)('BriefingWriteAttempt retrying', () => {
     expect(briefings.briefings[0]?.costMicroUsd).toBe(250 + 77);
   }, 30_000);
 
-  it('fails with the spend of both calls when the draft is too short twice', async () => {
-    const tooShort = () =>
+  it('fails with the spend of both calls when the draft has no opening twice', async () => {
+    const noOpening = () =>
       new BriefingWriteFailedError({
-        reason: 'tooShort',
+        reason: 'noOpening',
         model: 'gpt-test',
         tokens: { input: 500, cachedInput: 0, output: 100, reasoning: 0 },
         costMicroUsd: 77,
       });
-    writer.queue(tooShort());
-    writer.queue(tooShort());
+    writer.queue(noOpening());
+    writer.queue(noOpening());
 
     await workflows.regenerate({ userId: adaId, trigger: 'manual' });
 
@@ -159,7 +159,7 @@ describe.skipIf(databaseUrl === null)(
 describe('BriefingWriteAttempt untilSettled', () => {
   const failure = (costMicroUsd: number) =>
     new BriefingWriteFailedError({
-      reason: 'tooShort',
+      reason: 'noOpening',
       model: 'gpt-test',
       tokens: { input: 500, cachedInput: 0, output: 100, reasoning: 0 },
       costMicroUsd,

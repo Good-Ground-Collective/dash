@@ -4,6 +4,7 @@ import type {
   BriefingLinkedText,
   BriefingParagraph,
 } from '#src/briefing/contracts/briefing-written.ts';
+import { BriefingSegmentSpacing } from '#src/briefing/services/briefing-segment-spacing/briefing-segment-spacing.ts';
 import { BriefingRefTokens } from '#src/briefing/services/briefing-ref-tokens/briefing-ref-tokens.ts';
 
 /** Turns the refs a model cited into the links of the snapshot's own items. Model output never becomes a URL, and an id left in the words is removed rather than shown. */
@@ -26,7 +27,7 @@ export class BriefingRefLinks {
           url: ref === null ? null : (urls.get(ref) ?? null),
         });
       }
-      return { segments };
+      return { segments: BriefingSegmentSpacing.apply(segments) };
     };
 
     const { composition } = props;

@@ -23,11 +23,11 @@ describe('BriefingSentences', () => {
   });
 
   it('cuts after the limit, keeping the text of the last kept segment up to it', () => {
-    const { segments } = Paragraphs.of('First. Sec', 'ond. Third.');
+    const { segments } = Paragraphs.of('First. Second ', 'one. Third.');
 
     const trimmed = BriefingSentences.trim({ segments, limit: 2 });
 
-    expect(trimmed.map(({ text }) => text)).toEqual(['First. Sec', 'ond.']);
+    expect(trimmed.map(({ text }) => text)).toEqual(['First. Second ', 'one.']);
   });
 
   it('keeps everything that fits', () => {
@@ -37,11 +37,30 @@ describe('BriefingSentences', () => {
   });
 });
 
+describe('BriefingSentences with segments written without spaces', () => {
+  it('counts sentences that meet with no space between them', () => {
+    const { segments } = Paragraphs.of(
+      'Two reviews wait for you.',
+      'The failed CI run is recorded here.',
+    );
+
+    expect(BriefingSentences.count(segments)).toBe(2);
+  });
+
+  it('cuts at a sentence that begins right after a full stop', () => {
+    const { segments } = Paragraphs.of('One.', 'Two.', 'Three.');
+
+    const trimmed = BriefingSentences.trim({ segments, limit: 2 });
+
+    expect(trimmed.map(({ text }) => text).join('')).toBe('One. Two.');
+  });
+});
+
 describe('briefingWrittenTextSchema limits', () => {
   const framing = Paragraphs.of('One. Two.');
   const action = Paragraphs.of('Review the pull request.');
 
-  it('accepts two to three sentences and up to three one-sentence actions', () => {
+  it('accepts one to three sentences and up to three one-sentence actions', () => {
     const result = briefingWrittenTextSchema.safeParse({
       opening: framing,
       actions: [action, action, action],
@@ -51,8 +70,18 @@ describe('briefingWrittenTextSchema limits', () => {
     expect(result.success).toBe(true);
   });
 
+  it('accepts a one-sentence opening and an empty closing', () => {
+    const result = briefingWrittenTextSchema.safeParse({
+      opening: Paragraphs.of('Only one.'),
+      actions: [],
+      closing: { segments: [] },
+    });
+
+    expect(result.success).toBe(true);
+  });
+
   it.each([
-    ['a one-sentence opening', { opening: Paragraphs.of('Only one.') }],
+    ['an empty opening', { opening: { segments: [] } }],
     ['a four-sentence closing', { closing: Paragraphs.of('A. B. C. D.') }],
     ['four actions', { actions: [action, action, action, action] }],
     [

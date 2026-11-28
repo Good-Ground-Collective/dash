@@ -136,47 +136,6 @@ describe('OpenAiBriefingWriter citing refs', () => {
   });
 });
 
-describe('OpenAiBriefingWriter holding to its length', () => {
-  it('fails with the spend when the opening is a single sentence', async () => {
-    const harness = new Harness();
-    harness.fake.replyWithDraft({
-      draft: {
-        ...draft,
-        opening: { segments: [{ text: 'Just one.', ref: null }] },
-      },
-    });
-
-    const error = await harness.failure();
-
-    expect(error.reason).toBe('tooShort');
-    expect(error.costMicroUsd).toBeGreaterThan(0);
-  });
-
-  it('fails with the spend when the closing is a single sentence', async () => {
-    const harness = new Harness();
-    harness.fake.replyWithDraft({
-      draft: {
-        ...draft,
-        closing: { segments: [{ text: 'Just one.', ref: null }] },
-      },
-    });
-
-    const error = await harness.failure();
-
-    expect(error.reason).toBe('tooShort');
-    expect(error.costMicroUsd).toBeGreaterThan(0);
-  });
-
-  it('allows no actions when nothing needs the owner', async () => {
-    const harness = new Harness();
-    harness.fake.replyWithDraft({ draft: { ...draft, actions: [] } });
-
-    const written = await harness.writer.write(SampleSnapshot.build());
-
-    expect(written.actions).toEqual([]);
-  });
-});
-
 describe('OpenAiBriefingWriter failing', () => {
   it('fails with the spend when the ceiling cut the answer off', async () => {
     const harness = new Harness();
