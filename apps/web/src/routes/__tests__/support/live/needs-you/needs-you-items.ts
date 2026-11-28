@@ -10,9 +10,17 @@ export interface StubNeedsYouItem {
     text: string;
     options?: { label: string; description?: string }[];
   } | null;
+  where: {
+    harness: string;
+    machine: string | null;
+    benchId: string | null;
+    reporterName: string;
+  } | null;
   openedAt: string;
   resolvedAt: string | null;
 }
+
+type Bare = Omit<StubNeedsYouItem, 'where'>;
 
 export interface StubSession {
   reportedBy: string;
@@ -34,7 +42,9 @@ export class NeedsYouItems {
   ] as const;
 
   /** The session an item came from, for the items that have one. The rest show without where their agent runs. */
-  static sessionOf(item: StubNeedsYouItem): StubSession | null {
+  static sessionOf(
+    item: Pick<StubNeedsYouItem, 'reportedBy' | 'sessionId'>,
+  ): StubSession | null {
     const base = { reportedBy: item.reportedBy, sessionId: item.sessionId };
     if (item.sessionId === 'session-outbox-1') {
       return {
@@ -58,6 +68,23 @@ export class NeedsYouItems {
   }
 
   static named(name: string, props: { minutesAgo: number }): StubNeedsYouItem {
+    const item = NeedsYouItems.unplaced(name, props);
+    const session = NeedsYouItems.sessionOf(item);
+    return {
+      ...item,
+      where:
+        session === null
+          ? null
+          : {
+              harness: session.harness,
+              machine: session.machine,
+              benchId: session.benchId,
+              reporterName: session.reporterName,
+            },
+    };
+  }
+
+  private static unplaced(name: string, props: { minutesAgo: number }): Bare {
     const base = {
       reportedBy,
       kind: 'needs_input' as const,

@@ -14,6 +14,12 @@ export class SampleNeedsYouItems {
       agentId: 'hooks-builder',
       kind: 'needs_input',
       question: { text: props.text ?? 'Which outbox path?' },
+      where: {
+        harness: 'claude-code',
+        machine: 'studio-mini',
+        benchId: 'studio-mini',
+        reporterName: 'studio-mini',
+      },
       openedAt: new Date(props.openedAt),
       resolvedAt: null,
     };

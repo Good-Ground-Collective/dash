@@ -8,7 +8,6 @@ import {
 } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
-import type { NeedsYouSession } from '#lib/needs-you/needs-you-session-contracts.ts';
 import {
   type NeedsYouLoader,
   MissionControlNeedsYouLoader,
@@ -35,10 +34,8 @@ export interface ShellData {
   viewer: Viewer | null;
   /** The viewer's recovery codes, or `null` when signed out or Mission Control couldn't say. */
   recoveryCodes: RecoveryCodeStatus | null;
-  /** What is waiting on the viewer, newest first. Empty when signed out or Mission Control couldn't say. */
-  needsYou: NeedsYouItem[];
-  /** The sessions those items came from, for saying where each agent runs. Empty when there are no items or Mission Control couldn't say. */
-  needsYouSessions: NeedsYouSession[];
+  /** What is waiting on the viewer, newest first. Empty when signed out or Mission Control couldn't say. `null` on a client navigation, where the live client keeps its own list. */
+  needsYou: NeedsYouItem[] | null;
   /** The theme and mode the page rendered in. */
   appearance: ThemePreference;
   build: BuildStamp;
@@ -49,7 +46,10 @@ export interface ShellLoader {
   readonly load: (event: ShellLoadEvent) => Promise<ShellData>;
 }
 
-export type ShellLoadEvent = Pick<ServerLoadEvent, 'fetch' | 'locals'> & {
+export type ShellLoadEvent = Pick<
+  ServerLoadEvent,
+  'fetch' | 'isDataRequest' | 'locals'
+> & {
   cookies: Pick<Cookies, 'get' | 'set'>;
   url: Pick<URL, 'pathname'>;
 };
@@ -75,9 +75,9 @@ export class MissionControlShellLoader implements ShellLoader {
     const [viewer, codes, waiting] = await Promise.all([
       this.viewer(event),
       event.locals.hasSessionCookie ? this.recoveryCodes(event) : null,
-      event.locals.hasSessionCookie
+      event.locals.hasSessionCookie && !event.isDataRequest
         ? this.needsYou.read(event)
-        : { items: [], sessions: [] },
+        : [],
     ]);
     const recoveryCodes = viewer === null ? null : codes;
 
@@ -96,12 +96,21 @@ export class MissionControlShellLoader implements ShellLoader {
     return {
       viewer,
       recoveryCodes,
-      needsYou: viewer === null ? [] : waiting.items,
-      needsYouSessions: viewer === null ? [] : waiting.sessions,
+      needsYou: this.needsYouFor({ viewer, waiting, event }),
       appearance: event.locals.themePreference,
       build: this.build,
     };
   };
+
+  /** `null` on a data request for a signed-in viewer, whose live client already holds the list. */
+  private needsYouFor(props: {
+    viewer: Viewer | null;
+    waiting: NeedsYouItem[];
+    event: ShellLoadEvent;
+  }): NeedsYouItem[] | null {
+    if (props.viewer === null) return [];
+    return props.event.isDataRequest ? null : props.waiting;
+  }
 
   private async viewer(event: ShellLoadEvent): Promise<Viewer | null> {
     if (!event.locals.hasSessionCookie) return null;

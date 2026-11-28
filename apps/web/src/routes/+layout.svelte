@@ -30,8 +30,7 @@
   setLiveEventStream(liveEvents);
 
   const needsYou = new LiveNeedsYou({
-    initial: untrack(() => data.needsYou),
-    sessions: untrack(() => data.needsYouSessions),
+    initial: untrack(() => data.needsYou ?? []),
     stream: liveEvents,
     reads: HttpNeedsYou.inBrowser({ baseUrl: API_BASE_URL }),
   });
@@ -40,10 +39,7 @@
   const signedIn = $derived(data.viewer !== null);
 
   $effect(() => {
-    needsYou.reset({
-      items: data.needsYou,
-      sessions: data.needsYouSessions,
-    });
+    needsYou.reset({ items: data.needsYou });
   });
 
   $effect(() => {

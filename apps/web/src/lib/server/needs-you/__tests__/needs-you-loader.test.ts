@@ -9,33 +9,26 @@ const item = {
   kind: 'needs_input',
   question: { text: 'Which outbox path?' },
   openedAt: '2026-11-27T12:00:00.000Z',
+  where: {
+    harness: 'claude-code',
+    machine: 'studio-mini',
+    benchId: 'studio-mini',
+    reporterName: 'studio-mini',
+  },
   resolvedAt: null,
-};
-
-const session = {
-  reportedBy: item.reportedBy,
-  sessionId: 'session-1',
-  reporterName: 'studio-mini',
-  benchId: 'studio-mini',
-  harness: 'claude-code',
-  parent: { machine: 'studio-mini' },
 };
 
 class Answers {
   readonly paths: string[] = [];
   private readonly items: () => Response;
-  private readonly sessions: () => Response;
 
-  constructor(props: { items?: () => Response; sessions?: () => Response }) {
+  constructor(props: { items?: () => Response }) {
     this.items = props.items ?? (() => Response.json({ items: [item] }));
-    this.sessions =
-      props.sessions ?? (() => Response.json({ sessions: [session] }));
   }
 
   readonly fetch: typeof fetch = async (input) => {
-    const { pathname } = new URL(String(input));
-    this.paths.push(pathname);
-    return pathname === '/api/needs-you' ? this.items() : this.sessions();
+    this.paths.push(new URL(String(input)).pathname);
+    return this.items();
   };
 }
 
@@ -48,37 +41,14 @@ afterEach(() => {
 });
 
 describe('MissionControlNeedsYouLoader', () => {
-  it('reads the open items and the sessions they came from', async () => {
+  it('reads the open items, each with where its agent runs, and nothing else', async () => {
     const answers = new Answers({});
 
     const waiting = await loader.read({ fetch: answers.fetch });
 
-    expect(waiting.items[0]?.question?.text).toBe('Which outbox path?');
-    expect(waiting.sessions).toEqual([session]);
-  });
-
-  it('reads no sessions when nothing is waiting', async () => {
-    const answers = new Answers({
-      items: () => Response.json({ items: [] }),
-    });
-
-    const waiting = await loader.read({ fetch: answers.fetch });
-
-    expect(waiting).toEqual({ items: [], sessions: [] });
+    expect(waiting[0]?.question?.text).toBe('Which outbox path?');
+    expect(waiting[0]?.where?.harness).toBe('claude-code');
     expect(answers.paths).toEqual(['/api/needs-you']);
-  });
-
-  it('still lists the items when the sessions can’t be read', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const answers = new Answers({
-      sessions: () => new Response('down', { status: 503 }),
-    });
-
-    const waiting = await loader.read({ fetch: answers.fetch });
-
-    expect(waiting.items).toHaveLength(1);
-    expect(waiting.sessions).toEqual([]);
-    expect(warn).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -95,7 +65,7 @@ describe('MissionControlNeedsYouLoader', () => {
 
     const waiting = await loader.read({ fetch: answers.fetch });
 
-    expect(waiting).toEqual({ items: [], sessions: [] });
+    expect(waiting).toEqual([]);
     expect(warn).toHaveBeenCalledTimes(warnings);
   });
 });

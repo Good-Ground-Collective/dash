@@ -33,4 +33,26 @@ describe('NeedsYouWording', () => {
       'An agent stopped responding',
     );
   });
+
+  it('names the harness and the machine', () => {
+    expect(NeedsYouWording.where(asked)).toBe('claude-code on studio-mini');
+  });
+
+  it('falls back to the bench, then to the name the hooks report as', () => {
+    const where = {
+      harness: 'codex',
+      machine: null,
+      benchId: 'studio',
+      reporterName: 'studio-hooks',
+    };
+
+    expect(NeedsYouWording.where({ ...asked, where })).toBe('codex on studio');
+    expect(
+      NeedsYouWording.where({ ...asked, where: { ...where, benchId: null } }),
+    ).toBe('codex on studio-hooks');
+  });
+
+  it('says nothing for an item whose session is not known', () => {
+    expect(NeedsYouWording.where({ ...asked, where: null })).toBeNull();
+  });
 });

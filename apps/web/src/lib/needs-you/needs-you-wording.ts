@@ -20,6 +20,13 @@ export class NeedsYouWording {
     return item.agentId ?? 'Main session';
   }
 
+  /** “claude-code on studio-mini”: the harness and the machine, else the bench, else the name it reports as. `null` until the item's session is known. */
+  static where(item: NeedsYouItem): string | null {
+    if (item.where === null) return null;
+    const { harness, machine, benchId, reporterName } = item.where;
+    return `${harness} on ${machine ?? benchId ?? reporterName}`;
+  }
+
   /** Where the agent runs, until its session is known. */
   static place(where: string | null): string {
     return where ?? 'Unknown bench';

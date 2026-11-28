@@ -14,6 +14,12 @@ const wire = {
         text: '<b>Which</b> path?',
         options: [{ label: 'outbox', description: 'The default' }],
       },
+      where: {
+        harness: 'claude-code',
+        machine: 'studio-mini',
+        benchId: null,
+        reporterName: 'studio-mini',
+      },
       openedAt: '2026-11-27T12:00:00.000+00:00',
       resolvedAt: null,
     },
@@ -66,35 +72,5 @@ describe('HttpNeedsYou', () => {
     await expect(needsYou.listOpen()).rejects.toBeInstanceOf(
       MissionControlError,
     );
-  });
-
-  it('lists the sessions, dropping what the page does not use', async () => {
-    const recording = new RecordingFetch({
-      response: () =>
-        Response.json({
-          sessions: [
-            {
-              reportedBy: '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099',
-              sessionId: 'session-1',
-              reporterName: 'studio-mini',
-              benchId: null,
-              harness: 'claude-code',
-              parent: { machine: 'studio-mini', status: 'working' },
-              subagents: [],
-            },
-          ],
-        }),
-    });
-    const needsYou = new HttpNeedsYou({
-      baseUrl: 'https://api.example.test',
-      fetch: recording.fetch,
-    });
-
-    const sessions = await needsYou.listSessions();
-
-    expect(recording.calls[0]?.url).toBe(
-      'https://api.example.test/api/agents/sessions',
-    );
-    expect(sessions[0]?.parent).toEqual({ machine: 'studio-mini' });
   });
 });
