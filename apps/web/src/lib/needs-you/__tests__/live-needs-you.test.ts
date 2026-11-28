@@ -197,9 +197,13 @@ describe('LiveNeedsYou resync under a busy stream', () => {
       id: 'aaaaaaaa-0000-4000-8000-000000000003',
       openedAt: '2026-11-27T12:20:00.000Z',
     });
+    const fourth = SampleNeedsYouItems.open({
+      id: 'aaaaaaaa-0000-4000-8000-000000000004',
+      openedAt: '2026-11-27T12:05:00.000Z',
+    });
     const { feed, reads } = Following.of({ initial: [] });
     feed.start();
-    const reading = [[first], [first], [first, second, third]];
+    const reading = [[first], [first], [first, second, third, fourth]];
     const during = [
       { type: 'needs-you.opened', data: Wire.frame(second) },
       { type: 'needs-you.opened', data: Wire.frame(third) },
@@ -220,7 +224,11 @@ describe('LiveNeedsYou resync under a busy stream', () => {
     await Following.flush();
 
     expect(reads.calls).toBe(3);
-    expect(feed.items.map((item) => item.id)).toEqual([third.id, second.id]);
+    expect(feed.items.map((item) => item.id)).toEqual([
+      third.id,
+      second.id,
+      fourth.id,
+    ]);
   });
 });
 
