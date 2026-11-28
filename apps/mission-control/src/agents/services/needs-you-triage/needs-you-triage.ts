@@ -59,6 +59,13 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     const { state } = props;
     const transaction = props.transaction ?? undefined;
     const outcome: HeartbeatTriageOutcome = { opened: [], resolved: [] };
+    if (state.agentId !== null) {
+      await this.repository.lockParent({
+        reportedBy: state.reportedBy,
+        sessionId: state.sessionId,
+        transaction,
+      });
+    }
     for (const rule of needsYouTriageRules) {
       const decision = rule.decide(state);
       if (decision !== null) {

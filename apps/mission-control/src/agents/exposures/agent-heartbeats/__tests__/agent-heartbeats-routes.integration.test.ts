@@ -66,6 +66,57 @@ describe('POST /api/agents/:reporterName/heartbeats triage failure', () => {
   });
 });
 
+describe('POST /api/agents/:reporterName/heartbeats stopped item rollback', () => {
+  it('keeps an open stopped_responding item open, and stores and publishes nothing, when triage fails', async () => {
+    await served.heartbeat({ seq: 1, status: 'working' });
+    const [state] = await served.records.listUpdatedSince({
+      since: new Date(0),
+    });
+    await served.needsYouItems.open({
+      reportedBy: state?.reportedBy ?? '',
+      sessionId: state?.sessionId ?? '',
+      agentId: null,
+      question: null,
+      kind: 'stopped_responding',
+    });
+    served.published.length = 0;
+    vi.spyOn(served.needsYouItems, 'open').mockRejectedValueOnce(failure);
+
+    const response = await served.send(
+      JSON.stringify(message({ seq: 2, ...asking })),
+    );
+    const sessions = await served.sessions({
+      headers: { cookie: served.cookie },
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(await served.openNeedsYou()).toMatchObject([
+      { kind: 'stopped_responding', resolvedAt: null },
+    ]);
+    expect(served.records.heartbeats.map(({ seq }) => seq)).toEqual([1]);
+    expect(sessions.body).toMatchObject({
+      sessions: [{ parent: { status: 'working', highestSeq: 1 } }],
+    });
+    expect(served.published).toEqual([]);
+  });
+});
+
+describe('POST /api/agents/:reporterName/heartbeats subagent lock order', () => {
+  it('locks the session row before resolving any item for a subagent heartbeat', async () => {
+    await served.heartbeat({ seq: 1, status: 'working' });
+    const lock = vi.spyOn(served.needsYouItems, 'lockParent');
+    const resolve = vi.spyOn(served.needsYouItems, 'resolveStopped');
+
+    await served.heartbeat({ seq: 2, agentId: 'plan-1', ...asking });
+
+    expect(lock).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(lock.mock.invocationCallOrder[0]).toBeLessThan(
+      resolve.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+});
+
 describe('POST /api/agents/:reporterName/heartbeats triage order', () => {
   it('leaves no open item when seq 5 asks after seq 6 was running, and the late heartbeat changes nothing', async () => {
     await served.heartbeat({ seq: 6, status: 'working' });

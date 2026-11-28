@@ -24,7 +24,7 @@ const drizzleNeedsYouItemRepositoryPropsSchema = z.object({
 });
 
 export interface NeedsYouItemRepository {
-  /** Opens an item of `kind` for the session or subagent unless it already has an open one, and answers `null` when it has. A subagent's item is not opened once its session's own row has ended, and that row stays locked against change until `transaction` ends, so the session's ending heartbeat either comes first or finds the item and resolves it. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
+  /** Opens an item of `kind` for the session or subagent unless it already has an open one, and answers `null` when it has. A subagent's item is not opened once its session's own row has ended. The caller takes that row's lock first with `lockParent`, before any item write, so no item row lock is ever held before the session row lock; `open` reads the row again under the same lock, and the session's ending heartbeat either comes first or finds the item and resolves it. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
   open(props: {
     reportedBy: string;
     sessionId: string;
@@ -33,6 +33,12 @@ export interface NeedsYouItemRepository {
     kind: NeedsYouKind;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem | null>;
+  /** Locks the session's own row `FOR SHARE` until `transaction` ends, so its ending heartbeat's upsert waits. Call it before the first item write of a subagent's state, so the session row lock always comes before any item row lock. Runs on `transaction` when given. */
+  lockParent(props: {
+    reportedBy: string;
+    sessionId: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<void>;
   /** Resolves the open item of one session or subagent, and answers it, or nothing when it had none. Runs on `transaction` when given. */
   resolveOne(props: {
     reportedBy: string;
@@ -103,6 +109,18 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       })
       .returning();
     return row === undefined ? null : NeedsYouItemRows.item(row);
+  }
+
+  async lockParent(props: {
+    reportedBy: string;
+    sessionId: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<void> {
+    await DrizzleNeedsYouItemRepository.parentEnded({
+      executor: props.transaction ?? this.database.orm,
+      reportedBy: props.reportedBy,
+      sessionId: props.sessionId,
+    });
   }
 
   async resolveOne(props: {

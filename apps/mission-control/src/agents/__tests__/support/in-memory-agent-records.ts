@@ -10,6 +10,12 @@ import type {
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 
+/** Other in-memory state that a failed `record` puts back as the Drizzle transaction would. */
+export interface InMemoryRollbackParticipant {
+  /** Captures the current state and answers a function that restores it. */
+  snapshot(): () => void;
+}
+
 /** Heartbeats and session state in memory, deduplicating and advancing per reporting principal as the Drizzle repositories do. */
 export class InMemoryAgentRecords
   implements AgentHeartbeatRepository, AgentSessionRepository
@@ -17,6 +23,13 @@ export class InMemoryAgentRecords
   readonly heartbeats: StoredAgentHeartbeat[] = [];
   private readonly reporters = new Map<string, string>();
   private readonly states = new Map<string, AgentSessionState>();
+
+  private readonly participants: InMemoryRollbackParticipant[] = [];
+
+  /** Has `participant` restored when `record` fails. */
+  enlist(participant: InMemoryRollbackParticipant): void {
+    this.participants.push(participant);
+  }
 
   /** The status of a session's own row, or `null` when it has none. */
   parentStatus(props: {
@@ -35,6 +48,7 @@ export class InMemoryAgentRecords
       transaction: DatabaseExecutor | null;
     }) => Promise<void>,
   ): Promise<RecordedAgentHeartbeat> {
+    const restores = this.participants.map((entry) => entry.snapshot());
     const before = {
       heartbeats: [...this.heartbeats],
       reporters: new Map(this.reporters),
@@ -48,6 +62,7 @@ export class InMemoryAgentRecords
       before.reporters.forEach((value, key) => this.reporters.set(key, value));
       this.states.clear();
       before.states.forEach((value, key) => this.states.set(key, value));
+      restores.forEach((restore) => restore());
       throw error;
     }
   }

@@ -2,18 +2,32 @@ import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbe
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
-import type { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import type {
+  InMemoryAgentRecords,
+  InMemoryRollbackParticipant,
+} from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 
 /** Needs you items in memory, holding at most one open item per session or subagent as the Drizzle repository does. */
-export class InMemoryNeedsYouItems implements NeedsYouItemRepository {
+export class InMemoryNeedsYouItems
+  implements NeedsYouItemRepository, InMemoryRollbackParticipant
+{
   readonly items: NeedsYouItem[] = [];
   private readonly records: InMemoryAgentRecords | undefined;
 
   /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. */
   constructor(props: { records?: InMemoryAgentRecords } = {}) {
     this.records = props.records;
+    props.records?.enlist(this);
   }
+
+  snapshot(): () => void {
+    const before = [...this.items];
+    return () => this.items.splice(0, this.items.length, ...before);
+  }
+
+  /** Rows are not locked in memory. */
+  async lockParent(): Promise<void> {}
 
   async open(props: {
     reportedBy: string;
