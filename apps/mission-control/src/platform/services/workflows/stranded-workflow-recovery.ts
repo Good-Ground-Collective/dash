@@ -176,8 +176,9 @@ export class DbosStrandedWorkflowRecovery implements StrandedWorkflowRecovery {
    * Whether this process registered a workflow function under the listed name. The DBOS lookup
    * returns `undefined` for an unknown workflow name but throws for an unknown class name, as when
    * a class-based workflow has since been removed; recovery treats that throw as not registered.
-   * A throw for a free-function row (`workflowClassName === ''`) is not that case and propagates as a `StrandedWorkflowLookupError` naming the row,
-   * so a change in DBOS cannot silently leave every stranded workflow alone.
+   * A throw for a free-function row (`workflowClassName === ''`) is not that case and propagates as
+   * a `StrandedWorkflowLookupError` naming the row, so a change in DBOS cannot silently leave every
+   * stranded workflow alone.
    *
    * The lookup is `getFunctionRegistrationByName` from `@dbos-inc/dbos-sdk/internal/decorators`,
    * an import path semver does not cover. The catalog pins `@dbos-inc/dbos-sdk` to exactly 5.7.0;
