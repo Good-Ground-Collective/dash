@@ -10,10 +10,16 @@ export type HeartbeatDraft = Omit<HeartbeatPayload, 'seq'>;
  * finished tool call that the ledger throttles; `answer`, only while the agent is still waiting
  * on the AskUserQuestion with the plan's `toolUseId`, so a late answer can't overwrite a newer
  * question or a finished turn; or `known-subagent`, only for a subagent whose start was
- * recorded, so Claude Code's internal agents don't appear as finished subagents.
+ * recorded, so Claude Code's internal agents don't appear as finished subagents; or
+ * `unless-awaiting-prompt`, not while the agent has a question open that only the person's next
+ * prompt answers, so ending the turn can't clear it.
  */
 export type HeartbeatCondition =
-  'always' | 'liveness' | 'answer' | 'known-subagent';
+  | 'always'
+  | 'liveness'
+  | 'answer'
+  | 'known-subagent'
+  | 'unless-awaiting-prompt';
 
 export interface HeartbeatPlan {
   draft: HeartbeatDraft;
@@ -22,6 +28,8 @@ export interface HeartbeatPlan {
   sessionModel?: string | undefined;
   /** The heartbeat asks an AskUserQuestion question, which stays open until its own tool call finishes. */
   awaitsAnswer?: boolean | undefined;
+  /** The question returns at once and is answered by the person's next prompt, not by its own tool call finishing. */
+  awaitsPrompt?: boolean | undefined;
   /** The AskUserQuestion tool call this heartbeat asks or answers. */
   toolUseId?: string | undefined;
   /** A `complete` heartbeat is sent as `waiting` while the agent's recorded background children are still running. Set on every `SubagentStop`, and on a main-agent `Stop` only when Claude Code reported no `background_tasks` list; a reported list decides the status instead. */

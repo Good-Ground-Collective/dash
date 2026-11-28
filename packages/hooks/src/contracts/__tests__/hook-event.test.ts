@@ -89,7 +89,18 @@ class DashHeartbeatsPlugin {
   }
 }
 
+/** Codex's own permission prompt event; Claude Code reports the same moment as a `Notification`. */
+const codexOnlyCommands = ['permission-request'];
+
+const claudeCodeCommands = Object.entries(hookCommands).filter(
+  ([command]) => !codexOnlyCommands.includes(command),
+);
+
 class Registrations {
+  static readonly CODEX = new URL(
+    '../../../hooks/codex-hooks.json',
+    import.meta.url,
+  );
   static readonly PACKAGE = new URL(
     '../../../hooks/hooks.json',
     import.meta.url,
@@ -98,6 +109,24 @@ class Registrations {
     '../../../../../plugins/dash-heartbeats/hooks/hooks.json',
     import.meta.url,
   );
+
+  /** Each handler in the Codex config, whose command is one string with no `args`. */
+  static async codex(): Promise<
+    { event: string; matcher: string | undefined; command: string }[]
+  > {
+    const { hooks } = codexFileSchema.parse(
+      JSON.parse(await readFile(Registrations.CODEX, 'utf8')),
+    );
+    return Object.entries(hooks).flatMap(([event, groups]) =>
+      groups.flatMap((group) =>
+        group.hooks.map((handler) => ({
+          event,
+          matcher: group.matcher,
+          command: handler.command,
+        })),
+      ),
+    );
+  }
 
   /** Each registered event with its matcher and the dash-hooks subcommand it runs. */
   static async read(file: URL): Promise<{
@@ -132,6 +161,20 @@ class Registrations {
     };
   }
 }
+
+const codexFileSchema = z.object({
+  hooks: z.record(
+    z.string(),
+    z.array(
+      z.object({
+        matcher: z.string().optional(),
+        hooks: z.array(
+          z.object({ type: z.literal('command'), command: z.string() }),
+        ),
+      }),
+    ),
+  ),
+});
 
 const pluginRoot = fileURLToPath(
   new URL('../../../../../plugins/dash-heartbeats', import.meta.url),
@@ -198,9 +241,9 @@ describe('hook registration', () => {
 
     expect(command).toBe('dash-hooks');
     expect(entries.map((entry) => entry.split(' ')[0]).sort()).toEqual(
-      Object.values(hookCommands).sort(),
+      claudeCodeCommands.map(([, event]) => event).sort(),
     );
-    for (const [subcommand, event] of Object.entries(hookCommands)) {
+    for (const [subcommand, event] of claudeCodeCommands) {
       expect(
         entries.some(
           (entry) =>
@@ -216,6 +259,40 @@ describe('hook registration', () => {
 
     expect(plugin.command).toBe('${CLAUDE_PLUGIN_ROOT}/scripts/dash-hooks.sh');
     expect(plugin.entries).toEqual(npm.entries);
+  });
+});
+
+describe('Codex hook registration', () => {
+  const codexEvents = [
+    'PermissionRequest',
+    'PostToolUse',
+    'PreToolUse',
+    'SessionEnd',
+    'SessionStart',
+    'Stop',
+    'SubagentStart',
+    'SubagentStop',
+    'UserPromptSubmit',
+  ];
+
+  it('registers each event Codex sends, with its subcommand and the codex harness', async () => {
+    const codex = await Registrations.codex();
+
+    expect(codex.map(({ event }) => event).sort()).toEqual(codexEvents);
+    for (const { event, command } of codex) {
+      const subcommand = Object.entries(hookCommands).find(
+        ([, name]) => name === event,
+      )?.[0];
+      expect(command).toBe(`dash-hooks ${subcommand} --harness codex`);
+    }
+  });
+
+  it('asks only for Codex question tool calls on PreToolUse', async () => {
+    const codex = await Registrations.codex();
+
+    expect(codex.find(({ event }) => event === 'PreToolUse')?.matcher).toBe(
+      'request_user_input|request_user_input_async',
+    );
   });
 });
 
@@ -245,7 +322,7 @@ describe('hook commands as Claude Code runs them', () => {
       invocations.map(({ args }) => args.join(' ')),
     );
     expect((await exec.received()).sort()).toEqual(
-      Object.keys(hookCommands).sort(),
+      claudeCodeCommands.map(([command]) => command).sort(),
     );
   });
 });

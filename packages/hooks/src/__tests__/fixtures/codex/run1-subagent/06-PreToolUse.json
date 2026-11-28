@@ -1,0 +1,16 @@
+{
+  "session_id": "01a22441-e5ba-7622-83d3-d4e561e01cbe",
+  "turn_id": "01a22441-e81c-7fd1-81cb-1433e002de08",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-23-48-01a22441-e5ba-7622-83d3-d4e561e01cbe.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "tool_name": "collaborationspawn_agent",
+  "tool_input": {
+    "task_name": "count_readme_words",
+    "fork_turns": "all",
+    "message": "gAAAAA...(encrypted, truncated)"
+  },
+  "tool_use_id": "call_1f946a0769fe4c62923eeb5cd87c13e7"
+}

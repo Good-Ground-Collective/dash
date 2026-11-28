@@ -2,12 +2,13 @@ import { text } from 'node:stream/consumers';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
-import { ClaudeCodeHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
+import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
+import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
- * The `dash-hooks <event>` command Claude Code runs for each hook. It always exits 0 and prints
+ * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It always exits 0 and prints
  * nothing. After writing a heartbeat it starts the relay if none is running. `dash-hooks relay`
  * runs the relay itself.
  */
@@ -25,11 +26,13 @@ export class DashHooksCommand {
     setTimeout(() => process.exit(0), DashHooksCommand.DEADLINE_MS).unref();
 
     try {
+      const { command, harness } = HookArgumentParser.parse(args);
       const stdin = process.stdin.isTTY ? '' : await text(process.stdin);
       const config = HooksConfig.fromEnvironment();
-      const hook = new ClaudeCodeHeartbeatHook({ config });
+      const hook = new FileHeartbeatHook({ config });
       const heartbeat = await hook.handle({
-        command: args[0],
+        command,
+        harness,
         stdin,
         now: new Date(),
       });

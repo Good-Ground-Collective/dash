@@ -10,12 +10,18 @@ import {
 
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import {
+  type CodexPayload,
+  CodexFixtures,
+  type CodexRun,
+} from '#src/__tests__/support/codex-fixtures.js';
+import {
   type RecordedPayload,
   RecordedPayloads,
 } from '#src/__tests__/support/recorded-payloads.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
-import { ClaudeCodeHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
+import type { HookHarness } from '#src/contracts/hook-harness.js';
+import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
 
 /** A throwaway state directory with helpers to run hooks against it and read back the outbox. */
@@ -31,20 +37,37 @@ export class ScratchState {
     });
   }
 
-  hook(): ClaudeCodeHeartbeatHook {
-    return new ClaudeCodeHeartbeatHook({ config: this.config });
+  hook(): FileHeartbeatHook {
+    return new FileHeartbeatHook({ config: this.config });
   }
 
   async run(
     command: string,
     payload: RecordedPayload,
     now = new Date('2026-11-27T09:30:00Z'),
+    harness: HookHarness = 'claude-code',
   ): Promise<AgentHeartbeat | undefined> {
     return this.hook().handle({
       command,
+      harness,
       stdin: JSON.stringify(payload),
       now,
     });
+  }
+
+  /** Replays a captured Codex run (or the given part of it) two minutes apart, and returns the session's heartbeat payloads. */
+  async replayCodex(
+    name: CodexRun,
+    payloads: CodexPayload[] = CodexFixtures.run(name),
+  ): Promise<AgentHeartbeat['payload'][]> {
+    let clock = Date.parse('2026-11-28T17:00:00Z');
+    for (const { command, payload } of payloads) {
+      clock += 120_000;
+      await this.run(command, payload, new Date(clock), 'codex');
+    }
+
+    const sessionId = payloads[0]?.payload.session_id ?? '';
+    return (await this.heartbeats(sessionId)).map((beat) => beat.payload);
   }
 
   /** Writes `turns` prompt-then-stop pairs, two heartbeats each, as a session would. */

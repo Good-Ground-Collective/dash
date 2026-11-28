@@ -1,0 +1,15 @@
+{
+  "session_id": "01a22442-9410-7a31-ad3c-3379269851a3",
+  "turn_id": "01a22442-9896-7f10-9141-5ed5d1b8fe4e",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/11/28/rollout-2026-11-28T17-24-33-01a22442-9410-7a31-ad3c-3379269851a3.jsonl",
+  "cwd": "/Users/dev/scratch/codex-demo",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-6.1-sol",
+  "permission_mode": "default",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "pwd && rg --files -g AGENTS.md -g README.md -g '!node_modules' -g '!vendor'"
+  },
+  "tool_response": "/Users/dev/scratch/codex-demo\nREADME.md\n",
+  "tool_use_id": "exec-72bebdbe-7ba1-4349-8b80-e95065ffe4cd"
+}

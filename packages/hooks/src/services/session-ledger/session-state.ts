@@ -34,6 +34,12 @@ export const sessionStateSchema = z.object({
     .describe(
       "Agents whose AskUserQuestion is still open, each with that tool call's ID, or an empty string when Claude Code sent none. Only that answer, or the end of the turn, moves them back to `working`.",
     ),
+  awaitingPrompt: z
+    .array(z.string())
+    .default([])
+    .describe(
+      "Agents whose open question returned at once, so only the person's next prompt answers it. Ending the turn leaves it open.",
+    ),
   model: z
     .string()
     .optional()

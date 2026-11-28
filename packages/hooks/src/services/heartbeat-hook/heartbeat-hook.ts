@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { HookEventNames } from '#src/contracts/hook-event-names.js';
+import type { HookHarness } from '#src/contracts/hook-harness.js';
 import { hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
@@ -15,34 +16,35 @@ import {
 
 const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
 
-const claudeCodeHeartbeatHookPropsSchema = z.object({
+const fileHeartbeatHookPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
 });
 
-export type ClaudeCodeHeartbeatHookProps = z.input<
-  typeof claudeCodeHeartbeatHookPropsSchema
+export type FileHeartbeatHookProps = z.input<
+  typeof fileHeartbeatHookPropsSchema
 >;
 
 /** One hook invocation: a subcommand naming the event, the hook's stdin, and the time it ran. */
 export interface HookInvocation {
   command: string | undefined;
+  harness: HookHarness;
   stdin: string;
   now: Date;
 }
 
-/** Turns one Claude Code hook invocation into at most one heartbeat in the outbox. */
+/** Turns one harness hook invocation into at most one heartbeat in the outbox. */
 export interface HeartbeatHook {
   /** Never rejects: any failure goes to the hook log, so the agent's turn carries on. */
   handle(invocation: HookInvocation): Promise<AgentHeartbeat | undefined>;
 }
 
-export class ClaudeCodeHeartbeatHook implements HeartbeatHook {
+export class FileHeartbeatHook implements HeartbeatHook {
   private readonly config: HooksConfig;
   private readonly ledger: SessionLedger;
   private readonly log: HookLog;
 
-  constructor(props: ClaudeCodeHeartbeatHookProps) {
-    const { config } = claudeCodeHeartbeatHookPropsSchema.parse(props);
+  constructor(props: FileHeartbeatHookProps) {
+    const { config } = fileHeartbeatHookPropsSchema.parse(props);
 
     this.config = config;
     this.ledger = new FileSessionLedger({ config });
@@ -72,6 +74,7 @@ export class ClaudeCodeHeartbeatHook implements HeartbeatHook {
 
     const plan = HeartbeatMapper.plan({
       event,
+      harness: invocation.harness,
       input,
       machine: this.config.machine,
     });

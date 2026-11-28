@@ -1,7 +1,7 @@
 {
   "name": "@good-ground-collective/dash-hooks",
   "version": "0.0.0",
-  "description": "Claude Code hooks that turn session events into agent.heartbeat messages in a local JSONL outbox",
+  "description": "Claude Code and Codex hooks that turn session events into agent.heartbeat messages in a local JSONL outbox",
   "repository": {
     "type": "git",
     "url": "https://github.com/Good-Ground-Collective/dash.git",
@@ -17,7 +17,8 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./hooks.json": "./hooks/hooks.json"
+    "./hooks.json": "./hooks/hooks.json",
+    "./codex-hooks.json": "./hooks/codex-hooks.json"
   },
   "imports": {
     "#src/*.js": {
