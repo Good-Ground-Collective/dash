@@ -1,6 +1,7 @@
 import type {
   BriefingBudget,
   BriefingCounts,
+  BriefingFailureReason,
   BriefingRecord,
   BriefingStage,
   BriefingStatus,
@@ -38,6 +39,17 @@ const stageSentences = {
   writing: 'Writing the briefing…',
   saving: 'Saving the briefing…',
 } satisfies Record<BriefingStage, string>;
+
+const failureReasonSentences = {
+  ceiling: 'The model ran out of room before it finished.',
+  refused: 'The model declined to write it.',
+  unreadable: 'The model’s answer wasn’t usable.',
+  incomplete: 'The model stopped before it finished.',
+  provider: 'The model provider couldn’t be reached.',
+  overBudget: 'This month’s budget was reached.',
+} satisfies Record<BriefingFailureReason, string>;
+
+const unknownFailureSentence = 'Something went wrong while writing it.';
 
 /** The sentences the Briefing card and the Settings spend readout show for times, sources, stages, refusals and spend. */
 export class BriefingWording {
@@ -94,8 +106,11 @@ export class BriefingWording {
   static lastRunNote(run: BriefingRecord): string | null {
     const when = RelativeTime.since(run.finishedAt);
     if (run.status === 'failed') {
-      const reason = run.error === null ? '' : ` ${run.error}`;
-      return `The latest run failed ${when}, so this is the previous briefing.${reason}`;
+      const reason =
+        run.failureReason === null
+          ? unknownFailureSentence
+          : failureReasonSentences[run.failureReason];
+      return `The latest run failed ${when}, so this is the previous briefing. ${reason}`;
     }
     if (run.status === 'skipped_over_budget') {
       return `The latest run was skipped ${when} because this month’s budget was reached, so this is the previous briefing.`;

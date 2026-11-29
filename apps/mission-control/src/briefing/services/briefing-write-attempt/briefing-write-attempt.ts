@@ -140,6 +140,7 @@ export class BriefingWriteAttempt {
       status: 'failed',
       failure: {
         message: error.message,
+        reason: error.reason === 'noOpening' ? 'unreadable' : error.reason,
         model: error.model,
         tokens: error.tokens,
         costMicroUsd: error.costMicroUsd,

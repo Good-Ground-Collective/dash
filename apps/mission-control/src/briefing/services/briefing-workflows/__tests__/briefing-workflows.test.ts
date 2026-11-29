@@ -168,7 +168,7 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows runs', () => {
     }, settle);
 
     const [recorded] = briefings.briefings;
-    expect(fixture.events).toEqual([
+    expect(fixture.events).toMatchObject([
       { type: 'briefing.progress', data: { runId, stage: 'snapshot' } },
       { type: 'briefing.progress', data: { runId, stage: 'writing' } },
       { type: 'briefing.progress', data: { runId, stage: 'saving' } },
@@ -177,6 +177,7 @@ describe.skipIf(databaseUrl === null)('DbosBriefingWorkflows runs', () => {
         data: { runId, briefingId: recorded?.run.id, status: 'succeeded' },
       },
     ]);
+    expect(fixture.onlyForPerson(adaId)).toBe(true);
     expect(recorded?.run).toMatchObject({
       trigger: 'manual',
       model: 'gpt-test',

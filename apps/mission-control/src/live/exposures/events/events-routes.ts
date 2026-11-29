@@ -8,6 +8,7 @@ import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-pe
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { LiveEventsSignInRequiredError } from '#src/live/errors.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { workspaceAudience } from '#src/live/services/workspace-audience/workspace-audience.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 const eventsRoutesPropsSchema = z.object({
@@ -25,7 +26,9 @@ const maxBufferedBytes = 1024 * 1024;
  * refused. The session is checked again every `sessionCheckMilliseconds` while the stream is
  * open, and the stream ends once the person is no longer signed in, so a signed-out or revoked
  * tab stops receiving events and its `EventSource` reconnects into a 401. A client that falls
- * more than `maxBufferedBytes` behind is disconnected, and `EventSource` reconnects.
+ * more than `maxBufferedBytes` behind is disconnected, and `EventSource` reconnects. A stream
+ * receives the events addressed to its person and the workspace's events; the audience is never
+ * written into a frame.
  */
 export class EventsRoutes {
   private readonly closers = new Set<() => void>();
@@ -48,19 +51,27 @@ export class EventsRoutes {
     });
 
     app.get('/events', async (request, reply) => {
-      if ((await this.person.of(request)) === null) {
+      const userId = await this.person.of(request);
+      if (userId === null) {
         throw new LiveEventsSignInRequiredError();
       }
-      return this.stream(request, reply);
+      return this.stream({ request, reply, userId });
     });
   }
 
-  private stream(request: FastifyRequest, reply: FastifyReply): FastifyReply {
+  private stream(props: {
+    request: FastifyRequest;
+    reply: FastifyReply;
+    userId: string;
+  }): FastifyReply {
+    const { request, reply, userId } = props;
     const stream = new PassThrough();
     stream.write('retry: 5000\n\n');
 
     const unsubscribe = this.liveEvents.subscribe((event) => {
-      this.send(stream, this.format(event));
+      if (this.isFor({ event, userId })) {
+        this.send(stream, this.format(event));
+      }
     });
     const keepAlive = setInterval(() => {
       this.send(stream, ': keep-alive\n\n');
@@ -98,6 +109,13 @@ export class EventsRoutes {
     if (person === null) {
       close();
     }
+  }
+
+  private isFor(props: { event: LiveEvent; userId: string }): boolean {
+    const { audience } = props.event;
+    return audience.kind === 'person'
+      ? audience.userId === props.userId
+      : workspaceAudience.includes({ userId: props.userId });
   }
 
   private format(event: LiveEvent): string {

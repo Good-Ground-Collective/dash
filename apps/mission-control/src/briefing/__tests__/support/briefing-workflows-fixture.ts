@@ -196,6 +196,14 @@ export class BriefingWorkflowsFixture {
     await this.runtime?.shutdown();
   }
 
+  /** Whether every event published so far is addressed to `userId` alone. */
+  onlyForPerson(userId: string): boolean {
+    return this.events.every(
+      ({ audience }) =>
+        audience.kind === 'person' && audience.userId === userId,
+    );
+  }
+
   eventTypes(): string[] {
     return this.events.map(({ type }) => type);
   }

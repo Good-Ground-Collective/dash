@@ -35,6 +35,7 @@ export class BriefingRunRecords {
       unknownRefs: 0,
       error:
         'The monthly briefing budget is reached, so no briefing was written.',
+      failureReason: 'over_budget',
     };
   }
 
@@ -67,6 +68,7 @@ export class BriefingRunRecords {
         paragraphs: null,
         unknownRefs: 0,
         error: outcome.failure.message,
+        failureReason: outcome.failure.reason,
       };
     }
     const { written } = outcome;
@@ -85,6 +87,7 @@ export class BriefingRunRecords {
       paragraphs: null,
       unknownRefs: written.unknownRefs,
       error: null,
+      failureReason: null,
     };
   }
 

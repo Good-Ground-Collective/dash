@@ -2,7 +2,11 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { z } from 'zod';
 
-import { AgentRecordsDatabase } from '#src/agents/__tests__/support/agent-records-database.ts';
+import {
+  AgentRecordsDatabase,
+  reporterIds,
+} from '#src/agents/__tests__/support/agent-records-database.ts';
+import { ReporterOwners } from '#src/agents/__tests__/support/reporter-owners.ts';
 import { PublishingAgentSessionWatchdog } from '#src/agents/services/agent-session-watchdog/agent-session-watchdog.ts';
 import {
   AgentSessionWatchdogWorkflows,
@@ -66,6 +70,7 @@ export class DbosWatchdogFixture {
         triage: new RulesNeedsYouTriage({
           repository: this.store.needsYou,
           liveEvents: this.liveEvents,
+          principals: await ReporterOwners.of(Object.values(reporterIds)),
         }),
       }),
     });
@@ -153,6 +158,7 @@ export class DbosWatchdogFixture {
       triage: new RulesNeedsYouTriage({
         repository: props.needsYou,
         liveEvents: this.liveEvents,
+        principals: await ReporterOwners.of(Object.values(reporterIds)),
       }),
     });
     try {

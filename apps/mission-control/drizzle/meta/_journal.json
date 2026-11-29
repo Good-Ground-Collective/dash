@@ -183,6 +183,13 @@
       "when": 1795902011329,
       "tag": "0025_watched_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795909704923,
+      "tag": "0026_briefing_failure_reason",
+      "breakpoints": true
     }
   ]
 }

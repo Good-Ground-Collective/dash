@@ -53,6 +53,7 @@ export class BriefingRuns {
       paragraphs: null,
       unknownRefs: 0,
       error: null,
+      failureReason: null,
       ...overrides,
     };
   }
@@ -79,6 +80,7 @@ export class BriefingRuns {
       status: 'failed',
       sections: null,
       error: 'OpenAI answered 500',
+      failureReason: 'provider',
       ...overrides,
     });
   }
@@ -94,6 +96,7 @@ export class BriefingRuns {
       sourceCounts: null,
       sections: null,
       error: 'The monthly budget is spent',
+      failureReason: 'over_budget',
       ...overrides,
     });
   }

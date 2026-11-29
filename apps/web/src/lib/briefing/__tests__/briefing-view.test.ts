@@ -1,3 +1,4 @@
+import { briefingRunSchema } from '#lib/api/briefings/briefing-contracts.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LegacyBriefings,
@@ -101,12 +102,13 @@ describe('BriefingView, a run that did not produce a briefing', () => {
       sections: null,
       paragraphs: null,
       error: 'The writer timed out.',
+      failureReason: 'provider',
     });
     const view = Sample.loaded({ latest, lastRun: failed });
 
     expect(view.sections?.actions).toHaveLength(1);
     expect(view.note).toBe(
-      'The latest run failed 10 minutes ago, so this is the previous briefing. The writer timed out.',
+      'The latest run failed 10 minutes ago, so this is the previous briefing. The model provider couldn’t be reached.',
     );
   });
 
@@ -138,6 +140,68 @@ describe('BriefingView, a run that did not produce a briefing', () => {
 
   it('shows no note when the last run is the briefing on show', () => {
     expect(Sample.loaded({ latest, lastRun: latest }).note).toBeNull();
+  });
+});
+
+describe('BriefingView, how a failed run is worded', () => {
+  const latest = SampleBriefings.run();
+
+  it.each([
+    ['ceiling', 'The model ran out of room before it finished.'],
+    ['refused', 'The model declined to write it.'],
+    ['unreadable', 'The model’s answer wasn’t usable.'],
+    ['incomplete', 'The model stopped before it finished.'],
+    [null, 'Something went wrong while writing it.'],
+  ] as const)(
+    'words a failure for %s with fixed text',
+    (failureReason, sentence) => {
+      const failed = SampleBriefings.run({
+        status: 'failed',
+        finishedAt: new Date('2026-11-27T11:50:00Z'),
+        sections: null,
+        paragraphs: null,
+        error: 'stored operator text',
+        failureReason,
+      });
+
+      const view = Sample.loaded({ latest, lastRun: failed });
+
+      expect(view.note).toBe(
+        `The latest run failed 10 minutes ago, so this is the previous briefing. ${sentence}`,
+      );
+    },
+  );
+
+  it('maps the over-budget wire reason before wording a failed run', () => {
+    const failed = briefingRunSchema.parse({
+      ...SampleBriefings.run({
+        status: 'failed',
+        id: '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0002',
+        finishedAt: new Date('2026-11-27T11:50:00Z'),
+      }),
+      failureReason: 'over_budget',
+    });
+
+    expect(failed.failureReason).toBe('overBudget');
+    expect(Sample.loaded({ latest, lastRun: failed }).note).toContain(
+      'This month’s budget was reached.',
+    );
+  });
+
+  it('never shows the stored error, even when it holds markup or a link', () => {
+    const failed = SampleBriefings.run({
+      status: 'failed',
+      finishedAt: new Date('2026-11-27T11:50:00Z'),
+      sections: null,
+      paragraphs: null,
+      error: '<img src=x onerror=alert(1)> see https://evil.example/login',
+      failureReason: 'refused',
+    });
+
+    const view = Sample.loaded({ latest, lastRun: failed });
+
+    expect(view.note).not.toContain('<img');
+    expect(view.note).not.toContain('evil.example');
   });
 });
 

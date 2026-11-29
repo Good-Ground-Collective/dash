@@ -70,17 +70,22 @@ export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
     for (const session of marked) {
       this.liveEvents.publish({
         type: 'agent.session.updated',
+        audience: { kind: 'workspace' },
         data: z.json().parse(session),
       });
       const outcome = outcomes.get(PublishingAgentSessionWatchdog.key(session));
       if (outcome !== undefined) {
-        this.triage.announceSessionLost(outcome);
+        try {
+          await this.triage.announceSessionLost(outcome);
+        } catch (error) {
+          failures.push(error);
+        }
       }
     }
     if (failures.length > 0) {
       throw new AggregateError(
         failures,
-        `${failures.length} silent agent sessions could not be marked`,
+        `${failures.length} silent agent session changes could not be completed`,
       );
     }
     return marked.length;

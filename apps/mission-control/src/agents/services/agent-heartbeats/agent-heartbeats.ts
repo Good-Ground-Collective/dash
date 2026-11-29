@@ -1,3 +1,4 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import type {
@@ -98,11 +99,18 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
     if (recorded.session !== null) {
       this.liveEvents.publish({
         type: 'agent.session.updated',
+        audience: { kind: 'workspace' },
         data: z.json().parse(recorded.session),
       });
     }
     for (const outcome of triaged) {
-      this.triage.announce(outcome);
+      try {
+        await this.triage.announce(outcome);
+      } catch (error) {
+        DBOS.logger.warn(
+          `Could not announce committed heartbeat Needs you changes: ${String(error)}`,
+        );
+      }
     }
     return { outcome: recorded.outcome, heartbeat: recorded.heartbeat };
   }

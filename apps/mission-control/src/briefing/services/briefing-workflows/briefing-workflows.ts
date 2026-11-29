@@ -220,7 +220,7 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
     const startedAt = new Date(await DBOS.now());
 
     const spentMicroUsd = await this.spentThisMonth(startedAt);
-    this.progress({ runId, stage: 'snapshot' });
+    this.progress(props.userId, { runId, stage: 'snapshot' });
     const snapshot = await this.takeSnapshot({
       userId: props.userId,
       now: startedAt,
@@ -245,13 +245,13 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
       return;
     }
 
-    this.progress({ runId, stage: 'writing' });
+    this.progress(props.userId, { runId, stage: 'writing' });
     const outcome = await BriefingWriteAttempt.runAsStep({
       writer: generation.writer,
       snapshot,
       step: writeStepOptions,
     });
-    this.progress({ runId, stage: 'saving' });
+    this.progress(props.userId, { runId, stage: 'saving' });
     await this.save({
       runId,
       run: BriefingRunRecords.written({
@@ -308,23 +308,25 @@ export class DbosBriefingWorkflows implements BriefingWorkflows {
       () => this.briefings.record({ ...props.run, finishedAt }),
       { name: 'briefingRecord' },
     );
-    this.ready({
+    this.ready(props.run.userId, {
       runId: props.runId,
       briefingId: recorded.id,
       status: recorded.status,
     });
   }
 
-  private progress(event: BriefingProgressEvent): void {
+  private progress(userId: string, event: BriefingProgressEvent): void {
     this.liveEvents.publish({
       type: 'briefing.progress',
+      audience: { kind: 'person', userId },
       data: briefingProgressEventSchema.parse(event),
     });
   }
 
-  private ready(event: BriefingReadyEvent): void {
+  private ready(userId: string, event: BriefingReadyEvent): void {
     this.liveEvents.publish({
       type: 'briefing.ready',
+      audience: { kind: 'person', userId },
       data: briefingReadyEventSchema.parse(event),
     });
   }

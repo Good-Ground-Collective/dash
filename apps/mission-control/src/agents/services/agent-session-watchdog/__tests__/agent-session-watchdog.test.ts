@@ -6,77 +6,28 @@ import {
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
-import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import {
+  ReporterOwners,
+  reporterOwnerId,
+} from '#src/agents/__tests__/support/reporter-owners.ts';
 import { PublishingAgentSessionWatchdog } from '#src/agents/services/agent-session-watchdog/agent-session-watchdog.ts';
+import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import {
+  WatchdogScenario,
+  heardAt,
+  reportedBy,
+} from '#src/agents/__tests__/support/watchdog-scenario.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 
-const heardAt = new Date('2026-11-27T10:00:00Z');
-const reportedBy = '00000000-0000-4000-8000-0000000000b1';
-
-/** A watchdog over in-memory records on a fixed clock that starts at `heardAt`. */
-class WatchdogScenario {
-  readonly records = new InMemoryAgentRecords();
-  readonly needsYouItems = new InMemoryNeedsYouItems();
-  readonly published: LiveEvent[] = [];
-  readonly watchdog: PublishingAgentSessionWatchdog;
-
-  constructor() {
-    const liveEvents = new InProcessLiveEvents();
-    liveEvents.subscribe((event) => this.published.push(event));
-    this.watchdog = new PublishingAgentSessionWatchdog({
-      repository: this.records,
-      liveEvents,
-      triage: new RulesNeedsYouTriage({
-        repository: this.needsYouItems,
-        liveEvents,
-      }),
-    });
-  }
-
-  /** The `agent.session.updated` events published so far. */
-  sessionEvents(): LiveEvent[] {
-    return this.published.filter(
-      (event) => event.type === 'agent.session.updated',
-    );
-  }
-
-  /** The `needs-you.*` event types published so far. */
-  needsYouTypes(): string[] {
-    return this.published
-      .map((event) => event.type)
-      .filter((type) => type.startsWith('needs-you.'));
-  }
-
-  async hear(
-    payload: Parameters<typeof AgentHeartbeatFixtures.message>[0],
-  ): Promise<void> {
-    await this.records.record({
-      reporterName: 'seth-laptop',
-      benchId: 'studio-mac',
-      reportedBy,
-      message: AgentHeartbeatFixtures.message(payload),
-    });
-  }
-
-  async sweepAfter(minutes: number): Promise<number> {
-    return this.watchdog.sweep({
-      now: new Date(heardAt.getTime() + minutes * 60_000),
-    });
-  }
-
-  async liveness(): Promise<string[]> {
-    const states = await this.records.listUpdatedSince({ since: new Date(0) });
-    return states.map((state) => state.liveness);
-  }
-}
-
 let scenario: WatchdogScenario;
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(heardAt);
-  scenario = new WatchdogScenario();
+  scenario = new WatchdogScenario({
+    principals: await ReporterOwners.of([reportedBy]),
+  });
 });
 
 afterEach(() => {
@@ -110,6 +61,16 @@ describe('PublishingAgentSessionWatchdog', () => {
     expect(scenario.sessionEvents()).toMatchObject([
       { type: 'agent.session.updated', data: { liveness: 'stale' } },
       { type: 'agent.session.updated', data: { liveness: 'lost' } },
+    ]);
+  });
+
+  it('publishes each session change to the whole workspace', async () => {
+    await scenario.hear({ seq: 1 });
+
+    await scenario.sweepAfter(10);
+
+    expect(scenario.sessionEvents()).toMatchObject([
+      { audience: { kind: 'workspace' } },
     ]);
   });
 
@@ -182,6 +143,14 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
       'needs-you.resolved',
       'needs-you.opened',
     ]);
+    expect(
+      scenario.published
+        .filter((event) => event.type.startsWith('needs-you.'))
+        .map((event) => event.audience),
+    ).toEqual([
+      { kind: 'person', userId: reporterOwnerId },
+      { kind: 'person', userId: reporterOwnerId },
+    ]);
   });
 
   it('leaves a silent parent live while a subagent waits on a question, keeping the question open', async () => {
@@ -211,6 +180,24 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
   });
 });
 
+describe('PublishingAgentSessionWatchdog without a reporting account', () => {
+  it('stores the stopped_responding item but publishes no needs-you event when the reporting service account is gone', async () => {
+    const orphaned = new WatchdogScenario({
+      principals: await ReporterOwners.of([]),
+    });
+    await orphaned.hear({ seq: 1 });
+
+    await orphaned.sweepAfter(31);
+
+    expect(await orphaned.liveness()).toEqual(['lost']);
+    expect(await orphaned.needsYouItems.listOpen()).toMatchObject([
+      { kind: 'stopped_responding', agentId: null, question: null },
+    ]);
+    expect(orphaned.sessionEvents()).toHaveLength(1);
+    expect(orphaned.needsYouTypes()).toEqual([]);
+  });
+});
+
 describe('PublishingAgentSessionWatchdog failures', () => {
   it('continues past a session whose Needs you change throws, rolls it back, and throws after publishing the rest', async () => {
     const records = new InMemoryAgentRecords();
@@ -234,6 +221,7 @@ describe('PublishingAgentSessionWatchdog failures', () => {
       triage: new RulesNeedsYouTriage({
         repository: needsYouItems,
         liveEvents,
+        principals: await ReporterOwners.of([reportedBy]),
       }),
     });
     for (const [seq, id] of ['broken', 'fine'].entries()) {
@@ -269,7 +257,9 @@ describe('PublishingAgentSessionWatchdog Needs you kinds', () => {
     await scenario.sweepAfter(11);
     expect(await scenario.liveness()).toEqual(['stale']);
 
-    const subagents = new WatchdogScenario();
+    const subagents = new WatchdogScenario({
+      principals: await ReporterOwners.of([reportedBy]),
+    });
     await subagents.hear({ seq: 1, agentId: 'plan-1' });
     await subagents.sweepAfter(31);
     expect(await subagents.liveness()).toEqual(['lost']);

@@ -200,9 +200,8 @@ test('a failed run leaves the last good briefing with a note', async () => {
 
   const region = briefing.region();
   await expect(region).toContainText('Two things need you today');
-  await expect(region).toContainText(
-    'The latest run failed 5 minutes ago, so this is the previous briefing. The writer timed out.',
-  );
+  await expect(region).toContainText('The model provider couldn’t be reached.');
+  await expect(region).not.toContainText('The writer timed out.');
   await expect(briefing.regenerate()).toBeEnabled();
 });
 

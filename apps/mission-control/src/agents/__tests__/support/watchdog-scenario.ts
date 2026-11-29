@@ -1,0 +1,76 @@
+import { z } from 'zod';
+
+import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import type { ReporterOwners } from '#src/agents/__tests__/support/reporter-owners.ts';
+import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import { PublishingAgentSessionWatchdog } from '#src/agents/services/agent-session-watchdog/agent-session-watchdog.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+
+export const heardAt = new Date('2026-11-27T10:00:00Z');
+export const reportedBy = '00000000-0000-4000-8000-0000000000b1';
+
+const watchdogScenarioPropsSchema = z.object({
+  principals: z.custom<Awaited<ReturnType<typeof ReporterOwners.of>>>(),
+});
+
+/** A watchdog over in-memory records on a fixed clock that starts at `heardAt`. */
+export class WatchdogScenario {
+  readonly records = new InMemoryAgentRecords();
+  readonly needsYouItems = new InMemoryNeedsYouItems();
+  readonly published: LiveEvent[] = [];
+  readonly watchdog: PublishingAgentSessionWatchdog;
+
+  constructor(props: z.input<typeof watchdogScenarioPropsSchema>) {
+    const { principals } = watchdogScenarioPropsSchema.parse(props);
+    const liveEvents = new InProcessLiveEvents();
+    liveEvents.subscribe((event) => this.published.push(event));
+    this.watchdog = new PublishingAgentSessionWatchdog({
+      repository: this.records,
+      liveEvents,
+      triage: new RulesNeedsYouTriage({
+        repository: this.needsYouItems,
+        liveEvents,
+        principals,
+      }),
+    });
+  }
+
+  /** The `agent.session.updated` events published so far. */
+  sessionEvents(): LiveEvent[] {
+    return this.published.filter(
+      (event) => event.type === 'agent.session.updated',
+    );
+  }
+
+  /** The `needs-you.*` event types published so far. */
+  needsYouTypes(): string[] {
+    return this.published
+      .map((event) => event.type)
+      .filter((type) => type.startsWith('needs-you.'));
+  }
+
+  async hear(
+    payload: Parameters<typeof AgentHeartbeatFixtures.message>[0],
+  ): Promise<void> {
+    await this.records.record({
+      reporterName: 'seth-laptop',
+      benchId: 'studio-mac',
+      reportedBy,
+      message: AgentHeartbeatFixtures.message(payload),
+    });
+  }
+
+  async sweepAfter(minutes: number): Promise<number> {
+    return this.watchdog.sweep({
+      now: new Date(heardAt.getTime() + minutes * 60_000),
+    });
+  }
+
+  async liveness(): Promise<string[]> {
+    const states = await this.records.listUpdatedSince({ since: new Date(0) });
+    return states.map((state) => state.liveness);
+  }
+}

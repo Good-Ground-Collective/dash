@@ -1,0 +1,2 @@
+ALTER TABLE "briefing" ADD COLUMN "failure_reason" text;--> statement-breakpoint
+ALTER TABLE "briefing" ADD CONSTRAINT "briefing_failure_reason_check" CHECK ("briefing"."failure_reason" is null or "briefing"."failure_reason" in ('ceiling', 'refused', 'unreadable', 'incomplete', 'provider', 'over_budget'));

@@ -216,3 +216,25 @@ describe('BriefingWriteAttempt untilSettled', () => {
     ).rejects.toThrow('No attempt was expected');
   });
 });
+
+describe('BriefingWriteAttempt failure reasons', () => {
+  it.each([
+    ['ceiling', 'ceiling'],
+    ['refused', 'refused'],
+    ['incomplete', 'incomplete'],
+    ['provider', 'provider'],
+    ['noOpening', 'unreadable'],
+  ] as const)('records a %s failure with the reason %s', (reason, recorded) => {
+    const error = new BriefingWriteFailedError({
+      reason,
+      model: null,
+      tokens: noTokens,
+      costMicroUsd: 0,
+    });
+
+    expect(BriefingWriteAttempt.failed(error)).toMatchObject({
+      status: 'failed',
+      failure: { reason: recorded },
+    });
+  });
+});
