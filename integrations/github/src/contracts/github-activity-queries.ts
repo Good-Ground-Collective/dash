@@ -1,4 +1,5 @@
 import { GithubRepositoryBatches } from '#src/contracts/github-repository-batches.ts';
+
 /** GitHub Actions' App id: check suites from it are workflow runs. */
 const actionsAppId = 15_368;
 

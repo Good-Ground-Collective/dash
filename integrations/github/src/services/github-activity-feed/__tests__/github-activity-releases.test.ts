@@ -96,6 +96,7 @@ describe('GithubActivityReleases private repositories without release access', (
         repositoryId: 'R_acme/web',
         exhaustive: true,
         oldestCreatedAt: '2026-11-26T09:00:00Z',
+        returnedIds: ['REL_web'],
       },
     ]);
   });
@@ -173,6 +174,11 @@ describe('GithubActivityReleases recent releases', () => {
         repositoryId: 'R_acme/app',
         exhaustive: true,
         oldestCreatedAt: '2026-11-15T08:00:00Z',
+        returnedIds: expect.arrayContaining([
+          'REL_newer_draft_0',
+          'REL_draft',
+          'REL_unpublished',
+        ]),
       },
     ]);
   });
