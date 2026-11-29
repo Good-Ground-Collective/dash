@@ -8,7 +8,7 @@ const failedSuiteFields = `conclusion workflowRun { id runNumber url event updat
 const checkContextNodeFields = `
   __typename
   ... on CheckRun {
-    name status conclusion detailsUrl completedAt databaseId
+    name status conclusion detailsUrl completedAt databaseId summary
     checkSuite { app { slug } workflowRun { databaseId } }
   }
   ... on StatusContext { context state targetUrl description }`;

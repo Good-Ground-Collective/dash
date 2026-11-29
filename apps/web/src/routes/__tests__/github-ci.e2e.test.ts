@@ -88,50 +88,22 @@ test('the CI tab counts failures and lays out tiles, squares and side panels', a
   await expect(page.getByText('Nightly backup check')).toHaveCount(0);
 });
 
-test('a square opens its repository’s checks, watched first, and the slide-out closes three ways', async () => {
+test('a failing square opens the job and restores focus when closed', async () => {
   await Ci.scenario('ci-states');
   await page.goto('/github?tab=ci');
-
   const square = page.getByRole('button', {
     name: 'acme-labs/web: Deploy to Staging failing',
   });
-  const sheet = page.getByRole('dialog', { name: 'acme-labs/web' });
-
   await square.click();
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([
-    'Watched',
-    'Not watched',
-  ]);
-  const titles = await sheet
-    .getByRole('listitem')
-    .locator('.title')
-    .allTextContents();
-  expect(titles).toEqual([
-    'Deploy to Staging',
-    'codecov/patch',
-    'build',
-    'Lighthouse CI',
-  ]);
-  await expect(
-    sheet.getByRole('link', { name: 'Open Deploy to Staging on GitHub' }),
-  ).toHaveAttribute(
-    'href',
-    'https://github.com/acme-labs/web/commit/c0ffee2/checks',
-  );
-
+  const modal = page.getByRole('dialog', { name: 'Deploy to Staging' });
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText('Run #42');
+  await expect(modal).toContainText('Deployment failed');
+  await expect(modal).toContainText('secret ***');
+  await expect(modal.getByRole('link', { name: /Full log/u })).toBeVisible();
+  await expect(modal.getByRole('button', { name: /Re-run/u })).toBeDisabled();
   await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
-  await expect(square).toBeFocused();
-
-  await square.click();
-  await sheet.getByRole('button', { name: 'Close' }).click();
-  await expect(sheet).toBeHidden();
-  await expect(square).toBeFocused();
-
-  await square.click();
-  await page.mouse.click(8, 8);
-  await expect(sheet).toBeHidden();
+  await expect(modal).toBeHidden();
   await expect(square).toBeFocused();
 });
 
@@ -167,6 +139,36 @@ test('the tiles open their lists, with how long unwatched checks have failed', a
   await expect(
     page.getByRole('dialog', { name: 'Show sync freshness on the dashboard' }),
   ).toContainText('2 of 6 failing');
+});
+
+test('shows permission failures and other checks without logs', async () => {
+  await Ci.scenario('ci-states');
+  await page.route('**/integrations/github/check-jobs/123', async (route) => {
+    await route.fulfill({
+      status: 403,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'CHECK_LOGS_FORBIDDEN' }),
+    });
+  });
+  await page.goto('/github?tab=ci');
+  await page
+    .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
+    .click();
+  await expect(page.getByRole('dialog')).toContainText(
+    "Dash can't read logs for this repo",
+  );
+  await page.keyboard.press('Escape');
+  await page.unroute('**/integrations/github/check-jobs/123');
+  await Ci.tile('Not watched, failing').click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Lighthouse CI' })
+    .click();
+  const modal = page.getByRole('dialog', { name: 'Lighthouse CI' });
+  await expect(modal).toContainText('Performance budget exceeded');
+  await expect(modal.getByRole('link', { name: /Full log/u })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
 });
 
 test('an account filter shows only that account’s branches', async () => {
@@ -236,6 +238,30 @@ test('on a phone the CI tab keeps tiles two by two, tappable squares and full-wi
   await expect(sheet).toBeVisible();
   expect((await sheet.boundingBox())?.width).toBe(390);
   expect(await Ci.overflow()).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('the failure modal stays usable on a phone', async () => {
+  await Ci.scenario('ci-states');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/github?tab=ci');
+  await page
+    .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
+    .click();
+  const modal = page.getByRole('dialog', { name: 'Deploy to Staging' });
+  await expect(modal).toContainText('Deployment failed');
+  expect((await modal.boundingBox())?.width).toBe(390);
+  expect(await Ci.overflow()).toBeLessThanOrEqual(0);
+  const logOverflow = await modal
+    .locator('pre')
+    .evaluate((element) => element.scrollWidth > element.clientWidth);
+  expect(logOverflow).toBe(true);
+  for (const target of await modal.locator('button, a, summary').all()) {
+    expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 800 });
 });

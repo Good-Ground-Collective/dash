@@ -3,6 +3,7 @@ import {
   type Capabilities,
   type Capability,
   CapabilitySet,
+  checkJobLogsCapability,
   connectFlowCapability,
   customFieldsCapability,
   type Integration,
@@ -14,6 +15,7 @@ import { z } from 'zod';
 
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
+import { GithubCheckJobLogs } from '#src/services/github-check-job-logs/github-check-job-logs.ts';
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
 import { GithubSourceControl } from '#src/services/github-source-control/github-source-control.ts';
@@ -25,7 +27,7 @@ export const githubIntegrationPropsSchema = z.object({
 
 /**
  * One GitHub connection. Offers source control and Project custom fields, and the App's
- * connect flow, activity feed and task tracking when the App is configured.
+ * connect flow, activity feed, task tracking and check job logs when the App is configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;
@@ -56,7 +58,8 @@ export class GithubIntegration implements Integration {
     this.capabilities = capabilities
       .with(connectFlowCapability, new GithubConnectFlow({ config: props.app }))
       .with(activityFeedCapability, new GithubActivityFeed(installation))
-      .with(taskTrackerCapability, new GithubTaskTracker(installation));
+      .with(taskTrackerCapability, new GithubTaskTracker(installation))
+      .with(checkJobLogsCapability, new GithubCheckJobLogs(installation));
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {

@@ -10,6 +10,7 @@ import {
   type CiPanelGroup,
   type CiRow,
   type CiTileKey,
+  type FailingCheck,
   ciTileKeys,
 } from '#lib/github-feed/ci-types.ts';
 import { CiWording } from '#lib/github-feed/ci-wording.ts';
@@ -26,13 +27,13 @@ export const ciPanelsPropsSchema = z.object({
 
 export type CiPanelsProps = z.input<typeof ciPanelsPropsSchema>;
 
-const outcomeBadges = new Map<GithubFeedCheck['state'], FeedBadge>([
-  ['failure', { label: 'Failing', tone: 'bad' }],
-  ['pending', { label: 'Running', tone: 'warn' }],
-  ['success', { label: 'Passing', tone: 'ok' }],
-  ['neutral', { label: 'Neutral', tone: 'neutral' }],
-  ['skipped', { label: 'Skipped', tone: 'neutral' }],
-]);
+const outcomeBadges = {
+  failure: { label: 'Failing', tone: 'bad' },
+  pending: { label: 'Running', tone: 'warn' },
+  success: { label: 'Passing', tone: 'ok' },
+  neutral: { label: 'Neutral', tone: 'neutral' },
+  skipped: { label: 'Skipped', tone: 'neutral' },
+} satisfies Record<GithubFeedCheck['state'], FeedBadge>;
 
 const tileCopy = {
   watched: {
@@ -91,7 +92,6 @@ export class CiPanels {
     return null;
   }
 
-  /** The checks on default branches that are watched or not and in the given state, each with its branch. */
   checksWhere(props: {
     watched: boolean;
     state: GithubFeedCheck['state'];
@@ -112,6 +112,7 @@ export class CiPanels {
 
     const key = parsed.data;
     const rows = this.tileRows(key);
+
     return {
       id: `${tilePanelPrefix}${key}`,
       ...tileCopy[key],
@@ -174,15 +175,24 @@ export class CiPanels {
 
     const rows: CiRow[] = [
       ...pull.failingChecks.map((check) => ({
-        id: `${pull.id}/${check.name}`,
+        id: `${pull.id}/check/${check.name}`,
         title: check.name,
         context: `${pull.repository.fullName}#${pull.number}`,
         detail: null,
         href: check.url ?? `${pull.url}/checks`,
         badges: [{ label: 'Failing', tone: 'bad' } satisfies FeedBadge],
+        failingCheck: {
+          name: check.name,
+          repository: pull.repository.fullName,
+          branch: '',
+          headSha: pull.headSha,
+          href: check.url ?? `${pull.url}/checks`,
+          jobId: check.jobId,
+          description: check.description,
+        },
       })),
       {
-        id: `${pull.id}/checks`,
+        id: `${pull.id}/all-checks`,
         title: 'All checks on the pull request',
         context: `${pull.repository.fullName}#${pull.number}`,
         detail:
@@ -193,6 +203,7 @@ export class CiPanels {
         badges: [],
       },
     ];
+
     return {
       id: `${pullPanelPrefix}${id}`,
       title: pull.title,
@@ -208,8 +219,7 @@ export class CiPanels {
     check: GithubFeedCheck;
   }): CiRow {
     const { branch, check } = props;
-    const badge = outcomeBadges.get(check.state);
-    return {
+    const row: CiRow = {
       id: `${branch.repository.fullName}/${check.name}`,
       title: check.name,
       context: `${branch.repository.fullName} · ${branch.branch}`,
@@ -218,7 +228,25 @@ export class CiPanels {
           ? CiWording.failingFor({ since: check.failingSince, now: this.now })
           : null,
       href: CiPanels.checkHref({ check, branch }),
-      badges: badge === undefined ? [] : [badge],
+      badges: [outcomeBadges[check.state]],
+    };
+    if (check.state === 'failure')
+      row.failingCheck = CiPanels.failingCheck({ branch, check });
+    return row;
+  }
+
+  static failingCheck(props: {
+    branch: GithubFeedDefaultBranch;
+    check: GithubFeedCheck;
+  }): FailingCheck {
+    return {
+      name: props.check.name,
+      repository: props.branch.repository.fullName,
+      branch: props.branch.branch,
+      headSha: props.branch.headSha,
+      href: CiPanels.checkHref(props),
+      jobId: props.check.jobId,
+      description: props.check.description,
     };
   }
 

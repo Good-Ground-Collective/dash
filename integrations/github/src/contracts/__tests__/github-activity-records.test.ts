@@ -103,6 +103,7 @@ describe('GithubActivityRecords default branch checks', () => {
         name: 'build',
         kind: 'check_run',
         app: 'github-actions',
+        description: null,
         state: 'success',
         url: 'https://github.com/acme/app/runs/build',
         workflowRunId: 77,

@@ -133,7 +133,7 @@ export class ActivityRecords {
     );
   }
 
-  /** A check name read twice on one subject keeps its worst state, whatever the order, with that check's own kind, app and url. */
+  /** A check name read twice on one subject keeps its worst state, whatever the order, with that check's own kind, app, url and job. */
   private static checks(activity: Activity): GithubCheckRecord[] {
     const worst = new Map<string, GithubCheckRecord>();
     for (const record of activity.checks.map(
@@ -146,6 +146,9 @@ export class ActivityRecords {
         app: check.app,
         state: check.state,
         url: check.url,
+        workflowRunId: check.workflowRunId,
+        jobId: check.jobId,
+        description: check.description ?? null,
         failingSince: null,
       }),
     )) {

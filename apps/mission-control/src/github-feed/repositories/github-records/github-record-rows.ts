@@ -110,6 +110,9 @@ export class GithubRecordRows {
       app: row.app,
       state: row.state,
       url: row.url,
+      workflowRunId: row.workflowRunId,
+      jobId: row.jobId,
+      description: row.description,
       failingSince: row.failingSince?.toISOString() ?? null,
     };
   }

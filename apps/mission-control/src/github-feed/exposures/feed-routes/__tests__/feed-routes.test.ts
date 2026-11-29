@@ -100,14 +100,22 @@ describe('GET /integrations/github/feed checks', () => {
         checks: [
           expect.objectContaining({
             name: 'build',
+            jobId: 11,
             failingSince: fixedNow.toISOString(),
           }),
-          expect.objectContaining({ name: 'codecov/patch' }),
+          expect.objectContaining({ name: 'codecov/patch', jobId: null }),
         ],
       }),
     ]);
     expect(feed.myPullRequests[0]?.failingChecks).toEqual([
-      { name: 'lint', url: 'https://github.com/acme/app/runs/2' },
+      {
+        name: 'lint',
+        kind: 'check_run',
+        app: 'github-actions',
+        url: 'https://github.com/acme/app/runs/2',
+        description: 'Lint failed',
+        jobId: 12,
+      },
     ]);
   });
 });

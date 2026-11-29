@@ -97,10 +97,25 @@ export const githubFeedMyPullRequestSchema = githubFeedPullRequestSchema.extend(
       .array(
         z.object({
           name: z.string().min(1),
+          kind: z.enum(['check_run', 'status']),
+          app: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'The app that reported a check run. Null for a commit status.',
+            ),
           url: webUrlSchema
             .nullable()
             .describe(
               'Where the provider shows the check. Null when it gives none.',
+            ),
+          description: z.string().nullable().default(null),
+          jobId: z
+            .int()
+            .nullable()
+            .describe(
+              'The Actions job a check run is, whose log can be read. Null for anything but an Actions run.',
             ),
         }),
       )
@@ -128,6 +143,12 @@ export const githubFeedCheckSchema = z.object({
   url: webUrlSchema
     .nullable()
     .describe('Where the provider shows the check. Null when it gives none.'),
+  jobId: z
+    .int()
+    .nullable()
+    .describe(
+      'The Actions job a check run is, whose log can be read. Null for anything but an Actions run.',
+    ),
   failingSince: timestampSchema
     .nullable()
     .describe(

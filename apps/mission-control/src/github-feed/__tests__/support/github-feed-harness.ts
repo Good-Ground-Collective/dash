@@ -1,6 +1,7 @@
 import {
   activityFeedCapability,
   type Capabilities,
+  checkJobLogsCapability,
   type Capability,
   CapabilitySet,
   InMemoryIntegrationRegistry,
@@ -13,6 +14,7 @@ import {
   InMemoryLinkedAccountRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
+import { FakeCheckJobLogs } from '#src/github-feed/__tests__/support/fake-check-job-logs.ts';
 import {
   FakeActivityFeed,
   fixedNow,
@@ -24,17 +26,16 @@ import { GithubFeedModule } from '#src/github-feed/module.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
-/** Offers the fake activity feed as the `github` provider. */
+/** Offers the fake activity feed and check job logs as the `github` provider. */
 class FakeIntegration implements Integration {
   readonly id = 'github';
   readonly provider = 'github';
   private readonly capabilities: Capabilities;
 
-  constructor(props: { feed: FakeActivityFeed }) {
-    this.capabilities = CapabilitySet.empty().with(
-      activityFeedCapability,
-      props.feed,
-    );
+  constructor(props: { feed: FakeActivityFeed; jobs: FakeCheckJobLogs }) {
+    this.capabilities = CapabilitySet.empty()
+      .with(activityFeedCapability, props.feed)
+      .with(checkJobLogsCapability, props.jobs);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -48,6 +49,7 @@ class FakeIntegration implements Integration {
  */
 export class GithubFeedHarness {
   readonly feed = new FakeActivityFeed();
+  readonly jobs = new FakeCheckJobLogs();
   readonly records = new InMemoryGithubRecords();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
@@ -60,7 +62,9 @@ export class GithubFeedHarness {
   constructor() {
     this.module = new GithubFeedModule({
       registry: new InMemoryIntegrationRegistry({
-        integrations: [new FakeIntegration({ feed: this.feed })],
+        integrations: [
+          new FakeIntegration({ feed: this.feed, jobs: this.jobs }),
+        ],
       }),
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {
@@ -74,6 +78,7 @@ export class GithubFeedHarness {
       },
       linkedAccounts: this.linkedAccounts,
       reader: this.records,
+      checkJobs: this.records,
       writer: this.records,
       connections: this.connections,
       syncRequests: this.syncRequests,

@@ -1,3 +1,4 @@
+import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedBranches } from './github-feed-branches.ts';
 import { acme, ada, night } from './github-feed-connections.ts';
 
@@ -140,13 +141,7 @@ export class GithubFeedItems {
           review: 'changes_requested',
           checks: { state: 'failure', success: 4, failure: 2, pending: 0 },
         }),
-        failingChecks: [
-          {
-            name: 'build',
-            url: 'https://github.com/acme-labs/web/actions/runs/1284',
-          },
-          { name: 'codecov/patch', url: null },
-        ],
+        failingChecks: GithubCiJobStub.failingChecks(),
         checkCount: 6,
       },
       {

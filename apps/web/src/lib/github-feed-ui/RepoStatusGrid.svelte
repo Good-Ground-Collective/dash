@@ -1,12 +1,14 @@
 <script lang="ts">
-  import type { CiSquare } from '#lib/github-feed/ci-types.ts';
+  import type { CiSquare, FailingCheck } from '#lib/github-feed/ci-types.ts';
 
   let {
     squares,
     onOpen,
+    onOpenCheck,
   }: {
     squares: CiSquare[];
     onOpen: (panel: string, trigger: HTMLElement) => void;
+    onOpenCheck: (check: FailingCheck, trigger: HTMLElement) => void;
   } = $props();
 
   const legend = [
@@ -30,7 +32,9 @@
             aria-label={square.name}
             title={square.name}
             onclick={(event) => {
-              onOpen(square.panel, event.currentTarget);
+              if (square.failingCheck)
+                onOpenCheck(square.failingCheck, event.currentTarget);
+              else onOpen(square.panel, event.currentTarget);
             }}
           ></button>
         </li>

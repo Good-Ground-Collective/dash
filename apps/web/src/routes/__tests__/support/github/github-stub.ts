@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 import {
@@ -128,6 +129,9 @@ export class GithubStub {
     const { page, url, signedIn, returnTo } = props;
     const origin = `http://${props.request.headers.host ?? 'localhost'}`;
 
+    if (page === '/check-jobs/123') {
+      return GithubCiJobStub.report();
+    }
     if (page === '/feed') {
       return this.feed.feed({ signedIn });
     }

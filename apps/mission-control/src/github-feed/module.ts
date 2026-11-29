@@ -1,5 +1,7 @@
 import {
   activityFeedCapability,
+  type CheckJobLogs,
+  checkJobLogsCapability,
   type IntegrationRegistry,
 } from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
@@ -13,12 +15,15 @@ import type { LinkedAccountRepository } from '#src/connections/repositories/link
 import type { WebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
 import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-events.ts';
+import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
+import type { CheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import type { GithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
 import type { SyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
+import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
 import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
 import {
   type GithubReconcile,
@@ -35,6 +40,7 @@ const githubFeedModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
   reader: z.custom<GithubRecordReader>(),
+  checkJobs: z.custom<CheckJobRepository>(),
   writer: z.custom<GithubRecordWriter>(),
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
@@ -44,7 +50,8 @@ const githubFeedModulePropsSchema = z.object({
 
 /**
  * The GitHub feed: tables every kind of connection writes into, a reconcile that keeps
- * them fresh, `GET /integrations/github/feed`, and the routes that choose which checks the feed watches. Owned connections are read through the
+ * them fresh, `GET /integrations/github/feed`, the routes that choose which checks the feed watches, and
+ * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked. Owned connections are read through the
  * GitHub integration's activity feed; without the App configured there is nothing to read.
  * Webhook events the feed shows read their connection again within seconds.
  */
@@ -101,9 +108,17 @@ export class GithubFeedModule
       checks: props.watchedChecks,
       identity: props.identity,
     });
+    const checkJobRoutes = new CheckJobRoutes({
+      jobs: new InstalledCheckJobReader({
+        jobs: props.checkJobs,
+        logs: GithubFeedModule.checkJobLogs(props.registry),
+      }),
+      identity: props.identity,
+    });
     this.plugin = async (app) => {
       routes.register(app);
       watchedCheckRoutes.register(app);
+      checkJobRoutes.register(app);
     };
   }
 
@@ -140,5 +155,16 @@ export class GithubFeedModule
 
   registerWorkflows(): void {
     this.workflows.registerWorkflows();
+  }
+
+  private static checkJobLogs(
+    registry: IntegrationRegistry,
+  ): CheckJobLogs | null {
+    return (
+      registry
+        .offering(checkJobLogsCapability)
+        .find(({ integration }) => integration.provider === 'github')
+        ?.implementation ?? null
+    );
   }
 }

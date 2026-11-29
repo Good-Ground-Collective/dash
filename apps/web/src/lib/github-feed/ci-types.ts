@@ -23,9 +23,20 @@ export interface CiSquare {
   state: CiSquareState;
   name: string;
   panel: string;
+  failingCheck?: FailingCheck;
 }
 
 /** One line in a slide-out. `href` is where GitHub shows it. */
+export interface FailingCheck {
+  name: string;
+  repository: string;
+  branch: string;
+  headSha: string;
+  href: string;
+  jobId: number | null;
+  description: string | null;
+}
+
 export interface CiRow {
   id: string;
   title: string;
@@ -33,6 +44,7 @@ export interface CiRow {
   detail: string | null;
   href: string;
   badges: FeedBadge[];
+  failingCheck?: FailingCheck;
 }
 
 export interface CiPanelGroup {
@@ -56,4 +68,5 @@ export interface CiAttention {
   title: string;
   detail: string;
   panel: string;
+  failingCheck?: FailingCheck;
 }

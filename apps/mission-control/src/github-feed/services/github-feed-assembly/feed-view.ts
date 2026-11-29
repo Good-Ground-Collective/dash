@@ -94,7 +94,14 @@ export class FeedView {
       ...this.pullRequest(record),
       failingChecks: checks
         .filter(({ state }) => state === 'failure')
-        .map(({ name, url }) => ({ name, url })),
+        .map(({ name, kind, app, url, jobId, description }) => ({
+          name,
+          kind,
+          app,
+          url,
+          jobId,
+          description: description ?? null,
+        })),
       checkCount:
         rollup === undefined
           ? 0
@@ -128,6 +135,8 @@ export class FeedView {
             app: check.app,
             state: check.state,
             url: check.url,
+            jobId: check.jobId,
+            description: check.description ?? null,
             failingSince: check.failingSince,
             watched: watchSource !== null,
             watchSource,

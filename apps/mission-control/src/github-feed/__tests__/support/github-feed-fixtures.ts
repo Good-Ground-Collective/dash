@@ -158,6 +158,7 @@ export class GithubFeedFixtures {
           subjectId: 'PR_2',
           headSha: 'sha2',
           name: 'lint',
+          description: 'Lint failed',
           kind: 'check_run',
           app: 'github-actions',
           state: 'failure',

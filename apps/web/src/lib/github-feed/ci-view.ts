@@ -79,7 +79,7 @@ export class CiView {
     this.connectionIds =
       valid.connectionIds === null ? null : new Set(valid.connectionIds);
     this.branches = valid.feed.defaultBranches.filter((branch) =>
-      this.readInView(branch),
+      this.isReadInView(branch),
     );
     this.now = valid.now;
     this.dayKey = new Intl.DateTimeFormat('en-CA', {
@@ -164,18 +164,22 @@ export class CiView {
 
   /** Watched default-branch failures, then your pull requests with failing checks. */
   get needsLook(): CiAttention[] {
+    const failures = this.panels.checksWhere({
+      watched: true,
+      state: 'failure',
+    });
     const branches = this.branches.flatMap((branch) => {
-      const names = branch.checks
-        .filter((check) => check.watched && check.state === 'failure')
-        .map((check) => check.name);
-      return names.length === 0
+      const matching = failures.filter((failure) => failure.branch === branch);
+      const first = matching[0];
+      return first === undefined
         ? []
         : [
             {
               id: `${repoPanelPrefix}${branch.repository.fullName}`,
               title: `${branch.repository.fullName} · ${branch.branch}`,
-              detail: names.join(', '),
+              detail: matching.map(({ check }) => check.name).join(', '),
               panel: `${repoPanelPrefix}${branch.repository.fullName}`,
+              failingCheck: CiPanels.failingCheck(first),
             },
           ];
     });
@@ -220,7 +224,7 @@ export class CiView {
     return this.connectionIds === null || this.connectionIds.has(connectionId);
   }
 
-  private readInView(branch: GithubFeedDefaultBranch): boolean {
+  private isReadInView(branch: GithubFeedDefaultBranch): boolean {
     return (
       this.connectionIds === null ||
       branch.connectionIds.some((id) => this.inView(id))
@@ -240,11 +244,17 @@ export class CiView {
     const word = squareWords[state];
     const detail = named.length === 0 ? word : `${named.join(', ')} ${word}`;
 
-    return {
+    const square: CiSquare = {
       repository: branch.repository.fullName,
       state,
       name: `${branch.repository.fullName}: ${detail}`,
       panel: `${repoPanelPrefix}${branch.repository.fullName}`,
     };
+    const failing = branch.checks.find(
+      (check) => check.watched && check.state === 'failure',
+    );
+    if (state === 'failing' && failing !== undefined)
+      square.failingCheck = CiPanels.failingCheck({ branch, check: failing });
+    return square;
   }
 }

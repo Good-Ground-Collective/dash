@@ -138,6 +138,15 @@ export const githubCheckRecordSchema = z.object({
   app: z.string().min(1).nullable(),
   state: activityCheckStateSchema,
   url: webUrlSchema.nullable(),
+  description: z.string().nullable().optional(),
+  workflowRunId: z
+    .int()
+    .nullable()
+    .describe('The Actions workflow run a check run belongs to.'),
+  jobId: z
+    .int()
+    .nullable()
+    .describe('The Actions job a check run is. Null for anything but one.'),
   failingSince: timestampSchema
     .nullable()
     .describe(

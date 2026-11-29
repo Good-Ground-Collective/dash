@@ -58,6 +58,39 @@ export class WatchedChecksSignInRequiredError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. */
+export class CheckJobSignInRequiredError extends Error {
+  override name = 'CheckJobSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to read a failing check’s log.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. The job is not one of a repository the signed-in person connected, or GitHub no longer has it. */
+export class CheckJobUnknownError extends Error {
+  override name = 'CheckJobUnknownError';
+  readonly statusCode = 404;
+  readonly code = 'CHECK_JOB_NOT_FOUND';
+
+  constructor(props: { jobId: number }) {
+    super(`You have no check job ${String(props.jobId)}`);
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. The web app shows the message as it is. */
+export class CheckLogsForbiddenError extends Error {
+  override name = 'CheckLogsForbiddenError';
+  readonly statusCode = 403;
+  readonly code = 'CHECK_LOGS_FORBIDDEN';
+
+  constructor(props: { cause: unknown }) {
+    super('Dash can’t read logs for this repo', { cause: props.cause });
+  }
+}
+
 /** The id names no rule of the signed-in person. */
 export class WatchRuleNotFoundError extends Error {
   override name = 'WatchRuleNotFoundError';
