@@ -15,6 +15,7 @@ const feedScenarioSchema = z.enum([
   'truncated',
   'busy-day',
   'ci-states',
+  'ci-multi-failure',
 ]);
 
 type FeedScenario = z.infer<typeof feedScenarioSchema>;
@@ -86,7 +87,7 @@ export class GithubFeedStub {
         ...GithubFeedStub.connection(night, 'night-shift', 190),
         lastError: 'GitHub rate-limited the read. Dash will try again soon.',
       },
-      GithubFeedStub.connection(ada, 'ada', 4),
+      GithubFeedStub.connection(ada, 'ada', 4, 'user'),
     ];
     if (this.scenario === 'empty') {
       return { status: 200, body: { connections, ...empty } };
@@ -104,7 +105,7 @@ export class GithubFeedStub {
           }
         : {};
     const ciDay =
-      this.scenario === 'ci-states'
+      this.scenario === 'ci-states' || this.scenario === 'ci-multi-failure'
         ? { releases: GithubFeedCiDay.releases() }
         : {};
     return {
@@ -122,6 +123,9 @@ export class GithubFeedStub {
     if (this.scenario === 'ci-states') {
       return GithubFeedBranches.withNothingWatched();
     }
+    if (this.scenario === 'ci-multi-failure') {
+      return GithubFeedBranches.withTwoWatchedFailures();
+    }
     return GithubFeedBranches.all();
   }
 
@@ -129,11 +133,13 @@ export class GithubFeedStub {
     id: string,
     accountLogin: string,
     minutesAgo: number | null,
+    accountKind: 'organization' | 'user' = 'organization',
   ) {
     return {
       id,
       accountLogin,
       kind: 'owned',
+      accountKind,
       lastSyncedAt:
         minutesAgo === null ? null : GithubFeedItems.ago(minutesAgo),
       lastError: null,

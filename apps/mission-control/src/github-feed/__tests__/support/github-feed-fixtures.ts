@@ -149,6 +149,7 @@ export class GithubFeedFixtures {
           subjectId: 'R_app',
           headSha: 'main-head',
           name: 'codecov/patch',
+          description: 'Coverage fell below the target',
           kind: 'status',
           app: null,
           state: 'success',

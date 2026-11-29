@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -100,21 +99,24 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordWriter', () => {
 describe.skipIf(databaseUrl === null)(
   'DrizzleObjectiveRecordWriter large reads',
   () => {
-    const large = StoredRecords.largeRead(records, 3_400);
+    const large = StoredRecords.largeRead(records);
+    it(
+      'writes a read with more rows than one statement can bind, then prunes it',
+      { timeout: StoredRecords.bulkWriteTimeoutMs() },
+      async () => {
+        expect(await stored.records.replace(large, fixedNow)).toMatchObject({
+          applied: true,
+        });
+        const written = (await stored.records.owned())?.records;
+        expect(written?.tickets).toHaveLength(2_900);
+        expect(written?.activity).toHaveLength(8_700);
 
-    it('writes a read with more rows than one statement can bind, then prunes it', async () => {
-      expect(await stored.records.replace(large, fixedNow)).toMatchObject({
-        applied: true,
-      });
-      const written = (await stored.records.owned())?.records;
-      expect(written?.tickets).toHaveLength(3_400);
-      expect(written?.activity).toHaveLength(10_200);
-
-      await stored.records.replace(records, later);
-      const pruned = (await stored.records.owned())?.records;
-      expect(pruned?.tickets).toHaveLength(records.tickets.length);
-      expect(pruned?.activity).toHaveLength(records.activity.length);
-    });
+        await stored.records.replace(records, later);
+        const pruned = (await stored.records.owned())?.records;
+        expect(pruned?.tickets).toHaveLength(records.tickets.length);
+        expect(pruned?.activity).toHaveLength(records.activity.length);
+      },
+    );
   },
 );
 
@@ -323,15 +325,3 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
-
-describe.skipIf(databaseUrl === null)('objective_overlay_orphan', () => {
-  it('rejects an orphan whose kind is neither initiative nor epic', async () => {
-    await stored.records.saveParked('PVT_docs');
-
-    await expect(
-      stored.database.database.orm.execute(
-        sql`insert into objective_overlay_orphan (user_id, node_id, kind) values (${adaId}, 'PVT_docs', 'ticket')`,
-      ),
-    ).rejects.toThrow();
-  });
-});

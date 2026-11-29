@@ -70,6 +70,7 @@ export class GithubFeedItems {
       mergeState: props.mergeState === undefined ? 'clean' : props.mergeState,
       reviewDecision: props.review ?? null,
       headSha: 'a1b2c3d',
+      headRef: `feature/pull-${String(props.number)}`,
       closingIssues: (props.closes ?? []).map((number) => ({
         repository: 'acme-labs/api',
         number,

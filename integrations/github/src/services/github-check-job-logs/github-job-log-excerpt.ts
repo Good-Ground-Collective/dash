@@ -17,13 +17,14 @@ export class GithubJobLogExcerpt {
         stripVTControlCharacters(line.replace(timestampedLine, '')),
       );
     const end = lines.findLastIndex((line) => line.trim() !== '');
-    const tail = GithubJobLogExcerpt.capped(
+    const tail = GithubJobLogExcerpt.bounded(
       lines.slice(0, end + 1).slice(-logTailLines),
     );
     return tail.length === 0 ? null : tail;
   }
 
-  private static capped(lines: readonly string[]): string[] {
+  /** The lines cut to at most 600 characters each and 12 kB in all, dropping the oldest first. */
+  static bounded(lines: readonly string[]): string[] {
     const shortened = lines.map((line) =>
       line.length > maxLineLength ? line.slice(0, maxLineLength) + '…' : line,
     );

@@ -104,10 +104,14 @@ describe('GET /integrations/github/feed checks', () => {
             jobId: 11,
             failingSince: fixedNow.toISOString(),
           }),
-          expect.objectContaining({ name: 'codecov/patch', jobId: null }),
+          expect.objectContaining({
+            name: 'codecov/patch',
+            description: 'Coverage fell below the target',
+          }),
         ],
       }),
     ]);
+    expect(feed.myPullRequests[0]?.headRef).toBe('feature-2');
     expect(feed.myPullRequests[0]?.failingChecks).toEqual([
       {
         name: 'lint',
@@ -285,6 +289,7 @@ describe('GET /integrations/github/feed connection freshness', () => {
         id: ownedId,
         accountLogin: 'acme',
         kind: 'owned',
+        accountKind: 'organization',
         lastSyncedAt: fixedNow.toISOString(),
         lastError: null,
         truncated: false,

@@ -5,8 +5,8 @@ import { githubProfileSchema } from '#src/contracts/github-account.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import {
   githubErrorStatusSchema,
-  GithubUserToken,
-} from '#src/services/github-user-token/github-user-token.ts';
+  GithubUserCalls,
+} from '#src/services/github-user-calls/github-user-calls.ts';
 
 /** GitHub lists at most this many public memberships in one page, and Dash reads only the first. */
 const pageSize = 100;
@@ -52,7 +52,7 @@ export class GithubOrganizations {
   }): Promise<AccountProfile | null> {
     const profile = await this.readProfile(async () =>
       this.request('GET /users/{username}', {
-        headers: GithubUserToken.bearer(props),
+        headers: GithubUserCalls.bearer(props),
         username: props.login,
       }),
     );
@@ -66,7 +66,7 @@ export class GithubOrganizations {
   }): Promise<AccountProfile | null> {
     return this.readProfile(async () =>
       this.request('GET /user/{account_id}', {
-        headers: GithubUserToken.bearer(props),
+        headers: GithubUserCalls.bearer(props),
         account_id: Number(props.externalId),
       }),
     );
@@ -76,9 +76,9 @@ export class GithubOrganizations {
     accessToken: string;
     login: string;
   }): Promise<AccountProfile[]> {
-    const { data } = await GithubUserToken.call(async () =>
+    const { data } = await GithubUserCalls.call(async () =>
       this.request('GET /users/{username}/orgs', {
-        headers: GithubUserToken.bearer(props),
+        headers: GithubUserCalls.bearer(props),
         username: props.login,
         per_page: pageSize,
       }),
@@ -90,7 +90,7 @@ export class GithubOrganizations {
     read: () => Promise<{ data: unknown }>,
   ): Promise<AccountProfile | null> {
     try {
-      const { data } = await GithubUserToken.call(read);
+      const { data } = await GithubUserCalls.call(read);
       return githubProfileSchema.parse(data);
     } catch (error) {
       if (githubErrorStatusSchema.safeParse(error).data?.status === 404) {

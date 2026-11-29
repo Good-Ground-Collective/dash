@@ -16,10 +16,12 @@ export const accountRoleSchema = z
   .nullable()
   .describe('Null when GitHub won’t say.');
 
+export const githubAccountKindSchema = z.enum(['organization', 'user']);
+
 export const githubAccountSchema = z.object({
   externalId: z.string().min(1),
   login: z.string().min(1),
-  kind: z.enum(['organization', 'user']),
+  kind: githubAccountKindSchema,
   url: linkSchema,
   avatarUrl: linkSchema.nullable(),
   role: accountRoleSchema,
@@ -59,6 +61,9 @@ const requestableStateSchema = z.object({
 const requestedStateSchema = z.object({
   state: z.literal('requested'),
   requestedAt: z.iso.datetime({ offset: true }),
+  installUrl: linkSchema.describe(
+    'GitHub’s install page for this organisation again, to ask once more. Asking moves `requestedAt` to now.',
+  ),
 });
 
 export const connectableAccountSchema = z.object({

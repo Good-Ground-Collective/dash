@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { linkSchema } from '#lib/api/github-account-contracts.ts';
+import {
+  githubAccountKindSchema,
+  linkSchema,
+} from '#lib/api/github-account-contracts.ts';
 
 const checkStateSchema = z.enum(['pending', 'success', 'failure']);
 
@@ -28,6 +31,12 @@ export const githubFeedConnectionSchema = z.object({
   id: z.string(),
   accountLogin: z.string(),
   kind: z.enum(['owned', 'guest']),
+  accountKind: githubAccountKindSchema
+    .nullable()
+    .default(null)
+    .describe(
+      'Whether the account is a person or an organisation. GitHub only lets apps read an organisation’s Projects. Null for older feed responses without an account kind.',
+    ),
   lastSyncedAt: z.coerce
     .date()
     .nullable()
@@ -111,6 +120,10 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
 
 export const githubFeedMyPullRequestSchema = githubFeedPullRequestSchema.extend(
   {
+    headRef: z
+      .string()
+      .default('')
+      .describe('The branch the pull request is opened from.'),
     failingChecks: z
       .array(
         z.object({

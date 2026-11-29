@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -229,5 +229,17 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
 
     expect(await Sweeping.overlayNodes()).toEqual(['kept']);
     expect(sweeping.attention.cleared).toEqual([]);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('objective_overlay_orphan', () => {
+  it('rejects an orphan whose kind is neither initiative nor epic', async () => {
+    await Sweeping.overlay({ userId: adaId, nodeId: 'PVT_docs' });
+
+    await expect(
+      Sweeping.database.database.orm.execute(
+        sql`insert into objective_overlay_orphan (user_id, node_id, kind) values (${adaId}, 'PVT_docs', 'ticket')`,
+      ),
+    ).rejects.toThrow();
   });
 });

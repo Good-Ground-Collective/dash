@@ -29,6 +29,7 @@ export class GithubFeedAssembly {
         id: connection.connectionId,
         accountLogin: connection.accountLogin,
         kind: connection.kind,
+        accountKind: connection.accountKind,
         lastSyncedAt: connection.lastSyncedAt,
         lastError: connection.lastError,
         truncated: connection.truncated,

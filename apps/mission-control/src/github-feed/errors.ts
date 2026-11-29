@@ -91,6 +91,19 @@ export class CheckLogsForbiddenError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. GitHub is limiting how fast Dash may read, so asking again shortly can work. */
+export class CheckLogsRateLimitedError extends Error {
+  override name = 'CheckLogsRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'CHECK_LOGS_RATE_LIMITED';
+
+  constructor(props: { cause: unknown }) {
+    super('GitHub is rate-limiting Dash; try again shortly', {
+      cause: props.cause,
+    });
+  }
+}
+
 /** The id names no rule of the signed-in person. */
 export class WatchRuleNotFoundError extends Error {
   override name = 'WatchRuleNotFoundError';

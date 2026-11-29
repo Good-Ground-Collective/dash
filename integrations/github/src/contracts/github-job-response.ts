@@ -17,6 +17,7 @@ export interface GithubJob {
   url: string;
   runId: number;
   headSha: string;
+  conclusion: string | null;
   startedAt: string | null;
   steps: GithubJobStep[];
 }
@@ -34,6 +35,7 @@ export const githubJobSchema = z
     html_url: webUrlSchema,
     run_id: z.int().positive(),
     head_sha: z.string().min(1),
+    conclusion: z.string().nullish(),
     started_at: timestampSchema.nullish(),
     steps: z
       .array(
@@ -52,6 +54,7 @@ export const githubJobSchema = z
     url: job.html_url,
     runId: job.run_id,
     headSha: job.head_sha,
+    conclusion: job.conclusion ?? null,
     startedAt: job.started_at ?? null,
     steps: (job.steps ?? []).map((step) => ({
       number: step.number,

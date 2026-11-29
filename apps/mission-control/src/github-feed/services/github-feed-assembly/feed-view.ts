@@ -92,6 +92,7 @@ export class FeedView {
     );
     return {
       ...this.pullRequest(record),
+      headRef: record.headRef,
       failingChecks: checks
         .filter(({ state }) => state === 'failure')
         .map(({ name, kind, app, url, jobId, description }) => ({

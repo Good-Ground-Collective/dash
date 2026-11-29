@@ -125,10 +125,15 @@ describe('GithubAccountRows.view requests', () => {
     });
   });
 
-  it('shows a requested organisation as pending, with nothing to click', () => {
+  it('shows a requested organisation as pending, with a link to ask again', () => {
     const row = GithubAccountRows.view(
       Sample.entry(
-        { state: 'requested', requestedAt: '2026-11-26T12:00:00Z' },
+        {
+          state: 'requested',
+          requestedAt: '2026-11-26T12:00:00Z',
+          installUrl:
+            'https://github.com/apps/dash/installations/new/permissions?target_id=42',
+        },
         null,
       ),
     );
@@ -136,7 +141,11 @@ describe('GithubAccountRows.view requests', () => {
     expect(row).toMatchObject({
       badge: { kind: 'requested', label: 'Install requested · pending' },
       detail: expect.stringMatching(/once an owner approves/u),
-      action: null,
+      action: {
+        label: 'Request again',
+        href: 'https://github.com/apps/dash/installations/new/permissions?target_id=42',
+        primary: false,
+      },
     });
   });
 });

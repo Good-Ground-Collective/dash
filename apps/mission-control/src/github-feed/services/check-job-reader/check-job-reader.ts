@@ -1,6 +1,7 @@
 import {
   type CheckJobLogs,
   CheckJobLogsForbiddenError,
+  CheckJobLogsRateLimitedError,
   CheckJobNotFoundError,
   type CheckJobReport,
 } from '@dash/integrations-core';
@@ -9,12 +10,17 @@ import { z } from 'zod';
 import {
   CheckJobUnknownError,
   CheckLogsForbiddenError,
+  CheckLogsRateLimitedError,
 } from '#src/github-feed/errors.ts';
 import type { CheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
-import { JobReportCache } from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
+import {
+  excerptlessReportLifetimeMs,
+  JobReportCache,
+  jobReportLifetimeMs,
+} from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
 
 export interface CheckJobReader {
-  /** Rejects with `CheckJobUnknownError` for a job outside the person's connections and `CheckLogsForbiddenError` when the App may not read it. */
+  /** Rejects with `CheckJobUnknownError` for a job outside the person's connections, `CheckLogsForbiddenError` when the App may not read it, and `CheckLogsRateLimitedError` when GitHub is limiting the App. */
   read(props: { userId: string; jobId: number }): Promise<CheckJobReport>;
 }
 
@@ -30,6 +36,9 @@ const installedCheckJobReaderPropsSchema = z.object({
  * A failing check's Actions job, read from GitHub when someone opens it. Only jobs of a
  * repository one of the person's own connections reads are read, with that connection's
  * installation, and every request is checked that way even when the report is already held.
+ * A report whose failing step has no log excerpt is held for one minute only: reopening the
+ * check within that minute does not repeat GitHub's reads, and a step log GitHub publishes
+ * late still appears after it.
  */
 export class InstalledCheckJobReader implements CheckJobReader {
   private readonly jobs: CheckJobRepository;
@@ -65,7 +74,15 @@ export class InstalledCheckJobReader implements CheckJobReader {
         repository: target.repository,
         jobId: props.jobId,
       });
-      this.cache.set(props.jobId, report);
+      const lacksExcerpt =
+        report.failingStep !== null && report.failingStep.logTail === null;
+      this.cache.set({
+        jobId: props.jobId,
+        report,
+        lifetimeMs: lacksExcerpt
+          ? excerptlessReportLifetimeMs
+          : jobReportLifetimeMs,
+      });
       return report;
     } catch (error) {
       if (error instanceof CheckJobNotFoundError) {
@@ -73,6 +90,9 @@ export class InstalledCheckJobReader implements CheckJobReader {
       }
       if (error instanceof CheckJobLogsForbiddenError) {
         throw new CheckLogsForbiddenError({ cause: error });
+      }
+      if (error instanceof CheckJobLogsRateLimitedError) {
+        throw new CheckLogsRateLimitedError({ cause: error });
       }
       throw error;
     }

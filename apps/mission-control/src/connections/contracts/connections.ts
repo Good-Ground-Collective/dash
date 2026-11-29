@@ -112,6 +112,11 @@ const requestedStateSchema = z.object({
   requestedAt: timestampSchema.describe(
     'When you last asked its owners to install the app. The request clears once the installation appears to you.',
   ),
+  installUrl: z
+    .url()
+    .describe(
+      'Opens the provider’s install page for this organisation again, for a request its owners declined or that doesn’t reach you yet. Following it and asking again moves `requestedAt` to now. Valid for ten minutes.',
+    ),
 });
 
 /** One account the person can connect, and where its install stands. */
@@ -195,7 +200,11 @@ export const accountsResponseSchema = z.discriminatedUnion('status', [
 ]);
 
 export type InstalledState = z.infer<typeof installedStateSchema>;
-export type RequestedState = z.infer<typeof requestedStateSchema>;
+/** A request as the services hold it: the link is added when the list is served. */
+export type RequestedState = Omit<
+  z.infer<typeof requestedStateSchema>,
+  'installUrl'
+>;
 export type ConnectableAccount = z.infer<typeof connectableAccountSchema>;
 export type OrganizationSuggestion = z.infer<
   typeof organizationSuggestionSchema

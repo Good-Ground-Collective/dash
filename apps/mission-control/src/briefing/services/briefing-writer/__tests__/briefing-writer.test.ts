@@ -1,3 +1,4 @@
+import { zodTextFormat } from 'openai/helpers/zod';
 import { describe, expect, it } from 'vitest';
 
 import { FakeOpenAi } from '#src/briefing/__tests__/support/fake-openai.ts';
@@ -11,6 +12,7 @@ import {
   pullRequestUrl,
   SampleSnapshot,
 } from '#src/briefing/__tests__/support/sample-snapshot.ts';
+import { briefingCompositionSchema } from '#src/briefing/contracts/briefing-composition.ts';
 import { briefingInstructions } from '#src/briefing/definitions/briefing-instructions/briefing-instructions.ts';
 import { BriefingWriteFailedError } from '#src/briefing/errors.ts';
 import { OpenAiBriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
@@ -58,7 +60,7 @@ describe('OpenAiBriefingWriter writing', () => {
     const [request] = harness.fake.requests;
     expect(request).toMatchObject({
       model: 'gpt-test',
-      max_output_tokens: 4000,
+      maxOutputTokens: 4000,
       instructions: briefingInstructions,
       input: OpenAiBriefingWriter.promptFor(snapshot),
     });
@@ -167,6 +169,43 @@ describe('OpenAiBriefingWriter failing', () => {
   });
 });
 
+describe('OpenAiBriefingWriter empty answers', () => {
+  it.each([
+    [
+      'no paragraphs',
+      { opening: { segments: [] }, actions: [], closing: { segments: [] } },
+    ],
+    [
+      'only whitespace segments',
+      {
+        opening: { segments: [{ text: '   ', ref: null }] },
+        actions: [{ segments: [{ text: '\n', ref: null }] }],
+        closing: { segments: [{ text: '', ref: null }] },
+      },
+    ],
+  ])('fails with the spend when the answer holds %s', async (_name, empty) => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: empty,
+      usage: {
+        inputTokens: 1_000_000,
+        cachedTokens: 0,
+        outputTokens: 0,
+        reasoningTokens: 0,
+      },
+    });
+
+    const error = await harness.failure();
+
+    expect(error).toMatchObject({
+      reason: 'unreadable',
+      model: 'gpt-test-2026-11-01',
+      tokens: { input: 1_000_000, output: 0 },
+      costMicroUsd: 100_000,
+    });
+  });
+});
+
 describe('OpenAiBriefingWriter refusing and erroring', () => {
   it('fails with the spend when the model refuses', async () => {
     const harness = new Harness();
@@ -247,20 +286,52 @@ describe('OpenAiBriefingWriter timing out', () => {
 });
 
 describe('OpenAiBriefingWriter worstCaseCostMicroUsd', () => {
-  it('prices a token per three prompt characters plus the whole ceiling', () => {
+  const schemaJson = JSON.stringify(
+    zodTextFormat(briefingCompositionSchema, 'briefing').schema,
+  );
+
+  const inputTokensOf = (snapshot: ReturnType<typeof SampleSnapshot.build>) =>
+    Math.ceil(
+      (Buffer.byteLength(briefingInstructions) +
+        Buffer.byteLength(OpenAiBriefingWriter.promptFor(snapshot)) +
+        Buffer.byteLength(schemaJson)) /
+        3,
+    );
+
+  const priced = (inputTokens: number) =>
+    Math.ceil((inputTokens * 100_000 + 4000 * 500_000) / 1_000_000);
+
+  it('prices a token per three UTF-8 bytes of the instructions, prompt and schema plus the whole ceiling', () => {
     const harness = new Harness();
     const snapshot = SampleSnapshot.build();
-    const promptCharacters =
-      briefingInstructions.length +
-      `<snapshot>\n${JSON.stringify(snapshot)}\n</snapshot>`.length;
-    const inputTokens = Math.ceil(promptCharacters / 3);
 
     const costMicroUsd = harness.writer.worstCaseCostMicroUsd(snapshot);
 
-    expect(costMicroUsd).toBe(
-      Math.ceil((inputTokens * 100_000 + 4000 * 500_000) / 1_000_000),
-    );
+    expect(costMicroUsd).toBe(priced(inputTokensOf(snapshot)));
     expect(harness.fake.requests).toHaveLength(0);
+  });
+
+  it('prices CJK titles above what counting characters would', () => {
+    const harness = new Harness();
+    const sample = SampleSnapshot.build();
+    const snapshot = {
+      ...sample,
+      objectives: sample.objectives.map((objective) => ({
+        ...objective,
+        title: '見積もりの更新'.repeat(20_000),
+      })),
+    };
+    const characterTokens = Math.ceil(
+      (briefingInstructions.length +
+        OpenAiBriefingWriter.promptFor(snapshot).length +
+        schemaJson.length) /
+        3,
+    );
+
+    const costMicroUsd = harness.writer.worstCaseCostMicroUsd(snapshot);
+
+    expect(costMicroUsd).toBe(priced(inputTokensOf(snapshot)));
+    expect(costMicroUsd).toBeGreaterThan(priced(characterTokens));
   });
 });
 

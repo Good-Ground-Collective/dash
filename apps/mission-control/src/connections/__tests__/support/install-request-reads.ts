@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { z } from 'zod';
 
 import {
@@ -16,7 +16,11 @@ import {
 /** globex as the account list shows it once Ada has asked its owners, at `fixedNow`. */
 export const globexRequested = {
   account: { ...globexProfile, role: null },
-  install: { state: 'requested', requestedAt: fixedNow.toISOString() },
+  install: {
+    state: 'requested',
+    requestedAt: fixedNow.toISOString(),
+    installUrl: expect.stringContaining('/install?'),
+  },
 };
 
 /** Ada's reads of the account list and organisation lookups, over a harness the test file stops. */

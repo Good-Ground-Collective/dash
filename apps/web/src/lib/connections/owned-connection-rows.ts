@@ -18,7 +18,7 @@ const personalAccountNote =
 
 /** Settings › Connections: the owned installs Dash reads, with how fresh each read is and where to manage it. */
 export class OwnedConnectionRows {
-  /** Joins the feed's connections to the account list by login, which is how GitHub names both. */
+  /** Joins the feed's connections to the account list by login, which is how GitHub names both. The list only supplies settings URLs. */
   static rows(props: {
     connections: readonly GithubFeedConnection[];
     accounts: readonly ConnectableAccount[];
@@ -30,11 +30,6 @@ export class OwnedConnectionRows {
           : [],
       ),
     );
-    const personal = new Set(
-      props.accounts
-        .filter((entry) => entry.account.kind === 'user')
-        .map((entry) => entry.account.login.toLowerCase()),
-    );
     return props.connections
       .filter((connection) => connection.kind === 'owned')
       .toSorted((a, b) => a.accountLogin.localeCompare(b.accountLogin))
@@ -43,7 +38,7 @@ export class OwnedConnectionRows {
         return {
           ...GithubFeedView.statusOf(connection),
           manageUrl: manage.get(login) ?? null,
-          note: personal.has(login) ? personalAccountNote : null,
+          note: connection.accountKind === 'user' ? personalAccountNote : null,
         };
       });
   }

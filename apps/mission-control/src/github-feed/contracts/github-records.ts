@@ -15,6 +15,8 @@ const timestampSchema = z.iso.datetime({ offset: true });
 
 export const connectionKindSchema = z.enum(['owned', 'guest']);
 
+export const githubAccountKindSchema = z.enum(['organization', 'user']);
+
 export const pullRequestStateSchema = z.enum(['open', 'closed', 'merged']);
 
 export const mergeabilitySchema = z.enum([
@@ -206,6 +208,7 @@ export const githubRecordsSchema = z.object({
 });
 
 export type ConnectionKind = z.infer<typeof connectionKindSchema>;
+export type GithubAccountKind = z.infer<typeof githubAccountKindSchema>;
 export type GithubRepositoryRecord = z.infer<
   typeof githubRepositoryRecordSchema
 >;

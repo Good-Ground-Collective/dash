@@ -40,3 +40,16 @@ export const briefingCompositionSchema = briefingRawCompositionSchema.extend({
 });
 
 export type BriefingComposition = z.infer<typeof briefingRawCompositionSchema>;
+
+/** The model's answer as the JSON text it arrives in, parsed to a raw composition. */
+export const compositionFromTextSchema = z
+  .string()
+  .transform((text, context) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      context.addIssue({ code: 'custom', message: 'Expected JSON text' });
+      return z.NEVER;
+    }
+  })
+  .pipe(briefingRawCompositionSchema);

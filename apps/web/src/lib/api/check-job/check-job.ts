@@ -18,6 +18,7 @@ export const checkJobReportSchema = z.object({
   branch: z.string().nullable(),
   headSha: z.string(),
   commitMessage: z.string().nullable(),
+  conclusion: z.string().nullable().default(null),
   startedAt: z.string().nullable(),
   steps: z.array(stepSchema),
   failingStep: z

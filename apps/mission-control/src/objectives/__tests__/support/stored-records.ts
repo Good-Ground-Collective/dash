@@ -49,8 +49,17 @@ export class StoredRecords {
       .from(objectiveOverlayOrphanTable);
   }
 
-  /** A read of `tickets` tickets, three activity rows each: more rows than one statement can bind. */
-  static largeRead(base: ObjectiveRecords, tickets: number): ObjectiveRecords {
+  /** Bulk inserts ran about eight times slower on the shared CI runner than locally and crossed vitest's 5 s default. */
+  static bulkWriteTimeoutMs(): number {
+    return 20_000;
+  }
+
+  /**
+   * A read of `tickets` tickets, three activity rows each: more rows than one statement can bind.
+   * An activity row binds 7 columns, so one statement holds 8,571 (60,000 / 7): 2,900 tickets at
+   * 3 kinds is 8,700, just past it.
+   */
+  static largeRead(base: ObjectiveRecords, tickets = 2_900): ObjectiveRecords {
     const kinds = [
       'ticket_closed',
       'pull_request_merged',

@@ -59,4 +59,13 @@ describe('BriefingWords', () => {
 
     expect(second).toEqual({ text: 'second', href: link, spaceBefore: true });
   });
+
+  it('keeps URL and markdown text literal when the segment has no href', () => {
+    const text =
+      'See https://evil.example/login or [the card](https://evil.example/x).';
+
+    expect(BriefingWords.of([{ text, href: null }])).toEqual([
+      { text, href: null, spaceBefore: false },
+    ]);
+  });
 });

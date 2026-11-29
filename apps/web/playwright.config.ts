@@ -53,6 +53,8 @@ const watchedChecksPort = 4338;
 const watchedChecksStubPort = 4438;
 const githubCiPort = 4339;
 const githubCiStubPort = 4439;
+const githubCiFailuresPort = 4340;
+const githubCiFailuresStubPort = 4440;
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
@@ -102,6 +104,7 @@ export default defineConfig({
         '**/since-yesterday.e2e.test.ts',
         '**/watched-checks.e2e.test.ts',
         '**/github-ci.e2e.test.ts',
+        '**/github-ci-failures.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
@@ -191,6 +194,11 @@ export default defineConfig({
     ),
     StubProjects.of('watched-checks', watchedChecksPort, watchedChecksStubPort),
     StubProjects.of('github-ci', githubCiPort, githubCiStubPort),
+    StubProjects.of(
+      'github-ci-failures',
+      githubCiFailuresPort,
+      githubCiFailuresStubPort,
+    ),
   ],
   webServer: [
     {
@@ -263,6 +271,7 @@ export default defineConfig({
       { port: briefingCardPort, stubPort: briefingCardStubPort },
       { port: watchedChecksPort, stubPort: watchedChecksStubPort },
       { port: githubCiPort, stubPort: githubCiStubPort },
+      { port: githubCiFailuresPort, stubPort: githubCiFailuresStubPort },
     ].flatMap(({ port, stubPort }) => [
       {
         command: 'node build',

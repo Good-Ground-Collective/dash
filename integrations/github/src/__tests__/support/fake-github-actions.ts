@@ -14,6 +14,7 @@ export const failedJob = {
   name: 'build',
   html_url: 'https://github.com/acme/app/actions/runs/9/job/11',
   head_sha: 'c0ffee2',
+  conclusion: 'failure',
   started_at: '2026-11-26T10:00:00Z',
   steps: [
     {
@@ -57,13 +58,25 @@ interface RecordedActionsCall {
 /** Stands in for api.github.com's Actions endpoints behind an injected `@octokit/request`. Each route answers 200 unless given a status. */
 export class FakeGithubActions {
   readonly calls: RecordedActionsCall[] = [];
-  readonly statuses = new Map<string, number>();
+  readonly statuses = new Map<
+    string,
+    { status: number; headers: Record<string, string> }
+  >();
   log: string | ArrayBuffer = '';
-  job = failedJob;
+  jobLog: string | ArrayBuffer = '';
+  job: Omit<typeof failedJob, 'conclusion'> & { conclusion: string | null } =
+    failedJob;
 
-  /** Makes the next reads of `route`, `job`, `run` or `log`, answer with `status`. */
-  answerWith(props: { route: 'job' | 'run' | 'log'; status: number }): this {
-    this.statuses.set(props.route, props.status);
+  /** Makes the reads of a route answer with `status` and `headers`: the `job`, its `run`, the failing step's `log`, or the `jobLog` of the whole job. */
+  answerWith(props: {
+    route: 'job' | 'run' | 'log' | 'jobLog';
+    status: number;
+    headers?: Record<string, string>;
+  }): this {
+    this.statuses.set(props.route, {
+      status: props.status,
+      headers: props.headers ?? {},
+    });
     return this;
   }
 
@@ -120,13 +133,25 @@ export class FakeGithubActions {
           }),
       );
     }
+    if (url.pathname === `${jobPath}/logs`) {
+      return this.reply(
+        'jobLog',
+        () =>
+          new Response(this.jobLog, {
+            headers: { 'content-type': 'text/plain; charset=utf-8' },
+          }),
+      );
+    }
     return Response.json({ message: 'Not Found' }, { status: 404 });
   }
 
   private reply(route: string, ok: () => Response): Response {
-    const status = this.statuses.get(route);
-    return status === undefined
+    const refusal = this.statuses.get(route);
+    return refusal === undefined
       ? ok()
-      : Response.json({ message: `refused ${route}` }, { status });
+      : Response.json(
+          { message: `refused ${route}` },
+          { status: refusal.status, headers: refusal.headers },
+        );
   }
 }
