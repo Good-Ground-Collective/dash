@@ -176,6 +176,23 @@ describe('DbosSuspensionRecheck recheck', () => {
   });
 });
 
+describe('DbosSuspensionRecheck concurrent suspension', () => {
+  it('records a suspension that lands while the installation is being refreshed, and reports nothing lifted', async () => {
+    await Stored.save({ installationId: '42', suspended: true });
+    const getInstallation = flow.getInstallation.bind(flow);
+    vi.spyOn(flow, 'getInstallation').mockImplementationOnce(async (props) => {
+      const read = await getInstallation(props);
+      flow.suspendedInstallations.add(props.installationId);
+      return read;
+    });
+
+    await expect(
+      recheck.recheck({ provider: 'github', installationId: '42' }),
+    ).resolves.toBe(false);
+    expect(await Stored.find('42')).toMatchObject({ suspended: true });
+  });
+});
+
 describe('DbosSuspensionRecheck touch failures', () => {
   it('fails with the outage and logs it when moving the connection back fails too', async () => {
     await Stored.save({ installationId: '42', suspended: true });

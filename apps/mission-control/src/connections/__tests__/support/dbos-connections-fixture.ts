@@ -71,6 +71,8 @@ export class DbosConnectionsFixture {
   });
   readonly reconcile = new RecordingReconcile();
   readonly reconcileWorkflows: GithubReconcileWorkflows;
+  /** The launched database's URL, empty until `launch`. */
+  databaseUrl = '';
   private runtime: DbosWorkflowRuntime | undefined;
   private lastInstallationId = 100;
 
@@ -107,11 +109,12 @@ export class DbosConnectionsFixture {
       await server.end();
     }
     url.pathname = `/${props.database}`;
+    this.databaseUrl = url.toString();
 
     this.harness.module.registerWorkflows();
     this.reconcileWorkflows.registerWorkflows();
     this.runtime = new DbosWorkflowRuntime({
-      databaseUrl: url.toString(),
+      databaseUrl: this.databaseUrl,
       logLevel: 'error',
     });
     await this.runtime.launch();
