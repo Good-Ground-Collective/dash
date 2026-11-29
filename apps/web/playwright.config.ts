@@ -1,4 +1,5 @@
-import { defineConfig, devices, type Project } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
+import { StubProjects } from './src/routes/__tests__/support/projects/stub-projects.ts';
 
 const shellPort = 4319;
 const passkeyPort = 4320;
@@ -55,25 +56,12 @@ const githubCiPort = 4339;
 const githubCiStubPort = 4439;
 const githubCiFailuresPort = 4340;
 const githubCiFailuresStubPort = 4440;
+const connectSettingsPort = 4341;
+const connectSettingsStubPort = 4441;
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
 const setupToken = process.env['DASH_E2E_SETUP_TOKEN'] ?? 'stub-setup-token';
-
-/** A project that owns one spec file, its own web server and its own Mission Control stub. */
-class StubProjects {
-  static of(name: string, port: number, stubPort: number): Project {
-    return {
-      name,
-      testMatch: `**/${name}.e2e.test.ts`,
-      metadata: { missionControlUrl: `http://localhost:${stubPort}` },
-      use: {
-        ...devices['Desktop Chrome'],
-        baseURL: `http://localhost:${port}`,
-      },
-    };
-  }
-}
 
 export default defineConfig({
   testDir: 'src',
@@ -92,6 +80,7 @@ export default defineConfig({
         '**/recovery.e2e.test.ts',
         '**/recovery-codes.e2e.test.ts',
         '**/connect-github.e2e.test.ts',
+        '**/connect-github-settings.e2e.test.ts',
         '**/second-passkey.e2e.test.ts',
         '**/home.e2e.test.ts',
         '**/briefing-card.e2e.test.ts',
@@ -179,6 +168,11 @@ export default defineConfig({
         baseURL: `http://localhost:${secondPasskeyPort}`,
       },
     },
+    StubProjects.of(
+      'connect-github-settings',
+      connectSettingsPort,
+      connectSettingsStubPort,
+    ),
     StubProjects.of('home', homePort, homeStubPort),
     StubProjects.of('briefing-card', briefingCardPort, briefingCardStubPort),
     StubProjects.of('github-feed', feedPort, feedStubPort),
@@ -272,6 +266,7 @@ export default defineConfig({
       { port: watchedChecksPort, stubPort: watchedChecksStubPort },
       { port: githubCiPort, stubPort: githubCiStubPort },
       { port: githubCiFailuresPort, stubPort: githubCiFailuresStubPort },
+      { port: connectSettingsPort, stubPort: connectSettingsStubPort },
     ].flatMap(({ port, stubPort }) => [
       {
         command: 'node build',
