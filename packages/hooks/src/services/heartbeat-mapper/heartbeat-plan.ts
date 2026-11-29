@@ -11,10 +11,10 @@ export type HeartbeatDraft = Omit<HeartbeatPayload, 'seq'>;
  * on the question tool with the plan's `toolUseId`, so a late answer can't overwrite a newer
  * question or a finished turn; or `known-subagent`, only for a subagent whose start was
  * recorded, so Claude Code's internal agents don't appear as finished subagents; or
- * `unless-awaiting-prompt`, not while the agent has a question open that only the person's next
- * prompt answers, so ending the turn can't clear it. Deferred questions reuse `awaitsAnswer`
- * to suppress liveness and `awaitsPrompt` to survive unrelated `PostToolUse` events until the
- * next user prompt.
+ * `unless-awaiting-prompt`, not while the agent has a deferred question open that only the
+ * person's next prompt answers, so ending the turn can't clear it. A deferred question stays
+ * open through later permission requests, blocking questions and tool results until a plan with
+ * `clearsAwaitingPrompt` arrives.
  */
 export type HeartbeatCondition =
   | 'always'
@@ -28,11 +28,15 @@ export interface HeartbeatPlan {
   condition: HeartbeatCondition;
   /** A model to remember for the session's later heartbeats. */
   sessionModel?: string | undefined;
-  /** The heartbeat asks a question that suppresses liveness until its answer arrives. */
+  /**
+   * The heartbeat asks through a harness question tool, so liveness heartbeats are held back
+   * while it is open. A blocking tool is answered by its own tool result or the end of the turn;
+   * for a deferred tool the flag only holds back liveness, and `awaitsPrompt` decides when it is answered.
+   */
   awaitsAnswer?: boolean | undefined;
-  /** A deferred question survives unrelated PostToolUse events and is answered by the next prompt or session end. */
+  /** The question is deferred: the agent keeps working and the person's next prompt answers it. It outlives later tool results, permission requests and blocking questions, and the turn's end raises it again, until `clearsAwaitingPrompt` ends it: a prompt, a new session's start, a session end, a failed turn, or the end of the subagent that asked. */
   awaitsPrompt?: boolean | undefined;
-  /** The question tool call this heartbeat asks or answers. */
+  /** The call of the harness question tool, blocking or deferred, that this heartbeat asks or answers. */
   toolUseId?: string | undefined;
   /** A `complete` heartbeat is sent as `waiting` while the agent's recorded background children are still running. Set on every `SubagentStop`, and on a main-agent `Stop` only when Claude Code reported no `background_tasks` list; a reported list decides the status instead. */
   waitsOnRecordedChildren?: boolean | undefined;
@@ -40,6 +44,10 @@ export interface HeartbeatPlan {
   reportedBackgroundTasks?: number | undefined;
   /** The ID of a subagent this agent just launched in the background. */
   launchedChild?: string | undefined;
+  /** The heartbeat begins or ends a session or turn, so it answers a deferred question the agent still has open: a new prompt, a new session's start (`startup` or `clear`, not `resume` or `compact`), a session end, a failed turn, or the end of a subagent whose own question it was. */
+  clearsAwaitingPrompt?: boolean | undefined;
+  /** A resumed session's start: if the agent still has a deferred question open, this heartbeat reports that question instead of `complete`, since the person's next prompt is yet to answer it. A `compact` start doesn't set it: a turn is running, and its end raises the question. */
+  raisesDeferredQuestion?: boolean | undefined;
   /** The session's last heartbeat, after which the relay may delete its outbox once it is delivered. */
   endsSession?: boolean | undefined;
 }

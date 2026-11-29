@@ -231,3 +231,30 @@ describe('FileSessionLedger state files', () => {
     expect(JSON.parse(text).children).toEqual({});
   });
 });
+
+describe('FileSessionLedger deferred questions', () => {
+  it('raises a stored question again at the turn end exactly as it was asked', async () => {
+    const ledger = new FileSessionLedger({ config: state.config });
+    const question = {
+      text: 'Which colour do you prefer?',
+      options: [
+        { label: 'red', description: 'A warm colour.' },
+        { label: 'blue', description: 'A cool colour.' },
+      ],
+    };
+    const asked: HeartbeatPlan = {
+      ...Plans.asked('call-1'),
+      draft: { ...Plans.make('question').draft, question },
+      awaitsPrompt: true,
+    };
+
+    await Plans.record(ledger, asked, 0);
+    await Plans.record(ledger, Plans.make('working'), 1);
+    const raised = await ledger.record(
+      Plans.make('complete', 'unless-awaiting-prompt'),
+      new Date(start + 2000),
+    );
+
+    expect(raised?.payload.question).toEqual(question);
+  });
+});

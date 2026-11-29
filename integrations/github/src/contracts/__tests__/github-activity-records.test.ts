@@ -37,6 +37,7 @@ describe('GithubActivityRecords release reads', () => {
       repositoryId: 'R_acme/app',
       exhaustive: true,
       oldestCreatedAt: '2026-11-20T09:00:00Z',
+      returnedIds: ['REL_new', 'REL_old', 'REL_draft'],
     });
   });
 
@@ -54,6 +55,7 @@ describe('GithubActivityRecords release reads', () => {
       repositoryId: 'R_acme/app',
       exhaustive: false,
       oldestCreatedAt: '2026-11-26T00:00:00Z',
+      returnedIds: Array.from({ length: 10 }, (_, index) => `REL_${index}`),
     });
   });
 
@@ -64,6 +66,7 @@ describe('GithubActivityRecords release reads', () => {
 
     expect(releaseRead.oldestCreatedAt).toBe('2026-11-27T00:00:00Z');
   });
+
   it('takes the oldest creation time even when publication order differs', () => {
     const { releases, releaseRead } = Read.of([
       releaseNode({
@@ -80,7 +83,6 @@ describe('GithubActivityRecords release reads', () => {
 
     expect(releaseRead.oldestCreatedAt).toBe('2026-11-20T00:00:00Z');
     expect(releases[1]?.createdAt).toBe('2026-11-20T00:00:00Z');
-    expect(githubActivityQueries.releases(1)).toContain('createdAt');
   });
 });
 

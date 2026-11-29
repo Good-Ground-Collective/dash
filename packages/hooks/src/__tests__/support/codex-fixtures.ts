@@ -37,6 +37,26 @@ export class CodexFixtures {
       });
   }
 
+  /** The first captured payload of `command` in a run; throws when the capture lacks it, so a replay can't silently skip it. */
+  static event(name: CodexRun, command: HookCommand): CodexPayload {
+    const found = CodexFixtures.run(name).find(
+      (item) => item.command === command,
+    );
+    if (found === undefined) {
+      throw new Error(`Run ${name} has no ${command} payload`);
+    }
+
+    return found;
+  }
+
+  /** The payload as if its session were `sessionId`, to splice one captured run's events into another's. */
+  static inSession(item: CodexPayload, sessionId: string): CodexPayload {
+    return {
+      ...item,
+      payload: { ...item.payload, session_id: sessionId },
+    };
+  }
+
   static rolloutPath(): string {
     return path.join(CodexFixtures.DIRECTORY, 'rollout-excerpt.jsonl');
   }
