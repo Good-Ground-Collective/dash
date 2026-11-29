@@ -7,8 +7,8 @@ import { createAppAuth } from '@octokit/auth-app';
 import { z } from 'zod';
 
 import { githubAccountSchema } from '#src/contracts/github-account.ts';
+import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { githubErrorStatusSchema } from '#src/services/github-user-calls/github-user-calls.ts';
 
 const pageSize = 100;
 

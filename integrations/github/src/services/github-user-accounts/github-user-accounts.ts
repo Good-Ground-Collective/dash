@@ -9,12 +9,10 @@ import {
 import { z } from 'zod';
 
 import { githubProfileSchema } from '#src/contracts/github-account.ts';
+import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import type { GithubInstallations } from '#src/services/github-installations/github-installations.ts';
-import {
-  githubErrorStatusSchema,
-  GithubUserCalls,
-} from '#src/services/github-user-calls/github-user-calls.ts';
+import { GithubUserCalls } from '#src/services/github-user-calls/github-user-calls.ts';
 
 const pageSize = 100;
 

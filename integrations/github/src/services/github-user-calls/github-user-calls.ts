@@ -1,8 +1,6 @@
 import { GrantRevokedError } from '@dash/integrations-core';
-import { z } from 'zod';
 
-/** How `@octokit/request` reports an HTTP error. */
-export const githubErrorStatusSchema = z.object({ status: z.number() });
+import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 
 /** Calls GitHub as a person, with their GitHub App user token. */
 export class GithubUserCalls {

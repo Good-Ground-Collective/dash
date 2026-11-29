@@ -2,11 +2,9 @@ import type { AccountProfile } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { githubProfileSchema } from '#src/contracts/github-account.ts';
+import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import {
-  githubErrorStatusSchema,
-  GithubUserCalls,
-} from '#src/services/github-user-calls/github-user-calls.ts';
+import { GithubUserCalls } from '#src/services/github-user-calls/github-user-calls.ts';
 
 /** GitHub lists at most this many public memberships in one page, and Dash reads only the first. */
 const pageSize = 100;
