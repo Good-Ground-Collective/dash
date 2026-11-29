@@ -43,8 +43,10 @@ export class OutboxRetention {
     });
     const sessions = await OutboxRetention.pruneDirectory({
       directory: config.sessionsDirectory,
-      stemOf: (name) =>
-        OutboxRetention.SESSION_FILE.test(name) ? name : undefined,
+      stemOf: (name) => {
+        const match = OutboxRetention.SESSION_FILE.exec(name);
+        return match === null ? undefined : name.slice(0, match.index);
+      },
       cutoffMs:
         now.getTime() - config.sessionRetentionDays * OutboxRetention.DAY_MS,
     });
