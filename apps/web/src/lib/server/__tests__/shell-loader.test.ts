@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  confirmedCodes,
+  CountingFetch,
+} from '#lib/server/__tests__/support/counting-fetch.ts';
 import { RedirectCatcher } from '#lib/server/__tests__/support/redirect-catcher.ts';
 import { MissionControlShellLoader } from '#lib/server/shell-loader.ts';
 import {
   ada,
   build,
-  confirmedCodes,
-  CountingFetch,
   lightCharacters,
   shellLoader,
   ShellVisit,

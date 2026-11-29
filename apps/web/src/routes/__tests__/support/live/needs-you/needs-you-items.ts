@@ -20,7 +20,7 @@ export interface StubNeedsYouItem {
   resolvedAt: string | null;
 }
 
-type Bare = Omit<StubNeedsYouItem, 'where'>;
+type StubItemWithoutWhere = Omit<StubNeedsYouItem, 'where'>;
 
 export interface StubSession {
   reportedBy: string;
@@ -68,7 +68,7 @@ export class NeedsYouItems {
   }
 
   static named(name: string, props: { minutesAgo: number }): StubNeedsYouItem {
-    const item = NeedsYouItems.unplaced(name, props);
+    const item = NeedsYouItems.withoutWhere(name, props);
     const session = NeedsYouItems.sessionOf(item);
     return {
       ...item,
@@ -84,7 +84,10 @@ export class NeedsYouItems {
     };
   }
 
-  private static unplaced(name: string, props: { minutesAgo: number }): Bare {
+  private static withoutWhere(
+    name: string,
+    props: { minutesAgo: number },
+  ): StubItemWithoutWhere {
     const base = {
       reportedBy,
       kind: 'needs_input' as const,

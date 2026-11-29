@@ -4,7 +4,8 @@ import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.t
 import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
 import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
-import { Following, Wire } from '#lib/needs-you/__tests__/support/following.ts';
+import { Following } from '#lib/needs-you/__tests__/support/following.ts';
+import { Wire } from '#lib/needs-you/__tests__/support/wire.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
 const first = SampleNeedsYouItems.open({
@@ -292,18 +293,25 @@ describe('LiveNeedsYou where', () => {
     expect(feed.where(elsewhere)).toBeNull();
   });
 
-  it('knows where an item opened by an event runs from the event itself', async () => {
-    const { feed, reads } = Following.of({ initial: [] });
+  it('knows where an item opened by an event runs from the event itself', () => {
+    const { feed } = Following.of({ initial: [] });
+    const eventItem = {
+      ...first,
+      where: {
+        harness: 'codex',
+        machine: 'event-machine',
+        benchId: 'event-bench',
+        reporterName: 'event-reporter',
+      },
+    };
     feed.start();
 
     FakeEventSource.latest().send({
       type: 'needs-you.opened',
-      data: Wire.frame(first),
+      data: Wire.frame(eventItem),
     });
-    FakeEventSource.latest().open();
-    await Following.flush();
 
-    expect(feed.where(first)).toBe('claude-code on studio-mini');
-    expect(reads.calls).toBe(1);
+    expect(feed.items[0]?.where).toEqual(eventItem.where);
+    expect(feed.where(feed.items[0]!)).toBe('codex on event-machine');
   });
 });
