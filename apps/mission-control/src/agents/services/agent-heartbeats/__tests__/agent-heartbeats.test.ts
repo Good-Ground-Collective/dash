@@ -12,10 +12,12 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
     const failure = new Error('owner lookup failed');
     const records = new InMemoryAgentRecords();
     const liveEvents = new InProcessLiveEvents();
+    const find = vi.fn().mockRejectedValue(failure);
+    const needsYouItems = new InMemoryNeedsYouItems();
     const triage = new RulesNeedsYouTriage({
-      repository: new InMemoryNeedsYouItems(),
+      repository: needsYouItems,
       liveEvents,
-      principals: { find: vi.fn().mockRejectedValue(failure) },
+      principals: { find },
     });
     const heartbeats = new CallerCheckedAgentHeartbeats({
       repository: records,
@@ -41,5 +43,9 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
 
     expect(result.outcome).toBe('created');
     expect(records.heartbeats).toHaveLength(1);
+    expect(find).toHaveBeenCalledExactlyOnceWith({ id: reportedBy });
+    expect(await needsYouItems.listOpen()).toMatchObject([
+      { kind: 'needs_input' },
+    ]);
   });
 });

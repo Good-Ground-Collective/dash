@@ -1,24 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  AgentHeartbeatFixtures,
-  sessionId,
-} from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
-import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { sessionId } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
   ReporterOwners,
   reporterOwnerId,
 } from '#src/agents/__tests__/support/reporter-owners.ts';
-import { PublishingAgentSessionWatchdog } from '#src/agents/services/agent-session-watchdog/agent-session-watchdog.ts';
-import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import {
   WatchdogScenario,
   heardAt,
   reportedBy,
 } from '#src/agents/__tests__/support/watchdog-scenario.ts';
-import type { LiveEvent } from '#src/live/contracts/live-event.ts';
-import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 let scenario: WatchdogScenario;
 
@@ -199,8 +191,12 @@ describe('PublishingAgentSessionWatchdog without a reporting account', () => {
 });
 
 describe('PublishingAgentSessionWatchdog failures', () => {
+  const hearBrokenAndFine = async (failing: WatchdogScenario) => {
+    await failing.hear({ seq: 1, sessionId: 'broken' });
+    await failing.hear({ seq: 2, sessionId: 'fine' });
+  };
+
   it('continues past a session whose Needs you change throws, rolls it back, and throws after publishing the rest', async () => {
-    const records = new InMemoryAgentRecords();
     class FailingOpen extends InMemoryNeedsYouItems {
       override async open(
         props: Parameters<InMemoryNeedsYouItems['open']>[0],
@@ -211,42 +207,43 @@ describe('PublishingAgentSessionWatchdog failures', () => {
         return super.open(props);
       }
     }
-    const needsYouItems = new FailingOpen();
-    const published: LiveEvent[] = [];
-    const liveEvents = new InProcessLiveEvents();
-    liveEvents.subscribe((event) => published.push(event));
-    const watchdog = new PublishingAgentSessionWatchdog({
-      repository: records,
-      liveEvents,
-      triage: new RulesNeedsYouTriage({
-        repository: needsYouItems,
-        liveEvents,
-        principals: await ReporterOwners.of([reportedBy]),
-      }),
+    const failing = new WatchdogScenario({
+      principals: await ReporterOwners.of([reportedBy]),
+      needsYouItems: new FailingOpen(),
     });
-    for (const [seq, id] of ['broken', 'fine'].entries()) {
-      await records.record({
-        reporterName: 'seth-laptop',
-        benchId: 'studio-mac',
-        reportedBy,
-        message: AgentHeartbeatFixtures.message({ seq, sessionId: id }),
-      });
-    }
+    await hearBrokenAndFine(failing);
 
-    await expect(
-      watchdog.sweep({ now: new Date(heardAt.getTime() + 31 * 60_000) }),
-    ).rejects.toThrow(AggregateError);
+    await expect(failing.sweepAfter(31)).rejects.toThrow(AggregateError);
 
-    const states = await records.listUpdatedSince({ since: new Date(0) });
+    const states = await failing.records.listUpdatedSince({
+      since: new Date(0),
+    });
     expect(
       states.map(({ sessionId: id, liveness }) => ({ id, liveness })),
     ).toEqual([
       { id: 'broken', liveness: 'live' },
       { id: 'fine', liveness: 'lost' },
     ]);
-    expect(published.map((event) => event.type)).toEqual([
+    expect(failing.published.map((event) => event.type)).toEqual([
       'agent.session.updated',
       'needs-you.opened',
+    ]);
+  });
+
+  it('publishes every committed session and aggregates announcement failures', async () => {
+    const failure = new Error('owner lookup failed');
+    const failing = new WatchdogScenario({
+      principals: { find: vi.fn().mockRejectedValue(failure) },
+    });
+    await hearBrokenAndFine(failing);
+
+    await expect(failing.sweepAfter(31)).rejects.toMatchObject({
+      errors: [failure, failure],
+    });
+
+    expect(failing.published.map((event) => event.type)).toEqual([
+      'agent.session.updated',
+      'agent.session.updated',
     ]);
   });
 });
