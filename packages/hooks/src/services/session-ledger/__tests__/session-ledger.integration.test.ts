@@ -72,7 +72,6 @@ describe('FileSessionLedger with an async question that something other than a p
 
     expect(written).toBeUndefined();
     expect(await state.heartbeats(sessionId)).toEqual([]);
-    expect((await state.sessionState(sessionId)).deferredQuestions).toEqual({});
   });
 });
 

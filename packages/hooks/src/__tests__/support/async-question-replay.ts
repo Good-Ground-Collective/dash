@@ -26,8 +26,7 @@ export class AsyncQuestionReplay {
   }
 
   static inSession(item: CodexPayload): CodexPayload {
-    const opening = AsyncQuestionReplay.event('session-start');
-    return CodexFixtures.inSession(item, opening.payload.session_id);
+    return CodexFixtures.inSession(item, AsyncQuestionReplay.sessionId());
   }
 
   static sessionId(): string {

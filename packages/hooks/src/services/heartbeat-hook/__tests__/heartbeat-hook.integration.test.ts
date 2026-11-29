@@ -75,10 +75,8 @@ describe('FileHeartbeatHook with Codex question tools', () => {
 });
 
 describe('FileHeartbeatHook with Codex async questions', () => {
-  const asyncRun = 'run4-request-user-input-async';
-
   function unrelatedToolResult(): CodexPayload {
-    const toolResult = CodexFixtures.event(asyncRun, 'post-tool-use');
+    const toolResult = AsyncQuestionReplay.event('post-tool-use');
     return {
       ...toolResult,
       payload: {
@@ -90,11 +88,15 @@ describe('FileHeartbeatHook with Codex async questions', () => {
   }
 
   it('keeps an async question open through tool results and the turn end', async () => {
-    const run = CodexFixtures.run(asyncRun);
-    const replay = [...run.slice(0, 4), unrelatedToolResult(), ...run.slice(4)];
-    const beats = await state.replayCodex(asyncRun, replay);
+    const capture = CodexFixtures.run(run);
+    const replay = [
+      ...capture.slice(0, 4),
+      unrelatedToolResult(),
+      ...capture.slice(4),
+    ];
+    const beats = await state.replayCodex(run, replay);
 
-    expect(run.slice(0, 4).at(-1)?.command).toBe('post-tool-use');
+    expect(capture.slice(0, 4).at(-1)?.command).toBe('post-tool-use');
     expect(beats.map((beat) => beat.status)).toEqual([
       'complete',
       'working',
@@ -108,12 +110,12 @@ describe('FileHeartbeatHook with Codex async questions', () => {
   });
 
   it('clears an async question on the next prompt', async () => {
-    const run = CodexFixtures.run(asyncRun);
+    const capture = CodexFixtures.run(run);
     const replay = [
-      ...run.slice(0, 5),
-      CodexFixtures.event(asyncRun, 'user-prompt-submit'),
+      ...capture.slice(0, 5),
+      AsyncQuestionReplay.event('user-prompt-submit'),
     ];
-    const beats = await state.replayCodex(asyncRun, replay);
+    const beats = await state.replayCodex(run, replay);
 
     expect(replay).toHaveLength(6);
     expect(beats.map((beat) => beat.status)).toEqual([
