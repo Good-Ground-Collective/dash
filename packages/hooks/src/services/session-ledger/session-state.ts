@@ -45,7 +45,7 @@ export const sessionStateSchema = z.object({
     .record(z.string(), z.string())
     .default({})
     .describe(
-      "Agents with an open harness question, blocking or deferred, each with that tool call's ID, or an empty string when the harness sent none. Liveness heartbeats are held back while it is open. A blocking question ends with its tool result or the end of the turn; a deferred one, also listed in `awaitingPrompt`, ends only at the person's next prompt or session end. Any other heartbeat the agent writes drops its entry here.",
+      "Agents whose current status is an open harness question, blocking or deferred, each with that tool call's ID, or an empty string when the harness sent none. Liveness heartbeats are held back while the entry is present. Any heartbeat the agent writes without a question tool awaiting an answer drops its entry. A deferred question's open state lives in `awaitingPrompt` and `deferredQuestions`, and the re-raise at the turn end records this entry again.",
     ),
   awaitingPrompt: z
     .array(z.string())

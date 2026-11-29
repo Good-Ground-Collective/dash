@@ -9,8 +9,10 @@ export class PendingPromptQuestions {
   /**
    * A turn end that a deferred question suppresses becomes that question again when later
    * heartbeats, such as a permission request, left the agent in another status, so the person
-   * still sees it and the session isn't taken for stalled. With the agent still on the question
-   * the plan is left to be skipped.
+   * still sees it and the session isn't taken for stalled. The plan is left to be skipped only
+   * while that deferred question is still the current one: the agent's status is `question` and
+   * its `awaitingAnswer` entry is open. A different question, such as a permission prompt, doesn't
+   * count even though its status is also `question`.
    */
   static raiseAgain(plan: HeartbeatPlan, state: SessionState): HeartbeatPlan {
     const key = plan.draft.agentId ?? mainAgentKey;
@@ -18,7 +20,7 @@ export class PendingPromptQuestions {
     if (
       plan.condition !== 'unless-awaiting-prompt' ||
       !state.awaitingPrompt.includes(key) ||
-      state.agents[key] === 'question' ||
+      (key in state.awaitingAnswer && state.agents[key] === 'question') ||
       question === undefined
     ) {
       return plan;

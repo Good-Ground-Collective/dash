@@ -187,15 +187,10 @@ describe('FileHeartbeatHook with an async question and a blocking question', () 
 
   it('keeps an async question open through a blocking question and the turn end', async () => {
     const opening = CodexFixtures.event(asyncRun, 'session-start');
-    const blockingResult = CodexFixtures.run('run2-request-user-input').filter(
-      (item) => item.command === 'post-tool-use',
-    )[0];
-    expect(blockingResult).toBeDefined();
     const replay = [
       ...CodexFixtures.run(asyncRun).slice(0, 4),
       CodexFixtures.event('run2-request-user-input', 'pre-tool-use'),
-      // SAFETY: the expectation above fails the test when the capture lacks a tool result.
-      blockingResult!,
+      CodexFixtures.event('run2-request-user-input', 'post-tool-use'),
       CodexFixtures.event(asyncRun, 'stop'),
     ].map((item, index) =>
       index < 4
@@ -210,6 +205,33 @@ describe('FileHeartbeatHook with an async question and a blocking question', () 
       'question',
       'question',
       'working',
+      'question',
+    ]);
+    expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
+  });
+});
+
+describe('FileHeartbeatHook with an async question and a permission prompt left open', () => {
+  const asyncRun = 'run4-request-user-input-async';
+
+  it('raises an async question again when a denied permission request ends the turn', async () => {
+    const opening = CodexFixtures.event(asyncRun, 'session-start');
+    const replay = [
+      ...CodexFixtures.run(asyncRun).slice(0, 4),
+      ...[
+        CodexFixtures.event('run3-permission-request', 'permission-request'),
+        CodexFixtures.event(asyncRun, 'stop'),
+      ].map((item) =>
+        CodexFixtures.inSession(item, opening.payload.session_id),
+      ),
+    ];
+    const beats = await state.replayCodex(asyncRun, replay);
+
+    expect(beats.map((beat) => beat.status)).toEqual([
+      'complete',
+      'working',
+      'question',
+      'question',
       'question',
     ]);
     expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
