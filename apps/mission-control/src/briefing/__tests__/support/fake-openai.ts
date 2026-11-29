@@ -8,14 +8,19 @@ export type FakeOpenAiUsage = {
   reasoningTokens: number;
 };
 
-const requestBodySchema = z.looseObject({
-  model: z.string(),
-  max_output_tokens: z.number(),
-  instructions: z.string(),
-  input: z.string(),
-});
+const requestBodySchema = z
+  .looseObject({
+    model: z.string(),
+    max_output_tokens: z.number(),
+    instructions: z.string(),
+    input: z.string(),
+  })
+  .transform(({ max_output_tokens: maxOutputTokens, ...rest }) => ({
+    ...rest,
+    maxOutputTokens,
+  }));
 
-export type FakeOpenAiRequestBody = z.infer<typeof requestBodySchema>;
+export type FakeOpenAiRequestBody = z.output<typeof requestBodySchema>;
 
 const defaultUsage: FakeOpenAiUsage = {
   inputTokens: 1000,

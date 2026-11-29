@@ -77,6 +77,24 @@ describe('BriefingView, a good briefing', () => {
   });
 });
 
+describe('BriefingView, model text that looks like a link', () => {
+  it('keeps a bare URL or markdown link as literal text with no href', () => {
+    const text =
+      'See https://evil.example/login or [the card](https://evil.example/x).';
+    const view = Sample.loaded({
+      latest: SampleBriefings.run({
+        sections: {
+          opening: [{ text, href: null }],
+          actions: [],
+          closing: [{ text: 'Done.', href: null }],
+        },
+      }),
+    });
+
+    expect(view.sections?.opening).toEqual([{ text, href: null }]);
+  });
+});
+
 describe('BriefingView, a stale snapshot', () => {
   it('flags a snapshot older than three hours, and not one exactly three hours old', () => {
     const at = (hours: number) =>
