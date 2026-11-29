@@ -28,6 +28,11 @@ export const githubFeedConnectionSchema = z.object({
   id: z.string(),
   accountLogin: z.string(),
   kind: z.enum(['owned', 'guest']),
+  accountKind: z
+    .enum(['user', 'organization'])
+    .describe(
+      'Whether the account is a person or an organisation. GitHub only lets apps read an organisation’s Projects.',
+    ),
   lastSyncedAt: z.coerce
     .date()
     .nullable()

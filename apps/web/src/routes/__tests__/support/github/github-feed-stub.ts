@@ -134,6 +134,7 @@ export class GithubFeedStub {
       id,
       accountLogin,
       kind: 'owned',
+      accountKind: 'organization',
       lastSyncedAt:
         minutesAgo === null ? null : GithubFeedItems.ago(minutesAgo),
       lastError: null,

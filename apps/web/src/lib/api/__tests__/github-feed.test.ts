@@ -22,6 +22,7 @@ const wire = {
       id: '5b0e4d1c-0000-4000-8000-000000000001',
       accountLogin: 'acme',
       kind: 'owned',
+      accountKind: 'organization',
       lastSyncedAt: '2026-11-27T11:55:00.000Z',
       lastError: null,
       truncated: false,
