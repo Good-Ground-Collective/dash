@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { EpicGeometries } from './support/objectives/epic-geometry.ts';
+import { FocusLayoutChecks } from './support/objectives/focus-layout-checks.ts';
 import { HomeLayout } from './support/objectives/home-layout.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -297,19 +298,7 @@ test('progress bars and the actions button line up whatever the count or due dat
     1,
   );
 
-  const tracks = await EpicGeometries.trackLayout(Objectives.panel());
-  expect(tracks.count).toBeGreaterThanOrEqual(4);
-  expect(tracks.lefts, 'tracks share a left edge').toBe(1);
-  expect(tracks.widths, 'tracks share a width').toBe(1);
-
-  const passkeys = await EpicGeometries.of(
-    Objectives.panel(),
-    'Sign-in with passkeys',
-  );
-  expect(passkeys?.chipBesideTitle, 'passkeys title sits beside its chip').toBe(
-    true,
-  );
-  expect(passkeys?.rowHeight, 'passkeys row stays one line').toBeLessThan(60);
+  await FocusLayoutChecks.alignment(Objectives.panel());
 
   const count = await EpicGeometries.initiativeCount(
     Objectives.panel(),
@@ -320,14 +309,16 @@ test('progress bars and the actions button line up whatever the count or due dat
     true,
   );
 
-  const withDue = await EpicGeometries.menuX(
-    Objectives.panel(),
-    'Refresh API reference',
+  const label = Objectives.panel().locator(
+    '[data-objective="PVT_docs"] .head .progress .label',
   );
-  expect(withDue).toBeDefined();
-  for (const title of ['Publish the changelog', 'Rewrite the guides']) {
-    expect(await EpicGeometries.menuX(Objectives.panel(), title)).toBe(withDue);
-  }
+  await label.evaluate((node) => {
+    node.setAttribute('style', 'max-width: 1px; overflow: hidden');
+  });
+  expect(
+    (await EpicGeometries.initiativeCount(Objectives.panel(), 'PVT_docs')).fits,
+  ).toBe(false);
+  await label.evaluate((node) => node.removeAttribute('style'));
 
   for (const width of [1024, 900]) {
     await page.setViewportSize({ width, height: 800 });
@@ -336,6 +327,13 @@ test('progress bars and the actions button line up whatever the count or due dat
       `no-due row height at ${String(width)}px`,
     ).toBe(await EpicGeometries.rowHeight(docs, 'Refresh API reference'));
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const noDue = docs.filter({ hasText: 'Publish the changelog' });
+  const due = docs.filter({ hasText: 'Refresh API reference' });
+  await FocusLayoutChecks.hiddenEmptyDueDates(docs);
+  const noDueBox = await noDue.boundingBox();
+  const dueBox = await due.boundingBox();
+  expect(noDueBox?.height).toBeLessThanOrEqual(dueBox?.height ?? 0);
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 

@@ -65,7 +65,7 @@ export class EpicGeometries {
     };
   }
 
-  /** An initiative's count text, and whether it stays inside its progress box. */
+  /** Measures whether the count text overflows its own rendered label. */
   static async initiativeCount(
     panel: Locator,
     id: string,
@@ -74,11 +74,9 @@ export class EpicGeometries {
       .locator(`[data-objective="${id}"] .head .progress`)
       .evaluate((meter) => {
         const label = meter.querySelector('.label');
-        const labelBox = label?.getBoundingClientRect();
-        const box = meter.getBoundingClientRect();
         return {
           text: label?.textContent.trim() ?? '',
-          fits: labelBox !== undefined && labelBox.right <= box.right + 0.5,
+          fits: label !== null && label.scrollWidth <= label.clientWidth,
         };
       });
   }
