@@ -1,5 +1,6 @@
 import {
   CheckJobLogsForbiddenError,
+  CheckJobLogsRateLimitedError,
   CheckJobNotFoundError,
 } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +29,7 @@ describe('GithubCheckJobLogs reading', () => {
       runUrl: 'https://github.com/acme/app/actions/runs/9',
       branch: 'main',
       headSha: 'c0ffee2',
+      conclusion: 'failure',
       commitMessage: 'Fix the login redirect',
       startedAt: '2026-11-26T10:00:00Z',
       steps: [
@@ -166,12 +168,11 @@ describe('GithubCheckJobLogs log availability', () => {
   });
 
   it.each([404, 410])(
-    'reports a log GitHub no longer keeps as having no tail (%i)',
+    'reports a log GitHub keeps neither by step nor for the whole job as having no tail (%i)',
     async (status) => {
-      const github = new FakeGithubActions().answerWith({
-        route: 'log',
-        status,
-      });
+      const github = new FakeGithubActions()
+        .answerWith({ route: 'log', status })
+        .answerWith({ route: 'jobLog', status });
 
       const report = await github.logs().read(query);
 
@@ -212,5 +213,80 @@ describe('GithubCheckJobLogs refusals', () => {
     await expect(github.logs().read(query)).rejects.toMatchObject({
       status: 500,
     });
+  });
+});
+
+describe('GithubCheckJobLogs job without a failing step', () => {
+  it('reports how the job ended when no step failed', async () => {
+    const github = new FakeGithubActions();
+    github.job = {
+      ...failedJob,
+      conclusion: 'cancelled',
+      steps: failedJob.steps.map((step) => ({
+        ...step,
+        conclusion: 'cancelled',
+      })),
+    };
+
+    const report = await github.logs().read(query);
+
+    expect(report).toMatchObject({
+      conclusion: 'cancelled',
+      failingStep: null,
+    });
+  });
+
+  it('reports no conclusion for a job GitHub has not finished', async () => {
+    const github = new FakeGithubActions();
+    github.job = { ...failedJob, conclusion: null };
+
+    const report = await github.logs().read(query);
+
+    expect(report.conclusion).toBeNull();
+  });
+});
+
+describe('GithubCheckJobLogs rate limiting', () => {
+  it.each([
+    { status: 403, headers: { 'x-ratelimit-remaining': '0' } },
+    { status: 403, headers: { 'retry-after': '60' } },
+    { status: 429, headers: {} },
+  ])(
+    'rejects a $status carrying $headers as GitHub limiting the App, not as a missing permission',
+    async ({ status, headers }) => {
+      const github = new FakeGithubActions().answerWith({
+        route: 'job',
+        status,
+        headers,
+      });
+
+      await expect(github.logs().read(query)).rejects.toBeInstanceOf(
+        CheckJobLogsRateLimitedError,
+      );
+    },
+  );
+
+  it('rejects a 403 with rate-limit headers on the log as rate limiting too', async () => {
+    const github = new FakeGithubActions().answerWith({
+      route: 'log',
+      status: 403,
+      headers: { 'x-ratelimit-remaining': '0' },
+    });
+
+    await expect(github.logs().read(query)).rejects.toBeInstanceOf(
+      CheckJobLogsRateLimitedError,
+    );
+  });
+
+  it('keeps a 403 with rate limit left a missing permission', async () => {
+    const github = new FakeGithubActions().answerWith({
+      route: 'job',
+      status: 403,
+      headers: { 'x-ratelimit-remaining': '4999' },
+    });
+
+    await expect(github.logs().read(query)).rejects.toBeInstanceOf(
+      CheckJobLogsForbiddenError,
+    );
   });
 });
