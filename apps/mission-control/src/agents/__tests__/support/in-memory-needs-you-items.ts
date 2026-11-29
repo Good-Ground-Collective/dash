@@ -131,7 +131,9 @@ export class InMemoryNeedsYouItems
           a.startedAt.localeCompare(b.startedAt) ||
           (a.agentId ?? '').localeCompare(b.agentId ?? ''),
       )[0];
+
     if (source === undefined) return null;
+
     return {
       harness: source.harness,
       machine: own?.machine ?? null,

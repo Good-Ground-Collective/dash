@@ -34,7 +34,9 @@ export class NeedsYouItemRows {
           a.startedAt.getTime() - b.startedAt.getTime() ||
           a.agentId.localeCompare(b.agentId),
       )[0];
+
     if (source === undefined) return null;
+
     return {
       harness: source.harness,
       machine: own?.machine ?? null,

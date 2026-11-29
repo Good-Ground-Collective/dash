@@ -205,6 +205,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     rows: (typeof needsYouItemTable.$inferSelect)[];
   }): Promise<NeedsYouItem[]> {
     if (props.rows.length === 0) return [];
+
     const sessions = await props.executor
       .select()
       .from(agentSessionTable)
@@ -218,6 +219,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
           ),
         ),
       );
+
     return props.rows.map((row) =>
       NeedsYouItemRows.item(
         row,
