@@ -109,6 +109,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       })
       .returning();
     if (row === undefined) return null;
+
     const [item] = await DrizzleNeedsYouItemRepository.withWhere({
       executor,
       rows: [row],

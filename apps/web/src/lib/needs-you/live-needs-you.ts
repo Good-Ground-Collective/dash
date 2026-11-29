@@ -81,6 +81,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
 
   reset(props: { items: readonly NeedsYouItem[] | null }): void {
     if (props.items === null) return;
+
     if (this.changes !== this.changesAtLastRead) {
       void this.resync();
       return;
@@ -148,8 +149,10 @@ export class LiveNeedsYou implements NeedsYouFeed {
         const before = this.changes;
         seen.length = 0;
         const items = await this.reads.listOpen();
+
         const overtaken = this.changes !== before;
         if (overtaken && attempt < maxResyncAttempts) continue;
+
         const read = OpenNeedsYouItems.of(items);
         this.replace(overtaken ? this.replay(read, seen) : read);
         this.changesAtLastRead = this.changes;
