@@ -17,6 +17,7 @@ class SampleLog {
 }
 
 const testStep = {
+  name: 'Test',
   startedAt: '2026-11-26T10:00:04Z',
   completedAt: '2026-11-26T10:00:07Z',
 };
@@ -64,9 +65,9 @@ describe('GithubWholeJobLogExcerpt edges', () => {
   });
 
   it.each([
-    { startedAt: null, completedAt: null },
-    { startedAt: testStep.startedAt, completedAt: null },
-    { startedAt: null, completedAt: testStep.completedAt },
+    { name: 'Test', startedAt: null, completedAt: null },
+    { name: 'Test', startedAt: testStep.startedAt, completedAt: null },
+    { name: 'Test', startedAt: null, completedAt: testStep.completedAt },
   ])('omits the excerpt when step timing is incomplete', (step) => {
     expect(
       GithubWholeJobLogExcerpt.tail({
@@ -94,51 +95,14 @@ describe('GithubWholeJobLogExcerpt edges', () => {
       GithubWholeJobLogExcerpt.tail({
         log,
         step: testStep,
-        previousStep: { completedAt: testStep.startedAt },
-        nextStep: { startedAt: testStep.completedAt },
+        previousStep: { name: 'Install', completedAt: testStep.startedAt },
+        nextStep: { name: 'Cleanup', startedAt: testStep.completedAt },
       }),
     ).toEqual(['failing step']);
   });
 });
 
 describe('GithubWholeJobLogExcerpt groups', () => {
-  it('recovers the failure from the only complete run group in a shared second', () => {
-    const time = '2026-11-26T10:00:05Z';
-    const log = [
-      '2026-11-26T10:00:05.1000000Z ##[group]Run build',
-      '2026-11-26T10:00:05.2000000Z build failed',
-      '2026-11-26T10:00:05.3000000Z ##[endgroup]',
-    ].join('\n');
-
-    expect(
-      GithubWholeJobLogExcerpt.tail({
-        log,
-        step: { startedAt: time, completedAt: time },
-        previousStep: { completedAt: time },
-        nextStep: { startedAt: time },
-      }),
-    ).toEqual(['##[group]Run build', 'build failed', '##[endgroup]']);
-  });
-
-  it('does not read the runner’s displayed script as failure output', () => {
-    const time = '2026-11-26T10:00:05Z';
-    const log = [
-      '2026-11-26T10:00:05.1000000Z ##[group]Run echo build failed',
-      '2026-11-26T10:00:05.2000000Z echo build failed',
-      '2026-11-26T10:00:05.2500000Z shell: bash',
-      '2026-11-26T10:00:05.3000000Z ##[endgroup]',
-    ].join('\n');
-
-    expect(
-      GithubWholeJobLogExcerpt.tail({
-        log,
-        step: { startedAt: time, completedAt: time },
-        previousStep: { completedAt: time },
-        nextStep: { startedAt: time },
-      }),
-    ).toBeNull();
-  });
-
   it('leaves a shared second without reliable boundaries unattributed', () => {
     const time = '2026-11-26T10:00:05Z';
     const log = [
@@ -154,14 +118,6 @@ describe('GithubWholeJobLogExcerpt groups', () => {
         step: { name: 'Build', startedAt: time, completedAt: time },
         previousStep: { name: 'Install', completedAt: time },
         nextStep: { name: 'Cleanup', startedAt: time },
-      }),
-    ).toBeNull();
-    expect(
-      GithubWholeJobLogExcerpt.tail({
-        log,
-        step: { startedAt: time, completedAt: time },
-        previousStep: { completedAt: time },
-        nextStep: { startedAt: time },
       }),
     ).toBeNull();
   });

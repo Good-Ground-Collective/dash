@@ -51,7 +51,9 @@ describe('GithubFailingStepLog', () => {
       '/repos/acme/app/actions/jobs/11/steps/2/logs',
     ]);
   });
+});
 
+describe('GithubFailingStepLog whole job log', () => {
   it.each([404, 410])(
     'cuts the step out of the whole job’s log when its own log is gone (%i)',
     async (status) => {
@@ -91,6 +93,30 @@ describe('GithubFailingStepLog', () => {
     await expect(Reading.tail(github)).resolves.toBeNull();
   });
 
+  it.each(['started_at', 'completed_at'])(
+    'does not request the whole job’s log when the step has no %s',
+    async (field) => {
+      const github = new FakeGithubActions().answerWith({
+        route: 'log',
+        status: 404,
+      });
+      github.jobLog = wholeJobLog;
+      github.job = {
+        ...github.job,
+        steps: github.job.steps.map((step) =>
+          step.number === 2 ? { ...step, [field]: null } : step,
+        ),
+      };
+
+      await expect(Reading.tail(github)).resolves.toBeNull();
+      expect(github.calls.map(({ path }) => path)).toEqual([
+        '/repos/acme/app/actions/jobs/11/steps/2/logs',
+      ]);
+    },
+  );
+});
+
+describe('GithubFailingStepLog without a log', () => {
   it('has no tail when GitHub keeps neither log', async () => {
     const github = new FakeGithubActions()
       .answerWith({ route: 'log', status: 404 })

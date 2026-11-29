@@ -27,8 +27,9 @@ const logTextSchema = z.union([
 /**
  * The end of the log of a job's failing step. The step's own log is read first. When GitHub
  * answers that with a 404 or 410, the log of the whole job is read and the step's lines are
- * cut out of it by step timing and the runner's markers. Null when GitHub keeps neither, or
- * when no line can be attributed to the step. Any other refusal rejects as GitHub gave it.
+ * cut out of it by step timing and the runner's markers. Null when GitHub keeps neither, when
+ * the step has no recorded start or end (the whole job's log is then not requested), or when
+ * no line can be attributed to the step. Any other refusal rejects as GitHub gave it.
  */
 export class GithubFailingStepLog {
   private readonly request: GithubRequest;
@@ -47,6 +48,10 @@ export class GithubFailingStepLog {
     const stepLog = await this.stepLog(call, query, failing.number);
     if (stepLog !== null) {
       return GithubJobLogExcerpt.tail({ log: stepLog });
+    }
+
+    if (failing.startedAt === null || failing.completedAt === null) {
+      return null;
     }
 
     const jobLog = await this.jobLog(call, query);
