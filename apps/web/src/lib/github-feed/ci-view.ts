@@ -170,8 +170,8 @@ export class CiView {
     });
     const branches = this.branches.flatMap((branch) => {
       const matching = failures.filter((failure) => failure.branch === branch);
-      const [only, ...others] = matching;
-      if (only === undefined) return [];
+      const [first, ...others] = matching;
+      if (first === undefined) return [];
 
       const line: CiAttention = {
         id: `${repoPanelPrefix}${branch.repository.fullName}`,
@@ -179,7 +179,7 @@ export class CiView {
         detail: matching.map(({ check }) => check.name).join(', '),
         panel: `${repoPanelPrefix}${branch.repository.fullName}`,
       };
-      if (others.length === 0) line.failingCheck = CiPanels.failingCheck(only);
+      if (others.length === 0) line.failingCheck = CiPanels.failingCheck(first);
       return [line];
     });
     const pulls = this.failingPulls.map((pull) => ({
