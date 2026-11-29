@@ -34,7 +34,7 @@ export interface HeartbeatPlan {
    * for a deferred tool the flag only holds back liveness, and `awaitsPrompt` decides when it is answered.
    */
   awaitsAnswer?: boolean | undefined;
-  /** The question is deferred: the agent keeps working and the person's next prompt answers it. It outlives later tool results, permission requests and blocking questions, and the turn's end raises it again, until a prompt or session end. */
+  /** The question is deferred: the agent keeps working and the person's next prompt answers it. It outlives later tool results, permission requests and blocking questions, and the turn's end raises it again, until `clearsAwaitingPrompt` ends it: a prompt, a new session's start, a session end, a failed turn, or the end of the subagent that asked. */
   awaitsPrompt?: boolean | undefined;
   /** The call of the harness question tool, blocking or deferred, that this heartbeat asks or answers. */
   toolUseId?: string | undefined;
@@ -44,7 +44,7 @@ export interface HeartbeatPlan {
   reportedBackgroundTasks?: number | undefined;
   /** The ID of a subagent this agent just launched in the background. */
   launchedChild?: string | undefined;
-  /** The heartbeat begins or ends a session or turn, so it answers a deferred question the agent still has open: a new prompt, a session start or end, a failed turn, or the end of a subagent whose own question it was. */
+  /** The heartbeat begins or ends a session or turn, so it answers a deferred question the agent still has open: a new prompt, a new session's start (`startup` or `clear`, not `resume` or `compact`), a session end, a failed turn, or the end of a subagent whose own question it was. */
   clearsAwaitingPrompt?: boolean | undefined;
   /** The session's last heartbeat, after which the relay may delete its outbox once it is delivered. */
   endsSession?: boolean | undefined;

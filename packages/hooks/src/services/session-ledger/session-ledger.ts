@@ -19,8 +19,8 @@ import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { FileLock } from '#src/services/file-lock/file-lock.js';
 import type { HeartbeatPlan } from '#src/services/heartbeat-mapper/heartbeat-plan.js';
 import { LineFitter } from '#src/services/line-fitter/line-fitter.js';
-import { OutboxTail } from '#src/services/session-ledger/outbox-tail.js';
 import { DeferredQuestionKeeper } from '#src/services/session-ledger/deferred-question-keeper.js';
+import { OutboxTail } from '#src/services/session-ledger/outbox-tail.js';
 import {
   mainAgentKey,
   type SessionState,

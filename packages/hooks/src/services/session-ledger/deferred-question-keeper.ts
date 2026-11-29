@@ -39,7 +39,7 @@ export class DeferredQuestionKeeper {
     };
   }
 
-  /** The agents still awaiting a prompt after this heartbeat: the agent joins when it asks a deferred question and stays through any other heartbeat until a prompt, session start or end, or failed turn clears it. */
+  /** The agents still awaiting a prompt after this heartbeat: the agent joins when it asks a deferred question and stays through any other heartbeat until a prompt, a new session's start, a session end, a failed turn, or the end of the subagent that asked clears it. */
   static awaitingPromptAfter(
     plan: HeartbeatPlan,
     state: SessionState,

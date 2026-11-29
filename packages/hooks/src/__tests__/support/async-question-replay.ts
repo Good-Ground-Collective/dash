@@ -25,6 +25,15 @@ export class AsyncQuestionReplay {
     };
   }
 
+  /** The capture's `SessionStart` payload with a different start `source`. */
+  static sessionStartFrom(startSource: string): CodexPayload {
+    const start = AsyncQuestionReplay.event('session-start');
+    return {
+      ...start,
+      payload: { ...start.payload, source: startSource },
+    };
+  }
+
   static inSession(item: CodexPayload): CodexPayload {
     return CodexFixtures.inSession(item, AsyncQuestionReplay.sessionId());
   }

@@ -26,7 +26,14 @@ afterEach(async () => {
 describe('FileSessionLedger with an async question that something other than a prompt ends', () => {
   const clearingEvents: [string, () => CodexPayload][] = [
     ['a failed turn', () => AsyncQuestionReplay.failedTurn()],
-    ['a session start', () => AsyncQuestionReplay.event('session-start')],
+    [
+      'a startup session start',
+      () => AsyncQuestionReplay.sessionStartFrom('startup'),
+    ],
+    [
+      'a clear session start',
+      () => AsyncQuestionReplay.sessionStartFrom('clear'),
+    ],
     ['a session end', () => AsyncQuestionReplay.event('session-end')],
   ];
 
@@ -73,6 +80,23 @@ describe('FileSessionLedger with an async question that something other than a p
     expect(written).toBeUndefined();
     expect(await state.heartbeats(sessionId)).toEqual([]);
   });
+});
+
+describe('FileSessionLedger with an async question and a session start that continues the session', () => {
+  it.each(['compact', 'resume'])(
+    'keeps the question through a %s session start and raises it again at the turn end',
+    async (startSource) => {
+      const replay = [
+        ...AsyncQuestionReplay.questionOpen(),
+        AsyncQuestionReplay.sessionStartFrom(startSource),
+        AsyncQuestionReplay.event('stop'),
+      ];
+      const beats = await state.replayCodex(run, replay);
+
+      expect(beats.at(-1)).toMatchObject({ status: 'question' });
+      expect(beats.at(-1)?.question).toBeDefined();
+    },
+  );
 });
 
 describe('FileSessionLedger with a subagent that asks an async question', () => {

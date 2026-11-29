@@ -51,6 +51,12 @@ export class HeartbeatMapper {
 
   static readonly ASYNC_LAUNCHED = 'async_launched';
 
+  /** The `SessionStart` sources that begin a new session; `resume` and `compact` continue one, and an unknown or missing source is not treated as new. */
+  static readonly NEW_SESSION_SOURCES: ReadonlySet<string> = new Set([
+    'startup',
+    'clear',
+  ]);
+
   static plan(context: HeartbeatContext): HeartbeatPlan | undefined {
     const { event, input } = context;
 
@@ -62,7 +68,9 @@ export class HeartbeatMapper {
         ),
         condition: 'always',
         sessionModel: TextTrimmer.trim(input.model, 100),
-        clearsAwaitingPrompt: true,
+        clearsAwaitingPrompt:
+          input.source !== undefined &&
+          HeartbeatMapper.NEW_SESSION_SOURCES.has(input.source),
       };
     }
     if (event === 'SessionEnd') {
