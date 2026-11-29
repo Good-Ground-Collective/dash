@@ -95,7 +95,7 @@ describe('GithubActivityReleases private repositories without release access', (
       {
         repositoryId: 'R_acme/web',
         exhaustive: true,
-        oldestPublishedAt: '2026-11-26T09:00:00Z',
+        oldestCreatedAt: '2026-11-26T09:00:00Z',
       },
     ]);
   });
@@ -129,6 +129,7 @@ class RecentReleases {
               releaseNode({
                 id: 'REL_new',
                 name: 'Dash 1.2.0',
+                createdAt: '2026-11-15T08:00:00Z',
                 publishedAt: '2026-11-26T09:00:00Z',
               }),
               releaseNode({
@@ -163,6 +164,7 @@ describe('GithubActivityReleases recent releases', () => {
         name: 'Dash 1.2.0',
         author: 'grace',
         prerelease: false,
+        createdAt: '2026-11-15T08:00:00Z',
         publishedAt: '2026-11-26T09:00:00Z',
       },
     ]);
@@ -170,7 +172,7 @@ describe('GithubActivityReleases recent releases', () => {
       {
         repositoryId: 'R_acme/app',
         exhaustive: true,
-        oldestPublishedAt: '2026-11-20T09:00:00Z',
+        oldestCreatedAt: '2026-11-15T08:00:00Z',
       },
     ]);
   });

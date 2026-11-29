@@ -104,6 +104,7 @@ export const githubReleaseTable = pgTable(
     url: text('url').notNull(),
     author: text('author'),
     prerelease: boolean('prerelease').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },

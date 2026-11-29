@@ -73,6 +73,7 @@ export class GithubRecordRows {
       url: row.url,
       author: row.author,
       prerelease: row.prerelease,
+      createdAt: row.createdAt?.toISOString() ?? null,
       publishedAt: row.publishedAt.toISOString(),
     };
   }

@@ -191,6 +191,7 @@ export const activityReleaseSchema = externalRecordSchema.extend({
     .describe('Null when the release has no title of its own.'),
   author: handleSchema.nullable().describe('Null for a deleted account.'),
   prerelease: z.boolean(),
+  createdAt: timestampSchema.nullable(),
   publishedAt: timestampSchema,
 });
 
@@ -228,10 +229,10 @@ export const activityReleaseReadSchema = z.object({
     .describe(
       'True when the read returned fewer releases than it asked for, so it saw every release the repository has.',
     ),
-  oldestPublishedAt: timestampSchema
+  oldestCreatedAt: timestampSchema
     .nullable()
     .describe(
-      'The oldest publish time among the published releases the read returned, whether or not they fall in the window. Null when it returned none.',
+      'The oldest creation time among the returned releases, including drafts and releases outside the window. Null when the read returned none.',
     ),
 });
 

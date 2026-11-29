@@ -14,6 +14,18 @@ const query: ActivityQuery = {
 
 const { page, pullRequestNode } = ActivityNodes;
 
+describe('GithubActivitySearch cutoff', () => {
+  it('sends the cutoff at whole-second precision', async () => {
+    const github = new FakeGithubGraphql().withEmptyActivity();
+
+    await github.feed().read({ ...query, since: '2026-11-27T09:30:00.123Z' });
+
+    expect(
+      github.callsTo('DashActivity')[0]?.variables['mergedQuery'],
+    ).toContain('2026-11-27T09:30:00Z');
+  });
+});
+
 describe('GithubActivitySearch pagination', () => {
   it('pages only the searches that have more, from their cursors', async () => {
     const github = new FakeGithubGraphql().withEmptyActivity().on({

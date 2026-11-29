@@ -177,6 +177,7 @@ export class GithubActivityRecords {
       name: node.name,
       author: node.author?.login ?? null,
       prerelease: node.isPrerelease,
+      createdAt: node.createdAt,
       publishedAt: node.publishedAt,
     };
   }
@@ -194,9 +195,9 @@ export class GithubActivityRecords {
       releaseRead: {
         repositoryId: node.id,
         exhaustive: node.releases.nodes.length < githubReleaseCount,
-        oldestPublishedAt:
-          releases
-            .map(({ publishedAt }) => publishedAt)
+        oldestCreatedAt:
+          node.releases.nodes
+            .map(({ createdAt }) => createdAt)
             .toSorted(
               (left, right) => Date.parse(left) - Date.parse(right),
             )[0] ?? null,

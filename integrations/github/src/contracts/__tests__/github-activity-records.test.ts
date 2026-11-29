@@ -26,7 +26,7 @@ describe('GithubActivityRecords release reads', () => {
     expect(githubActivityQueries.releases(2)).toContain('releases(first: 10,');
   });
 
-  it('reports a repository whose releases were all returned as exhaustive, back to the oldest published', () => {
+  it('reports a repository whose releases were all returned as exhaustive, back to the oldest creation', () => {
     const { releaseRead } = Read.of([
       releaseNode({ id: 'REL_new', publishedAt: '2026-11-26T09:00:00Z' }),
       releaseNode({ id: 'REL_old', publishedAt: '2026-11-20T09:00:00Z' }),
@@ -36,7 +36,7 @@ describe('GithubActivityRecords release reads', () => {
     expect(releaseRead).toEqual({
       repositoryId: 'R_acme/app',
       exhaustive: true,
-      oldestPublishedAt: '2026-11-20T09:00:00Z',
+      oldestCreatedAt: '2026-11-20T09:00:00Z',
     });
   });
 
@@ -53,16 +53,34 @@ describe('GithubActivityRecords release reads', () => {
     expect(releaseRead).toEqual({
       repositoryId: 'R_acme/app',
       exhaustive: false,
-      oldestPublishedAt: '2026-11-26T00:00:00Z',
+      oldestCreatedAt: '2026-11-26T00:00:00Z',
     });
   });
 
-  it('reports no oldest publish time when every release is a draft', () => {
+  it('uses the creation time of a draft when it is the oldest returned release', () => {
     const { releaseRead } = Read.of([
       releaseNode({ id: 'REL_draft', publishedAt: null, draft: true }),
     ]);
 
-    expect(releaseRead.oldestPublishedAt).toBeNull();
+    expect(releaseRead.oldestCreatedAt).toBe('2026-11-27T00:00:00Z');
+  });
+  it('takes the oldest creation time even when publication order differs', () => {
+    const { releases, releaseRead } = Read.of([
+      releaseNode({
+        id: 'REL_new',
+        createdAt: '2026-11-25T00:00:00Z',
+        publishedAt: '2026-11-25T01:00:00Z',
+      }),
+      releaseNode({
+        id: 'REL_old',
+        createdAt: '2026-11-20T00:00:00Z',
+        publishedAt: '2026-11-26T01:00:00Z',
+      }),
+    ]);
+
+    expect(releaseRead.oldestCreatedAt).toBe('2026-11-20T00:00:00Z');
+    expect(releases[1]?.createdAt).toBe('2026-11-20T00:00:00Z');
+    expect(githubActivityQueries.releases(1)).toContain('createdAt');
   });
 });
 

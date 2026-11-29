@@ -235,6 +235,7 @@ export const githubReleaseNodeSchema = z.object({
   url: z.url(),
   isDraft: z.boolean(),
   isPrerelease: z.boolean(),
+  createdAt: z.iso.datetime({ offset: true }),
   publishedAt: z.iso.datetime({ offset: true }).nullable(),
   author: loginSchema.nullable(),
 });

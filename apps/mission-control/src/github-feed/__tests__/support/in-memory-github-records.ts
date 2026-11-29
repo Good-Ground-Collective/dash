@@ -254,14 +254,14 @@ export class InMemoryGithubRecords
       record.mergedAt >= since;
     const published = (record: GithubRecords['releases'][number]) =>
       record.publishedAt >= since;
-    const unreported = (record: GithubRecords['releases'][number]) =>
+    const covered = (record: GithubRecords['releases'][number]) =>
       props.releaseReads.some(
         (read) =>
           read.repositoryNodeId === record.repositoryNodeId &&
           (read.exhaustive ||
-            (read.oldestPublishedAt !== null &&
-              Date.parse(record.publishedAt) >=
-                Date.parse(read.oldestPublishedAt))),
+            (read.oldestCreatedAt !== null &&
+              record.createdAt !== null &&
+              Date.parse(record.createdAt) > Date.parse(read.oldestCreatedAt))),
       );
 
     return {
@@ -285,7 +285,7 @@ export class InMemoryGithubRecords
           (record) =>
             !readReleases.has(record.nodeId) &&
             published(record) &&
-            !unreported(record),
+            !covered(record),
         ),
       ],
     };

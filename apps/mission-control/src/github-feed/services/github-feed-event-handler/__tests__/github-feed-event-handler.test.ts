@@ -29,6 +29,7 @@ describe('GithubFeedModule webhook events', () => {
     ['issues', 'reopened'],
     ['issues', 'edited'],
     ['release', 'published'],
+    ['release', 'unpublished'],
     ['release', 'deleted'],
     ['installation', 'suspend'],
     ['installation', 'unsuspend'],

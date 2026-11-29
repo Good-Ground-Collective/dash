@@ -1,3 +1,4 @@
+import { GithubRepositoryBatches } from '#src/contracts/github-repository-batches.ts';
 /** GitHub Actions' App id: check suites from it are workflow runs. */
 const actionsAppId = 15_368;
 
@@ -89,7 +90,7 @@ const issueFields = `
     assignees(first: 10) { nodes { login } }
   }`;
 
-const releaseFields = `id name tagName url isDraft isPrerelease publishedAt author { login }`;
+const releaseFields = `id name tagName url isDraft isPrerelease createdAt publishedAt author { login }`;
 
 /**
  * How many of a repository's newest releases one read asks for. GitHub orders them only by
@@ -122,24 +123,6 @@ query DashActivity(
   }
 }`;
 
-class RepositoryBatch {
-  static variables(count: number): string {
-    return Array.from(
-      { length: count },
-      (_, index) => `$owner${index}: String!, $name${index}: String!`,
-    ).join(', ');
-  }
-
-  static aliases(props: { count: number; fields: string }): string {
-    return Array.from(
-      { length: props.count },
-      (_, index) => `
-  repository${index}: repository(owner: $owner${index}, name: $name${index}) {${props.fields}
-  }`,
-    ).join('');
-  }
-}
-
 /**
  * The GraphQL documents the activity feed sends. Repositories are batched as aliases
  * `repository0`, `repository1`… whose owner and name travel as variables, never in the text.
@@ -148,7 +131,7 @@ export const githubActivityQueries = {
   search: searchDocument,
 
   defaultBranches(count: number): string {
-    return `query DashDefaultBranches(${RepositoryBatch.variables(count)}) {${RepositoryBatch.aliases(
+    return `query DashDefaultBranches(${GithubRepositoryBatches.declarations(count)}) {${GithubRepositoryBatches.aliases(
       {
         count,
         fields: `
@@ -175,7 +158,7 @@ export const githubActivityQueries = {
    * refused a repository's releases, and that must cost only the releases, not the runs.
    */
   releases(count: number): string {
-    return `query DashReleases(${RepositoryBatch.variables(count)}) {${RepositoryBatch.aliases(
+    return `query DashReleases(${GithubRepositoryBatches.declarations(count)}) {${GithubRepositoryBatches.aliases(
       {
         count,
         fields: `
