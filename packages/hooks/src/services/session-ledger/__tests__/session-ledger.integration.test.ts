@@ -94,9 +94,29 @@ describe('FileSessionLedger with an async question and a session start that cont
       const beats = await state.replayCodex(run, replay);
 
       expect(beats.at(-1)).toMatchObject({ status: 'question' });
-      expect(beats.at(-1)?.question).toBeDefined();
+      expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
     },
   );
+});
+
+describe('FileSessionLedger with an async question and a resume session start', () => {
+  it('writes the deferred question at the start, and nothing more at the turn end', async () => {
+    const opened = await state.replayCodex(run, [
+      ...AsyncQuestionReplay.questionOpen(),
+    ]);
+    const beats = await state.replayCodex(run, [
+      AsyncQuestionReplay.sessionStartFrom('resume'),
+    ]);
+
+    expect(beats.length).toBe(opened.length + 1);
+    expect(beats.at(-1)).toMatchObject({ status: 'question' });
+    expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
+
+    const afterStop = await state.replayCodex(run, [
+      AsyncQuestionReplay.event('stop'),
+    ]);
+    expect(afterStop.length).toBe(beats.length);
+  });
 });
 
 describe('FileSessionLedger with a subagent that asks an async question', () => {

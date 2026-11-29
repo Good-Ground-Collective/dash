@@ -56,7 +56,7 @@ export const sessionStateSchema = z.object({
     .array(z.string())
     .default([])
     .describe(
-      "Agents whose deferred harness question is still open. Later heartbeats, such as permission requests and tool results, show while the turn runs; the turn's end re-raises the question from `deferredQuestions` instead of reporting `complete`. Only the person's next prompt, a new session's start (not a resume or compaction), a session end, a failed turn, or the end of the subagent that asked clears the entry.",
+      "Agents whose deferred harness question is still open. Later heartbeats, such as permission requests and tool results, show while the turn runs; the turn's end, and a resume session start, re-raise the question from `deferredQuestions` instead of reporting `complete`. Only the person's next prompt, a new session's start (not a resume or compaction), a session end, a failed turn, or the end of the subagent that asked clears the entry.",
     ),
   deferredQuestions: z
     .record(z.string(), deferredQuestionSchema)

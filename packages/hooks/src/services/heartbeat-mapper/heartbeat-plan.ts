@@ -46,6 +46,8 @@ export interface HeartbeatPlan {
   launchedChild?: string | undefined;
   /** The heartbeat begins or ends a session or turn, so it answers a deferred question the agent still has open: a new prompt, a new session's start (`startup` or `clear`, not `resume` or `compact`), a session end, a failed turn, or the end of a subagent whose own question it was. */
   clearsAwaitingPrompt?: boolean | undefined;
+  /** A resumed session's start: if the agent still has a deferred question open, this heartbeat reports that question instead of `complete`, since the person's next prompt is yet to answer it. A `compact` start doesn't set it: a turn is running, and its end raises the question. */
+  raisesDeferredQuestion?: boolean | undefined;
   /** The session's last heartbeat, after which the relay may delete its outbox once it is delivered. */
   endsSession?: boolean | undefined;
 }

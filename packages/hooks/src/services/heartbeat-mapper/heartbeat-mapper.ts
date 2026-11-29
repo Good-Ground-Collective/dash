@@ -71,6 +71,7 @@ export class HeartbeatMapper {
         clearsAwaitingPrompt:
           input.source !== undefined &&
           HeartbeatMapper.NEW_SESSION_SOURCES.has(input.source),
+        raisesDeferredQuestion: input.source === 'resume',
       };
     }
     if (event === 'SessionEnd') {

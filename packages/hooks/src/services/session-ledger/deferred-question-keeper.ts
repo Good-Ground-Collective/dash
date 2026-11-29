@@ -14,17 +14,25 @@ export class DeferredQuestionKeeper {
    * `question` and its `awaitingAnswer` entry holds the ID of the call that asked it. Any other
    * question, even a blocking one still awaiting its answer, doesn't count. The raised question
    * carries that ID again, so a second turn end finds it current and writes nothing.
+   *
+   * A plan that sets `raisesDeferredQuestion`, a `resume` session start, is rewritten the same
+   * way whether or not the question is current, so the resumed session shows the open question
+   * instead of `complete`; the session-start details, such as its model, are kept.
    */
   static raiseAgain(plan: HeartbeatPlan, state: SessionState): HeartbeatPlan {
     const key = plan.draft.agentId ?? mainAgentKey;
     const deferred = state.deferredQuestions[key];
-    if (
-      plan.condition !== 'unless-awaiting-prompt' ||
-      !state.awaitingPrompt.includes(key) ||
-      deferred === undefined ||
-      (state.agents[key] === 'question' &&
-        state.awaitingAnswer[key] === deferred.toolUseId)
-    ) {
+    if (!state.awaitingPrompt.includes(key) || deferred === undefined) {
+      return plan;
+    }
+
+    const isCurrent =
+      state.agents[key] === 'question' &&
+      state.awaitingAnswer[key] === deferred.toolUseId;
+    if (!(
+      plan.raisesDeferredQuestion === true ||
+      (plan.condition === 'unless-awaiting-prompt' && !isCurrent)
+    )) {
       return plan;
     }
 
