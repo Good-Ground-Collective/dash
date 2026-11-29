@@ -1,11 +1,14 @@
 import { expect, type Locator } from '@playwright/test';
 import { EpicGeometries } from './epic-geometry.ts';
 
-/** Checks the progress column and action alignment across the populated focus rows. */
+/** Layout assertions for the focus rows: progress, chip and actions alignment, and empty due dates hidden on narrow rows. */
 export class FocusLayoutChecks {
-  static async hiddenEmptyDueDates(rows: Locator): Promise<void> {
+  static async hiddenEmptyDueDates(
+    rows: Locator,
+    expected: number,
+  ): Promise<void> {
     const emptyDueCells = rows.locator('.due.empty');
-    await expect(emptyDueCells).toHaveCount(2);
+    await expect(emptyDueCells).toHaveCount(expected);
     for (const cell of await emptyDueCells.all()) {
       await expect(cell).toBeHidden();
     }

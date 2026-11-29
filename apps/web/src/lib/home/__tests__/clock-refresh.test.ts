@@ -29,7 +29,7 @@ describe('ClockRefresh', () => {
     vi.useRealTimers();
   });
 
-  it('refreshes at the interval used by the Agents page', () => {
+  it('refreshes once per configured interval', () => {
     const refresh = vi.fn();
     new ClockRefresh({
       refresh,

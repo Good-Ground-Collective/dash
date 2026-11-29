@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 
 /** The Connect GitHub step as the person sees it. */
 export class ConnectGithubStep {
@@ -29,6 +29,31 @@ export class ConnectGithubStep {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await answered;
+  }
+
+  /**
+   * Runs the reload and asserts no organisation lookup was sent during it or
+   * in the quiet second after it settled. Requests are recorded from before
+   * the reload starts, and the timed wait only begins once `reload` resolves,
+   * so a slow accounts response cannot let the check pass without looking.
+   */
+  async expectNoLookups(reload: () => Promise<void>): Promise<void> {
+    const lookups: string[] = [];
+    const onRequest = (request: Request): void => {
+      if (request.url().includes('/accounts/lookup')) {
+        lookups.push(request.url());
+      }
+    };
+    this.page.on('request', onRequest);
+    try {
+      await reload();
+      await expect(
+        this.page.waitForRequest('**/accounts/lookup*', { timeout: 1000 }),
+      ).rejects.toThrow();
+      expect(lookups).toEqual([]);
+    } finally {
+      this.page.off('request', onRequest);
+    }
   }
 
   async scenario(scenario: 'authorize' | 'linked' | 'failing'): Promise<void> {
