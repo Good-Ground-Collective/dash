@@ -7,16 +7,20 @@
     tone,
     dash = false,
     plain = false,
+    due = false,
     children,
   }: {
     tone: ChipTone;
     dash?: boolean;
     plain?: boolean;
+    due?: boolean;
     children: Snippet;
   } = $props();
 </script>
 
-<span class="chip {tone}" class:dash class:plain>{@render children()}</span>
+<span class="chip {tone}" class:dash class:plain class:due>
+  {@render children()}
+</span>
 
 <style>
   .chip {
@@ -58,5 +62,19 @@
 
   .hint.plain {
     font-weight: var(--font-weight-regular);
+  }
+
+  .chip.due {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 1lh;
+    overflow: hidden;
+    padding: 0 var(--space-1);
+    background: transparent;
+    font-family: var(--font-mono);
+    font-weight: var(--font-weight-regular);
+    text-align: right;
+    text-overflow: ellipsis;
   }
 </style>

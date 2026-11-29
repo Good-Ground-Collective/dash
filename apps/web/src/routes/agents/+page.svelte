@@ -44,7 +44,6 @@
         now = new Date();
       },
       intervalMs: 30_000,
-      visibility: document,
     }).start();
     return () => {
       stopFollowing();

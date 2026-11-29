@@ -16,30 +16,34 @@ class FakeTab extends EventTarget {
 }
 
 describe('ClockRefresh', () => {
+  let tab: FakeTab;
+
   beforeEach(() => {
     vi.useFakeTimers();
+    tab = new FakeTab();
+    vi.stubGlobal('document', tab);
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  it('refreshes on every interval', () => {
+  it('refreshes at the interval used by the Agents page', () => {
     const refresh = vi.fn();
     new ClockRefresh({
       refresh,
-      intervalMs: 1000,
-      visibility: new FakeTab(),
+      intervalMs: 30_000,
     }).start();
 
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(90_000);
 
     expect(refresh).toHaveBeenCalledTimes(3);
   });
 
   it('defaults to a minute between refreshes', () => {
     const refresh = vi.fn();
-    new ClockRefresh({ refresh, visibility: new FakeTab() }).start();
+    new ClockRefresh({ refresh }).start();
 
     vi.advanceTimersByTime(59_999);
     expect(refresh).not.toHaveBeenCalled();
@@ -49,8 +53,7 @@ describe('ClockRefresh', () => {
 
   it('refreshes when the tab becomes visible but not when it hides', () => {
     const refresh = vi.fn();
-    const tab = new FakeTab();
-    new ClockRefresh({ refresh, visibility: tab }).start();
+    new ClockRefresh({ refresh }).start();
 
     tab.hide();
     expect(refresh).not.toHaveBeenCalled();
@@ -60,8 +63,7 @@ describe('ClockRefresh', () => {
 
   it('stops refreshing and releases the listener once stopped', () => {
     const refresh = vi.fn();
-    const tab = new FakeTab();
-    const stop = new ClockRefresh({ refresh, visibility: tab }).start();
+    const stop = new ClockRefresh({ refresh }).start();
 
     stop();
     vi.advanceTimersByTime(300_000);
@@ -76,7 +78,6 @@ describe('ClockRefresh', () => {
         new ClockRefresh({
           // @ts-expect-error a string is deliberately not a function, to exercise prop validation.
           refresh: 'nope',
-          visibility: new FakeTab(),
         }),
     ).toThrow();
   });

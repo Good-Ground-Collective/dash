@@ -51,12 +51,12 @@
       </span>
       <span class="tail">
         <ProgressMeter progress={row.progress} />
-        <span
-          class="due"
-          class:dash={row.due?.fromDash}
-          class:empty={row.due === null}
-        >
-          {#if row.due !== null}<DashFieldLabel field={row.due} />{/if}
+        <span class="due" class:empty={row.due === null}>
+          {#if row.due !== null}
+            <Chip tone="neutral" dash={row.due.fromDash} due>
+              <DashFieldLabel field={row.due} />
+            </Chip>
+          {/if}
         </span>
       </span>
     </button>
@@ -130,11 +130,6 @@
     color: var(--ink-muted);
   }
 
-  .due.dash {
-    border-style: dashed;
-    border-color: var(--ink-muted);
-  }
-
   .title {
     flex: 1 1 10rem;
     min-width: 0;
@@ -153,19 +148,10 @@
 
   .due {
     flex: none;
-    padding: 0 var(--space-1);
-    border: var(--border-hairline) solid transparent;
-    border-radius: var(--radius-pill);
-    box-sizing: content-box;
-    width: 16ch;
-    min-height: 1lh;
-    overflow: hidden;
+    width: calc(16ch + 2 * var(--space-1) + 2 * var(--border-hairline));
+    min-height: calc(1lh + 2 * var(--border-hairline));
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
-    text-overflow: ellipsis;
-    color: var(--ink-muted);
-    text-align: right;
-    white-space: nowrap;
   }
 
   @container (width >= 40rem) {
