@@ -101,6 +101,7 @@ export class GithubFeedFixtures {
   static release(props: {
     id: string;
     publishedAt: string;
+    createdAt?: string | null;
     repositoryId?: string;
   }): ActivityRelease {
     return {
@@ -112,6 +113,8 @@ export class GithubFeedFixtures {
       name: `Release ${props.id}`,
       author: 'grace',
       prerelease: false,
+      createdAt:
+        props.createdAt === undefined ? props.publishedAt : props.createdAt,
       publishedAt: props.publishedAt,
     };
   }

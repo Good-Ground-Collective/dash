@@ -94,6 +94,7 @@ export const githubReleaseRecordSchema = z.object({
   url: z.url(),
   author: z.string().min(1).nullable(),
   prerelease: z.boolean(),
+  createdAt: timestampSchema.nullable(),
   publishedAt: timestampSchema,
 });
 
@@ -105,10 +106,10 @@ export const githubReleaseReadSchema = z.object({
     .describe(
       'True when the read returned fewer releases than it asked for, so it saw every release the repository has.',
     ),
-  oldestPublishedAt: timestampSchema
+  oldestCreatedAt: timestampSchema
     .nullable()
     .describe(
-      'The oldest publish time among the releases the read returned. Null when it returned none.',
+      'The oldest creation time among the returned releases, including drafts. Null when the read returned none.',
     ),
 });
 

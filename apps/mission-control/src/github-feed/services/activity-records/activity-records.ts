@@ -96,10 +96,10 @@ export class ActivityRecords {
       activity.releaseReads.map((read) => ({
         repositoryNodeId: read.repositoryId,
         exhaustive: read.exhaustive,
-        oldestPublishedAt:
-          read.oldestPublishedAt === null
+        oldestCreatedAt:
+          read.oldestCreatedAt === null
             ? null
-            : new Date(read.oldestPublishedAt).toISOString(),
+            : new Date(read.oldestCreatedAt).toISOString(),
       })),
       (read) => read.repositoryNodeId,
     );
@@ -234,6 +234,10 @@ export class ActivityRecords {
       url: release.url,
       author: release.author,
       prerelease: release.prerelease,
+      createdAt:
+        release.createdAt === null
+          ? null
+          : new Date(release.createdAt).toISOString(),
       publishedAt: new Date(release.publishedAt).toISOString(),
     };
   }

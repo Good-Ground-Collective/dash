@@ -2,17 +2,35 @@ import type { GithubGraphqlVariables } from '#src/contracts/github-activity-resp
 
 /** Repositories split into the groups one batched GraphQL request reads as aliases. */
 export class GithubRepositoryBatches {
-  static readonly SIZE = 10;
+  static get size(): number {
+    return 10;
+  }
 
   static split(fullNames: readonly string[]): string[][] {
     return Array.from(
-      { length: Math.ceil(fullNames.length / GithubRepositoryBatches.SIZE) },
+      { length: Math.ceil(fullNames.length / GithubRepositoryBatches.size) },
       (_, batch) =>
         fullNames.slice(
-          batch * GithubRepositoryBatches.SIZE,
-          (batch + 1) * GithubRepositoryBatches.SIZE,
+          batch * GithubRepositoryBatches.size,
+          (batch + 1) * GithubRepositoryBatches.size,
         ),
     );
+  }
+
+  static declarations(count: number): string {
+    return Array.from(
+      { length: count },
+      (_, index) => `$owner${index}: String!, $name${index}: String!`,
+    ).join(', ');
+  }
+
+  static aliases(props: { count: number; fields: string }): string {
+    return Array.from(
+      { length: props.count },
+      (_, index) => `
+  repository${index}: repository(owner: $owner${index}, name: $name${index}) {${props.fields}
+  }`,
+    ).join('');
   }
 
   /** The `owner0`, `name0`… variables the batch's aliases read. */

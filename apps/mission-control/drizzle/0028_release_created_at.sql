@@ -1,0 +1,1 @@
+ALTER TABLE "github_release" ADD COLUMN "created_at" timestamp with time zone;

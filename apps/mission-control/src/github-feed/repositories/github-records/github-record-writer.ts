@@ -153,6 +153,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
   }): Promise<void> {
     const { transaction, connectionId, syncedAt, releaseReads } = props;
     const cutoff = new Date(syncedAt.getTime() - recentActivityRetentionMs);
+
     await transaction
       .delete(githubPullRequestTable)
       .where(
@@ -174,7 +175,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
           ),
         ),
       );
-    const unreported = DrizzleGithubRecordWriter.unreported(releaseReads);
+    const covered = DrizzleGithubRecordWriter.covered(releaseReads);
     await transaction
       .delete(githubReleaseTable)
       .where(
@@ -182,19 +183,16 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
           eq(githubReleaseTable.connectionId, connectionId),
           or(
             lt(githubReleaseTable.publishedAt, cutoff),
-            unreported.length === 0
+            covered.length === 0
               ? undefined
-              : and(
-                  lt(githubReleaseTable.syncedAt, syncedAt),
-                  or(...unreported),
-                ),
+              : and(lt(githubReleaseTable.syncedAt, syncedAt), or(...covered)),
           ),
         ),
       );
   }
 
   /** Matches the releases of each repository that a read saw them for, back as far as it could see. */
-  private static unreported(releaseReads: readonly GithubReleaseRead[]) {
+  private static covered(releaseReads: readonly GithubReleaseRead[]) {
     return releaseReads.flatMap((read) => {
       const repository = eq(
         githubReleaseTable.repositoryNodeId,
@@ -203,15 +201,12 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
       if (read.exhaustive) {
         return [repository];
       }
-      return read.oldestPublishedAt === null
+      return read.oldestCreatedAt === null
         ? []
         : [
             and(
               repository,
-              gte(
-                githubReleaseTable.publishedAt,
-                new Date(read.oldestPublishedAt),
-              ),
+              gte(githubReleaseTable.createdAt, new Date(read.oldestCreatedAt)),
             ),
           ];
     });
@@ -294,6 +289,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
     const release = (record: GithubRecords['releases'][number]) => ({
       ...record,
       ...stamp,
+      createdAt: record.createdAt === null ? null : new Date(record.createdAt),
       publishedAt: new Date(record.publishedAt),
     });
 

@@ -53,7 +53,10 @@ class Stored {
   }
 
   /** Stores a merge and a release in each of two repositories, then a later read that reports no release and saw the releases of `releaseReads`. */
-  static async afterRead(releaseReads: GithubReleaseRead[]) {
+  static async afterRead(
+    releaseReads: GithubReleaseRead[],
+    createdAt: string | null = mergedAt,
+  ) {
     const { writer } = GithubRecordsDatabase.required(store);
     const read = {
       connectionId: ownedId,
@@ -62,7 +65,13 @@ class Stored {
     };
     await writer.replace({
       ...read,
-      records: withTwoRepositories,
+      records: {
+        ...withTwoRepositories,
+        releases: withTwoRepositories.releases.map((release) => ({
+          ...release,
+          createdAt,
+        })),
+      },
       releaseReads: [],
       syncedAt: fixedNow,
     });
@@ -101,7 +110,7 @@ describe.skipIf(databaseUrl === null)(
         {
           repositoryNodeId: 'R_app',
           exhaustive: true,
-          oldestPublishedAt: null,
+          oldestCreatedAt: null,
         },
       ]);
 
@@ -121,10 +130,10 @@ describe.skipIf(databaseUrl === null)(
         ['REL_other', 'REL_v1'],
       ],
     ])(
-      'with a partial read whose oldest release was published %s',
-      async (_, oldestPublishedAt, expected) => {
+      'with a partial read whose oldest release was created %s',
+      async (_, oldestCreatedAt, expected) => {
         const stored = await Stored.afterRead([
-          { repositoryNodeId: 'R_app', exhaustive: false, oldestPublishedAt },
+          { repositoryNodeId: 'R_app', exhaustive: false, oldestCreatedAt },
         ]);
 
         expect(stored?.releases.map(({ nodeId }) => nodeId).toSorted()).toEqual(
@@ -132,6 +141,60 @@ describe.skipIf(databaseUrl === null)(
         );
       },
     );
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordWriter reconciles a partial release read',
+  () => {
+    it('drops an omitted release created strictly inside the returned window', async () => {
+      const stored = await Stored.afterRead(
+        [
+          {
+            repositoryNodeId: 'R_app',
+            exhaustive: false,
+            oldestCreatedAt: '2026-11-25T00:00:00Z',
+          },
+        ],
+        '2026-11-26T09:00:00Z',
+      );
+
+      expect(stored?.releases.map(({ nodeId }) => nodeId)).toEqual([
+        'REL_other',
+      ]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordWriter preserves releases outside a partial read',
+  () => {
+    it.each([
+      [
+        'a late-published release created before the returned window',
+        '2026-11-20T00:00:00Z',
+      ],
+      ['a legacy release with no creation time', null],
+    ])('keeps %s on a partial read', async (_, createdAt) => {
+      const stored = await Stored.afterRead(
+        [
+          {
+            repositoryNodeId: 'R_app',
+            exhaustive: false,
+            oldestCreatedAt: '2026-11-25T00:00:00Z',
+          },
+        ],
+        createdAt,
+      );
+
+      expect(stored?.releases).toContainEqual(
+        expect.objectContaining({
+          nodeId: 'REL_v1',
+          createdAt:
+            createdAt === null ? null : new Date(createdAt).toISOString(),
+        }),
+      );
+    });
 
     it('keeps the releases of repositories the read did not cover', async () => {
       const stored = await Stored.afterRead([]);

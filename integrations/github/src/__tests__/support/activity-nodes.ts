@@ -139,6 +139,7 @@ export class ActivityNodes {
   static releaseNode(props: {
     id: string;
     publishedAt: string | null;
+    createdAt?: string;
     name?: string | null;
     draft?: boolean;
     fullName?: string;
@@ -150,6 +151,7 @@ export class ActivityNodes {
       url: `https://github.com/${props.fullName ?? 'acme/app'}/releases/tag/v-${props.id}`,
       isDraft: props.draft ?? false,
       isPrerelease: false,
+      createdAt: props.createdAt ?? props.publishedAt ?? '2026-11-27T00:00:00Z',
       publishedAt: props.publishedAt,
       author: { login: 'grace' },
     };
