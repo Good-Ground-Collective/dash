@@ -35,7 +35,8 @@ export class ConnectGithubStep {
    * Runs the reload and asserts no organisation lookup was sent during it or
    * in the quiet second after it settled. Requests are recorded from before
    * the reload starts, and the timed wait only begins once `reload` resolves,
-   * so a slow accounts response cannot let the check pass without looking.
+   * so a slow accounts response cannot let the check pass without looking. The
+   * request listener is the only detector, so a failure lists the lookup URLs.
    */
   async expectNoLookups(reload: () => Promise<void>): Promise<void> {
     const lookups: string[] = [];
@@ -47,9 +48,7 @@ export class ConnectGithubStep {
     this.page.on('request', onRequest);
     try {
       await reload();
-      await expect(
-        this.page.waitForRequest('**/accounts/lookup*', { timeout: 1000 }),
-      ).rejects.toThrow();
+      await this.page.waitForTimeout(1000);
       expect(lookups).toEqual([]);
     } finally {
       this.page.off('request', onRequest);
