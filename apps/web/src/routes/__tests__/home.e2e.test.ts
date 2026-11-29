@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { ProgressDriver } from './support/home/progress-driver.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -9,6 +10,7 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 let missionControl = '';
 let briefing: BriefingDriver;
+let progress: ProgressDriver;
 
 /** The setup checklist card as the person sees it. */
 class Card {
@@ -40,37 +42,6 @@ class Sections {
   }
 }
 
-/** Puts the stub's person into the state an item checks. */
-class Progress {
-  static async connectGitHub(): Promise<void> {
-    await page.request.post(
-      `${missionControl}/integrations/github/__stub/scenario?name=linked`,
-    );
-  }
-
-  /** The GitHub feed Needs you and Since yesterday read from. */
-  static async feed(scenario: string): Promise<void> {
-    await page.request.post(
-      `${missionControl}/integrations/github/__stub/feed?name=${scenario}`,
-    );
-  }
-
-  /** `empty` before the first initiative, `populated` after. */
-  static async objectives(scenario: string): Promise<void> {
-    await page.request.post(
-      `${missionControl}/objectives/__stub/scenario?name=${scenario}`,
-    );
-  }
-
-  /** Registers a passkey through the stub, which trusts any credential. */
-  static async addPasskey(id: string): Promise<void> {
-    await page.request.post(
-      `${missionControl}/api/auth/passkey/verify-registration`,
-      { data: { response: { id }, name: id } },
-    );
-  }
-}
-
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
@@ -78,9 +49,10 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   page = await context.newPage();
   briefing = new BriefingDriver({ page, missionControl });
+  progress = new ProgressDriver({ page, missionControl });
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
-  await Progress.addPasskey('this-computer');
+  await progress.addPasskey('this-computer');
 });
 
 test('a fresh account sees both items open, with where to do each', async () => {
@@ -117,8 +89,8 @@ test('the card fits a phone without scrolling sideways', async () => {
 });
 
 test('connecting GitHub ticks it off while the first initiative is still to do', async () => {
-  await Progress.connectGitHub();
-  await Progress.objectives('empty');
+  await progress.connectGitHub();
+  await progress.objectives('empty');
   await page.goto('/');
 
   await expect(Card.region()).toContainText('1 of 2 done');
@@ -129,7 +101,7 @@ test('connecting GitHub ticks it off while the first initiative is still to do',
 });
 
 test('the first initiative takes the card away', async () => {
-  await Progress.objectives('populated');
+  await progress.objectives('populated');
   await page.goto('/');
 
   await expect(Card.region()).toHaveCount(0);
@@ -150,7 +122,7 @@ test('a greeting with the date heads home', async () => {
 });
 
 test('wide screens split home into two columns, with placeholders for what isn’t built yet', async () => {
-  await Progress.feed('populated');
+  await progress.feed('populated');
   await page.goto('/');
 
   const briefing = await Sections.box('Briefing');
@@ -172,7 +144,7 @@ test('wide screens split home into two columns, with placeholders for what isn�
   }
 });
 
-test('the briefing shows its opening, actions and closing, how fresh it is, its sources and the spend', async () => {
+test('the briefing shows its opening, actions and closing, how fresh it is, its sources, and leaves the spend to Settings', async () => {
   await briefing.scenario('ready');
   await page.goto('/');
 
@@ -225,6 +197,30 @@ test('Settings reads out the estimated spend, the cap and the run count', async 
 
   const spend = page.getByRole('region', { name: 'AI briefing spend' });
   await expect(spend).toContainText('$12.40 of $100 this month · 37 runs');
+});
+
+test('Settings says so when Mission Control cannot send the briefing spend', async () => {
+  await briefing.scenario('failing');
+  await page.goto('/settings/briefings');
+
+  await expect(
+    page.getByText(
+      'Mission Control didn’t send the briefing spend. Reload to try again.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'AI briefing spend' }),
+  ).toHaveCount(0);
+});
+
+test('Settings shows no briefing spend when the briefing is not set up', async () => {
+  await briefing.scenario('unconfigured');
+  await page.goto('/settings/briefings');
+
+  await expect(
+    page.getByRole('region', { name: 'AI briefing spend' }),
+  ).toHaveCount(0);
+  await expect(page.getByText('didn’t send the briefing spend')).toHaveCount(0);
 });
 
 test('with no briefing yet the card offers Regenerate, and when it is not set up it offers nothing', async () => {
