@@ -116,7 +116,9 @@ describe.skipIf(databaseUrl === null)(
       'commented',
     ] as const;
     const [template] = records.tickets;
-    const tickets = Array.from({ length: 3_400 }, (_, index) => ({
+    /** An activity row binds 7 columns, so one statement holds 8,571 (60,000 / 7): 2,900 tickets at 3 kinds is 8,700, just past it. */
+    const ticketCount = 2_900;
+    const tickets = Array.from({ length: ticketCount }, (_, index) => ({
       ...template!,
       nodeId: `BULK${String(index)}`,
       position: index,
@@ -135,17 +137,25 @@ describe.skipIf(databaseUrl === null)(
       ),
     };
 
-    it('writes a read with more rows than one statement can bind, then prunes it', async () => {
-      expect(await Stored.replace(large, fixedNow)).toEqual({ applied: true });
-      const stored = (await Stored.owned())?.records;
-      expect(stored?.tickets).toHaveLength(3_400);
-      expect(stored?.activity).toHaveLength(10_200);
+    /** Bulk inserts ran about eight times slower on the shared CI runner than locally and crossed vitest's 5 s default. */
+    const bulkWriteTimeoutMs = 20_000;
+    it(
+      'writes a read with more rows than one statement can bind, then prunes it',
+      { timeout: bulkWriteTimeoutMs },
+      async () => {
+        expect(await Stored.replace(large, fixedNow)).toEqual({
+          applied: true,
+        });
+        const stored = (await Stored.owned())?.records;
+        expect(stored?.tickets).toHaveLength(ticketCount);
+        expect(stored?.activity).toHaveLength(ticketCount * kinds.length);
 
-      await Stored.replace(records, later);
-      const pruned = (await Stored.owned())?.records;
-      expect(pruned?.tickets).toHaveLength(records.tickets.length);
-      expect(pruned?.activity).toHaveLength(records.activity.length);
-    });
+        await Stored.replace(records, later);
+        const pruned = (await Stored.owned())?.records;
+        expect(pruned?.tickets).toHaveLength(records.tickets.length);
+        expect(pruned?.activity).toHaveLength(records.activity.length);
+      },
+    );
   },
 );
 
