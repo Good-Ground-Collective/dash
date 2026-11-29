@@ -261,8 +261,7 @@ export class InMemoryGithubRecords
           (read.exhaustive ||
             (read.oldestCreatedAt !== null &&
               record.createdAt !== null &&
-              Date.parse(record.createdAt) >=
-                Date.parse(read.oldestCreatedAt))),
+              Date.parse(record.createdAt) > Date.parse(read.oldestCreatedAt))),
       );
 
     return {

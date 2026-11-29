@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import type {
   GithubRecords,
@@ -191,7 +191,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
       );
   }
 
-  /** Matches the releases of each repository that a read saw them for, back as far as it could see. */
+  /** Matches releases a read covered; a partial read cannot establish coverage of ties at its oldest creation time. */
   private static covered(releaseReads: readonly GithubReleaseRead[]) {
     return releaseReads.flatMap((read) => {
       const repository = eq(
@@ -206,7 +206,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
         : [
             and(
               repository,
-              gte(githubReleaseTable.createdAt, new Date(read.oldestCreatedAt)),
+              gt(githubReleaseTable.createdAt, new Date(read.oldestCreatedAt)),
             ),
           ];
     });
