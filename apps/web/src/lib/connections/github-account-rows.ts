@@ -9,9 +9,9 @@ export type InstallBadge =
   | { kind: 'requested'; label: 'Install requested · pending' }
   | { kind: 'installable'; label: null };
 
-/** The link at the end of a row. A requested account has none until an owner installs. */
+/** The link at the end of a row. A requested account's asks its owners again, for a request that was declined or doesn't reach the person. */
 export interface RowAction {
-  label: 'Manage' | 'Install app' | 'Request install';
+  label: 'Manage' | 'Install app' | 'Request install' | 'Request again';
   href: string;
   primary: boolean;
 }
@@ -88,7 +88,11 @@ export class GithubAccountRows {
       return {
         badge: { kind: 'requested', label: 'Install requested · pending' },
         detail: 'It shows as installed once an owner approves it on GitHub.',
-        action: null,
+        action: {
+          label: 'Request again',
+          href: install.installUrl,
+          primary: false,
+        },
       };
     }
     const requestable = install.state === 'requestable';
