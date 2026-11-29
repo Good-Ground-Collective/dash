@@ -120,6 +120,10 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
 
 export const githubFeedMyPullRequestSchema = githubFeedPullRequestSchema.extend(
   {
+    headRef: z
+      .string()
+      .default('')
+      .describe('The branch the pull request is opened from.'),
     failingChecks: z
       .array(
         z.object({

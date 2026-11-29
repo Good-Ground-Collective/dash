@@ -1,5 +1,6 @@
 import {
   CheckJobLogsForbiddenError,
+  CheckJobLogsRateLimitedError,
   CheckJobNotFoundError,
   checkJobReportSchema,
 } from '@dash/integrations-core';
@@ -13,7 +14,10 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
-import { jobReportLifetimeMs } from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
+import {
+  excerptlessReportLifetimeMs,
+  jobReportLifetimeMs,
+} from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
@@ -145,6 +149,23 @@ describe('GET /integrations/github/check-jobs/:jobId permission', () => {
   });
 });
 
+describe('GET /integrations/github/check-jobs/:jobId rate limiting', () => {
+  it('answers 429 with a message the page can show when GitHub is limiting the App', async () => {
+    const harness = await ServedGithubFeed.synced();
+    harness.jobs.failure = new CheckJobLogsRateLimitedError({
+      repository: 'acme/app',
+    });
+
+    const response = await Served.job({ harness });
+
+    expect(response.statusCode).toBe(429);
+    expect(response.json()).toMatchObject({
+      code: 'CHECK_LOGS_RATE_LIMITED',
+      message: 'GitHub is rate-limiting Dash; try again shortly',
+    });
+  });
+});
+
 describe('GET /integrations/github/check-jobs/:jobId caching', () => {
   it('reads GitHub once for ten minutes, then again', async () => {
     const harness = await ServedGithubFeed.synced();
@@ -157,5 +178,42 @@ describe('GET /integrations/github/check-jobs/:jobId caching', () => {
     vi.setSystemTime(fixedNow.getTime() + jobReportLifetimeMs);
     await Served.job({ harness });
     expect(harness.jobs.queries).toHaveLength(2);
+  });
+
+  it('holds a report without a log excerpt for one minute, then reads GitHub again', async () => {
+    const harness = await ServedGithubFeed.synced();
+    const report = FakeCheckJobLogs.failedBuild();
+    harness.jobs.report = {
+      ...report,
+      failingStep: { number: 2, name: 'Test', logTail: null },
+    };
+
+    await Served.job({ harness });
+    harness.jobs.report = report;
+    vi.setSystemTime(fixedNow.getTime() + excerptlessReportLifetimeMs - 1);
+    await Served.job({ harness });
+    expect(harness.jobs.queries).toHaveLength(1);
+
+    vi.setSystemTime(fixedNow.getTime() + excerptlessReportLifetimeMs);
+    const later = await Served.job({ harness });
+
+    expect(later.json()).toMatchObject({
+      failingStep: { logTail: report.failingStep?.logTail },
+    });
+    expect(harness.jobs.queries).toHaveLength(2);
+  });
+
+  it('holds a report of a job that has no failing step', async () => {
+    const harness = await ServedGithubFeed.synced();
+    harness.jobs.report = {
+      ...FakeCheckJobLogs.failedBuild(),
+      conclusion: 'cancelled',
+      failingStep: null,
+    };
+
+    await Served.job({ harness });
+    await Served.job({ harness });
+
+    expect(harness.jobs.queries).toHaveLength(1);
   });
 });

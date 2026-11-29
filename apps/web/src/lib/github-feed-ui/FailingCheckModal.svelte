@@ -9,12 +9,33 @@
   import { MissionControlError } from '#lib/api/mission-control-error.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import type { FailingCheck } from '#lib/github-feed/ci-types.ts';
+  import { CiWording } from '#lib/github-feed/ci-wording.ts';
 
   let { check, onClose }: { check: FailingCheck; onClose: () => void } =
     $props();
   let report = $state<CheckJobReport | null>(null);
   let error = $state<string | null>(null);
   let loading = $state(false);
+  let meta = $derived(
+    [
+      check.repository,
+      report?.branch ?? check.branch,
+      (report?.headSha ?? check.headSha).slice(0, 7),
+    ]
+      .filter((part) => part !== '')
+      .join(' · '),
+  );
+  let headline = $derived(
+    report?.commitMessage ? CiWording.firstLine(report.commitMessage) : '',
+  );
+
+  function failureMessage(cause: unknown): string {
+    if (cause instanceof MissionControlError && cause.status === 403)
+      return "Dash can't read logs for this repo";
+    if (cause instanceof MissionControlError && cause.status === 429)
+      return 'GitHub is rate-limiting Dash; try again shortly';
+    return 'Could not load this check. Try opening it on GitHub.';
+  }
 
   onMount(() => {
     if (check.jobId === null) return;
@@ -25,10 +46,7 @@
         report = value;
       })
       .catch((cause: unknown) => {
-        error =
-          cause instanceof MissionControlError && cause.status === 403
-            ? "Dash can't read logs for this repo"
-            : 'Could not load this check. Try opening it on GitHub.';
+        error = failureMessage(cause);
       })
       .finally(() => {
         loading = false;
@@ -62,14 +80,10 @@
                     {...descriptionProps}
                     class="meta"
                   >
-                    {check.repository} · {report?.branch ?? check.branch} · {(
-                      report?.headSha ?? check.headSha
-                    ).slice(0, 7)}
+                    {meta}
                   </p>{/snippet}
               </Dialog.Description>
-              {#if report?.commitMessage}<p class="message">
-                  {report.commitMessage}
-                </p>{/if}
+              {#if headline !== ''}<p class="message">{headline}</p>{/if}
               {#if report}<p class="meta">
                   Run #{report.runNumber}{#if report.startedAt}
                     · {RelativeTime.since(new Date(report.startedAt))}{/if}
@@ -92,6 +106,9 @@
             {#if check.jobId === null}<p>
                 {check.description ??
                   'Details for this check are available on GitHub.'}
+              </p>{/if}
+            {#if report && report.failingStep === null}<p>
+                {CiWording.withoutFailingStep(report.conclusion)}
               </p>{/if}
             {#if report}
               {#each report.steps as step (step.number)}
@@ -205,7 +222,10 @@
   }
 
   .message {
+    max-height: calc(2 * var(--line-height-body) * 1em);
+    overflow: hidden;
     font-size: var(--font-size-sm);
+    line-height: var(--line-height-body);
   }
 
   .close {

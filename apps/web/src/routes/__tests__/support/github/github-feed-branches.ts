@@ -70,6 +70,25 @@ export class GithubFeedBranches {
     ];
   }
 
+  /** The branches with nothing watched, but with a second watched failure on `acme-labs/web`, so its square and “Needs a look” line cannot open a single check. */
+  static withTwoWatchedFailures(): StubBranch[] {
+    return GithubFeedBranches.withNothingWatched().map((branch) =>
+      branch.repository.fullName === 'acme-labs/web'
+        ? {
+            ...branch,
+            checks: [
+              ...branch.checks,
+              GithubFeedBranches.status(
+                'Deploy to Production',
+                'failure',
+                'Deploys are frozen until Monday',
+              ),
+            ],
+          }
+        : branch,
+    );
+  }
+
   /** `count` more repositories across four accounts, a few of them failing, for a table that has to hold over a hundred. */
   static many(count: number): StubBranch[] {
     return [
@@ -133,16 +152,23 @@ export class GithubFeedBranches {
     };
   }
 
-  private static status(name: string, state: CheckState): StubCheck {
+  private static status(
+    name: string,
+    state: CheckState,
+    description: string | null = null,
+  ): StubCheck {
     return {
       name,
       kind: 'status',
       app: null,
-      description: null,
+      description,
       jobId: null,
       state,
       url: null,
-      failingSince: null,
+      failingSince:
+        state === 'failure'
+          ? new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+          : null,
     };
   }
 }

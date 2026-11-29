@@ -15,6 +15,7 @@ const feedScenarioSchema = z.enum([
   'truncated',
   'busy-day',
   'ci-states',
+  'ci-multi-failure',
 ]);
 
 type FeedScenario = z.infer<typeof feedScenarioSchema>;
@@ -104,7 +105,7 @@ export class GithubFeedStub {
           }
         : {};
     const ciDay =
-      this.scenario === 'ci-states'
+      this.scenario === 'ci-states' || this.scenario === 'ci-multi-failure'
         ? { releases: GithubFeedCiDay.releases() }
         : {};
     return {
@@ -121,6 +122,9 @@ export class GithubFeedStub {
     }
     if (this.scenario === 'ci-states') {
       return GithubFeedBranches.withNothingWatched();
+    }
+    if (this.scenario === 'ci-multi-failure') {
+      return GithubFeedBranches.withTwoWatchedFailures();
     }
     return GithubFeedBranches.all();
   }

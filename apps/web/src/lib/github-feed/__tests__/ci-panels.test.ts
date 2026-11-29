@@ -157,3 +157,18 @@ describe('CiView account filter', () => {
     expect(all.squares).toHaveLength(5);
   });
 });
+
+describe('CiPanels pull request checks', () => {
+  it('carries the pull request’s head branch to each failing check, Actions or not', () => {
+    const view = new CiView({
+      feed: SampleFeed.feed({ myPullRequests: [CiSamples.failingPull()] }),
+      now,
+    });
+    const rows = view.panel('pull:PR_FAIL')?.groups[0]?.rows;
+
+    expect(rows?.flatMap((row) => row.failingCheck?.branch ?? [])).toEqual([
+      'feature/heartbeats',
+      'feature/heartbeats',
+    ]);
+  });
+});

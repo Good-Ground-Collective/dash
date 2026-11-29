@@ -159,6 +159,24 @@ test('shows permission failures and other checks without logs', async () => {
   );
   await page.keyboard.press('Escape');
   await page.unroute('**/integrations/github/check-jobs/123');
+  await page.route('**/integrations/github/check-jobs/123', async (route) => {
+    await route.fulfill({
+      status: 429,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'CHECK_LOGS_RATE_LIMITED' }),
+    });
+  });
+  await page
+    .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
+    .click();
+  await expect(page.getByRole('dialog')).toContainText(
+    'GitHub is rate-limiting Dash; try again shortly',
+  );
+  await expect(page.getByRole('dialog')).not.toContainText(
+    "Dash can't read logs for this repo",
+  );
+  await page.keyboard.press('Escape');
+  await page.unroute('**/integrations/github/check-jobs/123');
   await Ci.tile('Not watched, failing').click();
   await page
     .getByRole('dialog')
@@ -251,12 +269,21 @@ test('the failure modal stays usable on a phone', async () => {
     .click();
   const modal = page.getByRole('dialog', { name: 'Deploy to Staging' });
   await expect(modal).toContainText('Deployment failed');
+  await expect(modal).toContainText('Deploy the site');
+  await expect(modal).not.toContainText('This deploy moves the staging');
   expect((await modal.boundingBox())?.width).toBe(390);
   expect(await Ci.overflow()).toBeLessThanOrEqual(0);
   const logOverflow = await modal
     .locator('pre')
     .evaluate((element) => element.scrollWidth > element.clientWidth);
   expect(logOverflow).toBe(true);
+  const log = modal.locator('pre');
+  await log.scrollIntoViewIfNeeded();
+  const logBox = await log.boundingBox();
+  expect(logBox?.height ?? 0).toBeGreaterThan(40);
+  expect((logBox?.y ?? 0) + (logBox?.height ?? 0)).toBeLessThanOrEqual(844);
+  const bodyBox = await modal.locator('.body').boundingBox();
+  expect(bodyBox?.height ?? 0).toBeGreaterThan(120);
   for (const target of await modal.locator('button, a, summary').all()) {
     expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
       44,

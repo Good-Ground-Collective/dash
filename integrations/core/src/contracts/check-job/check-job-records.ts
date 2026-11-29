@@ -55,10 +55,18 @@ export const checkJobReportSchema = z.object({
     .datetime({ offset: true })
     .nullable()
     .describe('When the job started. Null while it is queued.'),
+  conclusion: z
+    .string()
+    .nullable()
+    .describe(
+      'How the job as a whole ended, as the provider words it, such as `failure`, `cancelled` or `timed_out`. Null while it has not finished.',
+    ),
   steps: z.array(checkJobStepSchema),
   failingStep: checkJobFailingStepSchema
     .nullable()
-    .describe('The first step that failed. Null when no step did.'),
+    .describe(
+      'The first step that failed. Null when no step did, as when the job was cancelled before one failed.',
+    ),
 });
 
 export type CheckJobQuery = z.infer<typeof checkJobQuerySchema>;

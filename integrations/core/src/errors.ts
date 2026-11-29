@@ -47,6 +47,17 @@ export class CheckJobLogsForbiddenError extends Error {
   }
 }
 
+/** The provider is limiting how fast the app may call it, so the job or its log can be read again shortly. */
+export class CheckJobLogsRateLimitedError extends Error {
+  override name = 'CheckJobLogsRateLimitedError';
+
+  constructor(props: { repository: string; cause?: unknown }) {
+    super(`The provider is rate-limiting reads of ${props.repository}`, {
+      cause: props.cause,
+    });
+  }
+}
+
 /** The provider refused a person's token or refresh token because it was revoked, expired or already spent. They must authorize again. */
 export class GrantRevokedError extends Error {
   override name = 'GrantRevokedError';

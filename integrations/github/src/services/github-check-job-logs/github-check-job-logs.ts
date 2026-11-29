@@ -1,6 +1,7 @@
 import {
   type CheckJobLogs,
   CheckJobLogsForbiddenError,
+  CheckJobLogsRateLimitedError,
   CheckJobNotFoundError,
   type CheckJobQuery,
   checkJobQuerySchema,
@@ -11,6 +12,11 @@ import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import {
+  type GithubFailureStatus,
+  githubFailureStatusSchema,
+} from '#src/services/github-check-job-logs/github-failure-status.ts';
+import type { GithubJobCall } from '#src/services/github-check-job-logs/github-job-call.ts';
+import {
   type GithubJob,
   githubJobSchema,
   type GithubJobStep,
@@ -18,47 +24,35 @@ import {
   githubWorkflowRunSchema,
 } from '#src/contracts/github-job-response.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { GithubJobLogExcerpt } from '#src/services/github-check-job-logs/github-job-log-excerpt.ts';
+import { GithubFailingStepLog } from '#src/services/github-check-job-logs/github-failing-step-log.ts';
 
 const failedConclusions = new Set(['failure', 'timed_out']);
-const logGoneStatuses = new Set([404, 410]);
-
 const githubCheckJobLogsPropsSchema = githubAppConfigSchema
   .pick({ appId: true, privateKey: true })
   .extend({
     request: z.custom<GithubRequest>((value) => value instanceof Function),
   });
 
-interface Call {
-  headers: { authorization: string };
-  owner: string;
-  repo: string;
-}
-
-const failureStatusSchema = z.object({ status: z.number() });
-
-const logTextSchema = z.union([
-  z.string(),
-  z
-    .instanceof(ArrayBuffer)
-    .transform((bytes) => new TextDecoder().decode(bytes)),
-]);
-
 /**
  * A job of a workflow run, read as the App's installation: the job and its steps, the run it
  * belongs to, and the log of the first failed step. GitHub's step log endpoint redirects
- * to that step's output, which is sanitized and limited to its last 40 lines.
- * Rejects as `CheckJobLogs` says: a 404 from GitHub is a missing job and a 403 is the App
- * lacking the Actions read permission.
+ * to that step's output, which is sanitized and limited to its last 40 lines. When GitHub
+ * answers that endpoint with a 404 or 410, the log of the whole job is read instead and the
+ * failing step's lines are cut out of it by step timing and the runner's markers.
+ * Rejects as `CheckJobLogs` says: a 404 from GitHub is a missing job, a 403 is the App
+ * lacking the Actions read permission, and a 429, or a 403 that carries rate-limit
+ * headers, is GitHub limiting the App.
  */
 export class GithubCheckJobLogs implements CheckJobLogs {
   private readonly request: GithubRequest;
+  private readonly stepLog: GithubFailingStepLog;
   private readonly auth: ReturnType<typeof createAppAuth>;
 
   constructor(props: z.input<typeof githubCheckJobLogsPropsSchema>) {
     const { appId, privateKey, request } =
       githubCheckJobLogsPropsSchema.parse(props);
     this.request = request;
+    this.stepLog = new GithubFailingStepLog({ request });
     this.auth = createAppAuth({ appId, privateKey, request });
   }
 
@@ -76,17 +70,20 @@ export class GithubCheckJobLogs implements CheckJobLogs {
     const failing = job.steps.find(({ conclusion }) =>
       failedConclusions.has(conclusion ?? ''),
     );
-    const log =
+    const logTail =
       failing === undefined
         ? null
         : await this.guarded(parsed, async () =>
-            this.log(call, parsed, failing.number),
+            this.stepLog.tail({ call, query: parsed, job, failing }),
           );
 
-    return GithubCheckJobLogs.report({ job, run, failing, log });
+    return GithubCheckJobLogs.report({ job, run, failing, logTail });
   }
 
-  private async job(call: Call, query: CheckJobQuery): Promise<GithubJob> {
+  private async job(
+    call: GithubJobCall,
+    query: CheckJobQuery,
+  ): Promise<GithubJob> {
     const { data } = await this.request(
       'GET /repos/{owner}/{repo}/actions/jobs/{job_id}',
       { ...call, job_id: query.jobId },
@@ -94,7 +91,10 @@ export class GithubCheckJobLogs implements CheckJobLogs {
     return githubJobSchema.parse(data);
   }
 
-  private async run(call: Call, job: GithubJob): Promise<GithubWorkflowRun> {
+  private async run(
+    call: GithubJobCall,
+    job: GithubJob,
+  ): Promise<GithubWorkflowRun> {
     const { data } = await this.request(
       'GET /repos/{owner}/{repo}/actions/runs/{run_id}',
       { ...call, run_id: job.runId },
@@ -102,32 +102,7 @@ export class GithubCheckJobLogs implements CheckJobLogs {
     return githubWorkflowRunSchema.parse(data);
   }
 
-  private async log(
-    call: Call,
-    query: CheckJobQuery,
-    stepNumber: number,
-  ): Promise<string | null> {
-    try {
-      const { data } = await this.request(
-        'GET /repos/{owner}/{repo}/actions/jobs/{job_id}/steps/{step_number}/logs',
-        {
-          ...call,
-          headers: { ...call.headers, 'x-github-api-version': '2026-03-10' },
-          job_id: query.jobId,
-          step_number: stepNumber,
-        },
-      );
-      return logTextSchema.parse(data);
-    } catch (error) {
-      const status = failureStatusSchema.safeParse(error);
-      if (status.success && logGoneStatuses.has(status.data.status)) {
-        return null;
-      }
-      throw error;
-    }
-  }
-
-  /** A 404 from GitHub is a job it doesn't have, and a 403 is the App lacking the permission. Any other failure passes through. */
+  /** A 404 from GitHub is a job it doesn't have, and a 403 is the App lacking the permission unless GitHub is rate-limiting it. Any other failure passes through. */
   private async guarded<T>(
     query: CheckJobQuery,
     read: () => Promise<T>,
@@ -135,7 +110,13 @@ export class GithubCheckJobLogs implements CheckJobLogs {
     try {
       return await read();
     } catch (error) {
-      const status = failureStatusSchema.safeParse(error);
+      const status = githubFailureStatusSchema.safeParse(error);
+      if (status.success && GithubCheckJobLogs.isRateLimit(status.data)) {
+        throw new CheckJobLogsRateLimitedError({
+          repository: query.repository,
+          cause: error,
+        });
+      }
       if (status.success && status.data.status === 404) {
         throw new CheckJobNotFoundError(query);
       }
@@ -149,13 +130,25 @@ export class GithubCheckJobLogs implements CheckJobLogs {
     }
   }
 
+  private static isRateLimit(failure: GithubFailureStatus): boolean {
+    if (failure.status === 429) {
+      return true;
+    }
+    const headers = failure.response?.headers ?? {};
+    return (
+      failure.status === 403 &&
+      (headers['retry-after'] !== undefined ||
+        String(headers['x-ratelimit-remaining']) === '0')
+    );
+  }
+
   private static report(props: {
     job: GithubJob;
     run: GithubWorkflowRun;
     failing: GithubJobStep | undefined;
-    log: string | null;
+    logTail: string[] | null;
   }): CheckJobReport {
-    const { job, run, failing, log } = props;
+    const { job, run, failing, logTail } = props;
     return {
       jobName: job.name,
       jobUrl: job.url,
@@ -163,6 +156,7 @@ export class GithubCheckJobLogs implements CheckJobLogs {
       runUrl: run.url,
       branch: run.branch,
       headSha: job.headSha,
+      conclusion: job.conclusion,
       commitMessage: run.commitMessage,
       startedAt: job.startedAt,
       steps: job.steps.map((step) => ({
@@ -174,11 +168,7 @@ export class GithubCheckJobLogs implements CheckJobLogs {
       failingStep:
         failing === undefined
           ? null
-          : {
-              number: failing.number,
-              name: failing.name,
-              logTail: log === null ? null : GithubJobLogExcerpt.tail({ log }),
-            },
+          : { number: failing.number, name: failing.name, logTail },
     };
   }
 

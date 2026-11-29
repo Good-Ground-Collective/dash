@@ -62,6 +62,7 @@ export class SampleFeed {
   ): GithubFeedMyPullRequest {
     return {
       ...SampleFeed.pull(),
+      headRef: 'feature/heartbeats',
       failingChecks: [],
       checkCount: 0,
       ...overrides,

@@ -184,7 +184,7 @@ export class CiPanels {
         failingCheck: {
           name: check.name,
           repository: pull.repository.fullName,
-          branch: '',
+          branch: pull.headRef,
           headSha: pull.headSha,
           href: check.url ?? `${pull.url}/checks`,
           jobId: check.jobId,

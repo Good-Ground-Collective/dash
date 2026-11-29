@@ -26,6 +26,7 @@ export class FakeCheckJobLogs implements CheckJobLogs {
       runUrl: 'https://github.com/acme/app/actions/runs/9',
       branch: 'main',
       headSha: 'main-head',
+      conclusion: 'failure',
       commitMessage: 'Fix the login redirect',
       startedAt: '2026-11-26T10:00:00Z',
       steps: [

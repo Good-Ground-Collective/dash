@@ -1,5 +1,15 @@
 /** A failed Actions job for CI interaction tests. */
 export class GithubCiJobStub {
+  /** A commit message of a subject line and several long paragraphs, as a squash merge leaves it. */
+  static longCommitMessage(): string {
+    const paragraph =
+      'This deploy moves the staging release onto the new runner image, retries the smoke checks when the cache is cold, and keeps the previous artifact around for a day in case the rollout has to be undone by hand.';
+    return [
+      'Deploy the site',
+      ...Array.from({ length: 6 }, () => paragraph),
+    ].join('\n\n');
+  }
+
   static report() {
     return {
       status: 200,
@@ -10,7 +20,8 @@ export class GithubCiJobStub {
         runUrl: 'https://github.com/acme-labs/web/actions/runs/42',
         branch: 'main',
         headSha: 'c0ffee2',
-        commitMessage: 'Deploy the site',
+        conclusion: 'failure',
+        commitMessage: GithubCiJobStub.longCommitMessage(),
         startedAt: '2026-11-28T12:00:00Z',
         steps: [
           {
