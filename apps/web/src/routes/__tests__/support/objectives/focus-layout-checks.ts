@@ -5,10 +5,10 @@ import { EpicGeometries } from './epic-geometry.ts';
 export class FocusLayoutChecks {
   static async hiddenEmptyDueDates(
     rows: Locator,
-    expected: number,
+    expectedCount: number,
   ): Promise<void> {
     const emptyDueCells = rows.locator('.due.empty');
-    await expect(emptyDueCells).toHaveCount(expected);
+    await expect(emptyDueCells).toHaveCount(expectedCount);
     for (const cell of await emptyDueCells.all()) {
       await expect(cell).toBeHidden();
     }
