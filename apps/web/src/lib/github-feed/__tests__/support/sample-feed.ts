@@ -70,6 +70,8 @@ export class SampleFeed {
   static check(overrides: Partial<GithubFeedCheck> = {}): GithubFeedCheck {
     return {
       name: 'build',
+      jobId: null,
+      description: null,
       kind: 'check_run',
       app: 'github-actions',
       state: 'success',

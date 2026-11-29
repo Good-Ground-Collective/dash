@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { CiView } from '#lib/github-feed/ci-view.ts';
+  import type { FailingCheck } from '#lib/github-feed/ci-types.ts';
+  import FailingCheckModal from '#lib/github-feed-ui/FailingCheckModal.svelte';
   import CiSlideOut from '#lib/github-feed-ui/CiSlideOut.svelte';
   import CiTiles from '#lib/github-feed-ui/CiTiles.svelte';
   import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';
@@ -9,8 +11,10 @@
 
   let { ci }: { ci: CiView } = $props();
 
+  let failingCheck = $state<FailingCheck | null>(null);
   let openId = $state<string | null>(null);
   let opener: HTMLElement | null = null;
+  let checkOpener: HTMLElement | null = null;
 
   let panel = $derived(openId === null ? null : ci.panel(openId));
   let squares = $derived(ci.squares);
@@ -20,6 +24,18 @@
   function open(id: string, trigger: HTMLElement): void {
     opener = trigger;
     openId = id;
+  }
+
+  function openCheck(check: FailingCheck, trigger: HTMLElement): void {
+    checkOpener = trigger;
+    failingCheck = check;
+  }
+
+  async function closeCheck(): Promise<void> {
+    failingCheck = null;
+    await tick();
+    checkOpener?.focus();
+    checkOpener = null;
   }
 
   async function close(): Promise<void> {
@@ -37,7 +53,7 @@
       {#snippet aside()}
         {squares.length} repos · watched checks only · choose a square
       {/snippet}
-      <RepoStatusGrid {squares} onOpen={open} />
+      <RepoStatusGrid {squares} onOpen={open} onOpenCheck={openCheck} />
     </HomeSection>
   </div>
   <div class="column side">
@@ -57,7 +73,9 @@
                 type="button"
                 class="line"
                 onclick={(event) => {
-                  open(line.panel, event.currentTarget);
+                  if (line.failingCheck)
+                    openCheck(line.failingCheck, event.currentTarget);
+                  else open(line.panel, event.currentTarget);
                 }}
               >
                 <span class="line-title">{line.title}</span>
@@ -83,7 +101,11 @@
 </div>
 
 {#if panel !== null}
-  <CiSlideOut {panel} onClose={close} />
+  <CiSlideOut {panel} onClose={close} onOpenCheck={openCheck} />
+{/if}
+
+{#if failingCheck !== null}
+  <FailingCheckModal check={failingCheck} onClose={closeCheck} />
 {/if}
 
 <style>

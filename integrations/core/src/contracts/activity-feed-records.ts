@@ -88,6 +88,11 @@ export const activityCheckSchema = z.object({
   url: webUrlSchema
     .nullable()
     .describe('Where the provider shows the check’s details.'),
+  description: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The check’s own summary, when supplied.'),
   workflowRunId: z
     .int()
     .nullable()

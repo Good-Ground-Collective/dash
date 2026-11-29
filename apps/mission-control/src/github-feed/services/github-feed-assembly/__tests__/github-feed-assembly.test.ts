@@ -290,7 +290,14 @@ describe('GithubFeedAssembly pull request checks', () => {
       expect.objectContaining({
         id: 'PR_2',
         failingChecks: [
-          { name: 'lint', url: 'https://github.com/acme/app/runs/2' },
+          {
+            name: 'lint',
+            description: 'Lint failed',
+            kind: 'check_run',
+            app: 'github-actions',
+            url: 'https://github.com/acme/app/runs/2',
+            jobId: 12,
+          },
         ],
         checkCount: 5,
       }),

@@ -195,6 +195,7 @@ describe.skipIf(databaseUrl === null)(
         at: fourth,
       });
 
+      expect(Checks.lintOf(first)?.description).toBe('Lint failed');
       expect(Checks.lintOf(first)?.failingSince).toBe(fixedNow.toISOString());
       expect(Checks.lintOf(again)?.failingSince).toBe(fixedNow.toISOString());
       expect(Checks.lintOf(passing)?.failingSince).toBeNull();

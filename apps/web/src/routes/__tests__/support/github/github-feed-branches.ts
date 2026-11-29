@@ -20,6 +20,8 @@ export interface StubCheck {
   state: CheckState;
   url: string | null;
   failingSince: string | null;
+  jobId: number | null;
+  description: string | null;
 }
 
 /** The populated feed's default branches for `GithubFeedStub`, with the checks a person would pick between. */
@@ -119,6 +121,9 @@ export class GithubFeedBranches {
       name,
       kind: 'check_run',
       app: 'github-actions',
+      description:
+        name === 'Lighthouse CI' ? 'Performance budget exceeded' : null,
+      jobId: name === 'Deploy to Staging' && state === 'failure' ? 123 : null,
       state,
       url: null,
       failingSince:
@@ -133,6 +138,8 @@ export class GithubFeedBranches {
       name,
       kind: 'status',
       app: null,
+      description: null,
+      jobId: null,
       state,
       url: null,
       failingSince: null,

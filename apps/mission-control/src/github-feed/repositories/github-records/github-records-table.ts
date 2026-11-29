@@ -1,5 +1,7 @@
 import {
+  bigint,
   boolean,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -156,6 +158,7 @@ export const githubCheckRollupTable = pgTable(
  * One check of a head commit, by name: every check on a repository's default branch head,
  * and the failing ones on the head of a pull request of the viewer's. `failing_since`
  * is when the check started failing, and survives reads that find it still failing.
+ * `job_id` and `workflow_run_id` name the Actions job and run behind a check run, and are null for anything else.
  */
 export const githubCheckTable = pgTable(
   'github_check',
@@ -175,6 +178,9 @@ export const githubCheckTable = pgTable(
       enum: ['success', 'failure', 'pending', 'neutral', 'skipped'],
     }).notNull(),
     url: text('url'),
+    workflowRunId: bigint('workflow_run_id', { mode: 'number' }),
+    jobId: bigint('job_id', { mode: 'number' }),
+    description: text('description'),
     failingSince: timestamp('failing_since', { withTimezone: true }),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },
@@ -182,6 +188,7 @@ export const githubCheckTable = pgTable(
     primaryKey({
       columns: [table.connectionId, table.subjectNodeId, table.name],
     }),
+    index('github_check_job_id_idx').on(table.jobId),
   ],
 );
 

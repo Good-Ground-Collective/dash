@@ -214,6 +214,15 @@ describe('CiView needs a look', () => {
         title: 'acme-labs/web · main',
         detail: 'Deploy to Staging',
         panel: 'repo:acme-labs/web',
+        failingCheck: {
+          name: 'Deploy to Staging',
+          description: null,
+          repository: 'acme-labs/web',
+          branch: 'main',
+          headSha: 'def456',
+          href: 'https://github.com/acme-labs/web/commit/def456/checks',
+          jobId: null,
+        },
       },
       {
         id: 'pull:PR_FAIL',

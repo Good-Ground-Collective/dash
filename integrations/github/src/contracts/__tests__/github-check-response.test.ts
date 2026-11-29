@@ -32,7 +32,12 @@ describe('githubCheckContextSchema check runs', () => {
       checkRunNode({ name: 'build', workflowRunId: 77, jobId: 9001 }),
     );
     const other = githubCheckContextSchema.parse(
-      checkRunNode({ name: 'vercel', app: 'vercel', jobId: 5 }),
+      checkRunNode({
+        name: 'vercel',
+        app: 'vercel',
+        jobId: 5,
+        workflowRunId: 77,
+      }),
     );
 
     expect(actions).toMatchObject({
@@ -46,6 +51,21 @@ describe('githubCheckContextSchema check runs', () => {
       workflowRunId: null,
       jobId: null,
     });
+  });
+});
+
+describe('githubCheckContextSchema descriptions', () => {
+  it('keeps the provider’s summary and status description', () => {
+    const run = githubCheckContextSchema.parse({
+      ...checkRunNode({ name: 'coverage' }),
+      summary: 'Coverage fell below target',
+    });
+    const status = githubCheckContextSchema.parse({
+      ...statusContextNode({ context: 'deploy' }),
+      description: 'Deployment failed',
+    });
+    expect(run.description).toBe('Coverage fell below target');
+    expect(status.description).toBe('Deployment failed');
   });
 });
 

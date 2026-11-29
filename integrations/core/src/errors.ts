@@ -27,6 +27,26 @@ export class TrackerAccountUnsupportedError extends Error {
   }
 }
 
+/** The provider has no such job in that repository, or it was removed. */
+export class CheckJobNotFoundError extends Error {
+  override name = 'CheckJobNotFoundError';
+
+  constructor(props: { repository: string; jobId: number }) {
+    super(`${props.repository} has no job ${String(props.jobId)}`);
+  }
+}
+
+/** The provider refused to show a job or its log to the app, which lacks the permission to read pipeline runs. */
+export class CheckJobLogsForbiddenError extends Error {
+  override name = 'CheckJobLogsForbiddenError';
+
+  constructor(props: { repository: string; cause?: unknown }) {
+    super(`The app may not read job logs of ${props.repository}`, {
+      cause: props.cause,
+    });
+  }
+}
+
 /** The provider refused a person's token or refresh token because it was revoked, expired or already spent. They must authorize again. */
 export class GrantRevokedError extends Error {
   override name = 'GrantRevokedError';

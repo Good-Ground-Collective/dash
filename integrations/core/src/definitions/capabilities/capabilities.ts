@@ -1,4 +1,5 @@
 import type { ActivityFeed } from '#src/contracts/activity-feed.ts';
+import type { CheckJobLogs } from '#src/contracts/check-job/check-job-logs.ts';
 import type { ConnectFlow } from '#src/contracts/connect-flow.ts';
 import type { CustomFieldReader } from '#src/contracts/custom-fields.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
@@ -26,4 +27,9 @@ export const connectFlowCapability = new Capability<ConnectFlow>({
 /** A person's open work through an installation of the provider's app, for `owned` connections. */
 export const activityFeedCapability = new Capability<ActivityFeed>({
   name: 'activity-feed',
+});
+
+/** One pipeline job and the end of its failing step's log, read on demand through an installation of the provider's app, for `owned` connections. */
+export const checkJobLogsCapability = new Capability<CheckJobLogs>({
+  name: 'check-job-logs',
 });

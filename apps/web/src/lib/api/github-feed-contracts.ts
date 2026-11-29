@@ -15,6 +15,15 @@ const checkOutcomeSchema = z.enum([
   'skipped',
 ]);
 
+const checkJobIdSchema = z
+  .number()
+  .int()
+  .nullable()
+  .default(null)
+  .describe(
+    'The Actions job whose log can be read. Null for other checks and older feed responses without a job ID.',
+  );
+
 export const githubFeedConnectionSchema = z.object({
   id: z.string(),
   accountLogin: z.string(),
@@ -103,7 +112,21 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
 export const githubFeedMyPullRequestSchema = githubFeedPullRequestSchema.extend(
   {
     failingChecks: z
-      .array(z.object({ name: z.string(), url: linkSchema.nullable() }))
+      .array(
+        z.object({
+          name: z.string(),
+          kind: z.enum(['check_run', 'status']),
+          app: z
+            .string()
+            .nullable()
+            .describe(
+              'The app that reported a check run. Null for a commit status.',
+            ),
+          url: linkSchema.nullable(),
+          description: z.string().nullable().default(null),
+          jobId: checkJobIdSchema,
+        }),
+      )
       .describe(
         'The checks failing on the head commit, as many as Dash could name.',
       ),
@@ -125,6 +148,8 @@ export const githubFeedCheckSchema = z.object({
     .describe('The app that reported a check run. Null for a commit status.'),
   state: checkOutcomeSchema,
   url: linkSchema.nullable(),
+  description: z.string().nullable().default(null),
+  jobId: checkJobIdSchema,
   failingSince: z.coerce
     .date()
     .nullable()

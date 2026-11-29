@@ -3,8 +3,10 @@ import type {
   GithubRecords,
   GithubReleaseRead,
 } from '#src/github-feed/contracts/github-records.ts';
+import type { CheckJobTarget } from '#src/github-feed/contracts/check-job-target.ts';
 import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
 import { recentActivityRetentionMs } from '#src/github-feed/definitions/feed-retention/feed-retention.ts';
+import type { CheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import type {
   ConnectionRecords,
   GithubRecordReader,
@@ -22,7 +24,7 @@ interface StoredSync {
 
 /** Connections and their GitHub rows in memory, replaced whole on each read the way the tables are upserted and pruned. */
 export class InMemoryGithubRecords
-  implements GithubRecordReader, GithubRecordWriter
+  implements GithubRecordReader, GithubRecordWriter, CheckJobRepository
 {
   readonly targets: GithubSyncTarget[] = [];
   readonly syncs = new Map<string, StoredSync>();
@@ -93,6 +95,44 @@ export class InMemoryGithubRecords
           records: sync?.records ?? InMemoryGithubRecords.empty(),
         };
       });
+  }
+
+  async checkJobFor(props: {
+    connectedBy: string;
+    jobId: number;
+  }): Promise<CheckJobTarget | null> {
+    for (const target of this.targets) {
+      const records = this.syncs.get(target.connectionId)?.records ?? null;
+      const check = records?.checks.find(({ jobId }) => jobId === props.jobId);
+      if (
+        records === null ||
+        check === undefined ||
+        target.connectedBy !== props.connectedBy ||
+        target.kind !== 'owned' ||
+        target.suspended ||
+        target.installationId === null
+      ) {
+        continue;
+      }
+
+      const repositoryNodeId =
+        check.subjectKind === 'pull_request'
+          ? records.pullRequests.find(
+              ({ nodeId }) => nodeId === check.subjectNodeId,
+            )?.repositoryNodeId
+          : check.subjectNodeId;
+      const repository = records.repositories.find(
+        ({ nodeId }) => nodeId === repositoryNodeId,
+      );
+      if (repository !== undefined) {
+        return {
+          connectionId: target.connectionId,
+          installationId: target.installationId,
+          repository: repository.fullName,
+        };
+      }
+    }
+    return null;
   }
 
   async replace(props: {

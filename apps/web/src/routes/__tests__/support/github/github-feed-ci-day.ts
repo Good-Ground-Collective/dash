@@ -1,6 +1,6 @@
 import { GithubFeedItems } from './github-feed-items.ts';
 
-/** The releases for the CI tab's “Releases today”: one published a minute ago and one a day and a half ago. */
+/** The releases for the CI tab's “Releases today”: one published at the request time and one a day and a half earlier. */
 export class GithubFeedCiDay {
   static releases() {
     return [
@@ -8,7 +8,7 @@ export class GithubFeedCiDay {
         repo: 'acme-labs/api',
         tag: 'v3.0.0',
         name: 'API 3.0.0',
-        minutes: 1,
+        minutes: 0,
       }),
       GithubFeedItems.release({
         repo: 'acme-labs/web',

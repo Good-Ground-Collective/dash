@@ -48,8 +48,15 @@ const wire = {
       headSha: 'a1b2c3d',
       requestedReviewers: [],
       checks: null,
-      failingChecks: [],
-      checkCount: 0,
+      failingChecks: [
+        {
+          name: 'build',
+          kind: 'check_run',
+          app: 'github-actions',
+          url: 'https://github.com/acme/web/actions/runs/9',
+        },
+      ],
+      checkCount: 1,
     },
   ],
   recentMerges: [],
@@ -116,6 +123,8 @@ describe('HttpGithubFeed', () => {
     expect(answer.defaultBranches[0]?.checks[0]?.failingSince).toEqual(
       new Date('2026-11-24T08:00:00Z'),
     );
+    expect(answer.defaultBranches[0]?.checks[0]?.jobId).toBeNull();
+    expect(answer.myPullRequests[0]?.failingChecks[0]?.jobId).toBeNull();
     expect(answer.myPullRequests[0]?.createdAt).toEqual(
       new Date('2026-11-20T08:00:00Z'),
     );

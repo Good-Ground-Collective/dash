@@ -1,6 +1,7 @@
 import {
   activityFeedCapability,
   Capability,
+  checkJobLogsCapability,
   connectFlowCapability,
   customFieldsCapability,
   sourceControlCapability,
@@ -31,15 +32,17 @@ describe('GithubIntegration', () => {
     expect(integration.capability(customFieldsCapability)).toBeDefined();
   });
 
-  it('offers the connect flow, activity feed and task tracking only when the App is configured', () => {
+  it('offers the connect flow, activity feed, task tracking and check job logs only when the App is configured', () => {
     const withApp = new GithubIntegration({ id: 'github', app: appConfig });
 
     expect(integration.capability(connectFlowCapability)).toBeUndefined();
     expect(integration.capability(activityFeedCapability)).toBeUndefined();
     expect(integration.capability(taskTrackerCapability)).toBeUndefined();
+    expect(integration.capability(checkJobLogsCapability)).toBeUndefined();
     expect(withApp.capability(connectFlowCapability)).toBeDefined();
     expect(withApp.capability(activityFeedCapability)).toBeDefined();
     expect(withApp.capability(taskTrackerCapability)).toBeDefined();
+    expect(withApp.capability(checkJobLogsCapability)).toBeDefined();
   });
 
   it('offers nothing else', () => {

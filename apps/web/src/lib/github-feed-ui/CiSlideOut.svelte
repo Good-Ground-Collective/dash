@@ -1,8 +1,16 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type { CiPanel } from '#lib/github-feed/ci-types.ts';
+  import type { CiPanel, FailingCheck } from '#lib/github-feed/ci-types.ts';
 
-  let { panel, onClose }: { panel: CiPanel; onClose: () => void } = $props();
+  let {
+    panel,
+    onClose,
+    onOpenCheck,
+  }: {
+    panel: CiPanel;
+    onClose: () => void;
+    onOpenCheck: (check: FailingCheck, trigger: HTMLElement) => void;
+  } = $props();
 
   let isEmpty = $derived(
     panel.groups.every((group) => group.rows.length === 0),
@@ -71,7 +79,23 @@
                   {#each group.rows as row (row.id)}
                     <li>
                       <div class="text">
-                        <span class="title">{row.title}</span>
+                        {#if row.failingCheck}
+                          <button
+                            class="check-title"
+                            type="button"
+                            onclick={(event) => {
+                              if (row.failingCheck)
+                                onOpenCheck(
+                                  row.failingCheck,
+                                  event.currentTarget,
+                                );
+                            }}
+                          >
+                            {row.title}
+                          </button>
+                        {:else}
+                          <span class="title">{row.title}</span>
+                        {/if}
                         <span class="detail">
                           <span class="context">{row.context}</span>
                           {#if row.detail !== null}
@@ -214,6 +238,18 @@
     flex: 1 1 auto;
     gap: 2px;
     min-width: 0;
+  }
+
+  .check-title {
+    min-height: var(--touch-target);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    text-align: left;
+    cursor: pointer;
   }
 
   .title {

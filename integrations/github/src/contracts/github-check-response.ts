@@ -26,6 +26,7 @@ export interface GithubCheckContext {
   app: string | null;
   state: ActivityCheckState;
   url: string | null;
+  description: string | null;
   workflowRunId: number | null;
   jobId: number | null;
 }
@@ -64,6 +65,7 @@ const checkRunContextSchema = z
     conclusion: z.string().nullable(),
     detailsUrl: detailsUrlSchema,
     completedAt: z.iso.datetime({ offset: true }).nullable(),
+    summary: z.string().nullish(),
     databaseId: z.int().nullable(),
     checkSuite: z
       .object({
@@ -73,15 +75,23 @@ const checkRunContextSchema = z
       .nullable(),
   })
   .transform((node): GithubCheckContext => {
-    const workflowRunId = node.checkSuite?.workflowRun?.databaseId ?? null;
+    const workflowRunId =
+      node.checkSuite?.app?.slug === 'github-actions'
+        ? (node.checkSuite.workflowRun?.databaseId ?? null)
+        : null;
     return {
       name: node.name,
       kind: 'check_run',
       app: node.checkSuite?.app?.slug ?? null,
       state: CheckStates.ofCheckRun(node),
       url: node.detailsUrl,
+      description: node.summary ?? null,
       workflowRunId,
-      jobId: workflowRunId === null ? null : node.databaseId,
+      jobId:
+        workflowRunId === null ||
+        node.checkSuite?.app?.slug !== 'github-actions'
+          ? null
+          : node.databaseId,
     };
   });
 
@@ -99,6 +109,7 @@ const statusContextSchema = z
     app: null,
     state: CheckStates.ofStatus(node.state),
     url: node.targetUrl,
+    description: node.description,
     workflowRunId: null,
     jobId: null,
   }));
