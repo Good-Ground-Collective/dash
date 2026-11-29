@@ -86,7 +86,7 @@ export class GithubFeedStub {
         ...GithubFeedStub.connection(night, 'night-shift', 190),
         lastError: 'GitHub rate-limited the read. Dash will try again soon.',
       },
-      GithubFeedStub.connection(ada, 'ada', 4),
+      GithubFeedStub.connection(ada, 'ada', 4, 'user'),
     ];
     if (this.scenario === 'empty') {
       return { status: 200, body: { connections, ...empty } };
@@ -129,12 +129,13 @@ export class GithubFeedStub {
     id: string,
     accountLogin: string,
     minutesAgo: number | null,
+    accountKind: 'organization' | 'user' = 'organization',
   ) {
     return {
       id,
       accountLogin,
       kind: 'owned',
-      accountKind: 'organization',
+      accountKind,
       lastSyncedAt:
         minutesAgo === null ? null : GithubFeedItems.ago(minutesAgo),
       lastError: null,
