@@ -53,7 +53,7 @@
         <ProgressMeter progress={row.progress} />
         <span class="due" class:empty={row.due === null}>
           {#if row.due !== null}
-            <Chip tone="neutral" dash={row.due.fromDash} due>
+            <Chip tone="neutral" dash={row.due.fromDash} column>
               <DashFieldLabel field={row.due} />
             </Chip>
           {/if}

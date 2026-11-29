@@ -238,18 +238,13 @@ test('a signed-out reload skips organisation lookups', async () => {
   await page.route('**/integrations/github/accounts?*', (route) =>
     route.fulfill({ status: 401 }),
   );
-  const lookup = page.waitForRequest(
-    '**/integrations/github/accounts/lookup*',
-    {
-      timeout: 1000,
-    },
-  );
 
-  await connectGithub.returnToTab(401);
-  await expect(connectGithub.accounts()).toContainText(
-    'Your Dash session ended',
-  );
-  await expect(lookup).rejects.toThrow();
+  await connectGithub.expectNoLookups(async () => {
+    await connectGithub.returnToTab(401);
+    await expect(connectGithub.accounts()).toContainText(
+      'Your Dash session ended',
+    );
+  });
 
   await page.unroute('**/integrations/github/accounts?*');
   await connectGithub.returnToTab(200);
@@ -291,19 +286,13 @@ test('the list shows as soon as it loads, without waiting for the organisation l
 test('no organisation lookups run when the list isn’t linked', async () => {
   await expect(connectGithub.row('initech')).toBeVisible();
   await connectGithub.scenario('authorize');
-  const lookup = page.waitForRequest(
-    '**/integrations/github/accounts/lookup*',
-    {
-      timeout: 1000,
-    },
-  );
 
-  await connectGithub.returnToTab(200);
-
-  await expect(
-    connectGithub.accounts().getByRole('link', { name: 'Connect GitHub' }),
-  ).toBeVisible();
-  await expect(lookup).rejects.toThrow();
+  await connectGithub.expectNoLookups(async () => {
+    await connectGithub.returnToTab(200);
+    await expect(
+      connectGithub.accounts().getByRole('link', { name: 'Connect GitHub' }),
+    ).toBeVisible();
+  });
   await connectGithub.scenario('linked');
 });
 
