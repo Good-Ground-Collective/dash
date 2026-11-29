@@ -189,7 +189,11 @@ test.describe('the slide-out of a repository with two watched failures', () => {
     const sheet = page.getByRole('dialog', { name: 'acme-labs/web' });
     await expect(sheet).toBeVisible();
 
-    await page.mouse.click(40, 400);
+    const box = await sheet.boundingBox();
+    if (box === null) {
+      throw new Error('The open sheet has a bounding box');
+    }
+    await page.mouse.click(box.x / 2, box.y + box.height / 2);
 
     await expect(sheet).toBeHidden();
     await expect(square).toBeFocused();
