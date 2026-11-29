@@ -5,7 +5,7 @@ import { z } from 'zod';
 export const githubErrorStatusSchema = z.object({ status: z.number() });
 
 /** Calls GitHub as a person, with their GitHub App user token. */
-export class GithubUserToken {
+export class GithubUserCalls {
   /** GitHub answers 401 to a user token that was revoked or has expired, which becomes `GrantRevokedError`. */
   static async call<T>(work: () => Promise<T>): Promise<T> {
     try {
