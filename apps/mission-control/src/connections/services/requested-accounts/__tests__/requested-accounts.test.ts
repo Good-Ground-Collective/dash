@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   adaId,
   ConnectionsHarness,
+  fixedNow,
   webOrigin,
 } from '#src/connections/__tests__/support/connections-harness.ts';
 import {
@@ -86,6 +87,62 @@ describe('RequestedAccounts', () => {
     await expect(
       harness.installRequests.list({ userId: adaId, provider: 'github' }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe('RequestedAccounts asked again', () => {
+  it('offers a requested account’s install link again, and asking again moves requestedAt', async () => {
+    const harness = await reads.linked();
+    await InstallRequestReads.requestGlobex(harness);
+    const first = await InstallRequestReads.listed(harness);
+    const requested = first.find(({ account }) => account.login === 'globex');
+    if (requested?.install.state !== 'requested') {
+      throw new Error('Expected globex to read as requested');
+    }
+    expect(requested.install.requestedAt).toBe(fixedNow.toISOString());
+
+    vi.setSystemTime(fixedNow.getTime() + 60_000);
+    await (
+      await harness.start()
+    ).inject({
+      url: `/integrations/github/setup?setup_action=request&state=${ConnectionsHarness.stateOf(requested.install.installUrl)}`,
+      headers: ConnectionsHarness.cookie(adaId),
+    });
+
+    const again = await InstallRequestReads.listed(harness);
+    expect(
+      again.find(({ account }) => account.login === 'globex')?.install,
+    ).toMatchObject({
+      state: 'requested',
+      requestedAt: new Date(fixedNow.getTime() + 60_000).toISOString(),
+    });
+    expect(harness.installRequests.requests.size).toBe(1);
+  });
+});
+
+describe('RequestedAccounts reading many requests', () => {
+  it('reads at most five requested profiles at a time', async () => {
+    const harness = await reads.linked();
+    const organizations = Array.from({ length: 12 }, (_, index) => ({
+      ...globexProfile,
+      externalId: String(9000 + index),
+      login: `org-${String(index)}`,
+    }));
+    harness.flow.organizations = organizations;
+    for (const { externalId } of organizations) {
+      await harness.installRequests.record({
+        userId: adaId,
+        provider: 'github',
+        accountExternalId: externalId,
+      });
+    }
+
+    const listed = await InstallRequestReads.listed(harness);
+
+    expect(
+      listed.filter(({ account }) => account.login.startsWith('org-')),
+    ).toHaveLength(12);
+    expect(harness.flow.peakAccountReads).toBe(5);
   });
 });
 

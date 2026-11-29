@@ -149,8 +149,8 @@ export class AccountsRoutes {
   }
 
   /**
-   * An installable or requestable account's link opens the provider's install page with that
-   * account chosen. Its state names the account, so the setup callback can record a request
+   * An installable, requestable or requested account's link opens the provider's install page
+   * with that account chosen. Its state names the account, so the setup callback can record a request
    * for it: the provider's request redirect doesn't say which account it was for.
    */
   private withLinks(props: {
@@ -158,21 +158,22 @@ export class AccountsRoutes {
     base: ConnectStateRequest;
   }): ConnectableAccount {
     const { account, install } = props.entry;
-    if (install.state !== 'installable' && install.state !== 'requestable') {
+    if (install.state === 'installed') {
       return { account, install };
     }
+    const installUrl = this.flow.installUrl({
+      state: this.state.issue({
+        ...props.base,
+        targetAccountId: account.externalId,
+      }),
+      targetAccountId: account.externalId,
+    });
     return {
       account,
-      install: {
-        state: install.state,
-        installUrl: this.flow.installUrl({
-          state: this.state.issue({
-            ...props.base,
-            targetAccountId: account.externalId,
-          }),
-          targetAccountId: account.externalId,
-        }),
-      },
+      install:
+        install.state === 'requested'
+          ? { ...install, installUrl }
+          : { state: install.state, installUrl },
     };
   }
 }
