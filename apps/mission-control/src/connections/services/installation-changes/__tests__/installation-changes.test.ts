@@ -33,6 +33,7 @@ beforeEach(async () => {
   connections.owned.clear();
   flow.suspendedInstallations.clear();
   flow.unavailableReads = 0;
+  flow.deletedInstallations.clear();
   await connections.saveOwned({
     provider: 'github',
     connectedBy: adaId,
@@ -137,5 +138,31 @@ describe('OwnedInstallationChanges for repositories', () => {
 
     expect(await connections.listOwned({ provider: 'github' })).toHaveLength(1);
     expect(await Stored.acme()).toMatchObject({ suspended: false });
+  });
+});
+
+describe('OwnedInstallationChanges for an installation the provider no longer has', () => {
+  it.each(['suspended', 'unsuspended', 'repositoriesChanged'] as const)(
+    'removes the connection when a %s change finds the installation gone',
+    async (change) => {
+      flow.deletedInstallations.add('42');
+
+      await Changes.apply(change);
+
+      expect(await Stored.acme()).toBeUndefined();
+    },
+  );
+
+  it('removes a suspended connection when its unsuspension finds the installation gone', async () => {
+    await connections.setSuspended({
+      provider: 'github',
+      installationId: '42',
+      suspended: true,
+    });
+    flow.deletedInstallations.add('42');
+
+    await Changes.apply('unsuspended');
+
+    expect(await Stored.acme()).toBeUndefined();
   });
 });

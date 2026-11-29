@@ -48,7 +48,10 @@ export interface WebhookDispatch {
  * dispatched. A delivery is stored pending before its first attempt starts. Every minute a
  * schedule looks at each delivery still pending: it starts the first attempt if a crash kept
  * it from starting, leaves a running attempt alone, and starts another after one that failed,
- * up to ten, so neither a crash nor a provider outage loses a change.
+ * up to ten, so neither a crash nor a provider outage loses a change. Changes to one
+ * installation run one at a time, so a suspension and the unsuspension that lifts it can't read
+ * the provider and then write their results in the opposite order; deliveries for different
+ * installations, and those that change nothing, still run side by side.
  */
 export class DbosWebhookDispatch implements WebhookDispatch, WorkflowModule {
   private readonly registry: WebhookEventRegistry;
@@ -82,7 +85,10 @@ export class DbosWebhookDispatch implements WebhookDispatch, WorkflowModule {
     if (this.registered === null) {
       throw new WebhookWorkflowsNotRegisteredError();
     }
-    await DBOS.registerQueue(queueName, { workerConcurrency: 10 });
+    await DBOS.registerQueue(queueName, {
+      workerConcurrency: 10,
+      partitionConcurrency: 1,
+    });
     await DBOS.applySchedules([
       {
         scheduleName: redispatchScheduleName,
@@ -118,6 +124,9 @@ export class DbosWebhookDispatch implements WebhookDispatch, WorkflowModule {
     await DBOS.startWorkflow(this.registered.dispatch, {
       workflowID: DbosWebhookDispatch.workflowId(props),
       queueName,
+      enqueueOptions: {
+        queuePartitionKey: DbosWebhookDispatch.partitionKey(props.delivery),
+      },
     })(props.delivery);
   }
 
@@ -197,5 +206,14 @@ export class DbosWebhookDispatch implements WebhookDispatch, WorkflowModule {
   }): string {
     const { provider, deliveryId } = props.delivery;
     return `webhook-${provider}-${deliveryId}-${props.attempt}`;
+  }
+
+  private static partitionKey(delivery: DispatchedDelivery): string {
+    const { provider, deliveryId, installationId, installationChange } =
+      delivery;
+    if (installationId !== null && installationChange !== null) {
+      return `installation-${provider}-${installationId}`;
+    }
+    return `delivery-${provider}-${deliveryId}`;
   }
 }

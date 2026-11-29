@@ -5,6 +5,7 @@ import {
   GrantRevokedError,
   type Installation,
   type InstallationChange,
+  InstallationNotFoundError,
   type UserAccounts,
   type UserGrant,
   type UserInstallation,
@@ -13,6 +14,8 @@ import {
   webhookPayloadSchema,
 } from '@dash/integrations-core';
 import { z } from 'zod';
+
+import { ReadDelay } from '#src/connections/__tests__/support/read-delay.ts';
 
 export const providerHost = 'https://forge.test';
 
@@ -119,7 +122,9 @@ export const acmeUserInstallation: UserInstallation = {
  * `x-event`: `installation` (the default) or `pull_request`. Its
  * installation is the body's `installation.id`, read only after the signature checks out.
  * Installations in `suspendedInstallations` read as suspended, and the next `unavailableReads`
- * installation reads throw `ProviderUnavailableError`, as a provider outage would.
+ * installation reads throw `ProviderUnavailableError`, as a provider outage would. Reads of
+ * installations in `deletedInstallations` throw `InstallationNotFoundError`. Each read waits
+ * as `readDelay` says.
  * `organizations` are the accounts its tokens can look up by login or id, and
  * `publicOrganizations` the memberships octocat made public. Ids in `unreadableAccounts`
  * fail to load, and `publicOrganizationsFail` makes the public list fail.
@@ -149,7 +154,9 @@ export class FakeConnectFlow implements ConnectFlow {
   publicOrganizationsFail = false;
   readonly unreadableAccounts = new Set<string>();
   readonly suspendedInstallations = new Set<string>();
+  readonly deletedInstallations = new Set<string>();
   unavailableReads = 0;
+  readonly readDelay = new ReadDelay();
   readonly manageable = new Map<string, readonly string[]>([
     ['access-1', ['42']],
     ['access-2', ['42']],
@@ -249,9 +256,7 @@ export class FakeConnectFlow implements ConnectFlow {
   async getInstallation(props: {
     installationId: string;
   }): Promise<Installation> {
-    if (this.takeUnavailableRead()) {
-      throw new ProviderUnavailableError();
-    }
+    await this.beginRead(props);
     return {
       ...acmeInstallation,
       externalId: props.installationId,
@@ -262,9 +267,7 @@ export class FakeConnectFlow implements ConnectFlow {
   async isInstallationSuspended(props: {
     installationId: string;
   }): Promise<boolean> {
-    if (this.takeUnavailableRead()) {
-      throw new ProviderUnavailableError();
-    }
+    await this.beginRead(props);
     return this.suspendedInstallations.has(props.installationId);
   }
 
@@ -306,6 +309,19 @@ export class FakeConnectFlow implements ConnectFlow {
   private refuseRevoked(props: { accessToken: string }): void {
     if (this.revoked.has(props.accessToken)) {
       throw new GrantRevokedError({ provider: 'github' });
+    }
+  }
+
+  private async beginRead(props: { installationId: string }): Promise<void> {
+    await this.readDelay.wait();
+    if (this.takeUnavailableRead()) {
+      throw new ProviderUnavailableError();
+    }
+    if (this.deletedInstallations.has(props.installationId)) {
+      throw new InstallationNotFoundError({
+        provider: 'github',
+        installationId: props.installationId,
+      });
     }
   }
 

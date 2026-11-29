@@ -52,6 +52,7 @@ beforeEach(() => {
   connections.owned.clear();
   flow.suspendedInstallations.clear();
   flow.unavailableReads = 0;
+  flow.deletedInstallations.clear();
 });
 
 afterEach(() => {
@@ -148,6 +149,18 @@ describe('DbosSuspensionRecheck recheck', () => {
       recheck.recheck({ provider: 'github', installationId: '42' }),
     ).rejects.toThrow(ProviderUnavailableError);
     expect(await Stored.find('42')).toMatchObject({ suspended: true });
+  });
+
+  it('removes a suspended connection whose installation the provider no longer has', async () => {
+    await Stored.save({ installationId: '42', suspended: true });
+    await Stored.save({ installationId: '43', suspended: true });
+    flow.deletedInstallations.add('42');
+
+    await expect(
+      recheck.recheck({ provider: 'github', installationId: '42' }),
+    ).resolves.toBe(false);
+    expect(await Stored.find('42')).toBeUndefined();
+    expect(await Stored.find('43')).toMatchObject({ suspended: true });
   });
 
   it('leaves alone a provider without a connect flow', async () => {
