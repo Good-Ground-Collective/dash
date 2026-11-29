@@ -62,16 +62,21 @@ export class HeartbeatMapper {
         ),
         condition: 'always',
         sessionModel: TextTrimmer.trim(input.model, 100),
+        clearsAwaitingPrompt: true,
       };
     }
     if (event === 'SessionEnd') {
       return {
         ...HeartbeatMapper.unconditionalPlan(context, 'complete'),
         endsSession: true,
+        clearsAwaitingPrompt: true,
       };
     }
     if (event === 'UserPromptSubmit') {
-      return HeartbeatMapper.unconditionalPlan(context, 'working');
+      return {
+        ...HeartbeatMapper.unconditionalPlan(context, 'working'),
+        clearsAwaitingPrompt: true,
+      };
     }
     if (event === 'PostToolUse') {
       const launchedChild = HeartbeatMapper.launchedChild(input);
@@ -138,6 +143,7 @@ export class HeartbeatMapper {
           error: { kind, message: TextTrimmer.trim(message, 2000) ?? kind },
         },
         condition: 'always',
+        clearsAwaitingPrompt: true,
       };
     }
     if (input.agentId === undefined || input.agentId === '') {

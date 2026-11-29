@@ -4,6 +4,19 @@ import { z } from 'zod';
 /** The key the session's own agent is stored under in `agents`; subagents use their agent ID. */
 export const mainAgentKey = '';
 
+const deferredQuestionSchema = z.object({
+  text: z.string().describe('The question, as the original heartbeat sent it.'),
+  options: z
+    .array(
+      z.object({
+        label: z.string(),
+        description: z.string().optional(),
+      }),
+    )
+    .optional()
+    .describe('The answers the original heartbeat offered.'),
+});
+
 /** What one session's hooks remember between processes, kept in `sessions/<sessionId>.json`. */
 export const sessionStateSchema = z.object({
   nextSeq: z
@@ -32,13 +45,19 @@ export const sessionStateSchema = z.object({
     .record(z.string(), z.string())
     .default({})
     .describe(
-      "Agents whose blocking harness question is still open, each with that tool call's ID, or an empty string when the harness sent none. Its tool result, or the end of the turn, moves them back to `working`.",
+      "Agents with an open harness question, blocking or deferred, each with that tool call's ID, or an empty string when the harness sent none. Liveness heartbeats are held back while it is open. A blocking question ends with its tool result or the end of the turn; a deferred one, also listed in `awaitingPrompt`, ends only at the person's next prompt or session end. Any other heartbeat the agent writes drops its entry here.",
     ),
   awaitingPrompt: z
     .array(z.string())
     .default([])
     .describe(
-      "Agents whose async harness question is still open. Unrelated tool results do not answer it or send liveness heartbeats; the person's next prompt answers it, and session end clears it.",
+      "Agents whose deferred harness question is still open. Later heartbeats, such as permission requests and tool results, show while the turn runs; the turn's end re-raises the question from `deferredQuestions` instead of reporting `complete`. Only the person's next prompt, a session start or end, or a failed turn clears the entry.",
+    ),
+  deferredQuestions: z
+    .record(z.string(), deferredQuestionSchema)
+    .default({})
+    .describe(
+      "The question each agent in `awaitingPrompt` asked, kept so the turn's end can raise it again after later heartbeats replaced it. Dropped with the agent's `awaitingPrompt` entry.",
     ),
   model: z
     .string()
