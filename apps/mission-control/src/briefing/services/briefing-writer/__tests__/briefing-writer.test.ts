@@ -323,7 +323,8 @@ describe('OpenAiBriefingWriter worstCaseCostMicroUsd', () => {
     };
     const characterTokens = Math.ceil(
       (briefingInstructions.length +
-        OpenAiBriefingWriter.promptFor(snapshot).length) /
+        OpenAiBriefingWriter.promptFor(snapshot).length +
+        schemaJson.length) /
         3,
     );
 

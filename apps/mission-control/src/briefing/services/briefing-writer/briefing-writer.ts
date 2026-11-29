@@ -96,7 +96,7 @@ export class OpenAiBriefingWriter implements BriefingWriter {
     };
   }
 
-  /** Counts UTF-8 bytes at three per token, so text that packs more tokens per character, such as CJK or emoji, still stays under the ceiling. The output schema is sent with every request, so it counts too. */
+  /** Counts UTF-8 bytes at three per token, so multi-byte text such as CJK is not underpriced by counting characters. The output schema is sent with every request, so it counts too. */
   worstCaseCostMicroUsd(snapshot: BriefingSnapshotDigest): number {
     const inputBytes = [
       briefingInstructions,
