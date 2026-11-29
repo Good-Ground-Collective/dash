@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { ConnectGithubStep } from './support/github/connect-github-step.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -8,32 +9,12 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 let missionControl = '';
 
-/** The Connect GitHub step as the person sees it. */
-class ConnectStep {
-  static accounts(): ReturnType<Page['getByRole']> {
-    return page.getByRole('region', { name: 'GitHub accounts' });
-  }
-
-  static row(login: string): ReturnType<Page['getByRole']> {
-    return ConnectStep.accounts()
-      .getByRole('listitem')
-      .filter({ hasText: login });
-  }
-
-  static async scenario(
-    scenario: 'authorize' | 'linked' | 'failing',
-  ): Promise<void> {
-    await page.request.post(
-      `${missionControl}/integrations/github/__stub/scenario?name=${scenario}`,
-    );
-  }
-}
-
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
   ).missionControlUrl;
   page = await browser.newPage({ baseURL: baseURL ?? '' });
+  ConnectGithubStep.configure({ page, missionControl });
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
 });
 
@@ -49,7 +30,7 @@ test('before GitHub is linked, the step offers to connect it', async () => {
   const title = page.getByRole('heading', { name: 'Connect GitHub' });
   await expect(title).toBeFocused();
   await expect(title).toHaveAccessibleDescription('Connect · optional');
-  const connect = ConnectStep.accounts().getByRole('link', {
+  const connect = ConnectGithubStep.accounts().getByRole('link', {
     name: 'Connect GitHub',
   });
   await expect(connect).toHaveAttribute('href', /returnTo=%2Fsetup%2Fgithub/u);
@@ -59,7 +40,7 @@ test('before GitHub is linked, the step offers to connect it', async () => {
 });
 
 test('authorizing comes back linked, with every account and its install state', async () => {
-  await ConnectStep.accounts()
+  await ConnectGithubStep.accounts()
     .getByRole('link', { name: 'Connect GitHub' })
     .click();
 
@@ -67,23 +48,25 @@ test('authorizing comes back linked, with every account and its install state', 
   await expect(
     page.getByRole('status').filter({ hasText: 'GitHub is connected.' }),
   ).toBeVisible();
-  await expect(ConnectStep.accounts().getByRole('listitem')).toHaveCount(5);
-  await expect(ConnectStep.row('ada')).toContainText('Personal account');
-  await expect(ConnectStep.row('acme-labs')).toContainText(
+  await expect(ConnectGithubStep.accounts().getByRole('listitem')).toHaveCount(
+    5,
+  );
+  await expect(ConnectGithubStep.row('ada')).toContainText('Personal account');
+  await expect(ConnectGithubStep.row('acme-labs')).toContainText(
     'Organisation · you’re an owner',
   );
-  await expect(ConnectStep.row('acme-labs')).toContainText('Installed');
-  await expect(ConnectStep.row('acme-labs')).toContainText(
+  await expect(ConnectGithubStep.row('acme-labs')).toContainText('Installed');
+  await expect(ConnectGithubStep.row('acme-labs')).toContainText(
     '3 selected repositories',
   );
-  await expect(ConnectStep.row('night-shift')).toContainText(
+  await expect(ConnectGithubStep.row('night-shift')).toContainText(
     'Organisation · you’re a member',
   );
-  await expect(ConnectStep.row('old-co')).toContainText('Suspended');
-  await expect(ConnectStep.row('rate-limited')).toContainText(
+  await expect(ConnectGithubStep.row('old-co')).toContainText('Suspended');
+  await expect(ConnectGithubStep.row('rate-limited')).toContainText(
     'Installed · details missing',
   );
-  await expect(ConnectStep.row('rate-limited')).toContainText('RL');
+  await expect(ConnectGithubStep.row('rate-limited')).toContainText('RL');
   await expect(
     page.getByRole('link', { name: 'Manage acme-labs' }),
   ).toHaveAttribute('href', 'https://github.com/settings/installations/1001');
@@ -96,7 +79,9 @@ test('installing on an account comes back installed', async () => {
   await expect(
     page.getByRole('status').filter({ hasText: /^Installed\./u }),
   ).toBeVisible();
-  await expect(ConnectStep.row('ada')).toContainText('All repositories (12)');
+  await expect(ConnectGithubStep.row('ada')).toContainText(
+    'All repositories (12)',
+  );
   await expect(page.getByRole('link', { name: 'Manage ada' })).toBeVisible();
 });
 
@@ -126,7 +111,12 @@ test('a failed trip to GitHub is announced as an alert', async () => {
 });
 
 test('a list that fails to load can be tried again', async () => {
-  await ConnectStep.scenario('failing');
+  await ConnectGithubStep.scenario('failing');
+  let lookups = 0;
+  await page.route('**/integrations/github/accounts/lookup*', async (route) => {
+    lookups += 1;
+    await route.continue();
+  });
   await page.reload();
 
   await expect(
@@ -134,39 +124,33 @@ test('a list that fails to load can be tried again', async () => {
       .getByRole('region', { name: 'GitHub accounts' })
       .getByText(/couldn’t load your GitHub accounts/u),
   ).toBeVisible();
-  await ConnectStep.scenario('linked');
+  expect(lookups).toBe(0);
+  await page.unroute('**/integrations/github/accounts/lookup*');
+  await ConnectGithubStep.scenario('linked');
   await page.getByRole('button', { name: 'Try again' }).click();
 
-  await expect(ConnectStep.accounts().getByRole('listitem')).toHaveCount(5);
-  await expect(ConnectStep.accounts()).toBeFocused();
+  await expect(ConnectGithubStep.accounts().getByRole('listitem')).toHaveCount(
+    5,
+  );
+  await expect(ConnectGithubStep.accounts()).toBeFocused();
 });
 
 test('coming back to the tab refreshes the list quietly', async () => {
-  const refresh = async (status: number): Promise<void> => {
-    const answered = page.waitForResponse(
-      (response) =>
-        response.url().includes('/integrations/github/accounts') &&
-        response.status() === status,
-    );
-    await page.evaluate(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await answered;
-  };
-
-  await ConnectStep.scenario('failing');
-  await refresh(502);
-  await expect(ConnectStep.accounts().getByRole('listitem')).toHaveCount(5);
+  await ConnectGithubStep.scenario('failing');
+  await ConnectGithubStep.returnToTab(502);
+  await expect(ConnectGithubStep.accounts().getByRole('listitem')).toHaveCount(
+    5,
+  );
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await expect(page.getByText(/couldn’t load/u)).toHaveCount(0);
 
-  await ConnectStep.scenario('linked');
+  await ConnectGithubStep.scenario('linked');
   await page.request.get(
     `${missionControl}/integrations/github/__stub/install?login=night-shift`,
     { maxRedirects: 0 },
   );
-  await refresh(200);
-  await expect(ConnectStep.row('night-shift')).toContainText(
+  await ConnectGithubStep.returnToTab(200);
+  await expect(ConnectGithubStep.row('night-shift')).toContainText(
     'All repositories (12)',
   );
 });
@@ -182,24 +166,26 @@ test('naming an organisation offers Request install, then shows it pending until
 
   await field.fill('globex');
   await page.getByRole('button', { name: 'Find' }).click();
-  await expect(ConnectStep.row('globex')).toContainText('Organisation');
+  await expect(ConnectGithubStep.row('globex')).toContainText('Organisation');
   await page.getByRole('link', { name: 'Request install globex' }).click();
 
   await expect(page).toHaveURL('/setup/github');
   await expect(
     page.getByRole('status').filter({ hasText: /^Request sent\./u }),
   ).toBeVisible();
-  await expect(ConnectStep.row('globex')).toContainText(
+  await expect(ConnectGithubStep.row('globex')).toContainText(
     'Install requested · pending',
   );
-  await expect(ConnectStep.row('globex').getByRole('link')).toHaveCount(0);
+  await expect(ConnectGithubStep.row('globex').getByRole('link')).toHaveCount(
+    0,
+  );
 
   await page.request.get(
     `${missionControl}/integrations/github/__stub/install?login=globex`,
     { maxRedirects: 0 },
   );
   await page.reload();
-  await expect(ConnectStep.row('globex')).toContainText('Installed');
+  await expect(ConnectGithubStep.row('globex')).toContainText('Installed');
 });
 
 test('a suggestion looks its organisation up', async () => {
@@ -248,6 +234,23 @@ test('coming back to the tab gives a looked-up organisation a fresh install link
   await expect(link).not.toHaveAttribute('href', before);
 });
 
+test('a failed quiet reload still refreshes the install links left on screen', async () => {
+  const link = page.getByRole('link', { name: 'Request install initech' });
+  const before = (await link.getAttribute('href')) ?? '';
+  await ConnectGithubStep.scenario('failing');
+  const lookedUp = page.waitForRequest('**/accounts/lookup*');
+
+  await ConnectGithubStep.returnToTab(502);
+  await lookedUp;
+
+  await expect(link).not.toHaveAttribute('href', before);
+  await ConnectGithubStep.scenario('linked');
+});
+
+test('a signed-out reload skips organisation lookups', async () => {
+  await ConnectGithubStep.expectSignedOutReload();
+});
+
 test('the list shows as soon as it loads, without waiting for the organisation lookups', async () => {
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
   await page.route('**/integrations/github/accounts/lookup*', async (route) => {
@@ -265,7 +268,7 @@ test('the list shows as soon as it loads, without waiting for the organisation l
     document.dispatchEvent(new Event('visibilitychange'));
   });
 
-  await expect(ConnectStep.row('rate-limited')).toContainText(
+  await expect(ConnectGithubStep.row('rate-limited')).toContainText(
     'All repositories (12)',
   );
   await expect(
@@ -280,26 +283,18 @@ test('the list shows as soon as it loads, without waiting for the organisation l
 });
 
 test('no organisation lookups run when the list isn’t linked', async () => {
-  await expect(ConnectStep.row('initech')).toBeVisible();
-  await ConnectStep.scenario('authorize');
+  await expect(ConnectGithubStep.row('initech')).toBeVisible();
+  await ConnectGithubStep.scenario('authorize');
   let lookups = 0;
   await page.route('**/integrations/github/accounts/lookup*', async (route) => {
     lookups += 1;
     await route.continue();
   });
-  const answered = page.waitForResponse(
-    (response) =>
-      /\/integrations\/github\/accounts\?/u.test(response.url()) &&
-      response.status() === 200,
-  );
 
-  await page.evaluate(() => {
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await answered;
+  await ConnectGithubStep.returnToTab(200);
 
   await expect(
-    ConnectStep.accounts().getByRole('link', { name: 'Connect GitHub' }),
+    ConnectGithubStep.accounts().getByRole('link', { name: 'Connect GitHub' }),
   ).toBeVisible();
   await expect(
     page.waitForRequest('**/integrations/github/accounts/lookup*', {
@@ -308,7 +303,7 @@ test('no organisation lookups run when the list isn’t linked', async () => {
   ).rejects.toThrow();
   expect(lookups).toBe(0);
   await page.unroute('**/integrations/github/accounts/lookup*');
-  await ConnectStep.scenario('linked');
+  await ConnectGithubStep.scenario('linked');
 });
 
 test('a request through a link that expired says Dash didn’t record it', async () => {

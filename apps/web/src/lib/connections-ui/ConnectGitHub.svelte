@@ -69,9 +69,10 @@
   };
 
   /**
-   * Loads the list, shows it and announces it, then, when it is linked, looks the looked-up
-   * organisations up again so their install links are fresh. A quiet reload, as when the tab
-   * comes back into view, keeps what's shown until the answer arrives. After Try again, focus
+   * Loads the list, shows it and announces it, then, while the list shown is linked, looks
+   * the looked-up organisations up again so their install links are fresh. A quiet reload,
+   * as when the tab comes back into view, keeps what's shown until the answer arrives, and
+   * if it fails the links beside that list are still refreshed. After Try again, focus
    * moves to the list so it's announced.
    */
   const load = async (props: { quiet: boolean; refocus: boolean }) => {
@@ -89,7 +90,7 @@
       region?.focus();
     }
 
-    if (next.state === 'linked' && before.length > 0) {
+    if (current.state === 'linked' && before.length > 0) {
       const refreshed = await requests.refresh(before);
       lookedUp = OrganizationRequestFlow.withRefreshed({
         before,
