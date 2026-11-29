@@ -162,3 +162,30 @@ describe('HttpGithubFeed', () => {
     });
   });
 });
+
+describe('HttpGithubFeed against an older Mission Control', () => {
+  it('reads a connection without accountKind as null', async () => {
+    const legacy = {
+      ...wire,
+      connections: wire.connections.map(
+        ({ id, accountLogin, kind, lastSyncedAt, lastError, truncated }) => ({
+          id,
+          accountLogin,
+          kind,
+          lastSyncedAt,
+          lastError,
+          truncated,
+        }),
+      ),
+    };
+    const feed = new HttpGithubFeed({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({ response: () => Response.json(legacy) })
+        .fetch,
+    });
+
+    const answer = await feed.get();
+
+    expect(answer.connections[0]?.accountKind).toBeNull();
+  });
+});
