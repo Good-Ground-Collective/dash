@@ -12,14 +12,14 @@ import {
   fixedNow,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import {
-  merged,
-  mergedAt,
-  later,
-  GithubRecordWriterFixtures,
-} from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import type { GithubReleaseRead } from '#src/github-feed/contracts/github-records.ts';
+import {
+  GithubRecordWriterFixtures,
+  later,
+  merged,
+  mergedAt,
+} from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;

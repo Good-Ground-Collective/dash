@@ -19,7 +19,7 @@ export const merged = ActivityRecords.from({
   },
   viewerLogin: 'ada',
 });
-export const withTwoRepositories = {
+const withTwoRepositories = {
   ...merged,
   releases: [
     ...merged.releases,

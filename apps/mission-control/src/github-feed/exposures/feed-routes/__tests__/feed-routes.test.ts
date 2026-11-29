@@ -8,9 +8,9 @@ import {
   guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import { DeletedReleases } from '#src/github-feed/exposures/feed-routes/__tests__/support/deleted-releases.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
+import { DeletedReleases } from '#src/github-feed/exposures/feed-routes/__tests__/support/deleted-releases.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 
 beforeEach(() => {
