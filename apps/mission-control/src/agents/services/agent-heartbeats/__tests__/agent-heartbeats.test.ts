@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import { reportedBy } from '#src/agents/__tests__/support/watchdog-scenario.ts';
+import { CallerCheckedAgentHeartbeats } from '#src/agents/services/agent-heartbeats/agent-heartbeats.ts';
+import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+
+describe('CallerCheckedAgentHeartbeats announcement failures', () => {
+  it('reports a committed heartbeat successfully when its owner lookup fails', async () => {
+    const failure = new Error('owner lookup failed');
+    const records = new InMemoryAgentRecords();
+    const liveEvents = new InProcessLiveEvents();
+    const find = vi.fn().mockRejectedValue(failure);
+    const needsYouItems = new InMemoryNeedsYouItems();
+    const triage = new RulesNeedsYouTriage({
+      repository: needsYouItems,
+      liveEvents,
+      principals: { find },
+    });
+    const heartbeats = new CallerCheckedAgentHeartbeats({
+      repository: records,
+      liveEvents,
+      triage,
+    });
+    const caller = {
+      principalId: reportedBy,
+      keyId: 'key',
+      scopes: ['heartbeat:write' as const],
+      account: { kind: 'bench' as const, benchId: 'studio-mac' },
+    };
+    const message = AgentHeartbeatFixtures.message({
+      status: 'question',
+      question: { text: 'Which?' },
+    });
+
+    const result = await heartbeats.report({
+      caller,
+      reporterName: 'seth-laptop',
+      message,
+    });
+
+    expect(result.outcome).toBe('created');
+    expect(records.heartbeats).toHaveLength(1);
+    expect(find).toHaveBeenCalledExactlyOnceWith({ id: reportedBy });
+    expect(await needsYouItems.listOpen()).toMatchObject([
+      { kind: 'needs_input' },
+    ]);
+  });
+});

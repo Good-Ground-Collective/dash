@@ -26,7 +26,7 @@ export interface AgentSessionWatchdog {
   sweep(props: { now: Date }): Promise<number>;
 }
 
-/** A working agent silent for 10 minutes is `stale`, and for 30 is `lost`. Publishes `agent.session.updated` for each row it marks. When a session's own row goes `lost`, its open Needs you items resolve and one "stopped responding" item opens, in the same transaction as the mark, and events are published once it has committed. A row that fails is rolled back and retried by the next sweep, after the rest of this one has finished and the failures have been thrown together. */
+/** A working agent silent for 10 minutes is `stale`, and for 30 is `lost`. Publishes `agent.session.updated` for each row it marks. When a session's own row goes `lost`, its open Needs you items resolve and one "stopped responding" item opens, in the same transaction as the mark, and events are published once it has committed. A row that fails is rolled back and retried by the next sweep. A committed row whose Needs you events cannot be announced is not retried. Both kinds of failure are thrown together once the rest of the sweep has finished. */
 export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
   private readonly repository: Pick<AgentSessionRepository, 'markSilent'>;
   private readonly liveEvents: LiveEvents;

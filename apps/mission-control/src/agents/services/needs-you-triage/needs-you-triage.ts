@@ -35,14 +35,14 @@ export interface NeedsYouTriage {
     state: AgentSessionState;
     transaction: DatabaseExecutor | null;
   }): Promise<HeartbeatTriageOutcome>;
-  /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, once they have committed, to the owner of the reporting service account. Publishes nothing, and looks nobody up, when nothing changed or that account no longer exists. */
+  /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, once they have committed, to the owner of the reporting service account. Looks nobody up when nothing changed, and publishes nothing when that account no longer exists. */
   announce(outcome: HeartbeatTriageOutcome): Promise<void>;
   /** Resolves every open item of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. */
   sessionLost(props: {
     state: AgentSessionState;
     transaction: DatabaseExecutor | null;
   }): Promise<SessionLostOutcome>;
-  /** Publishes `needs-you.resolved` for each item `sessionLost` resolved and `needs-you.opened` for the one it opened, once they have committed, to the owner of the reporting service account. Publishes nothing, and looks nobody up, when nothing changed or that account no longer exists. */
+  /** Publishes `needs-you.resolved` for each item `sessionLost` resolved and `needs-you.opened` for the one it opened, once they have committed, to the owner of the reporting service account. Looks nobody up when nothing changed, and publishes nothing when that account no longer exists. */
   announceSessionLost(outcome: SessionLostOutcome): Promise<void>;
 }
 

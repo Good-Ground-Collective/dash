@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
-import type { ReporterOwners } from '#src/agents/__tests__/support/reporter-owners.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import { PublishingAgentSessionWatchdog } from '#src/agents/services/agent-session-watchdog/agent-session-watchdog.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
@@ -13,18 +12,24 @@ export const heardAt = new Date('2026-11-27T10:00:00Z');
 export const reportedBy = '00000000-0000-4000-8000-0000000000b1';
 
 const watchdogScenarioPropsSchema = z.object({
-  principals: z.custom<Awaited<ReturnType<typeof ReporterOwners.of>>>(),
+  principals:
+    z.custom<
+      ConstructorParameters<typeof RulesNeedsYouTriage>[0]['principals']
+    >(),
+  needsYouItems: z.custom<InMemoryNeedsYouItems>().optional(),
 });
 
 /** A watchdog over in-memory records on a fixed clock that starts at `heardAt`. */
 export class WatchdogScenario {
   readonly records = new InMemoryAgentRecords();
-  readonly needsYouItems = new InMemoryNeedsYouItems();
+  readonly needsYouItems: InMemoryNeedsYouItems;
   readonly published: LiveEvent[] = [];
   readonly watchdog: PublishingAgentSessionWatchdog;
 
   constructor(props: z.input<typeof watchdogScenarioPropsSchema>) {
-    const { principals } = watchdogScenarioPropsSchema.parse(props);
+    const { principals, needsYouItems } =
+      watchdogScenarioPropsSchema.parse(props);
+    this.needsYouItems = needsYouItems ?? new InMemoryNeedsYouItems();
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => this.published.push(event));
     this.watchdog = new PublishingAgentSessionWatchdog({
@@ -61,6 +66,12 @@ export class WatchdogScenario {
       reportedBy,
       message: AgentHeartbeatFixtures.message(payload),
     });
+  }
+
+  async hearSessions(sessionIds: string[]): Promise<void> {
+    for (const [index, sessionId] of sessionIds.entries()) {
+      await this.hear({ seq: index + 1, sessionId });
+    }
   }
 
   async sweepAfter(minutes: number): Promise<number> {
