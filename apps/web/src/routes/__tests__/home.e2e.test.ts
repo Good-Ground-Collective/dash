@@ -217,9 +217,10 @@ test('Settings shows no briefing spend when the briefing is not set up', async (
   await briefing.scenario('unconfigured');
   await page.goto('/settings/briefings');
 
-  await expect(
-    page.getByRole('region', { name: 'AI briefing spend' }),
-  ).toHaveCount(0);
+  const spend = page.getByRole('region', { name: 'AI briefing spend' });
+  const title = page.getByRole('heading', { name: 'Briefing spend' });
+  await expect(title).toBeVisible();
+  await expect(spend).toHaveCount(0);
   await expect(page.getByText('didn’t send the briefing spend')).toHaveCount(0);
 });
 
