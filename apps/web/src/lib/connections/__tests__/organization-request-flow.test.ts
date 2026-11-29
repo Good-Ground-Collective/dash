@@ -166,7 +166,11 @@ describe('OrganizationRequestFlow.withLookedUp', () => {
     const globex = Sample.organisation('globex', '7070');
     const installedGlobex: ConnectableAccount = {
       ...globex,
-      install: { state: 'requested', requestedAt: '2026-11-26T12:00:00Z' },
+      install: {
+        state: 'requested',
+        requestedAt: '2026-11-26T12:00:00Z',
+        installUrl: 'https://github.com/apps/dash/installations/new',
+      },
     };
 
     expect(

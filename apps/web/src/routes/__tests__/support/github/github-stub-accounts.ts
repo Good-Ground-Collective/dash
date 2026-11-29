@@ -58,7 +58,11 @@ export class GithubStubAccounts {
       };
     }
     if (account.install.state === 'requested') {
-      return { state: 'requested', requestedAt: '2026-11-26T12:00:00.000Z' };
+      return {
+        state: 'requested',
+        requestedAt: '2026-11-26T12:00:00.000Z',
+        installUrl: `${props.stub}/request?login=${account.login}&${props.query}`,
+      };
     }
     return {
       state: 'installed',
