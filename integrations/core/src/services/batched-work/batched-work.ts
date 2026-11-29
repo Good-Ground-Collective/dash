@@ -6,7 +6,7 @@ export class BatchedWork {
   /** How many reads may be in flight at once. */
   static readonly CONCURRENCY = 5;
 
-  /** Results in item order. Each batch of `concurrency` finishes before the next starts. */
+  /** Results in item order. Each batch of `BatchedWork.CONCURRENCY` finishes before the next starts. */
   static async map<T, R>(props: {
     items: readonly T[];
     work: (item: T) => Promise<R>;
