@@ -6,6 +6,7 @@ import {
 } from '#src/connections/repositories/connections/connections-table.ts';
 import type {
   ConnectionKind,
+  GithubAccountKind,
   GithubRecords,
 } from '#src/github-feed/contracts/github-records.ts';
 import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
@@ -29,7 +30,7 @@ export interface ConnectionRecords {
   connectionId: string;
   kind: ConnectionKind;
   accountLogin: string;
-  accountKind: 'user' | 'organization';
+  accountKind: GithubAccountKind;
   viewerLogin: string | null;
   lastSyncedAt: string | null;
   lastError: string | null;
