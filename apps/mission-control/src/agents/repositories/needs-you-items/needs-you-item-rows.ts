@@ -43,7 +43,7 @@ export class NeedsYouItemRows {
     };
   }
 
-  static item(row: NeedsYouItemRow, sessions: SessionRow[] = []): NeedsYouItem {
+  static item(row: NeedsYouItemRow, sessions: SessionRow[]): NeedsYouItem {
     return {
       id: row.id,
       reportedBy: row.reportedBy,

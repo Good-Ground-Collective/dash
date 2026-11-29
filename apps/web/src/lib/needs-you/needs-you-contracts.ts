@@ -70,5 +70,4 @@ export const needsYouItemsSchema = z.object({
 });
 
 export type NeedsYouQuestion = z.infer<typeof needsYouQuestionSchema>;
-export type NeedsYouWhere = z.infer<typeof needsYouWhereSchema>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
