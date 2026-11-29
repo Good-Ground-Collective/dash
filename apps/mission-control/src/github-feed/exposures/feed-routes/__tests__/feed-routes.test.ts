@@ -232,6 +232,7 @@ describe('GET /integrations/github/feed releases deleted on GitHub', () => {
           repositoryId: 'R_app',
           exhaustive: true,
           oldestCreatedAt: null,
+          returnedIds: [],
         },
       ],
     });

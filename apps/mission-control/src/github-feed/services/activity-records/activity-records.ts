@@ -96,6 +96,7 @@ export class ActivityRecords {
       activity.releaseReads.map((read) => ({
         repositoryNodeId: read.repositoryId,
         exhaustive: read.exhaustive,
+        returnedIds: read.returnedIds,
         oldestCreatedAt:
           read.oldestCreatedAt === null
             ? null

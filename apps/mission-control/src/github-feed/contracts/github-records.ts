@@ -111,6 +111,11 @@ export const githubReleaseReadSchema = z.object({
     .describe(
       'The oldest creation time among the returned releases, including drafts. Null when the read returned none.',
     ),
+  returnedIds: z
+    .array(nodeIdSchema)
+    .describe(
+      'The node ids of every release the read returned, drafts included. A stored release whose id is here but absent from the published releases is a draft now.',
+    ),
 });
 
 export const githubReviewRequestRecordSchema = z.object({

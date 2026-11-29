@@ -9,61 +9,38 @@ import {
 } from 'vitest';
 
 import {
-  adaId,
   fixedNow,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import {
   merged,
   mergedAt,
-  withTwoRepositories,
-} from '#src/github-feed/__tests__/support/github-record-writer-fixtures.ts';
+  later,
+  StoredRecords,
+} from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import type { GithubReleaseRead } from '#src/github-feed/contracts/github-records.ts';
 
 const databaseUrl = inject('databaseUrl');
-const later = new Date(fixedNow.getTime() + 15 * 60_000);
 let store: GithubRecordsDatabase | undefined;
 
 class Stored {
   static async owned() {
-    const [owned] = await GithubRecordsDatabase.required(
-      store,
-    ).reader.recordsFor({ connectedBy: adaId });
-    return owned;
+    return StoredRecords.owned(GithubRecordsDatabase.required(store));
   }
 
   /** Stores releases in two repositories, then applies a later read with the specified release coverage. */
-  static async afterRead(
+  static afterRead(
     releaseReads: GithubReleaseRead[],
     createdAt: string | null = mergedAt,
     returned: typeof merged.releases = [],
   ) {
-    const { writer } = GithubRecordsDatabase.required(store);
-    const read = {
-      connectionId: ownedId,
-      viewerLogin: 'ada',
-      truncated: false,
-    };
-    await writer.replace({
-      ...read,
-      records: {
-        ...withTwoRepositories,
-        releases: withTwoRepositories.releases.map((release) => ({
-          ...release,
-          createdAt,
-        })),
-      },
-      releaseReads: [],
-      syncedAt: fixedNow,
-    });
-    await writer.replace({
-      ...read,
-      records: { ...merged, releases: returned },
+    return StoredRecords.afterRead({
+      database: GithubRecordsDatabase.required(store),
       releaseReads,
-      syncedAt: later,
+      createdAt,
+      returned,
     });
-    return (await Stored.owned())?.records;
   }
 }
 
@@ -93,6 +70,7 @@ describe.skipIf(databaseUrl === null)(
           repositoryNodeId: 'R_app',
           exhaustive: true,
           oldestCreatedAt: null,
+          returnedIds: [],
         },
       ]);
 
@@ -128,7 +106,14 @@ describe.skipIf(databaseUrl === null)(
             }))
           : [];
         const stored = await Stored.afterRead(
-          [{ repositoryNodeId: 'R_app', exhaustive: false, oldestCreatedAt }],
+          [
+            {
+              repositoryNodeId: 'R_app',
+              exhaustive: false,
+              oldestCreatedAt,
+              returnedIds: returned.map(({ nodeId }) => nodeId),
+            },
+          ],
           mergedAt,
           returned,
         );
@@ -150,6 +135,7 @@ describe.skipIf(databaseUrl === null)(
           repositoryNodeId: 'R_app',
           exhaustive: false,
           oldestCreatedAt: '2026-11-25T00:00:00Z',
+          returnedIds: [],
         },
       ]);
 
@@ -163,6 +149,21 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)(
   'DrizzleGithubRecordWriter preserves releases outside a partial read',
   () => {
+    it('drops a release the partial read returned as a draft, even at its oldest creation time', async () => {
+      const stored = await Stored.afterRead([
+        {
+          repositoryNodeId: 'R_app',
+          exhaustive: false,
+          oldestCreatedAt: mergedAt,
+          returnedIds: ['REL_v1'],
+        },
+      ]);
+
+      expect(stored?.releases.map(({ nodeId }) => nodeId)).toEqual([
+        'REL_other',
+      ]);
+    });
+
     it.each([
       [
         'a late-published release created before the returned window',
@@ -176,6 +177,7 @@ describe.skipIf(databaseUrl === null)(
             repositoryNodeId: 'R_app',
             exhaustive: false,
             oldestCreatedAt: '2026-11-25T00:00:00Z',
+            returnedIds: [],
           },
         ],
         createdAt,
