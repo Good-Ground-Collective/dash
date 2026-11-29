@@ -4,19 +4,21 @@ import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 import type { NeedsYouReads } from '#lib/needs-you/http-needs-you.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import { NeedsYouLiveEvents } from '#lib/needs-you/needs-you-live-events.ts';
-import type { NeedsYouSession } from '#lib/needs-you/needs-you-session-contracts.ts';
-import { NeedsYouSessions } from '#lib/needs-you/needs-you-sessions.ts';
+import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
 import { OpenNeedsYouItems } from '#lib/needs-you/open-needs-you-items.ts';
 
 const maxResyncAttempts = 3;
+
+/** A Needs you event the live client applied. */
+interface NeedsYouChange {
+  type: 'opened' | 'resolved';
+  item: NeedsYouItem;
+}
 
 export const liveNeedsYouPropsSchema = z.object({
   initial: z
     .custom<readonly NeedsYouItem[]>((value) => Array.isArray(value))
     .describe('What the page was rendered with.'),
-  sessions: z
-    .custom<readonly NeedsYouSession[]>((value) => Array.isArray(value))
-    .describe('The sessions the page was rendered with.'),
   stream: z.custom<LiveEventStream>(
     (value) => value instanceof Object && 'subscribe' in value,
   ),
@@ -33,11 +35,8 @@ export interface NeedsYouFeed {
   readonly count: number;
   /** Where the item's agent is running, such as “claude-code on studio-mini”. `null` until its session is known. */
   where(item: NeedsYouItem): string | null;
-  /** Replaces the list with what the server just rendered, unless a live event landed since the last read of the list. Then the snapshot may be older than the event, so the list is read again instead. */
-  reset(props: {
-    items: readonly NeedsYouItem[];
-    sessions: readonly NeedsYouSession[];
-  }): void;
+  /** Replaces the list with what the server just rendered, unless a live event landed since the last read of the list. Then the snapshot may be older than the event, so the list is read again instead. `null` is a client navigation, where the server skipped the read: the list stays as it is. */
+  reset(props: { items: readonly NeedsYouItem[] | null }): void;
   /** Follows Mission Control's live events until the returned function is called. */
   start(): () => void;
 }
@@ -54,17 +53,15 @@ export class LiveNeedsYou implements NeedsYouFeed {
     };
   });
   private open: OpenNeedsYouItems;
-  private sessions: NeedsYouSessions;
+  private readonly resyncing = new Set<NeedsYouChange[]>();
   private changes = 0;
   private changesAtLastRead = 0;
-  private readingSessions = false;
 
   constructor(props: LiveNeedsYouProps) {
     const valid = liveNeedsYouPropsSchema.parse(props);
     this.stream = valid.stream;
     this.reads = valid.reads;
     this.open = OpenNeedsYouItems.of(valid.initial);
-    this.sessions = NeedsYouSessions.of(valid.sessions);
   }
 
   get items(): readonly NeedsYouItem[] {
@@ -79,18 +76,16 @@ export class LiveNeedsYou implements NeedsYouFeed {
 
   where(item: NeedsYouItem): string | null {
     this.track();
-    return this.sessions.where(item);
+    return NeedsYouWording.where(item);
   }
 
-  reset(props: {
-    items: readonly NeedsYouItem[];
-    sessions: readonly NeedsYouSession[];
-  }): void {
+  reset(props: { items: readonly NeedsYouItem[] | null }): void {
+    if (props.items === null) return;
+
     if (this.changes !== this.changesAtLastRead) {
       void this.resync();
       return;
     }
-    this.sessions = NeedsYouSessions.of(props.sessions);
     this.replace(OpenNeedsYouItems.of(props.items));
     this.changesAtLastRead = this.changes;
   }
@@ -99,14 +94,17 @@ export class LiveNeedsYou implements NeedsYouFeed {
     const stopOpened = this.stream.subscribe({
       definition: NeedsYouLiveEvents.OPENED,
       onEvent: (item) => {
+        this.record({ type: 'opened', item });
         this.replace(this.open.opened(item));
-        if (this.sessions.missingFor([item])) void this.refreshSessions();
       },
       onOpen: () => void this.resync(),
     });
     const stopResolved = this.stream.subscribe({
       definition: NeedsYouLiveEvents.RESOLVED,
-      onEvent: (item) => this.replace(this.open.resolved(item)),
+      onEvent: (item) => {
+        this.record({ type: 'resolved', item });
+        this.replace(this.open.resolved(item));
+      },
     });
 
     return () => {
@@ -125,38 +123,45 @@ export class LiveNeedsYou implements NeedsYouFeed {
     for (const update of this.changed) update();
   }
 
-  /** One read at a time. A read that fails leaves the sessions as they are. */
-  private async refreshSessions(): Promise<void> {
-    if (this.readingSessions) return;
-    this.readingSessions = true;
+  private record(change: NeedsYouChange): void {
+    for (const seen of this.resyncing) seen.push(change);
+  }
+
+  private replay(
+    open: OpenNeedsYouItems,
+    seen: readonly NeedsYouChange[],
+  ): OpenNeedsYouItems {
+    return seen.reduce(
+      (current, change) =>
+        change.type === 'opened'
+          ? current.opened(change.item)
+          : current.resolved(change.item),
+      open,
+    );
+  }
+
+  /** An event that lands while the read is in flight makes the read stale, so it goes again. When every attempt is overtaken, the last one applies its read and then the events that landed during it, which are newer than the read. A read that fails leaves the list as it is. */
+  private async resync(): Promise<void> {
+    const seen: NeedsYouChange[] = [];
+    this.resyncing.add(seen);
     try {
-      this.sessions = NeedsYouSessions.of(await this.reads.listSessions());
-      this.notify();
+      for (let attempt = 1; attempt <= maxResyncAttempts; attempt += 1) {
+        const before = this.changes;
+        seen.length = 0;
+        const items = await this.reads.listOpen();
+
+        const overtaken = this.changes !== before;
+        if (overtaken && attempt < maxResyncAttempts) continue;
+
+        const read = OpenNeedsYouItems.of(items);
+        this.replace(overtaken ? this.replay(read, seen) : read);
+        this.changesAtLastRead = this.changes;
+        return;
+      }
     } catch {
       return;
     } finally {
-      this.readingSessions = false;
-    }
-  }
-
-  /** An event that lands while the read is in flight makes the read stale, so it goes again. A read that fails leaves the list as it is. */
-  private async resync(): Promise<void> {
-    for (let attempt = 0; attempt < maxResyncAttempts; attempt += 1) {
-      const before = this.changes;
-      try {
-        const [items, sessions] = await Promise.all([
-          this.reads.listOpen(),
-          this.reads.listSessions().catch(() => null),
-        ]);
-        if (this.changes === before) {
-          if (sessions !== null) this.sessions = NeedsYouSessions.of(sessions);
-          this.replace(OpenNeedsYouItems.of(items));
-          this.changesAtLastRead = this.changes;
-          return;
-        }
-      } catch {
-        return;
-      }
+      this.resyncing.delete(seen);
     }
   }
 }

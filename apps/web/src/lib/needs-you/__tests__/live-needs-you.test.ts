@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
+import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
 import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
-import type { NeedsYouSession } from '#lib/needs-you/needs-you-session-contracts.ts';
+import { Following } from '#lib/needs-you/__tests__/support/following.ts';
+import { Wire } from '#lib/needs-you/__tests__/support/wire.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
 const first = SampleNeedsYouItems.open({
@@ -14,61 +16,6 @@ const second = SampleNeedsYouItems.open({
   id: 'aaaaaaaa-0000-4000-8000-000000000002',
   openedAt: '2026-11-27T12:10:00.000Z',
 });
-
-const studio: NeedsYouSession = {
-  reportedBy: first.reportedBy,
-  sessionId: first.sessionId,
-  reporterName: 'studio-mini',
-  benchId: 'studio-mini',
-  harness: 'claude-code',
-  parent: { machine: 'studio-mini' },
-};
-
-class Wire {
-  static frame(item: NeedsYouItem): string {
-    return JSON.stringify({
-      ...item,
-      openedAt: item.openedAt.toISOString(),
-      resolvedAt: item.resolvedAt?.toISOString() ?? null,
-    });
-  }
-}
-
-class Reads {
-  calls = 0;
-  answers: NeedsYouItem[][] = [];
-  sessionCalls = 0;
-  sessions: NeedsYouSession[] = [];
-
-  listOpen = async (): Promise<NeedsYouItem[]> => {
-    this.calls += 1;
-    return this.answers.shift() ?? [];
-  };
-
-  listSessions = async (): Promise<NeedsYouSession[]> => {
-    this.sessionCalls += 1;
-    return this.sessions;
-  };
-}
-
-class Following {
-  static async flush(): Promise<void> {
-    await vi.advanceTimersByTimeAsync(0);
-  }
-
-  static of(props: { initial: NeedsYouItem[]; sessions?: NeedsYouSession[] }) {
-    const reads = new Reads();
-    const feed = new LiveNeedsYou({
-      initial: props.initial,
-      sessions: props.sessions ?? [],
-      stream: new BrowserLiveEventStream({
-        baseUrl: 'https://api.example.test',
-      }),
-      reads,
-    });
-    return { feed, reads };
-  }
-}
 
 beforeEach(() => {
   FakeEventSource.INSTANCES = [];
@@ -203,6 +150,80 @@ describe('LiveNeedsYou resync', () => {
   });
 });
 
+describe('LiveNeedsYou resync transport', () => {
+  it('only requests open Needs you items when the connection opens and reconnects', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) =>
+      Response.json({ items: [first] }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const baseUrl = 'https://api.example.test';
+    const feed = new LiveNeedsYou({
+      initial: [],
+      stream: new BrowserLiveEventStream({ baseUrl }),
+      reads: HttpNeedsYou.inBrowser({ baseUrl }),
+    });
+    const stop = feed.start();
+
+    FakeEventSource.latest().open();
+    await Following.flush();
+    expect(feed.items).toEqual([first]);
+
+    FakeEventSource.latest().dropAndRetry();
+    FakeEventSource.latest().open();
+    await Following.flush();
+
+    expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual([
+      `${baseUrl}/api/needs-you`,
+      `${baseUrl}/api/needs-you`,
+    ]);
+    stop();
+  });
+});
+
+describe('LiveNeedsYou resync under a busy stream', () => {
+  it('applies the final read and replays the events that landed during it', async () => {
+    const third = SampleNeedsYouItems.open({
+      id: 'aaaaaaaa-0000-4000-8000-000000000003',
+      openedAt: '2026-11-27T12:20:00.000Z',
+    });
+    const fourth = SampleNeedsYouItems.open({
+      id: 'aaaaaaaa-0000-4000-8000-000000000004',
+      openedAt: '2026-11-27T12:05:00.000Z',
+    });
+    const { feed, reads } = Following.of({ initial: [] });
+    feed.start();
+    const reading = [[first], [first, second], [first, second, fourth]];
+    const during = [
+      [{ type: 'needs-you.opened', data: Wire.frame(second) }],
+      [{ type: 'needs-you.opened', data: Wire.frame(second) }],
+      [
+        { type: 'needs-you.opened', data: Wire.frame(third) },
+        {
+          type: 'needs-you.resolved',
+          data: Wire.frame(SampleNeedsYouItems.resolved(first)),
+        },
+      ],
+    ];
+    reads.listOpen = async () => {
+      const answer = reading[reads.calls] ?? [];
+      const events = during[reads.calls] ?? [];
+      reads.calls += 1;
+      for (const event of events) FakeEventSource.latest().send(event);
+      return answer;
+    };
+
+    FakeEventSource.latest().open();
+    await Following.flush();
+
+    expect(reads.calls).toBe(3);
+    expect(feed.items.map((item) => item.id)).toEqual([
+      third.id,
+      second.id,
+      fourth.id,
+    ]);
+  });
+});
+
 describe('LiveNeedsYou reset', () => {
   it('reads again instead of overwriting a live event with an older snapshot', async () => {
     const { feed, reads } = Following.of({ initial: [] });
@@ -213,7 +234,7 @@ describe('LiveNeedsYou reset', () => {
     });
     reads.answers = [[first]];
 
-    feed.reset({ items: [], sessions: [] });
+    feed.reset({ items: [] });
     expect(feed.items).toEqual([first]);
     await Following.flush();
 
@@ -229,10 +250,10 @@ describe('LiveNeedsYou reset', () => {
       data: Wire.frame(first),
     });
     reads.answers = [[first]];
-    feed.reset({ items: [], sessions: [] });
+    feed.reset({ items: [] });
     await Following.flush();
 
-    feed.reset({ items: [second], sessions: [] });
+    feed.reset({ items: [second] });
 
     expect(feed.items).toEqual([second]);
     expect(reads.calls).toBe(1);
@@ -241,69 +262,56 @@ describe('LiveNeedsYou reset', () => {
   it('replaces the list when the server renders a new one', () => {
     const { feed } = Following.of({ initial: [first] });
 
-    feed.reset({ items: [second], sessions: [studio] });
+    feed.reset({ items: [second] });
 
     expect(feed.items).toEqual([second]);
-    expect(feed.where(first)).toBe('claude-code on studio-mini');
+  });
+
+  it('keeps the list when the server skipped the read on a client navigation', async () => {
+    const { feed, reads } = Following.of({ initial: [first] });
+
+    feed.reset({ items: null });
+    await Following.flush();
+
+    expect(feed.items).toEqual([first]);
+    expect(reads.calls).toBe(0);
   });
 });
 
-describe('LiveNeedsYou sessions', () => {
-  it('says where an item’s agent runs once its session is known', () => {
-    const { feed } = Following.of({ initial: [first], sessions: [studio] });
+describe('LiveNeedsYou where', () => {
+  const elsewhere = { ...first, where: null };
 
-    expect(feed.where(first)).toBe('claude-code on studio-mini');
-  });
-
-  it('says nothing when the item’s session is not known', () => {
+  it('says where an item’s agent runs from the item itself', () => {
     const { feed } = Following.of({ initial: [first] });
 
-    expect(feed.where(first)).toBeNull();
+    expect(feed.where(first)).toBe('claude-code on studio-mini');
   });
 
-  it('reads the sessions when an item opens from one it does not know', async () => {
-    const { feed, reads } = Following.of({ initial: [] });
+  it('says nothing when the item has no where', () => {
+    const { feed } = Following.of({ initial: [elsewhere] });
+
+    expect(feed.where(elsewhere)).toBeNull();
+  });
+
+  it('knows where an item opened by an event runs from the event itself', () => {
+    const { feed } = Following.of({ initial: [] });
+    const eventItem = {
+      ...first,
+      where: {
+        harness: 'codex',
+        machine: 'event-machine',
+        benchId: 'event-bench',
+        reporterName: 'event-reporter',
+      },
+    };
     feed.start();
-    reads.sessions = [studio];
 
     FakeEventSource.latest().send({
       type: 'needs-you.opened',
-      data: Wire.frame(first),
+      data: Wire.frame(eventItem),
     });
-    await Following.flush();
 
-    expect(feed.where(first)).toBe('claude-code on studio-mini');
-    expect(reads.sessionCalls).toBe(1);
-  });
-
-  it('does not read the sessions again for an item from a known one', async () => {
-    const { feed, reads } = Following.of({ initial: [], sessions: [studio] });
-    feed.start();
-
-    FakeEventSource.latest().send({
-      type: 'needs-you.opened',
-      data: Wire.frame(first),
-    });
-    await Following.flush();
-
-    expect(reads.sessionCalls).toBe(0);
-  });
-
-  it('refreshes the sessions with the items when the connection opens, and keeps the old ones if that fails', async () => {
-    const { feed, reads } = Following.of({ initial: [first] });
-    feed.start();
-    reads.answers = [[first]];
-    reads.sessions = [studio];
-    FakeEventSource.latest().open();
-    await Following.flush();
-    expect(feed.where(first)).toBe('claude-code on studio-mini');
-
-    reads.answers = [[first]];
-    reads.listSessions = vi.fn().mockRejectedValue(new Error('down'));
-    FakeEventSource.latest().dropAndRetry();
-    FakeEventSource.latest().open();
-    await Following.flush();
-
-    expect(feed.where(first)).toBe('claude-code on studio-mini');
+    expect(feed.items[0]?.where).toEqual(eventItem.where);
+    expect(feed.where(feed.items[0]!)).toBe('codex on event-machine');
   });
 });

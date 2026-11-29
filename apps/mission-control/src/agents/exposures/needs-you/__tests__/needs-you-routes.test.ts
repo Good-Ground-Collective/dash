@@ -62,6 +62,100 @@ describe('GET /api/needs-you', () => {
   });
 });
 
+describe('Needs you where', () => {
+  it('carries where the agent runs on the listed item and on needs-you.opened', async () => {
+    await served.heartbeat({
+      seq: 1,
+      status: 'question',
+      question,
+      machine: 'studio-mini',
+    });
+    const where = {
+      harness: 'claude-code',
+      machine: 'studio-mini',
+      benchId: 'studio-mac',
+      reporterName: 'seth-laptop',
+    };
+
+    expect(await served.openNeedsYou()).toMatchObject([{ where }]);
+    const opened = served.published.filter(
+      (event) => event.type === 'needs-you.opened',
+    );
+    expect(opened).toMatchObject([{ data: { where } }]);
+  });
+
+  it('says where a session that has not reported a machine runs without one', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { where: { harness: 'claude-code', machine: null } },
+    ]);
+  });
+});
+
+describe('Needs you where from subagents', () => {
+  it('takes where from a subagent’s row while only a subagent has reported, without a machine', async () => {
+    await served.heartbeat({
+      seq: 1,
+      agentId: 'plan-1',
+      status: 'question',
+      question,
+      machine: 'studio-mini',
+    });
+    const where = {
+      harness: 'claude-code',
+      machine: null,
+      benchId: 'studio-mac',
+      reporterName: 'seth-laptop',
+    };
+
+    expect(await served.openNeedsYou()).toMatchObject([{ where }]);
+    const opened = served.published.filter(
+      (event) => event.type === 'needs-you.opened',
+    );
+    expect(opened).toMatchObject([{ data: { where } }]);
+  });
+
+  it('reads where when listing and resolving, so a machine the session reports later shows', async () => {
+    await served.heartbeat({
+      seq: 1,
+      agentId: 'plan-1',
+      status: 'question',
+      question,
+    });
+    await served.heartbeat({
+      seq: 2,
+      status: 'working',
+      machine: 'studio-mini',
+    });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { where: { machine: 'studio-mini' } },
+    ]);
+    await served.heartbeat({ seq: 3, agentId: 'plan-1', status: 'working' });
+    const resolved = served.published.filter(
+      (event) => event.type === 'needs-you.resolved',
+    );
+    expect(resolved).toMatchObject([
+      { data: { where: { machine: 'studio-mini' } } },
+    ]);
+  });
+
+  it('says where the session’s own row runs ahead of a subagent’s', async () => {
+    await served.heartbeat({
+      seq: 1,
+      agentId: 'plan-1',
+      status: 'question',
+      question,
+    });
+    await served.heartbeat({ seq: 2, status: 'working', machine: 'own-box' });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { where: { machine: 'own-box', benchId: 'studio-mac' } },
+    ]);
+  });
+});
+
 describe('Needs you triage opening', () => {
   it('opens one item carrying the question verbatim for a needs-input heartbeat', async () => {
     await served.heartbeat({ seq: 1, status: 'question', question });

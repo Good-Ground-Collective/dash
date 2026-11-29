@@ -21,6 +21,17 @@ export const needsYouQuestionSchema = z
     'The question exactly as the agent sent it, so it is untrusted text to show as plain text.',
   );
 
+/** Where an item's agent is running, read from its session. */
+export const needsYouWhereSchema = z.object({
+  harness: z.string(),
+  machine: z
+    .string()
+    .nullable()
+    .describe('The latest machine the session reported.'),
+  benchId: z.string().nullable(),
+  reporterName: z.string().describe('The name the hooks report as.'),
+});
+
 /** Something waiting on a person. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
 export const needsYouItemSchema = z.object({
   id: z.uuid(),
@@ -37,6 +48,11 @@ export const needsYouItemSchema = z.object({
     .nullable()
     .describe(
       '`null` when the agent reported needing input without asking anything.',
+    ),
+  where: needsYouWhereSchema
+    .nullable()
+    .describe(
+      'Where the agent is running. `null` only when the session has no state at all.',
     ),
   openedAt: timestampSchema.describe('When Mission Control raised the item.'),
   resolvedAt: timestampSchema

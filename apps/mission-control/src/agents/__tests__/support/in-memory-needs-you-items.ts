@@ -62,11 +62,12 @@ export class InMemoryNeedsYouItems
       agentId: props.agentId,
       question: props.question,
       kind: props.kind,
+      where: this.whereOf(props),
       openedAt: new Date().toISOString(),
       resolvedAt: null,
     };
     this.items.push(item);
-    return item;
+    return this.withCurrentWhere(item);
   }
 
   async resolveOne(props: {
@@ -108,7 +109,37 @@ export class InMemoryNeedsYouItems
   async listOpen(): Promise<NeedsYouItem[]> {
     return this.items
       .filter((item) => item.resolvedAt === null)
-      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
+      .map((item) => this.withCurrentWhere(item));
+  }
+
+  /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */
+  private withCurrentWhere(item: NeedsYouItem): NeedsYouItem {
+    return { ...item, where: this.whereOf(item) };
+  }
+
+  private whereOf(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): NeedsYouItem['where'] {
+    const states = this.records?.sessionStates(props) ?? [];
+    const own = states.find((state) => state.agentId === null);
+    const source =
+      own ??
+      states.toSorted(
+        (a, b) =>
+          a.startedAt.localeCompare(b.startedAt) ||
+          (a.agentId ?? '').localeCompare(b.agentId ?? ''),
+      )[0];
+
+    if (source === undefined) return null;
+
+    return {
+      harness: source.harness,
+      machine: own?.machine ?? null,
+      benchId: source.benchId,
+      reporterName: source.reporterName,
+    };
   }
 
   private resolveWhere(
@@ -119,7 +150,7 @@ export class InMemoryNeedsYouItems
       if (item.resolvedAt === null && matches(item)) {
         const closed = { ...item, resolvedAt: new Date().toISOString() };
         this.items[index] = closed;
-        resolved.push(closed);
+        resolved.push(this.withCurrentWhere(closed));
       }
     }
     return resolved;

@@ -1,78 +1,19 @@
-import { isRedirect } from '@sveltejs/kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EnvironmentBuildStamp } from '#lib/build/build-stamp.ts';
 import {
-  MissionControlShellLoader,
-  type ShellLoadEvent,
-} from '#lib/server/shell-loader.ts';
-import type { ThemePreference } from '#lib/theme/theme-preference-reader.ts';
-import { RecordingCookies } from '#lib/theme/__tests__/support/recording-cookies.ts';
-
-const confirmedCodes = { confirmed: true, remaining: 10 };
-
-/** Answers the session lookup with `response`, the recovery code status with `recoveryCodes` and the open Needs you items with `needsYou`. */
-class CountingFetch {
-  calls = 0;
-  private readonly response: () => Response;
-  private readonly recoveryCodes: () => Response;
-  private readonly needsYou: () => Response;
-  private readonly sessions: () => Response;
-
-  constructor(props: {
-    response: () => Response;
-    recoveryCodes?: () => Response;
-    needsYou?: () => Response;
-    sessions?: () => Response;
-  }) {
-    this.response = props.response;
-    this.recoveryCodes =
-      props.recoveryCodes ?? (() => Response.json(confirmedCodes));
-    this.needsYou = props.needsYou ?? (() => Response.json({ items: [] }));
-    this.sessions = props.sessions ?? (() => Response.json({ sessions: [] }));
-  }
-
-  readonly fetch: typeof fetch = async (input) => {
-    this.calls += 1;
-    const { pathname } = new URL(String(input));
-    if (pathname === '/api/auth/recovery-codes/status') {
-      return this.recoveryCodes();
-    }
-    if (pathname === '/api/needs-you') return this.needsYou();
-    if (pathname === '/api/agents/sessions') return this.sessions();
-    return this.response();
-  };
-}
-
-const build = EnvironmentBuildStamp.from({
-  version: 'v1.1.1',
-  commit: '7615036f0c2b9a8e1d4f5a6b7c8d9e0f1a2b3c4d',
-});
-
-const lightCharacters: ThemePreference = { theme: 'characters', mode: 'light' };
-
-const shellLoader = new MissionControlShellLoader({
-  apiBaseUrl: 'https://api.example.test',
+  confirmedCodes,
+  CountingFetch,
+} from '#lib/server/__tests__/support/counting-fetch.ts';
+import { RedirectCatcher } from '#lib/server/__tests__/support/redirect-catcher.ts';
+import { MissionControlShellLoader } from '#lib/server/shell-loader.ts';
+import {
+  ada,
   build,
-});
-
-class ShellVisit {
-  static event(props: {
-    fetch: typeof fetch;
-    hasSessionCookie: boolean;
-    cookies?: RecordingCookies;
-    pathname?: string;
-  }): ShellLoadEvent {
-    return {
-      fetch: props.fetch,
-      url: { pathname: props.pathname ?? '/' },
-      cookies: props.cookies ?? new RecordingCookies(),
-      locals: {
-        hasSessionCookie: props.hasSessionCookie,
-        themePreference: lightCharacters,
-      },
-    };
-  }
-}
+  lightCharacters,
+  shellLoader,
+  ShellVisit,
+  waitingItem,
+} from '#lib/server/__tests__/support/shell-visit.ts';
+import { RecordingCookies } from '#lib/theme/__tests__/support/recording-cookies.ts';
 
 describe('ShellLoader', () => {
   it('skips Mission Control when the visitor has no session cookie', async () => {
@@ -86,7 +27,6 @@ describe('ShellLoader', () => {
       viewer: null,
       recoveryCodes: null,
       needsYou: [],
-      needsYouSessions: [],
       appearance: lightCharacters,
       build,
     });
@@ -112,7 +52,6 @@ describe('ShellLoader', () => {
       },
       recoveryCodes: confirmedCodes,
       needsYou: [],
-      needsYouSessions: [],
       appearance: lightCharacters,
       build,
     });
@@ -167,7 +106,6 @@ describe('ShellLoader failures', () => {
       viewer: null,
       recoveryCodes: null,
       needsYou: [],
-      needsYouSessions: [],
       appearance: lightCharacters,
       build,
     });
@@ -180,21 +118,6 @@ describe('ShellLoader failures', () => {
     ).toThrow();
   });
 });
-
-const ada = { user: { id: 'u1', name: 'Ada', email: 'ada@example.com' } };
-
-class RedirectCatcher {
-  static async location(load: Promise<unknown>): Promise<string | null> {
-    try {
-      await load;
-      return null;
-    } catch (thrown) {
-      if (!isRedirect(thrown)) throw thrown;
-      expect(thrown.status).toBe(303);
-      return thrown.location;
-    }
-  }
-}
 
 describe('ShellLoader recovery codes', () => {
   it('sends a viewer without confirmed codes to the codes step', async () => {
@@ -210,6 +133,26 @@ describe('ShellLoader recovery codes', () => {
             fetch: counter.fetch,
             hasSessionCookie: true,
             pathname: '/settings',
+          }),
+        ),
+      ),
+    ).resolves.toBe('/setup/recovery-codes');
+  });
+
+  it('sends a viewer without confirmed codes to the codes step on a data request too', async () => {
+    const counter = new CountingFetch({
+      response: () => Response.json(ada),
+      recoveryCodes: () => Response.json({ confirmed: false, remaining: 0 }),
+    });
+
+    await expect(
+      RedirectCatcher.location(
+        shellLoader.load(
+          ShellVisit.event({
+            fetch: counter.fetch,
+            hasSessionCookie: true,
+            pathname: '/settings',
+            isDataRequest: true,
           }),
         ),
       ),
@@ -274,26 +217,6 @@ describe('ShellLoader recovery code failures', () => {
   });
 });
 
-const waitingItem = {
-  id: 'aaaaaaaa-0000-4000-8000-000000000001',
-  reportedBy: '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099',
-  sessionId: 'session-1',
-  agentId: 'hooks-builder',
-  kind: 'needs_input',
-  question: { text: 'Which outbox path?' },
-  openedAt: '2026-11-27T12:00:00.000Z',
-  resolvedAt: null,
-};
-
-const waitingSession = {
-  reportedBy: waitingItem.reportedBy,
-  sessionId: 'session-1',
-  reporterName: 'studio-mini',
-  benchId: 'studio-mini',
-  harness: 'claude-code',
-  parent: { machine: 'studio-mini' },
-};
-
 describe('ShellLoader needs you', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -303,16 +226,16 @@ describe('ShellLoader needs you', () => {
     const counter = new CountingFetch({
       response: () => Response.json(ada),
       needsYou: () => Response.json({ items: [waitingItem] }),
-      sessions: () => Response.json({ sessions: [waitingSession] }),
     });
 
     const data = await shellLoader.load(
       ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
     );
 
-    expect(data.needsYouSessions).toEqual([waitingSession]);
     expect(data.needsYou).toHaveLength(1);
-    expect(data.needsYou[0]).toMatchObject({
+    expect(counter.paths).not.toContain('/api/agents/sessions');
+    expect(data.needsYou?.[0]).toMatchObject({
+      where: { harness: 'claude-code', machine: 'studio-mini' },
       id: waitingItem.id,
       kind: 'needs_input',
       question: { text: 'Which outbox path?' },
@@ -331,5 +254,48 @@ describe('ShellLoader needs you', () => {
     );
 
     expect(data.needsYou).toEqual([]);
+    expect(counter.paths).toContain('/api/needs-you');
+  });
+});
+
+describe('ShellLoader needs you on a data request', () => {
+  it('makes no Needs you or sessions request on a data request, and says so with null', async () => {
+    const counter = new CountingFetch({
+      response: () => Response.json(ada),
+      needsYou: () => Response.json({ items: [waitingItem] }),
+    });
+
+    const data = await shellLoader.load(
+      ShellVisit.event({
+        fetch: counter.fetch,
+        hasSessionCookie: true,
+        isDataRequest: true,
+      }),
+    );
+
+    expect(data.needsYou).toBeNull();
+    expect(data.viewer?.name).toBe('Ada');
+    expect(counter.paths).not.toContain('/api/needs-you');
+    expect(counter.paths).not.toContain('/api/agents/sessions');
+  });
+
+  it('answers a signed-out data request with an empty list, not null, and no viewer', async () => {
+    const counter = new CountingFetch({
+      response: () => Response.json(null),
+      needsYou: () => Response.json({ items: [waitingItem] }),
+    });
+
+    const data = await shellLoader.load(
+      ShellVisit.event({
+        fetch: counter.fetch,
+        hasSessionCookie: false,
+        isDataRequest: true,
+      }),
+    );
+
+    expect(data.needsYou).toEqual([]);
+    expect(data.viewer).toBeNull();
+    expect(counter.paths).not.toContain('/api/needs-you');
+    expect(counter.paths).not.toContain('/api/agents/sessions');
   });
 });

@@ -10,9 +10,25 @@ export interface StubNeedsYouItem {
     text: string;
     options?: { label: string; description?: string }[];
   } | null;
+  where: {
+    harness: string;
+    machine: string | null;
+    benchId: string | null;
+    reporterName: string;
+  } | null;
   openedAt: string;
   resolvedAt: string | null;
 }
+
+type StubItemWithoutWhere = Omit<StubNeedsYouItem, 'where'>;
+
+const optionsQuestion = {
+  text: 'Ship the standards package as 1.1.0 or 2.0.0?',
+  options: [
+    { label: '1.1.0', description: 'Additive only' },
+    { label: '2.0.0' },
+  ],
+};
 
 export interface StubSession {
   reportedBy: string;
@@ -34,7 +50,9 @@ export class NeedsYouItems {
   ] as const;
 
   /** The session an item came from, for the items that have one. The rest show without where their agent runs. */
-  static sessionOf(item: StubNeedsYouItem): StubSession | null {
+  static sessionOf(
+    item: Pick<StubNeedsYouItem, 'reportedBy' | 'sessionId'>,
+  ): StubSession | null {
     const base = { reportedBy: item.reportedBy, sessionId: item.sessionId };
     if (item.sessionId === 'session-outbox-1') {
       return {
@@ -58,10 +76,30 @@ export class NeedsYouItems {
   }
 
   static named(name: string, props: { minutesAgo: number }): StubNeedsYouItem {
+    const item = NeedsYouItems.withoutWhere(name, props.minutesAgo);
+    const session = NeedsYouItems.sessionOf(item);
+    return {
+      ...item,
+      where:
+        session === null
+          ? null
+          : {
+              harness: session.harness,
+              machine: session.machine,
+              benchId: session.benchId,
+              reporterName: session.reporterName,
+            },
+    };
+  }
+
+  private static withoutWhere(
+    name: string,
+    minutesAgo: number,
+  ): StubItemWithoutWhere {
     const base = {
       reportedBy,
       kind: 'needs_input' as const,
-      openedAt: NeedsYouItems.minutesAgo(props.minutesAgo),
+      openedAt: NeedsYouItems.minutesAgo(minutesAgo),
       resolvedAt: null,
     };
     switch (name) {
@@ -79,13 +117,7 @@ export class NeedsYouItems {
           id: 'b0000000-0000-4000-8000-000000000002',
           sessionId: 'session-options-2',
           agentId: 'release-bot',
-          question: {
-            text: 'Ship the standards package as 1.1.0 or 2.0.0?',
-            options: [
-              { label: '1.1.0', description: 'Additive only' },
-              { label: '2.0.0' },
-            ],
-          },
+          question: structuredClone(optionsQuestion),
         };
       case 'markup':
         return {

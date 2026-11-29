@@ -160,6 +160,111 @@ describe.skipIf(databaseUrl === null)(
   },
 );
 
+const subagentItem = { ...session, agentId: 'plan-1', question, kind };
+
+const where = {
+  harness: 'claude-code',
+  machine: 'studio-mini',
+  benchId: 'studio-mac',
+  reporterName: 'seth-laptop',
+};
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository where',
+  () => {
+    it('carries where the session runs when opening, listing and resolving', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          sessionId: session.sessionId,
+          machine: 'studio-mini',
+        }),
+      );
+
+      const opened = await needsYou.open(subagentItem);
+      const listed = await needsYou.listOpen();
+      const resolved = await needsYou.resolveSession(session);
+
+      expect(opened).toMatchObject({ where });
+      expect(listed).toMatchObject([{ where }]);
+      expect(resolved).toMatchObject([{ where }]);
+    });
+
+    it('takes where from a subagent’s row when the session has no row of its own, without a machine', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          sessionId: session.sessionId,
+          agentId: 'plan-1',
+          machine: 'studio-mini',
+        }),
+      );
+
+      const opened = await needsYou.open(subagentItem);
+
+      expect(opened?.where).toEqual({ ...where, machine: null });
+      expect(await needsYou.listOpen()).toMatchObject([
+        { where: { ...where, machine: null } },
+      ]);
+    });
+
+    it('prefers the session’s own row over a subagent’s', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          sessionId: session.sessionId,
+          agentId: 'plan-1',
+          harness: 'subagent-harness',
+        }),
+      );
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 2,
+          sessionId: session.sessionId,
+          machine: 'studio-mini',
+        }),
+      );
+
+      const opened = await needsYou.open(subagentItem);
+
+      expect(opened?.where).toEqual(where);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository without where',
+  () => {
+    it('has no where when the session has no rows for the reporting key', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record(
+          { seq: 1, sessionId: 'session-1' },
+          { reportedBy: reporterIds.other },
+        ),
+      );
+
+      const noRows = await needsYou.open(subagentItem);
+
+      expect(noRows?.where).toBeNull();
+      expect(await needsYou.listOpen()).toMatchObject([
+        { id: noRows?.id, where: null },
+      ]);
+      const other = await needsYou.open({
+        reportedBy: reporterIds.other,
+        sessionId: 'session-1',
+        agentId: null,
+        question,
+        kind,
+      });
+      expect(other?.where).toMatchObject({ harness: 'claude-code' });
+    });
+  },
+);
+
 describe.skipIf(databaseUrl === null)(
   'DrizzleNeedsYouItemRepository ended sessions',
   () => {
@@ -203,12 +308,7 @@ describe.skipIf(databaseUrl === null)(
         }),
       );
 
-      const subagent = await needsYou.open({
-        ...session,
-        agentId: 'plan-1',
-        question,
-        kind,
-      });
+      const subagent = await needsYou.open(subagentItem);
 
       expect(subagent).toMatchObject({ agentId: 'plan-1' });
     });

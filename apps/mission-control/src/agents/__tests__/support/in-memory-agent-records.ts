@@ -41,6 +41,18 @@ export class InMemoryAgentRecords
     );
   }
 
+  /** Every row of a session, its own and its subagents'. */
+  sessionStates(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): AgentSessionState[] {
+    return [...this.states.values()].filter(
+      (state) =>
+        state.reportedBy === props.reportedBy &&
+        state.sessionId === props.sessionId,
+    );
+  }
+
   async record(
     record: AgentHeartbeatRecord,
     whenAdvanced?: (advanced: {

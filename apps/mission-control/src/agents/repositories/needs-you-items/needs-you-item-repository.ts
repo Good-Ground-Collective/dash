@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
@@ -58,7 +58,7 @@ export interface NeedsYouItemRepository {
     sessionId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem[]>;
-  /** The 100 newest open items, newest first. */
+  /** The 100 newest open items, newest first. Each carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(): Promise<NeedsYouItem[]>;
 }
 
@@ -108,7 +108,13 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
         where: isNull(needsYouItemTable.resolvedAt),
       })
       .returning();
-    return row === undefined ? null : NeedsYouItemRows.item(row);
+    if (row === undefined) return null;
+
+    const [item] = await DrizzleNeedsYouItemRepository.withWhere({
+      executor,
+      rows: [row],
+    });
+    return item ?? null;
   }
 
   async lockParent(props: {
@@ -175,19 +181,56 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       .where(isNull(needsYouItemTable.resolvedAt))
       .orderBy(desc(needsYouItemTable.openedAt), desc(needsYouItemTable.id))
       .limit(openItemLimit);
-    return rows.map((row) => NeedsYouItemRows.item(row));
+    return DrizzleNeedsYouItemRepository.withWhere({
+      executor: this.database.orm,
+      rows,
+    });
   }
 
   private async resolveWhere(
     scope: ReturnType<typeof and>,
     transaction?: DatabaseExecutor,
   ): Promise<NeedsYouItem[]> {
-    const rows = await (transaction ?? this.database.orm)
+    const executor = transaction ?? this.database.orm;
+    const rows = await executor
       .update(needsYouItemTable)
       .set({ resolvedAt: sql`now()` })
       .where(and(scope, isNull(needsYouItemTable.resolvedAt)))
       .returning();
-    return rows.map((row) => NeedsYouItemRows.item(row));
+    return DrizzleNeedsYouItemRepository.withWhere({ executor, rows });
+  }
+
+  /** The rows as items, each with where its session runs, read from the session's own row or else a subagent's. */
+  private static async withWhere(props: {
+    executor: DatabaseExecutor;
+    rows: (typeof needsYouItemTable.$inferSelect)[];
+  }): Promise<NeedsYouItem[]> {
+    if (props.rows.length === 0) return [];
+
+    const sessions = await props.executor
+      .select()
+      .from(agentSessionTable)
+      .where(
+        or(
+          ...props.rows.map((row) =>
+            and(
+              eq(agentSessionTable.reportedBy, row.reportedBy),
+              eq(agentSessionTable.sessionId, row.sessionId),
+            ),
+          ),
+        ),
+      );
+
+    return props.rows.map((row) =>
+      NeedsYouItemRows.item(
+        row,
+        sessions.filter(
+          (session) =>
+            session.reportedBy === row.reportedBy &&
+            session.sessionId === row.sessionId,
+        ),
+      ),
+    );
   }
 
   /** Reads the session's own row `FOR SHARE`, so its ending heartbeat's upsert waits for the caller's transaction. */
