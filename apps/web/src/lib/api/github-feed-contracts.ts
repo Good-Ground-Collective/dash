@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { linkSchema } from '#lib/api/github-account-contracts.ts';
+import {
+  githubAccountKindSchema,
+  linkSchema,
+} from '#lib/api/github-account-contracts.ts';
 
 const checkStateSchema = z.enum(['pending', 'success', 'failure']);
 
@@ -28,8 +31,7 @@ export const githubFeedConnectionSchema = z.object({
   id: z.string(),
   accountLogin: z.string(),
   kind: z.enum(['owned', 'guest']),
-  accountKind: z
-    .enum(['user', 'organization'])
+  accountKind: githubAccountKindSchema
     .nullable()
     .default(null)
     .describe(
