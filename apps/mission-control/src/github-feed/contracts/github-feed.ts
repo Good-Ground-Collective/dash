@@ -93,6 +93,10 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
 
 export const githubFeedMyPullRequestSchema = githubFeedPullRequestSchema.extend(
   {
+    headRef: z
+      .string()
+      .min(1)
+      .describe('The branch the pull request is opened from.'),
     failingChecks: z
       .array(
         z.object({
@@ -143,6 +147,12 @@ export const githubFeedCheckSchema = z.object({
   url: webUrlSchema
     .nullable()
     .describe('Where the provider shows the check. Null when it gives none.'),
+  description: z
+    .string()
+    .nullable()
+    .describe(
+      'What the provider says about the check, such as a status’s description. Null when it says nothing.',
+    ),
   jobId: z
     .int()
     .nullable()
