@@ -16,10 +16,12 @@ export const accountRoleSchema = z
   .nullable()
   .describe('Null when GitHub won’t say.');
 
+export const githubAccountKindSchema = z.enum(['organization', 'user']);
+
 export const githubAccountSchema = z.object({
   externalId: z.string().min(1),
   login: z.string().min(1),
-  kind: z.enum(['organization', 'user']),
+  kind: githubAccountKindSchema,
   url: linkSchema,
   avatarUrl: linkSchema.nullable(),
   role: accountRoleSchema,

@@ -88,6 +88,7 @@ export class InMemoryGithubRecords
           connectionId: target.connectionId,
           kind: target.kind,
           accountLogin: target.account.login,
+          accountKind: target.account.kind,
           viewerLogin: sync?.viewerLogin ?? null,
           lastSyncedAt: sync?.lastSyncedAt?.toISOString() ?? null,
           lastError: sync?.lastError ?? null,

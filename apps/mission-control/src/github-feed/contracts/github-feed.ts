@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import {
   connectionKindSchema,
+  githubAccountKindSchema,
   mergeabilitySchema,
   mergeStateSchema,
   pullRequestStateSchema,
@@ -25,6 +26,9 @@ export const githubFeedConnectionSchema = z.object({
   id: z.uuid(),
   accountLogin: z.string().min(1),
   kind: connectionKindSchema,
+  accountKind: githubAccountKindSchema.describe(
+    'Whether the account is a person or an organisation. GitHub only lets apps read an organisation’s Projects.',
+  ),
   lastSyncedAt: timestampSchema
     .nullable()
     .describe(

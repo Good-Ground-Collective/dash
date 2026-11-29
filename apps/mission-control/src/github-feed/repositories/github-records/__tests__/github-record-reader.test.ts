@@ -73,6 +73,9 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubRecordReader', () => {
       'guest',
       'owned',
     ]);
+    expect(
+      Object.fromEntries(connections.map((c) => [c.kind, c.accountKind])),
+    ).toEqual({ owned: 'organization', guest: 'user' });
     expect(guest?.myPullRequests[0]?.connectionId).toBe(guestId);
     expect(GithubFeedFixtures.comparable(guest)).toEqual(
       GithubFeedFixtures.comparable(owned),

@@ -6,6 +6,7 @@ import {
 } from '#src/connections/repositories/connections/connections-table.ts';
 import type {
   ConnectionKind,
+  GithubAccountKind,
   GithubRecords,
 } from '#src/github-feed/contracts/github-records.ts';
 import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
@@ -29,6 +30,7 @@ export interface ConnectionRecords {
   connectionId: string;
   kind: ConnectionKind;
   accountLogin: string;
+  accountKind: GithubAccountKind;
   viewerLogin: string | null;
   lastSyncedAt: string | null;
   lastError: string | null;
@@ -159,6 +161,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       connectionId: connection.id,
       kind: connection.kind,
       accountLogin: connection.accountLogin,
+      accountKind: connection.accountKind,
       viewerLogin: sync?.viewerLogin ?? null,
       lastSyncedAt: sync?.lastSyncedAt?.toISOString() ?? null,
       lastError: sync?.lastError ?? null,

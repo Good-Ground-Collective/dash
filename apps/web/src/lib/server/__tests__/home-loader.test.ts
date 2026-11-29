@@ -216,6 +216,7 @@ describe('MissionControlHomeLoader, whether GitHub is connected', () => {
           id: 'c1',
           accountLogin: 'acme',
           kind: 'owned',
+          accountKind: 'organization',
           lastSyncedAt: null,
           lastError: null,
           truncated: null,

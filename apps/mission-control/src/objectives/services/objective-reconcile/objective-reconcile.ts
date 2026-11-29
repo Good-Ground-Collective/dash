@@ -1,4 +1,7 @@
-import type { TaskTracker } from '@dash/integrations-core';
+import {
+  type TaskTracker,
+  TrackerAccountUnsupportedError,
+} from '@dash/integrations-core';
 import { z } from 'zod';
 
 import {
@@ -142,13 +145,16 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     return this.trackers.map(({ provider }) => provider);
   }
 
-  /** What home shows. Only Dash's own messages pass through; a provider's error could carry request details. */
+  /** What home shows. Only Dash's own messages pass through; a provider's error could carry request details. The TrackerAccountUnsupportedError wording assumes the GitHub tracker, the only one that raises it. */
   private static describe(error: Error): string {
     if (error instanceof ObjectiveInstallationSuspendedError) {
       return error.message;
     }
     if (error instanceof ObjectiveConnectionUnreadableError) {
       return 'This connection can’t be read until it is reconnected.';
+    }
+    if (error instanceof TrackerAccountUnsupportedError) {
+      return 'GitHub doesn’t let apps read a personal account’s Projects, so Dash reads initiatives only from organisations.';
     }
     const status = statusSchema.safeParse(error);
     return status.success
