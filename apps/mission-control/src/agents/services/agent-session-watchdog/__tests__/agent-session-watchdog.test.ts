@@ -191,14 +191,6 @@ describe('PublishingAgentSessionWatchdog without a reporting account', () => {
 });
 
 describe('PublishingAgentSessionWatchdog failures', () => {
-  const hearSessions = async (
-    failing: WatchdogScenario,
-    sessionIds: [string, string],
-  ) => {
-    await failing.hear({ seq: 1, sessionId: sessionIds[0] });
-    await failing.hear({ seq: 2, sessionId: sessionIds[1] });
-  };
-
   it('continues past a session whose Needs you change throws, rolls it back, and throws after publishing the rest', async () => {
     class FailingOpen extends InMemoryNeedsYouItems {
       override async open(
@@ -214,7 +206,7 @@ describe('PublishingAgentSessionWatchdog failures', () => {
       principals: await ReporterOwners.of([reportedBy]),
       needsYouItems: new FailingOpen(),
     });
-    await hearSessions(failing, ['broken', 'fine']);
+    await failing.hearSessions(['broken', 'fine']);
 
     await expect(failing.sweepAfter(31)).rejects.toThrow(AggregateError);
 
@@ -238,7 +230,7 @@ describe('PublishingAgentSessionWatchdog failures', () => {
     const failing = new WatchdogScenario({
       principals: { find: vi.fn().mockRejectedValue(failure) },
     });
-    await hearSessions(failing, ['first', 'second']);
+    await failing.hearSessions(['first', 'second']);
 
     await expect(failing.sweepAfter(31)).rejects.toMatchObject({
       errors: [failure, failure],
@@ -248,6 +240,14 @@ describe('PublishingAgentSessionWatchdog failures', () => {
       'agent.session.updated',
       'agent.session.updated',
     ]);
+    expect(await failing.liveness()).toEqual(['lost', 'lost']);
+    expect(await failing.needsYouItems.listOpen()).toMatchObject([
+      { kind: 'stopped_responding' },
+      { kind: 'stopped_responding' },
+    ]);
+
+    expect(await failing.sweepAfter(32)).toBe(0);
+    expect(failing.published).toHaveLength(2);
   });
 });
 

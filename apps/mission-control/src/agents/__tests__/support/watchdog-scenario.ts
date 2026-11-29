@@ -68,6 +68,12 @@ export class WatchdogScenario {
     });
   }
 
+  async hearSessions(sessionIds: string[]): Promise<void> {
+    for (const [index, sessionId] of sessionIds.entries()) {
+      await this.hear({ seq: index + 1, sessionId });
+    }
+  }
+
   async sweepAfter(minutes: number): Promise<number> {
     return this.watchdog.sweep({
       now: new Date(heardAt.getTime() + minutes * 60_000),
