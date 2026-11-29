@@ -14,7 +14,10 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
-import { jobReportLifetimeMs } from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
+import {
+  excerptlessReportLifetimeMs,
+  jobReportLifetimeMs,
+} from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
@@ -177,7 +180,7 @@ describe('GET /integrations/github/check-jobs/:jobId caching', () => {
     expect(harness.jobs.queries).toHaveLength(2);
   });
 
-  it('reads GitHub again for a failing step whose log excerpt was missing', async () => {
+  it('holds a report without a log excerpt for one minute, then reads GitHub again', async () => {
     const harness = await ServedGithubFeed.synced();
     const report = FakeCheckJobLogs.failedBuild();
     harness.jobs.report = {
@@ -187,10 +190,14 @@ describe('GET /integrations/github/check-jobs/:jobId caching', () => {
 
     await Served.job({ harness });
     harness.jobs.report = report;
-    const second = await Served.job({ harness });
+    vi.setSystemTime(fixedNow.getTime() + excerptlessReportLifetimeMs - 1);
     await Served.job({ harness });
+    expect(harness.jobs.queries).toHaveLength(1);
 
-    expect(second.json()).toMatchObject({
+    vi.setSystemTime(fixedNow.getTime() + excerptlessReportLifetimeMs);
+    const later = await Served.job({ harness });
+
+    expect(later.json()).toMatchObject({
       failingStep: { logTail: report.failingStep?.logTail },
     });
     expect(harness.jobs.queries).toHaveLength(2);

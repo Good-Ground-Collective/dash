@@ -13,7 +13,11 @@ import {
   CheckLogsRateLimitedError,
 } from '#src/github-feed/errors.ts';
 import type { CheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
-import { JobReportCache } from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
+import {
+  excerptlessReportLifetimeMs,
+  JobReportCache,
+  jobReportLifetimeMs,
+} from '#src/github-feed/services/check-job-reader/job-report-cache.ts';
 
 export interface CheckJobReader {
   /** Rejects with `CheckJobUnknownError` for a job outside the person's connections, `CheckLogsForbiddenError` when the App may not read it, and `CheckLogsRateLimitedError` when GitHub is limiting the App. */
@@ -32,8 +36,8 @@ const installedCheckJobReaderPropsSchema = z.object({
  * A failing check's Actions job, read from GitHub when someone opens it. Only jobs of a
  * repository one of the person's own connections reads are read, with that connection's
  * installation, and every request is checked that way even when the report is already held.
- * A report whose failing step has no log excerpt is not held, so opening the check again reads
- * GitHub again.
+ * A report whose failing step has no log excerpt is held for one minute only, so a reader
+ * who reopens the check soon does not make GitHub serve a log read that cannot succeed again.
  */
 export class InstalledCheckJobReader implements CheckJobReader {
   private readonly jobs: CheckJobRepository;
@@ -71,9 +75,13 @@ export class InstalledCheckJobReader implements CheckJobReader {
       });
       const lacksExcerpt =
         report.failingStep !== null && report.failingStep.logTail === null;
-      if (!lacksExcerpt) {
-        this.cache.set(props.jobId, report);
-      }
+      this.cache.set({
+        jobId: props.jobId,
+        report,
+        lifetimeMs: lacksExcerpt
+          ? excerptlessReportLifetimeMs
+          : jobReportLifetimeMs,
+      });
       return report;
     } catch (error) {
       if (error instanceof CheckJobNotFoundError) {
