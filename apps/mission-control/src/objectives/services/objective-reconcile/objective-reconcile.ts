@@ -145,7 +145,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     return this.trackers.map(({ provider }) => provider);
   }
 
-  /** What home shows. Only Dash's own messages pass through; a provider's error could carry request details. */
+  /** What home shows. Only Dash's own messages pass through; a provider's error could carry request details. The TrackerAccountUnsupportedError wording assumes the GitHub tracker, the only one that raises it. */
   private static describe(error: Error): string {
     if (error instanceof ObjectiveInstallationSuspendedError) {
       return error.message;
