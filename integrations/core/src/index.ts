@@ -15,5 +15,6 @@ export * from '#src/contracts/work-item.ts';
 export * from '#src/definitions/capabilities/capabilities.ts';
 export * from '#src/definitions/capabilities/capability.ts';
 export * from '#src/errors.ts';
+export * from '#src/services/batched-work/batched-work.ts';
 export * from '#src/services/capability-set/capability-set.ts';
 export * from '#src/services/integration-registry/integration-registry.ts';

@@ -61,6 +61,9 @@ const requestableStateSchema = z.object({
 const requestedStateSchema = z.object({
   state: z.literal('requested'),
   requestedAt: z.iso.datetime({ offset: true }),
+  installUrl: linkSchema.describe(
+    'GitHub’s install page for this organisation again, to ask once more. Asking moves `requestedAt` to now.',
+  ),
 });
 
 export const connectableAccountSchema = z.object({

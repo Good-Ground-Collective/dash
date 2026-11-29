@@ -163,7 +163,16 @@ test('naming an organisation offers Request install, then shows it pending until
   await expect(connectGithub.row('globex')).toContainText(
     'Install requested · pending',
   );
-  await expect(connectGithub.row('globex').getByRole('link')).toHaveCount(0);
+  const requestAgain = connectGithub
+    .row('globex')
+    .getByRole('link', { name: 'Request again' });
+  await expect(requestAgain).toBeVisible();
+  await requestAgain.click();
+
+  await expect(page).toHaveURL('/setup/github');
+  await expect(connectGithub.row('globex')).toContainText(
+    'Install requested · pending',
+  );
 
   await page.request.get(
     `${missionControl}/integrations/github/__stub/install?login=globex`,

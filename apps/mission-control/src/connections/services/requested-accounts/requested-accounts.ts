@@ -1,5 +1,6 @@
 import {
   type AccountProfile,
+  BatchedWork,
   type ConnectFlow,
   GrantRevokedError,
   type UserAccounts,
@@ -46,7 +47,7 @@ export class RequestedAccounts {
     this.requests = valid.requests;
   }
 
-  /** The open requests, read as the person. One whose account fails to load is left out this time and kept. */
+  /** The open requests, read as the person, five profiles at a time. One whose account fails to load is left out this time and kept. */
   async list(props: {
     userId: string;
     accessToken: string;
@@ -60,13 +61,13 @@ export class RequestedAccounts {
       provider: this.provider,
     });
 
-    const readings = await Promise.all(
-      requests.map(async (request) =>
+    const readings = await BatchedWork.map({
+      items: requests,
+      work: async (request) =>
         installed.has(request.accountExternalId)
           ? { request, reading: { kind: 'settled' } as const }
           : { request, reading: await this.read({ ...props, request }) },
-      ),
-    );
+    });
 
     await this.requests.clear({
       userId: props.userId,

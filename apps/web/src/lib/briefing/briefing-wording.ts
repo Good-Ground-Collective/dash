@@ -70,7 +70,11 @@ export class BriefingWording {
       });
   }
 
-  /** This month's estimated spend, cap and run count, for Settings. */
+  /**
+   * This month's estimated spend, cap and run count, for Settings. The run
+   * count covers runs that called the model, successful or failed, and leaves
+   * out runs skipped over budget: the same set spend is summed over.
+   */
   static spendReadout(budget: BriefingBudget): string {
     const spent =
       budget.spentUsd > 0 && budget.spentUsd < 0.01

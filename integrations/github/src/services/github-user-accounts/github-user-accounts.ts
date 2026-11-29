@@ -1,6 +1,7 @@
 import {
   type AccountProfile,
   type AccountRole,
+  BatchedWork,
   GrantRevokedError,
   type UserAccounts,
   type UserInstallation,
@@ -12,13 +13,10 @@ import type { GithubRequest } from '#src/contracts/github-request.ts';
 import type { GithubInstallations } from '#src/services/github-installations/github-installations.ts';
 import {
   githubErrorStatusSchema,
-  GithubUserToken,
-} from '#src/services/github-user-token/github-user-token.ts';
+  GithubUserCalls,
+} from '#src/services/github-user-calls/github-user-calls.ts';
 
 const pageSize = 100;
-
-/** Installations are read a few at a time, so a person in many organisations doesn't send GitHub the burst its secondary rate limit answers with 403. */
-const concurrency = 5;
 
 /** An enterprise has a slug and no login, so it isn't an account Dash can show. Any other account that fails to parse still fails the listing. */
 const installationAccountSchema = z.union([
@@ -123,7 +121,7 @@ export class GithubUserAccounts {
   }
 
   async list(props: { accessToken: string }): Promise<UserAccounts> {
-    const [personal, listed] = await GithubUserToken.call(async () =>
+    const [personal, listed] = await GithubUserCalls.call(async () =>
       Promise.all([
         this.profile(props),
         this.readPages({ ...props, schema: installationPageSchema }),
@@ -136,7 +134,7 @@ export class GithubUserAccounts {
 
     return {
       personal: { ...personal, role: 'personal' },
-      installations: await GithubUserAccounts.inBatches({
+      installations: await BatchedWork.map({
         items: shown,
         work: async (installation) =>
           this.toUserInstallation({ ...props, personal, installation }),
@@ -147,7 +145,7 @@ export class GithubUserAccounts {
   async listInstallationIds(props: {
     accessToken: string;
   }): Promise<readonly string[]> {
-    return GithubUserToken.call(async () =>
+    return GithubUserCalls.call(async () =>
       this.readPages({ ...props, schema: installationIdPageSchema }),
     );
   }
@@ -156,7 +154,7 @@ export class GithubUserAccounts {
     accessToken: string;
   }): Promise<AccountProfile> {
     const { data } = await this.request('GET /user', {
-      headers: GithubUserToken.bearer(props),
+      headers: GithubUserCalls.bearer(props),
     });
     return githubProfileSchema.parse(data);
   }
@@ -218,11 +216,11 @@ export class GithubUserAccounts {
         : null;
     }
 
-    return GithubUserToken.call(async () => {
+    return GithubUserCalls.call(async () => {
       try {
         const { data } = await this.request(
           'GET /user/memberships/orgs/{org}',
-          { headers: GithubUserToken.bearer(props), org: account.login },
+          { headers: GithubUserCalls.bearer(props), org: account.login },
         );
         return membershipSchema.parse(data);
       } catch (error) {
@@ -245,7 +243,7 @@ export class GithubUserAccounts {
     const installations: T[] = [];
     for (let page = 1; ; page += 1) {
       const { data } = await this.request('GET /user/installations', {
-        headers: GithubUserToken.bearer(props),
+        headers: GithubUserCalls.bearer(props),
         per_page: pageSize,
         page,
       });
@@ -259,18 +257,6 @@ export class GithubUserAccounts {
         return installations;
       }
     }
-  }
-
-  private static async inBatches<T, R>(props: {
-    items: readonly T[];
-    work: (item: T) => Promise<R>;
-  }): Promise<R[]> {
-    const results: R[] = [];
-    for (let start = 0; start < props.items.length; start += concurrency) {
-      const batch = props.items.slice(start, start + concurrency);
-      results.push(...(await Promise.all(batch.map(props.work))));
-    }
-    return results;
   }
 
   /** A refused grant still ends the listing: the person must authorize again. */

@@ -1,12 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { SettingsSections } from '#lib/settings/settings-sections.ts';
-import type { BriefingState } from '#lib/briefing/briefing-view.ts';
 import {
   missionControlBaseUrlSchema,
   type Passkey,
   type Viewer,
 } from '#lib/api/mission-control.ts';
+import type { BriefingState } from '#lib/briefing/briefing-view.ts';
 import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
 import {
   type AuthPageLoader,
@@ -26,6 +25,7 @@ import {
   MissionControlWatchedChecksLoader,
   type WatchedChecksLoader,
 } from '#lib/server/watched-checks/watched-checks-loader.ts';
+import { SettingsSections } from '#lib/settings/settings-sections.ts';
 import type { WatchedChecksState } from '#lib/watched-checks/watched-checks-view.ts';
 
 export const settingsLoaderPropsSchema = z.object({

@@ -153,6 +153,9 @@ export class FakeConnectFlow implements ConnectFlow {
   publicOrganizations: AccountProfile[] = [];
   publicOrganizationsFail = false;
   readonly unreadableAccounts = new Set<string>();
+  accountReadsInFlight = 0;
+  /** The most `getAccount` reads in flight at once. */
+  peakAccountReads = 0;
   readonly suspendedInstallations = new Set<string>();
   readonly deletedInstallations = new Set<string>();
   unavailableReads = 0;
@@ -235,6 +238,13 @@ export class FakeConnectFlow implements ConnectFlow {
     if (this.unreadableAccounts.has(props.externalId)) {
       throw new ProviderUnavailableError();
     }
+    this.accountReadsInFlight += 1;
+    this.peakAccountReads = Math.max(
+      this.peakAccountReads,
+      this.accountReadsInFlight,
+    );
+    await Promise.resolve();
+    this.accountReadsInFlight -= 1;
     return (
       this.organizations.find(
         ({ externalId }) => externalId === props.externalId,
