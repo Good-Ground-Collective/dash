@@ -52,6 +52,7 @@ export class GithubRecordWriterFixtures {
       viewerLogin: 'ada',
       truncated: false,
     };
+
     await writer.replace({
       ...read,
       records: {
@@ -64,12 +65,14 @@ export class GithubRecordWriterFixtures {
       releaseReads: [],
       syncedAt: fixedNow,
     });
+
     await writer.replace({
       ...read,
       records: { ...merged, releases: props.returned },
       releaseReads: props.releaseReads,
       syncedAt: later,
     });
+
     return (await GithubRecordWriterFixtures.owned(props.database))?.records;
   }
 }

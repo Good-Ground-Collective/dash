@@ -204,7 +204,8 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
 
   /**
    * Matches releases a read covered. A partial read cannot establish coverage of ties at its oldest
-   * creation time, but a release it returned that is not among the published ones is a draft now.
+   * creation time, but a release it returned that is not among the published ones is a draft now, or outside
+   * the window.
    */
   private static covered(releaseReads: readonly GithubReleaseRead[]) {
     return releaseReads.flatMap((read) => {

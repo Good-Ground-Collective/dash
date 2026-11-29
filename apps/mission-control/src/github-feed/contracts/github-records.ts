@@ -114,7 +114,7 @@ export const githubReleaseReadSchema = z.object({
   returnedIds: z
     .array(nodeIdSchema)
     .describe(
-      'The node ids of every release the read returned, drafts included. A stored release whose id is here but absent from the published releases is a draft now.',
+      'The node ids of every release the read returned, drafts and releases outside the window included. A stored release whose id is here but absent from the published releases is no longer published within the window.',
     ),
 });
 
