@@ -237,7 +237,7 @@ export const activityReleaseReadSchema = z.object({
   returnedIds: z
     .array(z.string().min(1))
     .describe(
-      'The ids of every release the read returned, drafts included. A stored release whose id is here but absent from `releases` is a draft now.',
+      'The ids of every release the read returned, drafts and releases outside the window included. A stored release whose id is here but absent from `releases` is no longer published within the window.',
     ),
 });
 
