@@ -97,7 +97,6 @@ test('a connected account with nothing to do shows each tab’s empty state', as
 });
 
 test('home lists what needs you and what merged since yesterday, each opening GitHub', async () => {
-  await Feed.scenario('populated');
   await page.goto('/');
 
   const needsYou = Feed.needsYou();

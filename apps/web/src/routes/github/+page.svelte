@@ -42,7 +42,6 @@
       refresh: () => {
         now = new Date();
       },
-      visibility: document,
     }).start(),
   );
 </script>
