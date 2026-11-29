@@ -234,6 +234,11 @@ export const activityReleaseReadSchema = z.object({
     .describe(
       'The oldest creation time among the returned releases, including drafts and releases outside the window. Null when the read returned none.',
     ),
+  returnedIds: z
+    .array(z.string().min(1))
+    .describe(
+      'The ids of every release the read returned, drafts and releases outside the window included. A stored release whose id is here but absent from `releases` is no longer published within the window.',
+    ),
 });
 
 /** What one installation shows of a person's work. Every list is capped, so a busy account reads in a bounded number of calls. */

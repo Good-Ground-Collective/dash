@@ -195,6 +195,7 @@ export class GithubActivityRecords {
       releaseRead: {
         repositoryId: node.id,
         exhaustive: node.releases.nodes.length < githubReleaseCount,
+        returnedIds: node.releases.nodes.map(({ id }) => id),
         oldestCreatedAt:
           node.releases.nodes
             .map(({ createdAt }) => createdAt)

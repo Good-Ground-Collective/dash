@@ -2,17 +2,15 @@ import type { GithubGraphqlVariables } from '#src/contracts/github-activity-resp
 
 /** Repositories split into the groups one batched GraphQL request reads as aliases. */
 export class GithubRepositoryBatches {
-  static get size(): number {
-    return 10;
-  }
+  private static readonly SIZE = 10;
 
   static split(fullNames: readonly string[]): string[][] {
     return Array.from(
-      { length: Math.ceil(fullNames.length / GithubRepositoryBatches.size) },
+      { length: Math.ceil(fullNames.length / GithubRepositoryBatches.SIZE) },
       (_, batch) =>
         fullNames.slice(
-          batch * GithubRepositoryBatches.size,
-          (batch + 1) * GithubRepositoryBatches.size,
+          batch * GithubRepositoryBatches.SIZE,
+          (batch + 1) * GithubRepositoryBatches.SIZE,
         ),
     );
   }

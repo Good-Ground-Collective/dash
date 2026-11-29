@@ -259,6 +259,7 @@ export class InMemoryGithubRecords
         (read) =>
           read.repositoryNodeId === record.repositoryNodeId &&
           (read.exhaustive ||
+            read.returnedIds.includes(record.nodeId) ||
             (read.oldestCreatedAt !== null &&
               record.createdAt !== null &&
               Date.parse(record.createdAt) > Date.parse(read.oldestCreatedAt))),

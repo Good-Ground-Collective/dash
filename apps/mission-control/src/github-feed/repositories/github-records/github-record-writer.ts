@@ -1,4 +1,15 @@
-import { and, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import type {
   GithubRecords,
@@ -191,24 +202,27 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
       );
   }
 
-  /** Matches releases a read covered; a partial read cannot establish coverage of ties at its oldest creation time. */
+  /**
+   * Matches releases a read covered. A partial read cannot establish coverage of ties at its oldest
+   * creation time, but a release it returned that is not among the published ones is a draft now, or outside
+   * the window.
+   */
   private static covered(releaseReads: readonly GithubReleaseRead[]) {
     return releaseReads.flatMap((read) => {
+      const { repositoryNodeId, oldestCreatedAt, returnedIds } = read;
       const repository = eq(
         githubReleaseTable.repositoryNodeId,
-        read.repositoryNodeId,
+        repositoryNodeId,
       );
-      if (read.exhaustive) {
-        return [repository];
-      }
-      return read.oldestCreatedAt === null
-        ? []
-        : [
-            and(
-              repository,
-              gt(githubReleaseTable.createdAt, new Date(read.oldestCreatedAt)),
-            ),
-          ];
+      const newer =
+        oldestCreatedAt === null
+          ? []
+          : [gt(githubReleaseTable.createdAt, new Date(oldestCreatedAt))];
+      return read.exhaustive
+        ? [repository]
+        : [...newer, inArray(githubReleaseTable.nodeId, returnedIds)].map(
+            (match) => and(repository, match),
+          );
     });
   }
 
