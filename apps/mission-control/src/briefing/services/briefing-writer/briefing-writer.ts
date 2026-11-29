@@ -1,15 +1,15 @@
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import type { Response } from 'openai/resources/responses/responses';
-import { z } from 'zod';
 
 import {
   briefingCompositionSchema,
-  briefingRawCompositionSchema,
+  compositionFromTextSchema,
 } from '#src/briefing/contracts/briefing-composition.ts';
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
 import {
   type BriefingPrices,
+  type BriefingLinkedText,
   type BriefingTokens,
   type BriefingWritten,
   briefingWrittenTextSchema,
@@ -27,19 +27,7 @@ import {
   openAiBriefingWriterPropsSchema,
 } from '#src/briefing/services/briefing-writer/briefing-writer-props.ts';
 
-const charactersPerToken = 3;
-
-const compositionFromTextSchema = z
-  .string()
-  .transform((text, context) => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      context.addIssue({ code: 'custom', message: 'Expected JSON text' });
-      return z.NEVER;
-    }
-  })
-  .pipe(briefingRawCompositionSchema);
+const bytesPerToken = 3;
 
 export interface BriefingWriter {
   /** Writes the briefing for a snapshot. Throws `BriefingWriteFailedError`, carrying what the run cost, when no usable briefing came back. */
@@ -90,6 +78,9 @@ export class OpenAiBriefingWriter implements BriefingWriter {
     const linked = BriefingLengthTrim.of(
       BriefingRefLinks.attach({ composition: parsed.data, snapshot }),
     );
+    if (OpenAiBriefingWriter.hasNothingReadable(linked)) {
+      throw fail('unreadable');
+    }
     if (linked.opening.segments.length === 0) throw fail('noOpening');
 
     const valid = briefingWrittenTextSchema.safeParse(linked);
@@ -105,12 +96,15 @@ export class OpenAiBriefingWriter implements BriefingWriter {
     };
   }
 
+  /** Counts UTF-8 bytes at three per token, so text that packs more tokens per character, such as CJK or emoji, still stays under the ceiling. The output schema is sent with every request, so it counts too. */
   worstCaseCostMicroUsd(snapshot: BriefingSnapshotDigest): number {
-    const promptCharacters =
-      briefingInstructions.length +
-      OpenAiBriefingWriter.promptFor(snapshot).length;
+    const inputBytes = [
+      briefingInstructions,
+      OpenAiBriefingWriter.promptFor(snapshot),
+      JSON.stringify(OpenAiBriefingWriter.outputFormat().schema),
+    ].reduce((total, text) => total + Buffer.byteLength(text, 'utf8'), 0);
     return BriefingCost.ceiling({
-      inputTokens: Math.ceil(promptCharacters / charactersPerToken),
+      inputTokens: Math.ceil(inputBytes / bytesPerToken),
       maxOutputTokens: this.maxOutputTokens,
       prices: this.prices,
     });
@@ -124,7 +118,7 @@ export class OpenAiBriefingWriter implements BriefingWriter {
         instructions: briefingInstructions,
         input: OpenAiBriefingWriter.promptFor(snapshot),
         max_output_tokens: this.maxOutputTokens,
-        text: { format: zodTextFormat(briefingCompositionSchema, 'briefing') },
+        text: { format: OpenAiBriefingWriter.outputFormat() },
       });
     } catch (error) {
       if (!(error instanceof OpenAI.APIError)) throw error;
@@ -148,6 +142,19 @@ export class OpenAiBriefingWriter implements BriefingWriter {
       .replaceAll('<', '\\u003c')
       .replaceAll('>', '\\u003e');
     return `<snapshot>\n${json}\n</snapshot>`;
+  }
+
+  private static outputFormat() {
+    return zodTextFormat(briefingCompositionSchema, 'briefing');
+  }
+
+  /** An answer can parse and still say nothing: the opening, every action and the closing are empty or only whitespace. That is `unreadable`, while content without an opening is `noOpening`. */
+  private static hasNothingReadable(linked: BriefingLinkedText): boolean {
+    return (
+      linked.opening.segments.length === 0 &&
+      linked.actions.length === 0 &&
+      linked.closing.segments.length === 0
+    );
   }
 
   private static tokensOf(response: Response): BriefingTokens {
