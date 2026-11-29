@@ -26,4 +26,10 @@ describe('HookArgumentParser', () => {
       HookArgumentParser.parse(['stop', '--harness', 'vim']),
     ).toThrow();
   });
+
+  it('finds the event even when the harness is one it does not know', () => {
+    expect(HookArgumentParser.command(['--harness', 'vim', 'stop'])).toBe(
+      'stop',
+    );
+  });
 });

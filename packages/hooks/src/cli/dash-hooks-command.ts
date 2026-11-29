@@ -25,7 +25,7 @@ export class DashHooksCommand {
 
     setTimeout(() => process.exit(0), DashHooksCommand.DEADLINE_MS).unref();
 
-    const event = DashHooksCommand.eventArgument(args);
+    const event = HookArgumentParser.command(args);
 
     try {
       const { command, harness } = HookArgumentParser.parse(args);
@@ -46,19 +46,6 @@ export class DashHooksCommand {
     }
 
     process.exitCode = 0;
-  }
-
-  private static eventArgument(args: readonly string[]): string | undefined {
-    for (let index = 0; index < args.length; index += 1) {
-      const argument = args[index];
-      if (argument === '--harness') {
-        index += 1;
-        continue;
-      }
-      if (argument?.startsWith('--harness=')) continue;
-      if (argument !== undefined && !argument.startsWith('--')) return argument;
-    }
-    return undefined;
   }
 
   private static async startRelay(config: HooksConfig): Promise<void> {

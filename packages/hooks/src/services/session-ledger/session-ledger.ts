@@ -19,6 +19,7 @@ import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { FileLock } from '#src/services/file-lock/file-lock.js';
 import type { HeartbeatPlan } from '#src/services/heartbeat-mapper/heartbeat-plan.js';
 import { LineFitter } from '#src/services/line-fitter/line-fitter.js';
+import { DeferredQuestionKeeper } from '#src/services/session-ledger/deferred-question-keeper.js';
 import { OutboxTail } from '#src/services/session-ledger/outbox-tail.js';
 import {
   mainAgentKey,
@@ -74,7 +75,10 @@ export class FileSessionLedger implements SessionLedger {
         plan,
         FileSessionLedger.withLaunchedChild(plan, loaded),
       );
-      const effective = FileSessionLedger.withChildrenStatus(plan, state);
+      const effective = FileSessionLedger.withChildrenStatus(
+        DeferredQuestionKeeper.raiseAgain(plan, state),
+        state,
+      );
       if (!this.shouldWrite(effective, state, now)) {
         if (state !== loaded) {
           await FileSessionLedger.save(statePath, state);
@@ -126,7 +130,7 @@ export class FileSessionLedger implements SessionLedger {
    * A liveness heartbeat goes out when the agent has been quiet for the interval, or when it last
    * reported something other than `working` that a finished tool call disproves, such as an
    * approved permission prompt. It never follows a finished turn, since a late tool hook is out of
-   * order there, nor an AskUserQuestion still waiting on its answer. A late non-launch tool hook
+   * order there, nor a harness question tool whose answer is still pending. A late non-launch tool hook
    * after `waiting` moves the agent back to `working`: Claude Code documents no resume event for
    * the main agent, so a tool call is the only sign that waiting work woke it, and that trade-off
    * is kept. A launch is the exception, see `withChildrenStatus`.
@@ -311,6 +315,11 @@ export class FileSessionLedger implements SessionLedger {
     );
 
     const agents = { ...state.agents, [key]: plan.draft.status };
+    const awaitingPrompt = DeferredQuestionKeeper.awaitingPromptAfter(
+      plan,
+      state,
+      key,
+    );
 
     return {
       nextSeq: state.nextSeq + 1,
@@ -323,20 +332,16 @@ export class FileSessionLedger implements SessionLedger {
       awaitingAnswer: plan.awaitsAnswer
         ? { ...awaitingAnswer, [key]: plan.toolUseId ?? '' }
         : awaitingAnswer,
-      awaitingPrompt: FileSessionLedger.awaitingPromptAfter(plan, state, key),
+      awaitingPrompt,
+      deferredQuestions: DeferredQuestionKeeper.deferredQuestionsAfter(
+        plan,
+        state,
+        awaitingPrompt,
+        key,
+      ),
       model: plan.sessionModel ?? state.model,
       ended: plan.endsSession === true,
     };
-  }
-
-  /** `awaitingPromptAfter` keeps deferred questions through unrelated PostToolUse events; `awaitsAnswer` suppresses liveness until prompt or session end. */
-  private static awaitingPromptAfter(
-    plan: HeartbeatPlan,
-    state: SessionState,
-    key: string,
-  ): string[] {
-    const others = state.awaitingPrompt.filter((agent) => agent !== key);
-    return plan.awaitsPrompt ? [...others, key] : others;
   }
 
   /** Writes to a temporary file and renames it, so a reader never sees half a counter file. */

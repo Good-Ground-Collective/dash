@@ -23,6 +23,10 @@ import { RelayConfig } from '#src/config/relay-config.js';
 import type { HookHarness } from '#src/contracts/hook-harness.js';
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
+import {
+  type SessionState,
+  sessionStateSchema,
+} from '#src/services/session-ledger/session-state.js';
 
 /** A throwaway state directory with helpers to run hooks against it and read back the outbox. */
 export class ScratchState {
@@ -105,6 +109,18 @@ export class ScratchState {
       this.config.outboxDirectory,
       `${FileSessionLedger.fileStem(sessionId)}.jsonl`,
     );
+  }
+
+  /** What the session's hooks saved between processes, parsed with the session state schema. */
+  async sessionState(sessionId: string): Promise<SessionState> {
+    const text = await readFile(
+      path.join(
+        this.config.sessionsDirectory,
+        `${FileSessionLedger.fileStem(sessionId)}.json`,
+      ),
+      'utf8',
+    );
+    return sessionStateSchema.parse(JSON.parse(text));
   }
 
   /** Every outbox line, each parsed with the standards schema so a bad line fails the test. */

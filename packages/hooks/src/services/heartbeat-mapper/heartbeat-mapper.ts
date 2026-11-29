@@ -51,6 +51,12 @@ export class HeartbeatMapper {
 
   static readonly ASYNC_LAUNCHED = 'async_launched';
 
+  /** The `SessionStart` sources that begin a new session; `resume` and `compact` continue one, and an unknown or missing source is not treated as new. */
+  static readonly NEW_SESSION_SOURCES: ReadonlySet<string> = new Set([
+    'startup',
+    'clear',
+  ]);
+
   static plan(context: HeartbeatContext): HeartbeatPlan | undefined {
     const { event, input } = context;
 
@@ -62,16 +68,24 @@ export class HeartbeatMapper {
         ),
         condition: 'always',
         sessionModel: TextTrimmer.trim(input.model, 100),
+        clearsAwaitingPrompt:
+          input.source !== undefined &&
+          HeartbeatMapper.NEW_SESSION_SOURCES.has(input.source),
+        raisesDeferredQuestion: input.source === 'resume',
       };
     }
     if (event === 'SessionEnd') {
       return {
         ...HeartbeatMapper.unconditionalPlan(context, 'complete'),
         endsSession: true,
+        clearsAwaitingPrompt: true,
       };
     }
     if (event === 'UserPromptSubmit') {
-      return HeartbeatMapper.unconditionalPlan(context, 'working');
+      return {
+        ...HeartbeatMapper.unconditionalPlan(context, 'working'),
+        clearsAwaitingPrompt: true,
+      };
     }
     if (event === 'PostToolUse') {
       const launchedChild = HeartbeatMapper.launchedChild(input);
@@ -138,6 +152,7 @@ export class HeartbeatMapper {
           error: { kind, message: TextTrimmer.trim(message, 2000) ?? kind },
         },
         condition: 'always',
+        clearsAwaitingPrompt: true,
       };
     }
     if (input.agentId === undefined || input.agentId === '') {
@@ -157,6 +172,7 @@ export class HeartbeatMapper {
       },
       condition: 'known-subagent',
       waitsOnRecordedChildren: true,
+      clearsAwaitingPrompt: true,
     };
   }
 
