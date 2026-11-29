@@ -17,3 +17,29 @@ describe('CiWording', () => {
     expect(CiWording.failingFor({ since, now })).toBe('failing for 1 day');
   });
 });
+
+describe('CiWording commit messages', () => {
+  it('keeps only the first line of a multi-paragraph message', () => {
+    expect(
+      CiWording.firstLine(
+        'Deploy the site\r\n\nMoves staging to the new image.',
+      ),
+    ).toBe('Deploy the site');
+  });
+
+  it('is empty for a blank message', () => {
+    expect(CiWording.firstLine('')).toBe('');
+  });
+});
+
+describe('CiWording jobs without a failing step', () => {
+  it.each([
+    ['cancelled', 'This job was cancelled before a step failed.'],
+    ['timed_out', 'This job timed out before a step failed.'],
+    ['skipped', 'This job was skipped.'],
+    ['failure', 'This job failed before any step reported a failure.'],
+    [null, 'GitHub marked no step of this job as failed.'],
+  ])('explains a job that ended %s', (conclusion, reason) => {
+    expect(CiWording.withoutFailingStep(conclusion)).toBe(reason);
+  });
+});

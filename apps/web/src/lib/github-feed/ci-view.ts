@@ -151,7 +151,7 @@ export class CiView {
     }));
   }
 
-  /** Failing first, then running, passing and unwatched, each by repository name. */
+  /** Failing first, then running, passing and unwatched, each by repository name. A square opens its repository's panel, or the failing check itself when it is the only watched failure. */
   get squares(): CiSquare[] {
     return this.branches
       .map((branch) => CiView.square(branch))
@@ -162,7 +162,7 @@ export class CiView {
       );
   }
 
-  /** Watched default-branch failures, then your pull requests with failing checks. */
+  /** Watched default-branch failures, then your pull requests with failing checks. A repository with one watched failure opens that check; with more, its panel, where each is reachable. */
   get needsLook(): CiAttention[] {
     const failures = this.panels.checksWhere({
       watched: true,
@@ -170,18 +170,17 @@ export class CiView {
     });
     const branches = this.branches.flatMap((branch) => {
       const matching = failures.filter((failure) => failure.branch === branch);
-      const first = matching[0];
-      return first === undefined
-        ? []
-        : [
-            {
-              id: `${repoPanelPrefix}${branch.repository.fullName}`,
-              title: `${branch.repository.fullName} · ${branch.branch}`,
-              detail: matching.map(({ check }) => check.name).join(', '),
-              panel: `${repoPanelPrefix}${branch.repository.fullName}`,
-              failingCheck: CiPanels.failingCheck(first),
-            },
-          ];
+      const [only, ...others] = matching;
+      if (only === undefined) return [];
+
+      const line: CiAttention = {
+        id: `${repoPanelPrefix}${branch.repository.fullName}`,
+        title: `${branch.repository.fullName} · ${branch.branch}`,
+        detail: matching.map(({ check }) => check.name).join(', '),
+        panel: `${repoPanelPrefix}${branch.repository.fullName}`,
+      };
+      if (others.length === 0) line.failingCheck = CiPanels.failingCheck(only);
+      return [line];
     });
     const pulls = this.failingPulls.map((pull) => ({
       id: `${pullPanelPrefix}${pull.id}`,
@@ -250,11 +249,12 @@ export class CiView {
       name: `${branch.repository.fullName}: ${detail}`,
       panel: `${repoPanelPrefix}${branch.repository.fullName}`,
     };
-    const failing = branch.checks.find(
+    const failing = branch.checks.filter(
       (check) => check.watched && check.state === 'failure',
     );
-    if (state === 'failing' && failing !== undefined)
-      square.failingCheck = CiPanels.failingCheck({ branch, check: failing });
+    const [only] = failing;
+    if (state === 'failing' && failing.length === 1 && only !== undefined)
+      square.failingCheck = CiPanels.failingCheck({ branch, check: only });
     return square;
   }
 }
