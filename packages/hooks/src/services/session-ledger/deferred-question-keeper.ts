@@ -29,10 +29,10 @@ export class DeferredQuestionKeeper {
     const isCurrent =
       state.agents[key] === 'question' &&
       state.awaitingAnswer[key] === deferred.toolUseId;
-    if (!(
+    const raises =
       plan.raisesDeferredQuestion === true ||
-      (plan.condition === 'unless-awaiting-prompt' && !isCurrent)
-    )) {
+      (plan.condition === 'unless-awaiting-prompt' && !isCurrent);
+    if (!raises) {
       return plan;
     }
 

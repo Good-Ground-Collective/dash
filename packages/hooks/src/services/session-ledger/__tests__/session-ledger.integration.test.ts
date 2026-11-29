@@ -82,21 +82,18 @@ describe('FileSessionLedger with an async question that something other than a p
   });
 });
 
-describe('FileSessionLedger with an async question and a session start that continues the session', () => {
-  it.each(['compact', 'resume'])(
-    'keeps the question through a %s session start and raises it again at the turn end',
-    async (startSource) => {
-      const replay = [
-        ...AsyncQuestionReplay.questionOpen(),
-        AsyncQuestionReplay.sessionStartFrom(startSource),
-        AsyncQuestionReplay.event('stop'),
-      ];
-      const beats = await state.replayCodex(run, replay);
+describe('FileSessionLedger with an async question and a compact session start', () => {
+  it('keeps the question through the start and raises it again at the turn end', async () => {
+    const replay = [
+      ...AsyncQuestionReplay.questionOpen(),
+      AsyncQuestionReplay.sessionStartFrom('compact'),
+      AsyncQuestionReplay.event('stop'),
+    ];
+    const beats = await state.replayCodex(run, replay);
 
-      expect(beats.at(-1)).toMatchObject({ status: 'question' });
-      expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
-    },
-  );
+    expect(beats.at(-1)).toMatchObject({ status: 'question' });
+    expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
+  });
 });
 
 describe('FileSessionLedger with an async question and a resume session start', () => {
