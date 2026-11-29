@@ -122,9 +122,8 @@ export const acmeUserInstallation: UserInstallation = {
  * `x-event`: `installation` (the default) or `pull_request`. Its
  * installation is the body's `installation.id`, read only after the signature checks out.
  * Installations in `suspendedInstallations` read as suspended, and the next `unavailableReads`
- * installation reads throw `ProviderUnavailableError`, as a provider outage would. Reads of
- * installations in `deletedInstallations` throw `InstallationNotFoundError`. Each read waits
- * as `readDelay` says.
+ * installation reads throw `ProviderUnavailableError`, as a provider outage would; those in
+ * `deletedInstallations` throw `InstallationNotFoundError`, and each waits as `readDelay` says.
  * `organizations` are the accounts its tokens can look up by login or id, and
  * `publicOrganizations` the memberships octocat made public. Ids in `unreadableAccounts`
  * fail to load, and `publicOrganizationsFail` makes the public list fail.
@@ -324,7 +323,8 @@ export class FakeConnectFlow implements ConnectFlow {
 
   private async beginRead(props: { installationId: string }): Promise<void> {
     await this.readDelay.wait();
-    if (this.takeUnavailableRead()) {
+    if (this.unavailableReads > 0) {
+      this.unavailableReads -= 1;
       throw new ProviderUnavailableError();
     }
     if (this.deletedInstallations.has(props.installationId)) {
@@ -333,13 +333,5 @@ export class FakeConnectFlow implements ConnectFlow {
         installationId: props.installationId,
       });
     }
-  }
-
-  private takeUnavailableRead(): boolean {
-    if (this.unavailableReads === 0) {
-      return false;
-    }
-    this.unavailableReads -= 1;
-    return true;
   }
 }
