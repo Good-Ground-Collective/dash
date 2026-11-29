@@ -22,6 +22,14 @@ export interface StubNeedsYouItem {
 
 type StubItemWithoutWhere = Omit<StubNeedsYouItem, 'where'>;
 
+const optionsQuestion = {
+  text: 'Ship the standards package as 1.1.0 or 2.0.0?',
+  options: [
+    { label: '1.1.0', description: 'Additive only' },
+    { label: '2.0.0' },
+  ],
+};
+
 export interface StubSession {
   reportedBy: string;
   sessionId: string;
@@ -68,7 +76,7 @@ export class NeedsYouItems {
   }
 
   static named(name: string, props: { minutesAgo: number }): StubNeedsYouItem {
-    const item = NeedsYouItems.withoutWhere(name, props);
+    const item = NeedsYouItems.withoutWhere(name, props.minutesAgo);
     const session = NeedsYouItems.sessionOf(item);
     return {
       ...item,
@@ -86,12 +94,12 @@ export class NeedsYouItems {
 
   private static withoutWhere(
     name: string,
-    props: { minutesAgo: number },
+    minutesAgo: number,
   ): StubItemWithoutWhere {
     const base = {
       reportedBy,
       kind: 'needs_input' as const,
-      openedAt: NeedsYouItems.minutesAgo(props.minutesAgo),
+      openedAt: NeedsYouItems.minutesAgo(minutesAgo),
       resolvedAt: null,
     };
     switch (name) {
@@ -109,13 +117,7 @@ export class NeedsYouItems {
           id: 'b0000000-0000-4000-8000-000000000002',
           sessionId: 'session-options-2',
           agentId: 'release-bot',
-          question: {
-            text: 'Ship the standards package as 1.1.0 or 2.0.0?',
-            options: [
-              { label: '1.1.0', description: 'Additive only' },
-              { label: '2.0.0' },
-            ],
-          },
+          question: structuredClone(optionsQuestion),
         };
       case 'markup':
         return {
