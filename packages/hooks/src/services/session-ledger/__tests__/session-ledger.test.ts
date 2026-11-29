@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -162,6 +162,22 @@ describe('FileSessionLedger sequence', () => {
     const resumed = new FileSessionLedger({ config: state.config });
 
     expect(await Plans.record(resumed, Plans.make('working'), 3600)).toBe(2);
+  });
+
+  it('skips a seq already in the outbox when a killed hook never saved the counter', async () => {
+    const ledger = new FileSessionLedger({ config: state.config });
+    await Plans.record(ledger, Plans.make('working'), 0);
+    const [first] = await state.heartbeats('session-1');
+    const orphan = {
+      ...first,
+      payload: { ...first?.payload, seq: 1 },
+    };
+    await appendFile(
+      state.outboxPath('session-1'),
+      `${JSON.stringify(orphan)}\n`,
+    );
+
+    expect(await Plans.record(ledger, Plans.make('complete'), 1)).toBe(2);
   });
 
   it('gives concurrent writers distinct seq values in line order', async () => {

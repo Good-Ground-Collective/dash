@@ -111,4 +111,30 @@ describe('OutboxRetention', () => {
     expect(await RetentionFixture.exists(files.outbox)).toBe(true);
     expect(await RetentionFixture.exists(files.cursor)).toBe(true);
   });
+
+  it('deletes expired lock, claim, pending and temporary files a killed hook left in sessions', async () => {
+    await mkdir(state.config.sessionsDirectory, { recursive: true });
+    const names = [
+      'old.json',
+      'old.json.lock',
+      'old.json.lock.abc-123.claimed',
+      'old.json.lock.abc-123.pending',
+      'old.json.123.tmp',
+    ];
+    const files = names.map((name) =>
+      path.join(state.config.sessionsDirectory, name),
+    );
+    const fresh = path.join(state.config.sessionsDirectory, 'live.json.lock');
+    for (const file of [...files, fresh]) {
+      await writeFile(file, 'x');
+    }
+    for (const file of files) {
+      await utimes(file, longAgo, longAgo);
+    }
+
+    expect((await OutboxRetention.prune(state.config, now)).sort()).toEqual(
+      [...files].sort(),
+    );
+    expect(await RetentionFixture.exists(fresh)).toBe(true);
+  });
 });

@@ -152,21 +152,27 @@ export class FileSessionLedger implements SessionLedger {
     return true;
   }
 
-  /** The session's counter file, or a fresh one that continues after the outbox's last `seq` if the file is missing or damaged. */
+  /**
+   * The session's counter file, or a fresh one if the file is missing or damaged. Either way `nextSeq`
+   * continues after the outbox's last `seq` when the counter lags behind it, as it does after a hook
+   * was killed between appending its line and saving the counter.
+   */
   private async load(
     statePath: string,
     outboxPath: string,
   ): Promise<SessionState> {
     const text = await readFile(statePath, 'utf8').catch(() => undefined);
     const parsed = sessionStateFileSchema.safeParse(text);
+    const lastSeq = await OutboxTail.lastSeq(outboxPath);
+    const afterOutbox = lastSeq === undefined ? 0 : lastSeq + 1;
     if (parsed.success) {
-      return parsed.data;
+      return {
+        ...parsed.data,
+        nextSeq: Math.max(parsed.data.nextSeq, afterOutbox),
+      };
     }
 
-    const lastSeq = await OutboxTail.lastSeq(outboxPath);
-    return sessionStateSchema.parse({
-      nextSeq: lastSeq === undefined ? 0 : lastSeq + 1,
-    });
+    return sessionStateSchema.parse({ nextSeq: afterOutbox });
   }
 
   /** Session IDs are UUIDs, but anything else is made safe to use as a file name. */
