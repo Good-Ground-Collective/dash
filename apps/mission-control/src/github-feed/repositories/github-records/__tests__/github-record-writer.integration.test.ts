@@ -16,7 +16,7 @@ import {
   merged,
   mergedAt,
   later,
-  StoredRecords,
+  GithubRecordWriterFixtures,
 } from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import type { GithubReleaseRead } from '#src/github-feed/contracts/github-records.ts';
@@ -26,7 +26,9 @@ let store: GithubRecordsDatabase | undefined;
 
 class Stored {
   static async owned() {
-    return StoredRecords.owned(GithubRecordsDatabase.required(store));
+    return GithubRecordWriterFixtures.owned(
+      GithubRecordsDatabase.required(store),
+    );
   }
 
   /** Stores releases in two repositories, then applies a later read with the specified release coverage. */
@@ -35,7 +37,7 @@ class Stored {
     createdAt: string | null = mergedAt,
     returned: typeof merged.releases = [],
   ) {
-    return StoredRecords.afterRead({
+    return GithubRecordWriterFixtures.afterRead({
       database: GithubRecordsDatabase.required(store),
       releaseReads,
       createdAt,
@@ -143,12 +145,7 @@ describe.skipIf(databaseUrl === null)(
         'REL_other',
       ]);
     });
-  },
-);
 
-describe.skipIf(databaseUrl === null)(
-  'DrizzleGithubRecordWriter preserves releases outside a partial read',
-  () => {
     it('drops a release the partial read returned as a draft, even at its oldest creation time', async () => {
       const stored = await Stored.afterRead([
         {
@@ -163,7 +160,12 @@ describe.skipIf(databaseUrl === null)(
         'REL_other',
       ]);
     });
+  },
+);
 
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordWriter preserves releases outside a partial read',
+  () => {
     it.each([
       [
         'a late-published release created before the returned window',

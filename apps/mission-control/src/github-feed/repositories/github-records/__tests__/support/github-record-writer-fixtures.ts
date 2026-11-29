@@ -34,7 +34,7 @@ export const withTwoRepositories = {
 export const later = new Date(fixedNow.getTime() + 15 * 60_000);
 
 /** Stores records through the writer under test, then reads back what survived. */
-export class StoredRecords {
+export class GithubRecordWriterFixtures {
   static async owned(database: GithubRecordsDatabase) {
     const [owned] = await database.reader.recordsFor({ connectedBy: adaId });
     return owned;
@@ -70,6 +70,6 @@ export class StoredRecords {
       releaseReads: props.releaseReads,
       syncedAt: later,
     });
-    return (await StoredRecords.owned(props.database))?.records;
+    return (await GithubRecordWriterFixtures.owned(props.database))?.records;
   }
 }
