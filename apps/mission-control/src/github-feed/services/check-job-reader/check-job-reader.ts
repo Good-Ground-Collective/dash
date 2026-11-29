@@ -36,8 +36,9 @@ const installedCheckJobReaderPropsSchema = z.object({
  * A failing check's Actions job, read from GitHub when someone opens it. Only jobs of a
  * repository one of the person's own connections reads are read, with that connection's
  * installation, and every request is checked that way even when the report is already held.
- * A report whose failing step has no log excerpt is held for one minute only, so a reader
- * who reopens the check soon does not make GitHub serve a log read that cannot succeed again.
+ * A report whose failing step has no log excerpt is held for one minute only: reopening the
+ * check within that minute does not repeat GitHub's reads, and a step log GitHub publishes
+ * late still appears after it.
  */
 export class InstalledCheckJobReader implements CheckJobReader {
   private readonly jobs: CheckJobRepository;
