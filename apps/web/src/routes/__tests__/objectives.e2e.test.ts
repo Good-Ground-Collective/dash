@@ -313,7 +313,7 @@ test('progress bars and the actions button line up whatever the count or due dat
     '[data-objective="PVT_docs"] .head .progress .label',
   );
   await label.evaluate((node) => {
-    node.setAttribute('style', 'max-width: 1px; overflow: hidden');
+    node.setAttribute('style', 'max-width: 1px');
   });
   expect(
     (await EpicGeometries.initiativeCount(Objectives.panel(), 'PVT_docs')).fits,
@@ -327,13 +327,16 @@ test('progress bars and the actions button line up whatever the count or due dat
       `no-due row height at ${String(width)}px`,
     ).toBe(await EpicGeometries.rowHeight(docs, 'Refresh API reference'));
   }
+
   await page.setViewportSize({ width: 390, height: 844 });
-  const noDue = docs.filter({ hasText: 'Publish the changelog' });
-  const due = docs.filter({ hasText: 'Refresh API reference' });
-  await FocusLayoutChecks.hiddenEmptyDueDates(docs);
-  const noDueBox = await noDue.boundingBox();
-  const dueBox = await due.boundingBox();
-  expect(noDueBox?.height).toBeLessThanOrEqual(dueBox?.height ?? 0);
+  await FocusLayoutChecks.hiddenEmptyDueDates(docs, 2);
+  expect(
+    await EpicGeometries.rowHeight(docs, 'Publish the changelog'),
+    'no-due row height at 390px',
+  ).toBeLessThanOrEqual(
+    (await EpicGeometries.rowHeight(docs, 'Refresh API reference')) ?? 0,
+  );
+
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
