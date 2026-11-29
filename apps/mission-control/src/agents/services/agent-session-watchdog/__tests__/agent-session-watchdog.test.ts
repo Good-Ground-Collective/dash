@@ -191,9 +191,12 @@ describe('PublishingAgentSessionWatchdog without a reporting account', () => {
 });
 
 describe('PublishingAgentSessionWatchdog failures', () => {
-  const hearBrokenAndFine = async (failing: WatchdogScenario) => {
-    await failing.hear({ seq: 1, sessionId: 'broken' });
-    await failing.hear({ seq: 2, sessionId: 'fine' });
+  const hearSessions = async (
+    failing: WatchdogScenario,
+    sessionIds: [string, string],
+  ) => {
+    await failing.hear({ seq: 1, sessionId: sessionIds[0] });
+    await failing.hear({ seq: 2, sessionId: sessionIds[1] });
   };
 
   it('continues past a session whose Needs you change throws, rolls it back, and throws after publishing the rest', async () => {
@@ -211,7 +214,7 @@ describe('PublishingAgentSessionWatchdog failures', () => {
       principals: await ReporterOwners.of([reportedBy]),
       needsYouItems: new FailingOpen(),
     });
-    await hearBrokenAndFine(failing);
+    await hearSessions(failing, ['broken', 'fine']);
 
     await expect(failing.sweepAfter(31)).rejects.toThrow(AggregateError);
 
@@ -235,7 +238,7 @@ describe('PublishingAgentSessionWatchdog failures', () => {
     const failing = new WatchdogScenario({
       principals: { find: vi.fn().mockRejectedValue(failure) },
     });
-    await hearBrokenAndFine(failing);
+    await hearSessions(failing, ['first', 'second']);
 
     await expect(failing.sweepAfter(31)).rejects.toMatchObject({
       errors: [failure, failure],
