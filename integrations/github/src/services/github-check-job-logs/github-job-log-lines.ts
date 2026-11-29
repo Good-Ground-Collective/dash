@@ -1,20 +1,12 @@
 import { stripVTControlCharacters } from 'node:util';
 
-import type { GithubJobStep } from '#src/contracts/github-job-response.ts';
+import type {
+  LogLine,
+  StepTimes,
+} from '#src/services/github-check-job-logs/github-job-log-types.ts';
 
 const timestampedLine =
   /^(?<time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) ?(?<text>.*)$/u;
-
-export interface LogLine {
-  time: number | null;
-  text: string;
-}
-
-export type StepTimes = {
-  step: Pick<GithubJobStep, 'startedAt' | 'completedAt'>;
-  previousStep?: Pick<GithubJobStep, 'completedAt'> | undefined;
-  nextStep?: Pick<GithubJobStep, 'startedAt'> | undefined;
-};
 
 /** The lines of a job's log with the times GitHub stamped them with, and the seconds a step's recorded times allow them in. */
 export class GithubJobLogLines {

@@ -3,10 +3,8 @@ import {
   logTailLines,
 } from '#src/services/github-check-job-logs/github-job-log-excerpt.ts';
 import { GithubJobLogLines } from '#src/services/github-check-job-logs/github-job-log-lines.ts';
-import {
-  GithubJobLogMarkers,
-  type NamedSteps,
-} from '#src/services/github-check-job-logs/github-job-log-markers.ts';
+import { GithubJobLogMarkers } from '#src/services/github-check-job-logs/github-job-log-markers.ts';
+import type { NamedSteps } from '#src/services/github-check-job-logs/github-job-log-types.ts';
 
 /**
  * The end of one step's log, cut out of the log of the whole job. GitHub reports step times

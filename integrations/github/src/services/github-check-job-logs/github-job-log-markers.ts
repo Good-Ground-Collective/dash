@@ -1,8 +1,8 @@
-import type { GithubJobStep } from '#src/contracts/github-job-response.ts';
-import {
-  GithubJobLogLines,
-  type LogLine,
-} from '#src/services/github-check-job-logs/github-job-log-lines.ts';
+import { GithubJobLogLines } from '#src/services/github-check-job-logs/github-job-log-lines.ts';
+import type {
+  LogLine,
+  NamedSteps,
+} from '#src/services/github-check-job-logs/github-job-log-types.ts';
 
 const groupStart = '##[group]';
 const groupEnd = '##[endgroup]';
@@ -13,12 +13,6 @@ const actionEnd = '##[end-action ';
 const runnerGroup = /^(?:Post )?Run /u;
 const runnerExit =
   /^##\[error\]Process completed with exit code -?[1-9]\d*\.$/u;
-
-export type NamedSteps = {
-  step: Pick<GithubJobStep, 'name' | 'startedAt' | 'completedAt'>;
-  previousStep?: Pick<GithubJobStep, 'name' | 'completedAt'> | undefined;
-  nextStep?: Pick<GithubJobStep, 'name' | 'startedAt'> | undefined;
-};
 
 interface LogGroup {
   first: LogLine;
