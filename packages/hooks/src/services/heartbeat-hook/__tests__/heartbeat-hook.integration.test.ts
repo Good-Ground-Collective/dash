@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { AsyncQuestionReplay } from '#src/__tests__/support/async-question-replay.js';
 import {
   type CodexPayload,
   CodexFixtures,
 } from '#src/__tests__/support/codex-fixtures.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+
+const run = AsyncQuestionReplay.RUN;
+const colourQuestion = 'Which colour do you prefer?';
 
 let state: ScratchState;
 
@@ -90,7 +94,7 @@ describe('FileHeartbeatHook with Codex async questions', () => {
     const replay = [...run.slice(0, 4), unrelatedToolResult(), ...run.slice(4)];
     const beats = await state.replayCodex(asyncRun, replay);
 
-    expect(replay).toHaveLength(run.length + 1);
+    expect(run.slice(0, 4).at(-1)?.command).toBe('post-tool-use');
     expect(beats.map((beat) => beat.status)).toEqual([
       'complete',
       'working',
@@ -122,31 +126,13 @@ describe('FileHeartbeatHook with Codex async questions', () => {
 });
 
 describe('FileHeartbeatHook with an async question and later requests', () => {
-  const asyncRun = 'run4-request-user-input-async';
-
-  function inAsyncSession(item: CodexPayload): CodexPayload {
-    const opening = CodexFixtures.event(asyncRun, 'session-start');
-    return CodexFixtures.inSession(item, opening.payload.session_id);
-  }
-
-  function replayUntilAsyncQuestionIsOpen(): CodexPayload[] {
-    return CodexFixtures.run(asyncRun).slice(0, 4);
-  }
-
-  function permissionRequestAndResult(): CodexPayload[] {
-    return [
-      CodexFixtures.event('run3-permission-request', 'permission-request'),
-      CodexFixtures.event('run3-permission-request', 'post-tool-use'),
-    ].map(inAsyncSession);
-  }
-
   it('keeps an async question open through a permission request and the turn end', async () => {
     const replay = [
-      ...replayUntilAsyncQuestionIsOpen(),
-      ...permissionRequestAndResult(),
-      CodexFixtures.event(asyncRun, 'stop'),
+      ...AsyncQuestionReplay.questionOpen(),
+      ...AsyncQuestionReplay.permissionRequestAndResult(),
+      AsyncQuestionReplay.event('stop'),
     ];
-    const beats = await state.replayCodex(asyncRun, replay);
+    const beats = await state.replayCodex(run, replay);
 
     expect(beats.map((beat) => beat.status)).toEqual([
       'complete',
@@ -156,18 +142,18 @@ describe('FileHeartbeatHook with an async question and later requests', () => {
       'working',
       'question',
     ]);
-    expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
+    expect(beats.at(-1)?.question?.text).toBe(colourQuestion);
   });
 
   it('clears an async question on the next prompt after a permission request', async () => {
     const replay = [
-      ...replayUntilAsyncQuestionIsOpen(),
-      ...permissionRequestAndResult(),
-      CodexFixtures.event(asyncRun, 'stop'),
-      CodexFixtures.event(asyncRun, 'user-prompt-submit'),
-      CodexFixtures.event(asyncRun, 'stop'),
+      ...AsyncQuestionReplay.questionOpen(),
+      ...AsyncQuestionReplay.permissionRequestAndResult(),
+      AsyncQuestionReplay.event('stop'),
+      AsyncQuestionReplay.event('user-prompt-submit'),
+      AsyncQuestionReplay.event('stop'),
     ];
-    const beats = await state.replayCodex(asyncRun, replay);
+    const beats = await state.replayCodex(run, replay);
 
     expect(beats.map((beat) => beat.status)).toEqual([
       'complete',
@@ -179,53 +165,65 @@ describe('FileHeartbeatHook with an async question and later requests', () => {
       'working',
       'complete',
     ]);
+  });
+
+  it('raises an async question again when a denied permission request ends the turn', async () => {
+    const replay = [
+      ...AsyncQuestionReplay.questionOpen(),
+      ...[
+        CodexFixtures.event('run3-permission-request', 'permission-request'),
+        AsyncQuestionReplay.event('stop'),
+      ].map((item) => AsyncQuestionReplay.inSession(item)),
+    ];
+    const beats = await state.replayCodex(run, replay);
+
+    expect(beats.map((beat) => beat.status)).toEqual([
+      'complete',
+      'working',
+      'question',
+      'question',
+      'question',
+    ]);
+    expect(beats.at(-1)?.question?.text).toBe(colourQuestion);
   });
 });
 
 describe('FileHeartbeatHook with an async question and a blocking question', () => {
-  const asyncRun = 'run4-request-user-input-async';
+  const blockingQuestion = (): CodexPayload =>
+    AsyncQuestionReplay.inSession(
+      CodexFixtures.event('run2-request-user-input', 'pre-tool-use'),
+    );
 
   it('keeps an async question open through a blocking question and the turn end', async () => {
-    const opening = CodexFixtures.event(asyncRun, 'session-start');
     const replay = [
-      ...CodexFixtures.run(asyncRun).slice(0, 4),
-      CodexFixtures.event('run2-request-user-input', 'pre-tool-use'),
-      CodexFixtures.event('run2-request-user-input', 'post-tool-use'),
-      CodexFixtures.event(asyncRun, 'stop'),
-    ].map((item, index) =>
-      index < 4
-        ? item
-        : CodexFixtures.inSession(item, opening.payload.session_id),
-    );
-    const beats = await state.replayCodex(asyncRun, replay);
-
-    expect(beats.map((beat) => beat.status)).toEqual([
-      'complete',
-      'working',
-      'question',
-      'question',
-      'working',
-      'question',
-    ]);
-    expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
-  });
-});
-
-describe('FileHeartbeatHook with an async question and a permission prompt left open', () => {
-  const asyncRun = 'run4-request-user-input-async';
-
-  it('raises an async question again when a denied permission request ends the turn', async () => {
-    const opening = CodexFixtures.event(asyncRun, 'session-start');
-    const replay = [
-      ...CodexFixtures.run(asyncRun).slice(0, 4),
-      ...[
-        CodexFixtures.event('run3-permission-request', 'permission-request'),
-        CodexFixtures.event(asyncRun, 'stop'),
-      ].map((item) =>
-        CodexFixtures.inSession(item, opening.payload.session_id),
+      ...AsyncQuestionReplay.questionOpen(),
+      blockingQuestion(),
+      AsyncQuestionReplay.inSession(
+        CodexFixtures.event('run2-request-user-input', 'post-tool-use'),
       ),
+      AsyncQuestionReplay.event('stop'),
     ];
-    const beats = await state.replayCodex(asyncRun, replay);
+    const beats = await state.replayCodex(run, replay);
+
+    expect(beats.map((beat) => beat.status)).toEqual([
+      'complete',
+      'working',
+      'question',
+      'question',
+      'working',
+      'question',
+    ]);
+    expect(beats.at(-1)?.question?.text).toBe(colourQuestion);
+  });
+
+  it('raises an async question again when an unanswered blocking question ends the turn, and only once', async () => {
+    const replay = [
+      ...AsyncQuestionReplay.questionOpen(),
+      blockingQuestion(),
+      AsyncQuestionReplay.event('stop'),
+      AsyncQuestionReplay.event('stop'),
+    ];
+    const beats = await state.replayCodex(run, replay);
 
     expect(beats.map((beat) => beat.status)).toEqual([
       'complete',
@@ -234,6 +232,6 @@ describe('FileHeartbeatHook with an async question and a permission prompt left 
       'question',
       'question',
     ]);
-    expect(beats.at(-1)?.question?.text).toBe('Which colour do you prefer?');
+    expect(beats.at(-1)?.question?.text).toBe(colourQuestion);
   });
 });

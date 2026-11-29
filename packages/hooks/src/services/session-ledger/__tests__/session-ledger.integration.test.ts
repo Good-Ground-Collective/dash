@@ -1,0 +1,114 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { AsyncQuestionReplay } from '#src/__tests__/support/async-question-replay.js';
+import {
+  type CodexPayload,
+  CodexFixtures,
+} from '#src/__tests__/support/codex-fixtures.js';
+import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
+
+const run = AsyncQuestionReplay.RUN;
+
+let state: ScratchState;
+
+beforeEach(() => {
+  state = new ScratchState();
+});
+
+afterEach(async () => {
+  await state.remove();
+});
+
+describe('FileSessionLedger with an async question that something other than a prompt ends', () => {
+  const clearingEvents: [string, () => CodexPayload][] = [
+    ['a failed turn', () => AsyncQuestionReplay.failedTurn()],
+    ['a session start', () => AsyncQuestionReplay.event('session-start')],
+    ['a session end', () => AsyncQuestionReplay.event('session-end')],
+  ];
+
+  it.each(clearingEvents)(
+    'reports the turn end as complete after %s',
+    async (_name, clearing) => {
+      const replay = [
+        ...AsyncQuestionReplay.questionOpen(),
+        clearing(),
+        AsyncQuestionReplay.event('stop'),
+      ];
+      const beats = await state.replayCodex(run, replay);
+
+      expect(beats.at(-1)).toMatchObject({ status: 'complete' });
+      expect(beats.at(-1)?.question).toBeUndefined();
+      expect(beats.filter((beat) => beat.question !== undefined)).toHaveLength(
+        1,
+      );
+    },
+  );
+
+  it('skips the turn end for a session file written before deferred questions were stored', async () => {
+    const sessionId = AsyncQuestionReplay.sessionId();
+    await mkdir(state.config.sessionsDirectory, { recursive: true });
+    await writeFile(
+      path.join(
+        state.config.sessionsDirectory,
+        `${FileSessionLedger.fileStem(sessionId)}.json`,
+      ),
+      JSON.stringify({
+        nextSeq: 3,
+        agents: { '': 'question' },
+        awaitingPrompt: [''],
+      }),
+    );
+
+    const written = await state.run(
+      'stop',
+      AsyncQuestionReplay.event('stop').payload,
+      undefined,
+      'codex',
+    );
+
+    expect(written).toBeUndefined();
+    expect(await state.heartbeats(sessionId)).toEqual([]);
+    expect((await state.sessionState(sessionId)).deferredQuestions).toEqual({});
+  });
+});
+
+describe('FileSessionLedger with a subagent that asks an async question', () => {
+  const subagent = 'subagent-1';
+
+  it("drops the subagent's question when it stops and keeps the main agent's", async () => {
+    const sessionId = AsyncQuestionReplay.sessionId();
+    await state.replayCodex(run, [
+      ...AsyncQuestionReplay.questionOpen(),
+      AsyncQuestionReplay.asSubagent(
+        AsyncQuestionReplay.inSession(
+          CodexFixtures.event('run1-subagent', 'subagent-start'),
+        ),
+        subagent,
+      ),
+      AsyncQuestionReplay.asSubagent(
+        AsyncQuestionReplay.event('pre-tool-use'),
+        subagent,
+      ),
+    ]);
+    const whileAsking = await state.sessionState(sessionId);
+
+    await state.replayCodex(run, [
+      AsyncQuestionReplay.asSubagent(
+        AsyncQuestionReplay.inSession(
+          CodexFixtures.event('run1-subagent', 'subagent-stop'),
+        ),
+        subagent,
+      ),
+    ]);
+    const afterStop = await state.sessionState(sessionId);
+
+    expect(whileAsking.awaitingPrompt).toContain(subagent);
+    expect(whileAsking.deferredQuestions).toHaveProperty(subagent);
+    expect(afterStop.awaitingPrompt).toEqual(['']);
+    expect(Object.keys(afterStop.deferredQuestions)).toEqual(['']);
+  });
+});

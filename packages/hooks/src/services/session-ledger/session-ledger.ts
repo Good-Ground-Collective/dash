@@ -20,7 +20,7 @@ import { FileLock } from '#src/services/file-lock/file-lock.js';
 import type { HeartbeatPlan } from '#src/services/heartbeat-mapper/heartbeat-plan.js';
 import { LineFitter } from '#src/services/line-fitter/line-fitter.js';
 import { OutboxTail } from '#src/services/session-ledger/outbox-tail.js';
-import { PendingPromptQuestions } from '#src/services/session-ledger/pending-prompt-questions.js';
+import { DeferredQuestionKeeper } from '#src/services/session-ledger/deferred-question-keeper.js';
 import {
   mainAgentKey,
   type SessionState,
@@ -76,7 +76,7 @@ export class FileSessionLedger implements SessionLedger {
         FileSessionLedger.withLaunchedChild(plan, loaded),
       );
       const effective = FileSessionLedger.withChildrenStatus(
-        PendingPromptQuestions.raiseAgain(plan, state),
+        DeferredQuestionKeeper.raiseAgain(plan, state),
         state,
       );
       if (!this.shouldWrite(effective, state, now)) {
@@ -315,7 +315,7 @@ export class FileSessionLedger implements SessionLedger {
     );
 
     const agents = { ...state.agents, [key]: plan.draft.status };
-    const awaitingPrompt = PendingPromptQuestions.awaitingPromptAfter(
+    const awaitingPrompt = DeferredQuestionKeeper.awaitingPromptAfter(
       plan,
       state,
       key,
@@ -333,7 +333,7 @@ export class FileSessionLedger implements SessionLedger {
         ? { ...awaitingAnswer, [key]: plan.toolUseId ?? '' }
         : awaitingAnswer,
       awaitingPrompt,
-      deferredQuestions: PendingPromptQuestions.deferredQuestionsAfter(
+      deferredQuestions: DeferredQuestionKeeper.deferredQuestionsAfter(
         plan,
         state,
         awaitingPrompt,

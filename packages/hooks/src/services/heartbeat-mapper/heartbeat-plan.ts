@@ -44,7 +44,7 @@ export interface HeartbeatPlan {
   reportedBackgroundTasks?: number | undefined;
   /** The ID of a subagent this agent just launched in the background. */
   launchedChild?: string | undefined;
-  /** The heartbeat begins or ends a session or turn, so it answers a deferred question the agent still has open: a new prompt, a session start or end, or a failed turn. */
+  /** The heartbeat begins or ends a session or turn, so it answers a deferred question the agent still has open: a new prompt, a session start or end, a failed turn, or the end of a subagent whose own question it was. */
   clearsAwaitingPrompt?: boolean | undefined;
   /** The session's last heartbeat, after which the relay may delete its outbox once it is delivered. */
   endsSession?: boolean | undefined;

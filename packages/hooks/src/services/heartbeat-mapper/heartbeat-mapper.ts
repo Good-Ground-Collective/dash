@@ -163,6 +163,7 @@ export class HeartbeatMapper {
       },
       condition: 'known-subagent',
       waitsOnRecordedChildren: true,
+      clearsAwaitingPrompt: true,
     };
   }
 

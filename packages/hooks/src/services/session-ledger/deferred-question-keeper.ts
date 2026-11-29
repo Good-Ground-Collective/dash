@@ -5,23 +5,25 @@ import {
 } from '#src/services/session-ledger/session-state.js';
 
 /** How a session's deferred harness questions, the ones only the person's next prompt answers, outlive the heartbeats written after them. */
-export class PendingPromptQuestions {
+export class DeferredQuestionKeeper {
   /**
    * A turn end that a deferred question suppresses becomes that question again when later
-   * heartbeats, such as a permission request, left the agent in another status, so the person
-   * still sees it and the session isn't taken for stalled. The plan is left to be skipped only
-   * while that deferred question is still the current one: the agent's status is `question` and
-   * its `awaitingAnswer` entry is open. A different question, such as a permission prompt, doesn't
-   * count even though its status is also `question`.
+   * heartbeats, such as a permission request or a blocking question, left the agent on something
+   * else, so the person still sees it and the session isn't taken for stalled. The plan is left to
+   * be skipped only while the deferred question is still the current one: the agent's status is
+   * `question` and its `awaitingAnswer` entry holds the ID of the call that asked it. Any other
+   * question, even a blocking one still awaiting its answer, doesn't count. The raised question
+   * carries that ID again, so a second turn end finds it current and writes nothing.
    */
   static raiseAgain(plan: HeartbeatPlan, state: SessionState): HeartbeatPlan {
     const key = plan.draft.agentId ?? mainAgentKey;
-    const question = state.deferredQuestions[key];
+    const deferred = state.deferredQuestions[key];
     if (
       plan.condition !== 'unless-awaiting-prompt' ||
       !state.awaitingPrompt.includes(key) ||
-      (key in state.awaitingAnswer && state.agents[key] === 'question') ||
-      question === undefined
+      deferred === undefined ||
+      (state.agents[key] === 'question' &&
+        state.awaitingAnswer[key] === deferred.toolUseId)
     ) {
       return plan;
     }
@@ -29,7 +31,8 @@ export class PendingPromptQuestions {
     const { summary: _dropped, ...draft } = plan.draft;
     return {
       ...plan,
-      draft: { ...draft, status: 'question', question },
+      draft: { ...draft, status: 'question', question: deferred.question },
+      toolUseId: deferred.toolUseId,
       condition: 'always',
       awaitsAnswer: true,
       awaitsPrompt: true,
@@ -66,7 +69,13 @@ export class PendingPromptQuestions {
     );
 
     return plan.awaitsPrompt && plan.draft.question !== undefined
-      ? { ...kept, [key]: plan.draft.question }
+      ? {
+          ...kept,
+          [key]: {
+            question: plan.draft.question,
+            toolUseId: plan.toolUseId ?? '',
+          },
+        }
       : kept;
   }
 }

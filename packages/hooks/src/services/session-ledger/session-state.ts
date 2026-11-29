@@ -1,20 +1,25 @@
-import { agentHeartbeatStatuses } from '@good-ground-collective/agentic-communication-standards';
+import {
+  agentHeartbeat,
+  agentHeartbeatStatuses,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 /** The key the session's own agent is stored under in `agents`; subagents use their agent ID. */
 export const mainAgentKey = '';
 
+/** The heartbeat standard's own question schema, so a stored question keeps every field the standard defines. */
+const heartbeatQuestionSchema =
+  // eslint-disable-next-line preflight/no-shape-in-symbol-names -- `shape` is Zod's accessor for an object schema's fields, not a name chosen here
+  agentHeartbeat.schema.shape.payload.shape.question.unwrap();
+
 const deferredQuestionSchema = z.object({
-  text: z.string().describe('The question, as the original heartbeat sent it.'),
-  options: z
-    .array(
-      z.object({
-        label: z.string(),
-        description: z.string().optional(),
-      }),
-    )
-    .optional()
-    .describe('The answers the original heartbeat offered.'),
+  question: heartbeatQuestionSchema,
+  toolUseId: z
+    .string()
+    .default('')
+    .describe(
+      "The ID of the tool call that asked the question, or an empty string when the harness sent none. The turn's end raises the question again unless the agent's open question is this call's.",
+    ),
 });
 
 /** What one session's hooks remember between processes, kept in `sessions/<sessionId>.json`. */
@@ -57,7 +62,7 @@ export const sessionStateSchema = z.object({
     .record(z.string(), deferredQuestionSchema)
     .default({})
     .describe(
-      "The question each agent in `awaitingPrompt` asked, kept so the turn's end can raise it again after later heartbeats replaced it. Dropped with the agent's `awaitingPrompt` entry.",
+      "The question each agent in `awaitingPrompt` asked, with the call that asked it, kept so the turn's end can raise it again after later heartbeats replaced it. Dropped with the agent's `awaitingPrompt` entry.",
     ),
   model: z
     .string()
