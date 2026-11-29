@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import { githubAccountSchema } from '#src/contracts/github-account.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { githubErrorStatusSchema } from '#src/services/github-user-token/github-user-token.ts';
+import { githubErrorStatusSchema } from '#src/services/github-user-calls/github-user-calls.ts';
 
 const pageSize = 100;
 
