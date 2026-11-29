@@ -1,3 +1,4 @@
+import { TrackerAccountUnsupportedError } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -67,6 +68,19 @@ describe('TrackedObjectiveReconcile', () => {
       lastSyncedAt: fixedNow,
     });
     expect(reconciling.stored()?.records.epics).toHaveLength(3);
+  });
+
+  it('explains that a personal account’s Projects are not read', async () => {
+    const reconciling = new Reconciling();
+    reconciling.tracker.failure = new TrackerAccountUnsupportedError({
+      provider: 'github',
+      accountKind: 'user',
+    });
+
+    expect(await reconciling.sync()).toMatchObject({ status: 'failed' });
+    expect(reconciling.stored()?.lastError).toBe(
+      'GitHub doesn’t let apps read a personal account’s Projects, so Dash reads initiatives only from organisations.',
+    );
   });
 
   it('records a suspended installation without reading it', async () => {

@@ -16,6 +16,7 @@ class Branches {
         connectionId: ownedId,
         kind: 'owned',
         accountLogin: 'acme',
+        accountKind: 'organization',
         viewerLogin: 'ada',
         lastSyncedAt: '2026-11-26T12:00:00.000Z',
         lastError: null,

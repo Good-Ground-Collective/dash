@@ -29,6 +29,7 @@ export interface ConnectionRecords {
   connectionId: string;
   kind: ConnectionKind;
   accountLogin: string;
+  accountKind: 'user' | 'organization';
   viewerLogin: string | null;
   lastSyncedAt: string | null;
   lastError: string | null;
@@ -159,6 +160,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       connectionId: connection.id,
       kind: connection.kind,
       accountLogin: connection.accountLogin,
+      accountKind: connection.accountKind,
       viewerLogin: sync?.viewerLogin ?? null,
       lastSyncedAt: sync?.lastSyncedAt?.toISOString() ?? null,
       lastError: sync?.lastError ?? null,

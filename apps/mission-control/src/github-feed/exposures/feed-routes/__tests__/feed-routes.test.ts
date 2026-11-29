@@ -298,6 +298,7 @@ describe('GET /integrations/github/feed connection freshness', () => {
         id: ownedId,
         accountLogin: 'acme',
         kind: 'owned',
+        accountKind: 'organization',
         lastSyncedAt: fixedNow.toISOString(),
         lastError: null,
         truncated: false,
