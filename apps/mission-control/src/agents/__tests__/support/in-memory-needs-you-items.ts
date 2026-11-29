@@ -67,7 +67,7 @@ export class InMemoryNeedsYouItems
       resolvedAt: null,
     };
     this.items.push(item);
-    return this.placed(item);
+    return this.withCurrentWhere(item);
   }
 
   async resolveOne(props: {
@@ -110,11 +110,11 @@ export class InMemoryNeedsYouItems
     return this.items
       .filter((item) => item.resolvedAt === null)
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
-      .map((item) => this.placed(item));
+      .map((item) => this.withCurrentWhere(item));
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */
-  private placed(item: NeedsYouItem): NeedsYouItem {
+  private withCurrentWhere(item: NeedsYouItem): NeedsYouItem {
     return { ...item, where: this.whereOf(item) };
   }
 
@@ -148,7 +148,7 @@ export class InMemoryNeedsYouItems
       if (item.resolvedAt === null && matches(item)) {
         const closed = { ...item, resolvedAt: new Date().toISOString() };
         this.items[index] = closed;
-        resolved.push(this.placed(closed));
+        resolved.push(this.withCurrentWhere(closed));
       }
     }
     return resolved;
