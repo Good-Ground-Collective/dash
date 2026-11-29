@@ -2,6 +2,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import { ObjectiveReconcileNotRegisteredError } from '#src/objectives/errors.ts';
+import type { ObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import type {
   ObjectiveReconcile,
   ObjectiveSyncOutcome,
@@ -10,6 +11,7 @@ import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts'
 
 const queueName = 'objective-reconcile';
 const scheduleName = 'objective-reconcile-every-15-minutes';
+const orphanSweepScheduleName = 'objective-orphan-sweep-daily';
 
 /**
  * Retries for a connection read, wherever it starts. Tracker errors are caught inside the read,
@@ -25,29 +27,34 @@ const readStepRetries = {
 
 const objectiveReconcileWorkflowsPropsSchema = z.object({
   reconcile: z.custom<ObjectiveReconcile>(),
+  orphans: z.custom<ObjectiveOrphans>(),
 });
 
 type ConnectionWorkflow = (connectionId: string) => Promise<void>;
 type PersonWorkflow = (userId: string) => Promise<void>;
+type OrphanSweepWorkflow = (firedAt: Date) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
- * Durable objective reads: every 15 minutes, for one person straight after they connect, and for
+ * Durable objective reads: every 15 minutes, a daily sweep of orphaned overlays, for one person straight after they connect, and for
  * a connection whose suspension lifted. Each enqueues one workflow per connection on a queue that
  * reads two connections at a time. A connection whose read is still queued or running is not
  * enqueued again; the later request attaches to the earlier read.
  */
 export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private readonly reconcile: ObjectiveReconcile;
+  private readonly orphans: ObjectiveOrphans;
   private registered: {
     connection: ConnectionWorkflow;
     scheduled: ScheduledWorkflow;
+    orphanSweep: OrphanSweepWorkflow;
     person: PersonWorkflow;
   } | null = null;
 
   constructor(props: z.input<typeof objectiveReconcileWorkflowsPropsSchema>) {
     const parsed = objectiveReconcileWorkflowsPropsSchema.parse(props);
     this.reconcile = parsed.reconcile;
+    this.orphans = parsed.orphans;
   }
 
   async activate(): Promise<void> {
@@ -60,6 +67,11 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         scheduleName,
         workflowFn: this.registered.scheduled,
         schedule: '0 */15 * * * *',
+      },
+      {
+        scheduleName: orphanSweepScheduleName,
+        workflowFn: this.registered.orphanSweep,
+        schedule: '0 30 4 * * *',
       },
     ]);
   }
@@ -126,6 +138,15 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
           );
         },
         { name: 'objectiveReconcileScheduled' },
+      ),
+      orphanSweep: DBOS.registerWorkflow(
+        async (firedAt: Date) => {
+          await DBOS.runStep(() => this.orphans.sweep({ now: firedAt }), {
+            ...readStepRetries,
+            name: 'objectiveOrphanSweep',
+          });
+        },
+        { name: 'objectiveOrphanSweep' },
       ),
     };
   }

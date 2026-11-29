@@ -136,7 +136,9 @@ describe.skipIf(databaseUrl === null)(
     };
 
     it('writes a read with more rows than one statement can bind, then prunes it', async () => {
-      expect(await Stored.replace(large, fixedNow)).toEqual({ applied: true });
+      expect(await Stored.replace(large, fixedNow)).toMatchObject({
+        applied: true,
+      });
       const stored = (await Stored.owned())?.records;
       expect(stored?.tickets).toHaveLength(3_400);
       expect(stored?.activity).toHaveLength(10_200);
@@ -157,7 +159,7 @@ describe.skipIf(databaseUrl === null)(
 
       expect(
         await Stored.replace(InMemoryObjectiveRecords.empty(), fixedNow),
-      ).toEqual({ applied: false });
+      ).toMatchObject({ applied: false });
       expect((await Stored.owned())?.records.epics).toHaveLength(3);
     });
 

@@ -11,7 +11,10 @@ import type { ConnectListener } from '#src/connections/contracts/connect-listene
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
+import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackedObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import {
   type ObjectiveReconcile,
@@ -27,6 +30,8 @@ const objectivesModulePropsSchema = z.object({
   reader: z.custom<ObjectiveRecordReader>(),
   writer: z.custom<ObjectiveRecordWriter>(),
   overlays: z.custom<ObjectiveOverlayRepository>(),
+  orphans: z.custom<ObjectiveOrphanRepository>(),
+  attention: z.custom<ObjectiveAttention>(),
 });
 
 /**
@@ -52,9 +57,14 @@ export class ObjectivesModule
         })),
       reader: props.reader,
       writer: props.writer,
+      attention: props.attention,
     });
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,
+      orphans: new TrackedObjectiveOrphans({
+        orphans: props.orphans,
+        attention: props.attention,
+      }),
     });
     const routes = new ObjectivesRoutes({
       reader: props.reader,

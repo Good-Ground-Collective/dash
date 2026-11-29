@@ -7,6 +7,7 @@ import {
 } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
@@ -48,15 +49,18 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly trackers: readonly ProviderTracker[];
   private readonly reader: ObjectiveRecordReader;
   private readonly writer: ObjectiveRecordWriter;
+  private readonly attention: ObjectiveAttention;
 
   constructor(props: {
     trackers: readonly ProviderTracker[];
     reader: ObjectiveRecordReader;
     writer: ObjectiveRecordWriter;
+    attention: ObjectiveAttention;
   }) {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
+    this.attention = props.attention;
   }
 
   async dueConnectionIds(): Promise<string[]> {
@@ -119,12 +123,18 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         installationId: target.installationId,
         account: target.account,
       });
-      const { applied } = await this.writer.replace({
+      const { applied, orphaned, restored } = await this.writer.replace({
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
         truncated: snapshot.truncated,
         syncedAt: attemptedAt,
       });
+      for (const orphan of orphaned) {
+        await this.attention.raise(orphan);
+      }
+      for (const { userId, nodeId } of restored) {
+        await this.attention.clear({ userId, nodeId });
+      }
       return { status: applied ? 'synced' : 'stale' };
     } catch (thrown) {
       const error =

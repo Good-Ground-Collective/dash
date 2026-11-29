@@ -8,15 +8,18 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 class Reconciling {
   readonly tracker = new FakeTaskTracker();
   readonly records = new InMemoryObjectiveRecords();
+  readonly attention = new RecordingObjectiveAttention();
   readonly reconcile = new TrackedObjectiveReconcile({
     trackers: [{ provider: 'github', tracker: this.tracker }],
     reader: this.records,
     writer: this.records,
+    attention: this.attention,
   });
 
   constructor(target = ObjectivesFixtures.target()) {
@@ -78,6 +81,23 @@ describe('TrackedObjectiveReconcile', () => {
 
     expect(reconciling.tracker.queries).toEqual([]);
     expect(reconciling.stored()?.lastError).toMatch(/suspended/u);
+  });
+
+  it('raises attention for each orphaned overlay and clears it for each restored one', async () => {
+    const reconciling = new Reconciling();
+    reconciling.records.orphaned = [
+      { userId: adaId, nodeId: 'PVT_docs', title: 'Docs' },
+    ];
+    reconciling.records.restored = [{ userId: adaId, nodeId: 'PVT_launch' }];
+
+    await reconciling.sync();
+
+    expect(reconciling.attention.raised).toEqual([
+      { userId: adaId, nodeId: 'PVT_docs', title: 'Docs' },
+    ]);
+    expect(reconciling.attention.cleared).toEqual([
+      { userId: adaId, nodeId: 'PVT_launch' },
+    ]);
   });
 
   it('skips a connection no registered tracker reads', async () => {

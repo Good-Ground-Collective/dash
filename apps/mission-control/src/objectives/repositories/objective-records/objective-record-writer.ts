@@ -1,6 +1,14 @@
-import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 
+import type {
+  OrphanedOverlay,
+  RestoredOverlay,
+} from '#src/objectives/contracts/objective-orphans.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
+import {
+  objectiveOverlayOrphanTable,
+  objectiveOverlayTable,
+} from '#src/objectives/repositories/objective-overlays/objective-overlays-table.ts';
 import {
   objectiveActivityTable,
   objectiveEpicTable,
@@ -27,10 +35,18 @@ const keptAttempt = sql.raw(
   'greatest("objective_sync"."last_attempted_at", excluded."last_attempted_at")',
 );
 
+export interface ObjectiveReplacement {
+  applied: boolean;
+  orphaned: OrphanedOverlay[];
+  restored: RestoredOverlay[];
+}
+
 export interface ObjectiveRecordWriter {
   /**
    * Upserts what a read found, keyed on tracker node ids, and prunes every row of the
-   * connection that read didn't report. Dash's overlays live elsewhere and are never pruned.
+   * connection that read didn't report. Dash's overlays live elsewhere and are never pruned;
+   * an overlay whose initiative or epic is pruned is recorded as `orphaned` with the title it
+   * last had, and one whose node the read reports again is `restored`.
    * A read that started before the one already stored is dropped, so an overlapping slow
    * read never brings back rows a newer one pruned.
    */
@@ -39,7 +55,7 @@ export interface ObjectiveRecordWriter {
     records: ObjectiveRecords;
     truncated: boolean;
     syncedAt: Date;
-  }): Promise<{ applied: boolean }>;
+  }): Promise<ObjectiveReplacement>;
   /** Notes a failed read. The rows from the last good read stay, and a failure older than that read is dropped. */
   recordFailure(props: {
     connectionId: string;
@@ -60,7 +76,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     records: ObjectiveRecords;
     truncated: boolean;
     syncedAt: Date;
-  }): Promise<{ applied: boolean }> {
+  }): Promise<ObjectiveReplacement> {
     const { connectionId, syncedAt } = props;
     return this.database.orm.transaction(async (transaction) => {
       await transaction
@@ -77,10 +93,20 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         stored?.lastSyncedAt !== undefined &&
         stored.lastSyncedAt > syncedAt
       ) {
-        return { applied: false };
+        return { applied: false, orphaned: [], restored: [] };
       }
 
       await DrizzleObjectiveRecordWriter.upsertAll({ transaction, ...props });
+      const orphaned = await DrizzleObjectiveRecordWriter.recordOrphans({
+        transaction,
+        connectionId,
+        syncedAt,
+      });
+      const restored = await DrizzleObjectiveRecordWriter.clearRestored({
+        transaction,
+        connectionId,
+        syncedAt,
+      });
       for (const table of prunedTables) {
         await transaction
           .delete(table)
@@ -92,7 +118,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
           );
       }
       await DrizzleObjectiveRecordWriter.recordSync({ transaction, ...props });
-      return { applied: true };
+      return { applied: true, orphaned, restored };
     });
   }
 
@@ -115,6 +141,90 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
           objectiveSyncTable.lastSyncedAt,
           props.attemptedAt,
         )}`,
+      });
+  }
+
+  /** Records an orphan, with its last title and link, for each overlay on an initiative or epic this read prunes. */
+  private static async recordOrphans(props: {
+    transaction: Transaction;
+    connectionId: string;
+    syncedAt: Date;
+  }): Promise<OrphanedOverlay[]> {
+    const { transaction, connectionId, syncedAt } = props;
+    const orphaned: OrphanedOverlay[] = [];
+    const levels = [
+      { kind: 'initiative', table: objectiveInitiativeTable },
+      { kind: 'epic', table: objectiveEpicTable },
+    ] as const;
+    for (const { kind, table } of levels) {
+      const pruned = await transaction
+        .select({
+          userId: objectiveOverlayTable.userId,
+          nodeId: table.nodeId,
+          title: table.title,
+          url: table.url,
+        })
+        .from(table)
+        .innerJoin(
+          objectiveOverlayTable,
+          eq(objectiveOverlayTable.nodeId, table.nodeId),
+        )
+        .where(
+          and(
+            eq(table.connectionId, connectionId),
+            lt(table.syncedAt, syncedAt),
+          ),
+        );
+      for (const row of pruned) {
+        const [inserted] = await transaction
+          .insert(objectiveOverlayOrphanTable)
+          .values({ ...row, kind })
+          .onConflictDoNothing()
+          .returning({
+            userId: objectiveOverlayOrphanTable.userId,
+            nodeId: objectiveOverlayOrphanTable.nodeId,
+            title: objectiveOverlayOrphanTable.title,
+          });
+        if (inserted !== undefined) {
+          orphaned.push(inserted);
+        }
+      }
+    }
+    return orphaned;
+  }
+
+  /** Deletes the orphans of nodes this connection reports again. */
+  private static async clearRestored(props: {
+    transaction: Transaction;
+    connectionId: string;
+    syncedAt: Date;
+  }): Promise<RestoredOverlay[]> {
+    const { transaction, connectionId, syncedAt } = props;
+    const reported = (
+      table: typeof objectiveInitiativeTable | typeof objectiveEpicTable,
+    ) =>
+      transaction
+        .select({ nodeId: table.nodeId })
+        .from(table)
+        .where(
+          and(
+            eq(table.connectionId, connectionId),
+            eq(table.syncedAt, syncedAt),
+          ),
+        );
+    return transaction
+      .delete(objectiveOverlayOrphanTable)
+      .where(
+        inArray(
+          objectiveOverlayOrphanTable.nodeId,
+          reported(objectiveInitiativeTable).union(
+            reported(objectiveEpicTable),
+          ),
+        ),
+      )
+      .returning({
+        userId: objectiveOverlayOrphanTable.userId,
+        nodeId: objectiveOverlayOrphanTable.nodeId,
       });
   }
 

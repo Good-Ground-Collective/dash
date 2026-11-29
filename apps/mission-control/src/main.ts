@@ -31,10 +31,12 @@ import { LiveModule } from '#src/live/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
+import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { DrizzleStoredInitiatives } from '#src/objectives/repositories/objective-records/stored-initiatives.ts';
+import { NoopObjectiveAttention } from '#src/objectives/services/objective-attention/noop-objective-attention.ts';
 import { OnboardingModule } from '#src/onboarding/module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { PlatformModule } from '#src/platform/module.ts';
@@ -94,6 +96,8 @@ const objectives = new ObjectivesModule({
   reader: objectiveRecords,
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
+  orphans: new DrizzleObjectiveOrphanRepository({ database }),
+  attention: new NoopObjectiveAttention(),
 });
 const connections = new ConnectionsModule({
   registry: integrations.registry,

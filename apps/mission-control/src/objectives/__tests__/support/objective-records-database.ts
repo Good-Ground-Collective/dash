@@ -11,6 +11,7 @@ import {
   ownedId,
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
@@ -26,6 +27,7 @@ export class ObjectiveRecordsDatabase {
   readonly reader: DrizzleObjectiveRecordReader;
   readonly writer: DrizzleObjectiveRecordWriter;
   readonly overlays: DrizzleObjectiveOverlayRepository;
+  readonly orphans: DrizzleObjectiveOrphanRepository;
 
   private constructor(props: { url: string }) {
     this.database = new PostgresDatabase({
@@ -35,6 +37,9 @@ export class ObjectiveRecordsDatabase {
     this.reader = new DrizzleObjectiveRecordReader({ database: this.database });
     this.writer = new DrizzleObjectiveRecordWriter({ database: this.database });
     this.overlays = new DrizzleObjectiveOverlayRepository({
+      database: this.database,
+    });
+    this.orphans = new DrizzleObjectiveOrphanRepository({
       database: this.database,
     });
   }
