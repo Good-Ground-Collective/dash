@@ -14,11 +14,11 @@ const scheduleName = 'objective-reconcile-every-15-minutes';
 const orphanSweepScheduleName = 'objective-orphan-sweep-daily';
 
 /**
- * Retries for a connection read, wherever it starts. Tracker errors are caught inside the read,
- * so a retry follows a database failure, and each retry repeats the whole tracker read, so the
- * attempts stay few.
+ * Retries for a step that does the real work, wherever it starts. Tracker errors are caught
+ * inside a connection read, so a retry follows a database failure, and each retry repeats the
+ * whole tracker read, so the attempts stay few. The orphan sweep reuses them.
  */
-const readStepRetries = {
+const workStepRetries = {
   retriesAllowed: true,
   maxAttempts: 3,
   intervalSeconds: 1,
@@ -32,14 +32,16 @@ const objectiveReconcileWorkflowsPropsSchema = z.object({
 
 type ConnectionWorkflow = (connectionId: string) => Promise<void>;
 type PersonWorkflow = (userId: string) => Promise<void>;
-type OrphanSweepWorkflow = (firedAt: Date) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
- * Durable objective reads: every 15 minutes, a daily sweep of orphaned overlays, for one person straight after they connect, and for
- * a connection whose suspension lifted. Each enqueues one workflow per connection on a queue that
- * reads two connections at a time. A connection whose read is still queued or running is not
- * enqueued again; the later request attaches to the earlier read.
+ * Durable objective reads: every 15 minutes, for one person straight after they connect, and
+ * for a connection whose suspension lifted. Each enqueues one workflow per connection on a
+ * queue that reads two connections at a time. A connection whose read is still queued or
+ * running is not enqueued again; the later request attaches to the earlier read.
+ *
+ * A daily sweep of orphaned overlays runs beside the reads as a single step. It is not per
+ * connection, because an orphan belongs to a person and a node, not to a connection.
  */
 export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private readonly reconcile: ObjectiveReconcile;
@@ -47,7 +49,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private registered: {
     connection: ConnectionWorkflow;
     scheduled: ScheduledWorkflow;
-    orphanSweep: OrphanSweepWorkflow;
+    orphanSweep: ScheduledWorkflow;
     person: PersonWorkflow;
   } | null = null;
 
@@ -112,7 +114,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         async (connectionId: string) => {
           const outcome = await DBOS.runStep(
             () => this.reconcile.syncConnection({ connectionId }),
-            { ...readStepRetries, name: 'objectiveSyncConnection' },
+            { ...workStepRetries, name: 'objectiveSyncConnection' },
           );
           ObjectiveReconcileWorkflows.log({ connectionId, outcome });
         },
@@ -142,7 +144,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
       orphanSweep: DBOS.registerWorkflow(
         async (firedAt: Date) => {
           await DBOS.runStep(() => this.orphans.sweep({ now: firedAt }), {
-            ...readStepRetries,
+            ...workStepRetries,
             name: 'objectiveOrphanSweep',
           });
         },

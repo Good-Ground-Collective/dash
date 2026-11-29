@@ -1,6 +1,11 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { TaskTracker } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type {
+  OrphanedOverlay,
+  RestoredOverlay,
+} from '#src/objectives/contracts/objective-orphans.ts';
 import {
   ObjectiveConnectionUnreadableError,
   ObjectiveInstallationSuspendedError,
@@ -129,12 +134,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         truncated: snapshot.truncated,
         syncedAt: attemptedAt,
       });
-      for (const orphan of orphaned) {
-        await this.attention.raise(orphan);
-      }
-      for (const { userId, nodeId } of restored) {
-        await this.attention.clear({ userId, nodeId });
-      }
+      await this.notify({ orphaned, restored });
       return { status: applied ? 'synced' : 'stale' };
     } catch (thrown) {
       const error =
@@ -145,6 +145,36 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         attemptedAt,
       });
       return { status: 'failed', error: `${error.name}: ${error.message}` };
+    }
+  }
+
+  /**
+   * Raises and clears attention after a committed replace. A failure here is logged and is not
+   * a failed read. A failed raise is recovered by the daily orphan sweep, which raises every
+   * open orphan again. A failed clear is not: the restored orphan's row is already deleted and
+   * nothing retries it, so its Needs you item can stay open until a person dismisses it.
+   */
+  private async notify(props: {
+    orphaned: OrphanedOverlay[];
+    restored: RestoredOverlay[];
+  }): Promise<void> {
+    for (const orphan of props.orphaned) {
+      try {
+        await this.attention.raise(orphan);
+      } catch (error) {
+        DBOS.logger.warn(
+          `Could not raise Needs you for orphaned objective ${orphan.nodeId}; the next orphan sweep tries again: ${String(error)}`,
+        );
+      }
+    }
+    for (const { userId, nodeId } of props.restored) {
+      try {
+        await this.attention.clear({ userId, nodeId });
+      } catch (error) {
+        DBOS.logger.warn(
+          `Could not clear Needs you for restored objective ${nodeId}; nothing retries it: ${String(error)}`,
+        );
+      }
     }
   }
 

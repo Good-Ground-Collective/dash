@@ -18,7 +18,8 @@ export interface ObjectiveOrphans {
 /**
  * Looks after overlays whose objective is gone. Syncs record the orphans they prune; this
  * catches the rest, such as a removed connection, and removes an orphan nobody chose to keep
- * once it has been orphaned for more than 30 days.
+ * once it has been orphaned for more than 30 days. Raising is idempotent, so each sweep raises
+ * every open orphan again, which covers a raise that failed after a sync.
  */
 export class TrackedObjectiveOrphans implements ObjectiveOrphans {
   private readonly orphans: ObjectiveOrphanRepository;
@@ -34,9 +35,6 @@ export class TrackedObjectiveOrphans implements ObjectiveOrphans {
     now: Date;
   }): Promise<{ recorded: number; removed: number }> {
     const recorded = await this.orphans.recordMissingNodes();
-    for (const orphan of recorded) {
-      await this.attention.raise(orphan);
-    }
 
     const removed = await this.orphans.removeUnkept({
       orphanedBefore: new Date(
@@ -45,6 +43,9 @@ export class TrackedObjectiveOrphans implements ObjectiveOrphans {
     });
     for (const { userId, nodeId } of removed) {
       await this.attention.clear({ userId, nodeId });
+    }
+    for (const orphan of await this.orphans.unkept()) {
+      await this.attention.raise(orphan);
     }
 
     return { recorded: recorded.length, removed: removed.length };

@@ -66,5 +66,11 @@ export const objectiveOverlayOrphanTable = pgTable(
       .defaultNow(),
     keptAt: timestamp('kept_at', { withTimezone: true }),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.nodeId] })],
+  (table) => [
+    primaryKey({ columns: [table.userId, table.nodeId] }),
+    check(
+      'objective_overlay_orphan_kind_check',
+      sql`${table.kind} is null or ${table.kind} in ('initiative', 'epic')`,
+    ),
+  ],
 );

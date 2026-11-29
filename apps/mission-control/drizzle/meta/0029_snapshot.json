@@ -1,5 +1,5 @@
 {
-  "id": "56f6571a-7708-4e74-b63c-68976cc7fbde",
+  "id": "f43fc702-5eb4-43fd-9235-06c933927d70",
   "prevId": "59ce25d8-5c45-462c-bac9-aa2883c10f0a",
   "version": "7",
   "dialect": "postgresql",
@@ -3459,7 +3459,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "objective_overlay_orphan_kind_check": {
+          "name": "objective_overlay_orphan_kind_check",
+          "value": "\"objective_overlay_orphan\".\"kind\" is null or \"objective_overlay_orphan\".\"kind\" in ('initiative', 'epic')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.objective_overlay": {

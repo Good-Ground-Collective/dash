@@ -111,11 +111,12 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
     const sweeping = new Sweeping();
 
     const first = await sweeping.orphans.sweep({ now: fixedNow });
+    const raisedByFirst = sweeping.attention.raised.length;
     const second = await sweeping.orphans.sweep({ now: fixedNow });
 
     expect(first).toEqual({ recorded: 2, removed: 0 });
     expect(second).toEqual({ recorded: 0, removed: 0 });
-    expect(sweeping.attention.raised).toHaveLength(2);
+    expect(raisedByFirst).toBe(2);
     expect(sweeping.attention.raised).toEqual(
       expect.arrayContaining([
         { userId: adaId, nodeId: 'PVT_gone', title: null },
@@ -138,6 +139,32 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)(
+  'TrackedObjectiveOrphans re-raising',
+  () => {
+    it('raises every open unkept orphan again, so a raise that failed after a sync is made', async () => {
+      await Sweeping.orphanOverlay({
+        userId: adaId,
+        nodeId: 'open',
+        orphanedAt: new Date(fixedNow.getTime() - day),
+      });
+      await Sweeping.orphanOverlay({
+        userId: adaId,
+        nodeId: 'kept',
+        orphanedAt: new Date(fixedNow.getTime() - day),
+        keptAt: fixedNow,
+      });
+      const sweeping = new Sweeping();
+
+      await sweeping.orphans.sweep({ now: fixedNow });
+
+      expect(sweeping.attention.raised).toEqual([
+        { userId: adaId, nodeId: 'open', title: null },
+      ]);
+    });
+  },
+);
+
 describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
   it('removes the overlay and orphan of an unkept orphan more than 30 days old, leaves one exactly 30 days old, and clears attention', async () => {
     await Sweeping.orphanOverlay({
@@ -159,6 +186,33 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
     expect(await Sweeping.orphanNodes()).toEqual(['exact']);
     expect(sweeping.attention.cleared).toEqual([
       { userId: adaId, nodeId: 'old' },
+    ]);
+  });
+
+  it('leaves an old orphan whose node is back in a table, and removes one whose node is in none', async () => {
+    const old = new Date(fixedNow.getTime() - 45 * day);
+    await Sweeping.database.writer.replace({
+      connectionId: ownedId,
+      records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
+      truncated: false,
+      syncedAt: fixedNow,
+    });
+    for (const nodeId of ['PVT_launch', 'E1', 'T1', 'PVT_gone']) {
+      await Sweeping.orphanOverlay({
+        userId: adaId,
+        nodeId,
+        orphanedAt: old,
+      });
+    }
+    const sweeping = new Sweeping();
+
+    const result = await sweeping.orphans.sweep({ now: fixedNow });
+
+    expect(result.removed).toBe(1);
+    expect(await Sweeping.overlayNodes()).toEqual(['E1', 'PVT_launch', 'T1']);
+    expect(await Sweeping.orphanNodes()).toEqual(['E1', 'PVT_launch', 'T1']);
+    expect(sweeping.attention.cleared).toEqual([
+      { userId: adaId, nodeId: 'PVT_gone' },
     ]);
   });
 

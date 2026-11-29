@@ -10,4 +10,8 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
   async removeUnkept(): Promise<{ userId: string; nodeId: string }[]> {
     return [];
   }
+
+  async unkept(): Promise<OrphanedOverlay[]> {
+    return [];
+  }
 }
