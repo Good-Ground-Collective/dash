@@ -13,11 +13,6 @@ export type BriefingState =
 /** `empty` is configured with no succeeded briefing yet. */
 export type BriefingCardStatus = 'failed' | 'unconfigured' | 'empty' | 'ready';
 
-export interface BriefingSnapshot {
-  text: string;
-  stale: boolean;
-}
-
 export const briefingViewPropsSchema = z.object({
   state: z.custom<BriefingState>(),
   now: z.date(),
@@ -56,20 +51,25 @@ export class BriefingView {
     return this.loaded?.latest?.paragraphs ?? [];
   }
 
-  get generated(): string | null {
+  /** The one freshness line: when it was generated, plus the data age only when the data is much older. */
+  get freshness(): string | null {
     const latest = this.loaded?.latest;
     return latest === null || latest === undefined
       ? null
-      : BriefingWording.generated(latest.finishedAt);
+      : BriefingWording.freshness({
+          generatedAt: latest.finishedAt,
+          dataAt: latest.snapshotAt,
+        });
   }
 
-  get snapshot(): BriefingSnapshot | null {
+  /** Whether the data the briefing was written from is more than three hours old now. */
+  get stale(): boolean {
     const snapshotAt = this.loaded?.latest?.snapshotAt;
-    if (snapshotAt === null || snapshotAt === undefined) return null;
-    return {
-      text: BriefingWording.snapshot(snapshotAt),
-      stale: this.now.getTime() - snapshotAt.getTime() > staleAfterMilliseconds,
-    };
+    return (
+      snapshotAt !== null &&
+      snapshotAt !== undefined &&
+      this.now.getTime() - snapshotAt.getTime() > staleAfterMilliseconds
+    );
   }
 
   get sources(): string[] {

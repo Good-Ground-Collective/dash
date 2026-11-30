@@ -157,12 +157,9 @@
 <HomeSection id="briefing-title" title="Briefing">
   {#snippet aside()}
     <span class="meta">
-      {#if view.generated !== null}
-        <span>{view.generated}</span>
-      {/if}
-      {#if view.snapshot !== null}
-        <span class:stale={view.snapshot.stale}>
-          {view.snapshot.text}{view.snapshot.stale ? ' · stale' : ''}
+      {#if view.freshness !== null}
+        <span class:stale={view.stale}>
+          {view.freshness}{view.stale ? ' · stale' : ''}
         </span>
       {/if}
     </span>

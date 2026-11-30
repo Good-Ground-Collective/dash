@@ -52,12 +52,23 @@ describe('BriefingView, a good briefing', () => {
     ]);
   });
 
-  it('says when it was generated and how old its data is', () => {
-    expect(view.generated).toBe('Generated 20 minutes ago');
-    expect(view.snapshot).toEqual({
-      text: 'Data from 21 minutes ago',
-      stale: false,
-    });
+  it('shows one freshness line when the data is about as old as the briefing', () => {
+    expect(view.freshness).toBe('Generated 20 minutes ago');
+    expect(view.stale).toBe(false);
+  });
+
+  it('adds the data age only when the data is more than 15 minutes older than the briefing', () => {
+    const generatedAt = new Date('2026-11-27T11:40:00Z');
+    const at = (minutesBefore: number) =>
+      Sample.loaded({
+        latest: SampleBriefings.run({
+          finishedAt: generatedAt,
+          snapshotAt: new Date(generatedAt.getTime() - minutesBefore * 60_000),
+        }),
+      }).freshness;
+
+    expect(at(15)).toBe('Generated 20 minutes ago');
+    expect(at(16)).toBe('Generated 20 minutes ago · data from 36 minutes ago');
   });
 
   it('lists the sources that held something', () => {
@@ -102,7 +113,7 @@ describe('BriefingView, a stale snapshot', () => {
         latest: SampleBriefings.run({
           snapshotAt: new Date(now.getTime() - hours * 3_600_000),
         }),
-      }).snapshot?.stale;
+      }).stale;
 
     expect(at(3)).toBe(false);
     expect(at(3.01)).toBe(true);
@@ -232,7 +243,7 @@ describe('BriefingView, without a briefing', () => {
       'No briefing yet. Regenerate to write the first one.',
     );
     expect(view.canRegenerate).toBe(true);
-    expect(view.generated).toBeNull();
+    expect(view.freshness).toBeNull();
   });
 
   it('says it is not set up and offers nothing when not configured', () => {
