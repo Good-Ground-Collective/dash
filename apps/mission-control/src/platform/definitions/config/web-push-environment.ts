@@ -60,15 +60,13 @@ export const webPushVariableSchemas = {
     ),
 };
 
-type WebPushEnvironmentValues = z.output<
-  z.ZodObject<typeof webPushVariableSchemas>
->;
+type WebPushVariables = z.output<z.ZodObject<typeof webPushVariableSchemas>>;
 
 /** Reads the web push variables: all three or none, and all three in production. */
 export class WebPushEnvironment {
   /** Adds an issue to `context` when only some of the variables are set, or when production has none. */
   static report(props: {
-    env: WebPushEnvironmentValues & { NODE_ENV: string };
+    env: WebPushVariables & { NODE_ENV: string };
     context: z.RefinementCtx;
   }): void {
     const { env, context } = props;
@@ -90,7 +88,7 @@ export class WebPushEnvironment {
   }
 
   /** The settings, or null while none of the variables is set. */
-  static settings(env: WebPushEnvironmentValues): WebPushSettings | null {
+  static settings(env: WebPushVariables): WebPushSettings | null {
     if (
       env.WEB_PUSH_VAPID_PUBLIC_KEY === undefined ||
       env.WEB_PUSH_VAPID_PRIVATE_KEY === undefined ||

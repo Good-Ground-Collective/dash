@@ -49,7 +49,7 @@ export class PushRoutes {
       { schema: { response: { 200: pushPublicKeySchema } } },
       async (request) => {
         await this.signedIn(request);
-        return { publicKey: this.configuredKey() };
+        return { publicKey: this.publicKeyOrThrow() };
       },
     );
 
@@ -58,7 +58,7 @@ export class PushRoutes {
       { schema: { body: pushSubscriptionSchema } },
       async (request, reply) => {
         const userId = await this.signedIn(request);
-        this.configuredKey();
+        this.requirePushOn();
         await this.subscriptions.save({
           userId,
           endpoint: request.body.endpoint,
@@ -74,7 +74,7 @@ export class PushRoutes {
       { schema: { body: pushUnsubscribeSchema } },
       async (request, reply) => {
         const userId = await this.signedIn(request);
-        this.configuredKey();
+        this.requirePushOn();
         await this.subscriptions.deleteOwn({
           userId,
           endpoint: request.body.endpoint,
@@ -84,7 +84,13 @@ export class PushRoutes {
     );
   }
 
-  private configuredKey(): string {
+  private requirePushOn(): void {
+    if (this.publicKey === null) {
+      throw new PushNotConfiguredError();
+    }
+  }
+
+  private publicKeyOrThrow(): string {
     if (this.publicKey === null) {
       throw new PushNotConfiguredError();
     }

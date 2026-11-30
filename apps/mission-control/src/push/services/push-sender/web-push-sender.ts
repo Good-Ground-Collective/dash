@@ -23,10 +23,7 @@ export class WebPushSender implements PushSender {
     this.settings = webPushSenderPropsSchema.parse(props).settings;
   }
 
-  async send(props: {
-    target: { endpoint: string; p256dh: string; auth: string };
-    notification: { title: string; body: string; url: string };
-  }): Promise<PushOutcome> {
+  async send(props: Parameters<PushSender['send']>[0]): Promise<PushOutcome> {
     const { target, notification } = props;
     try {
       await sendNotification(
