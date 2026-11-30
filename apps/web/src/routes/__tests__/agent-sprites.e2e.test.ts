@@ -152,6 +152,21 @@ test('an objective in Needs you has no sprite', async () => {
   await page.keyboard.press('Escape');
 });
 
+test('every Needs you pill lines up whether or not its row has a sprite', async () => {
+  await Sprites.needsYou('one', 'orphan');
+  await expect(Sprites.inNeedsYou()).toHaveCount(1);
+
+  const pills = page
+    .getByRole('dialog', { name: 'Needs you' })
+    .locator('li.item .pill');
+  const xs = await pills.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().x),
+  );
+  expect(xs).toHaveLength(2);
+  expect(new Set(xs).size).toBe(1);
+  await page.keyboard.press('Escape');
+});
+
 test('both surfaces hold at 390 px with the toggle still a 44 px target', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
 

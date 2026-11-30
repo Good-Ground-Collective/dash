@@ -42,6 +42,8 @@
       hue={item.where.hue}
       state={NeedsYouSpriteState.of(item)}
     />
+  {:else}
+    <span class="sprite-slot" aria-hidden="true"></span>
   {/if}
   <span class="pill">{NeedsYouWording.pill(item)}</span>
   <div class="body">
@@ -81,6 +83,12 @@
 
   .item:not(:first-child) {
     border-top: var(--border-hairline) solid var(--line);
+  }
+
+  .sprite-slot {
+    flex: none;
+    width: 32px;
+    height: 32px;
   }
 
   .pill {
