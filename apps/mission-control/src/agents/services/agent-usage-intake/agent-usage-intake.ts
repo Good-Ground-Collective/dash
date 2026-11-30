@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { OtlpMetricsRequest } from '#src/agents/contracts/otlp-metrics-request.ts';
 import type { AgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
-import { ClaudeCodeUsageSamples } from '#src/agents/services/claude-code-usage-samples/claude-code-usage-samples.ts';
+import { ClaudeCodeUsageReader } from '#src/agents/services/claude-code-usage-reader/claude-code-usage-reader.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
@@ -34,7 +34,7 @@ export class PublishingAgentUsageIntake implements AgentUsageIntake {
     caller: AgentCaller;
     request: OtlpMetricsRequest;
   }): Promise<void> {
-    const samples = ClaudeCodeUsageSamples.from(props.request);
+    const samples = ClaudeCodeUsageReader.from(props.request);
     if (samples.length === 0) {
       return;
     }

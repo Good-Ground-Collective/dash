@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { sessionId } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 
 type MetricName = 'claude_code.token.usage' | 'claude_code.cost.usage';
@@ -9,7 +11,7 @@ export interface ClaudeCodePoint {
   type?: string;
   model: string;
   sessionId: string | null;
-  start: number;
+  start: number | null;
   end: number;
   as: 'int' | 'double';
 }
@@ -22,6 +24,9 @@ interface ExportOptions {
 }
 
 const firstSecond = 1_764_500_000;
+
+/** The `session.id` the sanitized Claude Code 2.1.332 exports carry. */
+export const capturedSessionId = '00000000-0000-4000-8000-0000000000a3';
 
 /** OTLP/HTTP JSON as Claude Code's exporter writes it: one resource, the `com.anthropic.claude_code` scope, and `claude_code.token.usage` and `claude_code.cost.usage` sums with 64-bit times as strings. */
 export class ClaudeCodeMetricsFixtures {
@@ -61,6 +66,19 @@ export class ClaudeCodeMetricsFixtures {
       end: props.end,
       as: 'double',
     };
+  }
+
+  /**
+   * The two exports of a short Claude Code session, as Dash receives them: one with the
+   * `claude_code.session.count` metric alone, one with cost, token and active time metrics.
+   * Captured from Claude Code 2.1.332 over http/json, with the user, account, organization
+   * and session identifiers replaced by placeholders and everything else unchanged.
+   */
+  static capturedExports(): string[] {
+    return [
+      ClaudeCodeMetricsFixtures.capturedExport('session-count-export.json'),
+      ClaudeCodeMetricsFixtures.capturedExport('usage-export.json'),
+    ];
   }
 
   /** The request body of one export, as JSON. */
@@ -165,14 +183,24 @@ export class ClaudeCodeMetricsFixtures {
         ? []
         : [ClaudeCodeMetricsFixtures.attribute('type', point.type)]),
     ];
+    const startTimeUnixNano =
+      point.start === null
+        ? undefined
+        : `${firstSecond + point.start}000000000`;
     return {
       attributes,
-      startTimeUnixNano: `${firstSecond + point.start}000000000`,
+      startTimeUnixNano,
       timeUnixNano: `${firstSecond + point.end}000000000`,
-      ...(point.as === 'double'
-        ? { asDouble: point.value }
-        : { asInt: String(point.value) }),
+      asDouble: point.as === 'double' ? point.value : undefined,
+      asInt: point.as === 'int' ? String(point.value) : undefined,
     };
+  }
+
+  private static capturedExport(name: string): string {
+    return readFileSync(
+      new URL(`./claude-code-2-1-332/${name}`, import.meta.url),
+      'utf8',
+    );
   }
 
   private static attribute(key: string, value: string) {

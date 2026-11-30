@@ -4,10 +4,19 @@ import type {
 } from '#src/agents/contracts/agent-session-usage.ts';
 import type { AgentUsageMeasure } from '#src/agents/definitions/agent-usage-measure/agent-usage-measure.ts';
 import type { AgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
-import { AgentSessionUsageRows } from '#src/agents/repositories/agent-session-usage/agent-session-usage-rows.ts';
+import { AgentSessionUsageTally } from '#src/agents/repositories/agent-session-usage/agent-session-usage-tally.ts';
 
 interface HeldSample extends AgentUsageSample {
   reportedBy: string;
+  updatedAt: Date;
+}
+
+interface MeasureGroup {
+  reportedBy: string;
+  sessionId: string;
+  measure: AgentUsageMeasure;
+  total: number;
+  models: Set<string>;
 }
 
 /** Usage in memory, replacing an interval's earlier reading only with a later one, as the Drizzle repository does. */
@@ -20,20 +29,21 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
   }): Promise<AgentSessionUsageTotals[]> {
     const changed = new Set<string>();
     for (const sample of props.samples) {
-      const key = [
-        props.reportedBy,
-        sample.sessionId,
-        sample.measure,
-        sample.model,
-        sample.series,
-        sample.startTimeUnixNano,
-      ].join('/');
+      const key = InMemoryAgentSessionUsage.intervalKey({
+        reportedBy: props.reportedBy,
+        sample,
+      });
       const current = this.held.get(key);
       if (current === undefined || current.timeUnixNano < sample.timeUnixNano) {
-        this.held.set(key, { ...sample, reportedBy: props.reportedBy });
+        this.held.set(key, {
+          ...sample,
+          reportedBy: props.reportedBy,
+          updatedAt: new Date(),
+        });
         changed.add(sample.sessionId);
       }
     }
+
     return this.totalsFor({
       sessions: [...changed].map((sessionId) => ({
         reportedBy: props.reportedBy,
@@ -46,38 +56,75 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
     sessions: readonly { reportedBy: string; sessionId: string }[];
   }): Promise<AgentSessionUsageTotals[]> {
     const wanted = new Set(
-      props.sessions.map((entry) => `${entry.reportedBy}/${entry.sessionId}`),
+      props.sessions.map((entry) =>
+        InMemoryAgentSessionUsage.sessionKey(entry),
+      ),
     );
-    const groups = new Map<
-      string,
-      {
-        reportedBy: string;
-        sessionId: string;
-        measure: AgentUsageMeasure;
-        total: number;
-        models: Set<string>;
-      }
-    >();
+    const groups = new Map<string, MeasureGroup>();
     for (const sample of this.held.values()) {
-      const session = `${sample.reportedBy}/${sample.sessionId}`;
-      if (wanted.has(session)) {
-        const group = groups.get(`${session}/${sample.measure}`) ?? {
-          reportedBy: sample.reportedBy,
-          sessionId: sample.sessionId,
-          measure: sample.measure,
-          total: 0,
-          models: new Set<string>(),
-        };
-        group.total += sample.value;
-        group.models.add(sample.model);
-        groups.set(`${session}/${sample.measure}`, group);
+      if (wanted.has(InMemoryAgentSessionUsage.sessionKey(sample))) {
+        InMemoryAgentSessionUsage.foldIntoGroup({ groups, sample });
       }
     }
-    return AgentSessionUsageRows.totals(
+
+    return AgentSessionUsageTally.totals(
       [...groups.values()].map((group) => ({
         ...group,
         models: [...group.models],
       })),
     );
+  }
+
+  async deleteUpdatedBefore(props: { cutoff: Date }): Promise<number> {
+    let deleted = 0;
+    for (const [key, sample] of this.held) {
+      if (sample.updatedAt < props.cutoff) {
+        this.held.delete(key);
+        deleted += 1;
+      }
+    }
+    return deleted;
+  }
+
+  private static sessionKey(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): string {
+    return `${props.reportedBy}/${props.sessionId}`;
+  }
+
+  private static intervalKey(props: {
+    reportedBy: string;
+    sample: AgentUsageSample;
+  }): string {
+    const { sample } = props;
+    return [
+      InMemoryAgentSessionUsage.sessionKey({
+        reportedBy: props.reportedBy,
+        sessionId: sample.sessionId,
+      }),
+      sample.measure,
+      sample.model,
+      sample.series,
+      sample.startTimeUnixNano,
+    ].join('/');
+  }
+
+  private static foldIntoGroup(props: {
+    groups: Map<string, MeasureGroup>;
+    sample: HeldSample;
+  }): void {
+    const { groups, sample } = props;
+    const key = `${InMemoryAgentSessionUsage.sessionKey(sample)}/${sample.measure}`;
+    const group = groups.get(key) ?? {
+      reportedBy: sample.reportedBy,
+      sessionId: sample.sessionId,
+      measure: sample.measure,
+      total: 0,
+      models: new Set<string>(),
+    };
+    group.total += sample.value;
+    group.models.add(sample.model);
+    groups.set(key, group);
   }
 }

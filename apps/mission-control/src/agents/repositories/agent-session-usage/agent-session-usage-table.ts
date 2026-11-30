@@ -1,6 +1,7 @@
 import {
   bigint,
   doublePrecision,
+  index,
   pgTable,
   primaryKey,
   text,
@@ -12,7 +13,7 @@ import { agentUsageMeasures } from '#src/agents/definitions/agent-usage-measure/
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
 /**
- * Usage a harness reported for a session over OpenTelemetry, one row per series and interval. Totals are the sum of a session's rows: delta points have distinct interval starts and add up, cumulative points share one and the later reading replaces the earlier.
+ * Usage a harness reported for a session over OpenTelemetry, one row per series and interval. Rows are kept for 30 days after they last change, then deleted. Totals are the sum of a session's rows: delta points have distinct interval starts and add up, cumulative points share one and the later reading replaces the earlier.
  *
  * Keyed by the reporting principal and the session id, with no foreign key to `agent_session`, so usage that arrives before the session's first heartbeat is kept and joins when the session appears. `reported_by` cascades from `user` and cannot be set null as `agent_heartbeat`'s is, because it is part of the primary key: usage that no principal owns could not be told apart from another's, and no session list can reach it.
  */
@@ -47,5 +48,6 @@ export const agentSessionUsageTable = pgTable(
         table.startTimeUnixNano,
       ],
     }),
+    index('agent_session_usage_updated_at_idx').on(table.updatedAt),
   ],
 );

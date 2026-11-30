@@ -10,6 +10,7 @@ import type { AgentSessionUsageRepository } from '#src/agents/repositories/agent
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { AgentHeartbeatRetentionWorkflows } from '#src/agents/services/agent-heartbeat-retention-workflows/agent-heartbeat-retention-workflows.ts';
+import { AgentSessionUsageRetentionWorkflows } from '#src/agents/services/agent-session-usage-retention-workflows/agent-session-usage-retention-workflows.ts';
 import { PublishingAgentSessionWatchdog } from '#src/agents/services/agent-session-watchdog/agent-session-watchdog.ts';
 import { AgentSessionWatchdogWorkflows } from '#src/agents/services/agent-session-watchdog-workflows/agent-session-watchdog-workflows.ts';
 import {
@@ -40,13 +41,15 @@ const agentsModulePropsSchema = z.object({
  * Agent sessions: `agent.heartbeat` messages that agents send with service account keys, the
  * current state of each session and subagent they keep, and `GET /api/agents/sessions` for
  * signed-in people. Heartbeats that need input open Needs you items, served at `GET /api/needs-you`.
- * Raw heartbeats are kept for 30 days. Usage comes from OTLP metrics sent to `/api/agents/otlp/v1/metrics`
- * and is totalled per session in the same list. Raw heartbeats are kept for 30 days. A working agent that goes quiet is marked stale, then lost.
+ * Raw heartbeats are kept for 30 days. Token and cost usage from OTLP metrics posted to
+ * `/api/agents/otlp/v1/metrics` is totalled per session and returned with `GET /api/agents/sessions`,
+ * and is kept for 30 days after it last changes. A working agent that goes quiet is marked stale, then lost.
  */
 export class AgentsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   readonly heartbeats: AgentHeartbeats;
   private readonly retention: AgentHeartbeatRetentionWorkflows;
+  private readonly usageRetention: AgentSessionUsageRetentionWorkflows;
   private readonly watchdog: AgentSessionWatchdogWorkflows;
 
   constructor(input: z.input<typeof agentsModulePropsSchema>) {
@@ -63,6 +66,9 @@ export class AgentsModule implements HttpModule, WorkflowModule {
     });
     this.retention = new AgentHeartbeatRetentionWorkflows({
       repository: props.heartbeatRepository,
+    });
+    this.usageRetention = new AgentSessionUsageRetentionWorkflows({
+      repository: props.usageRepository,
     });
     this.watchdog = new AgentSessionWatchdogWorkflows({
       watchdog: new PublishingAgentSessionWatchdog({
@@ -102,11 +108,13 @@ export class AgentsModule implements HttpModule, WorkflowModule {
 
   async activate(): Promise<void> {
     await this.retention.activate();
+    await this.usageRetention.activate();
     await this.watchdog.activate();
   }
 
   registerWorkflows(): void {
     this.retention.registerWorkflows();
+    this.usageRetention.registerWorkflows();
     this.watchdog.registerWorkflows();
   }
 }

@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -6,7 +6,7 @@ import type {
   AgentUsageSample,
 } from '#src/agents/contracts/agent-session-usage.ts';
 import { agentSessionUsageTable } from '#src/agents/repositories/agent-session-usage/agent-session-usage-table.ts';
-import { AgentSessionUsageRows } from '#src/agents/repositories/agent-session-usage/agent-session-usage-rows.ts';
+import { AgentSessionUsageTally } from '#src/agents/repositories/agent-session-usage/agent-session-usage-tally.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const drizzleAgentSessionUsageRepositoryPropsSchema = z.object({
@@ -19,6 +19,8 @@ export interface AgentSessionUsageRepository {
     reportedBy: string;
     samples: readonly AgentUsageSample[];
   }): Promise<AgentSessionUsageTotals[]>;
+  /** Deletes usage rows last changed before `cutoff`, and answers how many. */
+  deleteUpdatedBefore(props: { cutoff: Date }): Promise<number>;
   /** The totals of each listed session that has any usage. A session is its `(reportedBy, sessionId)`. */
   totalsFor(props: {
     sessions: readonly { reportedBy: string; sessionId: string }[];
@@ -39,42 +41,49 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
     reportedBy: string;
     samples: readonly AgentUsageSample[];
   }): Promise<AgentSessionUsageTotals[]> {
-    const changed = await this.database.orm.transaction(async (transaction) => {
-      const changedSessions = new Set<string>();
-      for (const sample of props.samples) {
-        const written = await transaction
-          .insert(agentSessionUsageTable)
-          .values({ ...sample, reportedBy: props.reportedBy })
-          .onConflictDoUpdate({
-            target: [
-              agentSessionUsageTable.reportedBy,
-              agentSessionUsageTable.sessionId,
-              agentSessionUsageTable.measure,
-              agentSessionUsageTable.model,
-              agentSessionUsageTable.series,
-              agentSessionUsageTable.startTimeUnixNano,
-            ],
-            set: {
-              timeUnixNano: sample.timeUnixNano,
-              value: sample.value,
-              updatedAt: sql`now()`,
-            },
-            setWhere: sql`${agentSessionUsageTable.timeUnixNano} < ${sample.timeUnixNano}`,
-          })
-          .returning({ sessionId: agentSessionUsageTable.sessionId });
-        if (written.length > 0) {
-          changedSessions.add(sample.sessionId);
-        }
-      }
-      return [...changedSessions];
-    });
+    const latest = DrizzleAgentSessionUsageRepository.latestPerInterval(
+      props.samples,
+    );
+    if (latest.length === 0) {
+      return [];
+    }
+
+    const written = await this.database.orm
+      .insert(agentSessionUsageTable)
+      .values(
+        latest.map((sample) => ({ ...sample, reportedBy: props.reportedBy })),
+      )
+      .onConflictDoUpdate({
+        target: [
+          agentSessionUsageTable.reportedBy,
+          agentSessionUsageTable.sessionId,
+          agentSessionUsageTable.measure,
+          agentSessionUsageTable.model,
+          agentSessionUsageTable.series,
+          agentSessionUsageTable.startTimeUnixNano,
+        ],
+        set: {
+          timeUnixNano: sql`excluded.time_unix_nano`,
+          value: sql`excluded.value`,
+          updatedAt: sql`now()`,
+        },
+        setWhere: sql`${agentSessionUsageTable.timeUnixNano} < excluded.time_unix_nano`,
+      })
+      .returning({ sessionId: agentSessionUsageTable.sessionId });
 
     return this.totalsFor({
-      sessions: changed.map((sessionId) => ({
-        reportedBy: props.reportedBy,
-        sessionId,
-      })),
+      sessions: [...new Set(written.map((row) => row.sessionId))].map(
+        (sessionId) => ({ reportedBy: props.reportedBy, sessionId }),
+      ),
     });
+  }
+
+  async deleteUpdatedBefore(props: { cutoff: Date }): Promise<number> {
+    const deleted = await this.database.orm
+      .delete(agentSessionUsageTable)
+      .where(lt(agentSessionUsageTable.updatedAt, props.cutoff))
+      .returning({ sessionId: agentSessionUsageTable.sessionId });
+    return deleted.length;
   }
 
   async totalsFor(props: {
@@ -111,6 +120,26 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
         agentSessionUsageTable.sessionId,
         agentSessionUsageTable.measure,
       );
-    return AgentSessionUsageRows.totals(rows);
+    return AgentSessionUsageTally.totals(rows);
+  }
+
+  private static latestPerInterval(
+    samples: readonly AgentUsageSample[],
+  ): AgentUsageSample[] {
+    const latest = new Map<string, AgentUsageSample>();
+    for (const sample of samples) {
+      const key = [
+        sample.sessionId,
+        sample.measure,
+        sample.model,
+        sample.series,
+        sample.startTimeUnixNano,
+      ].join('/');
+      const held = latest.get(key);
+      if (held === undefined || held.timeUnixNano < sample.timeUnixNano) {
+        latest.set(key, sample);
+      }
+    }
+    return [...latest.values()];
   }
 }

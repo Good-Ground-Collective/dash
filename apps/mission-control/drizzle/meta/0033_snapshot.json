@@ -1,5 +1,5 @@
 {
-  "id": "f017c463-dff7-4558-ae48-895097e22e1b",
+  "id": "d0b96d5a-3459-405b-bf44-cc5f0a2b37c5",
   "prevId": "1c1991d2-b7ec-47a4-8548-3b31c147c0aa",
   "version": "7",
   "dialect": "postgresql",
@@ -266,7 +266,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "agent_session_usage_updated_at_idx": {
+          "name": "agent_session_usage_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "agent_session_usage_reported_by_user_id_fk": {
           "name": "agent_session_usage_reported_by_user_id_fk",

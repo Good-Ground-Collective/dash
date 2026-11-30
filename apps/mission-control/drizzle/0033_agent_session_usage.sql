@@ -11,4 +11,5 @@ CREATE TABLE "agent_session_usage" (
 	CONSTRAINT "agent_session_usage_pk" PRIMARY KEY("reported_by","session_id","measure","model","series","start_time_unix_nano")
 );
 --> statement-breakpoint
-ALTER TABLE "agent_session_usage" ADD CONSTRAINT "agent_session_usage_reported_by_user_id_fk" FOREIGN KEY ("reported_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "agent_session_usage" ADD CONSTRAINT "agent_session_usage_reported_by_user_id_fk" FOREIGN KEY ("reported_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "agent_session_usage_updated_at_idx" ON "agent_session_usage" USING btree ("updated_at");

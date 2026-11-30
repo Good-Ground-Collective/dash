@@ -14,7 +14,7 @@ export interface AgentUsageMeasureTotal {
 }
 
 /** Folds per-measure totals into one `AgentSessionUsageTotals` per session. */
-export class AgentSessionUsageRows {
+export class AgentSessionUsageTally {
   static totals(
     measureTotals: readonly AgentUsageMeasureTotal[],
   ): AgentSessionUsageTotals[] {
@@ -24,9 +24,9 @@ export class AgentSessionUsageRows {
       const session = sessions.get(key) ?? {
         reportedBy: entry.reportedBy,
         sessionId: entry.sessionId,
-        usage: AgentSessionUsageRows.empty(),
+        usage: AgentSessionUsageTally.empty(),
       };
-      session.usage = AgentSessionUsageRows.add(session.usage, entry);
+      session.usage = AgentSessionUsageTally.add(session.usage, entry);
       sessions.set(key, session);
     }
     return [...sessions.values()];

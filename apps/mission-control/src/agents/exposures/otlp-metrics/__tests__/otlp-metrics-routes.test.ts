@@ -6,7 +6,10 @@ import {
   sessionId,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
-import { ClaudeCodeMetricsFixtures as metrics } from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
+import {
+  capturedSessionId,
+  ClaudeCodeMetricsFixtures as metrics,
+} from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
 
 let served: AgentsHarness;
 
@@ -134,7 +137,57 @@ describe('POST /api/agents/otlp/v1/metrics models', () => {
   });
 });
 
+describe('POST /api/agents/otlp/v1/metrics real exports', () => {
+  it('totals the usage in the exports Claude Code 2.1.332 sent, as captured', async () => {
+    await served.heartbeat({ seq: 1, sessionId: capturedSessionId });
+
+    for (const payload of metrics.capturedExports()) {
+      const response = await served.sendMetrics({ payload });
+      expect(response).toEqual({ statusCode: 200, body: {} });
+    }
+
+    expect(
+      (await served.agentSessions()).find(
+        (entry) => entry.sessionId === capturedSessionId,
+      )?.usage,
+    ).toEqual({
+      inputTokens: 2,
+      outputTokens: 4,
+      cacheReadTokens: 39400,
+      cacheCreationTokens: 0,
+      costUsd: 0.0003962,
+      models: ['claude-haiku-5-5'],
+    });
+  });
+});
+
 describe('POST /api/agents/otlp/v1/metrics temporality', () => {
+  it('adds up delta points that give no start time, each covering only its own instant', async () => {
+    await served.heartbeat({ seq: 1 });
+
+    for (const time of [10, 20]) {
+      await served.sendMetrics({
+        payload: metrics.json({
+          points: [
+            {
+              ...metrics.tokens({
+                type: 'output',
+                value: 7,
+                start: 0,
+                end: time,
+              }),
+              start: null,
+            },
+          ],
+        }),
+      });
+    }
+
+    expect((await served.agentSessions())[0]?.usage).toMatchObject({
+      outputTokens: 14,
+    });
+  });
+
   it('adds up delta points, which each cover their own interval', async () => {
     await served.heartbeat({ seq: 1 });
 

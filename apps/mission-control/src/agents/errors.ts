@@ -52,6 +52,14 @@ export class AgentHeartbeatRetentionNotRegisteredError extends Error {
   }
 }
 
+export class AgentSessionUsageRetentionNotRegisteredError extends Error {
+  override name = 'AgentSessionUsageRetentionNotRegisteredError';
+
+  constructor() {
+    super('Register the session usage retention workflow before activating it');
+  }
+}
+
 export class AgentSessionWatchdogNotRegisteredError extends Error {
   override name = 'AgentSessionWatchdogNotRegisteredError';
 

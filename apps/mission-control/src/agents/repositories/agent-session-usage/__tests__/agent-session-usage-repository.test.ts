@@ -71,7 +71,86 @@ describe.skipIf(databaseUrl === null)(
         { sessionId: 'session-a', usage: { inputTokens: 170 } },
       ]);
     });
+  },
+);
 
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionUsageRepository record requests',
+  () => {
+    it('keeps the later of two samples for one interval in a single request', async () => {
+      const { usage } = AgentRecordsDatabase.required(store);
+
+      const totals = await usage.record({
+        reportedBy: reporterIds.bench,
+        samples: [
+          sample({ value: 120, timeUnixNano: firstStart + 20_000_000_000n }),
+          sample({ value: 100 }),
+          sample({
+            measure: 'output_tokens',
+            value: 3,
+            timeUnixNano: firstStart + 1n,
+          }),
+        ],
+      });
+
+      expect(totals).toMatchObject([
+        {
+          sessionId: 'session-a',
+          usage: { inputTokens: 120, outputTokens: 3 },
+        },
+      ]);
+    });
+
+    it('changes nothing when the same request is retried', async () => {
+      const { usage } = AgentRecordsDatabase.required(store);
+      const request = {
+        reportedBy: reporterIds.bench,
+        samples: [sample({ value: 100 }), sample({ sessionId: 'session-b' })],
+      };
+
+      await usage.record(request);
+      const retried = await usage.record(request);
+
+      expect(retried).toEqual([]);
+    });
+
+    it('answers only the sessions whose rows changed', async () => {
+      const { usage } = AgentRecordsDatabase.required(store);
+      await usage.record({
+        reportedBy: reporterIds.bench,
+        samples: [sample({}), sample({ sessionId: 'session-b' })],
+      });
+
+      const changed = await usage.record({
+        reportedBy: reporterIds.bench,
+        samples: [
+          sample({}),
+          sample({
+            sessionId: 'session-b',
+            value: 9,
+            timeUnixNano: firstStart + 30_000_000_000n,
+          }),
+        ],
+      });
+
+      expect(changed).toMatchObject([
+        { sessionId: 'session-b', usage: { inputTokens: 9 } },
+      ]);
+    });
+
+    it('answers nothing for a request with no samples', async () => {
+      const { usage } = AgentRecordsDatabase.required(store);
+
+      expect(
+        await usage.record({ reportedBy: reporterIds.bench, samples: [] }),
+      ).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionUsageRepository sessions',
+  () => {
     it('keeps usage for a session no heartbeat has described', async () => {
       const { usage, sessions } = AgentRecordsDatabase.required(store);
 
@@ -137,6 +216,52 @@ describe.skipIf(databaseUrl === null)(
             costUsd: 0.25,
             models: ['claude-haiku-4-5', 'claude-opus-4-5'],
           },
+        },
+      ]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionUsageRepository deleteUpdatedBefore',
+  () => {
+    it('deletes rows last changed before the cutoff, keeps recent ones, and leaves their totals unchanged', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      const { usage } = database;
+      const day = 24 * 60 * 60 * 1000;
+      await usage.record({
+        reportedBy: reporterIds.bench,
+        samples: [
+          sample({ sessionId: 'old-session', value: 7 }),
+          sample({ sessionId: 'recent-session', value: 100 }),
+          sample({
+            sessionId: 'recent-session',
+            measure: 'output_tokens',
+            value: 30,
+          }),
+        ],
+      });
+      await database.usageChangedAt({
+        sessionId: 'old-session',
+        at: new Date(Date.now() - 31 * day),
+      });
+
+      const deleted = await usage.deleteUpdatedBefore({
+        cutoff: new Date(Date.now() - 30 * day),
+      });
+
+      expect(deleted).toBe(1);
+      expect(
+        await usage.totalsFor({
+          sessions: [
+            { reportedBy: reporterIds.bench, sessionId: 'old-session' },
+            { reportedBy: reporterIds.bench, sessionId: 'recent-session' },
+          ],
+        }),
+      ).toMatchObject([
+        {
+          sessionId: 'recent-session',
+          usage: { inputTokens: 100, outputTokens: 30 },
         },
       ]);
     });

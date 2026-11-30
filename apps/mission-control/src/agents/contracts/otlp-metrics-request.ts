@@ -45,15 +45,25 @@ const attributesSchema = z
 const numberDataPointSchema = z
   .object({
     attributes: attributesSchema,
-    startTimeUnixNano: unixNanoSchema.default(0n),
+    startTimeUnixNano: unixNanoSchema
+      .optional()
+      .describe(
+        'When the interval began. A point that gives none, or zero, is taken to cover only its own instant, so it never shares an interval with another point.',
+      ),
     timeUnixNano: unixNanoSchema,
     asInt: int64Schema.optional(),
     asDouble: z.number().optional(),
   })
-  .transform(({ asInt, asDouble, ...point }) => ({
+  .transform(({ asInt, asDouble, startTimeUnixNano, ...point }) => ({
     ...point,
+    startTimeUnixNano:
+      startTimeUnixNano === undefined || startTimeUnixNano === 0n
+        ? point.timeUnixNano
+        : startTimeUnixNano,
     value: asInt ?? asDouble ?? null,
   }));
+
+export type OtlpNumberDataPoint = z.infer<typeof numberDataPointSchema>;
 
 const metricSchema = z.object({
   name: z.string(),
