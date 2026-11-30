@@ -1,0 +1,132 @@
+import {
+  type Capabilities,
+  type Capability,
+  CapabilitySet,
+  type InspectedSiteAccount,
+  type Integration,
+  SiteCredentialsRejectedError,
+  type SiteCredentialInspector,
+  siteCredentialCapability,
+} from '@dash/integrations-core';
+
+import type {
+  JiraSiteRepository,
+  StoredJiraSite,
+} from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
+
+/** A token no real site issued. */
+export const fakeJiraToken = 'synthetic-token-abcd';
+export const fakeJiraSite = 'example-synthetic.atlassian.net';
+export const fakeJiraEmail = 'dev@example.com';
+
+export const fakeJiraAccount: InspectedSiteAccount = {
+  site: fakeJiraSite,
+  accountId: 'synthetic-account-1',
+  accountName: 'Dev Example',
+};
+
+interface RowOwner {
+  userId: string;
+}
+
+/** Sites in memory, with the same rules as the database: one row for each site and email, and a person removes only their own. */
+export class InMemoryJiraSiteRepository implements JiraSiteRepository {
+  readonly rows = new Map<string, StoredJiraSite & RowOwner>();
+
+  async save(props: {
+    connectionId: string;
+    connectedBy: string;
+    site: string;
+    email: string;
+    accountId: string;
+    accountName: string;
+    sealedToken: string;
+    lastFour: string;
+  }): Promise<StoredJiraSite | null> {
+    const duplicate = [...this.rows.values()].some(
+      (row) => row.site === props.site && row.email === props.email,
+    );
+    if (duplicate) {
+      return null;
+    }
+    const now = new Date().toISOString();
+    const stored: StoredJiraSite = {
+      connectionId: props.connectionId,
+      site: props.site,
+      email: props.email,
+      accountName: props.accountName,
+      sealedToken: props.sealedToken,
+      lastFour: props.lastFour,
+      checkedAt: now,
+      connectedAt: now,
+    };
+    this.rows.set(props.connectionId, { ...stored, userId: props.connectedBy });
+    return stored;
+  }
+
+  async list(props: { userId: string }): Promise<StoredJiraSite[]> {
+    return [...this.rows.values()]
+      .filter((row) => row.userId === props.userId)
+      .sort((left, right) => left.site.localeCompare(right.site));
+  }
+
+  async find(props: { connectionId: string }): Promise<StoredJiraSite | null> {
+    return this.rows.get(props.connectionId) ?? null;
+  }
+
+  async remove(props: {
+    connectionId: string;
+    userId: string;
+  }): Promise<boolean> {
+    return this.rows.get(props.connectionId)?.userId === props.userId
+      ? this.rows.delete(props.connectionId)
+      : false;
+  }
+}
+
+/** Answers each token as `accounts` or `failures` says; a token it knows nothing about is rejected, as a site rejects an unknown one. */
+export class FakeSiteCredentialInspector implements SiteCredentialInspector {
+  readonly accounts = new Map<string, InspectedSiteAccount>([
+    [fakeJiraToken, fakeJiraAccount],
+  ]);
+  readonly failures = new Map<string, Error>();
+  readonly inspected: { site: string; email: string; token: string }[] = [];
+
+  async inspect(props: {
+    site: string;
+    email: string;
+    token: string;
+  }): Promise<InspectedSiteAccount> {
+    this.inspected.push(props);
+    const failure = this.failures.get(props.token);
+    if (failure !== undefined) {
+      throw failure;
+    }
+    const account = this.accounts.get(props.token);
+    if (account === undefined) {
+      throw new SiteCredentialsRejectedError({
+        provider: 'jira',
+        site: props.site,
+      });
+    }
+    return account;
+  }
+}
+
+/** Offers the fake inspector as the `jira` provider, so routes sit where Jira's will. */
+export class FakeJiraIntegration implements Integration {
+  readonly id = 'jira';
+  readonly provider = 'jira';
+  private readonly capabilities: Capabilities;
+
+  constructor(props: { inspector: FakeSiteCredentialInspector }) {
+    this.capabilities = CapabilitySet.empty().with(
+      siteCredentialCapability,
+      props.inspector,
+    );
+  }
+
+  capability<T extends object>(capability: Capability<T>): T | undefined {
+    return this.capabilities.get(capability);
+  }
+}

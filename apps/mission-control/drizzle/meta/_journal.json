@@ -246,6 +246,13 @@
       "when": 1796051057730,
       "tag": "0034_agent_session_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796059493222,
+      "tag": "0039_connection_jira_credential",
+      "breakpoints": true
     }
   ]
 }

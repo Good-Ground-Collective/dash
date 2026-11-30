@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
 import {
   ProjectsTokenEnvironment,
   projectsTokenVariableSchemas,
@@ -104,6 +105,7 @@ export const appConfigSchema = z
     APP_VERSION: z.string().optional(),
     APP_COMMIT: z.string().optional(),
     ...projectsTokenVariableSchemas,
+    ...JiraTokenEnvironment.variableSchemas(),
     GITHUB_APP_ID: optionalSecretSchema,
     GITHUB_APP_SLUG: optionalSecretSchema,
     GITHUB_APP_CLIENT_ID: optionalSecretSchema,
@@ -174,6 +176,7 @@ export const appConfigSchema = z
   .superRefine((env, context) => {
     WebPushEnvironment.report({ env, context });
     ProjectsTokenEnvironment.report({ env, context });
+    JiraTokenEnvironment.report({ env, context });
   })
   .refine(
     (env) =>
@@ -217,6 +220,7 @@ export const appConfigSchema = z
     devWebOrigin: env.DEV_WEB_ORIGIN,
     authSecret: env.BETTER_AUTH_SECRET,
     projectsTokenSecret: env.PROJECTS_TOKEN_SECRET ?? null,
+    jiraTokenSecret: env.JIRA_TOKEN_SECRET ?? null,
     authBaseUrl: env.BETTER_AUTH_URL,
     build: {
       version: env.APP_VERSION?.trim() || 'dev',
@@ -275,6 +279,8 @@ export class AppConfig {
   /** The GitHub App, or null outside production when it isn't configured. */
   readonly githubApp: GithubAppSettings | null;
   readonly host: string;
+  /** Keys the encrypted Jira API tokens, or null outside production when unset and the Jira sites are off. */
+  readonly jiraTokenSecret: string | null;
   readonly logLevel: LogLevel;
   readonly port: number;
   /** Keys the encrypted personal Projects tokens, or null outside production when unset and the tokens are off. */
@@ -301,6 +307,7 @@ export class AppConfig {
     this.authSecret = config.authSecret;
     this.authBaseUrl = config.authBaseUrl;
     this.projectsTokenSecret = config.projectsTokenSecret;
+    this.jiraTokenSecret = config.jiraTokenSecret;
     this.build = config.build;
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;

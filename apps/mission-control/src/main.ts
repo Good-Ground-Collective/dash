@@ -20,8 +20,10 @@ import { ConnectionsModule } from '#src/connections/module.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
+import { DrizzleJiraSiteRepository } from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
 import { DrizzleProjectsTokenRepository } from '#src/connections/repositories/projects-tokens/projects-token-repository.ts';
 import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
+import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
@@ -89,6 +91,13 @@ const projectsTokenVault =
         tokens: new DrizzleProjectsTokenRepository({ database }),
         cipher: new AesGcmTokenCipher({ secret: config.projectsTokenSecret }),
       });
+const jiraSiteVault =
+  config.jiraTokenSecret === null
+    ? null
+    : new SealedJiraSiteVault({
+        sites: new DrizzleJiraSiteRepository({ database }),
+        cipher: new AesGcmTokenCipher({ secret: config.jiraTokenSecret }),
+      });
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
@@ -133,6 +142,7 @@ const connections = new ConnectionsModule({
   webhookEvents,
   secret: config.authSecret,
   projectsTokenVault,
+  jiraSiteVault,
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],

@@ -113,6 +113,63 @@ export class ProjectsTokenRefusedError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. The site is not the signed-in person's, or doesn't exist: the same answer for both, so ids can't be probed. */
+export class JiraSiteNotFoundError extends Error {
+  override name = 'JiraSiteNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'JIRA_SITE_NOT_FOUND';
+
+  constructor(props: { connectionId: string }) {
+    super(`You have no Jira site ${props.connectionId}`);
+  }
+}
+
+/** Why a Jira site was refused. */
+export type JiraSiteRefusal =
+  'wrong-site' | 'bad-credentials' | 'no-jira-access' | 'already-connected';
+
+/** Fastify answers with `statusCode` and `code`. The message is shown to the person and never contains the token. */
+export class JiraSiteRefusedError extends Error {
+  override name = 'JiraSiteRefusedError';
+  readonly statusCode = 422;
+  readonly code = 'JIRA_SITE_REFUSED';
+  readonly reason: JiraSiteRefusal;
+
+  constructor(props: { reason: JiraSiteRefusal; message: string }) {
+    super(props.message);
+    this.reason = props.reason;
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. Atlassian gave no usable answer, so the credentials are neither accepted nor refused. */
+export class JiraSiteUnavailableError extends Error {
+  override name = 'JiraSiteUnavailableError';
+  readonly statusCode = 502;
+  readonly code = 'JIRA_SITE_UNAVAILABLE';
+
+  constructor(props: { cause: unknown }) {
+    super(
+      'Atlassian didn’t answer. Nothing was saved; try again in a moment.',
+      {
+        cause: props.cause,
+      },
+    );
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. Adding or removing a site is limited so a stolen session can't use Dash to test guessed tokens. */
+export class JiraSiteRateLimitedError extends Error {
+  override name = 'JiraSiteRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'JIRA_SITE_RATE_LIMITED';
+
+  constructor(props: { retryAfterSeconds: number }) {
+    super(
+      `Too many site changes. Try again in ${props.retryAfterSeconds} seconds.`,
+    );
+  }
+}
+
 /** Fastify answers with `statusCode` and `code`. Saving or removing a token is limited so a stolen session can't use Dash to test guessed tokens. */
 export class ProjectsTokenRateLimitedError extends Error {
   override name = 'ProjectsTokenRateLimitedError';
