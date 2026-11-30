@@ -1,3 +1,4 @@
+import type { DroppedField } from '#src/objectives/contracts/orphan-resolution.ts';
 import type {
   Overlay,
   OverlayChanges,
@@ -12,7 +13,7 @@ import type {
   ObjectiveRecordReader,
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
-export interface Found {
+interface Found {
   priority: string | null;
   dueDate: string | null;
   linked: number;
@@ -58,16 +59,40 @@ export class TrackedObjectiveOverlays implements ObjectiveOverlays {
     }
 
     const { changes } = props;
-    if ((changes.priority ?? null) !== null && found.priority !== null) {
-      throw new TrackerOwnsFieldError({ field: 'priority' });
-    }
-    if ((changes.dueDate ?? null) !== null && found.dueDate !== null) {
-      throw new TrackerOwnsFieldError({ field: 'dueDate' });
-    }
-    if ((changes.manualProgress ?? null) !== null && found.linked > 0) {
-      throw new TrackerOwnsFieldError({ field: 'manualProgress' });
+    const [owned] = TrackedObjectiveOverlays.trackerOwned({
+      found,
+      fields: {
+        priority: changes.priority ?? null,
+        dueDate: changes.dueDate ?? null,
+        manualProgress: changes.manualProgress ?? null,
+      },
+    });
+    if (owned !== undefined) {
+      throw new TrackerOwnsFieldError({ field: owned });
     }
     return this.overlays.save(props);
+  }
+
+  /**
+   * Which of `fields` that hold a value the target's tracker already sets, in priority, due date,
+   * manual progress order.
+   */
+  static trackerOwned(props: {
+    found: Found;
+    fields: Omit<Overlay, 'id' | 'parked'>;
+  }): DroppedField[] {
+    const { found, fields } = props;
+    const owned: DroppedField[] = [];
+    if (fields.priority !== null && found.priority !== null) {
+      owned.push('priority');
+    }
+    if (fields.dueDate !== null && found.dueDate !== null) {
+      owned.push('dueDate');
+    }
+    if (fields.manualProgress !== null && found.linked > 0) {
+      owned.push('manualProgress');
+    }
+    return owned;
   }
 
   /** The initiative or epic, its tracker fields and how many epics or tickets are linked to it. */

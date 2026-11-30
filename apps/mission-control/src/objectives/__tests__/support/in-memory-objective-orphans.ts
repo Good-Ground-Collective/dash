@@ -1,5 +1,5 @@
 import type { OrphanedOverlay } from '#src/objectives/contracts/objective-orphans.ts';
-import type { OrphanedObjective } from '#src/objectives/contracts/orphaned-objectives.ts';
+import type { OrphanedObjective } from '#src/objectives/contracts/orphan-resolution.ts';
 import type { Overlay } from '#src/objectives/contracts/objectives.ts';
 import { InMemoryObjectiveOverlays } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
@@ -106,11 +106,12 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
 
   async discard(props: { userId: string; nodeId: string }): Promise<boolean> {
     const orphan = this.find(props);
-    if (orphan !== undefined) {
-      this.orphans.splice(this.orphans.indexOf(orphan), 1);
+    if (orphan === undefined) {
+      return false;
     }
+    this.orphans.splice(this.orphans.indexOf(orphan), 1);
     this.overlays.stored.delete(`${props.userId}/${props.nodeId}`);
-    return orphan !== undefined;
+    return true;
   }
 
   async moveOverlay(props: {
@@ -118,9 +119,12 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
     nodeId: string;
     targetNodeId: string;
     fields: Omit<Overlay, 'id'>;
-  }): Promise<Overlay | null> {
+  }): Promise<Overlay | 'gone' | 'occupied'> {
+    if (this.find(props) === undefined) {
+      return 'gone';
+    }
     if (this.overlays.stored.has(`${props.userId}/${props.targetNodeId}`)) {
-      return null;
+      return 'occupied';
     }
     const moved = await this.overlays.save({
       userId: props.userId,
@@ -129,6 +133,14 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
     });
     await this.discard(props);
     return moved;
+  }
+
+  /** Removes the orphan's row alone, as if another request resolved it after the list was read. */
+  vanish(props: { userId: string; nodeId: string }): void {
+    const orphan = this.find(props);
+    if (orphan !== undefined) {
+      this.orphans.splice(this.orphans.indexOf(orphan), 1);
+    }
   }
 
   private find(props: {

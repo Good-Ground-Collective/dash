@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
 import type {
-  DroppedField,
   OrphanedObjective,
   OrphanResolution,
   OrphanResolved,
-} from '#src/objectives/contracts/orphaned-objectives.ts';
+} from '#src/objectives/contracts/orphan-resolution.ts';
 import {
   ObjectiveNotFoundError,
   OrphanNotFoundError,
@@ -69,14 +68,18 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
       ({ id }) => id === nodeId,
     );
     if (orphan === undefined) {
-      throw new OrphanNotFoundError({ nodeId });
+      throw await this.gone({ userId, nodeId });
     }
 
     let resolved: OrphanResolved = { overlay: null, droppedFields: [] };
     if (resolution.action === 'delete') {
-      await this.orphans.discard({ userId, nodeId });
+      if (!(await this.orphans.discard({ userId, nodeId }))) {
+        throw await this.gone({ userId, nodeId });
+      }
     } else if (resolution.action === 'keep') {
-      await this.orphans.keep({ userId, nodeId });
+      if (!(await this.orphans.keep({ userId, nodeId }))) {
+        throw await this.gone({ userId, nodeId });
+      }
     } else {
       resolved = await this.reparent({
         userId,
@@ -87,6 +90,15 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
 
     await this.attention.clear({ userId, nodeId });
     return resolved;
+  }
+
+  /** Withdraws any request still open for an orphan that is gone, so a retry after a failed clear settles it, then answers the not-found error to throw. */
+  private async gone(props: {
+    userId: string;
+    nodeId: string;
+  }): Promise<OrphanNotFoundError> {
+    await this.attention.clear(props);
+    return new OrphanNotFoundError({ nodeId: props.nodeId });
   }
 
   private async reparent(props: {
@@ -108,16 +120,10 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
     }
 
     const { overlay } = orphan;
-    const droppedFields: DroppedField[] = [];
-    if (overlay.priority !== null && target.priority !== null) {
-      droppedFields.push('priority');
-    }
-    if (overlay.dueDate !== null && target.dueDate !== null) {
-      droppedFields.push('dueDate');
-    }
-    if (overlay.manualProgress !== null && target.linked > 0) {
-      droppedFields.push('manualProgress');
-    }
+    const droppedFields = TrackedObjectiveOverlays.trackerOwned({
+      found: target,
+      fields: overlay,
+    });
 
     const moved = await this.orphans.moveOverlay({
       userId,
@@ -132,7 +138,10 @@ export class TrackedObjectiveOrphanResolution implements ObjectiveOrphanResoluti
           : overlay.manualProgress,
       },
     });
-    if (moved === null) {
+    if (moved === 'gone') {
+      throw await this.gone({ userId, nodeId: orphan.id });
+    }
+    if (moved === 'occupied') {
       throw new OverlayAlreadyOnTargetError({ targetNodeId });
     }
     return { overlay: moved, droppedFields };

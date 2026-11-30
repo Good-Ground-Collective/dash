@@ -167,7 +167,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(moved).toEqual({ id: 'target', ...fields });
-      expect(refused).toBeNull();
+      expect(refused).toBe('occupied');
       expect((await Orphaned.overlayIds(adaId)).toSorted()).toEqual([
         'second',
         'target',
@@ -177,6 +177,65 @@ describe.skipIf(databaseUrl === null)(
           ({ id }) => id,
         ),
       ).toEqual(['second']);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleObjectiveOrphanRepository resolving an orphan that is gone',
+  () => {
+    it('changes nothing and reports not-found for an orphan that has no row', async () => {
+      await Orphaned.database.overlays.save({
+        userId: adaId,
+        id: 'stray',
+        changes: { parked: true },
+      });
+      const here = { userId: adaId, nodeId: 'stray' };
+
+      const results = [
+        await Orphaned.database.orphans.keep(here),
+        await Orphaned.database.orphans.discard(here),
+        await Orphaned.database.orphans.moveOverlay({
+          ...here,
+          targetNodeId: 'target',
+          fields: {
+            parked: true,
+            manualProgress: null,
+            priority: null,
+            dueDate: null,
+          },
+        }),
+      ];
+
+      expect(results).toEqual([false, false, 'gone']);
+      expect(await Orphaned.overlayIds(adaId)).toEqual(['stray']);
+    });
+
+    it('lands one of two concurrent moves of an orphan to different targets', async () => {
+      await Orphaned.add({ userId: adaId, nodeId: 'gone' });
+      const fields = {
+        parked: true,
+        manualProgress: 30,
+        priority: 'P2',
+        dueDate: null,
+      } as const;
+
+      const results = await Promise.all(
+        ['first', 'second'].map(async (targetNodeId) =>
+          Orphaned.database.orphans.moveOverlay({
+            userId: adaId,
+            nodeId: 'gone',
+            targetNodeId,
+            fields,
+          }),
+        ),
+      );
+
+      expect(results.filter((result) => result === 'gone')).toHaveLength(1);
+      expect(await Orphaned.overlayIds(adaId)).toHaveLength(1);
+      expect(
+        await Orphaned.database.orphans.listFor({ userId: adaId }),
+      ).toEqual([]);
     });
   },
 );

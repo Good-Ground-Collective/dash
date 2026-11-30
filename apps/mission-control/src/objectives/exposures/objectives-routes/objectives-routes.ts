@@ -14,7 +14,7 @@ import {
   orphanResolutionSchema,
   orphanResolvedSchema,
   orphanedObjectivesSchema,
-} from '#src/objectives/contracts/orphaned-objectives.ts';
+} from '#src/objectives/contracts/orphan-resolution.ts';
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
