@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { apiKeyScopeSchema } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
+import {
+  apiKeyScopeSchema,
+  selectableApiKeyScopeSchema,
+} from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { characterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 
 /** A bench id or agent name: it appears in URLs, so it is a slug. */
@@ -24,7 +27,7 @@ export const serviceAccountKindSchema = z
 export type ServiceAccountKind = z.infer<typeof serviceAccountKindSchema>;
 
 const scopesSchema = z
-  .array(apiKeyScopeSchema)
+  .array(selectableApiKeyScopeSchema)
   .min(1)
   .transform((scopes) => [...new Set(scopes)]);
 
@@ -125,6 +128,9 @@ export const agentCallerSchema = z.object({
   principalId: z.uuid(),
   keyId: z.string(),
   scopes: z.array(apiKeyScopeSchema),
+  hue: characterHueSchema.describe(
+    'The colour Dash draws the account in, so what it reports shows in it.',
+  ),
   account: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('bench'), benchId: z.string() }),
     z.object({ kind: z.literal('agent'), agentName: z.string() }),

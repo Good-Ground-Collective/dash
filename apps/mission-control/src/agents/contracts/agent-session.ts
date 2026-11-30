@@ -9,6 +9,7 @@ import {
   reporterNameSchema,
 } from '#src/agents/contracts/agent-heartbeat.ts';
 import { agentSessionUsageSchema } from '#src/agents/contracts/agent-session-usage.ts';
+import { characterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { agentLivenessSchema } from '#src/agents/definitions/agent-liveness/agent-liveness.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -77,6 +78,10 @@ const reportedBySchema = z
     'The service account principal whose key reported it. Two keys sending the same `sessionId` are two sessions.',
   );
 
+const hueSchema = characterHueSchema.describe(
+  'The colour Dash draws the reporting account in, as of its latest heartbeat.',
+);
+
 /** One row of session state: a session's own, or one subagent's under it. Published as `agent.session.updated`. */
 export const agentSessionStateSchema = agentActivitySchema.extend({
   reportedBy: reportedBySchema,
@@ -88,6 +93,7 @@ export const agentSessionStateSchema = agentActivitySchema.extend({
   reporterName: reporterNameSchema,
   benchId: z.string().nullable(),
   harness: z.string(),
+  hue: hueSchema,
 });
 
 export type AgentSessionState = z.infer<typeof agentSessionStateSchema>;
@@ -102,6 +108,7 @@ export const agentSessionSchema = z.object({
   reporterName: reporterNameSchema,
   benchId: z.string().nullable(),
   harness: z.string(),
+  hue: hueSchema,
   parent: agentActivitySchema
     .nullable()
     .describe(

@@ -24,6 +24,7 @@ export interface StubAgentNeedsYouItem {
     machine: string | null;
     benchId: string | null;
     reporterName: string;
+    hue: string;
   } | null;
   openedAt: string;
   resolvedAt: string | null;
@@ -48,6 +49,7 @@ export interface StubSession {
   reporterName: string;
   benchId: string | null;
   harness: string;
+  hue: string;
   machine: string | null;
 }
 
@@ -59,6 +61,7 @@ export class NeedsYouItems {
     'markup',
     'silent',
     'review',
+    'stopped',
     'orphan',
     'orphan-untitled',
   ] as const;
@@ -77,6 +80,7 @@ export class NeedsYouItems {
         reporterName: 'studio-hooks',
         benchId: 'studio-mini',
         harness: 'claude-code',
+        hue: 'blue',
         machine: 'studio-mini',
       };
     }
@@ -86,6 +90,7 @@ export class NeedsYouItems {
         reporterName: 'cloud-1',
         benchId: 'cloud-1',
         harness: 'codex',
+        hue: 'violet',
         machine: null,
       };
     }
@@ -105,7 +110,10 @@ export class NeedsYouItems {
         resolvedAt: null,
       };
     }
-    const item = NeedsYouItems.withoutWhere(name, props.minutesAgo);
+    const item =
+      name === 'stopped'
+        ? NeedsYouItems.stoppedWithoutWhere(props.minutesAgo)
+        : NeedsYouItems.withoutWhere(name, props.minutesAgo);
     const session = NeedsYouItems.sessionOf(item);
     return {
       ...item,
@@ -117,7 +125,21 @@ export class NeedsYouItems {
               machine: session.machine,
               benchId: session.benchId,
               reporterName: session.reporterName,
+              hue: session.hue,
             },
+    };
+  }
+
+  private static stoppedWithoutWhere(minutesAgo: number): StubItemWithoutWhere {
+    return {
+      reportedBy,
+      kind: 'stopped_responding',
+      openedAt: NeedsYouItems.minutesAgo(minutesAgo),
+      resolvedAt: null,
+      id: 'b0000000-0000-4000-8000-000000000008',
+      sessionId: 'session-outbox-1',
+      agentId: null,
+      question: null,
     };
   }
 

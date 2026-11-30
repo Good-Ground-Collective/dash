@@ -33,6 +33,17 @@ describe('newServiceAccountSchema identifiers', () => {
   );
 });
 
+describe('newServiceAccountSchema scopes', () => {
+  it('refuses the harness update scope, which only pairing grants', () => {
+    const parsed = newServiceAccountSchema.safeParse({
+      ...ciAgent,
+      agentName: 'rook',
+      scopes: ['heartbeat:write', 'bench:harness-update'],
+    });
+    expect(parsed.success).toBe(false);
+  });
+});
+
 describe('newServiceAccountSchema hues', () => {
   it.each(['#ff0000', 'rgb(255 0 0)', 'red'])(
     'refuses %s, because a character stores a hue name',

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { AgentSessionActivity } from '#lib/agents/agent-session-activity.ts';
   import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
+  import { AgentSpriteState } from '#lib/agents/agent-sprite-state.ts';
   import { AgentWording } from '#lib/agents/agent-wording.ts';
   import { SubagentRollup } from '#lib/agents/subagent-rollup.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import AgentActivityText from '#lib/agents-ui/AgentActivityText.svelte';
   import AgentStatePills from '#lib/agents-ui/AgentStatePills.svelte';
   import SubagentRow from '#lib/agents-ui/SubagentRow.svelte';
+  import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
 
   let {
     session,
@@ -22,6 +24,7 @@
   let key = $derived(AgentSessionActivity.key(session));
   let liveness = $derived(AgentSessionActivity.liveness(session));
   let reportedAt = $derived(AgentSessionActivity.lastReportedAt(session));
+  let spriteState = $derived(AgentSpriteState.ofSession(session));
   let hasSubagents = $derived(session.subagents.length > 0);
   let harness = $derived(AgentWording.harnessLabel(session.harness));
   let kind = $derived(
@@ -67,11 +70,20 @@
       <span class="toggle" aria-hidden="true"></span>
     {/if}
     <div class="who">
-      <p class="name">{session.reporterName}</p>
-      <p class="kind">{kind}</p>
-      {#if hasSubagents}
-        <p class="rollup">{SubagentRollup.phrase(session.subagents)}</p>
-      {/if}
+      <AgentSprite
+        name={session.reporterName}
+        harness={session.harness}
+        hue={session.hue}
+        state={spriteState}
+        animate
+      />
+      <div class="identity">
+        <p class="name">{session.reporterName}</p>
+        <p class="kind">{kind}</p>
+        {#if hasSubagents}
+          <p class="rollup">{SubagentRollup.phrase(session.subagents)}</p>
+        {/if}
+      </div>
     </div>
     <div class="state">
       <AgentStatePills
@@ -112,7 +124,7 @@
   .row {
     display: grid;
     grid-template-columns:
-      var(--touch-target) minmax(9rem, 1.3fr) auto minmax(0, 2.4fr)
+      var(--touch-target) minmax(11rem, 1.3fr) auto minmax(0, 2.4fr)
       minmax(0, 1.1fr) auto;
     gap: var(--space-2) var(--space-3);
     align-items: start;
@@ -140,7 +152,14 @@
     transform: rotate(90deg);
   }
 
-  .who,
+  .who {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .identity,
   .doing {
     min-width: 0;
   }

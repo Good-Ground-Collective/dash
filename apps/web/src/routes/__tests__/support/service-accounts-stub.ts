@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { BenchPairingStub } from './bench-pairing/bench-pairing-stub.ts';
 
 const scopesSchema = z.array(z.enum(['heartbeat:write', 'telemetry:write']));
 const hueSchema = z
@@ -68,15 +69,21 @@ export interface StubAnswer {
   body: object;
 }
 
-/** Mission Control's `/service-accounts` endpoints for the web e2e tests, in memory. Keys are random and never checked. */
+/** Mission Control's `/service-accounts` endpoints for the web e2e tests, in memory. Keys are random and never checked. Bench pairing, which makes bench accounts, is `BenchPairingStub`. */
 export class ServiceAccountsStub {
   private accounts: StubAccount[] = [];
+  private readonly benchPairing = new BenchPairingStub();
 
   reset(): void {
     this.accounts = [];
+    this.benchPairing.reset();
   }
 
-  route(props: { path: string; body: string }): StubAnswer {
+  route(props: {
+    path: string;
+    body: string;
+    userCode: string | null;
+  }): StubAnswer {
     const body: unknown = JSON.parse(props.body || '{}');
     switch (props.path) {
       case '/service-accounts/list':
@@ -90,7 +97,7 @@ export class ServiceAccountsStub {
       case '/service-accounts/revoke':
         return this.revokeAccount(accountRefSchema.parse(body));
       default:
-        return { status: 404, body: { code: 'NOT_FOUND' } };
+        return this.benchPairing.route(props);
     }
   }
 

@@ -15,23 +15,19 @@ import {
   type ServiceAccountList,
 } from '#src/auth/contracts/service-account.ts';
 import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
+import { keyLifetimeSeconds } from '#src/auth/definitions/key-lifetimes/key-lifetimes.ts';
 import {
   ApiKeyNotFoundError,
   ApiKeyRejectedError,
   ApiKeyScopeError,
-  ServiceAccountNotCreatedError,
   ServiceAccountNotFoundError,
 } from '#src/auth/errors.ts';
 import type { ApiKeys } from '#src/auth/services/api-keys/api-keys.ts';
+import {
+  StoredKeyedServicePrincipals,
+  type KeyedServicePrincipals,
+} from '#src/auth/services/keyed-service-principals/keyed-service-principals.ts';
 import type { ServicePrincipals } from '#src/auth/services/service-principals/service-principals.ts';
-
-const daySeconds = 60 * 60 * 24;
-
-/** How long each kind's keys live. Bench keys never expire. Agent keys run away from a bench, such as in CI, so they expire and get rotated. */
-const keyLifetimeSeconds = {
-  bench: null,
-  agent: 90 * daySeconds,
-} as const satisfies Record<ServiceAccountKind, number | null>;
 
 /** A person's service accounts and their keys. Another person's account or key is reported as not found. */
 export interface ServiceAccounts {
@@ -76,6 +72,7 @@ export interface ServiceAccounts {
 export class OwnedServiceAccounts implements ServiceAccounts {
   private readonly servicePrincipals: ServicePrincipals;
   private readonly apiKeys: ApiKeys;
+  private readonly keyedPrincipals: KeyedServicePrincipals;
 
   constructor(props: {
     servicePrincipals: ServicePrincipals;
@@ -83,6 +80,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
   }) {
     this.servicePrincipals = props.servicePrincipals;
     this.apiKeys = props.apiKeys;
+    this.keyedPrincipals = new StoredKeyedServicePrincipals(props);
   }
 
   async authenticate(props: {
@@ -106,6 +104,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
       principalId: principal.id,
       keyId: key.id,
       scopes: key.scopes,
+      hue: principal.hue,
       account: this.callerAccount(principal),
     };
   }
@@ -134,35 +133,23 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     input: NewServiceAccount;
   }): Promise<CreatedServiceAccount> {
     const input = newServiceAccountSchema.parse(props.input);
-    const principal = await this.servicePrincipals.create({
-      name: input.name,
-      ownerUserId: props.ownerUserId,
-      description: input.description,
-      hue: input.hue,
-      scopes: input.scopes,
-      benchId: input.kind === 'bench' ? input.benchId : undefined,
-      agentName: input.kind === 'agent' ? input.agentName : undefined,
+    const { principal, apiKey } = await this.keyedPrincipals.create({
+      context: props.context,
+      principal: {
+        name: input.name,
+        ownerUserId: props.ownerUserId,
+        description: input.description,
+        hue: input.hue,
+        scopes: input.scopes,
+        benchId: input.kind === 'bench' ? input.benchId : undefined,
+        agentName: input.kind === 'agent' ? input.agentName : undefined,
+      },
+      lifetimeSeconds: keyLifetimeSeconds[input.kind],
     });
-
-    try {
-      const apiKey = await this.apiKeys.issue({
-        context: props.context,
-        principalId: principal.id,
-        scopes: principal.scopes,
-        lifetimeSeconds: keyLifetimeSeconds[input.kind],
-      });
-      return {
-        serviceAccount: this.toAccount({ principal, keys: [apiKey.key] }),
-        apiKey,
-      };
-    } catch (cause) {
-      try {
-        await this.servicePrincipals.remove({ id: principal.id });
-      } catch (cleanup) {
-        throw new ServiceAccountNotCreatedError({ cause, cleanup });
-      }
-      throw cause;
-    }
+    return {
+      serviceAccount: this.toAccount({ principal, keys: [apiKey.key] }),
+      apiKey,
+    };
   }
 
   async issueKey(props: {

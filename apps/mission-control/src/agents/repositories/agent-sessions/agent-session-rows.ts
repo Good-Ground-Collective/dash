@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { AgentHeartbeatRecord } from '#src/agents/contracts/agent-heartbeat.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
+import { storedCharacterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import {
   type agentSessionTable,
   parentAgentId,
@@ -27,6 +28,7 @@ export class AgentSessionRows {
       reporterName: record.reporterName,
       benchId: record.benchId,
       harness: payload.harness,
+      hue: record.hue,
       status: payload.status,
       summary: payload.summary ?? null,
       question: payload.question ?? null,
@@ -48,6 +50,7 @@ export class AgentSessionRows {
       reporterName: row.reporterName,
       benchId: row.benchId,
       harness: row.harness,
+      hue: storedCharacterHueSchema.parse(row.hue),
       status: row.status,
       liveness: row.liveness,
       livenessChangedAt: row.livenessChangedAt.toISOString(),

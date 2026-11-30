@@ -121,6 +121,7 @@ export class AgentSessions {
       reporterName: state.reporterName,
       benchId: state.benchId,
       harness: state.harness,
+      hue: state.hue,
       parent: null,
       subagents: [],
     };

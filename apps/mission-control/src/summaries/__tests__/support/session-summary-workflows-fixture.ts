@@ -135,6 +135,7 @@ export class SessionSummaryWorkflowsFixture {
       reporterName: 'seth-laptop',
       benchId: null,
       reportedBy,
+      hue: 'blue',
       message: AgentHeartbeatFixtures.message({
         sessionId: props.sessionId,
         seq: props.seq ?? 0,
@@ -165,6 +166,7 @@ export class SessionSummaryWorkflowsFixture {
         principalId: reportedBy,
         keyId: 'key',
         scopes: ['heartbeat:write'],
+        hue: 'blue',
         account: { kind: 'bench', benchId: 'studio-mac' },
       },
       reporterName: 'seth-laptop',

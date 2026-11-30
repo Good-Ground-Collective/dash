@@ -52,6 +52,11 @@ export interface ServiceAccountsPageData {
   serviceAccounts: ServiceAccount[] | null;
 }
 
+export interface PairPageData {
+  /** The bench IDs the person has already paired, so approving one can warn that its key is replaced. Empty when Mission Control couldn't list them. */
+  pairedBenchIds: string[];
+}
+
 /** Loads for the pages around signing in. Signed-in visitors skip setup and sign-in; signed-out ones are sent to sign in from settings and service accounts. */
 export interface AuthPageLoader {
   readonly setup: (event: AuthPageLoadEvent) => Promise<SetupPageData>;
@@ -66,6 +71,8 @@ export interface AuthPageLoader {
   readonly secondPasskey: (
     event: AuthPageLoadEvent,
   ) => Promise<SecondPasskeyPageData>;
+  /** `/pair`, for a signed-in person approving a bench that asked to pair. */
+  readonly pair: (event: AuthPageLoadEvent) => Promise<PairPageData>;
   readonly settings: (event: AuthPageLoadEvent) => Promise<SettingsPageData>;
   readonly serviceAccounts: (
     event: AuthPageLoadEvent,
@@ -110,6 +117,23 @@ export class MissionControlAuthPageLoader implements AuthPageLoader {
   ): Promise<SecondPasskeyPageData> => {
     if ((await this.viewer(event)) === null) redirect(303, '/sign-in');
     return { passkeys: await this.passkeys(event) };
+  };
+
+  readonly pair = async (event: AuthPageLoadEvent): Promise<PairPageData> => {
+    if ((await this.viewer(event)) === null) redirect(303, '/sign-in');
+    try {
+      const accounts = await this.reads(event).listServiceAccounts();
+      return {
+        pairedBenchIds: accounts.flatMap((account) =>
+          account.benchId === null ? [] : [account.benchId],
+        ),
+      };
+    } catch (error) {
+      console.warn(
+        `Mission Control did not list service accounts: ${String(error)}`,
+      );
+      return { pairedBenchIds: [] };
+    }
   };
 
   readonly settings = async (

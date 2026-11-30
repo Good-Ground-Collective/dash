@@ -35,8 +35,15 @@ export interface ServicePrincipalRepository {
   create(record: ServicePrincipalRecord): Promise<ServicePrincipal>;
   /** `null` for an unknown id and for a person's id alike. */
   find(props: { id: string }): Promise<ServicePrincipal | null>;
+  /** The bench account for this bench id, whoever owns it, or `null`. */
+  findByBench(props: { benchId: string }): Promise<ServicePrincipal | null>;
   /** Service principals a person owns, oldest first. */
   listOwnedBy(props: { ownerUserId: string }): Promise<ServicePrincipal[]>;
+  /** Replaces what the principal's keys may do. `false` when it didn't exist. */
+  updateScopes(props: {
+    id: string;
+    scopes: readonly ApiKeyScope[];
+  }): Promise<boolean>;
   /** Deletes the principal, its profile and its API keys. `false` when it didn't exist. */
   remove(props: { id: string }): Promise<boolean>;
 }
@@ -85,6 +92,27 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
       eq(serviceProfileTable.principalId, props.id),
     );
     return row === undefined ? null : this.toServicePrincipal(row);
+  }
+
+  async findByBench(props: {
+    benchId: string;
+  }): Promise<ServicePrincipal | null> {
+    const [row] = await this.select().where(
+      eq(serviceProfileTable.benchId, props.benchId),
+    );
+    return row === undefined ? null : this.toServicePrincipal(row);
+  }
+
+  async updateScopes(props: {
+    id: string;
+    scopes: readonly ApiKeyScope[];
+  }): Promise<boolean> {
+    const updated = await this.database.orm
+      .update(serviceProfileTable)
+      .set({ scopes: [...props.scopes] })
+      .where(eq(serviceProfileTable.principalId, props.id))
+      .returning({ id: serviceProfileTable.principalId });
+    return updated.length > 0;
   }
 
   async listOwnedBy(props: {

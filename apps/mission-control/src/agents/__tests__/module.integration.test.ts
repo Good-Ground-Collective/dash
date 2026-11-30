@@ -48,6 +48,7 @@ class Reporting {
         principalId: reportedBy,
         keyId: 'key',
         scopes: ['heartbeat:write'],
+        hue: 'blue',
         account: { kind: 'bench', benchId: 'studio-mac' },
       },
       reporterName: 'seth-laptop',
