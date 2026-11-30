@@ -18,6 +18,7 @@
   });
 
   let followed = $state<JiraWork[] | null>(null);
+  let loadFailed = $state(false);
   let matches = $state<JiraWork[] | null>(null);
   let query = $state('');
   let searching = $state(false);
@@ -80,7 +81,10 @@
   };
 
   onMount(() => {
-    void flow.load({ id: siteId }).then(settle);
+    void flow.load({ id: siteId }).then((outcome) => {
+      loadFailed = outcome.kind !== 'follows';
+      settle(outcome);
+    });
   });
 
   onDestroy(() => {
@@ -104,7 +108,9 @@
 
     <h4>Followed</h4>
     {#if followed === null}
-      <p class="muted" role="status">Checking what you follow…</p>
+      {#if !loadFailed}
+        <p class="muted" role="status">Checking what you follow…</p>
+      {/if}
     {:else if followed.length === 0}
       <p class="muted">You follow nothing on this site yet.</p>
     {:else}

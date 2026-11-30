@@ -26,4 +26,13 @@ describe('JiraFollowQueries.matching', () => {
       'issuetype in (Idea, Epic) AND summary ~ "café*" AND summary ~ "日本語*" AND summary ~ "1*" AND summary ~ "2*" AND summary ~ "3*" AND summary ~ "4*" ORDER BY updated DESC',
     );
   });
+
+  it('can ask for epics alone', () => {
+    expect(JiraFollowQueries.epicsMatching('onboard')).toBe(
+      'issuetype = Epic AND summary ~ "onboard*" ORDER BY updated DESC',
+    );
+    expect(JiraFollowQueries.epicsMatching('nova-2')).toBe(
+      'issuetype = Epic AND key = NOVA-2',
+    );
+  });
 });

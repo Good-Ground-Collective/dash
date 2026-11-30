@@ -189,6 +189,29 @@ test('a refused search is announced and lists nothing', async () => {
   await expect(Picker.results()).toHaveCount(0);
 });
 
+test('a follows list that fails to load is reported, not left checking', async () => {
+  const route = '**/api/jira/sites/*/follows';
+  await page.route(route, async (request) => {
+    if (request.request().method() === 'GET') {
+      await request.fulfill({ status: 500, json: { code: 'UNAVAILABLE' } });
+    } else {
+      await request.fallback();
+    }
+  });
+  try {
+    await Picker.open();
+
+    await expect(Picker.panel().getByRole('alert')).toContainText(
+      'couldn’t list what you follow',
+    );
+    await expect(
+      Picker.panel().getByText('Checking what you follow'),
+    ).toHaveCount(0);
+  } finally {
+    await page.unroute(route);
+  }
+});
+
 for (const mode of ['light', 'dark'] as const) {
   test(`at 390 px in ${mode} mode the picker does not scroll sideways and every control is a 44 px target`, async ({
     browser,

@@ -21,9 +21,9 @@ import { DrizzleOwnerTimeZoneReader } from '#src/briefing/repositories/owner-tim
 import { ConnectionsModule } from '#src/connections/module.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
-import { DrizzleJiraFollowRepository } from '#src/connections/repositories/jira-follows/jira-follow-repository.ts';
 import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
+import { StoredJiraFollowing } from '#src/connections/services/stored-jira-following/stored-jira-following.ts';
 import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
@@ -140,10 +140,7 @@ const connections = new ConnectionsModule({
   secret: config.authSecret,
   projectsTokenVault,
   jiraSiteVault: vaults.jiraSites,
-  jiraFollowing: {
-    repository: new DrizzleJiraFollowRepository({ database }),
-    listeners: [objectives],
-  },
+  jiraFollowing: StoredJiraFollowing.of({ database, listeners: [objectives] }),
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],

@@ -116,3 +116,79 @@ describe('JiraFollowableWorkSearch failures', () => {
     ).rejects.toBeInstanceOf(SiteUnavailableError);
   });
 });
+
+describe('JiraFollowableWorkSearch on a site without the Idea type', () => {
+  it('searches the epics alone when Jira says the Idea type does not exist', async () => {
+    const fake = await Fixture.started();
+    fake.replyTo = (jql) =>
+      jql.includes('Idea')
+        ? {
+            status: 400,
+            body: JSON.stringify({
+              errorMessages: [
+                "The value 'Idea' does not exist for the field 'issuetype'.",
+              ],
+              errors: {},
+            }),
+          }
+        : {
+            status: 200,
+            body: JSON.stringify({
+              issues: [Fixture.wire({ id: 2, key: 'ACME-7', type: 'Epic' })],
+              isLast: true,
+            }),
+          };
+
+    const found = await new JiraFollowableWorkSearch({
+      fetch: fake.fetch(),
+    }).find({ ...credentials, text: 'work' });
+
+    expect(found).toEqual([
+      { key: 'ACME-7', summary: 'Work ACME-7', kind: 'epic' },
+    ]);
+    expect(fake.jqls()).toEqual([
+      'issuetype in (Idea, Epic) AND summary ~ "work*" ORDER BY updated DESC',
+      'issuetype = Epic AND summary ~ "work*" ORDER BY updated DESC',
+    ]);
+  });
+
+  it('still reads any other 400 on a summary search as the site not answering', async () => {
+    const fake = await Fixture.started();
+    fake.reply = {
+      status: 400,
+      body: JSON.stringify({ errorMessages: ['Bad JQL'], errors: {} }),
+    };
+
+    await expect(
+      new JiraFollowableWorkSearch({ fetch: fake.fetch() }).find({
+        ...credentials,
+        text: 'work',
+      }),
+    ).rejects.toBeInstanceOf(SiteUnavailableError);
+    expect(fake.requests).toHaveLength(1);
+  });
+});
+
+describe('JiraFollowableWorkSearch for a key', () => {
+  it('finds nothing for a key Jira does not know, rather than failing', async () => {
+    const fake = await Fixture.started();
+    fake.replyTo = (jql) =>
+      jql.includes('key = NOVA-9')
+        ? {
+            status: 400,
+            body: JSON.stringify({
+              errorMessages: [
+                "An issue with key 'NOVA-9' does not exist for field 'key'.",
+              ],
+              errors: {},
+            }),
+          }
+        : undefined;
+
+    const found = await new JiraFollowableWorkSearch({
+      fetch: fake.fetch(),
+    }).find({ ...credentials, text: 'nova-9' });
+
+    expect(found).toEqual([]);
+  });
+});

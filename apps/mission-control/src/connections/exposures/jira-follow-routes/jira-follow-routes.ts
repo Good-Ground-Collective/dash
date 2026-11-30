@@ -7,6 +7,7 @@ import type { FastifyRequest } from 'fastify';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { JiraFollowListener } from '#src/connections/contracts/jira-follow-listener.ts';
+import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
 import {
   jiraFollowBodySchema,
   jiraFollowMatchesSchema,
@@ -16,19 +17,12 @@ import {
   jiraFollowsSchema,
 } from '#src/connections/contracts/jira-follows.ts';
 import { SignInRequiredError } from '#src/connections/errors.ts';
-import type { JiraFollowRepository } from '#src/connections/repositories/jira-follows/jira-follow-repository.ts';
 import {
   type JiraSiteFollows,
   VaultedJiraSiteFollows,
 } from '#src/connections/services/jira-site-follows/jira-site-follows.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-
-/** Where the ideas and epics followed on each Jira site are kept, and who is told when they change. */
-export interface JiraFollowing {
-  repository: JiraFollowRepository;
-  listeners: readonly JiraFollowListener[];
-}
 
 /**
  * The ideas and epics a person follows on one of their Jira sites, which are all Dash reads

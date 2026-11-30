@@ -19,6 +19,8 @@ import { HttpJiraSearch } from '#src/services/jira-search/jira-search.ts';
 
 const provider = 'jira';
 const pageSize = 20;
+const ideaTypeMissing =
+  /value 'Idea' does not exist for the field 'issuetype'/iu;
 
 /**
  * Finds the ideas (Jira Product Discovery) and epics of a site to follow, by key or words of
@@ -49,9 +51,10 @@ export class JiraFollowableWorkSearch implements FollowableWorkSearch {
     });
 
     try {
-      const { issues } = await search.search(
-        JiraFollowQueries.matching(props.text),
-      );
+      const issues = await JiraFollowableWorkSearch.issues({
+        search,
+        text: props.text,
+      });
       return issues
         .slice(0, maxFollowableWorkMatches)
         .map((issue) => JiraFollowableWorkSearch.work(issue));
@@ -69,6 +72,56 @@ export class JiraFollowableWorkSearch implements FollowableWorkSearch {
       }
       throw cause;
     }
+  }
+
+  /** The ideas and epics, or only the epics when the site has no Idea issue type. */
+  private static async issues(props: {
+    search: HttpJiraSearch;
+    text: string;
+  }): Promise<JiraIssue[]> {
+    try {
+      return await JiraFollowableWorkSearch.run({
+        ...props,
+        jql: JiraFollowQueries.matching(props.text),
+      });
+    } catch (cause) {
+      if (!JiraFollowableWorkSearch.lacksIdeaType(cause)) {
+        throw cause;
+      }
+      return JiraFollowableWorkSearch.run({
+        ...props,
+        jql: JiraFollowQueries.epicsMatching(props.text),
+      });
+    }
+  }
+
+  /** One search. A key Jira says does not exist (a 400) finds nothing rather than failing. */
+  private static async run(props: {
+    search: HttpJiraSearch;
+    text: string;
+    jql: string;
+  }): Promise<JiraIssue[]> {
+    try {
+      return (await props.search.search(props.jql)).issues;
+    } catch (cause) {
+      if (
+        JiraFollowQueries.isKey(props.text) &&
+        cause instanceof JiraRequestFailedError &&
+        cause.status === 400 &&
+        !JiraFollowableWorkSearch.lacksIdeaType(cause)
+      ) {
+        return [];
+      }
+      throw cause;
+    }
+  }
+
+  private static lacksIdeaType(cause: unknown): boolean {
+    return (
+      cause instanceof JiraRequestFailedError &&
+      cause.status === 400 &&
+      cause.messages.some((message) => ideaTypeMissing.test(message))
+    );
   }
 
   private static work(issue: JiraIssue): FollowableWork {
