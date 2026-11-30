@@ -13,20 +13,12 @@ export type BriefingState =
 /** `empty` is configured with no succeeded briefing yet. */
 export type BriefingCardStatus = 'failed' | 'unconfigured' | 'empty' | 'ready';
 
-export interface BriefingSnapshot {
-  text: string;
-  stale: boolean;
-}
-
 export const briefingViewPropsSchema = z.object({
   state: z.custom<BriefingState>(),
   now: z.date(),
 });
 
 export type BriefingViewProps = z.input<typeof briefingViewPropsSchema>;
-
-/** Hours after which a snapshot reads as stale. */
-const staleAfterMilliseconds = 3 * 60 * 60 * 1000;
 
 /** What the Briefing card shows for the briefings it holds at `now`. */
 export class BriefingView {
@@ -60,16 +52,10 @@ export class BriefingView {
     const latest = this.loaded?.latest;
     return latest === null || latest === undefined
       ? null
-      : BriefingWording.generated(latest.finishedAt);
-  }
-
-  get snapshot(): BriefingSnapshot | null {
-    const snapshotAt = this.loaded?.latest?.snapshotAt;
-    if (snapshotAt === null || snapshotAt === undefined) return null;
-    return {
-      text: BriefingWording.snapshot(snapshotAt),
-      stale: this.now.getTime() - snapshotAt.getTime() > staleAfterMilliseconds,
-    };
+      : BriefingWording.generated({
+          when: latest.finishedAt,
+          now: this.now,
+        });
   }
 
   get sources(): string[] {
@@ -86,7 +72,9 @@ export class BriefingView {
     const newer =
       latest === null ||
       lastRun.finishedAt.getTime() > latest.finishedAt.getTime();
-    return newer ? BriefingWording.lastRunNote(lastRun) : null;
+    return newer
+      ? BriefingWording.lastRunNote({ run: lastRun, now: this.now })
+      : null;
   }
 
   get budgetNote(): string | null {
