@@ -260,6 +260,16 @@ test('on a phone the CI tab keeps tiles two by two, tappable squares and full-wi
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+test('the CI tab shows default branches past the first thirty repositories', async () => {
+  await Ci.scenario('many-repos');
+  await page.goto('/github?tab=ci');
+
+  const squares = page.getByRole('list', { name: 'Repos by watched state' });
+  await expect(
+    squares.getByRole('button', { name: /^owner-3\/repo-099/u }),
+  ).toBeVisible();
+});
+
 test('the failure modal stays usable on a phone', async () => {
   await Ci.scenario('ci-states');
   await page.setViewportSize({ width: 390, height: 844 });
