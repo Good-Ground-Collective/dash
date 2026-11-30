@@ -67,7 +67,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     limit: number;
   }): Promise<GithubSyncTarget[]> {
     const rows = await this.database.orm
-      .select({ connection: connectionTable })
+      .select({ connection: connectionTable, sync: githubSyncTable })
       .from(connectionTable)
       .leftJoin(
         githubSyncTable,
@@ -79,13 +79,14 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     const failing = await this.failingRepositories(
       rows.map(({ connection }) => connection.id),
     );
-    return rows.map(({ connection }) => ({
+    return rows.map(({ connection, sync }) => ({
       connectionId: connection.id,
       kind: connection.kind,
       installationId: connection.installationId,
       account: { login: connection.accountLogin, kind: connection.accountKind },
       connectedBy: connection.connectedBy,
       suspended: connection.suspended,
+      rateLimitedUntil: sync?.rateLimitedUntil ?? null,
       failingRepositories: failing.get(connection.id) ?? [],
     }));
   }

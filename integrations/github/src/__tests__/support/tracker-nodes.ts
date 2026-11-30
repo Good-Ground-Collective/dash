@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   GithubBody,
   GithubJson,
@@ -28,12 +30,25 @@ export class TrackerNodes {
     };
   }
 
+  /** GitHub's `rateLimit` field, with plenty of the hour left unless `remaining` says otherwise. */
+  static rateLimit(
+    props: { cost?: number | undefined; remaining?: number | undefined } = {},
+  ): GithubBody {
+    return {
+      cost: props.cost ?? 1,
+      remaining: props.remaining ?? 4900,
+      resetAt: '2026-11-29T13:00:00Z',
+    };
+  }
+
   static projects(props: {
     nodes: GithubJson[];
     hasNextPage?: boolean;
+    remaining?: number;
   }): GithubBody {
     return {
       data: {
+        rateLimit: TrackerNodes.rateLimit({ remaining: props.remaining }),
         organization: {
           projectsV2: {
             pageInfo: { hasNextPage: props.hasNextPage ?? false },
@@ -139,15 +154,63 @@ export class TrackerNodes {
     };
   }
 
-  static userProjects(props: { nodes: GithubJson[] }): GithubBody {
+  static userProjects(props: {
+    nodes: GithubJson[];
+    remaining?: number;
+  }): GithubBody {
     return {
       data: {
+        rateLimit: TrackerNodes.rateLimit({ remaining: props.remaining }),
         user: {
           projectsV2: {
             pageInfo: { hasNextPage: false },
             nodes: props.nodes,
           },
         },
+      },
+    };
+  }
+
+  /**
+   * What the details query answers for the tickets of `items`, the ids asked for in order, and
+   * `null` for an id no ticket has. `assigneeLimit` cuts each ticket's assignees the way
+   * `assignees(first: N)` does.
+   */
+  static ticketDetails(props: {
+    items: readonly GithubJson[];
+    ids: readonly string[];
+    assigneeLimit?: number;
+  }): GithubBody {
+    const tickets = props.items.flatMap((item) => {
+      const content = TrackerNodes.record(TrackerNodes.record(item)['content']);
+      const subIssues = TrackerNodes.record(content['subIssues']);
+      const nodes = subIssues['nodes'];
+      return Array.isArray(nodes) ? nodes.map(TrackerNodes.record) : [];
+    });
+    return {
+      data: {
+        rateLimit: TrackerNodes.rateLimit(),
+        nodes: props.ids.map((id) => {
+          const ticket = tickets.find((candidate) => candidate['id'] === id);
+          if (ticket === undefined) {
+            return null;
+          }
+          const assignees = TrackerNodes.record(ticket['assignees']);
+          const listed = Array.isArray(assignees['nodes'])
+            ? assignees['nodes'].slice(
+                0,
+                props.assigneeLimit ?? Number.POSITIVE_INFINITY,
+              )
+            : [];
+          return {
+            id,
+            labels: ticket['labels'] ?? null,
+            assignees: { nodes: listed },
+            comments: ticket['comments'] ?? null,
+            closedByPullRequestsReferences:
+              ticket['closedByPullRequestsReferences'] ?? null,
+          };
+        }),
       },
     };
   }
@@ -180,21 +243,36 @@ export class TrackerNodes {
   static userItems(props: {
     nodes: GithubJson[];
     endCursor?: string | null;
+    remaining?: number;
   }): GithubBody {
     return TrackerNodes.epics(props);
   }
 
-  static projectIssues(props: { nodes: (GithubJson | null)[] }): GithubBody {
-    return { data: { nodes: props.nodes } };
+  static projectIssues(props: {
+    nodes: (GithubJson | null)[];
+    remaining?: number;
+  }): GithubBody {
+    return {
+      data: {
+        rateLimit: TrackerNodes.rateLimit({ remaining: props.remaining }),
+        nodes: props.nodes,
+      },
+    };
   }
 
   static epics(props: {
     nodes: GithubJson[];
     endCursor?: string | null;
+    cost?: number;
+    remaining?: number;
   }): GithubBody {
     const endCursor = props.endCursor ?? null;
     return {
       data: {
+        rateLimit: TrackerNodes.rateLimit({
+          cost: props.cost,
+          remaining: props.remaining,
+        }),
         node: {
           items: {
             pageInfo: { hasNextPage: endCursor !== null, endCursor },
@@ -203,6 +281,11 @@ export class TrackerNodes {
         },
       },
     };
+  }
+
+  private static record(value: GithubJson | undefined): GithubBody {
+    const parsed = z.record(z.string(), z.json()).safeParse(value);
+    return parsed.success ? parsed.data : {};
   }
 
   private static issue(props: {

@@ -86,7 +86,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     }
 
     const rows = await this.database.orm
-      .select({ connection: connectionTable })
+      .select({ connection: connectionTable, sync: objectiveSyncTable })
       .from(connectionTable)
       .leftJoin(
         objectiveSyncTable,
@@ -95,13 +95,15 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       .where(and(...filters))
       .orderBy(sql`${objectiveSyncTable.lastAttemptedAt} asc nulls first`)
       .limit(props.limit);
-    return rows.map(({ connection }) => ({
+    return rows.map(({ connection, sync }) => ({
       connectionId: connection.id,
       provider: connection.provider,
       installationId: connection.installationId,
       account: { login: connection.accountLogin, kind: connection.accountKind },
       connectedBy: connection.connectedBy,
       suspended: connection.suspended,
+      lastAttemptedAt: sync?.lastAttemptedAt ?? null,
+      rateLimitedUntil: sync?.rateLimitedUntil ?? null,
     }));
   }
 

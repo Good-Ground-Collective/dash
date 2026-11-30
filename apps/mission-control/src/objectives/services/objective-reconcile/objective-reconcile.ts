@@ -3,11 +3,14 @@ import {
   ProjectsTokenRejectedError,
   type TaskTracker,
   TrackerAccountUnsupportedError,
+  TrackerRateLimitedError,
+  type TrackerSnapshot,
   type TrackerQuery,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
+import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import type {
   OrphanedOverlay,
   RestoredOverlay,
@@ -46,6 +49,9 @@ export interface ObjectiveReconcile {
     provider: string;
     installationId: string;
   }): Promise<string | null>;
+  /** When Dash last started reading the connection, whether it worked or not; null when it never has. A read that was skipped for a spent budget doesn't count. */
+  lastAttemptedAt(props: { connectionId: string }): Promise<Date | null>;
+  /** Reads the connection unless it is paused until the provider's budget is back, in which case the outcome is `skipped`. */
   syncConnection(props: {
     connectionId: string;
   }): Promise<ObjectiveSyncOutcome>;
@@ -111,6 +117,15 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     return target?.connectionId ?? null;
   }
 
+  async lastAttemptedAt(props: { connectionId: string }): Promise<Date | null> {
+    const [target] = await this.reader.syncTargets({
+      providers: this.providers(),
+      connectionId: props.connectionId,
+      limit: 1,
+    });
+    return target?.lastAttemptedAt ?? null;
+  }
+
   async syncConnection(props: {
     connectionId: string;
   }): Promise<ObjectiveSyncOutcome> {
@@ -127,24 +142,15 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
 
     const attemptedAt = new Date();
+    if (
+      target.rateLimitedUntil !== null &&
+      target.rateLimitedUntil > attemptedAt
+    ) {
+      return { status: 'skipped' };
+    }
+
     try {
-      if (target.suspended) {
-        throw new ObjectiveInstallationSuspendedError();
-      }
-      if (target.installationId === null || target.connectedBy === null) {
-        throw new ObjectiveConnectionUnreadableError({
-          connectionId: target.connectionId,
-        });
-      }
-      const query: TrackerQuery = {
-        installationId: target.installationId,
-        account: target.account,
-      };
-      const projectsToken = await this.projectsTokenOf(target);
-      if (projectsToken !== null) {
-        query.projectsToken = projectsToken;
-      }
-      const snapshot = await tracker.read(query);
+      const snapshot = await this.readTracker({ target, tracker });
       const { applied, orphaned, restored } = await this.writer.replace({
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
@@ -152,16 +158,98 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         syncedAt: attemptedAt,
       });
       await this.notify({ orphaned, restored });
-      return { status: applied ? 'synced' : 'stale' };
-    } catch (thrown) {
-      const error =
-        thrown instanceof Error ? thrown : new Error('A non-error was thrown');
-      await this.writer.recordFailure({
+      await this.pauseAfterSpentBudget({
+        provider: target.provider,
         connectionId: target.connectionId,
-        error: TrackedObjectiveReconcile.describe(error),
+        snapshot,
         attemptedAt,
       });
-      return { status: 'failed', error: `${error.name}: ${error.message}` };
+      return { status: applied ? 'synced' : 'stale' };
+    } catch (thrown) {
+      return this.recordFailed({
+        connectionId: target.connectionId,
+        error:
+          thrown instanceof Error
+            ? thrown
+            : new Error('A non-error was thrown'),
+        attemptedAt,
+      });
+    }
+  }
+
+  /** Reads the connection's tracker, refusing a suspended or unreadable connection. A personal account is read with its owner's Projects token. */
+  private async readTracker(props: {
+    target: ObjectiveSyncTarget;
+    tracker: TaskTracker;
+  }): Promise<TrackerSnapshot> {
+    const { target, tracker } = props;
+    if (target.suspended) {
+      throw new ObjectiveInstallationSuspendedError();
+    }
+    if (target.installationId === null || target.connectedBy === null) {
+      throw new ObjectiveConnectionUnreadableError({
+        connectionId: target.connectionId,
+      });
+    }
+    const query: TrackerQuery = {
+      installationId: target.installationId,
+      account: target.account,
+    };
+    const projectsToken = await this.projectsTokenOf(target);
+    if (projectsToken !== null) {
+      query.projectsToken = projectsToken;
+    }
+    return tracker.read(query);
+  }
+
+  /** Notes why a read failed, with the reset time when the provider's budget is spent. */
+  private async recordFailed(props: {
+    connectionId: string;
+    error: Error;
+    attemptedAt: Date;
+  }): Promise<ObjectiveSyncOutcome> {
+    const { error } = props;
+    const failure = {
+      connectionId: props.connectionId,
+      error: TrackedObjectiveReconcile.describe(error),
+      attemptedAt: props.attemptedAt,
+    };
+    await this.writer.recordFailure(
+      error instanceof TrackerRateLimitedError
+        ? { ...failure, rateLimitedUntil: error.resetAt }
+        : failure,
+    );
+    return { status: 'failed', error: `${error.name}: ${error.message}` };
+  }
+
+  /**
+   * Logs what a read cost, and when it left the provider's budget nearly spent records the same
+   * rate-limit message a refused read would, so no read of the connection starts before the
+   * budget is back. The records the read stored stay.
+   */
+  private async pauseAfterSpentBudget(props: {
+    provider: string;
+    connectionId: string;
+    snapshot: TrackerSnapshot;
+    attemptedAt: Date;
+  }): Promise<void> {
+    const { snapshot } = props;
+    if (snapshot.cost !== undefined) {
+      DBOS.logger.debug(
+        `Objective read of connection ${props.connectionId} cost ${String(snapshot.cost.points)} points, ${String(snapshot.cost.remaining)} left until ${snapshot.cost.resetAt}`,
+      );
+    }
+    if (snapshot.readAgainAfter !== undefined) {
+      const error = new TrackerRateLimitedError({
+        provider: props.provider,
+        resetAt: new Date(snapshot.readAgainAfter),
+      });
+      await this.writer.recordFailure({
+        connectionId: props.connectionId,
+        error: TrackedObjectiveReconcile.describe(error),
+        attemptedAt: props.attemptedAt,
+        rateLimitedUntil: error.resetAt,
+      });
     }
   }
 
@@ -235,9 +323,16 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     if (error instanceof ObjectiveProjectsTokenUnreadableError) {
       return 'Dash can’t read your stored Projects token any more; add a new one in Settings › GitHub';
     }
+    if (error instanceof TrackerRateLimitedError) {
+      return `${TrackedObjectiveReconcile.providerName(error.provider)}’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;
+    }
     const status = statusSchema.safeParse(error);
     return status.success
       ? `The tracker answered ${status.data.status}. Dash tries again at the next sync.`
       : 'Reading the tracker failed. Dash tries again at the next sync.';
+  }
+
+  private static providerName(provider: string): string {
+    return provider === 'github' ? 'GitHub' : provider;
   }
 }

@@ -7,6 +7,7 @@ import {
   activityQuerySchema,
   type ActivityRepository,
   type ActivityRun,
+  type ReadBudgetReport,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
@@ -26,6 +27,7 @@ import {
   type SearchedActivity,
 } from '#src/services/github-activity-feed/github-activity-search.ts';
 import { GithubBranchCandidates } from '#src/services/github-activity-feed/github-branch-candidates.ts';
+import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
 import {
   AppGithubInstallationRepositories,
   type GithubInstallationRepositories,
@@ -75,6 +77,11 @@ const githubActivityQuerySchema = activityQuerySchema.extend({
  * was failing at the last read are read whatever their activity, ahead of the rest. Reads
  * of repositories beyond the first 100 in that order, or of an unfinished search or
  * repository list, make the activity `truncated`; other dormant repositories never do.
+ *
+ * Every GraphQL answer carries GitHub's `rateLimit`, which the installation shares with the
+ * task tracker. A read stops with `TrackerRateLimitedError` when GitHub refuses it or leaves
+ * too little of the installation's hour to send another query, and a finished read reports
+ * what it spent and, when it left too little, when to read again.
  */
 export class GithubActivityFeed implements ActivityFeed {
   private readonly graphql: GithubGraphql;
@@ -89,8 +96,18 @@ export class GithubActivityFeed implements ActivityFeed {
   }
 
   async read(query: ActivityQuery): Promise<Activity> {
-    const parsed = githubActivityQuerySchema.parse(query);
-    const graphql = await this.graphql.forInstallation(parsed.installationId);
+    return GithubReadBudget.translated(() =>
+      this.readInstallation(githubActivityQuerySchema.parse(query)),
+    );
+  }
+
+  private async readInstallation(
+    parsed: z.output<typeof githubActivityQuerySchema>,
+  ): Promise<Activity> {
+    const budget = new GithubReadBudget();
+    const graphql = budget.meter(
+      await this.graphql.forInstallation(parsed.installationId),
+    );
     const readPage = await this.installationRepositories.pagesFor(
       parsed.installationId,
     );
@@ -123,6 +140,7 @@ export class GithubActivityFeed implements ActivityFeed {
       branches,
       releases,
       truncated: searched.truncated || pushed.truncated || candidates.truncated,
+      report: budget.report(),
     });
   }
 
@@ -168,6 +186,7 @@ export class GithubActivityFeed implements ActivityFeed {
     branches: DefaultBranches;
     releases: ReadReleases;
     truncated: boolean;
+    report: ReadBudgetReport;
   }): Activity {
     const { review, authored, assigned, merged } = props.searched;
     const repositories = new Map<string, ActivityRepository>();
@@ -212,6 +231,7 @@ export class GithubActivityFeed implements ActivityFeed {
       ],
       assignedIssues: assigned.map((node) => GithubActivityRecords.issue(node)),
       truncated: props.truncated,
+      ...props.report,
     };
   }
 }

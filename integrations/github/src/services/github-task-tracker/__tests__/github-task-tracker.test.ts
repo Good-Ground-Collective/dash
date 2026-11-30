@@ -86,6 +86,7 @@ describe('GithubTaskTracker personal account with a Projects token', () => {
       ['DashUserProjects', 'token ghp_fake_projects_token'],
       ['DashUserProjectItems', 'token ghp_fake_projects_token'],
       ['DashProjectIssues', 'token ghs_installation'],
+      ['DashTicketDetails', 'token ghs_installation'],
     ]);
     expect(github.callsTo('DashProjectIssues')[0]?.variables).toEqual({
       ids: ['I_10', 'I_20', 'I_30', 'I_40'],
@@ -284,24 +285,17 @@ describe('GithubTaskTracker caps', () => {
     expect(snapshot.truncated).toBe(true);
   });
 
-  it('asks GitHub for enough assignees that a ticket with seven keeps all seven', async () => {
-    const assignees = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-    const github = TrackerGithub.withTicketAssignees(assignees);
-
-    const snapshot = await github.tracker().read(query);
-
-    expect(snapshot.tickets[0]?.assignees).toEqual(assignees);
-  });
-
   it('reads no epics when the organisation can’t be read', async () => {
     const github = new FakeGithubGraphql().on({
       operation: 'DashProjects',
-      reply: () => ({ data: { organization: null } }),
+      reply: () => ({
+        data: { rateLimit: TrackerNodes.rateLimit(), organization: null },
+      }),
     });
 
     const snapshot = await github.tracker().read(query);
 
-    expect(snapshot).toEqual({
+    expect(snapshot).toMatchObject({
       initiatives: [],
       epics: [],
       tickets: [],

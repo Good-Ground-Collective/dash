@@ -73,12 +73,19 @@ export class OwnedGithubSource implements GithubSource {
       watchedRepositories,
       failingRepositories: target.failingRepositories,
     });
-    return {
+    const snapshot: GithubSnapshot = {
       viewerLogin,
       records: ActivityRecords.from({ activity, viewerLogin }),
       releaseReads: ActivityRecords.releaseReads(activity),
       truncated: activity.truncated,
     };
+    if (activity.cost !== undefined) {
+      snapshot.cost = activity.cost;
+    }
+    if (activity.readAgainAfter !== undefined) {
+      snapshot.readAgainAfter = activity.readAgainAfter;
+    }
+    return snapshot;
   }
 
   private async watchedRepositories(props: {

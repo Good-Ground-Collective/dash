@@ -28,6 +28,7 @@ import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-r
 class RecordingObjectiveReconcile implements ObjectiveReconcile {
   readonly synced: string[] = [];
   readonly feeding = new Set<string>();
+  readonly attempted = new Map<string, Date>();
   maxConcurrent = 0;
 
   private running = 0;
@@ -46,6 +47,10 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
 
   async connectionIdsOf(): Promise<string[]> {
     return [];
+  }
+
+  async lastAttemptedAt(props: { connectionId: string }): Promise<Date | null> {
+    return this.attempted.get(props.connectionId) ?? null;
   }
 
   async connectionIdOf(props: {
@@ -91,8 +96,9 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
 
 /**
  * The connections module delivering GitHub webhooks to the objectives' refresh handlers on
- * DBOS over a disposable database. Reads only record the connection they were asked for, and
- * a requested refresh waits one second instead of fifteen minutes.
+ * DBOS over a disposable database. Reads only record the connection they were asked for, a
+ * requested refresh waits one second instead of ten, and the window between reads is four
+ * seconds instead of fifteen minutes, measured from the time a test sets with `reconcile.attempted`.
  */
 export class DbosObjectiveRefreshFixture {
   readonly harness = new ConnectionsHarness();
@@ -102,6 +108,7 @@ export class DbosObjectiveRefreshFixture {
   readonly liveEvents = new InProcessLiveEvents();
   readonly published: LiveEvent[] = [];
   readonly delaySeconds = 1;
+  readonly windowSeconds = 4;
   private readonly workflows: ObjectiveReconcileWorkflows;
   private runtime: DbosWorkflowRuntime | undefined;
   private lastInstallationId = 200;
@@ -117,6 +124,7 @@ export class DbosObjectiveRefreshFixture {
       }),
       liveEvents: this.liveEvents,
       refreshDelaySeconds: this.delaySeconds,
+      refreshWindowSeconds: this.windowSeconds,
     });
     for (const { provider, event, actions } of objectiveWebhookEvents) {
       this.harness.webhookEvents.register(

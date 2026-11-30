@@ -29,6 +29,7 @@ export const githubSyncTable = pgTable('github_sync', {
   }).notNull(),
   lastError: text('last_error'),
   truncated: boolean('truncated'),
+  rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
 });
 
 export const githubRepoTable = pgTable(

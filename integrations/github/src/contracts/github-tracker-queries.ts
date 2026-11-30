@@ -1,14 +1,12 @@
-const issueFields =
-  'id number title url state closedAt updatedAt labels(first: 20) { nodes { name } }';
+import { githubRateLimitFields } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
-const ticketFields = `
-  ${issueFields}
-  assignees(first: 10) { nodes { login } }
-  comments(last: 1) { nodes { url createdAt author { login } } }
-  closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }`;
+const ticketScalars = 'id number title url state closedAt updatedAt';
+
+const epicFields = `${ticketScalars} labels(first: 20) { nodes { name } }`;
 
 const projectsDocument = `
 query DashProjects($login: String!, $first: Int!) {
+  ${githubRateLimitFields}
   organization(login: $login) {
     projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage }
@@ -22,6 +20,7 @@ query DashProjects($login: String!, $first: Int!) {
 
 const userProjectsDocument = `
 query DashUserProjects($login: String!, $first: Int!) {
+  ${githubRateLimitFields}
   user(login: $login) {
     projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage }
@@ -35,6 +34,7 @@ query DashUserProjects($login: String!, $first: Int!) {
 
 const userProjectItemsDocument = `
 query DashUserProjectItems($projectId: ID!, $first: Int!, $after: String, $filter: String!) {
+  ${githubRateLimitFields}
   node(id: $projectId) {
     ... on ProjectV2 {
       items(first: $first, after: $after, query: $filter) {
@@ -59,17 +59,19 @@ query DashUserProjectItems($projectId: ID!, $first: Int!, $after: String, $filte
 
 const projectIssuesDocument = `
 query DashProjectIssues($ids: [ID!]!, $tickets: Int!) {
+  ${githubRateLimitFields}
   nodes(ids: $ids) {
     __typename
     ... on Issue {
-      ${issueFields}
-      subIssues(first: $tickets) { totalCount nodes { ${ticketFields} } }
+      ${epicFields}
+      subIssues(first: $tickets) { totalCount nodes { ${ticketScalars} } }
     }
   }
 }`;
 
 const epicsDocument = `
 query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: String!, $tickets: Int!) {
+  ${githubRateLimitFields}
   node(id: $projectId) {
     ... on ProjectV2 {
       items(first: $first, after: $after, query: $filter) {
@@ -84,8 +86,8 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
           content {
             __typename
             ... on Issue {
-              ${issueFields}
-              subIssues(first: $tickets) { totalCount nodes { ${ticketFields} } }
+              ${epicFields}
+              subIssues(first: $tickets) { totalCount nodes { ${ticketScalars} } }
             }
           }
         }
@@ -94,18 +96,41 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
   }
 }`;
 
+const ticketDetailsDocument = `
+query DashTicketDetails($ids: [ID!]!) {
+  ${githubRateLimitFields}
+  nodes(ids: $ids) {
+    ... on Issue {
+      id
+      labels(first: 20) { nodes { name } }
+      assignees(first: 10) { nodes { login } }
+      comments(last: 1) { nodes { url createdAt author { login } } }
+      closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }
+    }
+  }
+}`;
+
 /**
  * The GraphQL documents the task tracker sends: an organisation's Projects, then each
  * Project's `epic`-labelled issues with their Priority and Target date fields and their
- * sub-issues in order. A personal account's Projects are read in two halves: the person's
- * token lists the Projects and which issues sit on them (`userProjects`, `userProjectItems`),
- * and the installation reads those issues and their sub-issues (`projectIssues`), so the token
- * never needs access to repositories. Logins and ids travel as variables, never in the text.
+ * sub-issues in order, then the labels, assignees, latest comment and closing pull requests of
+ * the sub-issues actually found. GitHub prices a nested connection by how many parents could
+ * fill it, so those four are asked for once per ticket found, `ticketDetailsBatchSize` at a
+ * time (`ticketDetails`), instead of under every possible sub-issue of every epic page. A
+ * personal account's Projects are read in two halves: the person's token lists the Projects
+ * and which issues sit on them (`userProjects`, `userProjectItems`), and the installation
+ * reads those issues and their sub-issues (`projectIssues`), so the token never needs access
+ * to repositories. Every document selects `rateLimit`. Logins and ids travel as variables,
+ * never in the text.
  */
 export const githubTrackerQueries = {
   projects: projectsDocument,
   epics: epicsDocument,
+  ticketDetails: ticketDetailsDocument,
   userProjects: userProjectsDocument,
   userProjectItems: userProjectItemsDocument,
   projectIssues: projectIssuesDocument,
 };
+
+/** The most node ids GitHub's `nodes` field answers for in one query. */
+export const ticketDetailsBatchSize = 100;

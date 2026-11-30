@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { GithubQueryCost } from '#src/__tests__/support/github-query-cost.ts';
 import { githubActivityQueries } from '#src/contracts/github-activity-queries.ts';
+
+const batchSize = 10;
+
+const fullSearchPage = { pageSize: 50 };
 
 describe('githubActivityQueries check contexts', () => {
   it('names the checks of authored pull requests only, so review requests and merges keep a flat cost', () => {
@@ -34,5 +39,44 @@ describe('githubActivityQueries check contexts', () => {
     expect(query).toContain(
       'checkSuite { app { slug } workflowRun { databaseId } }',
     );
+  });
+});
+
+describe('githubActivityQueries cost', () => {
+  it('keeps a search page of 50 per search, with all four searches, at or under the 7 points GitHub measured', () => {
+    expect(
+      GithubQueryCost.of({
+        document: githubActivityQueries.search,
+        variables: fullSearchPage,
+      }),
+    ).toBeLessThanOrEqual(7);
+  });
+
+  it('keeps a batch of ten default branches at the 1 point GitHub measured', () => {
+    expect(
+      GithubQueryCost.of({
+        document: githubActivityQueries.defaultBranches(batchSize),
+        variables: {},
+      }),
+    ).toBe(1);
+  });
+
+  it('keeps a batch of ten repositories’ releases at the 1 point GitHub measured', () => {
+    expect(
+      GithubQueryCost.of({
+        document: githubActivityQueries.releases(batchSize),
+        variables: {},
+      }),
+    ).toBe(1);
+  });
+
+  it('asks for the rate limit with every query', () => {
+    for (const document of [
+      githubActivityQueries.search,
+      githubActivityQueries.defaultBranches(1),
+      githubActivityQueries.releases(1),
+    ]) {
+      expect(document).toContain('rateLimit { cost remaining resetAt }');
+    }
   });
 });
