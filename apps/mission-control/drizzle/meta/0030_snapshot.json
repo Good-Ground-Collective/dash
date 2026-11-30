@@ -1,5 +1,5 @@
 {
-  "id": "220f10a0-bff9-4764-9591-bd4da48c1b12",
+  "id": "8aa55209-03c9-40b3-ac4e-a53cbc50f314",
   "prevId": "f43fc702-5eb4-43fd-9235-06c933927d70",
   "version": "7",
   "dialect": "postgresql",
@@ -516,7 +516,7 @@
       "checkConstraints": {
         "needs_you_item_subject_check": {
           "name": "needs_you_item_subject_check",
-          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null) or (\"needs_you_item\".\"kind\" <> 'orphaned_objective' and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null)"
+          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null) or (\"needs_you_item\".\"kind\" <> 'orphaned_objective' and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null)"
         }
       },
       "isRLSEnabled": false

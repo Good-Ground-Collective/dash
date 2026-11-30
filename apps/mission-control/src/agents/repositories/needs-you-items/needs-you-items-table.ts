@@ -49,7 +49,7 @@ export const needsYouItemTable = pgTable(
       ),
     check(
       'needs_you_item_subject_check',
-      sql`(${table.kind} = 'orphaned_objective' and ${table.ownerUserId} is not null and ${table.nodeId} is not null) or (${table.kind} <> 'orphaned_objective' and ${table.reportedBy} is not null and ${table.sessionId} is not null)`,
+      sql`(${table.kind} = 'orphaned_objective' and ${table.ownerUserId} is not null and ${table.nodeId} is not null and ${table.reportedBy} is null and ${table.sessionId} is null) or (${table.kind} <> 'orphaned_objective' and ${table.reportedBy} is not null and ${table.sessionId} is not null and ${table.ownerUserId} is null and ${table.nodeId} is null and ${table.objectiveTitle} is null)`,
     ),
   ],
 );

@@ -12,6 +12,7 @@ import {
   AgentRecordsDatabase,
   reporterIds,
 } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentRecordsDatabase | undefined;
@@ -24,7 +25,7 @@ beforeAll(async () => {
   if (databaseUrl !== null) {
     store = await AgentRecordsDatabase.open({
       serverUrl: databaseUrl,
-      name: 'dash_test_needs_you_objective_items',
+      name: 'dash_test_needs_you_item_objectives',
     });
   }
 });
@@ -133,3 +134,35 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)('needs_you_item_subject_check', () => {
+  it('rejects an objective row that carries a session', async () => {
+    const { database } = AgentRecordsDatabase.required(store);
+
+    await expect(
+      database.orm.insert(needsYouItemTable).values({
+        kind: 'orphaned_objective',
+        ownerUserId: reporterIds.bench,
+        nodeId: 'node-1',
+        sessionId: 'session-1',
+      }),
+    ).rejects.toMatchObject({
+      cause: { constraint: 'needs_you_item_subject_check' },
+    });
+  });
+
+  it('rejects an agent row that carries an owner', async () => {
+    const { database } = AgentRecordsDatabase.required(store);
+
+    await expect(
+      database.orm.insert(needsYouItemTable).values({
+        kind: 'needs_input',
+        reportedBy: reporterIds.bench,
+        sessionId: 'session-1',
+        ownerUserId: reporterIds.bench,
+      }),
+    ).rejects.toMatchObject({
+      cause: { constraint: 'needs_you_item_subject_check' },
+    });
+  });
+});

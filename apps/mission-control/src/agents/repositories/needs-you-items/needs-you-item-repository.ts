@@ -13,12 +13,12 @@ import {
   agentSessionTable,
   parentAgentId,
 } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
+import { NeedsYouItemObjectives } from '#src/agents/repositories/needs-you-items/needs-you-item-objectives.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import {
   needsYouItemTable,
   openAgentItem,
-  openObjectiveItem,
 } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type {
   Database,
@@ -145,21 +145,12 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     title: string | null;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<ObjectiveNeedsYouItem | null> {
-    const executor = props.transaction ?? this.database.orm;
-    const [row] = await executor
-      .insert(needsYouItemTable)
-      .values({
-        kind: 'orphaned_objective',
-        ownerUserId: props.userId,
-        nodeId: props.nodeId,
-        objectiveTitle: props.title,
-      })
-      .onConflictDoNothing({
-        target: [needsYouItemTable.ownerUserId, needsYouItemTable.nodeId],
-        where: openObjectiveItem,
-      })
-      .returning();
-    return row === undefined ? null : NeedsYouItemRows.objectiveItem(row);
+    return NeedsYouItemObjectives.open({
+      executor: props.transaction ?? this.database.orm,
+      userId: props.userId,
+      nodeId: props.nodeId,
+      title: props.title,
+    });
   }
 
   async resolveForObjective(props: {
@@ -167,19 +158,11 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     nodeId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<ObjectiveNeedsYouItem[]> {
-    const executor = props.transaction ?? this.database.orm;
-    const rows = await executor
-      .update(needsYouItemTable)
-      .set({ resolvedAt: sql`now()` })
-      .where(
-        and(
-          openObjectiveItem,
-          eq(needsYouItemTable.ownerUserId, props.userId),
-          eq(needsYouItemTable.nodeId, props.nodeId),
-        ),
-      )
-      .returning();
-    return rows.map((row) => NeedsYouItemRows.objectiveItem(row));
+    return NeedsYouItemObjectives.resolve({
+      executor: props.transaction ?? this.database.orm,
+      userId: props.userId,
+      nodeId: props.nodeId,
+    });
   }
 
   async lockParent(props: {
