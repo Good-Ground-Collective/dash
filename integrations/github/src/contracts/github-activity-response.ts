@@ -5,6 +5,7 @@ import {
   type ActivityReviewer,
   type ActivityRun,
   type CheckState,
+  webUrlSchema,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
@@ -32,8 +33,7 @@ const failedCheckRuns = new Set([
 const loginSchema = z.object({ login: z.string().min(1) });
 
 const authorSchema = loginSchema.extend({
-  avatarUrl: z
-    .url()
+  avatarUrl: webUrlSchema
     .nullable()
     .catch(null)
     .describe('Null when GitHub sends none, so a bad URL never fails a read.'),

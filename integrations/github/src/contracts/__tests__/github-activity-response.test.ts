@@ -36,6 +36,18 @@ describe('GithubActivityRecords pull request authors', () => {
     });
   });
 
+  it('keeps the author and drops a photo URL that is not http or https', () => {
+    for (const avatarUrl of [
+      'javascript:alert(1)',
+      'data:image/png;base64,AAAA',
+    ]) {
+      expect(read({ login: 'grace', avatarUrl })).toMatchObject({
+        author: 'grace',
+        authorAvatarUrl: null,
+      });
+    }
+  });
+
   it('has no photo for a deleted account', () => {
     expect(read(null)).toMatchObject({ author: null, authorAvatarUrl: null });
   });

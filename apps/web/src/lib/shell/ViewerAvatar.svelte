@@ -43,7 +43,7 @@
             <PersonAvatar
               name={viewer.name}
               avatarUrl={viewer.image ?? null}
-              size={36}
+              size="md"
             />
           </span>
         </button>
