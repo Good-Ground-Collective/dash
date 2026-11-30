@@ -5,21 +5,22 @@ import {
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentWording } from '#lib/agents/agent-wording.ts';
 
-const silentLiveness = ['stale', 'lost'] as const;
-
 /** Subagents counted by status under their parent session, so a hundred of them read as one line. */
 export class SubagentRollup {
-  /** “12 working, 3 done”, with silent ones nested in their status: “4 working (1 stale), 2 done”. Empty when there are none. */
+  /** “12 working, 3 done”, with stale ones nested in their status — “4 working (1 stale), 2 done” — and lost ones counted apart at the end: “1 working, 2 lost”. Empty when there are none. */
   static phrase(subagents: readonly Subagent[]): string {
-    return agentStatuses
-      .map((status) =>
-        SubagentRollup.statusText(
-          status,
-          subagents.filter((subagent) => subagent.status === status),
-        ),
-      )
-      .filter((text) => text !== '')
-      .join(', ');
+    const lost = subagents.filter((subagent) => subagent.liveness === 'lost');
+    const reachable = subagents.filter(
+      (subagent) => subagent.liveness !== 'lost',
+    );
+    const parts = agentStatuses.map((status) =>
+      SubagentRollup.statusText(
+        status,
+        reachable.filter((subagent) => subagent.status === status),
+      ),
+    );
+    if (lost.length > 0) parts.push(`${lost.length} lost`);
+    return parts.filter((text) => text !== '').join(', ');
   }
 
   static total(subagents: readonly Subagent[]): string {
@@ -32,15 +33,10 @@ export class SubagentRollup {
     inStatus: readonly Subagent[],
   ): string {
     if (inStatus.length === 0) return '';
-    const silent = silentLiveness
-      .map((liveness) => ({
-        liveness,
-        count: inStatus.filter((subagent) => subagent.liveness === liveness)
-          .length,
-      }))
-      .filter((entry) => entry.count > 0)
-      .map((entry) => `${entry.count} ${entry.liveness}`);
+    const stale = inStatus.filter(
+      (subagent) => subagent.liveness === 'stale',
+    ).length;
     const label = `${inStatus.length} ${AgentWording.statusLabel(status)}`;
-    return silent.length > 0 ? `${label} (${silent.join(', ')})` : label;
+    return stale > 0 ? `${label} (${stale} stale)` : label;
   }
 }

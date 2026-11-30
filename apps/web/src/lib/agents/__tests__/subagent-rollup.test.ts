@@ -25,16 +25,12 @@ describe('SubagentRollup', () => {
     );
   });
 
-  it('nests silent subagents in their status so the numbers sum to the total', () => {
+  it('nests stale subagents in their status so the numbers sum to the total', () => {
     const subagents = [
       ...Many.of({ working: 2, complete: 1 }),
       SampleAgentSessions.subagent('quiet', {
         status: 'working',
         liveness: 'stale',
-      }),
-      SampleAgentSessions.subagent('gone', {
-        status: 'working',
-        liveness: 'lost',
       }),
       SampleAgentSessions.subagent('late', {
         status: 'complete',
@@ -43,17 +39,47 @@ describe('SubagentRollup', () => {
     ];
 
     expect(SubagentRollup.phrase(subagents)).toBe(
-      '4 working (1 stale, 1 lost), 2 done (1 stale)',
+      '3 working (1 stale), 2 done (1 stale)',
     );
-    const topLevel = SubagentRollup.phrase(subagents)
-      .replaceAll(/\([^)]*\)/gu, '')
-      .split(',')
-      .map((part) => Number.parseInt(part.trim(), 10));
-    expect(topLevel.reduce((sum, count) => sum + count, 0)).toBe(
-      subagents.length,
+  });
+});
+
+describe('SubagentRollup with lost subagents', () => {
+  it('counts lost subagents apart from working ones', () => {
+    const subagents = [
+      ...Many.of({ working: 1 }),
+      SampleAgentSessions.subagent('gone-1', {
+        status: 'working',
+        liveness: 'lost',
+      }),
+      SampleAgentSessions.subagent('gone-2', {
+        status: 'working',
+        liveness: 'lost',
+      }),
+    ];
+
+    expect(SubagentRollup.phrase(subagents)).toBe('1 working, 2 lost');
+  });
+
+  it('keeps the wording unchanged when none are lost', () => {
+    expect(SubagentRollup.phrase(Many.of({ working: 3, complete: 1 }))).toBe(
+      '3 working, 1 done',
     );
   });
 
+  it('says only lost when every subagent is lost', () => {
+    const subagents = [
+      SampleAgentSessions.subagent('gone', {
+        status: 'complete',
+        liveness: 'lost',
+      }),
+    ];
+
+    expect(SubagentRollup.phrase(subagents)).toBe('1 lost');
+  });
+});
+
+describe('SubagentRollup totals', () => {
   it('says nothing when there are no subagents', () => {
     expect(SubagentRollup.phrase([])).toBe('');
   });
