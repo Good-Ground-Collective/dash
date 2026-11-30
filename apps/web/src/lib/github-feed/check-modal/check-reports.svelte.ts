@@ -15,6 +15,7 @@ export type CheckReportsProps = z.input<typeof checkReportsPropsSchema>;
 export class CheckReportsSvelte {
   private readonly reads: CheckJobReads;
   private readonly loaded = new Map<number, CheckJobReport>();
+  private readonly inFlight = new Map<number, Promise<CheckJobReport>>();
   private shownJobId: number | null = null;
   private currentReport = $state<CheckJobReport | null>(null);
   private currentError = $state<string | null>(null);
@@ -36,7 +37,7 @@ export class CheckReportsSvelte {
     return this.isLoading;
   }
 
-  /** Shows the report of `jobId`, or nothing for a check that has no job. A failed read is tried again the next time the job is shown. */
+  /** Shows the report of `jobId`, or nothing for a check that has no job. A job already being read is not read again; a failed read is tried again the next time the job is shown. */
   show(jobId: number | null): void {
     this.shownJobId = jobId;
     this.currentReport = null;
@@ -51,10 +52,8 @@ export class CheckReportsSvelte {
     }
 
     this.isLoading = true;
-    this.reads
-      .get(jobId)
+    this.readOnce(jobId)
       .then((value) => {
-        this.loaded.set(jobId, value);
         if (this.shownJobId === jobId) this.currentReport = value;
       })
       .catch((cause: unknown) => {
@@ -64,6 +63,22 @@ export class CheckReportsSvelte {
       .finally(() => {
         if (this.shownJobId === jobId) this.isLoading = false;
       });
+  }
+
+  private readOnce(jobId: number): Promise<CheckJobReport> {
+    const pending = this.inFlight.get(jobId);
+    if (pending !== undefined) return pending;
+
+    const read = this.reads.get(jobId).then((value) => {
+      this.loaded.set(jobId, value);
+      return value;
+    });
+    this.inFlight.set(jobId, read);
+    const settled = (): void => {
+      this.inFlight.delete(jobId);
+    };
+    read.then(settled, settled);
+    return read;
   }
 
   private static failureMessage(cause: unknown): string {

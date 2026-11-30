@@ -26,7 +26,7 @@ export interface CiSquare {
   failingChecks?: FailingCheckSet;
 }
 
-/** One line in a slide-out. `href` is where GitHub shows it. */
+/** A failing check as the check modal shows it. `href` is where GitHub shows it. */
 export interface FailingCheck {
   name: string;
   repository: string;

@@ -124,3 +124,36 @@ describe('CheckReportsSvelte', () => {
     expect(reports.report?.jobName).toBe('first');
   });
 });
+
+describe('CheckReportsSvelte reads in flight', () => {
+  it('reads a job once when it is shown again before the first read answers', () => {
+    const reads = new PendingReads();
+    const reports = new CheckReportsSvelte({ reads });
+
+    reports.show(1);
+    reports.show(2);
+    reports.show(1);
+
+    expect(reads.asked).toEqual([1, 2]);
+  });
+
+  it('gives the one shared read a single outcome, even when it fails after the revisit', async () => {
+    const reads = new PendingReads();
+    const reports = new CheckReportsSvelte({ reads });
+
+    reports.show(1);
+    reports.show(2);
+    reports.show(1);
+    reads.fail(
+      1,
+      new MissionControlError({ path: 'check-jobs/1', status: 429 }),
+    );
+    await Samples.settle();
+
+    expect(reports.error).toBe(
+      'GitHub is rate-limiting Dash; try again shortly',
+    );
+    expect(reports.report).toBeNull();
+    expect(reports.loading).toBe(false);
+  });
+});

@@ -28,29 +28,6 @@ export class FailingChecks {
     };
   }
 
-  /** A check on a pull request's head, opened from the branch the pull request is opened from. */
-  static pullCheck(props: {
-    pull: GithubFeedPullRequest;
-    headRef: string;
-    check: {
-      name: string;
-      url?: string | null;
-      jobId: number | null;
-      description: string | null;
-    };
-  }): FailingCheck {
-    const { pull, check } = props;
-    return {
-      name: check.name,
-      repository: pull.repository.fullName,
-      branch: props.headRef,
-      headSha: pull.headSha,
-      href: check.url ?? `${pull.url}/checks`,
-      jobId: check.jobId,
-      description: check.description,
-    };
-  }
-
   /** The checks a pull request's failing-checks pill opens. When GitHub named none, or the feed does not carry them for this kind of pull request, one stand-in check sends the viewer to the pull request's checks and says which. */
   static forPull(
     pull: GithubFeedPullRequest | GithubFeedMyPullRequest,
@@ -102,5 +79,28 @@ export class FailingChecks {
       props.check.url ??
       `${props.branch.repository.url}/commit/${props.branch.headSha}/checks`
     );
+  }
+
+  /** A check on a pull request's head, opened from the branch the pull request is opened from. */
+  private static pullCheck(props: {
+    pull: GithubFeedPullRequest;
+    headRef: string;
+    check: {
+      name: string;
+      url?: string | null;
+      jobId: number | null;
+      description: string | null;
+    };
+  }): FailingCheck {
+    const { pull, check } = props;
+    return {
+      name: check.name,
+      repository: pull.repository.fullName,
+      branch: props.headRef,
+      headSha: pull.headSha,
+      href: check.url ?? `${pull.url}/checks`,
+      jobId: check.jobId,
+      description: check.description,
+    };
   }
 }
