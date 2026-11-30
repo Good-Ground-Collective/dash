@@ -339,9 +339,9 @@ test('signing in from a link with a code lands back on /pair with the code fille
   const daemon = await Daemon.ask();
   await page.context().clearCookies();
 
-  await page.goto(`/pair?user_code=${daemon.userCode}`);
+  const hop = page.waitForURL(/sign-in\?returnTo=/u, { waitUntil: 'commit' });
+  await Promise.all([hop, page.goto(`/pair?user_code=${daemon.userCode}`)]);
 
-  await expect(page).toHaveURL(/\/sign-in\?returnTo=/u);
   await expect(page).toHaveURL(`/pair?user_code=${daemon.userCode}`);
   await expect(page.getByLabel('Code', { exact: true })).toHaveValue(
     daemon.userCode,
