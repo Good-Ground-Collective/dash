@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 
 const stubPublicKey =
@@ -23,7 +24,30 @@ export class PushStub {
     this.endpoints = new Set();
   }
 
+  /** Answers a request under `/api/push`, whose `body` the caller has read. */
   serve(props: {
+    request: IncomingMessage;
+    response: ServerResponse;
+    url: URL;
+    body: string;
+    signedIn: boolean;
+  }): void {
+    const answer = this.answer({
+      method: props.request.method ?? 'GET',
+      pathname: props.url.pathname,
+      body: props.body,
+      signedIn: props.signedIn,
+    });
+    props.response.writeHead(
+      answer.status,
+      answer.body === null ? {} : { 'content-type': 'application/json' },
+    );
+    props.response.end(
+      answer.body === null ? undefined : JSON.stringify(answer.body),
+    );
+  }
+
+  private answer(props: {
     method: string;
     pathname: string;
     body: string;

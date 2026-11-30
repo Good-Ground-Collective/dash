@@ -88,6 +88,17 @@ test('a taken bench id keeps the dialog open with what was typed', async () => {
   await expect(dialog).toBeHidden();
 });
 
+test('the dialog offers no harness update scope, which only pairing a bench grants', async () => {
+  await page.getByRole('button', { name: 'New service account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New service account' });
+
+  await expect(dialog.getByText('heartbeat:write')).toBeVisible();
+  await expect(dialog.getByText('telemetry:write')).toBeVisible();
+  await expect(dialog.getByText('bench:harness-update')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test('an agent account’s key expires', async () => {
   await page.getByRole('button', { name: 'New service account' }).click();
   await page.getByRole('radio', { name: /Agent/u }).click();

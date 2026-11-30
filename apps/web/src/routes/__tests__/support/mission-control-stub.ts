@@ -28,17 +28,10 @@ import { WebAuthnOptions } from './webauthn-options.ts';
 /**
  * Stands in for Mission Control's `/api/auth` in the web e2e tests, which run without Postgres.
  * It speaks the same paths and error codes but trusts every WebAuthn response: the real checks
- * are Mission Control's own tests. `POST /__stub/reset` forgets everyone,
- * `POST /__stub/sign-in` signs a person straight in, and `POST /__stub/age-session` makes
- * service account changes and new recovery codes answer `SESSION_NOT_FRESH` until the next
- * passkey sign-in.
- * `POST /__stub/recovery-codes {codes}`, `POST /__stub/break-glass` and
- * `POST /__stub/expire-enrolments` drive recovery (see `RecoveryStub`), and
- * `/recovery-codes` answers as `RecoveryCodesStub` describes. `/integrations/github` and `/api/connections/:id/projects-token` are `GithubStub`,
- * `/onboarding/checklist` is `OnboardingStub`, `/objectives` is `ObjectivesStub`, `/briefings`,
- * `/briefing/regenerate`, `/api/needs-you` and `/events` are `LiveStubs`, and
- * `/api/people/me/time-zone` is `TimeZoneStub`, with `GET /api/people/me/time-zone/__stub/saves`
- * counting what browsers sent. `/api/push` is `PushStub`.
+ * are Mission Control's own tests. `POST /__stub/reset` forgets everyone, `POST /__stub/sign-in`
+ * signs a person straight in, and `POST /__stub/age-session` makes changes that need a fresh
+ * sign-in answer `SESSION_NOT_FRESH` until the next passkey sign-in. Every other path belongs
+ * to the stub named for it, such as `RecoveryStub`, `GithubStub`, `LiveStubs` or `PushStub`.
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -109,7 +102,8 @@ export class MissionControlStub {
       return;
     }
     if (url.pathname.startsWith('/api/push/')) {
-      return this.servePush({ request, response, url, signedIn });
+      const body = await StubRequest.body(request);
+      return this.push.serve({ request, response, url, body, signedIn });
     }
     if (url.pathname.startsWith('/api/people/me/time-zone')) {
       const reply = url.pathname.endsWith('/__stub/saves')
@@ -129,6 +123,7 @@ export class MissionControlStub {
       body,
       context: url.searchParams.get('context'),
       attachment: url.searchParams.get('authenticatorAttachment'),
+      userCode: url.searchParams.get('userCode'),
     });
     if (reply.cookie !== undefined) {
       response.setHeader('set-cookie', reply.cookie);
@@ -140,27 +135,13 @@ export class MissionControlStub {
     response.end(JSON.stringify(reply.body));
   }
 
-  private async servePush(props: {
-    request: IncomingMessage;
-    response: ServerResponse;
-    url: URL;
-    signedIn: boolean;
-  }): Promise<void> {
-    const answer = this.push.serve({
-      method: props.request.method ?? 'GET',
-      pathname: props.url.pathname,
-      body: await StubRequest.body(props.request),
-      signedIn: props.signedIn,
-    });
-    StubRequest.respond({ response: props.response, answer });
-  }
-
   private route(props: {
     path: string;
     session: string | null;
     body: string;
     context: string | null;
     attachment: string | null;
+    userCode: string | null;
   }): StubReply {
     const { path, session, body } = props;
     switch (path) {
@@ -189,6 +170,10 @@ export class MissionControlStub {
         return this.authenticate(body);
       case '/sign-out':
         return this.signOut(session);
+      case '/device/code':
+      case '/bench-pairing/key':
+      case '/__stub/bench-pairings':
+        return this.serviceAccounts.route(props);
       default:
         return this.recovery.route(props) ?? this.manage(props);
     }
@@ -198,6 +183,7 @@ export class MissionControlStub {
     path: string;
     session: string | null;
     body: string;
+    userCode: string | null;
   }): StubReply {
     if (props.session === null) {
       return this.fail(401, 'UNAUTHORIZED');
@@ -209,6 +195,8 @@ export class MissionControlStub {
       case '/appearance/update':
         return this.appearance.save(props.body);
       case '/service-accounts/list':
+      case '/bench-pairing/lookup':
+      case '/bench-pairing/deny':
         return this.serviceAccounts.route(props);
       default:
         return this.sessionStale
