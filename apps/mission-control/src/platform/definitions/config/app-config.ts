@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import {
+  ProjectsTokenEnvironment,
+  projectsTokenVariableSchemas,
+} from '#src/platform/definitions/config/projects-token-environment.ts';
+import {
   WebPushEnvironment,
   type WebPushSettings,
   webPushVariableSchemas,
@@ -99,6 +103,7 @@ export const appConfigSchema = z
     BETTER_AUTH_URL: webOriginSchema,
     APP_VERSION: z.string().optional(),
     APP_COMMIT: z.string().optional(),
+    ...projectsTokenVariableSchemas,
     GITHUB_APP_ID: optionalSecretSchema,
     GITHUB_APP_SLUG: optionalSecretSchema,
     GITHUB_APP_CLIENT_ID: optionalSecretSchema,
@@ -168,6 +173,7 @@ export const appConfigSchema = z
   )
   .superRefine((env, context) => {
     WebPushEnvironment.report({ env, context });
+    ProjectsTokenEnvironment.report({ env, context });
   })
   .refine(
     (env) =>
@@ -210,6 +216,7 @@ export const appConfigSchema = z
     databaseUrl: env.DATABASE_URL,
     devWebOrigin: env.DEV_WEB_ORIGIN,
     authSecret: env.BETTER_AUTH_SECRET,
+    projectsTokenSecret: env.PROJECTS_TOKEN_SECRET ?? null,
     authBaseUrl: env.BETTER_AUTH_URL,
     build: {
       version: env.APP_VERSION?.trim() || 'dev',
@@ -270,6 +277,8 @@ export class AppConfig {
   readonly host: string;
   readonly logLevel: LogLevel;
   readonly port: number;
+  /** Keys the encrypted personal Projects tokens, or null outside production when unset and the tokens are off. */
+  readonly projectsTokenSecret: string | null;
   readonly secureCookies: boolean;
   /** The VAPID keys and contact for browser push notifications, or null outside production when they aren't configured. */
   readonly webPush: WebPushSettings | null;
@@ -291,6 +300,7 @@ export class AppConfig {
     this.databaseUrl = config.databaseUrl;
     this.authSecret = config.authSecret;
     this.authBaseUrl = config.authBaseUrl;
+    this.projectsTokenSecret = config.projectsTokenSecret;
     this.build = config.build;
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;

@@ -1,12 +1,16 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
+  ProjectsTokenRejectedError,
   type TaskTracker,
   TrackerAccountUnsupportedError,
   TrackerRateLimitedError,
   type TrackerSnapshot,
+  type TrackerQuery,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
+import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import type {
   OrphanedOverlay,
   RestoredOverlay,
@@ -14,6 +18,7 @@ import type {
 import {
   ObjectiveConnectionUnreadableError,
   ObjectiveInstallationSuspendedError,
+  ObjectiveProjectsTokenUnreadableError,
 } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
@@ -54,7 +59,8 @@ export interface ObjectiveReconcile {
 
 /**
  * Keeps the stored objectives in step with each owned connection's tracker: reads it through
- * its provider's task tracker and replaces what the last read stored. A failed read is
+ * its provider's task tracker and replaces what the last read stored. A personal account's
+ * tracker is read with the Projects token its owner added. A failed read is
  * recorded on the connection and keeps the previous rows, so home shows them as stale
  * instead of empty. Dash's overlays are never part of a read.
  */
@@ -63,17 +69,21 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly reader: ObjectiveRecordReader;
   private readonly writer: ObjectiveRecordWriter;
   private readonly attention: ObjectiveAttention;
+  private readonly projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
 
   constructor(props: {
     trackers: readonly ProviderTracker[];
     reader: ObjectiveRecordReader;
     writer: ObjectiveRecordWriter;
     attention: ObjectiveAttention;
+    /** Opens a personal account's Projects token. Null when tokens are off, so a personal account can't be read. */
+    projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
   }) {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
     this.attention = props.attention;
+    this.projectsTokens = props.projectsTokens;
   }
 
   async dueConnectionIds(): Promise<string[]> {
@@ -140,18 +150,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
 
     try {
-      if (target.suspended) {
-        throw new ObjectiveInstallationSuspendedError();
-      }
-      if (target.installationId === null || target.connectedBy === null) {
-        throw new ObjectiveConnectionUnreadableError({
-          connectionId: target.connectionId,
-        });
-      }
-      const snapshot = await tracker.read({
-        installationId: target.installationId,
-        account: target.account,
-      });
+      const snapshot = await this.readTracker({ target, tracker });
       const { applied, orphaned, restored } = await this.writer.replace({
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
@@ -176,6 +175,31 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         attemptedAt,
       });
     }
+  }
+
+  /** Reads the connection's tracker, refusing a suspended or unreadable connection. A personal account is read with its owner's Projects token. */
+  private async readTracker(props: {
+    target: ObjectiveSyncTarget;
+    tracker: TaskTracker;
+  }): Promise<TrackerSnapshot> {
+    const { target, tracker } = props;
+    if (target.suspended) {
+      throw new ObjectiveInstallationSuspendedError();
+    }
+    if (target.installationId === null || target.connectedBy === null) {
+      throw new ObjectiveConnectionUnreadableError({
+        connectionId: target.connectionId,
+      });
+    }
+    const query: TrackerQuery = {
+      installationId: target.installationId,
+      account: target.account,
+    };
+    const projectsToken = await this.projectsTokenOf(target);
+    if (projectsToken !== null) {
+      query.projectsToken = projectsToken;
+    }
+    return tracker.read(query);
   }
 
   /** Notes why a read failed, with the reset time when the provider's budget is spent. */
@@ -259,11 +283,30 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
   }
 
+  /** Null for an organisation, which the app reads alone, and for a personal account the tracker then refuses. Throws when a stored token no longer opens. */
+  private async projectsTokenOf(target: {
+    connectionId: string;
+    account: { kind: string };
+  }): Promise<string | null> {
+    if (target.account.kind !== 'user' || this.projectsTokens === null) {
+      return null;
+    }
+    const token = await this.projectsTokens.open({
+      connectionId: target.connectionId,
+    });
+    if (token === null) {
+      throw new ObjectiveProjectsTokenUnreadableError({
+        connectionId: target.connectionId,
+      });
+    }
+    return token;
+  }
+
   private providers(): string[] {
     return this.trackers.map(({ provider }) => provider);
   }
 
-  /** What home shows. Only Dash's own messages pass through; a provider's error could carry request details. The TrackerAccountUnsupportedError wording assumes the GitHub tracker, the only one that raises it. */
+  /** What home shows. Only Dash's own messages pass through; a provider's error could carry request details. The wording of the token messages assumes the GitHub tracker, the only one that raises them. */
   private static describe(error: Error): string {
     if (error instanceof ObjectiveInstallationSuspendedError) {
       return error.message;
@@ -272,7 +315,13 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
       return 'This connection can’t be read until it is reconnected.';
     }
     if (error instanceof TrackerAccountUnsupportedError) {
-      return 'GitHub doesn’t let apps read a personal account’s Projects, so Dash reads initiatives only from organisations.';
+      return 'GitHub doesn’t let apps read a personal account’s Projects. Add a Projects token in Settings › GitHub to read them.';
+    }
+    if (error instanceof ProjectsTokenRejectedError) {
+      return 'Your Projects token was rejected; add a new one in Settings › GitHub';
+    }
+    if (error instanceof ObjectiveProjectsTokenUnreadableError) {
+      return 'Dash can’t read your stored Projects token any more; add a new one in Settings › GitHub';
     }
     if (error instanceof TrackerRateLimitedError) {
       return `GitHub’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;

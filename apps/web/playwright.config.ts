@@ -96,6 +96,7 @@ export default defineConfig({
         '**/watched-checks.e2e.test.ts',
         '**/github-ci.e2e.test.ts',
         '**/github-ci-failures.e2e.test.ts',
+        '**/notifications.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
@@ -196,6 +197,7 @@ export default defineConfig({
       githubCiFailuresPort,
       githubCiFailuresStubPort,
     ),
+    StubProjects.of('notifications', 4345, 4445),
   ],
   webServer: [
     {
@@ -250,7 +252,7 @@ export default defineConfig({
       url: `${accountMenuStubUrl}/api/auth/setup/status`,
       reuseExistingServer: false,
     },
-    ...[
+    ...StubProjects.servers([
       { port: appearancePort, stubPort: appearanceStubPort },
       { port: visualPort, stubPort: visualStubPort },
       { port: recoveryPort, stubPort: recoveryStubPort },
@@ -271,23 +273,7 @@ export default defineConfig({
       { port: githubCiPort, stubPort: githubCiStubPort },
       { port: githubCiFailuresPort, stubPort: githubCiFailuresStubPort },
       { port: connectSettingsPort, stubPort: connectSettingsStubPort },
-    ].flatMap(({ port, stubPort }) => [
-      {
-        command: 'node build',
-        url: `http://localhost:${port}`,
-        reuseExistingServer: false,
-        env: {
-          HOST: 'localhost',
-          PORT: String(port),
-          ORIGIN: `http://localhost:${port}`,
-          API_BASE_URL: `http://localhost:${stubPort}`,
-        },
-      },
-      {
-        command: `node src/routes/__tests__/support/serve-mission-control-stub.ts ${stubPort} http://localhost:${port}`,
-        url: `http://localhost:${stubPort}/api/auth/setup/status`,
-        reuseExistingServer: false,
-      },
+      { port: 4345, stubPort: 4445 },
     ]),
     ...(liveMissionControl === undefined
       ? [

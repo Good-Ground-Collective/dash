@@ -51,7 +51,8 @@
     <p class="body">
       Add a <strong>Priority</strong> single-select field with options P1, P2
       and P3, and a <strong>Target date</strong> date field, and Dash will sort by
-      them. Only Projects owned by an organisation can be read for now.
+      them. A personal account’s Projects are read once you add a Projects token in
+      Settings › GitHub.
     </p>
     <a
       class="action"

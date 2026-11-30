@@ -24,8 +24,18 @@ export const activityQuerySchema = z.object({
     'The person the activity is for: whose reviews are requested, who authored, who is assigned.',
   ),
   activeSince: timestampSchema.describe(
-    'The oldest push that makes a repository worth reading. Providers read the default branch and releases of every repository pushed to since then, plus any repository the viewer currently has open work in, whenever it was last pushed to, up to their cap, most recently active first.',
+    'The oldest push that makes a repository worth reading. Providers read the default branch and releases of every repository pushed to since then, plus any repository the viewer currently has open work in, whenever it was last pushed to, plus the watched and failing repositories, up to their cap. Watched and failing repositories come first, then the rest most recently active first.',
   ),
+  watchedRepositories: z
+    .array(z.string().min(1))
+    .describe(
+      'Repositories as `owner/name` the viewer asked to keep watching. Providers read them whatever their activity.',
+    ),
+  failingRepositories: z
+    .array(z.string().min(1))
+    .describe(
+      'Repositories as `owner/name` whose default branch was failing at the last read. Providers read them whatever their activity, so a dormant failing repository stays visible until it is green.',
+    ),
   since: timestampSchema.describe(
     'The oldest merge or release worth reading. Pull requests merged and releases published before it are left out.',
   ),

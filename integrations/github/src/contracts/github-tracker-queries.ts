@@ -2,6 +2,8 @@ const rateLimitFields = 'rateLimit { cost remaining resetAt }';
 
 const ticketScalars = 'id number title url state closedAt updatedAt';
 
+const epicFields = `${ticketScalars} labels(first: 20) { nodes { name } }`;
+
 const projectsDocument = `
 query DashProjects($login: String!, $first: Int!) {
   ${rateLimitFields}
@@ -12,6 +14,57 @@ query DashProjects($login: String!, $first: Int!) {
         id number title url closed updatedAt
         statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
       }
+    }
+  }
+}`;
+
+const userProjectsDocument = `
+query DashUserProjects($login: String!, $first: Int!) {
+  ${rateLimitFields}
+  user(login: $login) {
+    projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      pageInfo { hasNextPage }
+      nodes {
+        id number title url closed updatedAt
+        statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
+      }
+    }
+  }
+}`;
+
+const userProjectItemsDocument = `
+query DashUserProjectItems($projectId: ID!, $first: Int!, $after: String, $filter: String!) {
+  ${rateLimitFields}
+  node(id: $projectId) {
+    ... on ProjectV2 {
+      items(first: $first, after: $after, query: $filter) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          type
+          priority: fieldValueByName(name: "Priority") {
+            ... on ProjectV2ItemFieldSingleSelectValue { name }
+          }
+          targetDate: fieldValueByName(name: "Target date") {
+            ... on ProjectV2ItemFieldDateValue { date }
+          }
+          content {
+            __typename
+            ... on Issue { id }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+const projectIssuesDocument = `
+query DashProjectIssues($ids: [ID!]!, $tickets: Int!) {
+  ${rateLimitFields}
+  nodes(ids: $ids) {
+    __typename
+    ... on Issue {
+      ${epicFields}
+      subIssues(first: $tickets) { totalCount nodes { ${ticketScalars} } }
     }
   }
 }`;
@@ -33,8 +86,7 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
           content {
             __typename
             ... on Issue {
-              ${ticketScalars}
-              labels(first: 20) { nodes { name } }
+              ${epicFields}
               subIssues(first: $tickets) { totalCount nodes { ${ticketScalars} } }
             }
           }
@@ -64,13 +116,20 @@ query DashTicketDetails($ids: [ID!]!) {
  * sub-issues in order, then the labels, assignees, latest comment and closing pull requests of
  * the sub-issues actually found. GitHub prices a nested connection by how many parents could
  * fill it, so those four are asked for once per ticket found, `ticketDetailsBatchSize` at a
- * time, instead of under every possible sub-issue of every epic page. Logins and ids travel as
- * variables, never in the text.
+ * time (`ticketDetails`), instead of under every possible sub-issue of every epic page. A
+ * personal account's Projects are read in two halves: the person's token lists the Projects
+ * and which issues sit on them (`userProjects`, `userProjectItems`), and the installation
+ * reads those issues and their sub-issues (`projectIssues`), so the token never needs access
+ * to repositories. Every document selects `rateLimit`. Logins and ids travel as variables,
+ * never in the text.
  */
 export const githubTrackerQueries = {
   projects: projectsDocument,
   epics: epicsDocument,
   ticketDetails: ticketDetailsDocument,
+  userProjects: userProjectsDocument,
+  userProjectItems: userProjectItemsDocument,
+  projectIssues: projectIssuesDocument,
 };
 
 /** The most node ids GitHub's `nodes` field answers for in one query. */

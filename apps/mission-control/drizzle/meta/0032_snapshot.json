@@ -1,5 +1,5 @@
 {
-  "id": "d62539ca-a12b-494d-aebc-13f57a26a230",
+  "id": "1c1991d2-b7ec-47a4-8548-3b31c147c0aa",
   "prevId": "c448ca2b-78fa-4f46-81fc-4d0d4db1b05f",
   "version": "7",
   "dialect": "postgresql",
@@ -2197,6 +2197,71 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.connection_projects_token": {
+      "name": "connection_projects_token",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sealed_token": {
+          "name": "sealed_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_four": {
+          "name": "last_four",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connection_projects_token_connection_id_connection_id_fk": {
+          "name": "connection_projects_token_connection_id_connection_id_fk",
+          "tableFrom": "connection_projects_token",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.webhook_delivery": {
       "name": "webhook_delivery",
       "schema": "",
@@ -3961,12 +4026,6 @@
         "truncated": {
           "name": "truncated",
           "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rate_limited_until": {
-          "name": "rate_limited_until",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

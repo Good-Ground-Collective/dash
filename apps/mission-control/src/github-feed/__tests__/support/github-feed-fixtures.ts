@@ -44,6 +44,7 @@ export class GithubFeedFixtures {
       connectedBy: adaId,
       suspended: false,
       rateLimitedUntil: null,
+      failingRepositories: [],
       ...overrides,
     };
   }

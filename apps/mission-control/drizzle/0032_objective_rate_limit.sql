@@ -1,1 +1,0 @@
-ALTER TABLE "objective_sync" ADD COLUMN "rate_limited_until" timestamp with time zone;

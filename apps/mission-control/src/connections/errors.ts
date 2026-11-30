@@ -80,3 +80,48 @@ export class SuspensionRecheckNotRegisteredError extends Error {
     super('Register the suspension recheck workflow before activating it');
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. The connection is not the signed-in person's, or doesn't exist, or its provider takes no Projects token: the same answer for all three, so ids can't be probed. */
+export class ProjectsTokenConnectionNotFoundError extends Error {
+  override name = 'ProjectsTokenConnectionNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'CONNECTION_NOT_FOUND';
+
+  constructor(props: { connectionId: string }) {
+    super(`You have no connection ${props.connectionId} that takes a token`);
+  }
+}
+
+/** Why a Projects token was refused. */
+export type ProjectsTokenRefusal =
+  | 'rejected'
+  | 'wrong-account'
+  | 'fine-grained'
+  | 'missing-scope'
+  | 'organisation';
+
+/** Fastify answers with `statusCode` and `code`. The message is shown to the person and never contains the token. */
+export class ProjectsTokenRefusedError extends Error {
+  override name = 'ProjectsTokenRefusedError';
+  readonly statusCode = 422;
+  readonly code = 'PROJECTS_TOKEN_REFUSED';
+  readonly reason: ProjectsTokenRefusal;
+
+  constructor(props: { reason: ProjectsTokenRefusal; message: string }) {
+    super(props.message);
+    this.reason = props.reason;
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. Saving or removing a token is limited so a stolen session can't use Dash to test guessed tokens. */
+export class ProjectsTokenRateLimitedError extends Error {
+  override name = 'ProjectsTokenRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'PROJECTS_TOKEN_RATE_LIMITED';
+
+  constructor(props: { retryAfterSeconds: number }) {
+    super(
+      `Too many token changes. Try again in ${props.retryAfterSeconds} seconds.`,
+    );
+  }
+}

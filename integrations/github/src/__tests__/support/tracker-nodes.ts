@@ -117,7 +117,6 @@ export class TrackerNodes {
     tickets?: GithubJson[];
     ticketCount?: number;
   }): GithubBody {
-    const tickets = props.tickets ?? [];
     return {
       priority:
         props.priority === undefined || props.priority === null
@@ -127,17 +126,46 @@ export class TrackerNodes {
         props.targetDate === undefined || props.targetDate === null
           ? null
           : { date: props.targetDate },
-      content: {
-        __typename: 'Issue',
-        ...TrackerNodes.issue({
-          number: props.number,
-          labels: props.labels ?? ['epic'],
-          state: props.state,
-        }),
-        closedAt: props.state === 'CLOSED' ? '2026-11-22T10:00:00Z' : null,
-        subIssues: {
-          totalCount: props.ticketCount ?? tickets.length,
-          nodes: tickets,
+      content: TrackerNodes.epicIssue(props),
+    };
+  }
+
+  /** An issue with its sub-issues, as GitHub answers for an item's content or a `nodes(ids:)` lookup. */
+  static epicIssue(props: {
+    number: number;
+    labels?: string[];
+    state?: 'OPEN' | 'CLOSED';
+    tickets?: GithubJson[];
+    ticketCount?: number;
+  }): GithubBody {
+    const tickets = props.tickets ?? [];
+    return {
+      __typename: 'Issue',
+      ...TrackerNodes.issue({
+        number: props.number,
+        labels: props.labels ?? ['epic'],
+        state: props.state,
+      }),
+      closedAt: props.state === 'CLOSED' ? '2026-11-22T10:00:00Z' : null,
+      subIssues: {
+        totalCount: props.ticketCount ?? tickets.length,
+        nodes: tickets,
+      },
+    };
+  }
+
+  static userProjects(props: {
+    nodes: GithubJson[];
+    remaining?: number;
+  }): GithubBody {
+    return {
+      data: {
+        rateLimit: TrackerNodes.rateLimit({ remaining: props.remaining }),
+        user: {
+          projectsV2: {
+            pageInfo: { hasNextPage: false },
+            nodes: props.nodes,
+          },
         },
       },
     };
@@ -183,6 +211,51 @@ export class TrackerNodes {
               ticket['closedByPullRequestsReferences'] ?? null,
           };
         }),
+      },
+    };
+  }
+
+  /** A Project item as a personal token reads it: the fields and the issue's node id, or `REDACTED` with no content when the token can't see the repository. */
+  static itemReference(props: {
+    number?: number;
+    priority?: string | null;
+    targetDate?: string | null;
+    type?: 'ISSUE' | 'PULL_REQUEST' | 'DRAFT_ISSUE' | 'REDACTED';
+  }): GithubBody {
+    const type = props.type ?? 'ISSUE';
+    const visible = type === 'ISSUE' && props.number !== undefined;
+    return {
+      type,
+      priority:
+        props.priority === undefined || props.priority === null
+          ? null
+          : { name: props.priority },
+      targetDate:
+        props.targetDate === undefined || props.targetDate === null
+          ? null
+          : { date: props.targetDate },
+      content: visible
+        ? { __typename: 'Issue', id: `I_${String(props.number)}` }
+        : null,
+    };
+  }
+
+  static userItems(props: {
+    nodes: GithubJson[];
+    endCursor?: string | null;
+    remaining?: number;
+  }): GithubBody {
+    return TrackerNodes.epics(props);
+  }
+
+  static projectIssues(props: {
+    nodes: (GithubJson | null)[];
+    remaining?: number;
+  }): GithubBody {
+    return {
+      data: {
+        rateLimit: TrackerNodes.rateLimit({ remaining: props.remaining }),
+        nodes: props.nodes,
       },
     };
   }

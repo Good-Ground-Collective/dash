@@ -13,6 +13,8 @@ const query: ActivityQuery = {
   viewerLogin: 'octocat',
   activeSince: '2026-10-27T12:00:00Z',
   since: '2026-11-25T12:00:00Z',
+  watchedRepositories: [],
+  failingRepositories: [],
 };
 
 const acmeApp = { fullName: 'acme/app', pushedAt: '2026-11-26T09:00:00Z' };

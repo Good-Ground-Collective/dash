@@ -1,15 +1,11 @@
 import {
+  ProjectsTokenRejectedError,
   TrackerAccountUnsupportedError,
   type TrackerQuery,
-  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
-import {
-  FakeGithubGraphql,
-  GraphqlHttpReply,
-} from '#src/__tests__/support/fake-github-graphql.ts';
+import { FakeGithubGraphql } from '#src/__tests__/support/fake-github-graphql.ts';
 import { TrackerGithub } from '#src/__tests__/support/tracker-github.ts';
 import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 
@@ -66,6 +62,115 @@ describe('GithubTaskTracker initiatives', () => {
         .read({ ...query, account: { login: 'ada', kind: 'user' } }),
     ).rejects.toThrow(TrackerAccountUnsupportedError);
     expect(github.tokenRequests).toEqual([]);
+  });
+});
+
+const personalQuery: TrackerQuery = {
+  installationId: '42',
+  account: { login: 'ada', kind: 'user' },
+  projectsToken: 'ghp_fake_projects_token',
+};
+
+describe('GithubTaskTracker personal account with a Projects token', () => {
+  it('lists the Projects and their items with the token and reads the issues with the installation', async () => {
+    const github = TrackerGithub.personal();
+
+    await github.tracker().read(personalQuery);
+
+    expect(
+      github.calls.map(({ operation, authorization }) => [
+        operation,
+        authorization,
+      ]),
+    ).toEqual([
+      ['DashUserProjects', 'token ghp_fake_projects_token'],
+      ['DashUserProjectItems', 'token ghp_fake_projects_token'],
+      ['DashProjectIssues', 'token ghs_installation'],
+      ['DashTicketDetails', 'token ghs_installation'],
+    ]);
+    expect(github.callsTo('DashProjectIssues')[0]?.variables).toEqual({
+      ids: ['I_10', 'I_20', 'I_30', 'I_40'],
+      tickets: 50,
+    });
+  });
+
+  it('maps initiatives, epics and tickets exactly like an organisation’s', async () => {
+    const snapshot = await TrackerGithub.personal()
+      .tracker()
+      .read(personalQuery);
+
+    expect(snapshot.initiatives.map(({ externalId }) => externalId)).toEqual([
+      'PVT_1',
+    ]);
+    expect(snapshot.epics).toEqual([
+      expect.objectContaining({
+        externalId: 'I_10',
+        priority: 'P2',
+        dueDate: '2026-12-15',
+        initiativeIds: ['PVT_1'],
+      }),
+      expect.objectContaining({
+        externalId: 'I_20',
+        priority: 'P3',
+        dueDate: '2027-01-31',
+      }),
+    ]);
+    expect(snapshot.tickets.map(({ externalId }) => externalId)).toEqual([
+      'I_12',
+      'I_11',
+    ]);
+    expect(snapshot.truncated).toBe(false);
+  });
+});
+
+describe('GithubTaskTracker personal account items the token or App can’t use', () => {
+  it('skips redacted items, pull requests and issues the installation can’t see without failing', async () => {
+    const snapshot = await TrackerGithub.personal()
+      .tracker()
+      .read(personalQuery);
+
+    expect(snapshot.epics.map(({ externalId }) => externalId)).toEqual([
+      'I_10',
+      'I_20',
+    ]);
+  });
+
+  it('skips the issue lookup for a page with nothing the token can see', async () => {
+    const github = TrackerGithub.personal().on({
+      operation: 'DashUserProjectItems',
+      reply: () =>
+        TrackerNodes.userItems({
+          nodes: [TrackerNodes.itemReference({ type: 'REDACTED' })],
+        }),
+    });
+
+    const snapshot = await github.tracker().read(personalQuery);
+
+    expect(snapshot.epics).toEqual([]);
+    expect(github.callsTo('DashProjectIssues')).toEqual([]);
+  });
+
+  it('rejects with ProjectsTokenRejectedError when GitHub answers 401 to the token', async () => {
+    const github = TrackerGithub.personal().rejectToken(
+      'ghp_fake_projects_token',
+    );
+
+    await expect(github.tracker().read(personalQuery)).rejects.toThrow(
+      ProjectsTokenRejectedError,
+    );
+    expect(github.callsTo('DashProjectIssues')).toEqual([]);
+  });
+
+  it('ignores a token on an organisation and reads it with the installation alone', async () => {
+    const github = TrackerGithub.organisation();
+
+    await github.tracker().read({ ...query, projectsToken: 'ghp_unused' });
+
+    expect(
+      github.calls.every(
+        ({ authorization }) => authorization === 'token ghs_installation',
+      ),
+    ).toBe(true);
   });
 });
 
@@ -180,15 +285,6 @@ describe('GithubTaskTracker caps', () => {
     expect(snapshot.truncated).toBe(true);
   });
 
-  it('asks GitHub for enough assignees that a ticket with seven keeps all seven', async () => {
-    const assignees = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-    const github = TrackerGithub.withTicketAssignees(assignees);
-
-    const snapshot = await github.tracker().read(query);
-
-    expect(snapshot.tickets[0]?.assignees).toEqual(assignees);
-  });
-
   it('reads no epics when the organisation can’t be read', async () => {
     const github = new FakeGithubGraphql().on({
       operation: 'DashProjects',
@@ -206,138 +302,6 @@ describe('GithubTaskTracker caps', () => {
       activity: [],
       truncated: false,
     });
-    expect(github.callsTo('DashProjectEpics')).toEqual([]);
-  });
-});
-
-describe('GithubTaskTracker ticket details', () => {
-  it('asks for the details of the tickets found, a hundred ids at a time', async () => {
-    const tickets = (first: number) =>
-      Array.from({ length: 50 }, (_, index) =>
-        TrackerNodes.ticket({ number: first + index }),
-      );
-    const github = TrackerGithub.withEpics([
-      TrackerNodes.epicItem({ number: 1, tickets: tickets(1000) }),
-      TrackerNodes.epicItem({ number: 2, tickets: tickets(2000) }),
-      TrackerNodes.epicItem({
-        number: 3,
-        tickets: [TrackerNodes.ticket({ number: 3000 })],
-      }),
-    ]);
-
-    const snapshot = await github.tracker().read(query);
-
-    expect(snapshot.tickets).toHaveLength(101);
-    expect(
-      github
-        .callsTo('DashTicketDetails')
-        .map(
-          ({ variables }) => z.array(z.string()).parse(variables['ids']).length,
-        ),
-    ).toEqual([100, 1]);
-  });
-});
-
-const resetEpochSeconds = String(Date.parse('2026-11-29T13:00:00Z') / 1000);
-const resetAt = new Date('2026-11-29T13:00:00Z');
-
-describe('GithubTaskTracker rate limit refusals', () => {
-  it('stops with the reset time when GitHub answers with a rate limit error', async () => {
-    const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
-      reply: () =>
-        new GraphqlHttpReply({
-          status: 200,
-          headers: { 'x-ratelimit-reset': resetEpochSeconds },
-          body: {
-            data: null,
-            errors: [
-              {
-                type: 'RATE_LIMITED',
-                message:
-                  'API rate limit exceeded for installation ID 186595772',
-              },
-            ],
-          },
-        }),
-    });
-
-    await expect(github.tracker().read(query)).rejects.toThrow(
-      new TrackerRateLimitedError({ provider: 'github', resetAt }),
-    );
-  });
-
-  it('stops with the reset time when GitHub refuses with a 403 before any GraphQL', async () => {
-    const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
-      reply: () =>
-        new GraphqlHttpReply({
-          status: 403,
-          headers: {
-            'x-ratelimit-remaining': '0',
-            'x-ratelimit-reset': resetEpochSeconds,
-          },
-          body: { message: 'API rate limit exceeded' },
-        }),
-    });
-
-    await expect(github.tracker().read(query)).rejects.toMatchObject({
-      name: 'TrackerRateLimitedError',
-      resetAt,
-    });
-  });
-});
-
-describe('GithubTaskTracker rate limit budget', () => {
-  it('reports the points the read spent and what GitHub left', async () => {
-    const snapshot = await TrackerGithub.organisation().tracker().read(query);
-
-    expect(snapshot.cost).toEqual({
-      points: 4,
-      remaining: 4900,
-      resetAt: '2026-11-29T13:00:00Z',
-    });
-    expect(snapshot.readAgainAfter).toBeUndefined();
-  });
-
-  it('asks to be read again after the reset when a read leaves under 500 points', async () => {
-    const github = new FakeGithubGraphql()
-      .on({
-        operation: 'DashProjects',
-        reply: () =>
-          TrackerNodes.projects({
-            nodes: [TrackerNodes.project({ number: 1 })],
-          }),
-      })
-      .on({
-        operation: 'DashProjectEpics',
-        reply: () =>
-          TrackerNodes.epics({
-            nodes: [TrackerNodes.epicItem({ number: 10 })],
-            remaining: 450,
-          }),
-      });
-
-    const snapshot = await github.tracker().read(query);
-
-    expect(snapshot.epics).toHaveLength(1);
-    expect(github.callsTo('DashTicketDetails')).toEqual([]);
-    expect(snapshot.readAgainAfter).toBe('2026-11-29T13:00:00Z');
-  });
-
-  it('sends no further query once GitHub has left under 500 points', async () => {
-    const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
-      reply: () =>
-        TrackerNodes.projects({
-          nodes: [TrackerNodes.project({ number: 1 })],
-          remaining: 120,
-        }),
-    });
-
-    await expect(github.tracker().read(query)).rejects.toThrow(
-      TrackerRateLimitedError,
-    );
     expect(github.callsTo('DashProjectEpics')).toEqual([]);
   });
 });

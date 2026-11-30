@@ -108,6 +108,7 @@ export class FakeGithubGraphql {
   readonly tokenRequests: string[] = [];
   readonly documents = new Map<string, string>();
   readonly repositoryPages: number[] = [];
+  private readonly rejectedTokens = new Set<string>();
   private readonly operations = new Map<string, GraphqlReply>();
   private readonly replies: RepositoryReplies = {
     repositories: () => ({ body: { total_count: 0, repositories: [] } }),
@@ -115,6 +116,12 @@ export class FakeGithubGraphql {
 
   on(props: { operation: string; reply: GraphqlReply }): this {
     this.operations.set(props.operation, props.reply);
+    return this;
+  }
+
+  /** GitHub answers 401 `Bad credentials` to every call made with `token`. */
+  rejectToken(token: string): this {
+    this.rejectedTokens.add(token);
     return this;
   }
 
@@ -233,13 +240,22 @@ export class FakeGithubGraphql {
       return Response.json(reply, { status });
     }
 
+    const authorization = new Headers(init.headers).get('authorization');
+    if (
+      [...this.rejectedTokens].some(
+        (token) => authorization === `token ${token}`,
+      )
+    ) {
+      return Response.json({ message: 'Bad credentials' }, { status: 401 });
+    }
+
     const body = graphqlRequestBodySchema.parse(init.body);
     const operation =
       /query (?<name>\w+)/u.exec(body.query)?.groups?.['name'] ?? '';
     const call: GraphqlCall = {
       operation,
       variables: body.variables,
-      authorization: new Headers(init.headers).get('authorization'),
+      authorization,
     };
     this.calls.push(call);
     this.documents.set(operation, body.query);

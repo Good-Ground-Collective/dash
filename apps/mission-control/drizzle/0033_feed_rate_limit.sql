@@ -1,1 +1,0 @@
-ALTER TABLE "github_sync" ADD COLUMN "rate_limited_until" timestamp with time zone;

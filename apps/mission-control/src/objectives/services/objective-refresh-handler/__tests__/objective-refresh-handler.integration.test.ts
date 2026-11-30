@@ -88,6 +88,39 @@ describe.skipIf(databaseUrl === null)(
   },
 );
 
+describe.skipIf(databaseUrl === null)(
+  'Objective refresh throttle on DBOS',
+  () => {
+    it('starts at most one refresh each window while changes keep arriving', async () => {
+      const { connectionId, installationId } = await fixture.owned();
+      const gapMs = 300;
+      const changes = 40;
+      const readsDuringStream: number[] = [];
+
+      for (let index = 0; index < changes; index += 1) {
+        await fixture.send({
+          installationId,
+          delivery: `steady-${index}`,
+          event: 'issues',
+          action: 'edited',
+        });
+        readsDuringStream.push(fixture.readsOf(connectionId).length);
+        await new Promise((resolve) => {
+          setTimeout(resolve, gapMs);
+        });
+      }
+      await Pause.pastTheDelay();
+
+      const streamSeconds = (changes * gapMs) / 1000;
+      expect(readsDuringStream.at(-1)).toBeGreaterThanOrEqual(1);
+      expect(fixture.readsOf(connectionId).length).toBeLessThanOrEqual(
+        Math.ceil(streamSeconds / fixture.windowSeconds) + 1,
+      );
+      expect(fixture.reconcile.maxConcurrent).toBe(1);
+    }, 45_000);
+  },
+);
+
 describe.skipIf(databaseUrl === null)('Objective refresh scope on DBOS', () => {
   it('does not read a connection that feeds no objectives', async () => {
     const { connectionId, installationId } = await fixture.owned({

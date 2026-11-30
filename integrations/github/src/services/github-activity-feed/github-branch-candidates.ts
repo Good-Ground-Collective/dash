@@ -9,14 +9,18 @@ export interface BranchCandidates {
 }
 
 /**
- * The repositories worth reading default branches and releases for: those the viewer's
- * searched work is in and those pushed to recently, most recently active first. Only more
- * than `maxActiveRepositories` of them drops any, and then the least recently active.
+ * The repositories worth reading default branches and releases for: first those the viewer
+ * watches and those whose default branch was failing at the last read, whatever their
+ * activity, then those the viewer's searched work is in and those pushed to recently, most
+ * recently active first. Only more than `maxActiveRepositories` of them drops any, and
+ * then the last in that order.
  */
 export class GithubBranchCandidates {
   static from(props: {
     searched: SearchedActivity;
     pushed: readonly ActiveRepository[];
+    watched: readonly string[];
+    failing: readonly string[];
   }): BranchCandidates {
     const { review, authored, assigned, merged } = props.searched;
     const activeAt = new Map<string, number>();
@@ -36,11 +40,23 @@ export class GithubBranchCandidates {
       touch(fullName, pushedAt);
     }
 
-    const ordered = [...activeAt.entries()]
+    const kept = new Map<string, string>();
+    for (const fullName of [
+      ...props.watched.toSorted(),
+      ...props.failing.toSorted(),
+    ]) {
+      kept.set(
+        fullName.toLowerCase(),
+        kept.get(fullName.toLowerCase()) ?? fullName,
+      );
+    }
+    const ranked = [...activeAt.entries()]
+      .filter(([fullName]) => !kept.has(fullName.toLowerCase()))
       .sort(
         ([nameA, atA], [nameB, atB]) => atB - atA || nameA.localeCompare(nameB),
       )
       .map(([fullName]) => fullName);
+    const ordered = [...kept.values(), ...ranked];
 
     return {
       fullNames: ordered.slice(0, maxActiveRepositories),

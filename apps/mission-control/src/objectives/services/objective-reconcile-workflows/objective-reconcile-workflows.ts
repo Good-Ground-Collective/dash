@@ -46,14 +46,11 @@ const objectiveReconcileWorkflowsPropsSchema = z.object({
   refreshWindowSeconds: z
     .number()
     .positive()
-    .default(300)
+    .default(900)
     .describe(
-      'The least time between the starts of two reads of one connection that a requested refresh causes, so a busy tracker can’t spend the provider’s hourly budget',
+      'The least time between the starts of two reads of one connection that a requested refresh causes, counted from the last read whoever started it, so a busy tracker can’t spend the provider’s hourly budget',
     ),
 });
-
-/** A refresh keeps being pushed back while requests arrive, but never past this many delays. */
-const refreshDebounceCeilingFactor = 6;
 
 type ConnectionWorkflow = (connectionId: string) => Promise<void>;
 type PersonWorkflow = (userId: string) => Promise<void>;
@@ -67,7 +64,8 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
  * attaches to the earlier read, so two reads of one connection never overlap.
  *
  * A requested refresh waits in a debounce first: each further request for the connection
- * pushes the start back by the delay, up to a ceiling, and the whole burst becomes one
+ * pushes the start back by the delay, up to a ceiling of one refresh window after the burst's
+ * first request, so steady changes can't postpone it for ever, and the whole burst becomes one
  * refresh. The refresh then enqueues the read. If it finds an earlier read that has already
  * started, running or just finished, that read may have fetched before the change, so the
  * refresh waits for it to end and enqueues exactly one further read. A read that stored new
@@ -184,9 +182,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         workflow: refresh,
         startWorkflowParams: { queueName: refreshQueueName },
         debounceTimeoutMs:
-          (this.refreshDelaySeconds * refreshDebounceCeilingFactor +
-            this.refreshWindowSeconds) *
-          1000,
+          Math.max(this.refreshDelaySeconds, this.refreshWindowSeconds) * 1000,
       }),
       person: DBOS.registerWorkflow(
         async (userId: string) => {

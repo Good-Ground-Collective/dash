@@ -58,6 +58,7 @@ export class InMemoryGithubRecords
         ...target,
         rateLimitedUntil:
           this.syncs.get(target.connectionId)?.rateLimitedUntil ?? null,
+        failingRepositories: this.failingRepositories(target.connectionId),
       }));
   }
 
@@ -204,6 +205,16 @@ export class InMemoryGithubRecords
       rateLimitedUntil: props.rateLimitedUntil ?? null,
       records: stored?.records ?? null,
     });
+  }
+
+  private failingRepositories(connectionId: string): string[] {
+    return (this.syncs.get(connectionId)?.records?.repositories ?? [])
+      .filter(
+        ({ defaultBranchState, archived }) =>
+          defaultBranchState === 'failure' && !archived,
+      )
+      .map(({ fullName }) => fullName)
+      .toSorted();
   }
 
   static empty(): GithubRecords {

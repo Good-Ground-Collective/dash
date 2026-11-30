@@ -7,7 +7,18 @@ import {
 } from '#src/__tests__/support/fake-github-graphql.ts';
 import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 
-const { project, projects, epicItem, epics, ticket } = TrackerNodes;
+const {
+  project,
+  projects,
+  epicItem,
+  epics,
+  ticket,
+  userProjects,
+  userItems,
+  itemReference,
+  epicIssue,
+  projectIssues,
+} = TrackerNodes;
 
 /** Fake GitHubs for the task tracker: organisations with Projects, epics and sub-issues. */
 export class TrackerGithub {
@@ -85,6 +96,21 @@ export class TrackerGithub {
   }
 
   /**
+   * Ada's open Project 1, read in two halves. Her token lists the Projects and the items:
+   * epic 10 (Priority `P2 - Soon`, Target date 2026-12-15), epic 20 (a `p3` label only), an
+   * item GitHub redacts because the token can't see its repository, a pull request and an
+   * issue labelled `bug`. The installation answers the issue lookup with epic 10 and its two
+   * tickets, epic 20, the `bug` issue and null for epic 40, which the App can't see.
+   */
+  static personal(): FakeGithubGraphql {
+    return TrackerGithub.servingTickets({
+      github: TrackerGithub.personalProjects(),
+      items: () =>
+        TrackerGithub.personalIssues().map((content) => ({ content })),
+    });
+  }
+
+  /**
    * Acme's open Project 1 (target date 2026-12-31) and closed Project 2. Project 1 holds epic
    * 10 (Priority `P2 - Soon`, Target date 2026-12-15, two tickets), epic 20 (only a `p3`
    * label, Target date 2027-01-31), an issue labelled `bug`, an issue the App can't see and a
@@ -135,6 +161,52 @@ export class TrackerGithub {
           ids: TrackerGithub.idsOf(variables),
         }),
     });
+  }
+
+  private static personalProjects(): FakeGithubGraphql {
+    return new FakeGithubGraphql()
+      .on({
+        operation: 'DashUserProjects',
+        reply: () => userProjects({ nodes: [project({ number: 1 })] }),
+      })
+      .on({
+        operation: 'DashUserProjectItems',
+        reply: () =>
+          userItems({
+            nodes: [
+              itemReference({
+                number: 10,
+                priority: 'P2 - Soon',
+                targetDate: '2026-12-15',
+              }),
+              itemReference({ number: 20, targetDate: '2027-01-31' }),
+              itemReference({ type: 'REDACTED' }),
+              itemReference({ type: 'PULL_REQUEST' }),
+              itemReference({ number: 30 }),
+              itemReference({ number: 40 }),
+            ],
+          }),
+      })
+      .on({
+        operation: 'DashProjectIssues',
+        reply: () => projectIssues({ nodes: TrackerGithub.personalIssues() }),
+      });
+  }
+
+  private static personalIssues(): (GithubJson | null)[] {
+    return [
+      epicIssue({
+        number: 10,
+        labels: ['epic', 'P1'],
+        tickets: [
+          ticket({ number: 12, labels: ['P1'] }),
+          ticket({ number: 11, state: 'CLOSED' }),
+        ],
+      }),
+      epicIssue({ number: 20, labels: ['Epic', 'p3'] }),
+      epicIssue({ number: 30, labels: ['bug'] }),
+      null,
+    ];
   }
 
   private static idsOf(variables: GraphqlVariables): string[] {

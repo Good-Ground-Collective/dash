@@ -5,6 +5,7 @@ import pg from 'pg';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionProjectsTokenTable } from '#src/connections/repositories/projects-tokens/projects-tokens-table.ts';
 import {
   adaId,
   graceId,
@@ -70,7 +71,7 @@ export class ObjectiveRecordsDatabase {
     });
   }
 
-  /** Installs the app on Ada's personal account, which Dash never reads objectives from. */
+  /** Installs the app on Ada's personal account, which Dash reads objectives from only once it holds a Projects token. */
   async addPersonalConnection(): Promise<void> {
     await this.database.orm.insert(connectionTable).values({
       id: personalId,
@@ -84,6 +85,16 @@ export class ObjectiveRecordsDatabase {
       settingsUrl: 'https://github.com/settings/installations/43',
       repositorySelection: 'all',
       connectedBy: adaId,
+    });
+  }
+
+  /** Gives Ada's personal connection a stored Projects token. */
+  async addProjectsToken(): Promise<void> {
+    await this.database.orm.insert(connectionProjectsTokenTable).values({
+      connectionId: personalId,
+      sealedToken: 'v1.sealed.for.test',
+      lastFour: '6789',
+      scopes: ['read:project'],
     });
   }
 

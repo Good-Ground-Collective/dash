@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { InMemoryWatchedChecks } from '#src/github-feed/__tests__/support/in-memory-watched-checks.ts';
 import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import {
   adaId,
@@ -16,10 +17,26 @@ import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source
 class Source {
   readonly feed = new FakeActivityFeed();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
+  readonly watchedChecks = new InMemoryWatchedChecks();
   readonly source = new OwnedGithubSource({
     feed: this.feed,
     linkedAccounts: this.linkedAccounts,
+    watchedChecks: this.watchedChecks,
   });
+
+  async watch(props: {
+    repository: string;
+    checkName?: string;
+    mode?: 'watch' | 'ignore';
+    userId?: string;
+  }): Promise<void> {
+    await this.watchedChecks.setOverride({
+      userId: props.userId ?? adaId,
+      repository: props.repository,
+      checkName: props.checkName ?? 'ci',
+      mode: props.mode ?? 'watch',
+    });
+  }
 
   async linked(login: string): Promise<this> {
     await this.linkedAccounts.save({
@@ -61,11 +78,45 @@ describe('OwnedGithubSource', () => {
         viewerLogin: 'ada',
         activeSince: '2026-10-27T12:00:00.000Z',
         since: '2026-11-24T12:00:00.000Z',
+        watchedRepositories: [],
+        failingRepositories: [],
       },
     ]);
     expect(snapshot.viewerLogin).toBe('ada');
     expect(snapshot.records.issues.map(({ nodeId }) => nodeId)).toEqual([
       'I_5',
+    ]);
+  });
+});
+
+describe('OwnedGithubSource kept repositories', () => {
+  it('asks for the failing repositories of the target whatever their activity', async () => {
+    const { source, feed } = await new Source().linked('ada');
+
+    await source.read(
+      GithubFeedFixtures.target({
+        failingRepositories: ['acme/nightly', 'acme/legacy'],
+      }),
+    );
+
+    expect(feed.queries[0]?.failingRepositories).toEqual([
+      'acme/nightly',
+      'acme/legacy',
+    ]);
+  });
+
+  it('asks for the repositories the connecting person watches in the account, and no others', async () => {
+    const source = await new Source().linked('ada');
+    await source.watch({ repository: 'acme/nightly', checkName: 'ci' });
+    await source.watch({ repository: 'acme/nightly', checkName: 'lint' });
+    await source.watch({ repository: 'acme/muted', mode: 'ignore' });
+    await source.watch({ repository: 'other/elsewhere' });
+    await source.watch({ repository: 'acme/theirs', userId: 'someone-else' });
+
+    await source.source.read(GithubFeedFixtures.target());
+
+    expect(source.feed.queries[0]?.watchedRepositories).toEqual([
+      'acme/nightly',
     ]);
   });
 
@@ -90,7 +141,9 @@ describe('OwnedGithubSource', () => {
     });
     expect(snapshot.readAgainAfter).toBe('2026-11-26T13:00:00Z');
   });
+});
 
+describe('OwnedGithubSource refusals', () => {
   it('refuses when the connecting person has no linked GitHub account', async () => {
     const { source, feed } = new Source();
 

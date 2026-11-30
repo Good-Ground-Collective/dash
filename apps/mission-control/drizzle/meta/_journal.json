@@ -229,15 +229,15 @@
     {
       "idx": 32,
       "version": "7",
-      "when": 1796005617695,
-      "tag": "0032_objective_rate_limit",
+      "when": 1796004900920,
+      "tag": "0032_connection_projects_token",
       "breakpoints": true
     },
     {
       "idx": 33,
       "version": "7",
-      "when": 1796006755119,
-      "tag": "0033_feed_rate_limit",
+      "when": 1796008243572,
+      "tag": "0033_rate_limit_pauses",
       "breakpoints": true
     }
   ]

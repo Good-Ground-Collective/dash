@@ -18,6 +18,7 @@ describe('ObjectiveReconcileWorkflows', () => {
       reader: records,
       writer: records,
       attention,
+      projectsTokens: null,
     }),
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),

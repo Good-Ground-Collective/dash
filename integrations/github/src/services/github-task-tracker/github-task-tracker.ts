@@ -1,8 +1,6 @@
 import {
   type Epic,
   type TaskTracker,
-  type Ticket,
-  type TicketActivity,
   TrackerAccountUnsupportedError,
   TrackerRateLimitedError,
   type TrackerQuery,
@@ -13,20 +11,13 @@ import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import {
-  githubTrackerQueries,
-  ticketDetailsBatchSize,
-} from '#src/contracts/github-tracker-queries.ts';
+import { githubTrackerQueries } from '#src/contracts/github-tracker-queries.ts';
 import { GithubTrackerRecords } from '#src/contracts/github-tracker-records.ts';
 import {
   type GithubEpicIssue,
-  githubEpicsDataSchema,
-  githubNoTicketDetail,
   type GithubProject,
   githubProjectsDataSchema,
-  type GithubTicketDetail,
-  githubTicketDetailsDataSchema,
-  type GithubTicketNode,
+  githubUserProjectsDataSchema,
 } from '#src/contracts/github-tracker-response.ts';
 import { GithubRateLimitedError } from '#src/errors.ts';
 import {
@@ -34,13 +25,24 @@ import {
   type GithubGraphql,
   type GraphqlCall,
 } from '#src/services/github-graphql/github-graphql.ts';
-import { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
+import {
+  PersonalProjectsTokenGraphql,
+  type ProjectsTokenGraphql,
+} from '#src/services/github-graphql/projects-token-graphql.ts';
+import {
+  type EpicPages,
+  InstallationGithubEpicPages,
+  PersonalGithubEpicPages,
+} from '#src/services/github-task-tracker/github-epic-pages.ts';
+import type { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
+import { GithubReadBudgets } from '#src/services/github-task-tracker/github-read-budgets.ts';
+import {
+  type FoundTicket,
+  GithubTicketDetails,
+} from '#src/services/github-task-tracker/github-ticket-details.ts';
 
 const maxProjects = 10;
-const epicPageSize = 50;
 const maxEpicPages = 2;
-const maxTicketsPerEpic = 50;
-const epicFilter = 'label:epic';
 
 const githubTaskTrackerPropsSchema = githubAppConfigSchema
   .pick({ appId: true, privateKey: true })
@@ -60,18 +62,16 @@ const githubTrackerQuerySchema = trackerQuerySchema.extend({
 /** Whether an epic's priority came from a Project's Priority field or its `P1`–`P3` label. */
 type PrioritySource = 'field' | 'label';
 
-/** A sub-issue as its epic lists it, before the details query has added its labels, assignees and activity. */
-interface FoundTicket {
-  node: GithubTicketNode;
-  epicId: string;
-  position: number;
+interface ProjectList {
+  projects: GithubProject[];
+  truncated: boolean;
+  pages: EpicPages;
 }
 
 interface ReadEpics {
   epics: Map<string, Epic>;
   prioritySources: Map<string, PrioritySource>;
   found: Map<string, FoundTicket>;
-  budget: GithubReadBudget;
   truncated: boolean;
 }
 
@@ -80,33 +80,49 @@ interface ReadEpics {
  * epics and their sub-issues, in order, as tickets, with an installation token. At most
  * `maxProjects` Projects (most recently updated first), `epicPageSize × maxEpicPages` epics
  * a Project and `maxTicketsPerEpic` tickets an epic, so a read sends at most 21 epic queries
- * and one details query for every hundred tickets found.
+ * and one details query for every hundred tickets found: the labels, assignees, latest
+ * comment and closing pull requests of a sub-issue are asked for once per ticket found, not
+ * under every possible sub-issue of every epic page, which GitHub would price per parent.
+ * GitHub gives apps no access to Projects a personal account owns. With the owner's
+ * `projectsToken` the Projects of a personal account are listed and their items found with
+ * that token, and the issues and sub-issues are still read with the installation token, at
+ * most 41 epic queries and the details queries.
  *
- * Every answer carries GitHub's `rateLimit`. A read stops with `TrackerRateLimitedError` when
- * GitHub refuses it or leaves too little of the installation's hour to send another query,
- * and a finished read that left too little says when to read again. GitHub gives apps no
- * access to Projects a personal account owns.
+ * Every answer, the token's included, carries GitHub's `rateLimit`. A read stops with
+ * `TrackerRateLimitedError` when GitHub refuses it or leaves too little of the hour of the
+ * installation or of the token to send another query, and a finished read that left too
+ * little says when to read again.
  */
 export class GithubTaskTracker implements TaskTracker {
   private readonly graphql: GithubGraphql;
+  private readonly tokenGraphql: ProjectsTokenGraphql;
 
   constructor(props: z.input<typeof githubTaskTrackerPropsSchema>) {
-    this.graphql = new AppGithubGraphql(
-      githubTaskTrackerPropsSchema.parse(props),
-    );
+    const valid = githubTaskTrackerPropsSchema.parse(props);
+    this.graphql = new AppGithubGraphql(valid);
+    this.tokenGraphql = new PersonalProjectsTokenGraphql({
+      request: valid.request,
+    });
   }
 
   async read(query: TrackerQuery): Promise<TrackerSnapshot> {
-    const parsed = githubTrackerQuerySchema.parse(query);
-    if (parsed.account.kind !== 'organization') {
+    const { account, installationId, projectsToken } =
+      githubTrackerQuerySchema.parse(query);
+    const personalToken =
+      account.kind === 'organization' ? undefined : projectsToken;
+    if (account.kind !== 'organization' && personalToken === undefined) {
       throw new TrackerAccountUnsupportedError({
         provider: 'github',
-        accountKind: parsed.account.kind,
+        accountKind: account.kind,
       });
     }
 
     try {
-      return await this.readOrganisation(parsed);
+      return await this.readProjects({
+        installationId,
+        login: account.login,
+        personalToken,
+      });
     } catch (thrown) {
       if (thrown instanceof GithubRateLimitedError) {
         throw new TrackerRateLimitedError({
@@ -119,38 +135,45 @@ export class GithubTaskTracker implements TaskTracker {
     }
   }
 
-  private async readOrganisation(
-    query: z.output<typeof githubTrackerQuerySchema>,
-  ): Promise<TrackerSnapshot> {
-    const graphql = await this.graphql.forInstallation(query.installationId);
-    const budget = new GithubReadBudget();
-
-    const data = githubProjectsDataSchema.parse(
-      await graphql({
-        query: githubTrackerQueries.projects,
-        variables: { login: query.account.login, first: maxProjects },
-      }),
-    );
-    budget.record(data.rateLimit);
-    const projects = data.organization?.projectsV2.nodes ?? [];
+  private async readProjects(props: {
+    installationId: string;
+    login: string;
+    personalToken: string | undefined;
+  }): Promise<TrackerSnapshot> {
+    const { installationId, login, personalToken } = props;
+    const installation = await this.graphql.forInstallation(installationId);
+    const budgets = new GithubReadBudgets();
+    const { projects, truncated, pages } =
+      personalToken === undefined
+        ? await GithubTaskTracker.organisationProjects({
+            installation,
+            login,
+            budget: budgets.installation,
+          })
+        : await this.personalProjects({
+            installation,
+            login,
+            token: personalToken,
+            budgets,
+          });
     const read: ReadEpics = {
       epics: new Map(),
       prioritySources: new Map(),
       found: new Map(),
-      budget,
-      truncated: data.organization?.projectsV2.pageInfo.hasNextPage ?? false,
+      truncated,
     };
     const projectEpics = new Map<string, Epic[]>();
     for (const project of projects) {
       projectEpics.set(
         project.id,
-        await GithubTaskTracker.readEpics({ graphql, project, read }),
+        await GithubTaskTracker.readEpics({ pages, project, read }),
       );
     }
-    const { tickets, activity } = await GithubTaskTracker.readTickets({
-      graphql,
-      read,
-    });
+
+    const { tickets, activity } = await new GithubTicketDetails({
+      graphql: installation,
+      budget: budgets.installation,
+    }).read(read.found);
 
     return {
       initiatives: projects.map((project) =>
@@ -163,37 +186,72 @@ export class GithubTaskTracker implements TaskTracker {
       tickets,
       activity,
       truncated: read.truncated,
-      ...budget.report(),
+      ...budgets.report(),
+    };
+  }
+
+  private async personalProjects(props: {
+    installation: GraphqlCall;
+    login: string;
+    token: string;
+    budgets: GithubReadBudgets;
+  }): Promise<ProjectList> {
+    const { budgets } = props;
+    const token = this.tokenGraphql.forToken(props.token);
+    const data = githubUserProjectsDataSchema.parse(
+      await token({
+        query: githubTrackerQueries.userProjects,
+        variables: { login: props.login, first: maxProjects },
+      }),
+    );
+    budgets.token.record(data.rateLimit);
+    return {
+      projects: data.user?.projectsV2.nodes ?? [],
+      truncated: data.user?.projectsV2.pageInfo.hasNextPage ?? false,
+      pages: new PersonalGithubEpicPages({
+        token,
+        installation: props.installation,
+        tokenBudget: budgets.token,
+        installationBudget: budgets.installation,
+      }),
+    };
+  }
+
+  private static async organisationProjects(props: {
+    installation: GraphqlCall;
+    login: string;
+    budget: GithubReadBudget;
+  }): Promise<ProjectList> {
+    const data = githubProjectsDataSchema.parse(
+      await props.installation({
+        query: githubTrackerQueries.projects,
+        variables: { login: props.login, first: maxProjects },
+      }),
+    );
+    props.budget.record(data.rateLimit);
+    return {
+      projects: data.organization?.projectsV2.nodes ?? [],
+      truncated: data.organization?.projectsV2.pageInfo.hasNextPage ?? false,
+      pages: new InstallationGithubEpicPages({
+        installation: props.installation,
+        budget: props.budget,
+      }),
     };
   }
 
   /** One Project's epics, merged into `read`: an epic already read in another Project gains this one as an initiative. */
   private static async readEpics(props: {
-    graphql: GraphqlCall;
+    pages: EpicPages;
     project: GithubProject;
     read: ReadEpics;
   }): Promise<Epic[]> {
-    const { graphql, project, read } = props;
+    const { pages, project, read } = props;
     const found: Epic[] = [];
     let after: string | null = null;
 
     for (let page = 0; page < maxEpicPages; page += 1) {
-      read.budget.assertRoom();
-      const data = githubEpicsDataSchema.parse(
-        await graphql({
-          query: githubTrackerQueries.epics,
-          variables: {
-            projectId: project.id,
-            first: epicPageSize,
-            after,
-            filter: epicFilter,
-            tickets: maxTicketsPerEpic,
-          },
-        }),
-      );
-      read.budget.record(data.rateLimit);
-      const items = data.node?.items;
-      for (const item of items?.nodes ?? []) {
+      const items = await pages.page({ projectId: project.id, after });
+      for (const item of items.items) {
         const issue = item.content;
         if (issue !== null && issue.labels.epic) {
           if (!read.epics.has(issue.id)) {
@@ -213,8 +271,8 @@ export class GithubTaskTracker implements TaskTracker {
         }
       }
 
-      after = items?.pageInfo.endCursor ?? null;
-      if (items?.pageInfo.hasNextPage !== true || after === null) {
+      after = items.endCursor;
+      if (!items.hasNextPage || after === null) {
         return found;
       }
     }
@@ -275,42 +333,5 @@ export class GithubTaskTracker implements TaskTracker {
     if (issue.subIssues.totalCount > issue.subIssues.nodes.length) {
       read.truncated = true;
     }
-  }
-
-  /** Each ticket found, with the labels, assignees and activity the details query adds, asked for `ticketDetailsBatchSize` at a time. */
-  private static async readTickets(props: {
-    graphql: GraphqlCall;
-    read: ReadEpics;
-  }): Promise<{ tickets: Ticket[]; activity: TicketActivity[] }> {
-    const { graphql, read } = props;
-    const ids = [...read.found.keys()];
-    const details = new Map<string, GithubTicketDetail>();
-
-    for (let start = 0; start < ids.length; start += ticketDetailsBatchSize) {
-      read.budget.assertRoom();
-      const data = githubTicketDetailsDataSchema.parse(
-        await graphql({
-          query: githubTrackerQueries.ticketDetails,
-          variables: { ids: ids.slice(start, start + ticketDetailsBatchSize) },
-        }),
-      );
-      read.budget.record(data.rateLimit);
-      for (const detail of data.nodes) {
-        if (detail !== null) {
-          details.set(detail.id, detail);
-        }
-      }
-    }
-
-    const tickets: Ticket[] = [];
-    const activity: TicketActivity[] = [];
-    for (const [id, { node, epicId, position }] of read.found) {
-      const detail = details.get(id) ?? githubNoTicketDetail;
-      tickets.push(
-        GithubTrackerRecords.ticket({ node, detail, epicId, position }),
-      );
-      activity.push(...GithubTrackerRecords.activity({ node, detail }));
-    }
-    return { tickets, activity };
   }
 }

@@ -4,11 +4,13 @@
   import { API_BASE_URL } from '$app/env/public';
   import type { ConnectableAccount } from '#lib/api/github-account-contracts.ts';
   import { HttpGithubAccounts } from '#lib/api/github-accounts.ts';
+  import { HttpProjectsTokens } from '#lib/api/projects-tokens/projects-tokens.ts';
   import { connectGithubPath } from '#lib/auth/onboarding-route.ts';
   import type { ConnectResult } from '#lib/connections/connect-results.ts';
   import { ConnectGithubFlow } from '#lib/connections/connect-github-flow.ts';
   import { OwnedConnectionRows } from '#lib/connections/owned-connection-rows.ts';
   import ConnectResultBanner from '#lib/connections-ui/ConnectResultBanner.svelte';
+  import ProjectsTokenSection from '#lib/connections-ui/ProjectsTokenSection.svelte';
   import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
   import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
   import { githubConnectionsSection } from '#lib/settings/settings-sections.ts';
@@ -18,6 +20,10 @@
   let accounts = $state<ConnectableAccount[]>([]);
   let addAccountUrl = $state<string | null>(null);
   let result = $state<ConnectResult | null>(null);
+
+  const projectsTokens = HttpProjectsTokens.inBrowser({
+    baseUrl: API_BASE_URL,
+  });
 
   let rows = $derived(
     github?.status === 'loaded'
@@ -79,6 +85,13 @@
             <a class="quiet-link" href={row.manageUrl}>
               Manage on GitHub<span class="visually-hidden"> {row.login}</span>
             </a>
+          {/if}
+          {#if row.personal}
+            <ProjectsTokenSection
+              connectionId={row.id}
+              login={row.login}
+              tokens={projectsTokens}
+            />
           {/if}
         </li>
       {/each}
