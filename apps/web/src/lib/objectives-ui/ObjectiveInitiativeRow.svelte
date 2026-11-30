@@ -4,7 +4,7 @@
   import ObjectiveBadges from '#lib/objectives-ui/ObjectiveBadges.svelte';
   import OverlayMenu from '#lib/objectives-ui/OverlayMenu.svelte';
   import ProgressMeter from '#lib/objectives-ui/ProgressMeter.svelte';
-  import FocusEpic from '#lib/home-ui/FocusEpic.svelte';
+  import ObjectiveEpicRow from '#lib/objectives-ui/ObjectiveEpicRow.svelte';
 
   let {
     initiative,
@@ -24,7 +24,9 @@
     <div class="text">
       <h3>
         <a href={row.href} target="_blank" rel="noreferrer">
-          {row.title}<span class="visually-hidden"> (opens GitHub)</span>
+          {row.title}<span class="visually-hidden">
+            (opens {row.sourceLabel})
+          </span>
         </a>
       </h3>
       <div class="meta">
@@ -37,7 +39,7 @@
   {#if initiative.epics.length > 0}
     <ul class="epics" aria-label={`Epics in ${row.title}`}>
       {#each initiative.epics as epic (epic.row.id)}
-        <FocusEpic
+        <ObjectiveEpicRow
           {epic}
           open={disclosure.isOpen(epic.row.id)}
           ontoggle={() => ontoggle(epic.row.id)}
