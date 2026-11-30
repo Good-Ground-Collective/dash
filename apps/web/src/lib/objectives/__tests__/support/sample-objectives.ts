@@ -11,6 +11,7 @@ export class SampleObjectives {
   static connection(overrides: Partial<Connection> = {}): Connection {
     return {
       id: 'c-acme',
+      provider: 'github',
       accountLogin: 'acme-labs',
       lastSyncedAt: new Date('2026-11-27T11:55:00Z'),
       lastError: null,
@@ -23,6 +24,7 @@ export class SampleObjectives {
     return {
       id: 'E_1',
       connectionId: 'c-acme',
+      provider: 'github',
       title: 'Sign-in with passkeys',
       url: 'https://github.com/acme-labs/api/issues/10',
       status: 'active',
@@ -45,6 +47,7 @@ export class SampleObjectives {
     return {
       id: 'PVT_1',
       connectionId: 'c-acme',
+      provider: 'github',
       title: 'Launch',
       url: 'https://github.com/orgs/acme-labs/projects/1',
       status: 'active',
