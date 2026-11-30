@@ -1,15 +1,17 @@
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AgentSessionRows } from './agents/agent-session-rows.ts';
 import { AgentsStub } from './agents/agents-stub.ts';
 import { BriefingsStub } from './briefings/briefings-stub.ts';
 import { EventStreamStub } from './event-stream-stub.ts';
 import { NeedsYouStub } from './needs-you/needs-you-stub.ts';
+import { SummariesStub } from './summaries/summaries-stub.ts';
 
-/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and the three stubs themselves. */
+/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `SummariesStub` beside them. */
 export class LiveStubs {
   private readonly events = new EventStreamStub();
   private readonly briefings = new BriefingsStub({ events: this.events });
   private readonly needsYou = new NeedsYouStub({ events: this.events });
+  private readonly summaries = new SummariesStub();
   private readonly agents = new AgentsStub({
     events: this.events,
     alsoReported: () =>
@@ -25,6 +27,7 @@ export class LiveStubs {
 
   /** False when the request is none of theirs. */
   serve(props: {
+    request: IncomingMessage;
     response: ServerResponse;
     url: URL;
     signedIn: boolean;
@@ -41,6 +44,8 @@ export class LiveStubs {
       pathname.startsWith('/api/agents/__stub')
     ) {
       this.agents.serve(props);
+    } else if (SummariesStub.serves(pathname)) {
+      void this.summaries.serve(props);
     } else {
       return false;
     }
@@ -51,6 +56,7 @@ export class LiveStubs {
     this.briefings.reset();
     this.needsYou.reset();
     this.agents.reset();
+    this.summaries.reset();
     this.events.drop();
   }
 }

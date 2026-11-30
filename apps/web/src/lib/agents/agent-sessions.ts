@@ -132,6 +132,7 @@ export class AgentSessions {
       liveness: state.liveness,
       livenessChangedAt: state.livenessChangedAt,
       summary: state.summary,
+      shortSummary: state.shortSummary,
       question: state.question,
       error: state.error,
       taskId: state.taskId,

@@ -24,6 +24,7 @@ export class SampleNeedsYouItems {
         benchId: 'studio-mini',
         reporterName: 'studio-mini',
       },
+      sessionSummary: null,
       openedAt: new Date(props.openedAt),
       resolvedAt: null,
     };

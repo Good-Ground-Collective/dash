@@ -198,6 +198,7 @@ export default defineConfig({
       githubCiFailuresStubPort,
     ),
     StubProjects.of('notifications', 4345, 4445),
+    StubProjects.of('summaries', 4346, 4446),
   ],
   webServer: [
     {
@@ -274,6 +275,7 @@ export default defineConfig({
       { port: githubCiFailuresPort, stubPort: githubCiFailuresStubPort },
       { port: connectSettingsPort, stubPort: connectSettingsStubPort },
       { port: 4345, stubPort: 4445 },
+      { port: 4346, stubPort: 4446 },
     ]),
     ...(liveMissionControl === undefined
       ? [
