@@ -26,6 +26,7 @@ describe('ObjectiveRows.of', () => {
       tasks: { items: [], hiddenCount: 0 },
       hints: [],
       dueAfterInitiative: false,
+      sourceLabel: 'GitHub',
     });
   });
 
@@ -39,6 +40,17 @@ describe('ObjectiveRows.of', () => {
 
     expect(row.priority).toEqual({ label: 'P3', fromDash: true });
     expect(row.due).toEqual({ label: 'Due 5 Jan 2027', fromDash: true });
+  });
+});
+
+describe('ObjectiveRows.of source label', () => {
+  it('names GitHub for an epic and an initiative, the only source today', () => {
+    expect(ObjectiveRows.of(SampleObjectives.epic()).sourceLabel).toBe(
+      'GitHub',
+    );
+    expect(ObjectiveRows.of(SampleObjectives.initiative()).sourceLabel).toBe(
+      'GitHub',
+    );
   });
 });
 

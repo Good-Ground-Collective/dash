@@ -90,7 +90,9 @@
       {/if}
       <EpicTasks {row} />
       <a class="line open" href={row.href} target="_blank" rel="noreferrer">
-        Open on GitHub<span class="visually-hidden">: {row.title}</span>
+        Open on {row.sourceLabel}<span class="visually-hidden">
+          : {row.title}
+        </span>
       </a>
     </div>
   {/if}
