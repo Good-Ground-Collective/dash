@@ -6,6 +6,8 @@ export type * from '#src/contracts/connect-flow.ts';
 export * from '#src/contracts/connect-flow-records.ts';
 export * from '#src/contracts/custom-fields.ts';
 export * from '#src/contracts/external-record.ts';
+export type * from '#src/contracts/followable-work/followable-work.ts';
+export * from '#src/contracts/followable-work/followable-work-records.ts';
 export * from '#src/contracts/read-budget/read-budget-report.ts';
 export type * from '#src/contracts/integration.ts';
 export type * from '#src/contracts/projects-token/projects-token.ts';

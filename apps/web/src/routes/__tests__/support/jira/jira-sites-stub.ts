@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 
+import { JiraFollowsStub } from '#support/jira/jira-follows-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
 
 const siteBodySchema = z.object({
@@ -32,16 +33,18 @@ const sentPath = '/__stub/jira-sites';
  * Mission Control's `/api/jira/sites` for the e2e tests, in memory. A token containing
  * `revoked` is refused as rejected credentials, `nosite` as no such site, `nojira` as an
  * account with no Jira access, and `down` as Atlassian not answering. Any other token is
- * kept for the site named, on a synthetic account. `GET /__stub/jira-sites` lists the tokens
+ * kept for the site named, on a synthetic account. The sites' follows and searches are answered by `JiraFollowsStub`. `GET /__stub/jira-sites` lists the tokens
  * browsers sent, so a test can prove what reached Mission Control.
  */
 export class JiraSitesStub {
   private held: HeldSite[] = [];
   private posts: string[] = [];
+  private readonly follows = new JiraFollowsStub();
 
   reset(): void {
     this.held = [];
     this.posts = [];
+    this.follows.reset();
   }
 
   /** Answers the request when `url` is one of the stub's, and says whether it did. */
@@ -51,6 +54,9 @@ export class JiraSitesStub {
     url: URL;
     signedIn: boolean;
   }): Promise<boolean> {
+    if (await this.follows.serve(props)) {
+      return true;
+    }
     if (!JiraSitesStub.handles(props.url.pathname)) {
       return false;
     }

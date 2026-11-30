@@ -302,6 +302,13 @@
       "when": 1796069001228,
       "tag": "0042_bench_pairing_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796073326198,
+      "tag": "0043_jira_follow",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
+import type { JiraFollowListener } from '#src/connections/contracts/jira-follow-listener.ts';
 import type { WebhookEventHandler } from '#src/connections/contracts/webhook-events.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -54,7 +55,7 @@ const objectivesModulePropsSchema = z.object({
  * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, and the resolve route for orphaned overlays.
  */
 export class ObjectivesModule
-  implements HttpModule, WorkflowModule, ConnectListener
+  implements HttpModule, WorkflowModule, ConnectListener, JiraFollowListener
 {
   readonly plugin: FastifyPluginAsyncZod;
   readonly reconcile: ObjectiveReconcile;
@@ -116,6 +117,11 @@ export class ObjectivesModule
 
   async connected(props: { provider: string; userId: string }): Promise<void> {
     await this.workflows.syncPerson({ userId: props.userId });
+  }
+
+  /** Asks for a fresh read of the site, through the same throttled refresh a changed ticket causes on GitHub: at most one read every five minutes. */
+  async followsChanged(props: { connectionId: string }): Promise<void> {
+    await this.workflows.requestRefresh({ connectionId: props.connectionId });
   }
 
   /** Runs inside the workflow that reinstated the connection. */

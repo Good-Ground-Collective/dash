@@ -14,6 +14,11 @@ import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { FakeConnectFlow } from '#src/connections/__tests__/support/fake-connect-flow.ts';
 import {
+  FakeFollowableWorkSearch,
+  InMemoryJiraFollowRepository,
+  RecordingJiraFollowListener,
+} from '#src/connections/__tests__/support/jira-follow-support.ts';
+import {
   InMemoryConnectionRepository,
   InMemoryInstallRequestRepository,
   InMemoryLinkedAccountRepository,
@@ -89,6 +94,9 @@ export class ConnectionsHarness {
     sites: this.jiraSiteRows,
     cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
   });
+  readonly jiraFollowRows = new InMemoryJiraFollowRepository();
+  readonly followableWorkSearch = new FakeFollowableWorkSearch();
+  readonly followListener = new RecordingJiraFollowListener();
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
   readonly module: ConnectionsModule;
   private app: ZodFastifyInstance | undefined;
@@ -115,6 +123,7 @@ export class ConnectionsHarness {
                 }),
                 new FakeJiraIntegration({
                   inspector: this.siteCredentialInspector,
+                  finder: this.followableWorkSearch,
                 }),
               ],
       }),
@@ -136,6 +145,10 @@ export class ConnectionsHarness {
       secret,
       projectsTokenVault: this.projectsTokenVault,
       jiraSiteVault: this.jiraSiteVault,
+      jiraFollowing: {
+        repository: this.jiraFollowRows,
+        listeners: [this.followListener],
+      },
       baseUrl,
       webOrigin,
       listeners: props.listeners,

@@ -1,3 +1,7 @@
+import {
+  type IntegrationRegistry,
+  siteCredentialCapability,
+} from '@dash/integrations-core';
 import type { FastifyRequest } from 'fastify';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
@@ -9,7 +13,12 @@ import {
   jiraSitesSchema,
 } from '#src/connections/contracts/jira-sites.ts';
 import { SignInRequiredError } from '#src/connections/errors.ts';
-import type { JiraSites } from '#src/connections/services/jira-sites/jira-sites.ts';
+import type { JiraSiteThrottle } from '#src/connections/services/jira-site-throttle/jira-site-throttle.ts';
+import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import {
+  type JiraSites,
+  VaultedJiraSites,
+} from '#src/connections/services/jira-sites/jira-sites.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 /**
@@ -80,5 +89,30 @@ export class JiraSiteRoutes {
       throw new SignInRequiredError();
     }
     return userId;
+  }
+
+  /** The routes over the vault, or null when there is no vault or no provider checks Jira site credentials. */
+  static offered(props: {
+    registry: IntegrationRegistry;
+    vault: JiraSiteVault | null;
+    throttle: JiraSiteThrottle;
+    identity: Pick<Identity, 'session'>;
+  }): JiraSiteRoutes | null {
+    const inspector = props.registry
+      .offering(siteCredentialCapability)
+      .find(
+        ({ integration }) => integration.provider === 'jira',
+      )?.implementation;
+    if (props.vault === null || inspector === undefined) {
+      return null;
+    }
+    return new JiraSiteRoutes({
+      sites: new VaultedJiraSites({
+        vault: props.vault,
+        inspector,
+        throttle: props.throttle,
+      }),
+      identity: props.identity,
+    });
   }
 }
