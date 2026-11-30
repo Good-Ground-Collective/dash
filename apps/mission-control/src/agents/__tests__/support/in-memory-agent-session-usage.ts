@@ -107,10 +107,7 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
   }
 
   private static compareBytewise(a: string, b: string): number {
-    if (a === b) {
-      return 0;
-    }
-    return a < b ? -1 : 1;
+    return Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
   }
 
   private static sessionKey(props: {
