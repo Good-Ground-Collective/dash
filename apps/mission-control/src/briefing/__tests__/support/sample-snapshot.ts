@@ -53,6 +53,7 @@ export class SampleSnapshot {
           source: 'github',
           accountLogin: 'acme',
           lastSyncedAt: '2026-11-26T08:00:00.000Z',
+          stale: false,
           lastError: null,
         },
       ],

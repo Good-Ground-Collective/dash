@@ -9,10 +9,12 @@ import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agen
 import {
   BriefingWorld,
   briefedPersonId,
+  syncedAt,
 } from '#src/briefing/__tests__/support/briefing-world.ts';
 import { briefingSnapshotSchema } from '#src/briefing/contracts/briefing-snapshot.ts';
 import { briefingLimits } from '#src/briefing/definitions/briefing-limits/briefing-limits.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 
 describe('briefingSnapshotSchema links', () => {
   it.each([
@@ -82,6 +84,43 @@ describe('SourcedBriefingSnapshot assembly', () => {
       agents: 2,
       benches: 2,
     });
+  });
+});
+
+describe('SourcedBriefingSnapshot connection staleness', () => {
+  const threeHours = 3 * 60 * 60 * 1000;
+
+  it.each([
+    ['exactly three hours before the snapshot', 0, false],
+    ['just past three hours before the snapshot', 1, true],
+  ])(
+    'marks a connection synced %s as stale: %s',
+    async (_name, extra, stale) => {
+      const world = await new BriefingWorld().storeObjectives();
+
+      const digest = await world.snapshot().of({
+        userId: briefedPersonId,
+        now: new Date(syncedAt.getTime() + threeHours + extra),
+        previousBriefingAt: null,
+      });
+
+      expect(digest.connections.map((connection) => connection.stale)).toEqual([
+        stale,
+      ]);
+    },
+  );
+
+  it('marks a connection that has never synced as stale', async () => {
+    const world = new BriefingWorld();
+    world.github.add(GithubFeedFixtures.target());
+
+    const digest = await world
+      .snapshot()
+      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+
+    expect(digest.connections).toMatchObject([
+      { lastSyncedAt: null, stale: true },
+    ]);
   });
 });
 

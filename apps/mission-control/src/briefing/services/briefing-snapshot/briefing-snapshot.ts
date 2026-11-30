@@ -39,6 +39,13 @@ export interface BriefingSnapshot {
   }): Promise<BriefingSnapshotDigest>;
 }
 
+/** What the snapshot reads of one stored connection. */
+interface ConnectionRead {
+  accountLogin: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
 /**
  * The snapshot the briefing writer reads, built from the same readers and assemblies the
  * objectives, GitHub feed and agent sessions endpoints use, so it holds nothing they don't.
@@ -100,16 +107,11 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
       ...BriefingGithubSections.sections(feed),
       agents: BriefingAgentSections.agents(sessions),
       benches: BriefingAgentSections.benches({ principals, sessions }),
-      connections: SourcedBriefingSnapshot.connections([
-        ...objectives.connections.map((connection) => ({
-          source: 'objectives' as const,
-          ...connection,
-        })),
-        ...feed.connections.map((connection) => ({
-          source: 'github' as const,
-          ...connection,
-        })),
-      ]),
+      connections: SourcedBriefingSnapshot.connections({
+        now,
+        objectives: objectives.connections,
+        feed: feed.connections,
+      }),
     };
     const counts: BriefingCounts = {
       objectives: BriefingObjectiveSections.total(objectives),
@@ -147,15 +149,22 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     });
   }
 
-  private static connections(
-    connections: readonly {
-      source: 'objectives' | 'github';
-      accountLogin: string;
-      lastSyncedAt: string | null;
-      lastError: string | null;
-    }[],
-  ): BriefingConnectionDraft[] {
-    return connections
+  private static connections(props: {
+    now: Date;
+    objectives: readonly ConnectionRead[];
+    feed: readonly ConnectionRead[];
+  }): BriefingConnectionDraft[] {
+    const { now } = props;
+    return [
+      ...props.objectives.map((connection) => ({
+        source: 'objectives' as const,
+        ...connection,
+      })),
+      ...props.feed.map((connection) => ({
+        source: 'github' as const,
+        ...connection,
+      })),
+    ]
       .slice(0, briefingLimits.connections)
       .map((connection) => ({
         source: connection.source,
@@ -164,6 +173,10 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
           briefingLimits.nameLength,
         ),
         lastSyncedAt: connection.lastSyncedAt,
+        stale:
+          connection.lastSyncedAt === null ||
+          now.getTime() - new Date(connection.lastSyncedAt).getTime() >
+            briefingLimits.staleConnectionMilliseconds,
         lastError: BriefingText.capped(
           connection.lastError,
           briefingLimits.textLength,
