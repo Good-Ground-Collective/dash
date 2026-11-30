@@ -7,7 +7,7 @@ const actionsAppId = 15_368;
 const repositoryFields = 'id nameWithOwner url isArchived';
 
 /** Twice the 20 px avatar the feed draws, so it stays sharp on a dense screen. */
-export const githubAvatarSize = 40;
+const githubAvatarSize = 40;
 
 const authorFields = `author { login avatarUrl(size: ${githubAvatarSize}) }`;
 
