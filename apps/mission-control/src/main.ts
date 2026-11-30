@@ -9,6 +9,10 @@ import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-yo
 import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { BenchesModule } from '#src/benches/module.ts';
+import { DrizzleBenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
+import { DrizzleBenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
+import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import { BriefingModule } from '#src/briefing/module.ts';
 import { DrizzlePersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
@@ -147,6 +151,14 @@ const agents = new AgentsModule({
   liveEvents,
   principals: servicePrincipals,
 });
+const benches = new BenchesModule({
+  authentication: auth.agentAuthentication,
+  identity: auth.identity,
+  stateRepository: new DrizzleBenchStateRepository({ database }),
+  sampleRepository: new DrizzleBenchMetricSampleRepository({ database }),
+  rollupRepository: new DrizzleBenchMetricRollupRepository({ database }),
+  liveEvents,
+});
 
 const briefings = new DrizzleBriefingRepository({ database });
 const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
@@ -214,6 +226,7 @@ const platform = new PlatformModule({
     }),
     auth,
     agents,
+    benches,
     connections,
     githubFeed,
     objectives,
@@ -228,6 +241,7 @@ const platform = new PlatformModule({
   ],
   workflowModules: [
     agents,
+    benches,
     githubFeed,
     objectives,
     connections,
