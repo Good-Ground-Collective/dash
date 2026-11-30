@@ -14,8 +14,9 @@ import { BriefingText } from '#src/briefing/services/briefing-text/briefing-text
 
 /**
  * Agents and benches from the session state `GET /api/agents/sessions` reads, limited to
- * what the person's own service accounts reported. Benches with a recent heartbeat come first, so the newest active benches survive the cap. A bench's last heartbeat is the latest
- * update among the sessions its key reported, so a bench quiet for a day has none. Service
+ * what the person's own service accounts reported. A bench's last heartbeat is the latest
+ * update among the sessions its key reported, so a bench quiet for a day has none. Benches
+ * with a recent heartbeat come first, so the newest active benches survive the cap. Service
  * principals contribute a bench id and a description, never an email or a scope.
  */
 export class BriefingAgentSections {
