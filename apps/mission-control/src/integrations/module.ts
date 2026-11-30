@@ -6,6 +6,7 @@ import {
   type GithubAppConfig,
   GithubIntegration,
 } from '@dash/integrations-github';
+import { JiraIntegration } from '@dash/integrations-jira';
 
 /**
  * The one place Mission Control names provider packages. Other modules take the registry
@@ -24,6 +25,7 @@ export class IntegrationsModule {
           id: 'github',
           app: props.githubApp ?? undefined,
         }),
+        new JiraIntegration({ id: 'jira' }),
       ],
     });
   }

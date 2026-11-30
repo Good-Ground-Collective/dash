@@ -39,6 +39,6 @@
   },
   "imports": {
     "#lib/*": "./src/lib/*",
-    "#routes/*": "./src/routes/*"
+    "#support/*": "./src/routes/__tests__/support/*"
   }
 }

@@ -1,0 +1,216 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+
+const provider = 'jira';
+
+/** Postgres's unique_violation on the one-site-per-person index, as node-postgres reports it under Drizzle's query error. */
+const duplicateSiteViolationSchema = z.object({
+  cause: z.object({
+    code: z.literal('23505'),
+    constraint: z.literal('connection_jira_credential_person_site_email_idx'),
+  }),
+});
+
+/** A Jira site as stored. `sealedToken` opens only with the Jira token secret. */
+export interface StoredJiraSite {
+  connectionId: string;
+  site: string;
+  email: string;
+  accountName: string;
+  sealedToken: string;
+  lastFour: string;
+  checkedAt: string;
+  connectedAt: string;
+}
+
+export interface JiraSiteRepository {
+  /** Stores the site as a new `guest` connection of the `jira` provider with its credential. Null when `connectedBy` already stored the site with that email, including when two saves race. */
+  save(props: {
+    connectionId: string;
+    connectedBy: string;
+    site: string;
+    email: string;
+    accountId: string;
+    accountName: string;
+    sealedToken: string;
+    lastFour: string;
+  }): Promise<StoredJiraSite | null>;
+  /** The sites `userId` connected, by site address. */
+  list(props: { userId: string }): Promise<StoredJiraSite[]>;
+  find(props: { connectionId: string }): Promise<StoredJiraSite | null>;
+  /** Deletes the connection `userId` made, and with it the credential and anything read through it. False when `userId` has no such site. */
+  remove(props: { connectionId: string; userId: string }): Promise<boolean>;
+}
+
+const drizzleJiraSiteRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+export class DrizzleJiraSiteRepository implements JiraSiteRepository {
+  private readonly database: Database;
+
+  constructor(props: z.input<typeof drizzleJiraSiteRepositoryPropsSchema>) {
+    this.database = drizzleJiraSiteRepositoryPropsSchema.parse(props).database;
+  }
+
+  async save(props: {
+    connectionId: string;
+    connectedBy: string;
+    site: string;
+    email: string;
+    accountId: string;
+    accountName: string;
+    sealedToken: string;
+    lastFour: string;
+  }): Promise<StoredJiraSite | null> {
+    const connectionId = await this.insertUnlessDuplicate(props);
+    return connectionId === null ? null : this.find({ connectionId });
+  }
+
+  async list(props: { userId: string }): Promise<StoredJiraSite[]> {
+    const rows = await this.rows()
+      .where(
+        and(
+          eq(connectionTable.provider, provider),
+          eq(connectionTable.connectedBy, props.userId),
+        ),
+      )
+      .orderBy(
+        asc(connectionJiraCredentialTable.site),
+        asc(connectionJiraCredentialTable.email),
+      );
+    return rows.map((row) => JiraSiteRows.stored(row));
+  }
+
+  async find(props: { connectionId: string }): Promise<StoredJiraSite | null> {
+    const [row] = await this.rows().where(
+      and(
+        eq(connectionTable.provider, provider),
+        eq(connectionTable.id, props.connectionId),
+      ),
+    );
+    return row === undefined ? null : JiraSiteRows.stored(row);
+  }
+
+  async remove(props: {
+    connectionId: string;
+    userId: string;
+  }): Promise<boolean> {
+    const removed = await this.database.orm
+      .delete(connectionTable)
+      .where(
+        and(
+          eq(connectionTable.id, props.connectionId),
+          eq(connectionTable.provider, provider),
+          eq(connectionTable.connectedBy, props.userId),
+        ),
+      )
+      .returning({ id: connectionTable.id });
+    return removed.length > 0;
+  }
+
+  private async insertUnlessDuplicate(props: {
+    connectionId: string;
+    connectedBy: string;
+    site: string;
+    email: string;
+    accountId: string;
+    accountName: string;
+    sealedToken: string;
+    lastFour: string;
+  }): Promise<string | null> {
+    try {
+      return await this.database.orm.transaction(async (transaction) => {
+        const [existing] = await transaction
+          .select({
+            connectionId: connectionJiraCredentialTable.connectionId,
+          })
+          .from(connectionJiraCredentialTable)
+          .where(
+            and(
+              eq(connectionJiraCredentialTable.connectedBy, props.connectedBy),
+              eq(connectionJiraCredentialTable.site, props.site),
+              eq(connectionJiraCredentialTable.email, props.email),
+            ),
+          );
+        if (existing !== undefined) {
+          return null;
+        }
+
+        await transaction.insert(connectionTable).values({
+          id: props.connectionId,
+          provider,
+          kind: 'guest',
+          accountExternalId: props.accountId,
+          accountLogin: props.accountName,
+          accountKind: 'user',
+          accountUrl: `https://${props.site}`,
+          connectedBy: props.connectedBy,
+        });
+        await transaction.insert(connectionJiraCredentialTable).values({
+          connectionId: props.connectionId,
+          connectedBy: props.connectedBy,
+          site: props.site,
+          email: props.email,
+          sealedToken: props.sealedToken,
+          lastFour: props.lastFour,
+        });
+        return props.connectionId;
+      });
+    } catch (cause) {
+      if (duplicateSiteViolationSchema.safeParse(cause).success) {
+        return null;
+      }
+      throw cause;
+    }
+  }
+
+  private rows() {
+    return this.database.orm
+      .select({
+        connectionId: connectionTable.id,
+        accountName: connectionTable.accountLogin,
+        connectedAt: connectionTable.createdAt,
+        site: connectionJiraCredentialTable.site,
+        email: connectionJiraCredentialTable.email,
+        sealedToken: connectionJiraCredentialTable.sealedToken,
+        lastFour: connectionJiraCredentialTable.lastFour,
+        checkedAt: connectionJiraCredentialTable.checkedAt,
+      })
+      .from(connectionTable)
+      .innerJoin(
+        connectionJiraCredentialTable,
+        eq(connectionJiraCredentialTable.connectionId, connectionTable.id),
+      );
+  }
+}
+
+interface JiraSiteRow {
+  connectionId: string;
+  accountName: string;
+  connectedAt: Date;
+  site: string;
+  email: string;
+  sealedToken: string;
+  lastFour: string;
+  checkedAt: Date;
+}
+
+class JiraSiteRows {
+  static stored(row: JiraSiteRow): StoredJiraSite {
+    return {
+      connectionId: row.connectionId,
+      site: row.site,
+      email: row.email,
+      accountName: row.accountName,
+      sealedToken: row.sealedToken,
+      lastFour: row.lastFour,
+      checkedAt: row.checkedAt.toISOString(),
+      connectedAt: row.connectedAt.toISOString(),
+    };
+  }
+}

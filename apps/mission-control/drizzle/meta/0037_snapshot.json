@@ -1,5 +1,5 @@
 {
-  "id": "9b8e5e97-7ce8-45c5-8196-34a54b9d9227",
+  "id": "7c8a8022-af38-4269-9817-3d8f3add4018",
   "prevId": "4cb413f9-d109-481c-9533-e4200113f572",
   "version": "7",
   "dialect": "postgresql",
@@ -1697,77 +1697,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.bench_config": {
-      "name": "bench_config",
-      "schema": "",
-      "columns": {
-        "principal_id": {
-          "name": "principal_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "os": {
-          "name": "os",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "watch_added": {
-          "name": "watch_added",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "watch_removed": {
-          "name": "watch_removed",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "sampling_interval_seconds": {
-          "name": "sampling_interval_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "bench_config_principal_id_service_profile_principal_id_fk": {
-          "name": "bench_config_principal_id_service_profile_principal_id_fk",
-          "tableFrom": "bench_config",
-          "tableTo": "service_profile",
-          "columnsFrom": [
-            "principal_id"
-          ],
-          "columnsTo": [
-            "principal_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bench_config_sampling_interval_check": {
-          "name": "bench_config_sampling_interval_check",
-          "value": "\"bench_config\".\"sampling_interval_seconds\" is null or \"bench_config\".\"sampling_interval_seconds\" between 1 and 3600"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.bench_metric_rollup": {
       "name": "bench_metric_rollup",
       "schema": "",
@@ -2581,6 +2510,131 @@
           ]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.connection_jira_credential": {
+      "name": "connection_jira_credential",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "connected_by": {
+          "name": "connected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "site": {
+          "name": "site",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealed_token": {
+          "name": "sealed_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_four": {
+          "name": "last_four",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "connection_jira_credential_person_site_email_idx": {
+          "name": "connection_jira_credential_person_site_email_idx",
+          "columns": [
+            {
+              "expression": "connected_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "site",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "connection_jira_credential_connection_id_connection_id_fk": {
+          "name": "connection_jira_credential_connection_id_connection_id_fk",
+          "tableFrom": "connection_jira_credential",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "connection_jira_credential_connected_by_user_id_fk": {
+          "name": "connection_jira_credential_connected_by_user_id_fk",
+          "tableFrom": "connection_jira_credential",
+          "tableTo": "user",
+          "columnsFrom": [
+            "connected_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

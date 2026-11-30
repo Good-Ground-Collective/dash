@@ -3,6 +3,7 @@ import type { CheckJobLogs } from '#src/contracts/check-job/check-job-logs.ts';
 import type { ConnectFlow } from '#src/contracts/connect-flow.ts';
 import type { CustomFieldReader } from '#src/contracts/custom-fields.ts';
 import type { ProjectsTokenInspector } from '#src/contracts/projects-token/projects-token.ts';
+import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
 import type { TaskTracker } from '#src/contracts/task-tracker.ts';
 import { Capability } from '#src/definitions/capabilities/capability.ts';
@@ -39,3 +40,8 @@ export const checkJobLogsCapability = new Capability<CheckJobLogs>({
 export const projectsTokenCapability = new Capability<ProjectsTokenInspector>({
   name: 'projects-token',
 });
+
+/** Checking the email and API token a person gives for one of the provider's sites, for `guest` connections. */
+export const siteCredentialCapability = new Capability<SiteCredentialInspector>(
+  { name: 'site-credential' },
+);

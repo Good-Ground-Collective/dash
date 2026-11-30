@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { BenchesStub } from '#routes/__tests__/support/benches/benches-stub.ts';
-import { PushStub } from '#routes/__tests__/support/push/push-stub.ts';
-import { StubRequest } from '#routes/__tests__/support/stub-request.ts';
+import { BenchesStub } from '#support/benches/benches-stub.ts';
+import { PushStub } from '#support/push/push-stub.ts';
+import { StubRequest } from '#support/stub-request.ts';
 
 const servedPaths = /^\/api\/(push|benches)\//u;
 

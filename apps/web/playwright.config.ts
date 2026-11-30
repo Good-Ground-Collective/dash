@@ -61,6 +61,8 @@ const connectSettingsStubPort = 4441;
 const orphansPort = 4343;
 const benchSettingsPort = 4352;
 const benchSettingsStubPort = 4452;
+const jiraSettingsPort = 4347;
+const jiraSettingsStubPort = 4447;
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
@@ -84,6 +86,7 @@ export default defineConfig({
         '**/recovery-codes.e2e.test.ts',
         '**/connect-github.e2e.test.ts',
         '**/connect-github-settings.e2e.test.ts',
+        '**/jira-settings.e2e.test.ts',
         '**/second-passkey.e2e.test.ts',
         '**/home.e2e.test.ts',
         '**/briefing-card.e2e.test.ts',
@@ -180,6 +183,7 @@ export default defineConfig({
       connectSettingsPort,
       connectSettingsStubPort,
     ),
+    StubProjects.of('jira-settings', jiraSettingsPort, jiraSettingsStubPort),
     StubProjects.of('home', homePort, homeStubPort),
     StubProjects.of('briefing-card', briefingCardPort, briefingCardStubPort),
     StubProjects.of('github-feed', feedPort, feedStubPort),
@@ -280,6 +284,7 @@ export default defineConfig({
       { port: githubCiPort, stubPort: githubCiStubPort },
       { port: githubCiFailuresPort, stubPort: githubCiFailuresStubPort },
       { port: connectSettingsPort, stubPort: connectSettingsStubPort },
+      { port: jiraSettingsPort, stubPort: jiraSettingsStubPort },
       { port: 4345, stubPort: 4445 },
       { port: 4346, stubPort: 4446 },
     ]),

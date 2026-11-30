@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+
+import { WebPushEnvironmentValues } from '#src/platform/definitions/config/__tests__/support/web-push-environment-values.ts';
+import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
+import { ConfigError } from '#src/platform/errors.ts';
+
+const baseEnv = {
+  DATABASE_URL: 'postgres://dash:dash@127.0.0.1:54329/mission_control',
+  BETTER_AUTH_SECRET: 'production-secret-that-is-long-enough',
+  PROJECTS_TOKEN_SECRET: 'projects-token-secret-that-is-long-enough',
+  JIRA_TOKEN_SECRET: 'jira-token-secret-that-is-long-enough-here',
+  GITHUB_APP_ID: '5947367',
+  GITHUB_APP_SLUG: 'good-ground-dash',
+  GITHUB_APP_CLIENT_ID: 'Iv23-client',
+  GITHUB_APP_CLIENT_SECRET: 'client-secret',
+  GITHUB_APP_PRIVATE_KEY: 'pem',
+  GITHUB_WEBHOOK_SECRET: 'webhook-secret',
+};
+const productionEnv = {
+  ...baseEnv,
+  ...WebPushEnvironmentValues.environment(),
+  NODE_ENV: 'production',
+  BETTER_AUTH_URL: 'https://api.dash.doublel.studio',
+};
+const developmentEnv = {
+  ...baseEnv,
+  NODE_ENV: 'development',
+  BETTER_AUTH_URL: 'http://localhost:3000',
+};
+
+describe('AppConfig Jira token secret', () => {
+  it('is read from the environment', () => {
+    expect(new AppConfig(productionEnv).jiraTokenSecret).toBe(
+      productionEnv.JIRA_TOKEN_SECRET,
+    );
+  });
+
+  it('is required in production', () => {
+    const { JIRA_TOKEN_SECRET: omitted, ...withoutSecret } = productionEnv;
+
+    expect(omitted).toBeDefined();
+    expect(() => new AppConfig(withoutSecret)).toThrow(ConfigError);
+    expect(
+      () => new AppConfig({ ...withoutSecret, JIRA_TOKEN_SECRET: '' }),
+    ).toThrow(ConfigError);
+  });
+
+  it('is optional outside production, where the Jira sites are off', () => {
+    const { JIRA_TOKEN_SECRET: secret, ...withoutSecret } = developmentEnv;
+
+    expect(new AppConfig(withoutSecret).jiraTokenSecret).toBeNull();
+    expect(new AppConfig(developmentEnv).jiraTokenSecret).toBe(secret);
+  });
+
+  it('refuses a short secret', () => {
+    expect(
+      () => new AppConfig({ ...productionEnv, JIRA_TOKEN_SECRET: 'short' }),
+    ).toThrow(ConfigError);
+  });
+
+  it('refuses the auth secret and the Projects token secret in its place', () => {
+    expect(
+      () =>
+        new AppConfig({
+          ...productionEnv,
+          JIRA_TOKEN_SECRET: productionEnv.BETTER_AUTH_SECRET,
+        }),
+    ).toThrow(ConfigError);
+    expect(
+      () =>
+        new AppConfig({
+          ...productionEnv,
+          JIRA_TOKEN_SECRET: productionEnv.PROJECTS_TOKEN_SECRET,
+        }),
+    ).toThrow(ConfigError);
+  });
+});
