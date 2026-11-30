@@ -92,7 +92,7 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
 /**
  * The connections module delivering GitHub webhooks to the objectives' refresh handlers on
  * DBOS over a disposable database. Reads only record the connection they were asked for, and
- * a requested refresh waits one second instead of ten.
+ * a requested refresh waits one second instead of fifteen minutes.
  */
 export class DbosObjectiveRefreshFixture {
   readonly harness = new ConnectionsHarness();
