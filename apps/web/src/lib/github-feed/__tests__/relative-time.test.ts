@@ -32,6 +32,12 @@ describe('RelativeTime.since', () => {
     expect(RelativeTime.since(Clock.ago(seconds))).toBe(words);
   });
 
+  it('measures against an explicit now instead of the wall clock', () => {
+    const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+
+    expect(RelativeTime.since(Clock.ago(0), later)).toBe('2 hours ago');
+  });
+
   it('reads a time in the future as just now', () => {
     expect(RelativeTime.since(Clock.ago(-120))).toBe('just now');
   });

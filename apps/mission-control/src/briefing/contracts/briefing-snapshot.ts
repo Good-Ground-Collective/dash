@@ -169,7 +169,11 @@ const connectionDraftSchema = z.object({
   source: z.enum(['objectives', 'github']),
   accountLogin: nameSchema,
   lastSyncedAt: timestampSchema.nullable(),
-  truncated: z.boolean().nullable(),
+  stale: z
+    .boolean()
+    .describe(
+      'True when the connection has never synced or last synced more than three hours before the snapshot was taken.',
+    ),
   lastError: textSchema.nullable(),
 });
 

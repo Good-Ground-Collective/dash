@@ -13,6 +13,7 @@ export const briefingLimits = {
   nameLength: 100,
   fallbackWindowMilliseconds: 24 * 60 * 60 * 1000,
   agentWindowMilliseconds: 24 * 60 * 60 * 1000,
+  staleConnectionMilliseconds: 3 * 60 * 60 * 1000,
   budgetCharacters: 24_000,
   maxActions: 3,
   openingSentences: { min: 1, max: 3 },

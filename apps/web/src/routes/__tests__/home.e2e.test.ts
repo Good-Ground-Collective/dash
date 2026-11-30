@@ -157,8 +157,7 @@ test('the briefing shows its opening, actions and closing, how fresh it is, its 
     region.getByRole('link', { name: 'the nightly build' }),
   ).toHaveAttribute('href', 'https://github.com/acme-labs/api/actions/runs/7');
   await expect(region).toContainText('Generated 20 minutes ago');
-  await expect(region).toContainText('Data from 21 minutes ago');
-  await expect(region).not.toContainText('stale');
+  await expect(region).not.toContainText(/data from/i);
   await expect(region).toContainText(
     'Sources: 4 objectives · 2 review requests · 1 of your PRs · 1 failed run · 3 agents · 2 benches',
   );
