@@ -11,7 +11,7 @@ class Refused {
       statusCode,
       {},
       '',
-      'https://push.example.com/send/abc',
+      'https://fcm.googleapis.com/fcm/send/send/abc',
     );
   }
 }

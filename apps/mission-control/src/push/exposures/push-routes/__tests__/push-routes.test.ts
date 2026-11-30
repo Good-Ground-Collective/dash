@@ -9,7 +9,7 @@ import {
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
-const endpoint = 'https://push.example.com/send/abc123';
+const endpoint = 'https://fcm.googleapis.com/fcm/send/abc123';
 
 class Key {
   static bytes(props: { length: number; first?: number }): string {
@@ -185,14 +185,40 @@ describe('POST /api/push/subscriptions when it stores', () => {
   });
 });
 
+describe('POST /api/push/subscriptions for each push service', () => {
+  it.each([
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+  ])('accepts %s', async (pushEndpoint) => {
+    const harness = Served.harness();
+
+    const response = await Served.subscribe({
+      harness,
+      userId: adaId,
+      body: { endpoint: pushEndpoint, keys },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(harness.subscriptions.endpointsOf(adaId)).toEqual([pushEndpoint]);
+  });
+});
+
 describe('POST /api/push/subscriptions when it refuses', () => {
   it.each([
-    ['a plain-http endpoint', { endpoint: 'http://push.example.com/x', keys }],
+    [
+      'a plain-http endpoint',
+      { endpoint: 'http://fcm.googleapis.com/x', keys },
+    ],
     ['a missing key', { endpoint, keys: { p256dh: keys.p256dh } }],
     ['no endpoint', { keys }],
     ['an endpoint that is not a URL', { endpoint: 'not a url', keys }],
     ['an IPv4 endpoint', { endpoint: 'https://127.0.0.1/x', keys }],
     ['an IPv6 endpoint', { endpoint: 'https://[::1]/x', keys }],
+    [
+      'a host that only embeds an address',
+      { endpoint: 'https://127.0.0.1.nip.io/x', keys },
+    ],
+    ['an unknown host', { endpoint: 'https://attacker.example.com/x', keys }],
     ['a localhost endpoint', { endpoint: 'https://localhost/x', keys }],
     ['a single-label endpoint', { endpoint: 'https://intranet/x', keys }],
     [

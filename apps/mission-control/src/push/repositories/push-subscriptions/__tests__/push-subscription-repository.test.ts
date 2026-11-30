@@ -19,8 +19,8 @@ import { PushDatabase } from '#src/push/__tests__/support/push-database.ts';
 const databaseUrl = inject('databaseUrl');
 let store: PushDatabase | undefined;
 
-const first = 'https://push.example.com/send/first';
-const second = 'https://push.example.com/send/second';
+const first = 'https://fcm.googleapis.com/fcm/send/send/first';
+const second = 'https://fcm.googleapis.com/fcm/send/send/second';
 const keys = { p256dh: 'p256dh-key', auth: 'auth-secret' };
 
 beforeAll(async () => {
@@ -49,7 +49,7 @@ describe.skipIf(databaseUrl === null)(
       await subscriptions.save({ userId: adaId, endpoint: second, ...keys });
       await subscriptions.save({
         userId: graceId,
-        endpoint: 'https://push.example.com/send/grace',
+        endpoint: 'https://fcm.googleapis.com/fcm/send/send/grace',
         ...keys,
       });
 

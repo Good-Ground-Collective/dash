@@ -1,6 +1,6 @@
-import { isIP } from 'node:net';
-
 import { z } from 'zod';
+
+import { PushEndpoints } from '#src/push/definitions/push-endpoints/push-endpoints.ts';
 
 const base64UrlSchema = z
   .string()
@@ -13,29 +13,12 @@ class SubscriptionKeys {
   }
 }
 
-class PushEndpoints {
-  /** A public DNS name: the server posts to this address, so an IP literal, `localhost` or a single-label name that resolves inside a network is refused. */
-  static isPublicHost(hostname: string): boolean {
-    const host = hostname.replace(/^\[|\]$/gu, '').toLowerCase();
-    return (
-      isIP(host) === 0 &&
-      host.includes('.') &&
-      host !== 'localhost' &&
-      !host.endsWith('.localhost') &&
-      !host.endsWith('.local') &&
-      !host.endsWith('.internal')
-    );
-  }
-}
-
 const endpointSchema = z
   .url({ protocol: /^https$/u })
   .max(2048)
   .refine(
-    (value) =>
-      URL.canParse(value) &&
-      PushEndpoints.isPublicHost(new URL(value).hostname),
-    'Expected the https address of a push service, not an IP address or an internal host',
+    (value) => PushEndpoints.isAllowed(value),
+    'Expected the https address of a known push service',
   )
   .describe(
     "The push service's address for this browser. It uniquely identifies the browser's subscription",
