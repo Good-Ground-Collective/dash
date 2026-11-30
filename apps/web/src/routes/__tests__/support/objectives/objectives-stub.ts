@@ -12,6 +12,7 @@ const scenarioSchema = z.enum([
   'first-sync',
   'empty',
   'populated',
+  'sync-error',
   'failing',
 ]);
 
@@ -44,7 +45,9 @@ interface StubJson {
 /**
  * Mission Control's `GET /objectives` and `PATCH /objectives/:id/overlay` for `MissionControlStub`.
  * Until a scenario is picked, objectives follow GitHub: none while it isn't connected, the
- * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one, and
+ * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
+ * the `sync-error` scenario is the populated tracker whose last read failed,
+ * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
  * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
@@ -53,13 +56,18 @@ interface StubJson {
  */
 export class ObjectivesStub {
   private readonly githubConnected: () => boolean;
+  private readonly publish: (frame: { type: string; data: object }) => void;
   private scenario: Scenario | null = null;
   private overlays = ObjectivesStub.seededOverlays();
   private claimed = new Set<string>();
   private orphans = new Map<string, StubOrphan>();
 
-  constructor(props: { githubConnected: () => boolean }) {
+  constructor(props: {
+    githubConnected: () => boolean;
+    publish: (frame: { type: string; data: object }) => void;
+  }) {
     this.githubConnected = props.githubConnected;
+    this.publish = props.publish;
   }
 
   reset(): void {
@@ -98,6 +106,7 @@ export class ObjectivesStub {
       this.scenario = scenarioSchema.parse(url.searchParams.get('name'));
       return { status: 200, body: { scenario: this.scenario } };
     }
+    if (url.pathname === '/objectives/__stub/synced') return this.synced();
     if (url.pathname === '/objectives/__stub/claim') {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
@@ -155,10 +164,14 @@ export class ObjectivesStub {
       provider: 'github',
       accountLogin: 'acme-labs',
       lastSyncedAt: scenario === 'first-sync' ? null : ObjectivesItems.ago(6),
-      lastError: null,
+      lastError:
+        scenario === 'sync-error' ? 'GitHub rate-limited the read.' : null,
       truncated: scenario === 'first-sync' ? null : false,
     };
-    const items = scenario === 'populated' ? ObjectivesItems.initiatives() : [];
+    const items =
+      scenario === 'populated' || scenario === 'sync-error'
+        ? ObjectivesItems.initiatives()
+        : [];
     const shown = (wire: { status: string }) => statuses.includes(wire.status);
     const initiatives = items
       .map((item) => ({
@@ -173,6 +186,12 @@ export class ObjectivesStub {
       }))
       .filter(shown);
     return { connections: [connection], initiatives };
+  }
+
+  private synced(): StubJson {
+    const data = { connectionId: acmeConnectionId };
+    this.publish({ type: 'objectives.synced', data });
+    return { status: 200, body: { published: true } };
   }
 
   private listOrphans() {

@@ -91,4 +91,17 @@
     color: var(--ink-muted);
     text-decoration: none;
   }
+
+  @media (width < 40rem) {
+    .task {
+      align-items: center;
+    }
+
+    .title,
+    .more {
+      display: flex;
+      align-items: center;
+      min-height: var(--touch-target);
+    }
+  }
 </style>

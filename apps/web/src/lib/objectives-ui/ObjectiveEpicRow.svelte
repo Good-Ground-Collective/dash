@@ -246,4 +246,12 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
+
+  @media (width < 40rem) {
+    a.line {
+      display: flex;
+      align-items: center;
+      min-height: var(--touch-target);
+    }
+  }
 </style>

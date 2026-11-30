@@ -1,0 +1,120 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { ObjectiveFilter } from '#lib/objectives/objective-filter.ts';
+  import { ObjectiveSyncStatus } from '#lib/objectives/sync/objective-sync-status.ts';
+  import { ObjectivesView } from '#lib/objectives/objectives-view.ts';
+  import { LiveObjectivesRefresh } from '#lib/objectives/live-objectives-refresh.ts';
+  import ObjectiveSyncList from '#lib/objectives-ui/ObjectiveSyncList.svelte';
+  import ObjectivesFilter from '#lib/objectives-ui/ObjectivesFilter.svelte';
+  import ObjectivesList from '#lib/objectives-ui/ObjectivesList.svelte';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  const liveEvents = getLiveEventStream();
+
+  let now = $state(new Date());
+
+  $effect(() => {
+    void data;
+    now = new Date();
+  });
+
+  onMount(() =>
+    new ClockRefresh({
+      refresh: () => {
+        now = new Date();
+      },
+    }).start(),
+  );
+
+  $effect(() =>
+    new LiveObjectivesRefresh({
+      stream: liveEvents,
+      refresh: () => invalidateAll(),
+    }).start(),
+  );
+
+  let filter = $derived(new ObjectiveFilter({ url: page.url }));
+  let status = $derived(new ObjectivesView({ state: data.objectives }).status);
+  let filterable = $derived(status === 'ready' || status === 'filtered-out');
+  let sources = $derived(
+    data.objectives.status === 'loaded'
+      ? new ObjectiveSyncStatus({
+          connections: data.objectives.objectives.connections,
+          now,
+        }).sources
+      : [],
+  );
+</script>
+
+<svelte:head>
+  <title>Objectives · Dash</title>
+</svelte:head>
+
+<section class="objectives" aria-labelledby="objectives-title">
+  <header class="intro">
+    <h1 id="objectives-title">Objectives</h1>
+    <p class="muted">
+      Every initiative you follow, with its progress and target date. Rows open
+      on their tracker.
+    </p>
+  </header>
+
+  {#if sources.length > 0}
+    <ObjectiveSyncList {sources} />
+  {/if}
+
+  <div class="panel">
+    {#if filterable}
+      <div class="controls">
+        <ObjectivesFilter options={filter.options} />
+      </div>
+    {/if}
+    <ObjectivesList
+      objectives={data.objectives}
+      orphans={data.orphans}
+      targets={data.everyObjective}
+      connectionNotices={false}
+    />
+  </div>
+</section>
+
+<style>
+  .objectives {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.015em;
+    line-height: var(--line-height-tight);
+  }
+
+  .muted {
+    margin-top: var(--space-1);
+    color: var(--ink-muted);
+  }
+
+  .panel {
+    min-width: 0;
+    overflow: hidden;
+    background: var(--surface);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .controls {
+    padding: var(--space-3) var(--density-row-inline);
+    border-bottom: var(--border-hairline) solid var(--line);
+  }
+</style>

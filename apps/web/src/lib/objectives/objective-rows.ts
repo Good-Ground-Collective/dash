@@ -7,6 +7,7 @@ import type {
   ObjectiveStatus,
 } from '#lib/api/objectives-contracts.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import { ObjectiveSources } from '#lib/objectives/sync/objective-sources.ts';
 
 type Objective = InitiativeObjective | EpicObjective;
 type Update = NonNullable<Objective['latestUpdate']>;
@@ -61,9 +62,6 @@ export interface ObjectiveRow {
   sourceLabel: string;
 }
 
-/** The only tracker the feed carries today. */
-const defaultSourceLabel = 'GitHub';
-
 const hintLabels = {
   all_tickets_closed: 'All tickets closed',
   all_epics_closed: 'All epics closed',
@@ -110,7 +108,7 @@ export class ObjectiveRows {
       hints: objective.hints.map((hint) => hintLabels[hint]),
       dueAfterInitiative:
         'dueAfterInitiative' in objective && objective.dueAfterInitiative,
-      sourceLabel: defaultSourceLabel,
+      sourceLabel: ObjectiveSources.label(objective.provider),
     };
   }
 

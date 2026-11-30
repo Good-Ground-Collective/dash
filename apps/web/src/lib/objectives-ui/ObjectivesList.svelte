@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
-  import { HomeDisclosure } from '#lib/home/home-disclosure.ts';
+  import { ObjectiveDisclosure } from '#lib/objectives/objective-disclosure.ts';
   import {
     type ObjectivesState,
     ObjectivesView,
@@ -17,10 +17,13 @@
     objectives,
     orphans,
     targets,
+    connectionNotices = true,
   }: {
     objectives: ObjectivesState;
     orphans: OrphanedObjective[];
     targets: ObjectivesState | null;
+    /** Off where the page already shows each connection's error beside its sync time. */
+    connectionNotices?: boolean;
   } = $props();
 
   let moveTargets = $derived(OrphanTargets.from(targets));
@@ -28,15 +31,17 @@
   let dropped = $derived(OrphanActions.dropped(page.form));
 
   let view = $derived(new ObjectivesView({ state: objectives }));
-  let disclosure = $state(new HomeDisclosure());
+  let disclosure = $state(new ObjectiveDisclosure());
 </script>
 
-{#each view.notices as notice (notice.id)}
-  <p class="connection-notice" role="status">
-    <span class="login">{notice.login}</span>
-    {notice.message}
-  </p>
-{/each}
+{#if connectionNotices}
+  {#each view.notices as notice (notice.id)}
+    <p class="connection-notice" role="status">
+      <span class="login">{notice.login}</span>
+      {notice.message}
+    </p>
+  {/each}
+{/if}
 {#if dropped !== null}
   <p class="connection-notice" role="status">
     {OrphanWording.moved(dropped)}

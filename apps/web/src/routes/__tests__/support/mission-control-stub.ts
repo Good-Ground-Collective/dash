@@ -52,6 +52,7 @@ export class MissionControlStub {
   private readonly github = new GithubStub({ webOrigin: () => this.webOrigin });
   private readonly objectives = new ObjectivesStub({
     githubConnected: () => this.github.connected(),
+    publish: (frame) => this.live.publish(frame),
   });
   private readonly live = new LiveStubs();
   private readonly onboarding = new OnboardingStub({
