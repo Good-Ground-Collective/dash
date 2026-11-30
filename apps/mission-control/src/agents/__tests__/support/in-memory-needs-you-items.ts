@@ -217,6 +217,7 @@ export class InMemoryNeedsYouItems
       machine: own?.machine ?? null,
       benchId: source.benchId,
       reporterName: source.reporterName,
+      hue: source.hue,
     };
   }
 

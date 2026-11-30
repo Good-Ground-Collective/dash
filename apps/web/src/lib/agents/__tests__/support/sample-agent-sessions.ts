@@ -61,6 +61,7 @@ export class SampleAgentSessions {
       reporterName: `${sessionId}-hooks`,
       benchId: props.benchId === undefined ? 'studio' : props.benchId,
       harness: 'claude-code',
+      hue: 'blue',
       parent: parent === null ? null : SampleAgentSessions.activity(parent),
       subagents: props.subagents ?? [],
     };
@@ -79,6 +80,7 @@ export class SampleAgentSessions {
       reporterName: `${props.sessionId}-hooks`,
       benchId: props.benchId === undefined ? 'studio' : props.benchId,
       harness: 'claude-code',
+      hue: 'blue',
       ...SampleAgentSessions.activity(props.activity),
     };
   }

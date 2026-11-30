@@ -161,6 +161,7 @@ export class PushDeliveryFixture {
       reporterName: 'seth-laptop',
       benchId: 'studio-mac',
       reportedBy: reporterId,
+      hue: 'blue',
       message: AgentHeartbeatFixtures.message({
         seq: 1,
         sessionId: 'quiet-session',

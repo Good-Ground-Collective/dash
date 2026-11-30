@@ -5,6 +5,7 @@ import {
 import { z } from 'zod';
 
 import { agentIdentifierSchema } from '#src/auth/contracts/service-account.ts';
+import type { CharacterHue } from '#src/auth/definitions/character-hues/character-hues.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -181,5 +182,7 @@ export interface AgentHeartbeatRecord {
   benchId: string | null;
   /** The principal whose key reported it. Dedupe and session state are scoped to it. */
   reportedBy: string;
+  /** The reporting account's colour, kept with its session so Dash draws the agent in it. */
+  hue: CharacterHue;
   message: AgentHeartbeatMessage;
 }

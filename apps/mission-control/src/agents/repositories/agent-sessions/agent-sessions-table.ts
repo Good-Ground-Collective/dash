@@ -31,6 +31,7 @@ export const agentSessionTable = pgTable(
     reporterName: text('reporter_name').notNull(),
     benchId: text('bench_id'),
     harness: text('harness').notNull(),
+    hue: text('hue').notNull().default('neutral'),
     status: text('status', { enum: agentHeartbeatStatuses }).notNull(),
     liveness: text('liveness', { enum: agentLivenesses })
       .notNull()

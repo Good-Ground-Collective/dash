@@ -2,7 +2,9 @@
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
+  import { NeedsYouSpriteState } from '#lib/needs-you/needs-you-sprite-state.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
+  import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
   import { SessionSummary } from '#lib/summaries/session-summary.ts';
   import { getSummaryPreference } from '#lib/summaries/summary-preference.ts';
 
@@ -16,6 +18,7 @@
     void now;
     return RelativeTime.since(item.openedAt);
   });
+  const spriteSize = 32;
   const preference = getSummaryPreference();
 
   let said = $derived(
@@ -33,6 +36,22 @@
 </script>
 
 <li class="item">
+  {#if item.kind !== 'orphaned_objective' && item.where !== null}
+    <AgentSprite
+      name={item.where.reporterName}
+      harness={item.where.harness}
+      hue={item.where.hue}
+      state={NeedsYouSpriteState.of(item)}
+      size={spriteSize}
+    />
+  {:else}
+    <span
+      class="sprite-slot"
+      style:width="{spriteSize}px"
+      style:height="{spriteSize}px"
+      aria-hidden="true"
+    ></span>
+  {/if}
   <span class="pill">{NeedsYouWording.pill(item)}</span>
   <div class="body">
     <p class="headline">{NeedsYouWording.headline(item)}</p>
@@ -71,6 +90,10 @@
 
   .item:not(:first-child) {
     border-top: var(--border-hairline) solid var(--line);
+  }
+
+  .sprite-slot {
+    flex: none;
   }
 
   .pill {

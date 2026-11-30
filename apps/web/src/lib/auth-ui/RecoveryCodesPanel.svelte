@@ -68,7 +68,11 @@
   };
 </script>
 
-<section class="panel" aria-labelledby="recovery-codes-title">
+<section
+  class="panel"
+  id="recovery-codes"
+  aria-labelledby="recovery-codes-title"
+>
   <header>
     <h2 id="recovery-codes-title">Recovery codes</h2>
     <p class="muted">

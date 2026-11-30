@@ -48,7 +48,7 @@
   };
 </script>
 
-<section class="panel" aria-labelledby="appearance-title">
+<section class="panel" id="appearance" aria-labelledby="appearance-title">
   <header>
     <h2 id="appearance-title">Appearance</h2>
     <p class="muted">Saved to your account, so every device opens the same.</p>

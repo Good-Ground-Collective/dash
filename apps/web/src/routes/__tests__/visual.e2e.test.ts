@@ -13,9 +13,7 @@ const screens = [
   { name: 'github-assigned', path: '/github?tab=assigned' },
   { name: 'github-ci', path: '/github?tab=ci' },
   { name: 'settings-profile', path: '/settings/profile' },
-  { name: 'settings-appearance', path: '/settings/appearance' },
-  { name: 'settings-passkeys', path: '/settings/passkeys' },
-  { name: 'settings-recovery-codes', path: '/settings/recovery-codes' },
+  { name: 'settings-security', path: '/settings/security' },
   { name: 'settings-github', path: '/settings/github' },
   { name: 'settings-watched-checks', path: '/settings/watched-checks' },
   { name: 'settings-briefings', path: '/settings/briefings' },
@@ -51,6 +49,27 @@ class Screens {
       }),
       contentType: 'image/png',
     });
+  }
+
+  /** The Profile and Security pages at phone width, scrolled to the top, then back to the desktop viewport. */
+  static async captureAccountPhone(props: {
+    page: Page;
+    suffix: string;
+    testInfo: TestInfo;
+  }): Promise<void> {
+    const { page, suffix, testInfo } = props;
+
+    await page.setViewportSize(phone);
+    for (const name of ['profile', 'security']) {
+      await page.goto(`/settings/${name}`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await Screens.capture({
+        page,
+        name: `settings-${name}-390-${suffix}.png`,
+        testInfo,
+      });
+    }
+    await page.setViewportSize(desktop);
   }
 
   /** The watched checks section's edit modal on a desktop, then the section and its modal at phone width. */
@@ -89,6 +108,16 @@ class Screens {
       testInfo,
     });
     await page.setViewportSize(desktop);
+  }
+
+  /** The watched checks pass, then the Profile and Security pages at phone width. */
+  static async capturePhonePasses(props: {
+    page: Page;
+    suffix: string;
+    testInfo: TestInfo;
+  }): Promise<void> {
+    await Screens.captureWatchedChecks(props);
+    await Screens.captureAccountPhone(props);
   }
 }
 
@@ -227,7 +256,7 @@ for (const theme of themes) {
           testInfo,
         });
       }
-      await Screens.captureWatchedChecks({
+      await Screens.capturePhonePasses({
         page,
         suffix: `${theme}-${mode}`,
         testInfo,

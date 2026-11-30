@@ -23,6 +23,7 @@ class Worded {
       machine: 'studio-mac',
       benchId: 'studio-mac',
       reporterName,
+      hue: 'blue' as const,
     };
   }
 }

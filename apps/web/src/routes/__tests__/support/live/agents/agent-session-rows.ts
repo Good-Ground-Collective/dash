@@ -7,6 +7,7 @@ export interface StubAgentRow {
   reporterName: string;
   benchId: string | null;
   harness: string;
+  hue: string;
   status: string;
   liveness: 'live' | 'stale' | 'lost';
   summary: string | null;
@@ -37,6 +38,7 @@ export interface StubAgentSessionRow {
   reporterName: string;
   benchId: string | null;
   harness: string;
+  hue: string;
   parent: Omit<
     StubAgentRow,
     | 'reportedBy'
@@ -45,10 +47,11 @@ export interface StubAgentSessionRow {
     | 'reporterName'
     | 'benchId'
     | 'harness'
+    | 'hue'
   > | null;
   subagents: (Omit<
     StubAgentRow,
-    'reportedBy' | 'sessionId' | 'reporterName' | 'benchId' | 'harness'
+    'reportedBy' | 'sessionId' | 'reporterName' | 'benchId' | 'harness' | 'hue'
   > & { agentId: string })[];
 }
 
@@ -69,6 +72,7 @@ export class AgentSessionRows {
     reporterName?: string;
     benchId?: string | null;
     harness?: string;
+    hue?: string;
     liveness?: StubAgentRow['liveness'];
     summary?: string | null;
     shortSummary?: string | null;
@@ -79,13 +83,15 @@ export class AgentSessionRows {
     highestSeq?: number;
   }): StubAgentRow {
     const at = AgentSessionRows.minutesAgo(props.minutesAgo);
+    const harness = props.harness ?? 'claude-code';
     return {
       reportedBy: props.reportedBy ?? stubReportedBy,
       sessionId: props.sessionId,
       agentId: props.agentId,
       reporterName: props.reporterName ?? 'studio-hooks',
       benchId: props.benchId === undefined ? 'studio-mini' : props.benchId,
-      harness: props.harness ?? 'claude-code',
+      harness,
+      hue: props.hue ?? (harness === 'codex' ? 'violet' : 'blue'),
       status: props.status,
       liveness: props.liveness ?? 'live',
       summary: props.summary ?? null,
@@ -123,6 +129,7 @@ export class AgentSessionRows {
         reporterName: row.reporterName,
         benchId: row.benchId,
         harness: row.harness,
+        hue: row.hue,
         parent: null,
         subagents: [],
       };
@@ -133,6 +140,7 @@ export class AgentSessionRows {
         reporterName: _reporterName,
         benchId: _benchId,
         harness: _harness,
+        hue: _hue,
         agentId,
         ...activity
       } = row;
