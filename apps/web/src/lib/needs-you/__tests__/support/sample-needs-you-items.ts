@@ -23,6 +23,7 @@ export class SampleNeedsYouItems {
         machine: 'studio-mini',
         benchId: 'studio-mini',
         reporterName: 'studio-mini',
+        hue: 'teal',
       },
       sessionSummary: null,
       openedAt: new Date(props.openedAt),

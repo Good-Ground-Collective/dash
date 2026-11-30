@@ -125,6 +125,9 @@ export const agentCallerSchema = z.object({
   principalId: z.uuid(),
   keyId: z.string(),
   scopes: z.array(apiKeyScopeSchema),
+  hue: characterHueSchema.describe(
+    'The colour Dash draws the account in, so what it reports shows in it.',
+  ),
   account: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('bench'), benchId: z.string() }),
     z.object({ kind: z.literal('agent'), agentName: z.string() }),

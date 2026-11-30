@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reportedCharacterHueSchema } from '#lib/theme/character-hue.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
 
@@ -30,6 +31,9 @@ export const needsYouWhereSchema = z.object({
     .describe('The latest machine the session reported.'),
   benchId: z.string().nullable(),
   reporterName: z.string().describe('The name the hooks report as.'),
+  hue: reportedCharacterHueSchema.describe(
+    'The colour Dash draws the reporting account in. Reads as neutral when Mission Control sends none or one this build does not know.',
+  ),
 });
 
 /** What the session's own row last said, read from the session. */

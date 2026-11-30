@@ -1,6 +1,7 @@
 import type { InferSelectModel } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { storedCharacterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   AgentNeedsYouItem,
   ObjectiveNeedsYouItem,
@@ -46,6 +47,7 @@ export class NeedsYouItemRows {
       machine: own?.machine ?? null,
       benchId: source.benchId,
       reporterName: source.reporterName,
+      hue: storedCharacterHueSchema.parse(source.hue),
     };
   }
 

@@ -31,6 +31,7 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
       principalId: reportedBy,
       keyId: 'key',
       scopes: ['heartbeat:write' as const],
+      hue: 'blue' as const,
       account: { kind: 'bench' as const, benchId: 'studio-mac' },
     };
     const message = AgentHeartbeatFixtures.message({
@@ -49,6 +50,48 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
     expect(find).toHaveBeenCalledExactlyOnceWith({ id: reportedBy });
     expect(await needsYouItems.listOpen(viewer)).toMatchObject([
       { kind: 'needs_input' },
+    ]);
+  });
+});
+
+describe('CallerCheckedAgentHeartbeats carrying the caller hue', () => {
+  it('stores and announces the session in the caller’s hue', async () => {
+    const records = new InMemoryAgentRecords();
+    const liveEvents = new InProcessLiveEvents();
+    const announced: unknown[] = [];
+    liveEvents.subscribe((event) => announced.push(event));
+    const heartbeats = new CallerCheckedAgentHeartbeats({
+      repository: records,
+      liveEvents,
+      triage: new RulesNeedsYouTriage({
+        repository: new InMemoryNeedsYouItems(),
+        liveEvents,
+        principals: { find: vi.fn().mockResolvedValue(null) },
+      }),
+      summaries: new RecordedSessionSummaryRequests(),
+    });
+    const message = AgentHeartbeatFixtures.message({});
+
+    await heartbeats.report({
+      caller: {
+        principalId: reportedBy,
+        keyId: 'key',
+        scopes: ['heartbeat:write'],
+        hue: 'rose',
+        account: { kind: 'bench', benchId: 'studio-mac' },
+      },
+      reporterName: 'seth-laptop',
+      message,
+    });
+
+    expect(
+      await records.listUpdatedSince({ since: new Date(0) }),
+    ).toMatchObject([{ hue: 'rose' }]);
+    expect(announced).toMatchObject([
+      {
+        type: 'agent.session.updated',
+        data: { hue: 'rose' },
+      },
     ]);
   });
 });

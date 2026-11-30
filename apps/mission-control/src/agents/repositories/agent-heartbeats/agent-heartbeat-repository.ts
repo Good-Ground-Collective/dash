@@ -145,6 +145,7 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
         set: {
           reporterName: sql`excluded.reporter_name`,
           benchId: sql`excluded.bench_id`,
+          hue: sql`excluded.hue`,
           harness: sql`excluded.harness`,
           status: sql`excluded.status`,
           liveness: 'live',

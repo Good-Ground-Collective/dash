@@ -64,6 +64,7 @@ describe('NeedsYouWording', () => {
       machine: null,
       benchId: 'studio',
       reporterName: 'studio-hooks',
+      hue: 'blue' as const,
     };
 
     expect(NeedsYouWording.where({ ...asked, where })).toBe('codex on studio');
