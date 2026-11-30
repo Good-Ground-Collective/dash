@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { storedCharacterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   AgentNeedsYouItem,
+  JiraDueNeedsYouItem,
   ObjectiveNeedsYouItem,
   NeedsYouSessionSummary,
   NeedsYouWhere,
@@ -25,6 +26,10 @@ const storedAgentIdSchema = z
 
 /** Items as `needs_you_item` rows, and back. */
 export class NeedsYouItemRows {
+  static isAgentKind(kind: NeedsYouItemRow['kind']): boolean {
+    return kind === 'needs_input' || kind === 'stopped_responding';
+  }
+
   static agentId(agentId: string | null): string {
     return agentId ?? parentAgentId;
   }
@@ -84,11 +89,34 @@ export class NeedsYouItemRows {
     };
   }
 
+  static jiraDueItem(row: NeedsYouItemRow): JiraDueNeedsYouItem {
+    if (
+      row.issueKey === null ||
+      row.issueSummary === null ||
+      row.issueUrl === null ||
+      row.issueDueDate === null
+    ) {
+      throw new NeedsYouItemRowMismatchError(row);
+    }
+    return {
+      id: row.id,
+      kind: 'jira_due_issue',
+      issue: {
+        key: row.issueKey,
+        summary: row.issueSummary,
+        url: row.issueUrl,
+        dueDate: row.issueDueDate,
+      },
+      openedAt: row.openedAt.toISOString(),
+      resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    };
+  }
+
   static agentItem(
     row: NeedsYouItemRow,
     sessions: SessionRow[],
   ): AgentNeedsYouItem {
-    if (row.kind === 'orphaned_objective') {
+    if (row.kind === 'orphaned_objective' || row.kind === 'jira_due_issue') {
       throw new NeedsYouItemRowMismatchError(row);
     }
     return {

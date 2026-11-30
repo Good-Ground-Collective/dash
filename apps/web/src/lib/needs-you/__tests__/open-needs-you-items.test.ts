@@ -52,3 +52,46 @@ describe('OpenNeedsYouItems', () => {
     expect(before.count).toBe(1);
   });
 });
+
+describe('OpenNeedsYouItems for Jira issues', () => {
+  it('lists Jira issues after the rest, overdue and due today before the later days of the week', () => {
+    const thursday = SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000a1',
+      key: 'DL-12',
+      openedAt: '2026-11-30T09:00:00.000Z',
+      dueDate: '2026-12-03',
+    });
+    const overdue = SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000a2',
+      key: 'DL-10',
+      openedAt: '2026-11-30T09:05:00.000Z',
+      dueDate: '2026-11-27',
+    });
+    const today = SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000a3',
+      key: 'DL-11',
+      openedAt: '2026-11-30T09:10:00.000Z',
+      dueDate: '2026-11-30',
+    });
+
+    const open = OpenNeedsYouItems.of([thursday, newer, today, older, overdue]);
+
+    expect(open.items).toEqual([newer, older, overdue, today, thursday]);
+  });
+
+  it('keeps a Jira issue whose due date changed in its new place, not doubled', () => {
+    const early = SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000a1',
+      openedAt: '2026-11-30T09:00:00.000Z',
+      dueDate: '2026-12-03',
+    });
+    const moved = {
+      ...early,
+      issue: { ...early.issue, dueDate: '2026-11-30' },
+    };
+
+    const open = OpenNeedsYouItems.of([early]).opened(moved);
+
+    expect(open.items).toEqual([moved]);
+  });
+});

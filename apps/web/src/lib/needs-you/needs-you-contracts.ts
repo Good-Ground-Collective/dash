@@ -102,10 +102,40 @@ export const objectiveNeedsYouItemSchema = z.object({
     ),
 });
 
+/** An open Jira issue assigned to the person that is due by the end of this week, or overdue. */
+export const jiraDueNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('jira_due_issue'),
+  issue: z.object({
+    key: z.string().min(1).describe('The issue key, such as `DL-10`.'),
+    summary: z
+      .string()
+      .min(1)
+      .describe(
+        'The issue title as Jira has it, so it is untrusted text to show as plain text.',
+      ),
+    url: z
+      .url({ protocol: /^https$/u })
+      .describe('The issue’s page on its Jira site.'),
+    dueDate: z.iso
+      .date()
+      .describe(
+        'The day the issue is due, as Jira has it. Whether that is today or past is for the viewer’s calendar to say.',
+      ),
+  }),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When a read found the issue done, reassigned or no longer due this week. `null` while it is open.',
+    ),
+});
+
 /** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
 export const needsYouItemSchema = z.discriminatedUnion('kind', [
   agentNeedsYouItemSchema,
   objectiveNeedsYouItemSchema,
+  jiraDueNeedsYouItemSchema,
 ]);
 
 /** `GET /api/needs-you` on Mission Control. */
@@ -118,4 +148,5 @@ export const needsYouItemsSchema = z.object({
 export type NeedsYouQuestion = z.infer<typeof needsYouQuestionSchema>;
 export type AgentNeedsYouItem = z.infer<typeof agentNeedsYouItemSchema>;
 export type ObjectiveNeedsYouItem = z.infer<typeof objectiveNeedsYouItemSchema>;
+export type JiraDueNeedsYouItem = z.infer<typeof jiraDueNeedsYouItemSchema>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;

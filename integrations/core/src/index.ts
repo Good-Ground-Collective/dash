@@ -5,6 +5,8 @@ export * from '#src/contracts/check-job/check-job-records.ts';
 export type * from '#src/contracts/connect-flow.ts';
 export * from '#src/contracts/connect-flow-records.ts';
 export * from '#src/contracts/custom-fields.ts';
+export type * from '#src/contracts/due-work/due-work.ts';
+export * from '#src/contracts/due-work/due-work-records.ts';
 export * from '#src/contracts/external-record.ts';
 export type * from '#src/contracts/followable-work/followable-work.ts';
 export * from '#src/contracts/followable-work/followable-work-records.ts';

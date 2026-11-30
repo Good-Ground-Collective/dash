@@ -309,6 +309,13 @@
       "when": 1796073326198,
       "tag": "0043_jira_follow",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796075998859,
+      "tag": "0044_needs_you_jira_due_issues",
+      "breakpoints": true
     }
   ]
 }

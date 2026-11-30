@@ -1,0 +1,67 @@
+<script lang="ts">
+  import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+  import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import { NeedsYouSpriteState } from '#lib/needs-you/needs-you-sprite-state.ts';
+  import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
+
+  let { item, size = 32 }: { item: NeedsYouItem; size?: number } = $props();
+</script>
+
+{#if NeedsYouItemKinds.agent(item) && item.where !== null}
+  <AgentSprite
+    name={item.where.reporterName}
+    harness={item.where.harness}
+    hue={item.where.hue}
+    state={NeedsYouSpriteState.of(item)}
+    {size}
+  />
+{:else if item.kind === 'jira_due_issue'}
+  <svg
+    class="jira-mark"
+    width={size}
+    height={size}
+    viewBox="0 0 32 32"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <rect class="tile" x="0.5" y="0.5" width="31" height="31" rx="8" />
+    <path
+      class="ticket"
+      d="M8 11.5a1.5 1.5 0 0 1 1.5-1.5h13a1.5 1.5 0 0 1 1.5 1.5v2a2.5 2.5 0 0 0 0 5v2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 8 20.5v-2a2.5 2.5 0 0 0 0-5Z"
+    />
+    <path class="rule" d="M13.5 13.5v5" />
+  </svg>
+{:else}
+  <span
+    class="sprite-slot"
+    style:width="{size}px"
+    style:height="{size}px"
+    aria-hidden="true"
+  ></span>
+{/if}
+
+<style>
+  .sprite-slot,
+  .jira-mark {
+    flex: none;
+  }
+
+  .tile {
+    fill: var(--faint);
+    stroke: var(--line);
+  }
+
+  .ticket {
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .rule {
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+</style>

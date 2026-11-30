@@ -1,5 +1,6 @@
 import type {
   AgentNeedsYouItem,
+  JiraDueNeedsYouItem,
   NeedsYouItem,
   ObjectiveNeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -54,6 +55,28 @@ export class SampleNeedsYouItems {
       objective: {
         nodeId: props.nodeId ?? 'initiative-1',
         title: props.title === undefined ? 'Ship the relay' : props.title,
+      },
+      openedAt: new Date(props.openedAt),
+      resolvedAt: null,
+    };
+  }
+
+  /** An open Jira issue due on `dueDate`. */
+  static jiraDue(props: {
+    id: string;
+    openedAt: string;
+    key?: string;
+    dueDate: string;
+  }): JiraDueNeedsYouItem {
+    const key = props.key ?? 'DL-10';
+    return {
+      id: props.id,
+      kind: 'jira_due_issue',
+      issue: {
+        key,
+        summary: 'Draft the synthetic report',
+        url: `https://example.atlassian.net/browse/${key}`,
+        dueDate: props.dueDate,
       },
       openedAt: new Date(props.openedAt),
       resolvedAt: null,

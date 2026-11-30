@@ -19,10 +19,12 @@ import {
 } from '#src/agents/services/agent-heartbeats/agent-heartbeats.ts';
 import type { SessionSummaryRequests } from '#src/agents/services/session-summary-requests/session-summary-requests.ts';
 import { PublishingAgentUsageIntake } from '#src/agents/services/agent-usage-intake/agent-usage-intake.ts';
+import { NeedsYouJiraDueAttention } from '#src/agents/services/needs-you-jira-due-attention/needs-you-jira-due-attention.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type { JiraDueAttention } from '#src/jira-due/services/jira-due-attention/jira-due-attention.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
@@ -50,6 +52,8 @@ const agentsModulePropsSchema = z.object({
 export class AgentsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   readonly heartbeats: AgentHeartbeats;
+  /** Raises a person's due Jira issues as Needs you items. */
+  readonly jiraDueAttention: JiraDueAttention;
   private readonly retention: AgentHeartbeatRetentionWorkflows;
   private readonly usageRetention: AgentSessionUsageRetentionWorkflows;
   private readonly watchdog: AgentSessionWatchdogWorkflows;
@@ -60,6 +64,10 @@ export class AgentsModule implements HttpModule, WorkflowModule {
       repository: props.needsYouRepository,
       liveEvents: props.liveEvents,
       principals: props.principals,
+    });
+    this.jiraDueAttention = new NeedsYouJiraDueAttention({
+      items: props.needsYouRepository,
+      liveEvents: props.liveEvents,
     });
     this.heartbeats = new CallerCheckedAgentHeartbeats({
       repository: props.heartbeatRepository,

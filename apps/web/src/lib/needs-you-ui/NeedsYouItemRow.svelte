@@ -1,10 +1,10 @@
 <script lang="ts">
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+  import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
-  import { NeedsYouSpriteState } from '#lib/needs-you/needs-you-sprite-state.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
-  import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
+  import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import { SessionSummary } from '#lib/summaries/session-summary.ts';
   import { getSummaryPreference } from '#lib/summaries/summary-preference.ts';
 
@@ -22,7 +22,7 @@
   const preference = getSummaryPreference();
 
   let said = $derived(
-    item.kind === 'orphaned_objective' || item.sessionSummary === null
+    !NeedsYouItemKinds.agent(item) || item.sessionSummary === null
       ? null
       : SessionSummary.shown({
           summary: item.sessionSummary.text,
@@ -31,27 +31,17 @@
         }),
   );
   let options = $derived(
-    item.kind === 'orphaned_objective' ? [] : (item.question?.options ?? []),
+    NeedsYouItemKinds.agent(item) ? (item.question?.options ?? []) : [],
   );
+  let due = $derived.by(() => {
+    if (item.kind !== 'jira_due_issue') return null;
+    return NeedsYouWording.due({ item, now });
+  });
+  let external = $derived(NeedsYouLink.external(item));
 </script>
 
 <li class="item">
-  {#if item.kind !== 'orphaned_objective' && item.where !== null}
-    <AgentSprite
-      name={item.where.reporterName}
-      harness={item.where.harness}
-      hue={item.where.hue}
-      state={NeedsYouSpriteState.of(item)}
-      size={spriteSize}
-    />
-  {:else}
-    <span
-      class="sprite-slot"
-      style:width="{spriteSize}px"
-      style:height="{spriteSize}px"
-      aria-hidden="true"
-    ></span>
-  {/if}
+  <NeedsYouItemMark {item} size={spriteSize} />
   <span class="pill">{NeedsYouWording.pill(item)}</span>
   <div class="body">
     <p class="headline">{NeedsYouWording.headline(item)}</p>
@@ -66,15 +56,26 @@
       </ul>
     {/if}
     <p class="meta">
-      {#if item.kind !== 'orphaned_objective'}
+      {#if NeedsYouItemKinds.agent(item)}
         <span class="agent">{NeedsYouWording.agent(item)}</span>
         <span aria-hidden="true">·</span>
         <span>{NeedsYouWording.place(where)}</span>
         <span aria-hidden="true">·</span>
       {/if}
-      <time datetime={item.openedAt.toISOString()}>{waiting}</time>
+      {#if due !== null}
+        <span class="due" data-late={due === 'Overdue' || due === 'Due today'}>
+          {due}
+        </span>
+      {:else}
+        <time datetime={item.openedAt.toISOString()}>{waiting}</time>
+      {/if}
     </p>
-    <a class="session-link" href={NeedsYouLink.href(item)}>
+    <a
+      class="session-link"
+      href={NeedsYouLink.href(item)}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+    >
       {NeedsYouLink.label(item)}
     </a>
   </div>
@@ -90,10 +91,6 @@
 
   .item:not(:first-child) {
     border-top: var(--border-hairline) solid var(--line);
-  }
-
-  .sprite-slot {
-    flex: none;
   }
 
   .pill {
@@ -153,11 +150,24 @@
   }
 
   .session-link {
+    position: relative;
     display: inline-block;
     margin-top: var(--space-1);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--ink);
+  }
+
+  .session-link::after {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+    inset-inline: 0;
+  }
+
+  .due[data-late='true'] {
+    font-weight: var(--font-weight-semibold);
+    color: var(--warn);
   }
 
   .agent {
