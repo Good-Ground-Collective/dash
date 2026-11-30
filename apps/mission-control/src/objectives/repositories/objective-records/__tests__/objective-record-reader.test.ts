@@ -196,6 +196,7 @@ describe.skipIf(databaseUrl === null)(
       expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([
         expect.objectContaining({
           connectionId: personalId,
+          provider: 'github',
           accountLogin: 'ada',
           lastError:
             'Your Projects token was rejected; add a new one in Settings › GitHub',
