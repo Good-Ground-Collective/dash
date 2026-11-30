@@ -127,5 +127,8 @@ export const otlpMetricsRequestSchema = z.object({
 
 export type OtlpMetricsRequest = z.infer<typeof otlpMetricsRequestSchema>;
 
+/** An export as OTLP/HTTP JSON writes it, before `otlpMetricsRequestSchema` reads it. */
+export type OtlpMetricsRequestInput = z.input<typeof otlpMetricsRequestSchema>;
+
 /** The OTLP/HTTP answer when every point was accepted. */
 export const otlpMetricsResponseSchema = z.object({});

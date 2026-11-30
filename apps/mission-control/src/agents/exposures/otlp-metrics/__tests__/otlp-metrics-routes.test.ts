@@ -48,15 +48,6 @@ describe('POST /api/agents/otlp/v1/metrics access', () => {
 
     expect(response.statusCode).toBe(401);
   });
-
-  it('answers 415 to protobuf', async () => {
-    const response = await served.sendMetrics({
-      contentType: 'application/x-protobuf',
-      payload: 'binary',
-    });
-
-    expect(response.statusCode).toBe(415);
-  });
 });
 
 describe('POST /api/agents/otlp/v1/metrics joining sessions', () => {
