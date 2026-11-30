@@ -3,6 +3,7 @@ import {
   connectFlowCapability,
   type IntegrationRegistry,
   projectsTokenCapability,
+  siteCredentialCapability,
 } from '@dash/integrations-core';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -11,12 +12,20 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
 import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
+import { JiraSiteRoutes } from '#src/connections/exposures/jira-site-routes/jira-site-routes.ts';
 import { ProjectsTokenRoutes } from '#src/connections/exposures/projects-token-routes/projects-token-routes.ts';
 import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import type { WebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
+import {
+  defaultJiraSiteThrottleSettings,
+  type JiraSiteThrottle,
+  WindowJiraSiteThrottle,
+} from '#src/connections/services/jira-site-throttle/jira-site-throttle.ts';
+import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import { VaultedJiraSites } from '#src/connections/services/jira-sites/jira-sites.ts';
 import { ConnectPaths } from '#src/connections/services/connect-paths/connect-paths.ts';
 import { ConnectableAccounts } from '#src/connections/services/connectable-accounts/connectable-accounts.ts';
 import {
@@ -79,6 +88,17 @@ const connectionsModulePropsSchema = z.object({
         new WindowProjectsTokenThrottle(defaultProjectsTokenThrottleSettings),
     )
     .describe('Limits how often one person may save or remove a token.'),
+  jiraSiteVault: z
+    .custom<JiraSiteVault>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Where Jira API tokens are kept sealed. Null leaves the Jira site routes off.',
+    ),
+  jiraSiteThrottle: z
+    .custom<JiraSiteThrottle>()
+    .default(() => new WindowJiraSiteThrottle(defaultJiraSiteThrottleSettings))
+    .describe('Limits how often one person may add or remove Jira sites.'),
   baseUrl: webOriginSchema,
   webOrigin: webOriginSchema,
   listeners: z
@@ -93,7 +113,11 @@ const connectionsModulePropsSchema = z.object({
 type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 
 type ProviderRoutes =
-  AccountsRoutes | ConnectRoutes | ProjectsTokenRoutes | WebhookRoutes;
+  | AccountsRoutes
+  | ConnectRoutes
+  | JiraSiteRoutes
+  | ProjectsTokenRoutes
+  | WebhookRoutes;
 
 /**
  * `owned` connections: for every registered integration that offers a connect flow, the
@@ -101,7 +125,8 @@ type ProviderRoutes =
  * install requests, and the webhook endpoint under
  * `/integrations/<provider>`, the workflows that process and prune stored deliveries, and the
  * one that lifts a suspension the provider no longer reports, and, when a vault is given, the
- * routes for the personal Projects token of a personal-account connection.
+ * routes for the personal Projects token of a personal-account connection. When a Jira vault
+ * is given and a provider checks site credentials, the routes for a person's Jira sites.
  * Provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
  */
 export class ConnectionsModule implements HttpModule, WorkflowModule {
@@ -158,10 +183,12 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       );
     }
 
-    const tokenRoutes = ConnectionsModule.projectsTokenRoutes(props);
-    if (tokenRoutes !== null) {
-      routes.push(tokenRoutes);
-    }
+    routes.push(
+      ...[
+        ConnectionsModule.projectsTokenRoutes(props),
+        ConnectionsModule.jiraSiteRoutes(props),
+      ].filter((guest) => guest !== null),
+    );
 
     this.owned = owned;
     this.plugin = async (app) => {
@@ -202,6 +229,27 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
             ]),
         ),
         throttle: module.projectsTokenThrottle,
+      }),
+      identity: module.identity,
+    });
+  }
+
+  private static jiraSiteRoutes(
+    module: ConnectionsModuleProps,
+  ): JiraSiteRoutes | null {
+    const inspector = module.registry
+      .offering(siteCredentialCapability)
+      .find(
+        ({ integration }) => integration.provider === 'jira',
+      )?.implementation;
+    if (module.jiraSiteVault === null || inspector === undefined) {
+      return null;
+    }
+    return new JiraSiteRoutes({
+      sites: new VaultedJiraSites({
+        vault: module.jiraSiteVault,
+        inspector,
+        throttle: module.jiraSiteThrottle,
       }),
       identity: module.identity,
     });

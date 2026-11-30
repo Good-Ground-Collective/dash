@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   connectFlowCapability,
+  siteCredentialCapability,
   sourceControlCapability,
   taskTrackerCapability,
 } from '@dash/integrations-core';
@@ -41,6 +42,16 @@ describe('IntegrationsModule', () => {
     const ids = (offers: readonly { integration: { id: string } }[]) =>
       offers.map(({ integration }) => integration.id);
     expect(ids(registry.offering(sourceControlCapability))).toEqual(['github']);
+  });
+
+  it('registers Jira to check the credentials of a site', () => {
+    const { registry } = new IntegrationsModule({ githubApp: null });
+
+    expect(
+      registry
+        .offering(siteCredentialCapability)
+        .map(({ integration }) => integration.provider),
+    ).toEqual(['jira']);
   });
 
   it('offers no connect flow or task tracking until the GitHub App is configured', () => {

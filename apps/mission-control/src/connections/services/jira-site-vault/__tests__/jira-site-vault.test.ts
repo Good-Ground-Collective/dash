@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  fakeJiraEmail,
+  fakeJiraSite,
+  fakeJiraToken,
+  InMemoryJiraSiteRepository,
+} from '#src/connections/__tests__/support/jira-site-support.ts';
+import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+
+const secret = 'jira-secret-that-is-at-least-32-characters-long';
+const ada = '00000000-0000-4000-8000-00000000000a';
+const grace = '00000000-0000-4000-8000-00000000000b';
+
+class Held {
+  static vault(
+    props: { sites?: InMemoryJiraSiteRepository; secret?: string } = {},
+  ) {
+    return new SealedJiraSiteVault({
+      sites: props.sites ?? new InMemoryJiraSiteRepository(),
+      cipher: new AesGcmTokenCipher({ secret: props.secret ?? secret }),
+    });
+  }
+
+  static async hold(vault: SealedJiraSiteVault, userId = ada) {
+    const held = await vault.hold({
+      userId,
+      site: fakeJiraSite,
+      email: fakeJiraEmail,
+      token: fakeJiraToken,
+      accountId: 'synthetic-account-1',
+      accountName: 'Dev Example',
+    });
+    if (held === null) {
+      throw new TypeError('The site was already held');
+    }
+    return held;
+  }
+}
+
+describe('SealedJiraSiteVault', () => {
+  it('opens the credentials it holds and lists only what it may say without opening the token', async () => {
+    const vault = Held.vault();
+
+    const held = await Held.hold(vault);
+
+    expect(await vault.open({ connectionId: held.connectionId })).toEqual({
+      site: fakeJiraSite,
+      email: fakeJiraEmail,
+      token: fakeJiraToken,
+    });
+    expect(await vault.list({ userId: ada })).toEqual([
+      {
+        connectionId: held.connectionId,
+        site: fakeJiraSite,
+        accountName: 'Dev Example',
+        lastFour: 'abcd',
+        checkedAt: expect.any(String),
+        connectedAt: expect.any(String),
+      },
+    ]);
+  });
+
+  it('keeps no readable copy of the token at rest', async () => {
+    const sites = new InMemoryJiraSiteRepository();
+
+    await Held.hold(Held.vault({ sites }));
+
+    const [row] = [...sites.rows.values()];
+    expect(row?.sealedToken).not.toContain(fakeJiraToken);
+    expect(JSON.stringify(row)).not.toContain(fakeJiraToken);
+  });
+});
+
+describe('SealedJiraSiteVault holding sites', () => {
+  it('holds a site once for each email and says so when it is held already', async () => {
+    const vault = Held.vault();
+    await Held.hold(vault);
+
+    expect(
+      await vault.hold({
+        userId: ada,
+        site: fakeJiraSite,
+        email: fakeJiraEmail,
+        token: 'another-synthetic-token',
+        accountId: 'synthetic-account-1',
+        accountName: 'Dev Example',
+      }),
+    ).toBeNull();
+  });
+
+  it('does not open a token sealed under another secret', async () => {
+    const sites = new InMemoryJiraSiteRepository();
+    const held = await Held.hold(Held.vault({ sites }));
+
+    expect(
+      await Held.vault({ sites, secret: `${secret}-rotated` }).open({
+        connectionId: held.connectionId,
+      }),
+    ).toBeNull();
+  });
+
+  it('does not open a sealed token moved to another connection', async () => {
+    const sites = new InMemoryJiraSiteRepository();
+    const held = await Held.hold(Held.vault({ sites }));
+    const movedTo = '00000000-0000-4000-8000-000000000099';
+    const row = sites.rows.get(held.connectionId);
+    if (row === undefined) {
+      throw new TypeError('The site was not stored');
+    }
+
+    sites.rows.set(movedTo, { ...row, connectionId: movedTo });
+
+    expect(
+      await Held.vault({ sites }).open({ connectionId: movedTo }),
+    ).toBeNull();
+  });
+});
+
+describe('SealedJiraSiteVault discarding', () => {
+  it('discards only the sites a person holds, and says when there was none', async () => {
+    const vault = Held.vault();
+    const held = await Held.hold(vault);
+
+    expect(
+      await vault.discard({ userId: grace, connectionId: held.connectionId }),
+    ).toBe(false);
+    expect(
+      await vault.discard({ userId: ada, connectionId: held.connectionId }),
+    ).toBe(true);
+    expect(await vault.open({ connectionId: held.connectionId })).toBeNull();
+    expect(await vault.list({ userId: ada })).toEqual([]);
+  });
+});

@@ -20,10 +20,16 @@ import {
   InMemoryWebhookDeliveryRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import {
+  FakeJiraIntegration,
+  FakeSiteCredentialInspector,
+  InMemoryJiraSiteRepository,
+} from '#src/connections/__tests__/support/jira-site-support.ts';
+import {
   FakeProjectsTokenInspector,
   InMemoryProjectsTokenRepository,
 } from '#src/connections/__tests__/support/projects-token-support.ts';
 import { ConnectionsModule } from '#src/connections/module.ts';
+import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
@@ -37,6 +43,8 @@ export const baseUrl = 'http://localhost:3000';
 export const secret = 'test-secret-that-is-at-least-32-characters';
 export const projectsTokenSecret =
   'projects-secret-that-is-at-least-32-characters';
+export const jiraTokenSecret =
+  'jira-secret-that-is-at-least-32-characters-long';
 export const fixedNow = new Date('2026-11-26T12:00:00Z');
 
 /** Offers the fake connect flow and token inspector as the `github` provider, so routes sit where GitHub's will. */
@@ -75,6 +83,12 @@ export class ConnectionsHarness {
     tokens: this.projectsTokenRows,
     cipher: new AesGcmTokenCipher({ secret: projectsTokenSecret }),
   });
+  readonly jiraSiteRows = new InMemoryJiraSiteRepository();
+  readonly siteCredentialInspector = new FakeSiteCredentialInspector();
+  readonly jiraSiteVault = new SealedJiraSiteVault({
+    sites: this.jiraSiteRows,
+    cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
+  });
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
   readonly module: ConnectionsModule;
   private app: ZodFastifyInstance | undefined;
@@ -99,6 +113,9 @@ export class ConnectionsHarness {
                   flow: this.flow,
                   inspector: this.projectsTokenInspector,
                 }),
+                new FakeJiraIntegration({
+                  inspector: this.siteCredentialInspector,
+                }),
               ],
       }),
       identity: {
@@ -118,6 +135,7 @@ export class ConnectionsHarness {
       webhookEvents: this.webhookEvents,
       secret,
       projectsTokenVault: this.projectsTokenVault,
+      jiraSiteVault: this.jiraSiteVault,
       baseUrl,
       webOrigin,
       listeners: props.listeners,

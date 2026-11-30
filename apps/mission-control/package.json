@@ -23,6 +23,7 @@
     "@better-auth/passkey": "catalog:",
     "@dash/integrations-core": "workspace:*",
     "@dash/integrations-github": "workspace:*",
+    "@dash/integrations-jira": "workspace:*",
     "@dbos-inc/dbos-sdk": "catalog:",
     "@fastify/cors": "catalog:",
     "@good-ground-collective/agentic-communication-standards": "workspace:*",
