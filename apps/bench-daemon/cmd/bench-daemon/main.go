@@ -8,18 +8,22 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"os/user"
+	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
 
 const requestTimeout = 30 * time.Second
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop)
 	defer stop()
 
@@ -41,8 +45,36 @@ func run(ctx context.Context) error {
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
+		Service:  newServiceInstaller(configDir),
 
 		HTTPClient: &http.Client{Timeout: requestTimeout},
 	}
 	return daemon.Execute(ctx, os.Args[1:])
+}
+
+func newServiceInstaller(configDir string) *service.Installer {
+	executable, err := os.Executable()
+	if err != nil {
+		return nil
+	}
+	executable, err = filepath.EvalSymlinks(executable)
+	if err != nil {
+		return nil
+	}
+	current, err := user.Current()
+	if err != nil {
+		return nil
+	}
+
+	definition, err := service.For(runtime.GOOS, service.Environment{
+		Executable: executable,
+		Home:       current.HomeDir,
+		ConfigDir:  configDir,
+		Username:   current.Username,
+		UID:        current.Uid,
+	})
+	if err != nil {
+		return nil
+	}
+	return &service.Installer{Definition: definition, Runner: service.ExecRunner{}, Out: os.Stdout}
 }

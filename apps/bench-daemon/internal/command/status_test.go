@@ -110,3 +110,30 @@ func TestStatusWhenDashDoesNotAnswerInTime(t *testing.T) {
 		t.Errorf("Status() = %v with output %q, want an error saying Dash could not be reached", err, b.out.String())
 	}
 }
+
+func TestStatusSaysWhereTheServiceLogs(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	b := newBench(t, server)
+	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+		t.Fatalf("Pair() failed: %v", err)
+	}
+
+	b.out.Reset()
+	if err := b.daemon.Status(t.Context()); err != nil {
+		t.Fatalf("Status() failed: %v", err)
+	}
+	if !strings.Contains(b.out.String(), "Service not installed") {
+		t.Errorf("Status() output = %q, want it to say the service is not installed", b.out.String())
+	}
+
+	if err := b.daemon.Install(t.Context(), false); err != nil {
+		t.Fatalf("Install() failed: %v", err)
+	}
+	b.out.Reset()
+	if err := b.daemon.Status(t.Context()); err != nil {
+		t.Fatalf("Status() failed: %v", err)
+	}
+	if !strings.Contains(b.out.String(), "Service installed at") || !strings.Contains(b.out.String(), "journalctl --user -u bench-daemon.service") {
+		t.Errorf("Status() output = %q, want the unit path and where the journal is", b.out.String())
+	}
+}

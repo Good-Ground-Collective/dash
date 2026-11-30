@@ -1,5 +1,6 @@
 // Package command holds what each bench-daemon subcommand does: pair with
-// Dash, report whether the bench is paired, run, and unpair.
+// Dash, report whether the bench is paired, run, install itself as a service,
+// and unpair.
 package command
 
 import (
@@ -10,12 +11,17 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
 
 // ErrNotPaired means this machine has no key or no config for a bench, so it
 // has to pair before it can do anything with Dash.
 var ErrNotPaired = errors.New("this bench is not paired with Dash")
+
+// ErrNoServiceManager means this operating system has no service manager the
+// daemon can install itself into.
+var ErrNoServiceManager = service.ErrUnsupportedOS
 
 // KeyStore is where the daemon keeps the bench key.
 type KeyStore interface {
@@ -36,6 +42,10 @@ type Daemon struct {
 
 	// OS is the bench's operating system, `darwin` or `linux`.
 	OS string
+
+	// Service installs the daemon into the operating system's service manager.
+	// A nil Service means this operating system has none the daemon supports.
+	Service *service.Installer
 
 	// WaitBetweenPolls pauses while pairing waits for approval. A nil func
 	// means a real timer.

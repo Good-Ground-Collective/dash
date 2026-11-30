@@ -13,6 +13,8 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/servicetest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
 
@@ -50,6 +52,8 @@ type bench struct {
 	keys   *memoryKeys
 	out    *bytes.Buffer
 	dir    string
+
+	services *servicetest.Runner
 }
 
 func newBench(t *testing.T, server *dashtest.Server) bench {
@@ -58,14 +62,25 @@ func newBench(t *testing.T, server *dashtest.Server) bench {
 	dir := t.TempDir()
 	keys := &memoryKeys{}
 	out := &bytes.Buffer{}
+	services := &servicetest.Runner{}
 	daemon := &command.Daemon{
-		Keys:             keys,
-		Settings:         settings.NewFile(dir),
-		Out:              out,
-		OS:               "linux",
+		Keys:     keys,
+		Settings: settings.NewFile(dir),
+		Out:      out,
+		OS:       "linux",
+		Service: &service.Installer{
+			Definition: service.Systemd{Environment: service.Environment{
+				Executable: filepath.Join(dir, "bin", "bench-daemon"),
+				Home:       dir,
+				ConfigDir:  filepath.Join(dir, "service-config"),
+				Username:   "bench",
+			}},
+			Runner: services,
+			Out:    out,
+		},
 		WaitBetweenPolls: func(context.Context, time.Duration) error { return nil },
 	}
-	return bench{daemon: daemon, keys: keys, out: out, dir: dir}
+	return bench{daemon: daemon, keys: keys, out: out, dir: dir, services: services}
 }
 
 func newServer(t *testing.T, options dashtest.Options) *dashtest.Server {
