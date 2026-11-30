@@ -51,15 +51,11 @@ export class BriefingView {
     return this.loaded?.latest?.paragraphs ?? [];
   }
 
-  /** The one freshness line: when it was generated, plus the data age only when the data is much older. */
-  get freshness(): string | null {
+  get generated(): string | null {
     const latest = this.loaded?.latest;
     return latest === null || latest === undefined
       ? null
-      : BriefingWording.freshness({
-          generatedAt: latest.finishedAt,
-          dataAt: latest.snapshotAt,
-        });
+      : BriefingWording.generated(latest.finishedAt);
   }
 
   /** Whether the data the briefing was written from is more than three hours old now. */

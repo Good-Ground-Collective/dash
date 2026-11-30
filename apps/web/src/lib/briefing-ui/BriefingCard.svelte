@@ -157,9 +157,9 @@
 <HomeSection id="briefing-title" title="Briefing">
   {#snippet aside()}
     <span class="meta">
-      {#if view.freshness !== null}
+      {#if view.generated !== null}
         <span class:stale={view.stale}>
-          {view.freshness}{view.stale ? ' · stale' : ''}
+          {view.generated}{view.stale ? ' · stale' : ''}
         </span>
       {/if}
     </span>

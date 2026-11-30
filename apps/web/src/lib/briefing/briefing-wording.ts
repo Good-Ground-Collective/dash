@@ -49,24 +49,12 @@ const failureReasonSentences = {
   overBudget: 'This month’s budget was reached.',
 } satisfies Record<BriefingFailureReason, string>;
 
-/** How much older than the briefing its data must be before the data age is worth a clause. */
-const dataLagMilliseconds = 15 * 60 * 1000;
-
 const unknownFailureSentence = 'Something went wrong while writing it.';
 
 /** The sentences the Briefing card and the Settings spend readout show for times, sources, stages, refusals and spend. */
 export class BriefingWording {
-  /** One freshness line; the data age joins it only when the data is materially older than the briefing. */
-  static freshness(props: { generatedAt: Date; dataAt: Date | null }): string {
-    const { generatedAt, dataAt } = props;
-    const generated = `Generated ${RelativeTime.since(generatedAt)}`;
-    if (
-      dataAt === null ||
-      generatedAt.getTime() - dataAt.getTime() <= dataLagMilliseconds
-    ) {
-      return generated;
-    }
-    return `${generated} · data from ${RelativeTime.since(dataAt)}`;
+  static generated(when: Date): string {
+    return `Generated ${RelativeTime.since(when)}`;
   }
 
   static sources(counts: BriefingCounts): string[] {
