@@ -30,6 +30,7 @@ export class TrackerAccountUnsupportedError extends Error {
 /** The provider's budget for the credential in use, the app’s installation or a person's Projects token, is used up, so no read with it can start before `resetAt`. */
 export class TrackerRateLimitedError extends Error {
   override name = 'TrackerRateLimitedError';
+  readonly provider: string;
   readonly resetAt: Date;
 
   constructor(props: { provider: string; resetAt: Date; cause?: unknown }) {
@@ -37,6 +38,7 @@ export class TrackerRateLimitedError extends Error {
       `${props.provider} won’t answer until ${props.resetAt.toISOString()}`,
       { cause: props.cause },
     );
+    this.provider = props.provider;
     this.resetAt = props.resetAt;
   }
 }
