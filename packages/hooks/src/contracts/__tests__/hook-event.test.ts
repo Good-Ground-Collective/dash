@@ -1,21 +1,15 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import {
-  chmod,
-  copyFile,
-  mkdir,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import {
+  PluginLauncherSandbox,
+  pluginRoot,
+} from '#src/__tests__/support/plugin-launcher-sandbox.js';
 import { hookCommands } from '#src/contracts/hook-event.js';
 
 const hooksFileSchema = z.object({
@@ -176,36 +170,20 @@ const codexFileSchema = z.object({
   ),
 });
 
-const pluginRoot = fileURLToPath(
-  new URL('../../../../../plugins/dash-heartbeats', import.meta.url),
-);
-
-const stubScript = '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$STUB_RECORD"\n';
-
 /**
  * Runs registered hook commands the way Claude Code runs a command hook with `args`: `command` is
  * spawned directly with `args` as its argument vector, no shell, after `${CLAUDE_PLUGIN_ROOT}` is
- * substituted. A stub `dash-hooks` records the arguments it receives.
+ * substituted. A stub `dash-hooks` records the arguments it receives, and a stub `npm` keeps the
+ * launcher off the network.
  */
 class ExecForm {
-  readonly directory = mkdtempSync(path.join(tmpdir(), 'dash-exec-'));
-  readonly record = path.join(this.directory, 'record.txt');
-  readonly pluginData = path.join(this.directory, 'plugin-data');
-  readonly binDirectory = path.join(this.directory, 'bin');
+  private readonly sandbox = new PluginLauncherSandbox();
 
-  /** A `dash-hooks` stub on `PATH`, and one already installed in the plugin's data directory at the pinned version. */
+  /** A `dash-hooks` stub on `PATH`, and one already installed in the plugin's data directory at the pinned version, freshly refreshed. */
   async prepare(): Promise<void> {
-    const installedBin = path.join(this.pluginData, 'node_modules', '.bin');
-    await mkdir(installedBin, { recursive: true });
-    await mkdir(this.binDirectory, { recursive: true });
-    await copyFile(
-      path.join(pluginRoot, 'package.json'),
-      path.join(this.pluginData, 'package.json'),
-    );
-    for (const stub of [installedBin, this.binDirectory]) {
-      await writeFile(path.join(stub, 'dash-hooks'), stubScript);
-      await chmod(path.join(stub, 'dash-hooks'), 0o755);
-    }
+    await this.sandbox.prepare();
+    await this.sandbox.installDashHooks(await this.sandbox.pinnedVersion());
+    await this.sandbox.stampAged(0);
   }
 
   async run(invocation: { command: string; args: string[] }): Promise<void> {
@@ -214,22 +192,21 @@ class ExecForm {
       invocation.args,
       {
         env: {
-          PATH: `${this.binDirectory}:/usr/bin:/bin`,
+          PATH: `${this.sandbox.binDirectory}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
           CLAUDE_PLUGIN_ROOT: pluginRoot,
-          CLAUDE_PLUGIN_DATA: this.pluginData,
-          STUB_RECORD: this.record,
+          CLAUDE_PLUGIN_DATA: this.sandbox.pluginData,
+          STUB_RECORD: this.sandbox.record,
         },
       },
     );
   }
 
   async received(): Promise<string[]> {
-    const text = await readFile(this.record, 'utf8').catch(() => '');
-    return text.split('\n').filter((line) => line !== '');
+    return this.sandbox.received();
   }
 
   async remove(): Promise<void> {
-    await rm(this.directory, { recursive: true, force: true });
+    await this.sandbox.remove();
   }
 }
 
