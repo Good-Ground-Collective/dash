@@ -97,6 +97,7 @@ export default defineConfig({
         '**/github-ci.e2e.test.ts',
         '**/github-ci-failures.e2e.test.ts',
         '**/notifications.e2e.test.ts',
+        '**/summaries.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
