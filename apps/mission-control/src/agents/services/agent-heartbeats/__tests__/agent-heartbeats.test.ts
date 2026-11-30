@@ -31,6 +31,7 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
       principalId: reportedBy,
       keyId: 'key',
       scopes: ['heartbeat:write' as const],
+      hue: 'blue' as const,
       account: { kind: 'bench' as const, benchId: 'studio-mac' },
     };
     const message = AgentHeartbeatFixtures.message({

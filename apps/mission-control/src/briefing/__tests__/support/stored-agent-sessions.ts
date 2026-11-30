@@ -34,6 +34,7 @@ export class StoredAgentSessions implements Pick<
       reporterName: 'studio-mac',
       benchId: 'studio-mac',
       harness: 'claude-code',
+      hue: 'blue',
       status: 'working',
       liveness: 'live',
       livenessChangedAt: '2026-11-26T08:00:00.000Z',

@@ -116,6 +116,7 @@ export class AgentRecordsDatabase {
       reporterName: 'seth-laptop',
       benchId: 'studio-mac',
       reportedBy: reporterIds.bench,
+      hue: 'blue',
       ...reporter,
       message: AgentHeartbeatFixtures.message(payload),
     };

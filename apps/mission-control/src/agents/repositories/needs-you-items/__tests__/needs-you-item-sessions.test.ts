@@ -45,6 +45,7 @@ const where = {
   machine: 'studio-mini',
   benchId: 'studio-mac',
   reporterName: 'seth-laptop',
+  hue: 'blue',
 };
 
 describe.skipIf(databaseUrl === null)(

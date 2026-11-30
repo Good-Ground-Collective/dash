@@ -106,6 +106,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
       principalId: principal.id,
       keyId: key.id,
       scopes: key.scopes,
+      hue: principal.hue,
       account: this.callerAccount(principal),
     };
   }
