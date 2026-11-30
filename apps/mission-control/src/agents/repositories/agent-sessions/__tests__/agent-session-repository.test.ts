@@ -10,11 +10,9 @@ import {
 } from 'vitest';
 
 import { AgentRecordsDatabase } from '#src/agents/__tests__/support/agent-records-database.ts';
-import {
-  everythingSilentCutoffs,
-  silenceCutoffs,
-} from '#src/agents/__tests__/fixtures/silence-cutoffs.ts';
+import { SweepCutoffs } from '#src/agents/__tests__/fixtures/sweep-cutoffs.ts';
 
+const production = SweepCutoffs.PRODUCTION;
 const databaseUrl = inject('databaseUrl');
 let store: AgentRecordsDatabase | undefined;
 
@@ -87,7 +85,7 @@ describe.skipIf(databaseUrl === null)(
         payload: { sessionId: 'asking', seq: 1, status: 'question' },
         minutes: 90,
       });
-      const cutoffs = silenceCutoffs;
+      const cutoffs = production;
 
       const first = await database.sessions.markSilent(cutoffs);
       const second = await database.sessions.markSilent(cutoffs);
@@ -109,7 +107,7 @@ describe.skipIf(databaseUrl === null)(
       await database.heartbeats.record(
         AgentRecordsDatabase.record({ sessionId: 'gone', seq: 1 }),
       );
-      await database.sessions.markSilent(everythingSilentCutoffs);
+      await database.sessions.markSilent(SweepCutoffs.everythingSilent());
 
       await database.heartbeats.record(
         AgentRecordsDatabase.record({ sessionId: 'gone', seq: 2 }),
@@ -145,7 +143,7 @@ describe.skipIf(databaseUrl === null)(
       const stillLive = await changedAt();
       await new Promise((resolve) => setTimeout(resolve, 5));
       const [marked] = await database.sessions.markSilent(
-        everythingSilentCutoffs,
+        SweepCutoffs.everythingSilent(),
       );
       await new Promise((resolve) => setTimeout(resolve, 5));
       await database.heartbeats.record(
@@ -192,7 +190,7 @@ describe.skipIf(databaseUrl === null)(
       await database.database.orm.execute(
         sql`update agent_session set updated_at = '2026-11-27T09:55:00Z' where session_id = 'busy' and agent_id = 'plan-2'`,
       );
-      const cutoffs = silenceCutoffs;
+      const cutoffs = production;
 
       const marked = await database.sessions.markSilent(cutoffs);
 
@@ -225,7 +223,7 @@ describe.skipIf(databaseUrl === null)(
         at: new Date('2026-11-27T09:00:00Z'),
       });
 
-      const marked = await database.sessions.markSilent(silenceCutoffs);
+      const marked = await database.sessions.markSilent(production);
 
       expect(marked).toEqual([]);
     });
@@ -247,7 +245,7 @@ describe.skipIf(databaseUrl === null)(
         at: new Date('2026-11-27T09:00:00Z'),
       });
 
-      const marked = await database.sessions.markSilent(silenceCutoffs);
+      const marked = await database.sessions.markSilent(production);
 
       expect(marked.map(({ liveness }) => liveness)).toEqual(['lost', 'lost']);
     });
@@ -275,7 +273,7 @@ describe.skipIf(databaseUrl === null)(
       await heardAgo('recent', 29);
       await heardAgo('quiet', 30);
       await heardAgo('gone', 120);
-      const cutoffs = silenceCutoffs;
+      const cutoffs = production;
 
       const first = await database.sessions.markSilent(cutoffs);
       const second = await database.sessions.markSilent(cutoffs);
@@ -320,7 +318,7 @@ describe.skipIf(databaseUrl === null)(
         sql`update agent_session set updated_at = '2026-11-27T09:40:00Z' where session_id = 'parked' and agent_id = 'plan-1'`,
       );
 
-      const marked = await database.sessions.markSilent(silenceCutoffs);
+      const marked = await database.sessions.markSilent(production);
 
       expect(
         marked.map(({ agentId, liveness }) => ({ agentId, liveness })),

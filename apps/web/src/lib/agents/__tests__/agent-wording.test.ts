@@ -41,6 +41,22 @@ describe('AgentWording', () => {
     expect(AgentWording.livenessTone('stale')).toBe('warn');
     expect(AgentWording.livenessTone('lost')).toBe('bad');
   });
+
+  it('words statuses for pills and for counts', () => {
+    expect(AgentWording.statusLabel('complete')).toBe('done');
+    expect(AgentWording.statusPill('complete')).toBe('Done');
+    expect(AgentWording.statusPill('question')).toBe('Asking');
+    expect(AgentWording.statusTone('failed')).toBe('bad');
+  });
+
+  it('shows what failed with its kind', () => {
+    expect(
+      AgentWording.errorText(
+        activity({ error: { kind: 'tool', message: 'exit 1' } }),
+      ),
+    ).toBe('tool: exit 1');
+    expect(AgentWording.errorText(activity())).toBeNull();
+  });
 });
 
 describe('AgentWording silence hint', () => {
@@ -58,21 +74,5 @@ describe('AgentWording silence hint', () => {
     expect(AgentWording.livenessHint('lost', 'waiting')).toBe(
       'Waiting, but silent for over 2 hours',
     );
-  });
-
-  it('words statuses for pills and for counts', () => {
-    expect(AgentWording.statusLabel('complete')).toBe('done');
-    expect(AgentWording.statusPill('complete')).toBe('Done');
-    expect(AgentWording.statusPill('question')).toBe('Asking');
-    expect(AgentWording.statusTone('failed')).toBe('bad');
-  });
-
-  it('shows what failed with its kind', () => {
-    expect(
-      AgentWording.errorText(
-        activity({ error: { kind: 'tool', message: 'exit 1' } }),
-      ),
-    ).toBe('tool: exit 1');
-    expect(AgentWording.errorText(activity())).toBeNull();
   });
 });

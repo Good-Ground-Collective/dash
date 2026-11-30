@@ -336,7 +336,7 @@ describe('PublishingAgentSessionWatchdog waiting sessions', () => {
     ]);
   });
 
-  it('opens one stopped_responding item when a waiting session is lost, and a heartbeat clears it', async () => {
+  it('opens one stopped_responding item when a waiting session is lost, and its next heartbeat makes it live again', async () => {
     await scenario.hear({ seq: 1, status: 'waiting' });
     await scenario.sweepAfter(121);
     expect(await scenario.needsYouItems.listOpen(viewer)).toMatchObject([

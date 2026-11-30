@@ -79,9 +79,12 @@ export class AgentWording {
         : waiting
           ? AgentWording.WAITING_LOST_AFTER_MINUTES
           : AgentWording.LOST_AFTER_MINUTES;
-    const duration =
-      minutes >= 120 ? `${minutes / 60} hours` : `${minutes} minutes`;
-    return `${waiting ? 'Waiting' : 'Working'}, but silent for over ${duration}`;
+    return `${waiting ? 'Waiting' : 'Working'}, but silent for over ${AgentWording.duration(minutes)}`;
+  }
+
+  /** “30 minutes”, “2 hours”: whole hours from two hours up. */
+  static duration(minutes: number): string {
+    return minutes >= 120 ? `${minutes / 60} hours` : `${minutes} minutes`;
   }
 
   /** What failed, as the agent reported it. */
