@@ -1,6 +1,11 @@
 import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 
+import type {
+  OrphanedOverlay,
+  RestoredOverlay,
+} from '#src/objectives/contracts/objective-orphans.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
+import { ObjectiveOrphanRecorder } from '#src/objectives/repositories/objective-records/objective-orphan-recorder.ts';
 import {
   objectiveActivityTable,
   objectiveEpicTable,
@@ -27,10 +32,18 @@ const keptAttempt = sql.raw(
   'greatest("objective_sync"."last_attempted_at", excluded."last_attempted_at")',
 );
 
+export interface ObjectiveReplacement {
+  applied: boolean;
+  orphaned: OrphanedOverlay[];
+  restored: RestoredOverlay[];
+}
+
 export interface ObjectiveRecordWriter {
   /**
    * Upserts what a read found, keyed on tracker node ids, and prunes every row of the
-   * connection that read didn't report. Dash's overlays live elsewhere and are never pruned.
+   * connection that read didn't report. Dash's overlays live elsewhere and are never pruned;
+   * an overlay whose initiative or epic is pruned is recorded as `orphaned` with the title it
+   * last had, and one whose node the read reports again is `restored`.
    * A read that started before the one already stored is dropped, so an overlapping slow
    * read never brings back rows a newer one pruned.
    */
@@ -39,7 +52,7 @@ export interface ObjectiveRecordWriter {
     records: ObjectiveRecords;
     truncated: boolean;
     syncedAt: Date;
-  }): Promise<{ applied: boolean }>;
+  }): Promise<ObjectiveReplacement>;
   /** Notes a failed read. The rows from the last good read stay, and a failure older than that read is dropped. */
   recordFailure(props: {
     connectionId: string;
@@ -60,7 +73,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     records: ObjectiveRecords;
     truncated: boolean;
     syncedAt: Date;
-  }): Promise<{ applied: boolean }> {
+  }): Promise<ObjectiveReplacement> {
     const { connectionId, syncedAt } = props;
     return this.database.orm.transaction(async (transaction) => {
       await transaction
@@ -77,10 +90,20 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         stored?.lastSyncedAt !== undefined &&
         stored.lastSyncedAt > syncedAt
       ) {
-        return { applied: false };
+        return { applied: false, orphaned: [], restored: [] };
       }
 
       await DrizzleObjectiveRecordWriter.upsertAll({ transaction, ...props });
+      const orphaned = await ObjectiveOrphanRecorder.record({
+        transaction,
+        connectionId,
+        syncedAt,
+      });
+      const restored = await ObjectiveOrphanRecorder.clearRestored({
+        transaction,
+        connectionId,
+        syncedAt,
+      });
       for (const table of prunedTables) {
         await transaction
           .delete(table)
@@ -92,7 +115,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
           );
       }
       await DrizzleObjectiveRecordWriter.recordSync({ transaction, ...props });
-      return { applied: true };
+      return { applied: true, orphaned, restored };
     });
   }
 

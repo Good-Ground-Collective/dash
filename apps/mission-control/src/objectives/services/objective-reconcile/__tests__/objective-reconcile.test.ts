@@ -9,15 +9,18 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 class Reconciling {
   readonly tracker = new FakeTaskTracker();
   readonly records = new InMemoryObjectiveRecords();
+  readonly attention = new RecordingObjectiveAttention();
   readonly reconcile = new TrackedObjectiveReconcile({
     trackers: [{ provider: 'github', tracker: this.tracker }],
     reader: this.records,
     writer: this.records,
+    attention: this.attention,
   });
 
   constructor(target = ObjectivesFixtures.target()) {
@@ -117,5 +120,41 @@ describe('TrackedObjectiveReconcile reinstated installations', () => {
         reconcile.connectionIdOf({ provider: 'jira', installationId: '42' }),
       ]),
     ).toEqual([ownedId, null, null]);
+  });
+});
+
+describe('TrackedObjectiveReconcile attention', () => {
+  it('raises attention for each orphaned overlay and clears it for each restored one', async () => {
+    const reconciling = new Reconciling();
+    reconciling.records.orphaned = [
+      { userId: adaId, nodeId: 'PVT_docs', title: 'Docs' },
+    ];
+    reconciling.records.restored = [{ userId: adaId, nodeId: 'PVT_launch' }];
+
+    await reconciling.sync();
+
+    expect(reconciling.attention.raised).toEqual([
+      { userId: adaId, nodeId: 'PVT_docs', title: 'Docs' },
+    ]);
+    expect(reconciling.attention.cleared).toEqual([
+      { userId: adaId, nodeId: 'PVT_launch' },
+    ]);
+  });
+
+  it('stays synced when raising attention fails, and records no error', async () => {
+    const reconciling = new Reconciling();
+    reconciling.records.orphaned = [
+      { userId: adaId, nodeId: 'PVT_docs', title: 'Docs' },
+    ];
+    reconciling.records.restored = [{ userId: adaId, nodeId: 'PVT_launch' }];
+    reconciling.attention.failNext = new Error('needs you is down');
+
+    const outcome = await reconciling.sync();
+
+    expect(outcome).toEqual({ status: 'synced' });
+    expect(reconciling.stored()?.lastError).toBeNull();
+    expect(reconciling.attention.cleared).toEqual([
+      { userId: adaId, nodeId: 'PVT_launch' },
+    ]);
   });
 });

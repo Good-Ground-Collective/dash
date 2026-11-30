@@ -1,15 +1,21 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
   type TaskTracker,
   TrackerAccountUnsupportedError,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type {
+  OrphanedOverlay,
+  RestoredOverlay,
+} from '#src/objectives/contracts/objective-orphans.ts';
 import {
   ObjectiveConnectionUnreadableError,
   ObjectiveInstallationSuspendedError,
 } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
@@ -51,15 +57,18 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly trackers: readonly ProviderTracker[];
   private readonly reader: ObjectiveRecordReader;
   private readonly writer: ObjectiveRecordWriter;
+  private readonly attention: ObjectiveAttention;
 
   constructor(props: {
     trackers: readonly ProviderTracker[];
     reader: ObjectiveRecordReader;
     writer: ObjectiveRecordWriter;
+    attention: ObjectiveAttention;
   }) {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
+    this.attention = props.attention;
   }
 
   async dueConnectionIds(): Promise<string[]> {
@@ -122,12 +131,13 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         installationId: target.installationId,
         account: target.account,
       });
-      const { applied } = await this.writer.replace({
+      const { applied, orphaned, restored } = await this.writer.replace({
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
         truncated: snapshot.truncated,
         syncedAt: attemptedAt,
       });
+      await this.notify({ orphaned, restored });
       return { status: applied ? 'synced' : 'stale' };
     } catch (thrown) {
       const error =
@@ -138,6 +148,36 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         attemptedAt,
       });
       return { status: 'failed', error: `${error.name}: ${error.message}` };
+    }
+  }
+
+  /**
+   * Raises and clears attention after a committed replace. A failure here is logged and is not
+   * a failed read. A failed raise is recovered by the daily orphan sweep, which raises every
+   * open orphan again. A failed clear is not: the restored orphan's row is already deleted and
+   * nothing retries it, so its Needs you item can stay open until a person dismisses it.
+   */
+  private async notify(props: {
+    orphaned: OrphanedOverlay[];
+    restored: RestoredOverlay[];
+  }): Promise<void> {
+    for (const orphan of props.orphaned) {
+      try {
+        await this.attention.raise(orphan);
+      } catch (error) {
+        DBOS.logger.warn(
+          `Could not raise Needs you for orphaned objective ${orphan.nodeId}; the next orphan sweep tries again: ${String(error)}`,
+        );
+      }
+    }
+    for (const { userId, nodeId } of props.restored) {
+      try {
+        await this.attention.clear({ userId, nodeId });
+      } catch (error) {
+        DBOS.logger.warn(
+          `Could not clear Needs you for restored objective ${nodeId}; nothing retries it: ${String(error)}`,
+        );
+      }
     }
   }
 

@@ -1,4 +1,8 @@
 import type {
+  OrphanedOverlay,
+  RestoredOverlay,
+} from '#src/objectives/contracts/objective-orphans.ts';
+import type {
   ObjectiveRecords,
   ObjectiveSyncTarget,
 } from '#src/objectives/contracts/objective-records.ts';
@@ -11,7 +15,10 @@ import type {
   ConnectionObjectives,
   ObjectiveRecordReader,
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
-import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import type {
+  ObjectiveRecordWriter,
+  ObjectiveReplacement,
+} from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 
 interface StoredSync {
   lastSyncedAt: Date | null;
@@ -27,6 +34,9 @@ export class InMemoryObjectiveRecords
 {
   readonly targets: ObjectiveSyncTarget[] = [];
   readonly syncs = new Map<string, StoredSync>();
+  /** What the next applied read reports as orphaned and restored. */
+  orphaned: OrphanedOverlay[] = [];
+  restored: RestoredOverlay[] = [];
 
   add(target: ObjectiveSyncTarget): this {
     this.targets.push(target);
@@ -85,14 +95,14 @@ export class InMemoryObjectiveRecords
     records: ObjectiveRecords;
     truncated: boolean;
     syncedAt: Date;
-  }): Promise<{ applied: boolean }> {
+  }): Promise<ObjectiveReplacement> {
     const stored = this.syncs.get(props.connectionId);
     if (
       stored?.lastSyncedAt !== null &&
       stored?.lastSyncedAt !== undefined &&
       stored.lastSyncedAt > props.syncedAt
     ) {
-      return { applied: false };
+      return { applied: false, orphaned: [], restored: [] };
     }
     this.syncs.set(props.connectionId, {
       lastSyncedAt: props.syncedAt,
@@ -101,7 +111,7 @@ export class InMemoryObjectiveRecords
       truncated: props.truncated,
       records: props.records,
     });
-    return { applied: true };
+    return { applied: true, orphaned: this.orphaned, restored: this.restored };
   }
 
   async recordFailure(props: {

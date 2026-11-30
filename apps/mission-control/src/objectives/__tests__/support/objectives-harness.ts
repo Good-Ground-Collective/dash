@@ -18,6 +18,8 @@ import {
   InMemoryObjectiveOverlays,
   InMemoryObjectiveRecords,
 } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
+import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -50,6 +52,7 @@ export class ObjectivesHarness {
     ObjectivesFixtures.target(),
   );
   readonly overlays = new InMemoryObjectiveOverlays();
+  readonly attention = new RecordingObjectiveAttention();
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
 
@@ -71,6 +74,8 @@ export class ObjectivesHarness {
       reader: this.records,
       writer: this.records,
       overlays: this.overlays,
+      orphans: new InMemoryObjectiveOrphans(),
+      attention: this.attention,
     });
   }
 

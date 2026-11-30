@@ -46,3 +46,31 @@ export const objectiveOverlayTable = pgTable(
     ),
   ],
 );
+
+/**
+ * An overlay whose node no longer appears in the trackers, with the title and link it last
+ * had. A kept orphan is a deliberate choice and is never removed by the sweep.
+ */
+export const objectiveOverlayOrphanTable = pgTable(
+  'objective_overlay_orphan',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => userTable.id, { onDelete: 'cascade' }),
+    nodeId: text('node_id').notNull(),
+    kind: text('kind', { enum: ['initiative', 'epic'] }),
+    title: text('title'),
+    url: text('url'),
+    orphanedAt: timestamp('orphaned_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    keptAt: timestamp('kept_at', { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.nodeId] }),
+    check(
+      'objective_overlay_orphan_kind_check',
+      sql`${table.kind} is null or ${table.kind} in ('initiative', 'epic')`,
+    ),
+  ],
+);
