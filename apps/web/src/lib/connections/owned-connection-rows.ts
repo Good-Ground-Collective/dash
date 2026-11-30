@@ -9,12 +9,14 @@ import {
 export interface OwnedConnectionRow extends ConnectionStatus {
   /** The installation's settings on GitHub, once the account list has loaded. */
   manageUrl: string | null;
-  /** Why a personal account's install never feeds Today's focus, or null for an organisation. */
+  /** What a personal account's initiatives need, or null for an organisation. */
   note: string | null;
+  /** A personal account, whose Projects are read with a token of its owner's instead of through the app. */
+  personal: boolean;
 }
 
 const personalAccountNote =
-  'Initiatives come from organisation Projects. GitHub doesn’t let apps read a personal account’s Projects.';
+  'GitHub doesn’t let apps read a personal account’s Projects, so its initiatives need a Projects token of yours.';
 
 /** Settings › Connections: the owned installs Dash reads, with how fresh each read is and where to manage it. */
 export class OwnedConnectionRows {
@@ -35,10 +37,12 @@ export class OwnedConnectionRows {
       .toSorted((a, b) => a.accountLogin.localeCompare(b.accountLogin))
       .map((connection) => {
         const login = connection.accountLogin.toLowerCase();
+        const personal = connection.accountKind === 'user';
         return {
           ...GithubFeedView.statusOf(connection),
           manageUrl: manage.get(login) ?? null,
-          note: connection.accountKind === 'user' ? personalAccountNote : null,
+          note: personal ? personalAccountNote : null,
+          personal,
         };
       });
   }

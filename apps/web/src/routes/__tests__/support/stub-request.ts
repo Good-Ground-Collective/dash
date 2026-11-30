@@ -39,7 +39,10 @@ export class StubRequest {
     response.setHeader('access-control-allow-origin', props.webOrigin);
     response.setHeader('access-control-allow-credentials', 'true');
     response.setHeader('access-control-allow-headers', 'accept, content-type');
-    response.setHeader('access-control-allow-methods', 'GET, POST');
+    response.setHeader(
+      'access-control-allow-methods',
+      'GET, POST, PUT, DELETE',
+    );
     response.setHeader('access-control-expose-headers', 'retry-after');
   }
 }

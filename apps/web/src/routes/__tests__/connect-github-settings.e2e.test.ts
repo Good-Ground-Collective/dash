@@ -1,7 +1,13 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
+const sentTokensSchema = z.object({ tokens: z.array(z.string()) });
+
+const tokenPageUrl =
+  'https://github.com/settings/tokens/new?scopes=read:project&description=Dash%20Projects';
+const goodToken = 'ghp_fakeProjectsToken0123456789';
+const mobile = { width: 390, height: 844 };
 
 test.describe.configure({ mode: 'serial' });
 
@@ -59,3 +65,187 @@ test('Settings › Connections announces a failed trip to GitHub as an alert', a
       .filter({ hasText: 'GitHub access wasn’t granted.' }),
   ).toBeVisible();
 });
+
+/** The Settings › GitHub page as a person with an organisation and a personal account sees it. */
+class Settings {
+  static async open(): Promise<void> {
+    await page.goto('/settings/github');
+    await expect(Settings.personal()).toBeVisible();
+  }
+
+  static personal(): Locator {
+    return page
+      .getByRole('list', { name: 'GitHub installs' })
+      .getByRole('listitem')
+      .filter({ hasText: 'ada' });
+  }
+
+  static section(): Locator {
+    return Settings.personal().getByRole('region', {
+      name: 'Read my personal Projects',
+    });
+  }
+
+  static field(): Locator {
+    return Settings.section().getByLabel(/classic token/iu);
+  }
+
+  static async paste(token: string, button: string | RegExp): Promise<void> {
+    await Settings.field().fill(token);
+    await Settings.section().getByRole('button', { name: button }).click();
+  }
+
+  static async overflow(): Promise<number> {
+    return page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  }
+
+  static async sentTokens(): Promise<string[]> {
+    const response = await page.request.get(
+      `${missionControl}/__stub/projects-tokens`,
+    );
+    return sentTokensSchema.parse(await response.json()).tokens;
+  }
+
+  /** Every control in the section is at least 44 px tall, the tap target. */
+  static async assertTapTargets(): Promise<void> {
+    const controls = Settings.section().locator(
+      'a, button, input:not([type="hidden"])',
+    );
+    for (const control of await controls.all()) {
+      const box = await control.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+  }
+}
+
+test('only a personal account offers the Projects token, with what it is for and GitHub’s pre-filled page', async () => {
+  await Settings.open();
+
+  await expect(
+    page.getByRole('region', { name: 'Read my personal Projects' }),
+  ).toHaveCount(1);
+  await expect(Settings.personal()).toContainText(
+    'its initiatives need a Projects token of yours',
+  );
+  await expect(Settings.section()).toContainText('read:project');
+  await expect(
+    Settings.section().getByRole('link', { name: /Create a token on GitHub/u }),
+  ).toHaveAttribute('href', tokenPageUrl);
+  await expect(Settings.section()).toContainText('No token yet');
+  await expect(
+    page
+      .getByRole('list', { name: 'GitHub installs' })
+      .getByRole('listitem')
+      .filter({ hasText: 'acme-labs' }),
+  ).not.toContainText('Projects token');
+});
+
+test('saving a token shows only its last four characters, never the token', async () => {
+  await Settings.open();
+
+  await Settings.paste(goodToken, 'Save token');
+
+  await expect(Settings.section()).toContainText('Token ending 6789 is set');
+  await expect(Settings.section()).toContainText('read:project');
+  await expect(
+    Settings.section().getByRole('status').filter({ hasText: 'Token saved' }),
+  ).toBeVisible();
+  await expect(Settings.field()).toHaveValue('');
+  expect(await page.content()).not.toContain(goodToken);
+
+  await page.reload();
+  await expect(Settings.section()).toContainText('Token ending 6789 is set');
+  expect(await page.content()).not.toContain(goodToken);
+});
+
+test('a token with broader scopes is kept with a warning that suggests read:project alone', async () => {
+  await Settings.open();
+
+  await Settings.paste('ghp_broadScopesToken0000001111', 'Replace token');
+
+  await expect(Settings.section()).toContainText('Token ending 1111 is set');
+  await expect(Settings.section()).toContainText('repo, read:project');
+  await expect(Settings.section()).toContainText(
+    'a token with just read:project is safer',
+  );
+});
+
+test('a refused token is announced as an alert and replaces nothing', async () => {
+  await Settings.open();
+
+  await Settings.paste('ghp_fineGrainedToken0123456789', 'Replace token');
+
+  await expect(
+    Settings.section()
+      .getByRole('alert')
+      .filter({ hasText: 'That is a fine-grained token' }),
+  ).toBeVisible();
+  await expect(Settings.section()).toContainText('Token ending 1111 is set');
+
+  await Settings.paste('ghp_otherAccountToken0123456789', 'Replace token');
+
+  await expect(Settings.section().getByRole('alert')).toContainText(
+    'belongs to grace, not ada',
+  );
+  expect(await Settings.sentTokens()).toContain(
+    'ghp_fineGrainedToken0123456789',
+  );
+});
+
+test('removing the token puts the section back to no token', async () => {
+  await Settings.open();
+
+  await Settings.section()
+    .getByRole('button', { name: 'Remove token' })
+    .click();
+
+  await expect(Settings.section()).toContainText('No token yet');
+  await expect(
+    Settings.section().getByRole('button', { name: 'Remove token' }),
+  ).toHaveCount(0);
+  await expect(
+    Settings.section().getByRole('button', { name: 'Save token' }),
+  ).toBeVisible();
+});
+
+for (const mode of ['light', 'dark'] as const) {
+  test(`at 390 px in ${mode} mode the page does not scroll sideways and every control is a 44 px target`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL: baseURL ?? '',
+      viewport: mobile,
+      storageState: await page.context().storageState(),
+    });
+    await context.addCookies([
+      { name: 'dash-mode', value: mode, url: baseURL ?? '' },
+    ]);
+    const original = page;
+    page = await context.newPage();
+
+    await Settings.open();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+    await Settings.paste(
+      'ghp_broadScopesToken0000001111',
+      /^(?:Save|Replace) token$/u,
+    );
+    await expect(
+      Settings.section().getByRole('status').filter({ hasText: 'Token saved' }),
+    ).toBeVisible();
+    await Settings.paste('ghp_fineGrainedToken0123456789', 'Replace token');
+    await expect(Settings.section().getByRole('alert')).toContainText(
+      'fine-grained',
+    );
+
+    expect(await Settings.overflow()).toBeLessThanOrEqual(0);
+    await Settings.assertTapTargets();
+
+    page = original;
+    await context.close();
+  });
+}

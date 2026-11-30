@@ -95,7 +95,7 @@ test('with no initiatives, home explains how to make one', async () => {
   await expect(panel).toContainText('Priority');
   await expect(panel).toContainText('Target date');
   await expect(panel).toContainText(
-    'Only Projects owned by an organisation can be read for now.',
+    'A personal account’s Projects are read once you add a Projects token in Settings › GitHub.',
   );
 });
 

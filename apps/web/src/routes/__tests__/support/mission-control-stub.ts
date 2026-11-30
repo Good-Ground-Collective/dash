@@ -33,7 +33,7 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * passkey sign-in.
  * `POST /__stub/recovery-codes {codes}`, `POST /__stub/break-glass` and
  * `POST /__stub/expire-enrolments` drive recovery (see `RecoveryStub`), and
- * `/recovery-codes` answers as `RecoveryCodesStub` describes. `/integrations/github` is `GithubStub`,
+ * `/recovery-codes` answers as `RecoveryCodesStub` describes. `/integrations/github` and `/api/connections/:id/projects-token` are `GithubStub`,
  * `/onboarding/checklist` is `OnboardingStub`, `/objectives` is `ObjectivesStub`, `/briefings`,
  * `/briefing/regenerate`, `/api/needs-you` and `/events` are `LiveStubs`, and
  * `/api/people/me/time-zone` is `TimeZoneStub`, with `GET /api/people/me/time-zone/__stub/saves`
@@ -90,7 +90,7 @@ export class MissionControlStub {
 
     const url = new URL(request.url ?? '/', 'http://localhost');
     const signedIn = this.sessions.of(request) !== null;
-    if (url.pathname.startsWith('/integrations/github/')) {
+    if (GithubStub.serves(url.pathname)) {
       const body = await StubRequest.body(request);
       this.github.serve({ request, response, url, body, signedIn });
       return;
