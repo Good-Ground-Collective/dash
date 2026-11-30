@@ -59,7 +59,7 @@ describe('OwnedGithubSource', () => {
         installationId: '42',
         account: { login: 'acme', kind: 'organization' },
         viewerLogin: 'ada',
-        repositories: ['acme/app'],
+        activeSince: '2026-10-27T12:00:00.000Z',
         since: '2026-11-24T12:00:00.000Z',
       },
     ]);

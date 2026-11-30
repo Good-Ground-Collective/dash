@@ -11,7 +11,10 @@ import {
   ConnectorUnknownError,
   ViewerNotLinkedError,
 } from '#src/github-feed/errors.ts';
-import { recentActivityRetentionMs } from '#src/github-feed/definitions/feed-retention/feed-retention.ts';
+import {
+  activeRepositoryWindowMs,
+  recentActivityRetentionMs,
+} from '#src/github-feed/definitions/feed-retention/feed-retention.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 
 /**
@@ -53,7 +56,9 @@ export class OwnedGithubSource implements GithubSource {
       installationId: target.installationId,
       account: target.account,
       viewerLogin,
-      repositories: [...target.repositories],
+      activeSince: new Date(
+        Date.now() - activeRepositoryWindowMs,
+      ).toISOString(),
       since: new Date(Date.now() - recentActivityRetentionMs).toISOString(),
     });
     return {
