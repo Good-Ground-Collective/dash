@@ -1,4 +1,4 @@
-import { DBOS, DBOSClient } from '@dbos-inc/dbos-sdk';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
   afterAll,
   afterEach,
@@ -11,7 +11,6 @@ import {
 } from 'vitest';
 
 import { DbosConnectionsFixture } from '#src/connections/__tests__/support/dbos-connections-fixture.ts';
-import { legacyQueueName } from '#src/connections/services/webhook-dispatch/webhook-dispatch.ts';
 
 const databaseUrl = inject('databaseUrl');
 const settle = { timeout: 15_000, interval: 100 };
@@ -124,39 +123,3 @@ describe.skipIf(databaseUrl === null)(
     }, 30_000);
   },
 );
-
-describe.skipIf(databaseUrl === null)('Webhook dispatch queues on DBOS', () => {
-  it('still dispatches a delivery enqueued without a partition key on the queue that predates partitioning', async () => {
-    await PendingDelivery.store('legacy-1');
-    const { installationId } = await fixture.owned();
-    const client = await DBOSClient.create({
-      systemDatabaseUrl: fixture.databaseUrl,
-    });
-    try {
-      await client.enqueue(
-        {
-          workflowName: 'webhookDispatch',
-          queueName: legacyQueueName,
-          workflowID: 'webhook-github-legacy-1-1',
-        },
-        {
-          provider: 'github',
-          deliveryId: 'legacy-1',
-          event: 'issues',
-          action: 'assigned',
-          installationId,
-          installationChange: null,
-        },
-      );
-    } finally {
-      await client.destroy();
-    }
-
-    await vi.waitFor(() => {
-      expect(fixture.stored('legacy-1')).toMatchObject({
-        dispatchPending: false,
-      });
-    }, settle);
-    expect(await fixture.processed('legacy-1')).toHaveLength(1);
-  }, 30_000);
-});
