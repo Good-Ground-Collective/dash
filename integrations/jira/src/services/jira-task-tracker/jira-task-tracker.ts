@@ -15,6 +15,7 @@ import {
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 import { JiraTrackerRecords } from '#src/contracts/jira-tracker-records.ts';
 import { JiraRequestFailedError } from '#src/errors.ts';
+import { JiraMissingKeys } from '#src/services/jira-task-tracker/jira-missing-keys.ts';
 import {
   HttpJiraSearch,
   type JiraSearch,
@@ -23,7 +24,6 @@ import {
 
 const keyBatchSize = 50;
 const ideaIssueType = 'idea';
-const missingKeyMessage = /issue with key '([^']+)' does not exist/giu;
 
 const jiraTaskTrackerPropsSchema = jiraConnectionPropsSchema.extend({
   followedKeys: z
@@ -52,7 +52,7 @@ interface EpicGathering {
  * Read-only.
  */
 export class JiraTaskTracker implements TaskTracker {
-  readonly droppedKeys: string[] = [];
+  private lastDroppedKeys: readonly string[] = [];
   private readonly site: string;
   private readonly followedKeys: readonly string[];
   private readonly jira: JiraSearch;
@@ -64,9 +64,15 @@ export class JiraTaskTracker implements TaskTracker {
     this.jira = new HttpJiraSearch(valid);
   }
 
+  /** The followed keys the most recent successful read skipped. Replaced whole when a read completes, so it is never a partial list. */
+  get droppedKeys(): readonly string[] {
+    return this.lastDroppedKeys;
+  }
+
   async read(): Promise<TrackerSnapshot> {
-    this.droppedKeys.length = 0;
+    const dropped: string[] = [];
     if (this.followedKeys.length === 0) {
+      this.lastDroppedKeys = dropped;
       return {
         initiatives: [],
         epics: [],
@@ -76,7 +82,7 @@ export class JiraTaskTracker implements TaskTracker {
       };
     }
 
-    const followed = await this.searchFollowed();
+    const followed = await this.searchFollowed(dropped);
     const ideas = followed.issues.filter(JiraTaskTracker.isIdea);
     const gathered: EpicGathering = {
       epics: new Map(
@@ -95,6 +101,7 @@ export class JiraTaskTracker implements TaskTracker {
     });
     const epics = this.epics({ gathered, tickets });
 
+    this.lastDroppedKeys = dropped;
     return {
       initiatives: this.initiatives({ ideas, epics }),
       epics,
@@ -104,14 +111,15 @@ export class JiraTaskTracker implements TaskTracker {
     };
   }
 
-  private async searchFollowed(): Promise<JiraSearchResult> {
+  private async searchFollowed(dropped: string[]): Promise<JiraSearchResult> {
     const issues = new Map<string, JiraIssue>();
     let truncated = false;
 
     for (let from = 0; from < this.followedKeys.length; from += keyBatchSize) {
-      const found = await this.searchKeys(
-        this.followedKeys.slice(from, from + keyBatchSize),
-      );
+      const found = await this.searchKeys({
+        keys: this.followedKeys.slice(from, from + keyBatchSize),
+        dropped,
+      });
       truncated ||= found.truncated;
       for (const issue of found.issues) {
         issues.set(issue.id, issue);
@@ -120,7 +128,11 @@ export class JiraTaskTracker implements TaskTracker {
     return { issues: [...issues.values()], truncated };
   }
 
-  private async searchKeys(keys: readonly string[]): Promise<JiraSearchResult> {
+  private async searchKeys(props: {
+    keys: readonly string[];
+    dropped: string[];
+  }): Promise<JiraSearchResult> {
+    const { keys, dropped } = props;
     if (keys.length === 0) {
       return { issues: [], truncated: false };
     }
@@ -129,13 +141,16 @@ export class JiraTaskTracker implements TaskTracker {
     } catch (error) {
       const missing =
         error instanceof JiraRequestFailedError && error.status === 400
-          ? JiraTaskTracker.missingKeys({ messages: error.messages, keys })
+          ? JiraMissingKeys.among({ messages: error.messages, keys })
           : [];
       if (missing.length === 0) {
         throw error;
       }
-      this.droppedKeys.push(...missing);
-      return this.searchKeys(keys.filter((key) => !missing.includes(key)));
+      dropped.push(...missing);
+      return this.searchKeys({
+        keys: keys.filter((key) => !missing.includes(key)),
+        dropped,
+      });
     }
   }
 
@@ -209,16 +224,6 @@ export class JiraTaskTracker implements TaskTracker {
         ),
       }),
     );
-  }
-
-  private static missingKeys(props: {
-    messages: readonly string[];
-    keys: readonly string[];
-  }): string[] {
-    const named = props.messages.flatMap((message) =>
-      [...message.matchAll(missingKeyMessage)].map(([, key]) => key),
-    );
-    return props.keys.filter((key) => named.includes(key));
   }
 
   private static tickets(props: {

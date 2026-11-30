@@ -18,6 +18,10 @@ const keyList = /\(([^)]*)\)/u;
 export class FakeJira {
   readonly requests: FakeJiraRequest[] = [];
   reply: FakeJiraReply | undefined;
+  /** Which of Jira's wording for an unknown key the 400 uses. */
+  missingKeyForm: 'issue-with-key' | 'value-for-field' = 'issue-with-key';
+  /** Holds back the answer to the first request this long, in milliseconds. */
+  firstRequestDelayMs = 0;
   private readonly issues: FakeJiraIssue[];
   private readonly server: Server;
 
@@ -34,7 +38,10 @@ export class FakeJira {
           authorization: request.headers.authorization,
           body,
         });
-        this.answer(body, response);
+        const delay = this.requests.length === 1 ? this.firstRequestDelayMs : 0;
+        setTimeout(() => {
+          this.answer(body, response);
+        }, delay);
       });
     });
   }
@@ -78,10 +85,7 @@ export class FakeJira {
       response.writeHead(400, { 'content-type': 'application/json' });
       response.end(
         JSON.stringify({
-          errorMessages: unknown.map(
-            (key) =>
-              `An issue with key '${key}' does not exist for field 'key'.`,
-          ),
+          errorMessages: unknown.map((key) => this.missingMessage(key)),
           errors: {},
         }),
       );
@@ -89,6 +93,12 @@ export class FakeJira {
     }
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify(this.page(body)));
+  }
+
+  private missingMessage(key: string): string {
+    return this.missingKeyForm === 'issue-with-key'
+      ? `An issue with key '${key}' does not exist for field 'key'.`
+      : `The value '${key}' does not exist for the field 'key'.`;
   }
 
   private page(body: FakeJiraSearchBody) {
