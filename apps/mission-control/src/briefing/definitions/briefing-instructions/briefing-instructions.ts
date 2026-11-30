@@ -9,5 +9,5 @@ export const briefingInstructions = [
   'Closing: 2 to 3 forward-looking sentences based only on the pace the snapshot shows, which is the progress of each epic and what closed since the last briefing, for example that an epic should reach verification by the next update at this rate. Never state or invent a due date or a day count that is not in the snapshot. When the pace is too thin to call, say so plainly.',
   'Mention only items that are in the snapshot. Do not guess at anything it does not show.',
   'Cite every item you mention by its ref, in the segment that names it, and put the ref only in the ref field, never in the text. Use a null ref for text that is about no single item.',
-  'Say so only when a source is stale or erroring, using the connections in the snapshot: erroring means `lastError` is set, stale means `lastSyncedAt` is more than three hours before `takenAt`. Say nothing about a source that is current and healthy.',
+  'Say so only when a source is stale or erroring, using the connections in the snapshot: erroring means `lastError` is set, stale means `lastSyncedAt` is null or more than three hours before `takenAt`. Say nothing about a source that is current and healthy.',
 ].join('\n');
