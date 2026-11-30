@@ -1,4 +1,13 @@
-import { devices, type Project } from '@playwright/test';
+import {
+  devices,
+  type PlaywrightTestConfig,
+  type Project,
+} from '@playwright/test';
+
+type WebServer = Extract<
+  NonNullable<PlaywrightTestConfig['webServer']>,
+  readonly unknown[]
+>[number];
 
 /** A project that owns one spec file, its own web server and its own Mission Control stub. */
 export class StubProjects {
@@ -12,5 +21,27 @@ export class StubProjects {
         baseURL: `http://localhost:${port}`,
       },
     };
+  }
+
+  /** The web server and the Mission Control stub each project in `ports` runs against. */
+  static servers(ports: { port: number; stubPort: number }[]): WebServer[] {
+    return ports.flatMap(({ port, stubPort }) => [
+      {
+        command: 'node build',
+        url: `http://localhost:${port}`,
+        reuseExistingServer: false,
+        env: {
+          HOST: 'localhost',
+          PORT: String(port),
+          ORIGIN: `http://localhost:${port}`,
+          API_BASE_URL: `http://localhost:${stubPort}`,
+        },
+      },
+      {
+        command: `node src/routes/__tests__/support/serve-mission-control-stub.ts ${stubPort} http://localhost:${port}`,
+        url: `http://localhost:${stubPort}/api/auth/setup/status`,
+        reuseExistingServer: false,
+      },
+    ]);
   }
 }

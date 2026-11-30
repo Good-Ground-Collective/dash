@@ -13,6 +13,8 @@ const query: ActivityQuery = {
   viewerLogin: 'octocat',
   activeSince: '2026-10-27T12:00:00Z',
   since: '2026-11-25T12:00:00Z',
+  watchedRepositories: [],
+  failingRepositories: [],
 };
 
 const { page, pullRequestNode } = ActivityNodes;
@@ -205,5 +207,92 @@ describe('GithubActiveRepositories the repository list itself', () => {
 
     await expect(github.feed().read(query)).rejects.toThrow(/secondary rate/u);
     expect(github.callsTo('DashDefaultBranches')).toEqual([]);
+  });
+});
+
+describe('GithubActiveRepositories repositories kept whatever their activity', () => {
+  it('reads a dormant repository whose default branch was failing at the last read', async () => {
+    const github = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories([
+        ...InstalledRepositories.dormant(3),
+        ...InstalledRepositories.pushed({ count: 2, prefix: 'active' }),
+      ]);
+
+    const activity = await github
+      .feed()
+      .read({ ...query, failingRepositories: ['acme/dormant-1'] });
+
+    const names = InstalledRepositories.readNames(github);
+    expect(names).toHaveLength(3);
+    expect(names[0]).toBe('acme/dormant-1');
+    expect(activity.repositories.map(({ fullName }) => fullName)).toContain(
+      'acme/dormant-1',
+    );
+    expect(activity.truncated).toBe(false);
+  });
+
+  it('reads a watched repository whatever its activity', async () => {
+    const github = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories(InstalledRepositories.dormant(3));
+
+    await github
+      .feed()
+      .read({ ...query, watchedRepositories: ['acme/dormant-2'] });
+
+    expect(InstalledRepositories.readNames(github)).toEqual(['acme/dormant-2']);
+    expect(github.callsTo('DashReleases')).toHaveLength(1);
+  });
+});
+
+describe('GithubActiveRepositories repositories no longer failing', () => {
+  it('stops reading a dormant repository once its default branch is no longer failing', async () => {
+    const failing = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories(InstalledRepositories.dormant(3));
+    await failing
+      .feed()
+      .read({ ...query, failingRepositories: ['acme/dormant-0'] });
+    expect(InstalledRepositories.readNames(failing)).toEqual([
+      'acme/dormant-0',
+    ]);
+
+    const green = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories(InstalledRepositories.dormant(3));
+    await green.feed().read(query);
+
+    expect(InstalledRepositories.readNames(green)).toEqual([]);
+  });
+});
+
+describe('GithubActiveRepositories kept repositories under the cap', () => {
+  it('puts watched and failing repositories ahead of the most recently active ones under the cap', async () => {
+    const github = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories([
+        ...InstalledRepositories.dormant(2),
+        ...InstalledRepositories.pushed({
+          count: 120,
+          prefix: 'active',
+          newestFirst: false,
+        }),
+      ]);
+
+    const activity = await github.feed().read({
+      ...query,
+      watchedRepositories: ['acme/dormant-0'],
+      failingRepositories: ['acme/dormant-1'],
+    });
+
+    const names = InstalledRepositories.readNames(github);
+    expect(names).toHaveLength(100);
+    expect(names.slice(0, 3)).toEqual([
+      'acme/dormant-0',
+      'acme/dormant-1',
+      'acme/active-119',
+    ]);
+    expect(activity.truncated).toBe(true);
   });
 });

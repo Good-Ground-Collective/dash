@@ -30,6 +30,20 @@ export class StubRequest {
     return Buffer.concat(chunks).toString('utf8');
   }
 
+  /** Writes `answer` as JSON, or as an empty response when it has no body. */
+  static respond(props: {
+    response: ServerResponse;
+    answer: { status: number; body: object | null };
+  }): void {
+    const { response, answer } = props;
+    if (answer.body === null) {
+      response.writeHead(answer.status).end();
+      return;
+    }
+    response.writeHead(answer.status, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(answer.body));
+  }
+
   /** Lets the web app at `webOrigin` call the stub with credentials and read `Retry-After`. */
   static allowCors(props: {
     response: ServerResponse;

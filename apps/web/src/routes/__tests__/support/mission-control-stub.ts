@@ -10,6 +10,7 @@ import { LiveStubs } from './live/live-stubs.ts';
 import { ObjectivesStub } from './objectives/objectives-stub.ts';
 import { OnboardingStub } from './onboarding-stub.ts';
 import { PasskeysStub } from './passkeys-stub.ts';
+import { PushStub } from './push/push-stub.ts';
 import { RecoveryCodesStub } from './recovery-codes-stub.ts';
 import { RecoveryStub } from './recovery-stub.ts';
 import { ServiceAccountsStub } from './service-accounts-stub.ts';
@@ -37,7 +38,7 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * `/onboarding/checklist` is `OnboardingStub`, `/objectives` is `ObjectivesStub`, `/briefings`,
  * `/briefing/regenerate`, `/api/needs-you` and `/events` are `LiveStubs`, and
  * `/api/people/me/time-zone` is `TimeZoneStub`, with `GET /api/people/me/time-zone/__stub/saves`
- * counting what browsers sent.
+ * counting what browsers sent. `/api/push` is `PushStub`.
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -47,6 +48,7 @@ export class MissionControlStub {
   private sessionStale = false;
   private readonly appearance = new AppearanceStub();
   private readonly timeZone = new TimeZoneStub();
+  private readonly push = new PushStub();
   private readonly serviceAccounts = new ServiceAccountsStub();
   private readonly setup = new SetupStub();
   private readonly github = new GithubStub({ webOrigin: () => this.webOrigin });
@@ -103,9 +105,11 @@ export class MissionControlStub {
     if (this.live.serve({ response, url, signedIn })) return;
     if (url.pathname === '/onboarding/checklist') {
       const reply = this.onboarding.checklist({ signedIn });
-      response.writeHead(reply.status, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(reply.body));
+      StubRequest.respond({ response, answer: reply });
       return;
+    }
+    if (url.pathname.startsWith('/api/push/')) {
+      return this.servePush({ request, response, url, signedIn });
     }
     if (url.pathname.startsWith('/api/people/me/time-zone')) {
       const reply = url.pathname.endsWith('/__stub/saves')
@@ -114,8 +118,7 @@ export class MissionControlStub {
             body: await StubRequest.body(request),
             signedIn,
           });
-      response.writeHead(reply.status, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(reply.body));
+      StubRequest.respond({ response, answer: reply });
       return;
     }
     const body =
@@ -135,6 +138,21 @@ export class MissionControlStub {
       'content-type': 'application/json',
     });
     response.end(JSON.stringify(reply.body));
+  }
+
+  private async servePush(props: {
+    request: IncomingMessage;
+    response: ServerResponse;
+    url: URL;
+    signedIn: boolean;
+  }): Promise<void> {
+    const answer = this.push.serve({
+      method: props.request.method ?? 'GET',
+      pathname: props.url.pathname,
+      body: await StubRequest.body(props.request),
+      signedIn: props.signedIn,
+    });
+    StubRequest.respond({ response: props.response, answer });
   }
 
   private route(props: {
@@ -207,6 +225,7 @@ export class MissionControlStub {
     this.sessionStale = false;
     this.appearance.reset();
     this.timeZone.reset();
+    this.push.reset();
     this.serviceAccounts.reset();
     this.recovery.reset();
     this.recoveryCodes.reset();

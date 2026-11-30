@@ -73,6 +73,14 @@ class RetentionFixture {
   }
 }
 
+const expiredSessionFiles = [
+  'old.json',
+  'old.json.lock',
+  'old.json.lock.abc-123.claimed',
+  'old.json.lock.abc-123.pending',
+  'old.json.123.tmp',
+];
+
 describe('OutboxRetention', () => {
   it("removes an expired outbox's cursor and outbox only once the session's lock is free", async () => {
     const files = await RetentionFixture.writeExpiredOutbox();
@@ -111,22 +119,23 @@ describe('OutboxRetention', () => {
     expect(await RetentionFixture.exists(files.outbox)).toBe(true);
     expect(await RetentionFixture.exists(files.cursor)).toBe(true);
   });
+});
 
-  it('deletes expired lock, claim, pending and temporary files a killed hook left in sessions', async () => {
+describe('OutboxRetention in sessions', () => {
+  it('deletes expired lock directories, claim, pending and temporary files a killed hook left in sessions', async () => {
     await mkdir(state.config.sessionsDirectory, { recursive: true });
-    const names = [
-      'old.json',
-      'old.json.lock',
-      'old.json.lock.abc-123.claimed',
-      'old.json.lock.abc-123.pending',
-      'old.json.123.tmp',
-    ];
-    const files = names.map((name) =>
+    const files = expiredSessionFiles.map((name) =>
       path.join(state.config.sessionsDirectory, name),
     );
     const fresh = path.join(state.config.sessionsDirectory, 'live.json.lock');
     for (const file of [...files, fresh]) {
-      await writeFile(file, 'x');
+      if (file.endsWith('.json.lock')) {
+        await mkdir(file);
+        await writeFile(path.join(file, '3'), 'x');
+        await writeFile(path.join(file, '3.released'), 'x');
+      } else {
+        await writeFile(file, 'x');
+      }
     }
     for (const file of files) {
       await utimes(file, longAgo, longAgo);
@@ -136,5 +145,18 @@ describe('OutboxRetention', () => {
       [...files].sort(),
     );
     expect(await RetentionFixture.exists(fresh)).toBe(true);
+  });
+
+  it("deletes an expired lock file an earlier version's killed hook left in sessions", async () => {
+    await mkdir(state.config.sessionsDirectory, { recursive: true });
+    const legacy = path.join(
+      state.config.sessionsDirectory,
+      'legacy.json.lock',
+    );
+    await writeFile(legacy, '');
+    await utimes(legacy, longAgo, longAgo);
+
+    expect(await OutboxRetention.prune(state.config, now)).toEqual([legacy]);
+    expect(await RetentionFixture.exists(legacy)).toBe(false);
   });
 });

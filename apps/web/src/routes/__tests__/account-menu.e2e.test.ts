@@ -58,6 +58,7 @@ test('the keyboard reaches settings from the menu', async () => {
 const settingsSections = [
   { href: '/settings/profile', label: 'Profile and time zone' },
   { href: '/settings/appearance', label: 'Appearance' },
+  { href: '/settings/notifications', label: 'Notifications' },
   { href: '/settings/passkeys', label: 'Passkeys' },
   { href: '/settings/recovery-codes', label: 'Recovery codes' },
   { href: '/settings/github', label: 'Connections' },

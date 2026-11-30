@@ -1,5 +1,6 @@
 import type { ActivityFeed } from '@dash/integrations-core';
 
+import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import type {
   GithubSnapshot,
@@ -20,18 +21,23 @@ import { ActivityRecords } from '#src/github-feed/services/activity-records/acti
 /**
  * Reads `owned` connections through the App's installation, for the person who connected
  * them: their linked GitHub login decides whose reviews, pull requests and issues count.
+ * Repositories in the account the person watches, and those whose default branch last read
+ * as failing, are read whatever their activity.
  */
 export class OwnedGithubSource implements GithubSource {
   readonly kind = 'owned';
   private readonly feed: ActivityFeed;
   private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
+  private readonly watchedChecks: Pick<WatchedChecksRepository, 'overridesFor'>;
 
   constructor(props: {
     feed: ActivityFeed;
     linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
+    watchedChecks: Pick<WatchedChecksRepository, 'overridesFor'>;
   }) {
     this.feed = props.feed;
     this.linkedAccounts = props.linkedAccounts;
+    this.watchedChecks = props.watchedChecks;
   }
 
   async read(target: GithubSyncTarget): Promise<GithubSnapshot> {
@@ -52,6 +58,10 @@ export class OwnedGithubSource implements GithubSource {
     }
 
     const viewerLogin = linked.account.login;
+    const watchedRepositories = await this.watchedRepositories({
+      userId: target.connectedBy,
+      accountLogin: target.account.login,
+    });
     const activity = await this.feed.read({
       installationId: target.installationId,
       account: target.account,
@@ -60,6 +70,8 @@ export class OwnedGithubSource implements GithubSource {
         Date.now() - activeRepositoryWindowMs,
       ).toISOString(),
       since: new Date(Date.now() - recentActivityRetentionMs).toISOString(),
+      watchedRepositories,
+      failingRepositories: target.failingRepositories,
     });
     return {
       viewerLogin,
@@ -67,5 +79,26 @@ export class OwnedGithubSource implements GithubSource {
       releaseReads: ActivityRecords.releaseReads(activity),
       truncated: activity.truncated,
     };
+  }
+
+  private async watchedRepositories(props: {
+    userId: string;
+    accountLogin: string;
+  }): Promise<string[]> {
+    const owner = props.accountLogin.toLowerCase();
+    const overrides = await this.watchedChecks.overridesFor({
+      userId: props.userId,
+    });
+    return [
+      ...new Set(
+        overrides
+          .filter(
+            ({ mode, repository }) =>
+              mode === 'watch' &&
+              repository.split('/')[0]?.toLowerCase() === owner,
+          )
+          .map(({ repository }) => repository),
+      ),
+    ];
   }
 }

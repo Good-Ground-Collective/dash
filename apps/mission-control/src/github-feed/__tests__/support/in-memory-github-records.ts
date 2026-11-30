@@ -52,7 +52,11 @@ export class InMemoryGithubRecords
           props.kinds.includes(target.kind),
       )
       .toSorted((left, right) => attempted(left) - attempted(right))
-      .slice(0, props.limit);
+      .slice(0, props.limit)
+      .map((target) => ({
+        ...target,
+        failingRepositories: this.failingRepositories(target.connectionId),
+      }));
   }
 
   async staleSyncs(props: {
@@ -195,6 +199,16 @@ export class InMemoryGithubRecords
       truncated: stored?.truncated ?? null,
       records: stored?.records ?? null,
     });
+  }
+
+  private failingRepositories(connectionId: string): string[] {
+    return (this.syncs.get(connectionId)?.records?.repositories ?? [])
+      .filter(
+        ({ defaultBranchState, archived }) =>
+          defaultBranchState === 'failure' && !archived,
+      )
+      .map(({ fullName }) => fullName)
+      .toSorted();
   }
 
   static empty(): GithubRecords {
