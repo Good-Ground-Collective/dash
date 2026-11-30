@@ -5,7 +5,7 @@ import { LiveAgentSessions } from '#lib/agents/live-agent-sessions.ts';
 import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
 import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 
-const { session, subagent, update, wire } = SampleAgentSessions;
+const { session, subagent, update, usage, wire } = SampleAgentSessions;
 
 class Reads {
   calls = 0;
@@ -106,6 +106,42 @@ describe('LiveAgentSessions events', () => {
     });
 
     expect(feed.sessions.list).toHaveLength(1);
+  });
+});
+
+class UsageFrames {
+  static send(sessionId: string): void {
+    FakeEventSource.latest().send({
+      type: 'agent.session.usage.updated',
+      data: JSON.stringify({
+        reportedBy: SampleAgentSessions.REPORTED_BY,
+        sessionId,
+        usage: usage(),
+      }),
+    });
+  }
+}
+
+describe('LiveAgentSessions usage', () => {
+  it('sets a session’s usage from agent.session.usage.updated', () => {
+    const { feed } = Following.of({ initial: [session('one')] });
+    feed.start();
+
+    UsageFrames.send('one');
+
+    expect(feed.sessions.list[0]?.usage).toEqual(usage());
+  });
+
+  it('keeps usage that landed while a read was in flight', async () => {
+    const { feed, reads } = Following.of({ initial: [session('one')] });
+    reads.answers = [[session('one')]];
+    reads.during = () => UsageFrames.send('one');
+    feed.start();
+    FakeEventSource.latest().open();
+    await Following.flush();
+
+    expect(feed.sessions.list[0]?.usage).toEqual(usage());
+    expect(reads.calls).toBe(1);
   });
 });
 

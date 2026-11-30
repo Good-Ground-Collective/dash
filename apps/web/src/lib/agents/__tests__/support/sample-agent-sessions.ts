@@ -2,6 +2,7 @@ import type {
   AgentActivity,
   AgentSession,
   AgentSessionState,
+  AgentSessionUsage,
   Subagent,
 } from '#lib/agents/agent-session-contracts.ts';
 
@@ -52,6 +53,7 @@ export class SampleAgentSessions {
       benchId?: string | null;
       parent?: (Partial<AgentActivity> & { minutes?: number }) | null;
       subagents?: Subagent[];
+      usage?: AgentSessionUsage | null;
     } = {},
   ): AgentSession {
     const parent = props.parent === undefined ? {} : props.parent;
@@ -64,6 +66,19 @@ export class SampleAgentSessions {
       hue: 'blue',
       parent: parent === null ? null : SampleAgentSessions.activity(parent),
       subagents: props.subagents ?? [],
+      usage: props.usage ?? null,
+    };
+  }
+
+  static usage(props: Partial<AgentSessionUsage> = {}): AgentSessionUsage {
+    return {
+      inputTokens: 1200,
+      outputTokens: 340,
+      cacheReadTokens: 5000,
+      cacheCreationTokens: 100,
+      costUsd: 0.42,
+      models: ['claude-sonnet-4-5'],
+      ...props,
     };
   }
 

@@ -32,6 +32,21 @@ export interface StubAgentRow {
   updatedAt: string;
 }
 
+export interface StubUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  costUsd: number;
+  models: string[];
+}
+
+export interface StubUsageTotals {
+  reportedBy: string;
+  sessionId: string;
+  usage: StubUsage;
+}
+
 export interface StubAgentSessionRow {
   reportedBy: string;
   sessionId: string;
@@ -53,6 +68,7 @@ export interface StubAgentSessionRow {
     StubAgentRow,
     'reportedBy' | 'sessionId' | 'reporterName' | 'benchId' | 'harness' | 'hue'
   > & { agentId: string })[];
+  usage: StubUsage | null;
 }
 
 /** Rows of session state as Mission Control keeps them, and the sessions they roll up into. */
@@ -112,12 +128,22 @@ export class AgentSessionRows {
     };
   }
 
+  static sessionKey(session: {
+    reportedBy: string;
+    sessionId: string;
+  }): string {
+    return `${session.reportedBy}/${session.sessionId}`;
+  }
+
   static key(row: StubAgentRow): string {
     return `${row.reportedBy}/${row.sessionId}/${row.agentId ?? ''}`;
   }
 
   /** Rolls rows up under their sessions, most recently updated first, as `GET /api/agents/sessions` does. */
-  static sessions(rows: readonly StubAgentRow[]): StubAgentSessionRow[] {
+  static sessions(
+    rows: readonly StubAgentRow[],
+    usages: ReadonlyMap<string, StubUsage> = new Map(),
+  ): StubAgentSessionRow[] {
     const sessions = new Map<string, StubAgentSessionRow>();
 
     for (const row of rows) {
@@ -132,6 +158,7 @@ export class AgentSessionRows {
         hue: row.hue,
         parent: null,
         subagents: [],
+        usage: usages.get(key) ?? null,
       };
 
       const {

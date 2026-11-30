@@ -1,10 +1,15 @@
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { AgentScenarios } from './agent-scenarios.ts';
-import { AgentSessionRows, type StubAgentRow } from './agent-session-rows.ts';
+import {
+  AgentSessionRows,
+  type StubAgentRow,
+  type StubUsage,
+} from './agent-session-rows.ts';
 
 const scenarioSchema = z.enum(AgentScenarios.SCENARIOS);
 const changeSchema = z.enum(AgentScenarios.CHANGES);
+const usageChangeSchema = z.enum(AgentScenarios.USAGE_CHANGES);
 
 /** The shared event stream the stub publishes on. */
 interface AgentEvents {
@@ -18,14 +23,16 @@ interface StubJson {
 
 /**
  * Mission Control's `GET /api/agents/sessions` for `MissionControlStub`, with
- * `agent.session.updated` on the shared event stream. `POST
+ * `agent.session.updated` and `agent.session.usage.updated` on the shared event stream. `POST
  * /api/agents/__stub/scenario?name=` sets the sessions to `empty` or `several`
  * without any event, and `POST /api/agents/__stub/change?name=` sends one named
- * change as a heartbeat would. Sessions another stub reports, such as the ones
+ * change as a heartbeat would; `POST /api/agents/__stub/usage?name=` sends one
+ * session's usage totals. Sessions another stub reports, such as the ones
  * behind open Needs you items, are listed too.
  */
 export class AgentsStub {
   private rows = new Map<string, StubAgentRow>();
+  private usages = new Map<string, StubUsage>();
   private readonly events: AgentEvents;
   private readonly alsoReported: () => StubAgentRow[];
 
@@ -39,6 +46,7 @@ export class AgentsStub {
 
   reset(): void {
     this.rows = new Map();
+    this.usages = new Map();
   }
 
   serve(props: {
@@ -60,6 +68,7 @@ export class AgentsStub {
       const name = scenarioSchema.parse(searchParams.get('name'));
       const rows = name === 'several' ? AgentScenarios.several() : [];
       this.rows = new Map(rows.map((row) => [AgentSessionRows.key(row), row]));
+      this.usages = name === 'several' ? AgentScenarios.usages() : new Map();
       return { status: 200, body: { scenario: name } };
     }
 
@@ -68,6 +77,17 @@ export class AgentsStub {
       const row = AgentScenarios.change(name);
       this.rows.set(AgentSessionRows.key(row), row);
       this.events.publish({ type: 'agent.session.updated', data: row });
+      return { status: 200, body: { changed: name } };
+    }
+
+    if (pathname === '/api/agents/__stub/usage') {
+      const name = usageChangeSchema.parse(searchParams.get('name'));
+      const totals = AgentScenarios.usageChange(name);
+      this.usages.set(AgentSessionRows.sessionKey(totals), totals.usage);
+      this.events.publish({
+        type: 'agent.session.usage.updated',
+        data: totals,
+      });
       return { status: 200, body: { changed: name } };
     }
 
@@ -83,6 +103,9 @@ export class AgentsStub {
     const others = this.alsoReported().filter(
       (row) => !held.has(AgentSessionRows.key(row)),
     );
-    return AgentSessionRows.sessions([...this.rows.values(), ...others]);
+    return AgentSessionRows.sessions(
+      [...this.rows.values(), ...others],
+      this.usages,
+    );
   }
 }

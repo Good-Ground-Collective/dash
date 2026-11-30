@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SampleAgentSessions } from '#lib/agents/__tests__/support/sample-agent-sessions.ts';
 import { AgentSessions } from '#lib/agents/agent-sessions.ts';
 
-const { session, subagent, update } = SampleAgentSessions;
+const { session, subagent, update, usage } = SampleAgentSessions;
 
 describe('AgentSessions.applyUpdate for new rows', () => {
   it('adds a session the first time it reports', () => {
@@ -232,5 +232,52 @@ describe('AgentSessions.stats', () => {
 
     expect(sessions.stats().staleOrLost).toBe(1);
     expect(sessions.stats().active).toBe(0);
+  });
+});
+
+describe('AgentSessions usage', () => {
+  it('sets and replaces a session’s usage totals', () => {
+    const held = AgentSessions.of([session('one')]);
+
+    const first = held.applyUsage({
+      reportedBy: SampleAgentSessions.REPORTED_BY,
+      sessionId: 'one',
+      usage: usage(),
+    });
+    const next = first.applyUsage({
+      reportedBy: SampleAgentSessions.REPORTED_BY,
+      sessionId: 'one',
+      usage: usage({ costUsd: 1 }),
+    });
+
+    expect(held.list[0]?.usage).toBeNull();
+    expect(first.list[0]?.usage?.costUsd).toBe(0.42);
+    expect(next.list[0]?.usage?.costUsd).toBe(1);
+  });
+
+  it('drops totals for a session it does not hold', () => {
+    const held = AgentSessions.of([session('one')]);
+
+    const next = held.applyUsage({
+      reportedBy: SampleAgentSessions.REPORTED_BY,
+      sessionId: 'other',
+      usage: usage(),
+    });
+
+    expect(next).toBe(held);
+  });
+
+  it('keeps usage when the session’s own state updates', () => {
+    const held = AgentSessions.of([session('one', { usage: usage() })]);
+
+    const next = held.applyUpdate(
+      update({
+        sessionId: 'one',
+        agentId: null,
+        activity: { status: 'complete', highestSeq: 2 },
+      }),
+    );
+
+    expect(next.list[0]?.usage).toEqual(usage());
   });
 });

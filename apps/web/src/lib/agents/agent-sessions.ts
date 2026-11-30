@@ -3,6 +3,7 @@ import type {
   AgentActivity,
   AgentSession,
   AgentSessionState,
+  AgentSessionUsageTotals,
   Subagent,
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentSessionActivity } from '#lib/agents/agent-session-activity.ts';
@@ -59,6 +60,20 @@ export class AgentSessions {
     );
   }
 
+  /** Sets a session's usage totals. Totals for a session not held yet are dropped; its first heartbeat creates it and the next read brings its usage. */
+  applyUsage(totals: AgentSessionUsageTotals): AgentSessions {
+    const key = AgentSessionActivity.key(totals);
+    const known = this.list.find(
+      (session) => AgentSessionActivity.key(session) === key,
+    );
+    if (known === undefined) return this;
+    return new AgentSessions(
+      this.list.map((session) =>
+        session === known ? { ...session, usage: totals.usage } : session,
+      ),
+    );
+  }
+
   static of(list: readonly AgentSession[]): AgentSessions {
     return new AgentSessions(list);
   }
@@ -75,6 +90,7 @@ export class AgentSessions {
       ...AgentSessions.empty(state),
       subagents: known?.subagents ?? [],
       parent: AgentSessions.activity(state),
+      usage: known?.usage ?? null,
     };
   }
 
@@ -124,6 +140,7 @@ export class AgentSessions {
       hue: state.hue,
       parent: null,
       subagents: [],
+      usage: null,
     };
   }
 
