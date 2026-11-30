@@ -33,7 +33,7 @@
   let replacing = $state(false);
 
   let loadFailed = $state(false);
-  let checked = $state(false);
+  let statusLoaded = $state(false);
   let input = $state<HTMLInputElement | null>(null);
   let replaceButton = $state<HTMLButtonElement | null>(null);
 
@@ -51,7 +51,7 @@
     `No token yet, so ${login}’s Projects aren’t read.`,
   );
   let announcement = $derived.by(() => {
-    if (status === null) return checked ? '' : 'Checking for a token…';
+    if (status === null) return statusLoaded ? '' : 'Checking for a token…';
     return status.set
       ? `Classic token set. ${endingSentence}`
       : noTokenSentence;
@@ -106,7 +106,7 @@
   onMount(() => {
     mounted = true;
     void flow.load().then((outcome) => {
-      checked = true;
+      statusLoaded = true;
       if (outcome.kind === 'stored') {
         status = outcome.status;
       } else if (outcome.kind === 'problem') {
