@@ -2,50 +2,82 @@ import { defineConfig, devices } from '@playwright/test';
 import { E2ePortOffset } from './src/routes/__tests__/support/projects/e2e-port-offset.ts';
 import { StubProjects } from './src/routes/__tests__/support/projects/stub-projects.ts';
 
+const baseSingles = {
+  shell: 4319,
+  passkey: 4320,
+  stub: 4420,
+  connectGithub: 4327,
+  secondPasskey: 4328,
+};
+const baseServiceAccounts = { name: 'service-accounts', port: 4321 };
+const baseAccountMenu = { name: 'account-menu', port: 4324 };
+const basePairedUiProjects = [
+  baseServiceAccounts,
+  { name: 'appearance', port: 4322 },
+  { name: 'visual', port: 4323 },
+  baseAccountMenu,
+  { name: 'recovery', port: 4325 },
+  { name: 'recovery-codes', port: 4326 },
+];
+const baseStubProjects = [
+  { name: 'connect-github-settings', port: 4341 },
+  { name: 'jira-settings', port: 4347 },
+  { name: 'home', port: 4329 },
+  { name: 'briefing-card', port: 4337 },
+  { name: 'github-feed', port: 4330 },
+  { name: 'github-tabs', port: 4335 },
+  { name: 'objectives', port: 4331 },
+  { name: 'objective-orphans', port: 4343 },
+  { name: 'time-zone', port: 4332 },
+  { name: 'needs-you', port: 4333 },
+  { name: 'agents', port: 4334 },
+  { name: 'since-yesterday', port: 4336 },
+  { name: 'watched-checks', port: 4338 },
+  { name: 'bench-settings', port: 4352 },
+  { name: 'github-ci', port: 4339 },
+  { name: 'github-ci-failures', port: 4340 },
+  { name: 'notifications', port: 4345 },
+  { name: 'summaries', port: 4346 },
+  { name: 'agent-sprites', port: 4348 },
+  { name: 'pair', port: 4351 },
+  { name: 'agent-usage', port: 4353 },
+];
+const basePorts = [
+  ...Object.values(baseSingles),
+  ...[...basePairedUiProjects, ...baseStubProjects].flatMap(({ port }) => [
+    port,
+    StubProjects.stubPortOf(port),
+  ]),
+];
+
 const portOffset = E2ePortOffset.resolve({
+  basePorts,
   explicitOffset: process.env['DASH_E2E_PORT_OFFSET'],
   ci: Boolean(process.env['CI']),
   workspacePath: import.meta.dirname,
 });
-
-const shellPort = 4319 + portOffset;
-const passkeyPort = 4320 + portOffset;
-const stubPort = 4420 + portOffset;
-const serviceAccounts = { name: 'service-accounts', port: 4321 + portOffset };
-const accountMenu = { name: 'account-menu', port: 4324 + portOffset };
-const pairedUiProjects = [
-  serviceAccounts,
-  { name: 'appearance', port: 4322 + portOffset },
-  { name: 'visual', port: 4323 + portOffset },
-  accountMenu,
-  { name: 'recovery', port: 4325 + portOffset },
-  { name: 'recovery-codes', port: 4326 + portOffset },
-];
-const connectGithubPort = 4327 + portOffset;
-const secondPasskeyPort = 4328 + portOffset;
-const stubProjects = [
-  { name: 'connect-github-settings', port: 4341 + portOffset },
-  { name: 'jira-settings', port: 4347 + portOffset },
-  { name: 'home', port: 4329 + portOffset },
-  { name: 'briefing-card', port: 4337 + portOffset },
-  { name: 'github-feed', port: 4330 + portOffset },
-  { name: 'github-tabs', port: 4335 + portOffset },
-  { name: 'objectives', port: 4331 + portOffset },
-  { name: 'objective-orphans', port: 4343 + portOffset },
-  { name: 'time-zone', port: 4332 + portOffset },
-  { name: 'needs-you', port: 4333 + portOffset },
-  { name: 'agents', port: 4334 + portOffset },
-  { name: 'since-yesterday', port: 4336 + portOffset },
-  { name: 'watched-checks', port: 4338 + portOffset },
-  { name: 'bench-settings', port: 4352 + portOffset },
-  { name: 'github-ci', port: 4339 + portOffset },
-  { name: 'github-ci-failures', port: 4340 + portOffset },
-  { name: 'notifications', port: 4345 + portOffset },
-  { name: 'summaries', port: 4346 + portOffset },
-  { name: 'agent-sprites', port: 4348 + portOffset },
-  { name: 'pair', port: 4351 + portOffset },
-  { name: 'agent-usage', port: 4353 + portOffset },
-];
+const shellPort = E2ePortOffset.shiftPort(portOffset, baseSingles.shell);
+const passkeyPort = E2ePortOffset.shiftPort(portOffset, baseSingles.passkey);
+const stubPort = E2ePortOffset.shiftPort(portOffset, baseSingles.stub);
+const connectGithubPort = E2ePortOffset.shiftPort(
+  portOffset,
+  baseSingles.connectGithub,
+);
+const secondPasskeyPort = E2ePortOffset.shiftPort(
+  portOffset,
+  baseSingles.secondPasskey,
+);
+const serviceAccounts = E2ePortOffset.shiftProject(
+  portOffset,
+  baseServiceAccounts,
+);
+const accountMenu = E2ePortOffset.shiftProject(portOffset, baseAccountMenu);
+const pairedUiProjects = basePairedUiProjects.map((project) =>
+  E2ePortOffset.shiftProject(portOffset, project),
+);
+const stubProjects = baseStubProjects.map((project) =>
+  E2ePortOffset.shiftProject(portOffset, project),
+);
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
@@ -179,7 +211,8 @@ export default defineConfig({
     ...StubProjects.servers(
       StubProjects.paired([
         ...pairedUiProjects.filter(
-          (project) => project !== serviceAccounts && project !== accountMenu,
+          ({ name }) =>
+            name !== baseServiceAccounts.name && name !== baseAccountMenu.name,
         ),
         { port: connectGithubPort },
         { port: secondPasskeyPort },
