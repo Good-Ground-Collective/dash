@@ -1,0 +1,71 @@
+// Package command holds what each bench-daemon subcommand does: pair with
+// Dash, report whether the bench is paired, run, and unpair.
+package command
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
+)
+
+// ErrNotPaired means this machine has no key or no config for a bench, so it
+// has to pair before it can do anything with Dash.
+var ErrNotPaired = errors.New("this bench is not paired with Dash")
+
+// KeyStore is where the daemon keeps the bench key.
+type KeyStore interface {
+	CheckAvailable() error
+	Key() (string, error)
+	SaveKey(key string) error
+	DeleteKey() error
+}
+
+// Daemon is the bench daemon's subcommands and what they work with.
+type Daemon struct {
+	Keys     KeyStore
+	Settings settings.File
+	Out      io.Writer
+
+	// HTTPClient sends requests to Dash. A nil client means http.DefaultClient.
+	HTTPClient *http.Client
+
+	// OS is the bench's operating system, `darwin` or `linux`.
+	OS string
+
+	// WaitBetweenPolls pauses while pairing waits for approval. A nil func
+	// means a real timer.
+	WaitBetweenPolls pairing.WaitFunc
+}
+
+type pairedBench struct {
+	settings settings.Settings
+	key      string
+}
+
+func (d *Daemon) loadPairedBench() (pairedBench, error) {
+	loaded, err := d.Settings.Load()
+	if errors.Is(err, settings.ErrNotConfigured) {
+		return pairedBench{}, ErrNotPaired
+	}
+	if err != nil {
+		return pairedBench{}, err
+	}
+
+	key, err := d.Keys.Key()
+	if errors.Is(err, keychain.ErrNoKey) {
+		return pairedBench{}, ErrNotPaired
+	}
+	if err != nil {
+		return pairedBench{}, err
+	}
+	return pairedBench{settings: loaded, key: key}, nil
+}
+
+func (d *Daemon) say(format string, args ...any) {
+	_, _ = fmt.Fprintf(d.Out, format+"\n", args...)
+}

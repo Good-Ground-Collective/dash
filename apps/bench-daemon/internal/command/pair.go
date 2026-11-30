@@ -1,0 +1,75 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
+)
+
+// ErrNoAPIURL means pair was not told where Dash is and no earlier pairing remembers it.
+var ErrNoAPIURL = errors.New("say where Dash is with --api-url")
+
+// Pair runs the device-code flow against the Dash at apiURL, keeps the key it
+// receives in the keychain, and remembers the API URL and bench id in the
+// config file. An empty apiURL reuses the one from an earlier pairing. Pairing
+// a bench that is already paired replaces its key.
+//
+// It checks that the keychain is usable first, so a person never approves a
+// code whose key would have nowhere to go.
+func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
+	if err := d.Keys.CheckAvailable(); err != nil {
+		return err
+	}
+
+	apiURL, err := d.resolveAPIURL(apiURL)
+	if err != nil {
+		return err
+	}
+	client, err := pairing.New(pairing.Options{BaseURL: apiURL, HTTPClient: d.HTTPClient, Wait: d.WaitBetweenPolls})
+	if err != nil {
+		return err
+	}
+
+	code, err := client.RequestCode(ctx)
+	if err != nil {
+		return err
+	}
+	d.say("Open %s", code.VerificationURI)
+	d.say("Code: %s", code.DisplayCode())
+	d.say("Waiting for you to approve it in Dash...")
+
+	paired, err := client.CollectKey(ctx, code)
+	if err != nil {
+		return err
+	}
+	if err := d.Keys.SaveKey(paired.APIKey); err != nil {
+		return fmt.Errorf("%w; run pair again to get a new key", err)
+	}
+	if err := d.Settings.Save(settings.Settings{APIURL: apiURL, BenchID: paired.BenchID}); err != nil {
+		return err
+	}
+
+	d.say("Approved as bench %q.", paired.BenchID)
+	if paired.Rotated {
+		d.say("This bench was already paired, so its earlier key no longer works.")
+	}
+	d.say("The key is in your system keychain.")
+	return nil
+}
+
+func (d *Daemon) resolveAPIURL(given string) (string, error) {
+	if given != "" {
+		return given, nil
+	}
+	earlier, err := d.Settings.Load()
+	if errors.Is(err, settings.ErrNotConfigured) {
+		return "", ErrNoAPIURL
+	}
+	if err != nil {
+		return "", err
+	}
+	return earlier.APIURL, nil
+}

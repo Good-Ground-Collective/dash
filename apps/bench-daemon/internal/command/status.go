@@ -1,0 +1,47 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+// Status says whether this bench is paired and whether Dash accepts its key,
+// without printing the key. It returns an error unless the bench is paired and
+// Dash is reachable with its key.
+func (d *Daemon) Status(ctx context.Context) error {
+	bench, err := d.loadPairedBench()
+	if errors.Is(err, ErrNotPaired) {
+		d.say("Not paired. Run `bench-daemon pair --api-url <url>` to pair with Dash.")
+		return err
+	}
+	if err != nil {
+		return err
+	}
+
+	d.say("Paired as bench %q with %s.", bench.settings.BenchID, bench.settings.APIURL)
+
+	_, err = d.fetchConfig(ctx, bench)
+	if errors.Is(err, dash.ErrKeyRejected) {
+		d.say("Dash rejected the key. Run `bench-daemon pair` again to get a new one.")
+		return err
+	}
+	if err != nil {
+		d.say("Could not reach Dash: %v", err)
+		return err
+	}
+
+	d.say("Dash is reachable and accepts the key.")
+	return nil
+}
+
+func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (standards.BenchConfigV1, error) {
+	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	if err != nil {
+		return standards.BenchConfigV1{}, fmt.Errorf("config file: %w", err)
+	}
+	return client.FetchBenchConfig(ctx, bench.settings.BenchID, bench.key, d.OS)
+}
