@@ -54,7 +54,6 @@ describe('BriefingView, a good briefing', () => {
 
   it('says only when it was generated, never how old its data is', () => {
     expect(view.generated).toBe('Generated 20 minutes ago');
-    expect(view.generated).not.toMatch(/data from/iu);
     expect(view.stale).toBe(false);
   });
 
