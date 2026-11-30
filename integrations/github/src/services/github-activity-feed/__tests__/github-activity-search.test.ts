@@ -8,7 +8,7 @@ const query: ActivityQuery = {
   installationId: '42',
   account: { login: 'acme', kind: 'organization' },
   viewerLogin: 'octocat',
-  repositories: ['acme/app'],
+  activeSince: '2026-10-27T12:00:00Z',
   since: '2026-11-25T12:00:00Z',
 };
 

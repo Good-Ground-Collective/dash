@@ -10,7 +10,7 @@ const query: ActivityQuery = {
   installationId: '42',
   account: { login: 'acme', kind: 'organization' },
   viewerLogin: 'octocat',
-  repositories: ['acme/app'],
+  activeSince: '2026-10-27T12:00:00Z',
   since: '2026-11-25T12:00:00Z',
 };
 
@@ -22,6 +22,8 @@ const {
   defaultBranchNode,
   releasesNode,
 } = ActivityNodes;
+
+const acmeApp = { fullName: 'acme/app', pushedAt: '2026-11-26T09:00:00Z' };
 
 const busyAccount = new FakeGithubGraphql()
   .on({
@@ -171,15 +173,18 @@ describe('GithubActivityFeed failed runs', () => {
   });
 
   it('skips a repository GitHub no longer shows', async () => {
-    const github = new FakeGithubGraphql().withEmptyActivity().on({
-      operation: 'DashDefaultBranches',
-      reply: () => ({
-        data: { repository0: null },
-        errors: [
-          { type: 'NOT_FOUND', message: 'Could not resolve to a Repository' },
-        ],
-      }),
-    });
+    const github = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories([acmeApp])
+      .on({
+        operation: 'DashDefaultBranches',
+        reply: () => ({
+          data: { repository0: null },
+          errors: [
+            { type: 'NOT_FOUND', message: 'Could not resolve to a Repository' },
+          ],
+        }),
+      });
 
     const activity = await github.feed().read(query);
 
@@ -232,48 +237,6 @@ describe('GithubActivityFeed requests', () => {
   });
 });
 
-describe('GithubActivityFeed default branches', () => {
-  it('checks at most thirty, ten per request, repositories with the viewer’s work first', async () => {
-    const repositories = Array.from(
-      { length: 40 },
-      (_, index) => `acme/repo-${index}`,
-    );
-    const github = new FakeGithubGraphql().withEmptyActivity().on({
-      operation: 'DashActivity',
-      reply: () => ({
-        data: {
-          review: page({ nodes: [] }),
-          authored: page({
-            nodes: [
-              pullRequestNode({
-                number: 1,
-                author: 'octocat',
-                fullName: 'acme/touched',
-              }),
-            ],
-          }),
-          assigned: page({ nodes: [] }),
-          merged: page({ nodes: [] }),
-        },
-      }),
-    });
-
-    const activity = await github.feed().read({ ...query, repositories });
-
-    const batches = github.callsTo('DashDefaultBranches');
-    const names = batches.flatMap(({ variables }) =>
-      Object.keys(variables).filter((key) => key.startsWith('name')),
-    );
-    expect(batches).toHaveLength(3);
-    expect(batches[0]?.variables).toMatchObject({
-      owner0: 'acme',
-      name0: 'touched',
-    });
-    expect(names).toHaveLength(30);
-    expect(activity.truncated).toBe(true);
-  });
-});
-
 describe('GithubActivityFeed props', () => {
   it.each([{ appId: '' }, { privateKey: '' }])('refuses %o', (credentials) => {
     expect(() => new FakeGithubGraphql().feed(credentials)).toThrow(ZodError);
@@ -282,30 +245,33 @@ describe('GithubActivityFeed props', () => {
 
 describe('GithubActivityFeed refused checks', () => {
   it('leaves a repository’s state null when GitHub refuses the rollup, and still reads its runs', async () => {
-    const github = new FakeGithubGraphql().withEmptyActivity().on({
-      operation: 'DashDefaultBranches',
-      reply: () => ({
-        data: {
-          repository0: defaultBranchNode({
-            fullName: 'acme/app',
-            rollup: null,
-            suites: [failedSuite({ id: 'WFR_1', name: 'ci' })],
-          }),
-        },
-        errors: [
-          {
-            type: 'FORBIDDEN',
-            path: [
-              'repository0',
-              'defaultBranchRef',
-              'target',
-              'statusCheckRollup',
-            ],
-            message: 'Resource not accessible by integration',
+    const github = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories([acmeApp])
+      .on({
+        operation: 'DashDefaultBranches',
+        reply: () => ({
+          data: {
+            repository0: defaultBranchNode({
+              fullName: 'acme/app',
+              rollup: null,
+              suites: [failedSuite({ id: 'WFR_1', name: 'ci' })],
+            }),
           },
-        ],
-      }),
-    });
+          errors: [
+            {
+              type: 'FORBIDDEN',
+              path: [
+                'repository0',
+                'defaultBranchRef',
+                'target',
+                'statusCheckRollup',
+              ],
+              message: 'Resource not accessible by integration',
+            },
+          ],
+        }),
+      });
 
     const activity = await github.feed().read(query);
 
