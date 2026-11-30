@@ -9,7 +9,7 @@ const lastRow = 12;
 const spineFirstRow = 5;
 const spineLastRow = 8;
 
-/** Scatters symmetric noise across the sprite, denser toward the middle, and keeps a spine down the centre so it always reads as one creature. */
+/** Scatters symmetric noise across the sprite, denser toward the middle, and keeps a spine down the centre so it always reads as one creature. Invaders are eyeless noise, so a working invader only bobs and does not blink. */
 export class InvaderSpriteGenerator implements SpriteGenerator {
   generate(seed: number): SpriteGrid {
     const random = new SeededRandom(seed);

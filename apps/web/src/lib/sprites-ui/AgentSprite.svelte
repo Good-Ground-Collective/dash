@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MediaQuery } from 'svelte/reactivity';
+  import { prefersReducedMotion } from 'svelte/motion';
   import type { CharacterHue } from '#lib/theme/character-hue.ts';
   import { SpriteArtwork } from '#lib/sprites/sprite-artwork.ts';
   import { SpriteMotion } from '#lib/sprites/sprite-motion.ts';
@@ -19,20 +19,18 @@
     harness: string;
     hue: CharacterHue;
     state?: SpriteState;
-    /** Pixels, square. Sharpest at 24, 32, 48 and 96. */
+    /** Pixels, square. Scales evenly at 32, 48 and 96; 24 is 1.5 px per unit of the 16-unit viewBox. */
     size?: number;
     /** Lets a working agent blink and bob and a needs-you ring pulse. Off on surfaces where motion would distract. */
     animate?: boolean;
   } = $props();
-
-  const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce', false);
 
   let artwork = $derived(new SpriteArtwork({ name, harness, hue, state }));
   let moving = $derived(
     SpriteMotion.isMoving({
       state,
       animate,
-      reducedMotion: reducedMotion.current,
+      reducedMotion: prefersReducedMotion.current,
     }),
   );
 </script>
@@ -55,6 +53,7 @@
   <rect class="tile" x="1" y="1" width="14" height="14" />
   <g transform="translate(1 1)">
     <path class="body" d={artwork.grid.pathFor('body')} />
+    <path class="lid" d={artwork.grid.pathFor('eye')} />
     <path class="eye" d={artwork.grid.pathFor('eye')} />
     <path class="mouth" d={artwork.grid.pathFor('mouth')} />
   </g>
@@ -74,7 +73,8 @@
     fill: var(--sprite-bg);
   }
 
-  .body {
+  .body,
+  .lid {
     fill: var(--sprite-fg);
   }
 
@@ -91,7 +91,7 @@
 
   .sprite[data-state='lost'] {
     filter: grayscale(1);
-    opacity: 0.5;
+    opacity: 0.75;
   }
 
   @media (prefers-reduced-motion: no-preference) {

@@ -91,6 +91,15 @@ describe('AgentSprite', () => {
     }
   });
 
+  it('draws a foreground lid under each eye so a blink shows', () => {
+    const svg = markup({ name: 'rook', harness: 'claude-code', hue: 'blue' });
+    const lid = /<path class="lid[^"]*" d="([^"]+)"/u.exec(svg);
+    const eye = /<path class="eye[^"]*" d="([^"]+)"/u.exec(svg);
+    expect(lid?.[1]).toBeTruthy();
+    expect(lid?.[1]).toBe(eye?.[1]);
+    expect(lid?.index).toBeLessThan(eye?.index ?? 0);
+  });
+
   it('draws colours only through theme tokens', () => {
     const svg = markup({ name: 'rook', harness: 'codex', hue: 'amber' });
     expect(svg).toContain('--sprite-bg: var(--char-amber-bg)');
