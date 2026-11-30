@@ -2,7 +2,9 @@
   import { Popover } from 'bits-ui';
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+  import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
@@ -15,7 +17,7 @@
   let open = $state(false);
 
   afterNavigate(() => {
-    open = false;
+    open = NeedsYouPanelLink.requested(page.url.searchParams);
   });
 
   $effect(() => {

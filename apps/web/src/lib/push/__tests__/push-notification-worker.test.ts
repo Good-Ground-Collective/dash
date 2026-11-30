@@ -111,7 +111,7 @@ describe('ServicePushNotificationWorker', () => {
     const generic = {
       title: 'Dash',
       body: 'Something needs you',
-      url: 'https://dash.example.test',
+      url: 'https://dash.example.test/?needsYou=open',
     };
     expect(scope.shown).toEqual([generic, generic]);
   });
@@ -167,6 +167,6 @@ describe('ServicePushNotificationWorker clicks', () => {
 
     await scope.click(null);
 
-    expect(scope.opened).toEqual(['https://dash.example.test']);
+    expect(scope.opened).toEqual(['https://dash.example.test/?needsYou=open']);
   });
 });
