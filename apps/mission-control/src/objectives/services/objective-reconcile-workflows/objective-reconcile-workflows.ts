@@ -1,6 +1,11 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import {
+  objectivesSyncedEventSchema,
+  objectivesSyncedEventType,
+} from '#src/objectives/contracts/objectives-live-events.ts';
 import { ObjectiveReconcileNotRegisteredError } from '#src/objectives/errors.ts';
 import type { ObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import type {
@@ -28,17 +33,32 @@ const workStepRetries = {
 const objectiveReconcileWorkflowsPropsSchema = z.object({
   reconcile: z.custom<ObjectiveReconcile>(),
   orphans: z.custom<ObjectiveOrphans>(),
+  liveEvents: z.custom<LiveEvents>(),
+  refreshDelaySeconds: z
+    .number()
+    .positive()
+    .default(10)
+    .describe(
+      'How long a requested refresh waits, so a burst of changes to one connection is read once',
+    ),
 });
+
+interface ConnectionEnqueueOptions {
+  deduplicationID: string;
+  delaySeconds?: number;
+}
 
 type ConnectionWorkflow = (connectionId: string) => Promise<void>;
 type PersonWorkflow = (userId: string) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
- * Durable objective reads: every 15 minutes, for one person straight after they connect, and
- * for a connection whose suspension lifted. Each enqueues one workflow per connection on a
+ * Durable objective reads: every 15 minutes, for one person straight after they connect, for
+ * a connection whose suspension lifted, and shortly after the tracker reports a change. Each enqueues one workflow per connection on a
  * queue that reads two connections at a time. A connection whose read is still queued or
- * running is not enqueued again; the later request attaches to the earlier read.
+ * running is not enqueued again; the later request attaches to the earlier read. A requested
+ * refresh is enqueued with a short delay, so the changes of a burst attach to one read that
+ * starts after the last of them. A read that stored new objectives tells every open browser.
  *
  * A daily sweep of orphaned overlays runs beside the reads as a single step. It is not per
  * connection, because an orphan belongs to a person and a node, not to a connection.
@@ -46,6 +66,8 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private readonly reconcile: ObjectiveReconcile;
   private readonly orphans: ObjectiveOrphans;
+  private readonly liveEvents: LiveEvents;
+  private readonly refreshDelaySeconds: number;
   private registered: {
     connection: ConnectionWorkflow;
     scheduled: ScheduledWorkflow;
@@ -57,6 +79,8 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     const parsed = objectiveReconcileWorkflowsPropsSchema.parse(props);
     this.reconcile = parsed.reconcile;
     this.orphans = parsed.orphans;
+    this.liveEvents = parsed.liveEvents;
+    this.refreshDelaySeconds = parsed.refreshDelaySeconds;
   }
 
   async activate(): Promise<void> {
@@ -90,16 +114,15 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
 
   /** Enqueues a read of the connection unless one is already queued or running; the request then attaches to that read. */
   async syncConnection(props: { connectionId: string }): Promise<void> {
-    if (this.registered === null) {
-      throw new ObjectiveReconcileNotRegisteredError();
-    }
-    await DBOS.startWorkflow(this.registered.connection, {
-      queueName,
-      enqueueOptions: {
-        deduplicationID: `objective-reconcile-${props.connectionId}`,
-      },
-      duplicationPolicy: 'return-existing',
-    })(props.connectionId);
+    await this.enqueueConnection({ connectionId: props.connectionId });
+  }
+
+  /** Like `syncConnection`, but the read starts after a short delay, so a burst of requests is one read that sees all of them. */
+  async requestRefresh(props: { connectionId: string }): Promise<void> {
+    await this.enqueueConnection({
+      connectionId: props.connectionId,
+      delaySeconds: this.refreshDelaySeconds,
+    });
   }
 
   registerWorkflows(): void {
@@ -117,6 +140,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
             { ...workStepRetries, name: 'objectiveSyncConnection' },
           );
           ObjectiveReconcileWorkflows.log({ connectionId, outcome });
+          this.announce({ connectionId, outcome });
         },
         { name: 'objectiveReconcileConnection' },
       ),
@@ -151,6 +175,42 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         { name: 'objectiveOrphanSweep' },
       ),
     };
+  }
+
+  private async enqueueConnection(props: {
+    connectionId: string;
+    delaySeconds?: number;
+  }): Promise<void> {
+    if (this.registered === null) {
+      throw new ObjectiveReconcileNotRegisteredError();
+    }
+    const enqueueOptions: ConnectionEnqueueOptions = {
+      deduplicationID: `objective-reconcile-${props.connectionId}`,
+    };
+    if (props.delaySeconds !== undefined) {
+      enqueueOptions.delaySeconds = props.delaySeconds;
+    }
+
+    await DBOS.startWorkflow(this.registered.connection, {
+      queueName,
+      enqueueOptions,
+      duplicationPolicy: 'return-existing',
+    })(props.connectionId);
+  }
+
+  private announce(props: {
+    connectionId: string;
+    outcome: ObjectiveSyncOutcome;
+  }): void {
+    if (props.outcome.status === 'synced') {
+      this.liveEvents.publish({
+        type: objectivesSyncedEventType,
+        audience: { kind: 'workspace' },
+        data: objectivesSyncedEventSchema.parse({
+          connectionId: props.connectionId,
+        }),
+      });
+    }
   }
 
   private static log(props: {

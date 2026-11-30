@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
@@ -22,6 +23,7 @@ describe('ObjectiveReconcileWorkflows', () => {
       orphans: new InMemoryObjectiveOrphans(),
       attention,
     }),
+    liveEvents: new InProcessLiveEvents(),
   });
 
   it('refuses to activate before its workflows are registered', async () => {
