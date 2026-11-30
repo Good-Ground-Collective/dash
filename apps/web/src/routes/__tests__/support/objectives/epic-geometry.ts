@@ -2,8 +2,13 @@ import type { Locator } from '@playwright/test';
 
 export interface EpicGeometry {
   title: string;
+  hasChip: boolean;
+  chipInSlot: boolean;
   chipBesideTitle: boolean;
   rowHeight: number;
+  titleX: number;
+  trackX: number | undefined;
+  countX: number | undefined;
 }
 
 /**
@@ -12,29 +17,61 @@ export interface EpicGeometry {
  * count text.
  */
 export class EpicGeometries {
-  static async measure(panel: Locator): Promise<EpicGeometry[]> {
-    return panel.locator('[aria-label^="Epics in"] > li').evaluateAll((items) =>
+  static async measure(
+    panel: Locator,
+    initiative?: string,
+  ): Promise<EpicGeometry[]> {
+    const lists =
+      initiative === undefined
+        ? '[aria-label^="Epics in"]'
+        : `[aria-label="Epics in ${initiative}"]`;
+    return panel.locator(`${lists} > li`).evaluateAll((items) =>
       items.map((item) => {
         const title = item.querySelector('.title');
         const titleBox = title?.getBoundingClientRect();
-        const before = title?.previousElementSibling;
-        const chipBox =
-          before !== null &&
-          before !== undefined &&
-          !before.classList.contains('chevron')
-            ? before.getBoundingClientRect()
-            : undefined;
+        const slotBox = item
+          .querySelector('.priority')
+          ?.getBoundingClientRect();
+        const chipBox = item
+          .querySelector('.priority .chip')
+          ?.getBoundingClientRect();
         return {
           title: title?.textContent.trim() ?? '',
+          hasChip: chipBox !== undefined,
+          chipInSlot:
+            chipBox !== undefined &&
+            slotBox !== undefined &&
+            chipBox.left >= slotBox.left &&
+            chipBox.right <= slotBox.right,
           chipBesideTitle:
             chipBox !== undefined &&
             titleBox !== undefined &&
             titleBox.left >= chipBox.right &&
             titleBox.top < chipBox.bottom,
           rowHeight: Math.round(item.getBoundingClientRect().height),
+          titleX: titleBox?.x ?? Number.NaN,
+          trackX: item.querySelector('.track')?.getBoundingClientRect().x,
+          countX: item
+            .querySelector('.progress .label')
+            ?.getBoundingClientRect().x,
         };
       }),
     );
+  }
+
+  /** The title's computed font weight and colour in the epic's summary row. */
+  static async titleStyle(
+    panel: Locator,
+    title: string,
+  ): Promise<{ weight: number; color: string }> {
+    return panel
+      .getByRole('button')
+      .filter({ hasText: title })
+      .locator('.title')
+      .evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { weight: Number(style.fontWeight), color: style.color };
+      });
   }
 
   /** One epic's geometry, by title. */

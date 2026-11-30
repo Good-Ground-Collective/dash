@@ -27,24 +27,6 @@ describe('CiPanels notes', () => {
       /The commit has more checks than Dash could list\.$/u,
     );
   });
-
-  it('names the checks GitHub did not name on the all-checks row of a pull request', () => {
-    const view = new CiView({
-      feed: SampleFeed.feed({
-        myPullRequests: [CiSamples.failingPull({ failingChecks: [] })],
-      }),
-      now,
-    });
-    const panel = view.panel('pull:PR_FAIL');
-
-    expect(panel?.groups[0]?.rows.map((row) => row.title)).toEqual([
-      'All checks on the pull request',
-    ]);
-    expect(panel?.groups[0]?.rows[0]?.detail).toBe(
-      'GitHub named none of the failing checks.',
-    );
-    expect(panel?.empty).toBeNull();
-  });
 });
 
 const mixedAccounts = SampleFeed.feed({
@@ -155,20 +137,5 @@ describe('CiView account filter', () => {
     const all = new CiView({ feed: mixedAccounts, now });
 
     expect(all.squares).toHaveLength(5);
-  });
-});
-
-describe('CiPanels pull request checks', () => {
-  it('carries the pull request’s head branch to each failing check, Actions or not', () => {
-    const view = new CiView({
-      feed: SampleFeed.feed({ myPullRequests: [CiSamples.failingPull()] }),
-      now,
-    });
-    const rows = view.panel('pull:PR_FAIL')?.groups[0]?.rows;
-
-    expect(rows?.flatMap((row) => row.failingCheck?.branch ?? [])).toEqual([
-      'feature/heartbeats',
-      'feature/heartbeats',
-    ]);
   });
 });

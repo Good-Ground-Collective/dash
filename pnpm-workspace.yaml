@@ -24,6 +24,7 @@ catalog:
   '@sveltejs/vite-plugin-svelte': 7.3.2
   '@types/node': 24.19.2
   '@types/pg': 8.23.1
+  '@types/web-push': 3.6.4
   '@typescript-eslint/eslint-plugin': 8.74.0
   '@typescript-eslint/parser': 8.74.0
   ajv: 8.20.0
@@ -54,6 +55,7 @@ catalog:
   typescript: 6.0.3
   vite: 8.3.8
   vitest: 5.1.1
+  web-push: 4.0.0
   zod: 4.6.7
 
 allowBuilds:

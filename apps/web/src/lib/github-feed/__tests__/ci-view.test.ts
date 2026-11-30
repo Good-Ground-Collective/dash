@@ -187,20 +187,8 @@ describe('CiView panels', () => {
     });
   });
 
-  it('opens a failing pull request to its failing checks', () => {
-    const panel = ci.panel('pull:PR_FAIL');
-
-    expect(panel?.meta).toBe('acme-labs/api#141 · 2 of 9 failing');
-    expect(panel?.groups[0]?.rows.map((row) => row.href)).toEqual([
-      'https://github.com/acme-labs/api/runs/1',
-      'https://github.com/acme-labs/api/pull/141/checks',
-      'https://github.com/acme-labs/api/pull/141/checks',
-    ]);
-  });
-
   it('is null for something the feed no longer holds', () => {
     expect(ci.panel('repo:gone/away')).toBeNull();
-    expect(ci.panel('pull:nope')).toBeNull();
     expect(ci.panel('tile:nothing')).toBeNull();
     expect(ci.panel('else')).toBeNull();
   });
@@ -213,23 +201,26 @@ describe('CiView needs a look', () => {
         id: 'repo:acme-labs/web',
         title: 'acme-labs/web · main',
         detail: 'Deploy to Staging',
-        panel: 'repo:acme-labs/web',
-        failingCheck: {
-          name: 'Deploy to Staging',
-          description: null,
-          repository: 'acme-labs/web',
-          branch: 'main',
-          headSha: 'def456',
-          href: 'https://github.com/acme-labs/web/commit/def456/checks',
-          jobId: null,
+        failingChecks: {
+          checks: [
+            {
+              name: 'Deploy to Staging',
+              description: null,
+              repository: 'acme-labs/web',
+              branch: 'main',
+              headSha: 'def456',
+              href: 'https://github.com/acme-labs/web/commit/def456/checks',
+              jobId: null,
+            },
+          ],
+          repoPanel: 'repo:acme-labs/web',
         },
       },
-      {
-        id: 'pull:PR_FAIL',
+      expect.objectContaining({
+        id: 'PR_FAIL',
         title: 'acme-labs/api#141',
         detail: '2 of 9 failing',
-        panel: 'pull:PR_FAIL',
-      },
+      }),
     ]);
   });
 });
@@ -280,54 +271,64 @@ describe('CiView releases today', () => {
   });
 });
 
-describe('CiView a repository with several watched failures', () => {
-  const several = new CiView({
-    feed: SampleFeed.feed({
-      defaultBranches: [
-        CiSamples.branch('acme-labs/web', 'failing', [
-          CiSamples.watchedFailing('Deploy to Production'),
-          CiSamples.watchedFailing('Deploy to Staging'),
-        ]),
-        CiSamples.branch('acme-labs/api', 'failing', [
-          CiSamples.watchedFailing('Deploy to Staging'),
-          SampleFeed.check({ name: 'build', state: 'failure' }),
-        ]),
-      ],
-    }),
-    now,
-  });
+const severalFeed = SampleFeed.feed({
+  defaultBranches: [
+    CiSamples.branch('acme-labs/web', 'failing', [
+      CiSamples.watchedFailing('Deploy to Production'),
+      CiSamples.watchedFailing('Deploy to Staging'),
+    ]),
+    CiSamples.branch('acme-labs/api', 'failing', [
+      CiSamples.watchedFailing('Deploy to Staging'),
+      SampleFeed.check({ name: 'build', state: 'failure' }),
+    ]),
+    {
+      ...CiSamples.branch('acme-labs/docs', 'failing', [
+        SampleFeed.check({ name: 'lint', state: 'success' }),
+      ]),
+      checksTruncated: true,
+    },
+  ],
+});
 
-  it('gives its square no single check to open, so the square opens the repository’s panel', () => {
-    const square = several.squares.find(
-      ({ repository }) => repository === 'acme-labs/web',
-    );
+describe('CiView a repository with several watched failures', () => {
+  const several = new CiView({ feed: severalFeed, now });
+  const squareOf = (repository: string) =>
+    several.squares.find((square) => square.repository === repository);
+  const lineOf = (repository: string) =>
+    several.needsLook.find((line) => line.id === `repo:${repository}`);
+
+  it('opens every watched failure from its square, keeping the repository’s panel as the full list', () => {
+    const square = squareOf('acme-labs/web');
 
     expect(square).toMatchObject({
       name: 'acme-labs/web: Deploy to Production, Deploy to Staging failing',
       panel: 'repo:acme-labs/web',
     });
-    expect(square?.failingCheck).toBeUndefined();
+    expect(square?.failingChecks?.checks.map((check) => check.name)).toEqual([
+      'Deploy to Production',
+      'Deploy to Staging',
+    ]);
+    expect(square?.failingChecks?.repoPanel).toBe('repo:acme-labs/web');
   });
 
-  it('gives its needs-a-look line no single check to open, naming every failure', () => {
-    const line = several.needsLook.find(
-      ({ panel }) => panel === 'repo:acme-labs/web',
-    );
+  it('opens every failure from its needs-a-look line, naming each', () => {
+    const line = lineOf('acme-labs/web');
 
     expect(line?.detail).toBe('Deploy to Production, Deploy to Staging');
-    expect(line?.failingCheck).toBeUndefined();
+    expect(line?.failingChecks.checks).toHaveLength(2);
   });
 
   it('still opens the one watched failure of a repository whose other failure is not watched', () => {
-    const square = several.squares.find(
-      ({ repository }) => repository === 'acme-labs/api',
-    );
-    const line = several.needsLook.find(
-      ({ panel }) => panel === 'repo:acme-labs/api',
-    );
+    expect(squareOf('acme-labs/api')?.failingChecks?.checks).toHaveLength(1);
+    expect(lineOf('acme-labs/api')?.failingChecks.checks).toHaveLength(1);
+  });
 
-    expect(square?.failingCheck?.name).toBe('Deploy to Staging');
-    expect(line?.failingCheck?.name).toBe('Deploy to Staging');
+  it('opens the repository’s panel from a failing square that has no watched failure to show', () => {
+    const square = squareOf('acme-labs/docs');
+
+    expect(square?.failingChecks).toBeUndefined();
+    expect(square?.panel).toBe('repo:acme-labs/docs');
+    expect(lineOf('acme-labs/docs')).toBeUndefined();
   });
 
   it('lists every failure in the repository’s panel, each with its own check to open', () => {

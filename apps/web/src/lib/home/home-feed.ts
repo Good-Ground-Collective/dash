@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { GithubFeedPullRequest } from '#lib/api/github-feed-contracts.ts';
+import type {
+  GithubFeedMyPullRequest,
+  GithubFeedPullRequest,
+} from '#lib/api/github-feed-contracts.ts';
 import { type FeedRow, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import type { SinceYesterdayGroup } from '#lib/home/since-yesterday-group.ts';
 import { SinceYesterdayGroups } from '#lib/home/since-yesterday-groups.ts';
@@ -79,8 +82,8 @@ export class HomeFeed {
   }
 
   /** “2 checks failing” is all the row needs to say; the review state waits until CI passes. */
-  private static failingChecks(pull: GithubFeedPullRequest): FeedRow {
-    const checks = FeedRows.checks(pull.checks);
+  private static failingChecks(pull: GithubFeedMyPullRequest): FeedRow {
+    const checks = FeedRows.pullChecks(pull);
     return {
       ...FeedRows.myPullRequest(pull),
       badges: checks === null ? [] : [checks],

@@ -9,17 +9,24 @@ import {
   overlayParamsSchema,
   overlaySchema,
 } from '#src/objectives/contracts/objectives.ts';
+import {
+  orphanParamsSchema,
+  orphanResolutionSchema,
+  orphanResolvedSchema,
+  orphanedObjectivesSchema,
+} from '#src/objectives/contracts/orphan-resolution.ts';
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type { ObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import type { ObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 /**
  * `GET /objectives`, the signed-in person's initiatives and epics read from what the last
- * reconcile stored, and `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside
- * the tracker.
+ * reconcile stored, `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside
+ * the tracker, and the person's orphaned overlays with the route that settles each.
  */
 export class ObjectivesRoutes {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
@@ -28,17 +35,20 @@ export class ObjectivesRoutes {
     'listFor'
   >;
   private readonly overlays: ObjectiveOverlays;
+  private readonly orphans: ObjectiveOrphanResolution;
   private readonly person: SignedInPerson;
 
   constructor(props: {
     reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
     overlayRepository: Pick<ObjectiveOverlayRepository, 'listFor'>;
     overlays: ObjectiveOverlays;
+    orphans: ObjectiveOrphanResolution;
     identity: Pick<Identity, 'session'>;
   }) {
     this.reader = props.reader;
     this.overlayRepository = props.overlayRepository;
     this.overlays = props.overlays;
+    this.orphans = props.orphans;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -80,6 +90,37 @@ export class ObjectivesRoutes {
           userId: await this.signedIn(request),
           id: request.params.id,
           changes: request.body,
+        }),
+    );
+
+    this.registerOrphans(app);
+  }
+
+  private registerOrphans(app: ZodFastifyInstance): void {
+    app.get(
+      '/objectives/orphans',
+      { schema: { response: { 200: orphanedObjectivesSchema } } },
+      async (request) => ({
+        orphans: await this.orphans.list({
+          userId: await this.signedIn(request),
+        }),
+      }),
+    );
+
+    app.post(
+      '/objectives/orphans/:nodeId/resolve',
+      {
+        schema: {
+          params: orphanParamsSchema,
+          body: orphanResolutionSchema,
+          response: { 200: orphanResolvedSchema },
+        },
+      },
+      async (request) =>
+        this.orphans.resolve({
+          userId: await this.signedIn(request),
+          nodeId: request.params.nodeId,
+          resolution: request.body,
         }),
     );
   }

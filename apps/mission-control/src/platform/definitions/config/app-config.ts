@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+import {
+  WebPushEnvironment,
+  type WebPushSettings,
+  webPushVariableSchemas,
+} from '#src/platform/definitions/config/web-push-environment.ts';
 import { ConfigError } from '#src/platform/errors.ts';
 
 const productionWebOrigin = 'https://dash.doublel.studio';
@@ -108,6 +113,7 @@ export const appConfigSchema = z
       .describe(
         'Turns the AI briefing on. Unset or empty, the briefing is off and production still boots.',
       ),
+    ...webPushVariableSchemas,
     BRIEFING_MODEL: z
       .string()
       .min(1)
@@ -160,6 +166,9 @@ export const appConfigSchema = z
       path: ['GITHUB_APP_ID'],
     },
   )
+  .superRefine((env, context) => {
+    WebPushEnvironment.report({ env, context });
+  })
   .refine(
     (env) =>
       env.NODE_ENV !== 'production' ||
@@ -222,6 +231,7 @@ export const appConfigSchema = z
             privateKey: env.GITHUB_APP_PRIVATE_KEY,
             webhookSecret: env.GITHUB_WEBHOOK_SECRET,
           },
+    webPush: WebPushEnvironment.settings(env),
     briefing:
       env.OPENAI_API_KEY === undefined
         ? null
@@ -261,6 +271,8 @@ export class AppConfig {
   readonly logLevel: LogLevel;
   readonly port: number;
   readonly secureCookies: boolean;
+  /** The VAPID keys and contact for browser push notifications, or null outside production when they aren't configured. */
+  readonly webPush: WebPushSettings | null;
   /** The web app's origin, where passkey ceremonies run: production's, or `DEV_WEB_ORIGIN` in development. */
   readonly webOrigin: string;
 
@@ -282,6 +294,7 @@ export class AppConfig {
     this.build = config.build;
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;
+    this.webPush = config.webPush;
     this.secureCookies = config.environment === 'production';
     this.apiKeyPrefix =
       config.environment === 'production' ? 'dash_live_' : 'dash_dev_';

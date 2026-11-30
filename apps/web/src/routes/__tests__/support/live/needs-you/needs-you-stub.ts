@@ -6,12 +6,13 @@ import {
   type StubSession,
 } from './needs-you-items.ts';
 
-const scenarioSchema = z.enum(['empty', 'one', 'several']);
+const scenarioSchema = z.enum(['empty', 'one', 'several', 'orphans']);
 
 const scenarioItems = {
   empty: [],
   one: ['outbox'],
   several: ['outbox', 'options', 'markup', 'silent'],
+  orphans: ['orphan', 'orphan-untitled'],
 } satisfies Record<z.infer<typeof scenarioSchema>, string[]>;
 
 /** The shared event stream the stub publishes on. */
@@ -29,7 +30,7 @@ const itemNameSchema = z.enum(NeedsYouItems.NAMES);
 /**
  * Mission Control's `GET /api/needs-you` for `MissionControlStub`, with `needs-you.opened` and
  * `needs-you.resolved` on the shared event stream. `POST /api/needs-you/__stub/scenario?name=`
- * sets the open items to `empty`, `one` or `several` without any event, `POST
+ * sets the open items to `empty`, `one`, `several` or `orphans` without any event, `POST
  * /api/needs-you/__stub/open?item=` opens a named item as a heartbeat would, `POST
  * /api/needs-you/__stub/resolve?item=` resolves it, and `POST /api/needs-you/__stub/fail` makes
  * the next list answer 503 once.

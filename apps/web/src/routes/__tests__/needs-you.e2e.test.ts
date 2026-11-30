@@ -201,6 +201,27 @@ test('agent-provided text shows as plain text', async () => {
   await page.keyboard.press('Escape');
 });
 
+test('an orphaned objective reads as no longer in your trackers and links to the objectives panel', async () => {
+  await Bubble.scenario('orphans');
+  await page.goto('/');
+  await Bubble.open();
+
+  await expect(Bubble.rows()).toHaveCount(2);
+  await expect(Bubble.rows().nth(0)).toContainText(
+    'No longer in your trackers: Old roadmap',
+  );
+  await expect(Bubble.rows().nth(1)).toContainText(
+    'No longer in your trackers: an objective',
+  );
+  await expect(
+    Bubble.rows().nth(0).getByRole('link', { name: 'Go to objective' }),
+  ).toHaveAttribute('href', '/#orphan-PVT_gone');
+  await expect(
+    Bubble.rows().nth(1).getByRole('link', { name: 'Go to objective' }),
+  ).toHaveAttribute('href', '/#orphan-PVT_lost');
+  await page.keyboard.press('Escape');
+});
+
 test('the list catches up after the connection drops and events were missed', async () => {
   await Bubble.scenario('empty');
   await page.goto('/');

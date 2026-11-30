@@ -1,35 +1,78 @@
 <script lang="ts">
+  import { getCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 
   let { row }: { row: FeedRow } = $props();
+
+  const inspector = getCheckInspector();
+
+  let opensChecks = $derived(row.badges.some((badge) => badge.action));
 </script>
 
+{#snippet meta()}
+  <span class="meta">
+    <span class="context">{row.context}</span>
+    {#if row.detail !== null}
+      <span aria-hidden="true">·</span>
+      <span>{row.detail}</span>
+    {/if}
+    <span aria-hidden="true">·</span>
+    <time datetime={row.updatedAt.toISOString()}>
+      {RelativeTime.since(row.updatedAt)}
+    </time>
+  </span>
+{/snippet}
+
 <li>
-  <a class="row" href={row.href} target="_blank" rel="noreferrer">
-    <span class="text">
-      <span class="title">{row.title}</span>
-      <span class="meta">
-        <span class="context">{row.context}</span>
-        {#if row.detail !== null}
-          <span aria-hidden="true">·</span>
-          <span>{row.detail}</span>
-        {/if}
-        <span aria-hidden="true">·</span>
-        <time datetime={row.updatedAt.toISOString()}>
-          {RelativeTime.since(row.updatedAt)}
-        </time>
+  {#if opensChecks}
+    <div class="row checks">
+      <span class="text">
+        <a
+          class="title title-link"
+          href={row.href}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {row.title}<span class="visually-hidden"> (opens GitHub)</span>
+        </a>
+        {@render meta()}
       </span>
-    </span>
-    {#if row.badges.length > 0}
       <span class="badges">
         {#each row.badges as badge (badge.label)}
-          <span class="badge {badge.tone}">{badge.label}</span>
+          {#if badge.action}
+            {@const set = badge.action}
+            <button
+              type="button"
+              class="pill"
+              onclick={(event) =>
+                inspector.openChecks(set, event.currentTarget)}
+            >
+              <span class="badge {badge.tone}">{badge.label}</span>
+              <span class="visually-hidden"> (shows the failing checks)</span>
+            </button>
+          {:else}
+            <span class="badge {badge.tone}">{badge.label}</span>
+          {/if}
         {/each}
       </span>
-    {/if}
-    <span class="visually-hidden">(opens GitHub)</span>
-  </a>
+    </div>
+  {:else}
+    <a class="row" href={row.href} target="_blank" rel="noreferrer">
+      <span class="text">
+        <span class="title">{row.title}</span>
+        {@render meta()}
+      </span>
+      {#if row.badges.length > 0}
+        <span class="badges">
+          {#each row.badges as badge (badge.label)}
+            <span class="badge {badge.tone}">{badge.label}</span>
+          {/each}
+        </span>
+      {/if}
+      <span class="visually-hidden">(opens GitHub)</span>
+    </a>
+  {/if}
 </li>
 
 <style>
@@ -52,6 +95,42 @@
   }
 
   .row:hover .title {
+    text-decoration: underline;
+  }
+
+  .row.checks {
+    position: relative;
+  }
+
+  .title-link {
+    position: relative;
+    z-index: 1;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .pill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .pill:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .pill:hover .badge {
     text-decoration: underline;
   }
 

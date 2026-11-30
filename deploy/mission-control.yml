@@ -33,6 +33,7 @@ env:
   clear:
     BETTER_AUTH_URL: https://api.dash.doublel.studio
     LOG_LEVEL: info
+    WEB_PUSH_SUBJECT: https://dash.doublel.studio
     # dash-db accepts only TLS, and node-postgres otherwise connects in plain text.
     # There's no CA for dash-db's certificate yet, and the link runs inside
     # Tailscale's WireGuard, so this encrypts without verifying. An sslmode in
@@ -49,6 +50,8 @@ env:
     - GITHUB_APP_PRIVATE_KEY
     - GITHUB_WEBHOOK_SECRET
     - OPENAI_API_KEY
+    - WEB_PUSH_VAPID_PUBLIC_KEY
+    - WEB_PUSH_VAPID_PRIVATE_KEY
 
 ssh:
   user: dash

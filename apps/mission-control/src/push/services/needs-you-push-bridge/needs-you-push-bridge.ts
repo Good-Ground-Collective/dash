@@ -1,0 +1,93 @@
+import { AsyncResource } from 'node:async_hooks';
+
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { z } from 'zod';
+
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { needsYouOpenedDataSchema } from '#src/push/contracts/needs-you-opened-data.ts';
+import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
+import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
+
+const needsYouPushBridgePropsSchema = z.object({
+  liveEvents: z.custom<LiveEvents>(),
+  workflows: z.custom<Pick<PushDeliveryWorkflows, 'deliver'>>(),
+  webOrigin: z.url(),
+});
+
+export interface NeedsYouPushBridge {
+  /** Starts listening for `needs-you.opened` events from now on, and holds them until `release`. */
+  start(): void;
+  /** Queues a push for every event held since `start`, and for each one after it as it arrives. */
+  release(): void;
+}
+
+/**
+ * Turns Needs you items opened anywhere in Mission Control into push notifications for their
+ * owner. It listens to the live event stream rather than to the code that opens items, so an
+ * item of any kind, opened by any module, is pushed. `needs-you.resolved` and events for the
+ * whole workspace send nothing.
+ *
+ * It listens before the workflow queue exists and holds what it hears until `release`. Events
+ * are handled outside the context of whoever published them: an item opened inside a DBOS
+ * step, as the watchdog and the objective sweeps do, could not start a workflow from there.
+ */
+export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
+  private readonly liveEvents: LiveEvents;
+  private readonly workflows: Pick<PushDeliveryWorkflows, 'deliver'>;
+  private readonly webOrigin: string;
+  private held: LiveEvent[] | null = [];
+  private detached: ((event: LiveEvent) => void) | null = null;
+
+  constructor(props: z.input<typeof needsYouPushBridgePropsSchema>) {
+    const parsed = needsYouPushBridgePropsSchema.parse(props);
+    this.liveEvents = parsed.liveEvents;
+    this.workflows = parsed.workflows;
+    this.webOrigin = parsed.webOrigin;
+  }
+
+  start(): void {
+    const detached = AsyncResource.bind((event: LiveEvent) => {
+      void this.handle(event);
+    });
+    this.detached = detached;
+    this.liveEvents.subscribe((event) => {
+      if (this.held === null) {
+        detached(event);
+      } else {
+        this.held.push(event);
+      }
+    });
+  }
+
+  release(): void {
+    const held = this.held ?? [];
+    this.held = null;
+    for (const event of held) {
+      this.detached?.(event);
+    }
+  }
+
+  private async handle(event: LiveEvent): Promise<void> {
+    if (event.type !== 'needs-you.opened' || event.audience.kind !== 'person') {
+      return;
+    }
+
+    try {
+      await this.workflows.deliver({
+        userId: event.audience.userId,
+        itemId: needsYouOpenedDataSchema.safeParse(event.data).data?.id ?? null,
+        notification: NeedsYouNotifications.from({
+          data: event.data,
+          webOrigin: this.webOrigin,
+        }),
+      });
+    } catch (error) {
+      DBOS.logger.error(
+        `Queueing a push for ${event.type} failed: ${
+          error instanceof Error ? error.message : 'non-error thrown'
+        }`,
+      );
+    }
+  }
+}

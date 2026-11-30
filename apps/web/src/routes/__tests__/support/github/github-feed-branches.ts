@@ -89,6 +89,25 @@ export class GithubFeedBranches {
     );
   }
 
+  /** The two-failure branches with a third watched failure on `acme-labs/web`, for the check modal's switcher. */
+  static withThreeWatchedFailures(): StubBranch[] {
+    return GithubFeedBranches.withTwoWatchedFailures().map((branch) =>
+      branch.repository.fullName === 'acme-labs/web'
+        ? {
+            ...branch,
+            checks: [
+              ...branch.checks,
+              GithubFeedBranches.status(
+                'Deploy to Canary',
+                'failure',
+                'Canary health checks timed out',
+              ),
+            ],
+          }
+        : branch,
+    );
+  }
+
   /** `count` more repositories across four accounts, a few of them failing, for a table that has to hold over a hundred. */
   static many(count: number): StubBranch[] {
     return [

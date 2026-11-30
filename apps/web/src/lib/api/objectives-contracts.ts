@@ -122,6 +122,45 @@ export const overlaySchema = z.object({
   dueDate: dateSchema.nullable(),
 });
 
+/** One overlay whose initiative or epic left the person's trackers, as `GET /objectives/orphans` lists it. */
+export const orphanedObjectiveSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['initiative', 'epic']).nullable(),
+  title: z.string().nullable(),
+  url: linkSchema.nullable(),
+  orphanedAt: z.coerce.date(),
+  kept: z.boolean(),
+  overlay: z.object({
+    parked: z.boolean(),
+    manualProgress: z.number().int().nullable(),
+    priority: prioritySchema.nullable(),
+    dueDate: dateSchema.nullable(),
+  }),
+});
+
+export const orphanedObjectivesSchema = z.object({
+  orphans: z.array(orphanedObjectiveSchema),
+});
+
+/** The body of `POST /objectives/orphans/:nodeId/resolve`. */
+export const orphanResolutionSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('delete') }),
+  z.strictObject({ action: z.literal('keep') }),
+  z.strictObject({
+    action: z.literal('reparent'),
+    targetNodeId: z.string().min(1),
+  }),
+]);
+
+/** What the resolve route answers: the target's overlay after a move, and the fields its tracker owns that weren't carried over. */
+export const orphanResolvedSchema = z.object({
+  overlay: overlaySchema.nullable(),
+  droppedFields: z.array(z.enum(['priority', 'dueDate', 'manualProgress'])),
+});
+
+export type OrphanedObjective = z.infer<typeof orphanedObjectiveSchema>;
+export type OrphanResolution = z.infer<typeof orphanResolutionSchema>;
+export type OrphanResolved = z.infer<typeof orphanResolvedSchema>;
 export type ObjectiveStatus = z.infer<typeof objectiveStatusSchema>;
 export type ObjectiveHint = z.infer<typeof objectiveHintSchema>;
 export type ObjectiveProgress = z.infer<typeof objectiveProgressSchema>;

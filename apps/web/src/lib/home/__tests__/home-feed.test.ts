@@ -104,7 +104,13 @@ describe('HomeFeed needsYou', () => {
     const [review, red] = loaded.needsYou;
 
     expect(review?.badges).toEqual([{ label: 'Review', tone: 'warn' }]);
-    expect(red?.badges).toEqual([{ label: '2 checks failing', tone: 'bad' }]);
+    expect(red?.badges).toEqual([
+      {
+        label: '2 checks failing',
+        tone: 'bad',
+        action: expect.objectContaining({ repoPanel: null }),
+      },
+    ]);
     expect(red?.href).toBe('https://github.com/acme-labs/api/pull/42');
   });
 

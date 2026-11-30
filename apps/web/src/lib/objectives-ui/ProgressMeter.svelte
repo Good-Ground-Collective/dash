@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { ObjectiveProgressView } from '#lib/objectives/objective-rows.ts';
 
-  let { progress }: { progress: ObjectiveProgressView | null } = $props();
+  let {
+    progress,
+    quiet = false,
+  }: { progress: ObjectiveProgressView | null; quiet?: boolean } = $props();
 </script>
 
-<span class="progress">
+<span class="progress" class:quiet>
   {#if progress === null}
     <span class="label muted">No progress yet</span>
   {:else}
@@ -49,6 +52,14 @@
     font-variant-numeric: tabular-nums;
     text-align: right;
     white-space: nowrap;
+  }
+
+  .progress.quiet .fill {
+    background: var(--ink-muted);
+  }
+
+  .progress.quiet .label {
+    color: var(--ink-muted);
   }
 
   .muted {

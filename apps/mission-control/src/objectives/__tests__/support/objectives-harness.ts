@@ -53,6 +53,7 @@ export class ObjectivesHarness {
     ObjectivesFixtures.target(),
   );
   readonly overlays = new InMemoryObjectiveOverlays();
+  readonly orphans = new InMemoryObjectiveOrphans({ overlays: this.overlays });
   readonly attention = new RecordingObjectiveAttention();
   readonly liveEvents = new InProcessLiveEvents();
   readonly module: ObjectivesModule;
@@ -76,7 +77,7 @@ export class ObjectivesHarness {
       reader: this.records,
       writer: this.records,
       overlays: this.overlays,
-      orphans: new InMemoryObjectiveOrphans(),
+      orphans: this.orphans,
       attention: this.attention,
       liveEvents: this.liveEvents,
     });
