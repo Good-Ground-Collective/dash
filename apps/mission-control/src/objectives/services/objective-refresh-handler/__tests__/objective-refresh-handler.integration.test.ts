@@ -109,3 +109,44 @@ describe.skipIf(databaseUrl === null)('Objective refresh scope on DBOS', () => {
     expect(fixture.announcedFor(connectionId)).toHaveLength(0);
   }, 30_000);
 });
+
+describe.skipIf(databaseUrl === null)(
+  'Objective refresh during a running read on DBOS',
+  () => {
+    it('reads once more after the running read, never at the same time', async () => {
+      const { connectionId, installationId } = await fixture.owned();
+      fixture.reconcile.hold();
+
+      await fixture.send({
+        installationId,
+        delivery: 'first-1',
+        event: 'issues',
+        action: 'edited',
+      });
+      await vi.waitFor(() => {
+        expect(fixture.readsOf(connectionId)).toHaveLength(1);
+      }, settle);
+
+      await fixture.send({
+        installationId,
+        delivery: 'during-1',
+        event: 'issues',
+        action: 'closed',
+      });
+      await vi.waitFor(async () => {
+        expect(await fixture.processed('during-1')).toHaveLength(1);
+      }, settle);
+      await Pause.pastTheDelay();
+      expect(fixture.readsOf(connectionId)).toHaveLength(1);
+
+      fixture.reconcile.release();
+      await vi.waitFor(() => {
+        expect(fixture.readsOf(connectionId)).toHaveLength(2);
+      }, settle);
+      await Pause.pastTheDelay();
+
+      expect(fixture.readsOf(connectionId)).toHaveLength(2);
+      expect(fixture.reconcile.maxConcurrent).toBe(1);
+    }, 45_000);
+  },
+);

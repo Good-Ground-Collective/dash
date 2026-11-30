@@ -28,6 +28,11 @@ import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-r
 class RecordingObjectiveReconcile implements ObjectiveReconcile {
   readonly synced: string[] = [];
   readonly feeding = new Set<string>();
+  maxConcurrent = 0;
+
+  private running = 0;
+  private gate: Promise<void> | null = null;
+  private openGate: (() => void) | null = null;
 
   private readonly harness: ConnectionsHarness;
 
@@ -57,10 +62,29 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
       : null;
   }
 
+  /** Makes every read that starts from now on wait until `release`. */
+  hold(): void {
+    this.gate = new Promise((resolve) => {
+      this.openGate = resolve;
+    });
+  }
+
+  release(): void {
+    this.openGate?.();
+    this.gate = null;
+  }
+
   async syncConnection(props: {
     connectionId: string;
   }): Promise<ObjectiveSyncOutcome> {
     this.synced.push(props.connectionId);
+    this.running += 1;
+    this.maxConcurrent = Math.max(this.maxConcurrent, this.running);
+    try {
+      await this.gate;
+    } finally {
+      this.running -= 1;
+    }
     return { status: 'synced' };
   }
 }
@@ -135,6 +159,7 @@ export class DbosObjectiveRefreshFixture {
   }
 
   async stop(): Promise<void> {
+    this.reconcile.release();
     this.stopListening?.();
     await this.harness.stop();
     await this.runtime?.shutdown();
