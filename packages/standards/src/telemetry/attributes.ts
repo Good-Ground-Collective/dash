@@ -1,5 +1,5 @@
-/** The OpenTelemetry semantic conventions release the `gen_ai.*` names below are checked against. */
-export const genAiSemconvVersion = '1.45.0';
+/** The OpenTelemetry semantic-conventions-genai release the `gen_ai.*` names below are checked against. */
+export const genAiSemconvVersion = '0.1.0';
 
 /** `gen_ai.*` attribute names from the pinned semantic conventions release. */
 export const genAiAttributes = {
@@ -14,7 +14,7 @@ export const genAiAttributes = {
   usageInputTokens: 'gen_ai.usage.input_tokens',
   usageOutputTokens: 'gen_ai.usage.output_tokens',
   usageCacheReadInputTokens: 'gen_ai.usage.cache_read.input_tokens',
-  usageCacheCreationInputTokens: 'gen_ai.usage.cache_creation.input_tokens',
+  usageCacheWriteInputTokens: 'gen_ai.usage.cache_write.input_tokens',
 } as const;
 
 export type GenAiAttributeName =
