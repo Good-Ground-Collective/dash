@@ -1,65 +1,7 @@
-import { isRedirect } from '@sveltejs/kit';
 import { describe, expect, it } from 'vitest';
-import type { RecoveryCodeStatus, Viewer } from '#lib/api/mission-control.ts';
-import {
-  type AuthPageLoadEvent,
-  MissionControlAuthPageLoader,
-} from '#lib/server/auth-page-loader.ts';
-
-const ada: Viewer = {
-  id: 'u1',
-  name: 'Ada Lovelace',
-  email: 'ada@example.com',
-  theme: 'characters',
-  colorMode: null,
-  timeZone: 'America/New_York',
-};
-
-class PageVisit {
-  readonly requested: string[] = [];
-  private readonly viewer: Viewer | null;
-  private readonly recoveryCodes: RecoveryCodeStatus | null;
-  private readonly answers: Map<string, () => Response>;
-
-  constructor(props: {
-    viewer: Viewer | null;
-    recoveryCodes?: RecoveryCodeStatus | null;
-    answers?: Record<string, () => Response>;
-  }) {
-    this.viewer = props.viewer;
-    this.recoveryCodes = props.recoveryCodes ?? null;
-    this.answers = new Map(Object.entries(props.answers ?? {}));
-  }
-
-  get event(): AuthPageLoadEvent {
-    return {
-      parent: async () => ({
-        viewer: this.viewer,
-        recoveryCodes: this.recoveryCodes,
-      }),
-      fetch: async (input) => {
-        const path = new URL(String(input)).pathname;
-        this.requested.push(path);
-        const answer = this.answers.get(path);
-        return answer === undefined
-          ? new Response('down', { status: 503 })
-          : answer();
-      },
-    };
-  }
-}
-
-class RedirectCatcher {
-  static async location(load: Promise<unknown>): Promise<string | null> {
-    try {
-      await load;
-      return null;
-    } catch (thrown) {
-      if (isRedirect(thrown)) return thrown.location;
-      throw thrown;
-    }
-  }
-}
+import { MissionControlAuthPageLoader } from '#lib/server/auth-page-loader.ts';
+import { ada, PageVisit } from './support/page-visit.ts';
+import { RedirectCatcher } from './support/redirect-catcher.ts';
 
 const loader = new MissionControlAuthPageLoader({
   apiBaseUrl: 'https://api.example.test',
@@ -83,7 +25,30 @@ describe('MissionControlAuthPageLoader setup and sign-in', () => {
     await expect(loader.setup(visit.event)).resolves.toEqual({ open: null });
     await expect(loader.signIn(visit.event)).resolves.toEqual({
       setupOpen: false,
+      returnTo: '/',
     });
+  });
+
+  it('hands sign-in the path to return to', async () => {
+    const visit = new PageVisit({
+      viewer: null,
+      address: '/sign-in?returnTo=%2Fpair%3Fuser_code%3DKXQF7HPM',
+    });
+
+    await expect(loader.signIn(visit.event)).resolves.toMatchObject({
+      returnTo: '/pair?user_code=KXQF7HPM',
+    });
+  });
+
+  it('sends a signed-in visitor on to the return path from sign-in', async () => {
+    const visit = new PageVisit({
+      viewer: ada,
+      address: `/sign-in?returnTo=${encodeURIComponent('/pair')}`,
+    });
+
+    expect(await RedirectCatcher.location(loader.signIn(visit.event))).toBe(
+      '/pair',
+    );
   });
 
   it('sends a signed-in visitor home from setup and sign-in', async () => {
@@ -286,46 +251,38 @@ describe('MissionControlAuthPageLoader service accounts', () => {
 });
 
 describe('MissionControlAuthPageLoader pair', () => {
-  it('sends a signed-out visitor to sign in', async () => {
-    const visit = new PageVisit({ viewer: null });
+  const bench = { kind: 'bench', benchId: 'studio-mac', agentName: null };
+  const agent = { kind: 'agent', benchId: null, agentName: 'ci-reviewer' };
+  const listed = (accounts: object[]) => ({
+    '/api/auth/service-accounts/list': () =>
+      Response.json({
+        serviceAccounts: accounts.map((account, index) => ({
+          id: `a${index}`,
+          name: 'Account',
+          description: 'A machine',
+          scopes: ['heartbeat:write'],
+          createdAt: '2026-11-20T00:00:00.000Z',
+          keys: [],
+          ...account,
+        })),
+      }),
+  });
+
+  it('sends a signed-out visitor to sign in, carrying the code back', async () => {
+    const visit = new PageVisit({
+      viewer: null,
+      address: '/pair?user_code=KXQF7HPM',
+    });
 
     expect(await RedirectCatcher.location(loader.pair(visit.event))).toBe(
-      '/sign-in',
+      '/sign-in?returnTo=%2Fpair%3Fuser_code%3DKXQF7HPM',
     );
   });
 
   it('lists the benches already paired, so approving one can warn', async () => {
     const visit = new PageVisit({
       viewer: ada,
-      answers: {
-        '/api/auth/service-accounts/list': () =>
-          Response.json({
-            serviceAccounts: [
-              {
-                id: 'a1',
-                kind: 'bench',
-                name: 'Studio Mac',
-                benchId: 'studio-mac',
-                agentName: null,
-                description: 'The desk machine',
-                scopes: ['heartbeat:write'],
-                createdAt: '2026-11-20T00:00:00.000Z',
-                keys: [],
-              },
-              {
-                id: 'a2',
-                kind: 'agent',
-                name: 'CI reviewer',
-                benchId: null,
-                agentName: 'ci-reviewer',
-                description: 'Runs in Actions',
-                scopes: ['heartbeat:write'],
-                createdAt: '2026-11-20T00:00:00.000Z',
-                keys: [],
-              },
-            ],
-          }),
-      },
+      answers: listed([bench, agent]),
     });
 
     await expect(loader.pair(visit.event)).resolves.toEqual({

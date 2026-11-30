@@ -332,5 +332,18 @@ test('a signed-out visitor is sent to sign in', async () => {
 
   await page.goto('/pair');
 
-  await expect(page).toHaveURL('/sign-in');
+  await expect(page).toHaveURL(/\/sign-in\?returnTo=%2Fpair$/u);
+});
+
+test('signing in from a link with a code lands back on /pair with the code filled in', async () => {
+  const daemon = await Daemon.ask();
+  await page.context().clearCookies();
+
+  const hop = page.waitForURL(/sign-in\?returnTo=/u, { waitUntil: 'commit' });
+  await Promise.all([hop, page.goto(`/pair?user_code=${daemon.userCode}`)]);
+
+  await expect(page).toHaveURL(`/pair?user_code=${daemon.userCode}`);
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue(
+    daemon.userCode,
+  );
 });
