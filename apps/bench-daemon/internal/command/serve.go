@@ -49,7 +49,7 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench) error
 	if err != nil {
 		return fmt.Errorf("config file: %w", err)
 	}
-	reporter := heartbeats.ReporterName(d.HooksConfigPath, bench.settings.BenchID)
+	reporter := d.reporterName(bench.settings.BenchID)
 
 	forwarder := &heartbeats.Forwarder{
 		Dir: d.HooksState,

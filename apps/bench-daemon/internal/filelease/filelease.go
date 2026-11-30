@@ -4,6 +4,7 @@
 package filelease
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -47,9 +48,10 @@ type Lock struct {
 }
 
 // Hold runs work while holding the lock. It returns ErrTimeout, wrapped, when
-// the lock can't be taken in time.
-func (l Lock) Hold(work func() error) error {
-	generation, err := l.acquire()
+// the lock can't be taken in time, and ctx's error as soon as ctx is done
+// while it waits.
+func (l Lock) Hold(ctx context.Context, work func() error) error {
+	generation, err := l.acquire(ctx)
 	if err != nil {
 		return err
 	}
@@ -71,10 +73,13 @@ func (l Lock) timeout() time.Duration {
 	return l.Timeout
 }
 
-func (l Lock) acquire() (int, error) {
+func (l Lock) acquire(ctx context.Context) (int, error) {
 	started := time.Now()
 
 	for attempt := 0; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
 		generation, ok, err := l.tryAcquire()
 		if err != nil {
 			return 0, err
@@ -87,7 +92,21 @@ func (l Lock) acquire() (int, error) {
 			return 0, fmt.Errorf("lock %s: waited %s: %w", l.Path, waited.Round(time.Millisecond), ErrTimeout)
 		}
 		pause := time.Duration(min(2+attempt, 20))*time.Millisecond + time.Duration(rand.Float64()*3*float64(time.Millisecond))
-		time.Sleep(pause)
+		if err := pauseFor(ctx, pause); err != nil {
+			return 0, err
+		}
+	}
+}
+
+func pauseFor(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
 	}
 }
 

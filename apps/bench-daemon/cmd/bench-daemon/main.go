@@ -57,6 +57,7 @@ func run(ctx context.Context) error {
 
 		HooksState:      heartbeats.ResolveDir(os.Getenv, home),
 		HooksConfigPath: heartbeats.ResolveHooksConfigPath(os.Getenv, home),
+		Getenv:          os.Getenv,
 
 		ServiceErr: serviceErr,
 

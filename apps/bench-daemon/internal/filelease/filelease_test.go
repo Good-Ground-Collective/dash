@@ -1,6 +1,7 @@
 package filelease_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ func TestHoldRunsOneHolderAtATime(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			err := lock.Hold(func() error {
+			err := lock.Hold(t.Context(), func() error {
 				mu.Lock()
 				inside++
 				overlapped = overlapped || inside > 1
@@ -49,7 +50,7 @@ func TestHoldTimesOutOnALiveLease(t *testing.T) {
 	writeLease(t, path, "1")
 	lock := filelease.Lock{Path: path, Timeout: 20 * time.Millisecond}
 
-	err := lock.Hold(func() error { return nil })
+	err := lock.Hold(t.Context(), func() error { return nil })
 
 	if !errors.Is(err, filelease.ErrTimeout) {
 		t.Errorf("Hold() error = %v, want %v", err, filelease.ErrTimeout)
@@ -66,7 +67,7 @@ func TestHoldTakesOverALeaseOlderThanStale(t *testing.T) {
 	lock := filelease.Lock{Path: path}
 
 	ran := false
-	err := lock.Hold(func() error { ran = true; return nil })
+	err := lock.Hold(t.Context(), func() error { ran = true; return nil })
 
 	if err != nil || !ran {
 		t.Fatalf("Hold() = %v, ran = %t, want the work to run", err, ran)
@@ -85,7 +86,7 @@ func TestHoldTakesOverAReleasedLease(t *testing.T) {
 	writeFile(t, lease+".released")
 	lock := filelease.Lock{Path: path, Timeout: 20 * time.Millisecond}
 
-	if err := lock.Hold(func() error { return nil }); err != nil {
+	if err := lock.Hold(t.Context(), func() error { return nil }); err != nil {
 		t.Errorf("Hold() after a release failed: %v", err)
 	}
 }
@@ -95,7 +96,7 @@ func TestHoldClearsAnEarlierVersionsLockFileOnceItIsOld(t *testing.T) {
 	writeFile(t, path)
 	lock := filelease.Lock{Path: path, Timeout: 20 * time.Millisecond}
 
-	if err := lock.Hold(func() error { return nil }); !errors.Is(err, filelease.ErrTimeout) {
+	if err := lock.Hold(t.Context(), func() error { return nil }); !errors.Is(err, filelease.ErrTimeout) {
 		t.Fatalf("Hold() with a fresh lock file error = %v, want %v", err, filelease.ErrTimeout)
 	}
 
@@ -103,7 +104,7 @@ func TestHoldClearsAnEarlierVersionsLockFileOnceItIsOld(t *testing.T) {
 	if err := os.Chtimes(path, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := lock.Hold(func() error { return nil }); err != nil {
+	if err := lock.Hold(t.Context(), func() error { return nil }); err != nil {
 		t.Errorf("Hold() with an old lock file failed: %v", err)
 	}
 }
@@ -122,5 +123,26 @@ func writeFile(t *testing.T, path string) {
 	t.Helper()
 	if err := os.WriteFile(path, nil, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHoldBlockedByALiveLeaseReturnsSoonAfterCancel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.lock")
+	writeLease(t, path, "1")
+	lock := filelease.Lock{Path: path, Timeout: time.Minute}
+	ctx, cancel := context.WithCancel(t.Context())
+
+	returned := make(chan error, 1)
+	go func() { returned <- lock.Hold(ctx, func() error { return nil }) }()
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+
+	select {
+	case err := <-returned:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("Hold() error = %v, want %v", err, context.Canceled)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Hold() was still waiting for the lease 5 seconds after its context was cancelled")
 	}
 }

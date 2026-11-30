@@ -33,4 +33,17 @@ describe('RelayLauncher', () => {
   it('starts a relay when no process holds relay.pid', () => {
     expect(launch()).toBe('started');
   });
+
+  it('starts no relay while the bench daemon service is installed, even with no daemon running', async () => {
+    await state.installBenchService();
+
+    expect(launch()).toBe('deferred');
+  });
+
+  it('starts a relay again once the bench daemon service is uninstalled', async () => {
+    await state.installBenchService();
+    await state.uninstallBenchService();
+
+    expect(launch()).toBe('started');
+  });
 });

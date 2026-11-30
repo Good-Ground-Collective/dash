@@ -50,6 +50,10 @@ type Options struct {
 	BenchID string
 	Rotated bool
 
+	// OtherAPIKeys are further keys the heartbeat route accepts, each storing
+	// heartbeats of its own the way Mission Control keeps them per key.
+	OtherAPIKeys []string
+
 	// ConfigStatus, when set, replaces the bench config answer with that status.
 	ConfigStatus int
 }
@@ -64,22 +68,29 @@ type Server struct {
 	polls      int
 	outage     bool
 	deliveries []ReceivedHeartbeat
-	stored     map[ReceivedHeartbeat]bool
+	stored     map[storedHeartbeat]bool
+	rows       []ReceivedHeartbeat
 	reporters  []string
 }
 
-// ReceivedHeartbeat identifies a heartbeat the way Mission Control dedupes
-// them: by session and seq.
+// ReceivedHeartbeat is a heartbeat's session and seq.
 type ReceivedHeartbeat struct {
 	SessionID string
 	Seq       int
+}
+
+// storedHeartbeat identifies a heartbeat the way Mission Control dedupes
+// them: by the key that reported it, its session and its seq.
+type storedHeartbeat struct {
+	key      string
+	received ReceivedHeartbeat
 }
 
 // New starts a fake Dash that stops when the test ends.
 func New(t *testing.T, options Options) *Server {
 	t.Helper()
 
-	server := &Server{options: options, stored: map[ReceivedHeartbeat]bool{}}
+	server := &Server{options: options, stored: map[storedHeartbeat]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/auth/device/code", server.handleCode)
 	mux.HandleFunc("POST /api/auth/bench-pairing/key", server.handleKey)
@@ -174,18 +185,13 @@ func (s *Server) SetOutage(on bool) {
 	s.outage = on
 }
 
-// Heartbeats are the distinct heartbeats stored so far, in the order they were first received.
+// Heartbeats are the heartbeats stored so far, in the order they were first
+// received. One that arrives again under the same key is not stored again; the
+// same one under another key is stored as a row of its own.
 func (s *Server) Heartbeats() []ReceivedHeartbeat {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	var stored []ReceivedHeartbeat
-	for _, delivery := range s.deliveries {
-		if !slices.Contains(stored, delivery) {
-			stored = append(stored, delivery)
-		}
-	}
-	return stored
+	return slices.Clone(s.rows)
 }
 
 // Deliveries counts every heartbeat received, including ones Mission Control
@@ -204,7 +210,8 @@ func (s *Server) Reporters() []string {
 }
 
 func (s *Server) handleHeartbeatBatch(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Authorization") != "Bearer "+s.options.APIKey {
+	key, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !bearer || (key != s.options.APIKey && !slices.Contains(s.options.OtherAPIKeys, key)) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
@@ -239,11 +246,13 @@ func (s *Server) handleHeartbeatBatch(w http.ResponseWriter, r *http.Request) {
 
 		received := ReceivedHeartbeat{SessionID: item.Payload.SessionID, Seq: *item.Payload.Seq}
 		s.deliveries = append(s.deliveries, received)
-		if s.stored[received] {
+		row := storedHeartbeat{key: key, received: received}
+		if s.stored[row] {
 			results = append(results, `{"outcome":"duplicate"}`)
 			continue
 		}
-		s.stored[received] = true
+		s.stored[row] = true
+		s.rows = append(s.rows, received)
 		results = append(results, `{"outcome":"created"}`)
 	}
 	_, _ = fmt.Fprintf(w, `{"results":[%s]}`, strings.Join(results, ","))

@@ -4,6 +4,7 @@
 package relaylock
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -25,10 +26,12 @@ type Lock struct {
 }
 
 // Acquire reports whether this process now holds the claim, and false when
-// another live process does.
-func (l Lock) Acquire() (bool, error) {
+// another live process does. A claim this process already holds is written
+// again, which keeps the file's time after the machine's boot. It returns
+// ctx's error if ctx is done while it waits for the guard.
+func (l Lock) Acquire(ctx context.Context) (bool, error) {
 	var acquired bool
-	err := l.guard().Hold(func() error {
+	err := l.guard().Hold(ctx, func() error {
 		holder, held := l.holder()
 		if held && holder != os.Getpid() && isAlive(holder) {
 			return nil
@@ -51,8 +54,8 @@ func (l Lock) Acquire() (bool, error) {
 }
 
 // Release gives the claim up if this process holds it.
-func (l Lock) Release() error {
-	return l.guard().Hold(func() error {
+func (l Lock) Release(ctx context.Context) error {
+	return l.guard().Hold(ctx, func() error {
 		holder, held := l.holder()
 		if !held || holder != os.Getpid() {
 			return nil

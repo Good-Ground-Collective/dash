@@ -20,10 +20,13 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
 - `bench-daemon install` makes the daemon a service of the operating system,
   so the bench reports from boot or login without a terminal open, and then
   starts it. It refuses until the bench is paired. Installing again replaces
-  the service. `--dry-run` prints the file it would write and the commands it
-  would run, and changes nothing.
+  the service. It also writes `bench-daemon.json` in the hooks' state
+  directory, so the hooks' own relay stands down (see Forwarding heartbeats).
+  `--dry-run` prints the files it would write and the commands it would run,
+  and changes nothing.
 - `bench-daemon uninstall` stops the service and removes what `install` wrote,
-  including the logs. It leaves the pairing alone. It also takes `--dry-run`.
+  including the logs and `bench-daemon.json`, so the hooks' relay sends again.
+  It leaves the pairing alone. It also takes `--dry-run`.
 - `bench-daemon unpair` removes the key and the config from this machine. It
   does not revoke the key in Dash.
 
@@ -67,8 +70,12 @@ the daemon sends them. It reads the outbox in the hooks' state directory
 the same lookup the hooks use) and posts the heartbeats to Dash in order,
 a batch at a time, with the bench key from the keychain. See
 `packages/hooks/README.md` for the files. A service does not see variables set
-in a shell, so a bench whose hooks use a non-default state directory has to
-give the service the same variable.
+in a shell, so it can resolve a different state directory or reporter name than
+the hooks do. The variables that matter are `DASH_STATE_DIR`, `XDG_STATE_HOME`,
+`XDG_CONFIG_HOME` and `DASH_REPORTER_NAME`: a bench whose hooks set any of them
+has to give the service the same ones. `bench-daemon status` prints the state
+directory and reporter name the service resolves, so a mismatch shows up there
+rather than as an empty outbox.
 
 - **Never dropped.** A heartbeat leaves the outbox's unsent part only when Dash
   has answered for it, and the daemon records that in the same
@@ -80,13 +87,29 @@ give the service the same variable.
   without a restart. The hooks delete an outbox nobody has touched for 7 days,
   which is the only way a heartbeat is lost.
 - **One sender.** While it runs, the daemon holds `relay.pid` under the same
-  lock the hooks' relay takes, so hooks start no relay and the two never send
-  at once. If a relay is running when the daemon starts, the daemon waits for
-  it to finish and then takes over. When the daemon stops it releases
-  `relay.pid`, and the hooks' relay works as before.
-- **Reporting name.** Heartbeats are reported under the `reporterName` in the
-  hooks' `hooks.json`, so a session keeps one name whichever of the two sends
-  it, and under the bench id when that file names none. Only the name is read
+  lock the hooks' relay takes, and checks the claim again before every pass
+  over the outbox: it writes it again if it went stale, and sends nothing while
+  another live process holds it. Mission Control keys a session by the key that
+  reports it, so sending from two keys would show one session twice. So on a
+  bench the daemon is the only sender: `bench-daemon install` writes
+  `bench-daemon.json` in the hooks' state directory, naming the service file,
+  and while that file names a service file that exists the hooks start no relay,
+  even while the daemon is stopped. Heartbeats wait in the outbox, and the
+  daemon, restarted by launchd or systemd, sends them in order. `bench-daemon
+uninstall` removes the file, and the hooks' relay sends again. This replaces
+  the ticket's line that the relay works as before when the daemon stops, by
+  decision on 2026-11-30. A machine without the service installed is unchanged.
+- **Taking over from a running relay.** A relay already sending when the service
+  is installed stops at its next poll, after saving the batch in flight, because
+  it sees `bench-daemon.json`. A daemon run by hand while a relay is sending
+  writes its process ID to `relay.takeover` while it waits, and the relay hands
+  over the same way, so the daemon starts sending within a poll however many
+  heartbeats keep arriving. The daemon removes the request once it holds the
+  claim, and when it stops it releases `relay.pid` even while shutting down.
+- **Reporting name.** Heartbeats are reported under `DASH_REPORTER_NAME` when
+  it is set, else the `reporterName` in the hooks' `hooks.json`, the order the
+  hooks use, so a session keeps one name whichever of the two sends it, and
+  under the bench id when neither names one. Only the name is read
   from the file; the daemon never uses its key. Until agents are registered to
   benches, a bench key may report under any name.
 

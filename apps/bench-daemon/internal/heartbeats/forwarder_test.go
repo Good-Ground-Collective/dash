@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +16,9 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/filelease"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
 )
 
 const apiKey = "dash_bench_TEST"
@@ -95,6 +99,43 @@ func (r rig) waitForHeartbeats(t *testing.T, count int) {
 	waitFor(t, fmt.Sprintf("%d heartbeats stored", count), func() bool { return len(r.server.Heartbeats()) >= count })
 }
 
+// waitForAcknowledged waits until the session's cursor file says every line
+// of its outbox is acknowledged, up to ackedSeq, which is what a Forwarder
+// stopped afterwards leaves behind.
+func (r rig) waitForAcknowledged(t *testing.T, session string, ackedSeq int64) {
+	t.Helper()
+	waitFor(t, fmt.Sprintf("session %s acknowledged up to seq %d", session, ackedSeq), func() bool {
+		info, err := os.Stat(filepath.Join(r.dir.Outbox(), session+".jsonl"))
+		if err != nil {
+			return false
+		}
+		raw, err := os.ReadFile(filepath.Join(r.dir.Cursors(), session+".json"))
+		if err != nil {
+			return false
+		}
+		var cursor struct {
+			Offset   int64  `json:"offset"`
+			AckedSeq *int64 `json:"ackedSeq"`
+		}
+		return json.Unmarshal(raw, &cursor) == nil && cursor.Offset == info.Size() && cursor.AckedSeq != nil && *cursor.AckedSeq == ackedSeq
+	})
+}
+
+func startSleeper(t *testing.T) *exec.Cmd {
+	t.Helper()
+	command := exec.CommandContext(t.Context(), "sleep", "60")
+	if err := command.Start(); err != nil {
+		t.Fatalf("start a stand-in for another sender: %v", err)
+	}
+	t.Cleanup(func() { _ = command.Process.Kill(); _ = command.Wait() })
+	return command
+}
+
+func fileExists(file string) bool {
+	_, err := os.Stat(file)
+	return err == nil
+}
+
 func waitFor(t *testing.T, what string, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
@@ -122,6 +163,7 @@ func TestForwarderSendsEachHeartbeatOnceInOrder(t *testing.T) {
 	r.waitForHeartbeats(t, 250)
 	r.appendLines(t, "s1", 250, 254)
 	r.waitForHeartbeats(t, 255)
+	r.waitForAcknowledged(t, "s1", 254)
 	stop()
 
 	if diff := cmp.Diff(sequence("s1", 0, 254), r.server.Heartbeats()); diff != "" {
@@ -137,6 +179,7 @@ func TestForwarderRecordsAcknowledgementsLikeTheHooksRelay(t *testing.T) {
 	r.appendLines(t, "s1", 0, 4)
 	stop := r.start(t, r.forwarder())
 	r.waitForHeartbeats(t, 5)
+	r.waitForAcknowledged(t, "s1", 4)
 	stop()
 
 	info, err := os.Stat(filepath.Join(r.dir.Outbox(), "s1.jsonl"))
@@ -165,11 +208,13 @@ func TestForwarderResumesFromTheCursorAfterARestart(t *testing.T) {
 	r.appendLines(t, "s1", 0, 9)
 	stop := r.start(t, r.forwarder())
 	r.waitForHeartbeats(t, 10)
+	r.waitForAcknowledged(t, "s1", 9)
 	stop()
 
 	r.appendLines(t, "s1", 10, 14)
 	stop = r.start(t, r.forwarder())
 	r.waitForHeartbeats(t, 15)
+	r.waitForAcknowledged(t, "s1", 14)
 	stop()
 
 	if got := r.server.Deliveries(); got != 15 {
@@ -197,6 +242,8 @@ func TestForwarderLosesNothingInALongOutage(t *testing.T) {
 
 	r.server.SetOutage(false)
 	r.waitForHeartbeats(t, 400)
+	r.waitForAcknowledged(t, "s1", 349)
+	r.waitForAcknowledged(t, "s2", 49)
 	stop()
 
 	got := map[string][]int{}
@@ -249,6 +296,7 @@ func TestForwarderPassesOverLinesThatAreNotJSONAndSaysSo(t *testing.T) {
 	stop := r.start(t, r.forwarder())
 
 	r.waitForHeartbeats(t, 4)
+	r.waitForAcknowledged(t, "s1", 3)
 	stop()
 
 	log, err := os.ReadFile(r.dir.RelayLog())
@@ -279,6 +327,7 @@ func TestForwarderLeavesALineStillBeingWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.waitForHeartbeats(t, 2)
+	r.waitForAcknowledged(t, "s1", 1)
 	stop()
 }
 
@@ -306,5 +355,102 @@ func TestForwarderRemovesAnEndedSessionOnceDelivered(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(r.dir.Outbox(), "s2.jsonl")); err != nil {
 		t.Errorf("a session that has not ended lost its outbox: %v", err)
+	}
+}
+
+func TestForwarderTakesTheClaimAgainWhenItsFileIsBackDated(t *testing.T) {
+	r := newRig(t)
+	claim := relaylock.Lock{PIDPath: r.dir.RelayPID()}
+	r.start(t, r.forwarder())
+	waitFor(t, "the claim to be held", claim.Held)
+
+	beforeBoot := time.Unix(1000, 0)
+	if err := os.Chtimes(r.dir.RelayPID(), beforeBoot, beforeBoot); err != nil {
+		t.Fatal(err)
+	}
+
+	waitFor(t, "the claim to be held again, written after boot", claim.Held)
+}
+
+func TestForwarderSendsNothingWhileAnotherLiveProcessHoldsTheClaim(t *testing.T) {
+	r := newRig(t)
+	claim := relaylock.Lock{PIDPath: r.dir.RelayPID()}
+	stop := r.start(t, r.forwarder())
+	waitFor(t, "the claim to be held", claim.Held)
+
+	other := startSleeper(t)
+	guard := filelease.Lock{Path: r.dir.RelayPID() + ".lock", Timeout: 10 * time.Second}
+	takeClaim := func() error {
+		return os.WriteFile(r.dir.RelayPID(), []byte(strconv.Itoa(other.Process.Pid)), 0o644)
+	}
+	if err := guard.Hold(t.Context(), takeClaim); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the Forwarder to ask for the claim", func() bool { return fileExists(r.dir.RelayTakeover()) })
+	r.appendLines(t, "s1", 0, 4)
+
+	time.Sleep(100 * time.Millisecond)
+	if got := r.server.Deliveries(); got != 0 {
+		t.Fatalf("Dash received %d heartbeats while another live process held the claim, want 0", got)
+	}
+
+	if err := other.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = other.Wait()
+	r.waitForHeartbeats(t, 5)
+	r.waitForAcknowledged(t, "s1", 4)
+	stop()
+
+	if got := r.server.Deliveries(); got != 5 {
+		t.Errorf("Dash received %d heartbeats, want each of 5 once", got)
+	}
+	if fileExists(r.dir.RelayTakeover()) {
+		t.Error("the takeover request is still there after the Forwarder took over")
+	}
+}
+
+func TestForwarderTakesOverFromARelayThatKeepsReceivingLines(t *testing.T) {
+	r := newRig(t)
+	relay := startSleeper(t)
+	r.appendLines(t, "s1", 0, 0)
+	if err := os.WriteFile(r.dir.RelayPID(), []byte(strconv.Itoa(relay.Process.Pid)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stop := r.start(t, r.forwarder())
+
+	next := 1
+	deadline := time.Now().Add(15 * time.Second)
+	for !fileExists(r.dir.RelayTakeover()) {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for the Forwarder to ask the relay to hand over")
+		}
+		r.appendLines(t, "s1", next, next)
+		next++
+		time.Sleep(2 * time.Millisecond)
+	}
+	if got := r.server.Deliveries(); got != 0 {
+		t.Fatalf("Dash received %d heartbeats before the relay handed over, want 0", got)
+	}
+
+	if err := relay.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = relay.Wait()
+	for range 20 {
+		r.appendLines(t, "s1", next, next)
+		next++
+		time.Sleep(2 * time.Millisecond)
+	}
+
+	r.waitForHeartbeats(t, next)
+	r.waitForAcknowledged(t, "s1", int64(next-1))
+	stop()
+
+	if diff := cmp.Diff(sequence("s1", 0, next-1), r.server.Heartbeats()); diff != "" {
+		t.Errorf("heartbeats differ (-want +got):\n%s", diff)
+	}
+	if got := r.server.Deliveries(); got != next {
+		t.Errorf("Dash received %d heartbeats, want each of %d once", got, next)
 	}
 }

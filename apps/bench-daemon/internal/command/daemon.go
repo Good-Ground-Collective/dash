@@ -49,6 +49,10 @@ type Daemon struct {
 	// heartbeats are reported under.
 	HooksConfigPath string
 
+	// Getenv reads the environment the daemon runs in, for the reporter name
+	// the hooks also take from it. A nil Getenv reads nothing.
+	Getenv func(string) string
+
 	// OS is the bench's operating system, `darwin` or `linux`.
 	OS string
 
@@ -88,6 +92,10 @@ func (d *Daemon) loadPairedBench() (pairedBench, error) {
 		return pairedBench{}, err
 	}
 	return pairedBench{settings: loaded, key: key}, nil
+}
+
+func (d *Daemon) reporterName(benchID string) string {
+	return heartbeats.ReporterName(d.Getenv, d.HooksConfigPath, benchID)
 }
 
 func (d *Daemon) say(format string, args ...any) {

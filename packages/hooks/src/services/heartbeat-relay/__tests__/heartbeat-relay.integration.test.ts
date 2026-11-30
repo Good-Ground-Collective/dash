@@ -1,0 +1,118 @@
+import { writeFile } from 'node:fs/promises';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
+import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
+import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
+import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { TestRelay } from '#src/__tests__/support/test-relay.js';
+import { OutboxDelivery } from '#src/services/outbox-delivery/outbox-delivery.js';
+import { RelayCursorStore } from '#src/services/relay-cursor-store/relay-cursor-store.js';
+import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
+
+let state: ScratchState;
+let ingest: FakeIngest;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+  state = new ScratchState();
+  ingest = await FakeIngest.start();
+  TestRelay.bind({ state, ingest });
+});
+
+afterEach(async () => {
+  try {
+    await FakeTimers.runUntil(TestRelay.settled());
+  } finally {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    await ingest.stop();
+    await state.remove();
+  }
+});
+
+describe('OutboxHeartbeatRelay beside the bench daemon service', () => {
+  const cursorOf = async () =>
+    RelayCursorStore.load(
+      state.config.relayCursorsDirectory,
+      FileSessionLedger.fileStem(RecordedPayloads.SESSION_ID),
+    );
+
+  it('sends nothing while the bench daemon service is installed', async () => {
+    await state.writeTurns(1);
+    await state.installBenchService();
+
+    expect(await TestRelay.run()).toBe('deferred');
+
+    expect(ingest.requests).toBe(0);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(false);
+  });
+
+  it('sends as before once the bench daemon service is uninstalled', async () => {
+    await state.writeTurns(1);
+    await state.installBenchService();
+    await TestRelay.run();
+    await state.uninstallBenchService();
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+  });
+
+  it('stops a running relay when the service is installed, after the batch in flight is saved', async () => {
+    await state.writeTurns(1);
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 2);
+    const sentBefore = ingest.seqs();
+    await state.installBenchService();
+    await state.writeTurns(1);
+
+    expect(await FakeTimers.runUntil(running)).toBe('deferred');
+
+    expect(sentBefore).toEqual(TestRelay.seqsUpTo(2));
+    expect(ingest.seqs()).toEqual(sentBefore);
+    expect((await cursorOf()).ackedSeq).toBe(1);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(false);
+  });
+});
+
+describe('OutboxHeartbeatRelay handing over to a waiting bench daemon', () => {
+  const cursorOf = async () =>
+    RelayCursorStore.load(
+      state.config.relayCursorsDirectory,
+      FileSessionLedger.fileStem(RecordedPayloads.SESSION_ID),
+    );
+
+  it('hands over within one poll of a takeover request while new lines arrive on every poll, leaving a saved cursor', async () => {
+    const deliverAll = OutboxDelivery.prototype.deliverAll;
+    const polls = vi
+      .spyOn(OutboxDelivery.prototype, 'deliverAll')
+      .mockImplementation(async function (this: OutboxDelivery) {
+        const sent = await deliverAll.call(this);
+        await state.writeTurns(1);
+        if (polls.mock.calls.length === 4) {
+          await writeFile(state.config.relayTakeoverPath, String(process.ppid));
+        }
+        return sent;
+      });
+
+    expect(await TestRelay.run()).toBe('deferred');
+
+    const written = await state.heartbeats(RecordedPayloads.SESSION_ID);
+    expect(polls).toHaveBeenCalledTimes(4);
+    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(6));
+    expect(written.length).toBeGreaterThan(ingest.seqs().length);
+    expect((await cursorOf()).ackedSeq).toBe(5);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(false);
+  });
+
+  it('does not start sending while a takeover is requested', async () => {
+    await state.writeTurns(1);
+    await writeFile(state.config.relayTakeoverPath, String(process.ppid));
+
+    expect(await TestRelay.run()).toBe('deferred');
+
+    expect(ingest.requests).toBe(0);
+  });
+});

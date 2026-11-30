@@ -13,7 +13,7 @@ import (
 func TestLockIsHeldFromAcquireUntilRelease(t *testing.T) {
 	lock := relaylock.Lock{PIDPath: filepath.Join(t.TempDir(), "relay.pid")}
 
-	acquired, err := lock.Acquire()
+	acquired, err := lock.Acquire(t.Context())
 	if err != nil || !acquired {
 		t.Fatalf("Acquire() = %t, %v, want true", acquired, err)
 	}
@@ -24,7 +24,7 @@ func TestLockIsHeldFromAcquireUntilRelease(t *testing.T) {
 		t.Errorf("pid file holds %d, want this process %d", got, os.Getpid())
 	}
 
-	if err := lock.Release(); err != nil {
+	if err := lock.Release(t.Context()); err != nil {
 		t.Fatalf("Release() failed: %v", err)
 	}
 	if lock.Held() {
@@ -37,7 +37,7 @@ func TestAcquireIsRefusedWhileAnotherLiveProcessHoldsIt(t *testing.T) {
 	other := startSleeper(t)
 	writePID(t, lock.PIDPath, other.Process.Pid)
 
-	acquired, err := lock.Acquire()
+	acquired, err := lock.Acquire(t.Context())
 
 	if err != nil || acquired {
 		t.Errorf("Acquire() = %t, %v, want false", acquired, err)
@@ -56,7 +56,7 @@ func TestAcquireTakesOverFromAProcessThatExited(t *testing.T) {
 	_ = dead.Wait()
 	writePID(t, lock.PIDPath, dead.Process.Pid)
 
-	acquired, err := lock.Acquire()
+	acquired, err := lock.Acquire(t.Context())
 
 	if err != nil || !acquired {
 		t.Errorf("Acquire() = %t, %v, want true", acquired, err)
@@ -68,7 +68,7 @@ func TestReleaseLeavesAClaimAnotherProcessHolds(t *testing.T) {
 	other := startSleeper(t)
 	writePID(t, lock.PIDPath, other.Process.Pid)
 
-	if err := lock.Release(); err != nil {
+	if err := lock.Release(t.Context()); err != nil {
 		t.Fatalf("Release() failed: %v", err)
 	}
 

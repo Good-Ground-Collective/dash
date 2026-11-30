@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -85,6 +86,36 @@ func (s *servedBench) waitForHeartbeats(t *testing.T, count int) {
 	}
 }
 
+// waitForAcknowledged waits until the session's cursor file says every line of
+// its outbox is acknowledged, up to ackedSeq, so a bench stopped afterwards has
+// recorded what Dash took.
+func (s *servedBench) waitForAcknowledged(t *testing.T, session string, ackedSeq int64) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for !s.acknowledged(session, ackedSeq) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for session %s to be acknowledged up to seq %d", session, ackedSeq)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func (s *servedBench) acknowledged(session string, ackedSeq int64) bool {
+	info, err := os.Stat(filepath.Join(s.state.Outbox(), session+".jsonl"))
+	if err != nil {
+		return false
+	}
+	raw, err := os.ReadFile(filepath.Join(s.state.Cursors(), session+".json"))
+	if err != nil {
+		return false
+	}
+	var cursor struct {
+		Offset   int64  `json:"offset"`
+		AckedSeq *int64 `json:"ackedSeq"`
+	}
+	return json.Unmarshal(raw, &cursor) == nil && cursor.Offset == info.Size() && cursor.AckedSeq != nil && *cursor.AckedSeq == ackedSeq
+}
+
 func sequence(session string, from, to int) []dashtest.ReceivedHeartbeat {
 	var want []dashtest.ReceivedHeartbeat
 	for seq := from; seq <= to; seq++ {
@@ -101,6 +132,7 @@ func TestServeForwardsEachHeartbeatOnceAndHoldsTheRelayClaim(t *testing.T) {
 	s.waitForHeartbeats(t, 30)
 	s.appendHeartbeats(t, "s1", 30, 34)
 	s.waitForHeartbeats(t, 35)
+	s.waitForAcknowledged(t, "s1", 34)
 
 	pid, err := os.ReadFile(s.state.RelayPID())
 	if err != nil || string(pid) != strconv.Itoa(os.Getpid()) {
@@ -175,6 +207,7 @@ func TestServeWaitsForARunningRelayBeforeSending(t *testing.T) {
 	}
 	_ = relay.Wait()
 	s.waitForHeartbeats(t, 5)
+	s.waitForAcknowledged(t, "s1", 4)
 	s.stop()
 
 	if got := s.server.Deliveries(); got != 5 {
@@ -198,6 +231,8 @@ func TestServeDeliversEverythingInOrderAfterAnOutage(t *testing.T) {
 
 	s.server.SetOutage(false)
 	s.waitForHeartbeats(t, 250)
+	s.waitForAcknowledged(t, "s1", 199)
+	s.waitForAcknowledged(t, "s2", 49)
 	s.stop()
 
 	received := map[string][]int{}

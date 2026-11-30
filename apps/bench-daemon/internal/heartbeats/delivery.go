@@ -53,13 +53,13 @@ func (f *Forwarder) deliverSession(ctx context.Context, stem string) error {
 		readWith := cursor
 		cursor = cursor.advance(next)
 
-		saved, err := f.saveCursorIfOutboxUnchanged(stem, readWith, cursor, next)
+		saved, err := f.saveCursorIfOutboxUnchanged(ctx, stem, readWith, cursor, next)
 		if err != nil || !saved {
 			return err
 		}
 	}
 
-	f.removeIfFinished(stem, cursor)
+	f.removeIfFinished(ctx, stem, cursor)
 	return nil
 }
 
@@ -115,13 +115,13 @@ func describeIssues(issues []dash.HeartbeatIssue) string {
 // a cursor for a deleted outbox is never written back, and a batch read with a
 // cursor that has since been removed is dropped to be read again. It reports
 // false, saving nothing, when any of those no longer holds.
-func (f *Forwarder) saveCursorIfOutboxUnchanged(stem string, readWith, cursor Cursor, sent *batch) (bool, error) {
+func (f *Forwarder) saveCursorIfOutboxUnchanged(ctx context.Context, stem string, readWith, cursor Cursor, sent *batch) (bool, error) {
 	if err := os.MkdirAll(f.Dir.Sessions(), 0o755); err != nil {
 		return false, fmt.Errorf("create sessions directory: %w", err)
 	}
 
 	saved := false
-	err := filelease.Lock{Path: f.Dir.sessionLock(stem)}.Hold(func() error {
+	err := filelease.Lock{Path: f.Dir.sessionLock(stem)}.Hold(ctx, func() error {
 		info, err := os.Stat(f.Dir.outboxFile(stem))
 		if err != nil || inodeOf(info) != sent.inode || info.Size() < sent.endOffset {
 			return nil
@@ -142,12 +142,12 @@ func (f *Forwarder) saveCursorIfOutboxUnchanged(stem string, readWith, cursor Cu
 // has ended and every line is delivered. It holds the session's own lock, the
 // one the hooks append under, so a resumed session can't add a line between
 // the check and the delete.
-func (f *Forwarder) removeIfFinished(stem string, cursor Cursor) {
+func (f *Forwarder) removeIfFinished(ctx context.Context, stem string, cursor Cursor) {
 	if !f.Dir.sessionHasEnded(stem) {
 		return
 	}
 
-	err := filelease.Lock{Path: f.Dir.sessionLock(stem)}.Hold(func() error {
+	err := filelease.Lock{Path: f.Dir.sessionLock(stem)}.Hold(ctx, func() error {
 		info, err := os.Stat(f.Dir.outboxFile(stem))
 		delivered := err == nil && inodeOf(info) == cursor.Inode && info.Size() == cursor.Offset
 		if !delivered || !f.Dir.sessionHasEnded(stem) {
@@ -159,7 +159,7 @@ func (f *Forwarder) removeIfFinished(stem string, cursor Cursor) {
 		}
 		return f.Dir.removeCursor(stem)
 	})
-	if err != nil {
+	if err != nil && ctx.Err() == nil {
 		f.Dir.writeRelayLog(time.Now(), "could not clean up the finished session %s: %v", stem, err)
 	}
 }

@@ -16,6 +16,7 @@ const (
 	defaultPollInterval = time.Second
 	defaultMinBackoff   = time.Second
 	defaultMaxBackoff   = 5 * time.Minute
+	releaseTimeout      = 5 * time.Second
 )
 
 // SendFunc sends one batch of heartbeats to Dash and answers one result per
@@ -47,23 +48,37 @@ type Forwarder struct {
 	MaxBackoff time.Duration
 }
 
-// Run forwards the outbox until ctx is done, which is not an error. If a hooks
-// relay is running when it starts, Run waits for that relay to finish and then
-// takes over.
+// Run forwards the outbox until ctx is done, which is not an error. It takes
+// the claim before every pass over the outbox, so a claim that went stale or
+// that another process took is noticed within a poll: it is written again when
+// this process still holds it or nobody does, and Run sends nothing while
+// another live process holds it. While it waits it asks the process holding
+// the claim to hand it over, and the hooks' relay does so within a poll.
 func (f *Forwarder) Run(ctx context.Context) error {
 	claim := relaylock.Lock{PIDPath: f.Dir.RelayPID()}
-	if !f.waitForClaim(ctx, claim) {
-		return nil
-	}
-	defer func() {
-		if err := claim.Release(); err != nil {
-			f.say("could not give up the heartbeat claim: %v", err)
-		}
-	}()
+	defer f.giveUpClaim(ctx, claim)
 
 	failures := 0
+	waiting := false
 	for {
-		err := f.deliverAll(ctx)
+		holding, err := claim.Acquire(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		if !holding {
+			f.waitForClaim(&waiting, err)
+			if !sleep(ctx, f.pollInterval()) {
+				return nil
+			}
+			continue
+		}
+		if waiting {
+			waiting = false
+			f.Dir.withdrawTakeover()
+			f.say("took over sending heartbeats")
+		}
+
+		err = f.deliverAll(ctx)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -89,23 +104,34 @@ func (f *Forwarder) Run(ctx context.Context) error {
 	}
 }
 
-func (f *Forwarder) waitForClaim(ctx context.Context, claim relaylock.Lock) bool {
-	waiting := false
-	for {
-		acquired, err := claim.Acquire()
-		if err == nil && acquired {
-			return true
-		}
-		if !waiting && err != nil {
-			f.say("could not take over sending heartbeats, retrying: %v", err)
-		}
-		if !waiting && err == nil {
-			f.say("the hooks' relay is sending heartbeats; taking over when it finishes")
-		}
-		waiting = true
-		if !sleep(ctx, f.pollInterval()) {
-			return false
-		}
+// waitForClaim says why Run is not sending, once per wait, and asks the
+// holder to hand the claim over.
+func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
+	if *waiting {
+		return
+	}
+	*waiting = true
+
+	if acquireErr != nil {
+		f.say("could not take over sending heartbeats, retrying: %v", acquireErr)
+		return
+	}
+	f.say("another process is sending heartbeats; taking over when it hands over")
+	if err := f.Dir.requestTakeover(); err != nil {
+		f.say("could not ask it to hand over: %v", err)
+	}
+}
+
+// giveUpClaim lets go of the claim and withdraws the takeover request. It
+// uses a context of its own, so the claim is still given up when ctx is what
+// ended Run.
+func (f *Forwarder) giveUpClaim(ctx context.Context, claim relaylock.Lock) {
+	f.Dir.withdrawTakeover()
+
+	releasing, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+	defer cancel()
+	if err := claim.Release(releasing); err != nil {
+		f.say("could not give up the heartbeat claim: %v", err)
 	}
 }
 
