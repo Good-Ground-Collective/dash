@@ -34,7 +34,7 @@ import {
 } from '#src/auth/services/service-principals/service-principals.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 
-/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. */
+/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. The auth handler replaces every body parser, so it and the time zone routes each register in their own scope. */
 export class AuthModule implements HttpModule {
   readonly identity: Identity;
   readonly plugin: FastifyPluginAsyncZod;
