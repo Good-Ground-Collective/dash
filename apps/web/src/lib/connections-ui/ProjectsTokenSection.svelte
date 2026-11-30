@@ -26,6 +26,7 @@
   let status = $state<ProjectsTokenStatus | null>(null);
   let pasted = $state('');
   let busy = $state(false);
+  let mounted = $state(false);
   let problem = $state<string | null>(null);
   let warning = $state<string | null>(null);
   let saved = $state(false);
@@ -61,6 +62,7 @@
   };
 
   onMount(() => {
+    mounted = true;
     void flow.load().then((outcome) => {
       if (outcome.kind === 'stored') {
         status = outcome.status;
@@ -114,7 +116,6 @@
       </label>
       <input
         id={fieldId}
-        name="token"
         type="password"
         class="mono"
         autocomplete="off"
@@ -130,7 +131,7 @@
       </span>
     </div>
     <div class="actions">
-      <button class="auth-button" type="submit" disabled={busy}>
+      <button class="auth-button" type="submit" disabled={busy || !mounted}>
         {status?.set === true ? 'Replace token' : 'Save token'}
       </button>
       {#if status?.set === true}

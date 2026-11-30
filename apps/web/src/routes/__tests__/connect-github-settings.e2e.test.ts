@@ -212,6 +212,41 @@ test('removing the token puts the section back to no token', async () => {
   ).toBeVisible();
 });
 
+test('without JavaScript a submit never sends the token anywhere', async ({
+  browser,
+  baseURL,
+}) => {
+  const fakeToken = 'ghp_noScriptToken0123456789';
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const bare = await context.newPage();
+  await bare.goto('/settings/github');
+  const section = bare
+    .getByRole('list', { name: 'GitHub installs' })
+    .getByRole('listitem')
+    .filter({ hasText: 'ada' })
+    .getByRole('region', { name: 'Read my personal Projects' });
+  const field = section.getByLabel(/classic token/iu);
+  const button = section.getByRole('button', {
+    name: /^(?:Save|Replace) token$/u,
+  });
+  const before = bare.url();
+
+  await field.fill(fakeToken);
+  await expect(button).toBeDisabled();
+  await field.press('Enter');
+  await button.click({ force: true });
+  await bare.waitForTimeout(500);
+
+  expect(bare.url()).toBe(before);
+  expect(bare.url()).not.toContain(fakeToken);
+  expect(await Settings.sentTokens()).not.toContain(fakeToken);
+  await context.close();
+});
+
 for (const mode of ['light', 'dark'] as const) {
   test(`at 390 px in ${mode} mode the page does not scroll sideways and every control is a 44 px target`, async ({
     browser,
