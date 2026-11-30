@@ -104,9 +104,9 @@ describe('GithubFeedView tab bodies', () => {
       'oldest',
       'recent',
     ]);
-    expect(view.groups[0]?.rows[0]?.badges).toEqual([
-      { label: '1 check failing', tone: 'bad' },
-    ]);
+    const [pill] = view.groups[0]?.rows[0]?.badges ?? [];
+    expect(pill).toMatchObject({ label: '1 check failing', tone: 'bad' });
+    expect(pill?.action?.checks).toHaveLength(1);
   });
 
   it('titles My PRs groups in order, hiding empty ones, or shows one empty card', () => {

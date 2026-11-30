@@ -10,11 +10,11 @@ export const myPullGroupKeys = [
 
 export type MyPullGroupKey = (typeof myPullGroupKeys)[number];
 
-export interface MyPullGroupSplit {
-  changesRequested: GithubFeedPullRequest[];
-  checksFailing: GithubFeedPullRequest[];
-  readyToMerge: GithubFeedPullRequest[];
-  waitingOnReview: GithubFeedPullRequest[];
+export interface MyPullGroupSplit<T extends GithubFeedPullRequest> {
+  changesRequested: T[];
+  checksFailing: T[];
+  readyToMerge: T[];
+  waitingOnReview: T[];
 }
 
 /** Sorts your own pull requests by what each needs next. */
@@ -28,9 +28,11 @@ export class MyPullGroups {
   }
 
   /** Every group, each keeping the order given, except that drafts go last. */
-  static split(pulls: readonly GithubFeedPullRequest[]): MyPullGroupSplit {
+  static split<T extends GithubFeedPullRequest>(
+    pulls: readonly T[],
+  ): MyPullGroupSplit<T> {
     const ordered = pulls.toSorted((a, b) => Number(a.draft) - Number(b.draft));
-    const only = (key: MyPullGroupKey): GithubFeedPullRequest[] =>
+    const only = (key: MyPullGroupKey): T[] =>
       ordered.filter((pull) => MyPullGroups.groupOf(pull) === key);
     return {
       changesRequested: only('changesRequested'),

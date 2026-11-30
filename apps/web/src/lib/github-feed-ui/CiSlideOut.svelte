@@ -1,16 +1,27 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type { CiPanel, FailingCheck } from '#lib/github-feed/ci-types.ts';
+  import type {
+    CiPanel,
+    CiRow,
+    FailingCheckSet,
+  } from '#lib/github-feed/ci-types.ts';
 
   let {
     panel,
     onClose,
-    onOpenCheck,
+    onOpenChecks,
   }: {
     panel: CiPanel;
     onClose: () => void;
-    onOpenCheck: (check: FailingCheck, trigger: HTMLElement) => void;
+    onOpenChecks: (set: FailingCheckSet, trigger: HTMLElement) => void;
   } = $props();
+
+  function checksOf(row: CiRow): FailingCheckSet | null {
+    if (row.failingChecks) return row.failingChecks;
+    if (row.failingCheck)
+      return { checks: [row.failingCheck], repoPanel: null };
+    return null;
+  }
 
   let isEmpty = $derived(
     panel.groups.every((group) => group.rows.length === 0),
@@ -77,44 +88,47 @@
                 {/if}
                 <ul>
                   {#each group.rows as row (row.id)}
+                    {@const set = checksOf(row)}
                     <li>
-                      <div class="text">
-                        {#if row.failingCheck}
-                          <button
-                            class="check-title"
-                            type="button"
-                            onclick={(event) => {
-                              if (row.failingCheck)
-                                onOpenCheck(
-                                  row.failingCheck,
-                                  event.currentTarget,
-                                );
-                            }}
-                          >
-                            {row.title}
-                          </button>
-                        {:else}
+                      {#snippet content()}
+                        <span class="text">
                           <span class="title">{row.title}</span>
-                        {/if}
-                        <span class="detail">
-                          <span class="context">{row.context}</span>
-                          {#if row.detail !== null}
-                            <span aria-hidden="true">·</span>
-                            <span>{row.detail}</span>
+                          <span class="detail">
+                            <span class="context">{row.context}</span>
+                            {#if row.detail !== null}
+                              <span aria-hidden="true">·</span>
+                              <span>{row.detail}</span>
+                            {/if}
+                          </span>
+                          {#if row.badges.length > 0}
+                            <span class="badges">
+                              {#each row.badges as badge (badge.label)}
+                                <span class="badge {badge.tone}">
+                                  {badge.label}
+                                </span>
+                              {/each}
+                            </span>
                           {/if}
                         </span>
-                        {#if row.badges.length > 0}
-                          <span class="badges">
-                            {#each row.badges as badge (badge.label)}
-                              <span class="badge {badge.tone}">
-                                {badge.label}
-                              </span>
-                            {/each}
+                      {/snippet}
+                      {#if set !== null}
+                        <button
+                          class="row-action"
+                          type="button"
+                          onclick={(event) =>
+                            onOpenChecks(set, event.currentTarget)}
+                        >
+                          {@render content()}
+                          <span class="details" aria-hidden="true">
+                            Details
                           </span>
-                        {/if}
-                      </div>
+                        </button>
+                      {:else}
+                        <div class="row-static">{@render content()}</div>
+                      {/if}
                       <a
                         class="open"
+                        class:sole={set === null}
                         href={row.href}
                         target="_blank"
                         rel="noreferrer"
@@ -240,16 +254,50 @@
     min-width: 0;
   }
 
-  .check-title {
+  .row-action {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
     min-height: var(--touch-target);
-    padding: 0;
+    padding: var(--space-1) var(--space-2);
     border: 0;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-weight: var(--font-weight-medium);
     text-align: left;
     cursor: pointer;
+  }
+
+  .row-action:hover {
+    background: var(--faint);
+  }
+
+  .row-action:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .row-static {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .details {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: var(--touch-target);
+    margin-left: auto;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--surface);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
   }
 
   .title {
@@ -308,17 +356,25 @@
     flex: none;
     align-items: center;
     min-height: var(--touch-target);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-control);
+    color: var(--ink-muted);
+    font-size: var(--font-size-sm);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .open.sole {
     padding: 0 var(--space-3);
     border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-control);
     color: var(--ink);
-    font-size: var(--font-size-sm);
     font-weight: var(--font-weight-medium);
     text-decoration: none;
   }
 
   .open:hover {
     background: var(--faint);
+    color: var(--ink);
   }
 
   footer {

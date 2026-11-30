@@ -140,3 +140,30 @@ test('an unknown account shows everything and says so', async () => {
   await page.getByRole('link', { name: 'Clear the filter' }).click();
   await expect(page).toHaveURL('/github?tab=mine');
 });
+
+test('the My PRs pill opens the failing checks, and the title still links to GitHub', async () => {
+  await page.goto('/github?tab=mine');
+  const pill = page.getByRole('button', { name: /2 checks failing/u });
+  await pill.click();
+
+  await expect(page.getByRole('dialog', { name: 'build' })).toContainText(
+    '1 of 2',
+  );
+  await page.keyboard.press('Escape');
+  await expect(pill).toBeFocused();
+  await expect(
+    page.getByRole('link', { name: /Show sync freshness on the dashboard/u }),
+  ).toHaveAttribute('href', 'https://github.com/acme-labs/web/pull/90');
+});
+
+test('the Review requests pill opens one stand-in check, since the feed names none', async () => {
+  await page.goto('/github?tab=review');
+  const pill = page.getByRole('button', { name: /1 check failing/u });
+  await pill.click();
+
+  await expect(
+    page.getByRole('dialog', { name: 'Failing checks' }),
+  ).toContainText('The feed does not include per-check detail');
+  await page.keyboard.press('Escape');
+  await expect(pill).toBeFocused();
+});

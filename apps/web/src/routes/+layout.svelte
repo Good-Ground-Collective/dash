@@ -21,6 +21,9 @@
     MissionControlSessionRenewer,
     type SessionRenewer,
   } from '#lib/session/session-renewer.ts';
+  import { setCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
+  import { ShellCheckInspectorSvelte } from '#lib/github-feed/check-modal/shell-check-inspector.svelte.ts';
+  import CheckInspectorHost from '#lib/github-feed-ui/CheckInspectorHost.svelte';
   import ThemeRoot from '#lib/theme-ui/ThemeRoot.svelte';
   import type { LayoutProps } from './$types';
 
@@ -28,6 +31,9 @@
 
   const liveEvents = new BrowserLiveEventStream({ baseUrl: API_BASE_URL });
   setLiveEventStream(liveEvents);
+
+  const checkInspector = new ShellCheckInspectorSvelte();
+  setCheckInspector(checkInspector);
 
   const needsYou = new LiveNeedsYou({
     initial: untrack(() => data.needsYou ?? []),
@@ -79,4 +85,5 @@
 
 <ThemeRoot saved={data.appearance} viewer={data.viewer} build={data.build}>
   {@render children()}
+  <CheckInspectorHost inspector={checkInspector} />
 </ThemeRoot>

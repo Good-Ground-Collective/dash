@@ -1,14 +1,19 @@
 import type {
   GithubFeedIssue,
+  GithubFeedMyPullRequest,
   GithubFeedPullRequest,
   GithubFeedRelease,
 } from '#lib/api/github-feed-contracts.ts';
+import { FailingChecks } from '#lib/github-feed/failing-checks.ts';
+import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
 
 export type FeedBadgeTone = 'ok' | 'warn' | 'bad' | 'neutral';
 
+/** `action` is set on a failing-checks pill that opens the failure in Dash. */
 export interface FeedBadge {
   label: string;
   tone: FeedBadgeTone;
+  action?: FailingCheckSet;
 }
 
 /** One feed item as a row shows it. Every row opens the item on GitHub. */
@@ -46,12 +51,12 @@ export class FeedRows {
   /** A review request that also shows where its checks stand. */
   static reviewRequestWithChecks(pull: GithubFeedPullRequest): FeedRow {
     const row = FeedRows.reviewRequest(pull);
-    const checks = FeedRows.checks(pull.checks);
+    const checks = FeedRows.pullChecks(pull);
     return checks === null ? row : { ...row, badges: [...row.badges, checks] };
   }
 
-  /** Your own pull request: its review state, conflicts and checks. */
-  static myPullRequest(pull: GithubFeedPullRequest): FeedRow {
+  /** Your own pull request: its review state, conflicts and checks. An open one's failing-checks pill opens the failure. */
+  static myPullRequest(pull: GithubFeedMyPullRequest): FeedRow {
     const badges: FeedBadge[] = [];
 
     if (pull.draft) badges.push({ label: 'Draft', tone: 'neutral' });
@@ -63,7 +68,7 @@ export class FeedRows {
     if (pull.mergeable === 'conflicting') {
       badges.push({ label: 'Conflicts', tone: 'bad' });
     }
-    const checks = FeedRows.checks(pull.checks);
+    const checks = FeedRows.pullChecks(pull);
     if (checks !== null) badges.push(checks);
 
     return { ...FeedRows.pullBase(pull), detail: null, badges };
@@ -107,6 +112,16 @@ export class FeedRows {
       updatedAt: issue.updatedAt,
       badges: [],
     };
+  }
+
+  /** The checks pill of a pull request. When an open pull request's checks fail, the pill opens them in the check modal. */
+  static pullChecks(
+    pull: GithubFeedPullRequest | GithubFeedMyPullRequest,
+  ): FeedBadge | null {
+    const checks = FeedRows.checks(pull.checks);
+    const failing = pull.state === 'open' && pull.checks?.state === 'failure';
+    if (checks === null || !failing) return checks;
+    return { ...checks, action: FailingChecks.forPull(pull) };
   }
 
   /** “Checks pass”, “2 checks failing” or “Checks running”, or `null` when the head has none. */

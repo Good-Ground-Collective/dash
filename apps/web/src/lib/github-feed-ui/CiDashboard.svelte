@@ -1,9 +1,6 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { getCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import type { CiView } from '#lib/github-feed/ci-view.ts';
-  import type { FailingCheck } from '#lib/github-feed/ci-types.ts';
-  import FailingCheckModal from '#lib/github-feed-ui/FailingCheckModal.svelte';
-  import CiSlideOut from '#lib/github-feed-ui/CiSlideOut.svelte';
   import CiTiles from '#lib/github-feed-ui/CiTiles.svelte';
   import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';
   import RepoStatusGrid from '#lib/github-feed-ui/RepoStatusGrid.svelte';
@@ -11,49 +8,30 @@
 
   let { ci }: { ci: CiView } = $props();
 
-  let failingCheck = $state<FailingCheck | null>(null);
-  let openId = $state<string | null>(null);
-  let opener: HTMLElement | null = null;
-  let checkOpener: HTMLElement | null = null;
+  const inspector = getCheckInspector();
 
-  let panel = $derived(openId === null ? null : ci.panel(openId));
   let squares = $derived(ci.squares);
   let attention = $derived(ci.needsLook);
   let releases = $derived(ci.releasesToday);
 
-  function open(id: string, trigger: HTMLElement): void {
-    opener = trigger;
-    openId = id;
-  }
-
-  function openCheck(check: FailingCheck, trigger: HTMLElement): void {
-    checkOpener = trigger;
-    failingCheck = check;
-  }
-
-  async function closeCheck(): Promise<void> {
-    failingCheck = null;
-    await tick();
-    checkOpener?.focus();
-    checkOpener = null;
-  }
-
-  async function close(): Promise<void> {
-    openId = null;
-    await tick();
-    opener?.focus();
-    opener = null;
-  }
+  $effect(() => {
+    inspector.setPanelSource((id) => ci.panel(id));
+    return () => inspector.setPanelSource(null);
+  });
 </script>
 
 <div class="columns">
   <div class="column main">
-    <CiTiles tiles={ci.tiles} onOpen={open} />
+    <CiTiles tiles={ci.tiles} onOpen={inspector.openPanel.bind(inspector)} />
     <HomeSection id="ci-grid-title" title="Default branches">
       {#snippet aside()}
         {squares.length} repos · watched checks only · choose a square
       {/snippet}
-      <RepoStatusGrid {squares} onOpen={open} onOpenCheck={openCheck} />
+      <RepoStatusGrid
+        {squares}
+        onOpen={inspector.openPanel.bind(inspector)}
+        onOpenChecks={inspector.openChecks.bind(inspector)}
+      />
     </HomeSection>
   </div>
   <div class="column side">
@@ -72,11 +50,8 @@
               <button
                 type="button"
                 class="line"
-                onclick={(event) => {
-                  if (line.failingCheck)
-                    openCheck(line.failingCheck, event.currentTarget);
-                  else open(line.panel, event.currentTarget);
-                }}
+                onclick={(event) =>
+                  inspector.openChecks(line.failingChecks, event.currentTarget)}
               >
                 <span class="line-title">{line.title}</span>
                 <span class="line-detail">{line.detail}</span>
@@ -99,14 +74,6 @@
     </HomeSection>
   </div>
 </div>
-
-{#if panel !== null}
-  <CiSlideOut {panel} onClose={close} onOpenCheck={openCheck} />
-{/if}
-
-{#if failingCheck !== null}
-  <FailingCheckModal check={failingCheck} onClose={closeCheck} />
-{/if}
 
 <style>
   .columns {
