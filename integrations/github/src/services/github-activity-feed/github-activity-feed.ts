@@ -16,6 +16,7 @@ import { githubDefaultBranchNodeSchema } from '#src/contracts/github-activity-re
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import { GithubRepositoryBatches } from '#src/contracts/github-repository-batches.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
+import { GithubActiveRepositories } from '#src/services/github-activity-feed/github-active-repositories.ts';
 import {
   GithubActivityReleases,
   type ReadReleases,
@@ -24,13 +25,17 @@ import {
   GithubActivitySearch,
   type SearchedActivity,
 } from '#src/services/github-activity-feed/github-activity-search.ts';
+import { GithubBranchCandidates } from '#src/services/github-activity-feed/github-branch-candidates.ts';
+import {
+  AppGithubInstallationRepositories,
+  type GithubInstallationRepositories,
+} from '#src/services/github-installation-repositories/github-installation-repositories.ts';
 import {
   AppGithubGraphql,
   type GithubGraphql,
   type GraphqlCall,
 } from '#src/services/github-graphql/github-graphql.ts';
 
-const maxDefaultBranchRepositories = 30;
 const toleratedRepositoryErrors = new Set(['NOT_FOUND', 'FORBIDDEN']);
 
 interface DefaultBranches {
@@ -60,37 +65,53 @@ const githubActivityQuerySchema = activityQuerySchema.extend({
 
 /**
  * A person's work in one installation, read with an installation token: four issue
- * searches share each GraphQL request, and default branches and recent releases are
- * read in separate batches of repository aliases. Pages and repositories are capped, so
- * a busy account costs at most three search requests, three branch requests and three
- * release requests.
+ * searches share each GraphQL request, the installation's repository list says which
+ * repositories were pushed to recently, and default branches and recent releases are read
+ * in separate batches of ten repository aliases. Every request is sequential. Pages and
+ * repositories are capped, so one read costs at most two installation token requests, one
+ * for GraphQL and one for the repository list, each cached by `@octokit/auth-app`, and
+ * 33 GitHub requests: three search pages, ten repository list pages, ten default branch
+ * batches and ten release batches. Reads of repositories beyond the 100 most recently
+ * active, or of an unfinished search or repository list, make the activity `truncated`;
+ * dormant repositories never do.
  */
 export class GithubActivityFeed implements ActivityFeed {
   private readonly graphql: GithubGraphql;
+  private readonly installationRepositories: GithubInstallationRepositories;
 
   constructor(props: z.input<typeof githubActivityFeedPropsSchema>) {
-    this.graphql = new AppGithubGraphql(
-      githubActivityFeedPropsSchema.parse(props),
+    const parsed = githubActivityFeedPropsSchema.parse(props);
+    this.graphql = new AppGithubGraphql(parsed);
+    this.installationRepositories = new AppGithubInstallationRepositories(
+      parsed,
     );
   }
 
   async read(query: ActivityQuery): Promise<Activity> {
     const parsed = githubActivityQuerySchema.parse(query);
     const graphql = await this.graphql.forInstallation(parsed.installationId);
+    const readPage = await this.installationRepositories.pagesFor(
+      parsed.installationId,
+    );
 
     const searched = await new GithubActivitySearch({ graphql }).run({
       viewerLogin: parsed.viewerLogin,
       account: parsed.account,
       mergedSince: GithubActivityFeed.searchDate(parsed.since),
     });
-    const candidates = GithubActivityFeed.branchCandidates({
-      searched,
-      repositories: parsed.repositories,
+    const pushed = await new GithubActiveRepositories({ readPage }).read({
+      activeSince: parsed.activeSince,
     });
-    const fullNames = candidates.slice(0, maxDefaultBranchRepositories);
-    const branches = await this.defaultBranches({ graphql, fullNames });
+    const candidates = GithubBranchCandidates.from({
+      searched,
+      pushed: pushed.repositories,
+    });
+    const branches = await this.defaultBranches({
+      graphql,
+      fullNames: candidates.fullNames,
+    });
     const releases = await new GithubActivityReleases({ graphql }).read({
-      fullNames,
+      fullNames: candidates.fullNames,
       since: parsed.since,
     });
 
@@ -98,8 +119,7 @@ export class GithubActivityFeed implements ActivityFeed {
       searched,
       branches,
       releases,
-      truncated:
-        searched.truncated || candidates.length > maxDefaultBranchRepositories,
+      truncated: searched.truncated || pushed.truncated || candidates.truncated,
     });
   }
 
@@ -138,18 +158,6 @@ export class GithubActivityFeed implements ActivityFeed {
   /** GitHub's search takes whole seconds in UTC. */
   private static searchDate(since: string): string {
     return new Date(since).toISOString().replace(/\.\d{3}Z$/u, 'Z');
-  }
-
-  /** The repositories the viewer's own work is in first, then the rest the caller named. */
-  private static branchCandidates(props: {
-    searched: SearchedActivity;
-    repositories: readonly string[];
-  }): string[] {
-    const { review, authored, assigned, merged } = props.searched;
-    const touched = [...review, ...authored, ...assigned, ...merged]
-      .filter(({ repository }) => !repository.archived)
-      .map(({ repository }) => repository.fullName);
-    return [...new Set([...touched, ...props.repositories])];
   }
 
   private static assemble(props: {

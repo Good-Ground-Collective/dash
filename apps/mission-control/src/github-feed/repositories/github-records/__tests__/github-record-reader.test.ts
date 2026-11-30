@@ -87,7 +87,7 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubRecordReader', () => {
 describe.skipIf(databaseUrl === null)(
   'DrizzleGithubRecordReader sync targets',
   () => {
-    it('lists sync targets with their unarchived repositories, untried first', async () => {
+    it('lists sync targets, untried first', async () => {
       await GithubRecordsDatabase.required(store).writer.recordFailure({
         connectionId: ownedId,
         error: 'GitHub answered 502.',
@@ -110,7 +110,6 @@ describe.skipIf(databaseUrl === null)(
         installationId: '42',
         account: { login: 'acme', kind: 'organization' },
         connectedBy: adaId,
-        repositories: ['acme/app'],
       });
     });
 

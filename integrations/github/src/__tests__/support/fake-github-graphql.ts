@@ -7,6 +7,7 @@ import {
   type GithubJson,
 } from '#src/__tests__/support/fake-github.ts';
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
+import { githubInstallationRepositoryPageSize } from '#src/contracts/github-installation-repository-page/github-installation-repository-page.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubTaskTracker } from '#src/services/github-task-tracker/github-task-tracker.ts';
@@ -20,6 +21,21 @@ export interface GraphqlCall {
 }
 
 type GraphqlReply = (call: GraphqlCall) => GithubJson;
+
+export interface InstalledRepository {
+  fullName: string;
+  pushedAt: string | null;
+  archived?: boolean;
+}
+
+type RepositoriesReply = (page: number) => {
+  status?: number;
+  body: GithubJson;
+};
+
+interface RepositoryReplies {
+  repositories: RepositoriesReply;
+}
 
 const graphqlBodySchema = z.object({
   query: z.string(),
@@ -49,10 +65,43 @@ export class FakeGithubGraphql {
   readonly calls: GraphqlCall[] = [];
   readonly tokenRequests: string[] = [];
   readonly documents = new Map<string, string>();
+  readonly repositoryPages: number[] = [];
   private readonly operations = new Map<string, GraphqlReply>();
+  private readonly replies: RepositoryReplies = {
+    repositories: () => ({ body: { total_count: 0, repositories: [] } }),
+  };
 
   on(props: { operation: string; reply: GraphqlReply }): this {
     this.operations.set(props.operation, props.reply);
+    return this;
+  }
+
+  /** The installation's repository list, served a full page at a time. */
+  withInstalledRepositories(
+    repositories: readonly InstalledRepository[],
+  ): this {
+    return this.onRepositories((page) => ({
+      body: {
+        total_count: repositories.length,
+        repositories: repositories
+          .slice(
+            (page - 1) * githubInstallationRepositoryPageSize,
+            page * githubInstallationRepositoryPageSize,
+          )
+          .map((repository, index) =>
+            FakeGithubGraphql.listed({
+              id: page * 1000 + index,
+              fullName: repository.fullName,
+              archived: repository.archived ?? false,
+              pushedAt: repository.pushedAt,
+            }),
+          ),
+      },
+    }));
+  }
+
+  onRepositories(reply: RepositoriesReply): this {
+    this.replies.repositories = reply;
     return this;
   }
 
@@ -72,7 +121,7 @@ export class FakeGithubGraphql {
       .on({
         operation: 'DashDefaultBranches',
         reply: ({ variables }) => ({
-          data: FakeGithubGraphql.repositories(variables, (fullName) =>
+          data: FakeGithubGraphql.aliased(variables, (fullName) =>
             ActivityNodes.defaultBranchNode({ fullName }),
           ),
         }),
@@ -80,7 +129,7 @@ export class FakeGithubGraphql {
       .on({
         operation: 'DashReleases',
         reply: ({ variables }) => ({
-          data: FakeGithubGraphql.repositories(variables, (fullName) =>
+          data: FakeGithubGraphql.aliased(variables, (fullName) =>
             ActivityNodes.releasesNode({ fullName }),
           ),
         }),
@@ -135,6 +184,13 @@ export class FakeGithubGraphql {
       );
     }
 
+    if (url.pathname === '/installation/repositories') {
+      const page = Number(url.searchParams.get('page'));
+      this.repositoryPages.push(page);
+      const { status = 200, body: reply } = this.replies.repositories(page);
+      return Response.json(reply, { status });
+    }
+
     const body = graphqlRequestBodySchema.parse(init.body);
     const operation =
       /query (?<name>\w+)/u.exec(body.query)?.groups?.['name'] ?? '';
@@ -154,7 +210,24 @@ export class FakeGithubGraphql {
     );
   }
 
-  private static repositories(
+  /** A repository as the list endpoint answers it, with the fields the tests do not care about filled in. */
+  static listed(props: {
+    id: number;
+    fullName: string;
+    archived: boolean;
+    pushedAt: string | null;
+  }): GithubJson {
+    return {
+      id: props.id,
+      full_name: props.fullName,
+      html_url: `https://github.com/${props.fullName}`,
+      default_branch: 'main',
+      archived: props.archived,
+      pushed_at: props.pushedAt,
+    };
+  }
+
+  private static aliased(
     variables: GraphqlVariables,
     node: (fullName: string) => GithubJson,
   ): GithubJson {

@@ -8,9 +8,11 @@ import { z } from 'zod';
 
 import { githubAccountSchema } from '#src/contracts/github-account.ts';
 import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
+import {
+  githubInstallationRepositoryPageSchema,
+  githubInstallationRepositoryPageSize,
+} from '#src/contracts/github-installation-repository-page/github-installation-repository-page.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-
-const pageSize = 100;
 
 const installationResponseSchema = z
   .object({
@@ -26,33 +28,6 @@ const installationResponseSchema = z
     repositorySelection: installation.repository_selection,
     htmlUrl: installation.html_url,
     suspendedAt: installation.suspended_at,
-  }));
-
-const installationRepositoriesSchema = z
-  .object({
-    total_count: z.number(),
-    repositories: z.array(
-      z
-        .object({
-          id: z.number(),
-          full_name: z.string(),
-          html_url: z.url(),
-          default_branch: z.string(),
-          archived: z.boolean(),
-        })
-        .transform((repository): Repository => ({
-          provider: 'github',
-          externalId: String(repository.id),
-          url: repository.html_url,
-          fullName: repository.full_name,
-          defaultBranch: repository.default_branch,
-          archived: repository.archived,
-        })),
-    ),
-  })
-  .transform((page) => ({
-    totalCount: page.total_count,
-    repositories: page.repositories,
   }));
 
 /**
@@ -116,7 +91,7 @@ export class GithubInstallations {
       headers: { authorization: `Bearer ${await this.tokenFor(props)}` },
       per_page: 1,
     });
-    return installationRepositoriesSchema.parse(data).totalCount;
+    return githubInstallationRepositoryPageSchema.parse(data).totalCount;
   }
 
   /** Every repository the installation covers, read with an installation token. */
@@ -128,13 +103,22 @@ export class GithubInstallations {
     for (let page = 1; ; page += 1) {
       const { data } = await this.request('GET /installation/repositories', {
         headers: { authorization: `Bearer ${token}` },
-        per_page: pageSize,
+        per_page: githubInstallationRepositoryPageSize,
         page,
       });
-      const parsed = installationRepositoriesSchema.parse(data);
-      repositories.push(...parsed.repositories);
+      const parsed = githubInstallationRepositoryPageSchema.parse(data);
+      repositories.push(
+        ...parsed.repositories.map((repository): Repository => ({
+          provider: 'github',
+          externalId: String(repository.id),
+          url: repository.htmlUrl,
+          fullName: repository.fullName,
+          defaultBranch: repository.defaultBranch,
+          archived: repository.archived,
+        })),
+      );
       if (
-        parsed.repositories.length < pageSize ||
+        parsed.repositories.length < githubInstallationRepositoryPageSize ||
         repositories.length >= parsed.totalCount
       ) {
         return repositories;

@@ -8,20 +8,22 @@ const query: ActivityQuery = {
   installationId: '42',
   account: { login: 'acme', kind: 'organization' },
   viewerLogin: 'octocat',
-  repositories: ['acme/app'],
+  activeSince: '2026-10-27T12:00:00Z',
   since: '2026-11-25T12:00:00Z',
 };
 
 const { defaultBranchNode, releasesNode, releaseNode, failedSuite } =
   ActivityNodes;
 
-const twoRepositories = { ...query, repositories: ['acme/app', 'acme/web'] };
-
 /** acme/app is private: the App may read its default branch but not its releases. */
 class ForbiddenReleases {
   static github(): FakeGithubGraphql {
     return new FakeGithubGraphql()
       .withEmptyActivity()
+      .withInstalledRepositories([
+        { fullName: 'acme/web', pushedAt: '2026-11-20T09:00:00Z' },
+        { fullName: 'acme/app', pushedAt: '2026-11-26T09:00:00Z' },
+      ])
       .on({
         operation: 'DashDefaultBranches',
         reply: () => ({
@@ -63,9 +65,7 @@ class ForbiddenReleases {
 
 describe('GithubActivityReleases private repositories without release access', () => {
   it('keeps a repository default branch failed runs when its releases are forbidden', async () => {
-    const activity = await ForbiddenReleases.github()
-      .feed()
-      .read(twoRepositories);
+    const activity = await ForbiddenReleases.github().feed().read(query);
 
     expect(activity.failedRuns.map(({ externalId }) => externalId)).toEqual([
       'WFR_private',
@@ -77,9 +77,7 @@ describe('GithubActivityReleases private repositories without release access', (
   });
 
   it('still reads the releases of the other repositories', async () => {
-    const activity = await ForbiddenReleases.github()
-      .feed()
-      .read(twoRepositories);
+    const activity = await ForbiddenReleases.github().feed().read(query);
 
     expect(activity.releases.map(({ externalId }) => externalId)).toEqual([
       'REL_web',
@@ -87,9 +85,7 @@ describe('GithubActivityReleases private repositories without release access', (
   });
 
   it('leaves a repository whose releases were forbidden out of the release reads', async () => {
-    const activity = await ForbiddenReleases.github()
-      .feed()
-      .read(twoRepositories);
+    const activity = await ForbiddenReleases.github().feed().read(query);
 
     expect(activity.releaseReads).toEqual([
       {
@@ -104,7 +100,7 @@ describe('GithubActivityReleases private repositories without release access', (
   it('reads releases apart from the default branches', async () => {
     const github = ForbiddenReleases.github();
 
-    await github.feed().read(twoRepositories);
+    await github.feed().read(query);
 
     expect(github.callsTo('DashDefaultBranches')).toHaveLength(1);
     expect(github.callsTo('DashReleases')).toHaveLength(1);
@@ -113,41 +109,46 @@ describe('GithubActivityReleases private repositories without release access', (
 
 class RecentReleases {
   static github(): FakeGithubGraphql {
-    return new FakeGithubGraphql().withEmptyActivity().on({
-      operation: 'DashReleases',
-      reply: () => ({
-        data: {
-          repository0: releasesNode({
-            fullName: 'acme/app',
-            releases: [
-              ...Array.from({ length: 5 }, (_, index) =>
+    return new FakeGithubGraphql()
+      .withEmptyActivity()
+      .withInstalledRepositories([
+        { fullName: 'acme/app', pushedAt: '2026-11-26T09:00:00Z' },
+      ])
+      .on({
+        operation: 'DashReleases',
+        reply: () => ({
+          data: {
+            repository0: releasesNode({
+              fullName: 'acme/app',
+              releases: [
+                ...Array.from({ length: 5 }, (_, index) =>
+                  releaseNode({
+                    id: `REL_newer_draft_${index}`,
+                    publishedAt: null,
+                    draft: true,
+                  }),
+                ),
                 releaseNode({
-                  id: `REL_newer_draft_${index}`,
-                  publishedAt: null,
+                  id: 'REL_new',
+                  name: 'Dash 1.2.0',
+                  createdAt: '2026-11-15T08:00:00Z',
+                  publishedAt: '2026-11-26T09:00:00Z',
+                }),
+                releaseNode({
+                  id: 'REL_old',
+                  publishedAt: '2026-11-20T09:00:00Z',
+                }),
+                releaseNode({
+                  id: 'REL_draft',
+                  publishedAt: '2026-11-26T09:30:00Z',
                   draft: true,
                 }),
-              ),
-              releaseNode({
-                id: 'REL_new',
-                name: 'Dash 1.2.0',
-                createdAt: '2026-11-15T08:00:00Z',
-                publishedAt: '2026-11-26T09:00:00Z',
-              }),
-              releaseNode({
-                id: 'REL_old',
-                publishedAt: '2026-11-20T09:00:00Z',
-              }),
-              releaseNode({
-                id: 'REL_draft',
-                publishedAt: '2026-11-26T09:30:00Z',
-                draft: true,
-              }),
-              releaseNode({ id: 'REL_unpublished', publishedAt: null }),
-            ],
-          }),
-        },
-      }),
-    });
+                releaseNode({ id: 'REL_unpublished', publishedAt: null }),
+              ],
+            }),
+          },
+        }),
+      });
   }
 }
 
