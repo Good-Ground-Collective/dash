@@ -1,10 +1,12 @@
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { makeSignature } from 'better-auth/crypto';
+import { z } from 'zod';
 
 import {
   InMemoryServicePrincipalRepository,
   type MemoryUserRow,
 } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
+import { benchDaemonClientId } from '#src/auth/contracts/bench-pairing.ts';
 import {
   type CreatedServiceAccount,
   createdServiceAccountSchema,
@@ -13,6 +15,11 @@ import {
 import { AuthModule } from '#src/auth/module.ts';
 
 const secret = 'test-secret-that-is-at-least-32-characters';
+
+const issuedCodeSchema = z.object({
+  user_code: z.string(),
+  device_code: z.string(),
+});
 export const harnessWebOrigin = 'http://localhost:5173';
 
 /** A memory-adapter row, typed only as far as tests read it. */
@@ -36,6 +43,7 @@ export class ServiceAccountHarness {
     setupToken: new Array<HarnessRow>(),
     recoveryCode: new Array<HarnessRow>(),
     apikey: new Array<HarnessRow>(),
+    deviceCode: new Array<HarnessRow>(),
   };
   readonly repository = new InMemoryServicePrincipalRepository({
     users: this.tables.user,
@@ -131,6 +139,19 @@ export class ServiceAccountHarness {
       throw new Error(`Create failed: ${await response.text()}`);
     }
     return createdServiceAccountSchema.parse(await response.json());
+  }
+
+  /** A bench asks for a pairing code, as its daemon does. */
+  async requestBenchCode(
+    props: { cookie?: string } = {},
+  ): Promise<{ userCode: string; deviceCode: string }> {
+    const response = await this.post({
+      path: '/device/code',
+      cookie: props.cookie ?? '',
+      body: { client_id: benchDaemonClientId },
+    });
+    const issued = issuedCodeSchema.parse(await response.json());
+    return { userCode: issued.user_code, deviceCode: issued.device_code };
   }
 
   private async send(props: {

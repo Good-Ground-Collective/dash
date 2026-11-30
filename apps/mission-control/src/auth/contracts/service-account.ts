@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { apiKeyScopeSchema } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
+import {
+  apiKeyScopeSchema,
+  selectableApiKeyScopeSchema,
+} from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { characterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 
 /** A bench id or agent name: it appears in URLs, so it is a slug. */
@@ -24,7 +27,7 @@ export const serviceAccountKindSchema = z
 export type ServiceAccountKind = z.infer<typeof serviceAccountKindSchema>;
 
 const scopesSchema = z
-  .array(apiKeyScopeSchema)
+  .array(selectableApiKeyScopeSchema)
   .min(1)
   .transform((scopes) => [...new Set(scopes)]);
 

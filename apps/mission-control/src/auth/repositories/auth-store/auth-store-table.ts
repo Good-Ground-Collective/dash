@@ -236,3 +236,39 @@ export const apikeyTable = pgTable(
     index('apikey_config_id_idx').on(table.configId),
   ],
 );
+
+/**
+ * A bench's request to pair, as the device-authorization plugin stores it. Approving fills in
+ * the bench id and whether Dash may run harness updates there; the key itself is issued when the
+ * bench collects it, so no key is ever stored here. `user_id` is the person who claimed the code.
+ */
+export const deviceCodeTable = pgTable(
+  'device_code',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    deviceCode: text('device_code').notNull(),
+    userCode: text('user_code').notNull(),
+    userId: uuid('user_id').references(() => userTable.id, {
+      onDelete: 'cascade',
+    }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    status: text('status', { enum: ['pending', 'approved', 'denied'] })
+      .notNull()
+      .default('pending'),
+    lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
+    pollingInterval: integer('polling_interval'),
+    clientId: text('client_id'),
+    scope: text('scope'),
+    benchId: text('bench_id'),
+    harnessUpdate: boolean('harness_update').notNull().default(false),
+  },
+  (table) => [
+    uniqueIndex('device_code_device_code_idx').on(table.deviceCode),
+    uniqueIndex('device_code_user_code_idx').on(table.userCode),
+    index('device_code_user_id_idx').on(table.userId),
+    check(
+      'device_code_status_check',
+      sql`${table.status} in ('pending', 'approved', 'denied')`,
+    ),
+  ],
+);

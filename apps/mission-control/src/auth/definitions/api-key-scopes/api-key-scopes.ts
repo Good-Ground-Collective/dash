@@ -1,9 +1,25 @@
 import { z } from 'zod';
 
 /** Coarse permission statements an API key carries, written `<resource>:<action>`. Add one when a feature needs it, and label it in the web app's service account wording. */
-export const apiKeyScopeSchema = z.enum(['heartbeat:write', 'telemetry:write']);
+export const apiKeyScopeSchema = z.enum([
+  'heartbeat:write',
+  'telemetry:write',
+  'bench:harness-update',
+]);
 
 export type ApiKeyScope = z.infer<typeof apiKeyScopeSchema>;
+
+/** Scopes a person can only grant by approving a bench's pairing, never when creating a service account. */
+export const pairingOnlyScopeSchema = apiKeyScopeSchema.extract([
+  'bench:harness-update',
+]);
+
+/** The scopes the service account dialog may offer. */
+export const selectableApiKeyScopeSchema = apiKeyScopeSchema.exclude(
+  pairingOnlyScopeSchema.options,
+);
+
+export type SelectableApiKeyScope = z.infer<typeof selectableApiKeyScopeSchema>;
 
 /** Scopes as stored on an account. Ones the enum no longer knows are dropped, so a retired scope grants nothing and the account stays readable. */
 export const storedApiKeyScopesSchema = z
@@ -19,8 +35,12 @@ export const storedApiKeyScopesSchema = z
 export type ApiKeyStatements = Record<string, string[]>;
 
 export interface ApiKeyScopeRegistry {
-  /** All scopes, in the order the UI offers them. */
+  /** All scopes, in the order the UI lists them. */
   readonly all: readonly ApiKeyScope[];
+  /** The scopes a person may choose when creating a service account. */
+  readonly selectable: readonly SelectableApiKeyScope[];
+  /** What a paired bench's keys may do: heartbeats and telemetry, plus harness updates only when `harnessUpdate` is set. */
+  forPairedBench(props: { harnessUpdate: boolean }): ApiKeyScope[];
   /** Scopes as the statements the api-key plugin stores. */
   toStatements(scopes: readonly ApiKeyScope[]): ApiKeyStatements;
   /** The known scopes in stored statements. Unknown statements are dropped, so a retired scope grants nothing. */
@@ -29,6 +49,14 @@ export interface ApiKeyScopeRegistry {
 
 export class RegisteredApiKeyScopes implements ApiKeyScopeRegistry {
   readonly all: readonly ApiKeyScope[] = apiKeyScopeSchema.options;
+  readonly selectable: readonly SelectableApiKeyScope[] =
+    selectableApiKeyScopeSchema.options;
+
+  forPairedBench(props: { harnessUpdate: boolean }): ApiKeyScope[] {
+    return props.harnessUpdate
+      ? [...this.selectable, ...pairingOnlyScopeSchema.options]
+      : [...this.selectable];
+  }
 
   toStatements(scopes: readonly ApiKeyScope[]): ApiKeyStatements {
     const actions = new Map<string, string[]>();

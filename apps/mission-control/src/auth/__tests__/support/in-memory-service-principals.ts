@@ -2,6 +2,7 @@ import type {
   PrincipalKind,
   ServicePrincipal,
 } from '#src/auth/contracts/principal.ts';
+import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { ServiceAccountTakenError } from '#src/auth/errors.ts';
 import type {
   ServicePrincipalRecord,
@@ -76,6 +77,28 @@ export class InMemoryServicePrincipalRepository implements ServicePrincipalRepos
 
   async find(props: { id: string }): Promise<ServicePrincipal | null> {
     return this.principals.get(props.id) ?? null;
+  }
+
+  async findByBench(props: {
+    benchId: string;
+  }): Promise<ServicePrincipal | null> {
+    return (
+      [...this.principals.values()].find(
+        (principal) => principal.benchId === props.benchId,
+      ) ?? null
+    );
+  }
+
+  async updateScopes(props: {
+    id: string;
+    scopes: readonly ApiKeyScope[];
+  }): Promise<boolean> {
+    const principal = this.principals.get(props.id);
+    if (principal === undefined) {
+      return false;
+    }
+    this.principals.set(props.id, { ...principal, scopes: [...props.scopes] });
+    return true;
   }
 
   async listOwnedBy(props: {

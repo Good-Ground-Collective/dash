@@ -5,15 +5,18 @@ import {
   ApiKeyAuthentication,
 } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import { AppearanceEndpoints } from '#src/auth/exposures/appearance-endpoints/appearance-endpoints.ts';
+import { BenchPairingEndpoints } from '#src/auth/exposures/bench-pairing-endpoints/bench-pairing-endpoints.ts';
 import { AuthHandlerRoutes } from '#src/auth/exposures/auth-handler/auth-handler-routes.ts';
 import { ServiceAccountEndpoints } from '#src/auth/exposures/service-account-endpoints/service-account-endpoints.ts';
 import { TimeZoneRoutes } from '#src/auth/exposures/time-zone-routes/time-zone-routes.ts';
+import { BetterAuthBenchPairingRepository } from '#src/auth/repositories/bench-pairings/bench-pairing-repository.ts';
 import type { AuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import {
   type ApiKeyPrefix,
   PluginApiKeys,
 } from '#src/auth/services/api-keys/api-keys.ts';
+import { OwnedBenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
 import {
   freshSessionSeconds,
   MaxAgeFreshSession,
@@ -24,6 +27,8 @@ import {
   type IdentitySettings,
 } from '#src/auth/services/identity/identity.ts';
 import { BetterAuthPersonTimeZones } from '#src/auth/services/person-time-zones/person-time-zones.ts';
+import { AccountPairedBenches } from '#src/auth/services/paired-benches/paired-benches.ts';
+import { FreshSessionOwner } from '#src/auth/services/session-owner/session-owner.ts';
 import {
   OwnedServiceAccounts,
   type ServiceAccounts,
@@ -34,7 +39,7 @@ import {
 } from '#src/auth/services/service-principals/service-principals.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 
-/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. The auth handler replaces every body parser, so it and the time zone routes each register in their own scope. */
+/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. Benches pair with a device code a person approves with a fresh passkey sign-in. The auth handler replaces every body parser, so it and the time zone routes each register in their own scope. */
 export class AuthModule implements HttpModule {
   readonly identity: Identity;
   readonly plugin: FastifyPluginAsyncZod;
@@ -47,6 +52,8 @@ export class AuthModule implements HttpModule {
       store: AuthStore;
       servicePrincipalRepository: ServicePrincipalRepository;
       apiKeyPrefix: ApiKeyPrefix;
+      /** How often a bench may ask whether its pairing code was approved. Defaults to 5 seconds. */
+      benchPairingPollSeconds?: number;
     } & IdentitySettings,
   ) {
     this.servicePrincipals = new StoredServicePrincipals({
@@ -57,11 +64,26 @@ export class AuthModule implements HttpModule {
       servicePrincipals: this.servicePrincipals,
       apiKeys,
     });
-    const endpoints = new ServiceAccountEndpoints({
-      serviceAccounts: this.serviceAccounts,
+    const sessionOwner = new FreshSessionOwner({
       freshSession: new MaxAgeFreshSession({
         maxAgeSeconds: freshSessionSeconds,
       }),
+    });
+    const endpoints = new ServiceAccountEndpoints({
+      serviceAccounts: this.serviceAccounts,
+      sessionOwner,
+    });
+    const benchPairing = new BenchPairingEndpoints({
+      pairing: new OwnedBenchPairing({
+        repository: new BetterAuthBenchPairingRepository(),
+        pairedBenches: new AccountPairedBenches({
+          servicePrincipals: this.servicePrincipals,
+          apiKeys,
+        }),
+      }),
+      sessionOwner,
+      webOrigin: props.webOrigin,
+      pollIntervalSeconds: props.benchPairingPollSeconds,
     });
 
     this.identity = new BetterAuthIdentity({
@@ -70,6 +92,7 @@ export class AuthModule implements HttpModule {
       plugins: [
         ...apiKeys.plugins,
         endpoints.plugin,
+        ...benchPairing.plugins,
         new AppearanceEndpoints().plugin,
         BetterAuthPersonTimeZones.PLUGIN,
       ],
@@ -84,12 +107,19 @@ export class AuthModule implements HttpModule {
       timeZones: new BetterAuthPersonTimeZones({ identity: this.identity }),
       identity: this.identity,
     });
-    this.plugin = async (app) => {
+    this.plugin = this.scoped({ routes, timeZoneRoutes });
+  }
+
+  private scoped(props: {
+    routes: AuthHandlerRoutes;
+    timeZoneRoutes: TimeZoneRoutes;
+  }): FastifyPluginAsyncZod {
+    return async (app) => {
       await app.register(async (scope) => {
-        routes.register(scope);
+        props.routes.register(scope);
       });
       await app.register(async (scope) => {
-        timeZoneRoutes.register(scope);
+        props.timeZoneRoutes.register(scope);
       });
       app.addHook('onReady', async () => {
         const token = await this.identity.issueSetupToken();

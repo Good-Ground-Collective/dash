@@ -4,6 +4,7 @@ import {
   serviceEmailDomain,
   type ServicePrincipal,
 } from '#src/auth/contracts/principal.ts';
+import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { ServicePrincipalOwnerError } from '#src/auth/errors.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -13,8 +14,15 @@ export interface ServicePrincipals {
   create(props: NewServicePrincipal): Promise<ServicePrincipal>;
   /** `null` for an unknown id and for a person's id alike. */
   find(props: { id: string }): Promise<ServicePrincipal | null>;
+  /** The bench account for this bench id, whoever owns it, or `null`. */
+  findByBench(props: { benchId: string }): Promise<ServicePrincipal | null>;
   /** The service principals a person owns, oldest first. */
   listOwnedBy(props: { ownerUserId: string }): Promise<ServicePrincipal[]>;
+  /** Replaces what the principal's keys may do. `false` when it didn't exist. */
+  updateScopes(props: {
+    id: string;
+    scopes: readonly ApiKeyScope[];
+  }): Promise<boolean>;
   /** Deletes a service principal with its profile and keys. `false` when it didn't exist. */
   remove(props: { id: string }): Promise<boolean>;
 }
@@ -53,10 +61,23 @@ export class StoredServicePrincipals implements ServicePrincipals {
     return this.repository.find(props);
   }
 
+  async findByBench(props: {
+    benchId: string;
+  }): Promise<ServicePrincipal | null> {
+    return this.repository.findByBench(props);
+  }
+
   async listOwnedBy(props: {
     ownerUserId: string;
   }): Promise<ServicePrincipal[]> {
     return this.repository.listOwnedBy(props);
+  }
+
+  async updateScopes(props: {
+    id: string;
+    scopes: readonly ApiKeyScope[];
+  }): Promise<boolean> {
+    return this.repository.updateScopes(props);
   }
 
   async remove(props: { id: string }): Promise<boolean> {
