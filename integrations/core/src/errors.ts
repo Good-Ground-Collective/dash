@@ -54,6 +54,50 @@ export class ProjectsTokenRejectedError extends Error {
   }
 }
 
+/** No site of the provider answers at that address: it doesn't exist, or whatever answers isn't the provider. */
+export class SiteNotFoundError extends Error {
+  override name = 'SiteNotFoundError';
+
+  constructor(props: { provider: string; site: string; cause?: unknown }) {
+    super(`${props.provider} has no site at ${props.site}`, {
+      cause: props.cause,
+    });
+  }
+}
+
+/** The site refused the email and API token: wrong, revoked or expired. */
+export class SiteCredentialsRejectedError extends Error {
+  override name = 'SiteCredentialsRejectedError';
+
+  constructor(props: { provider: string; site: string; cause?: unknown }) {
+    super(`${props.provider} refused the credentials for ${props.site}`, {
+      cause: props.cause,
+    });
+  }
+}
+
+/** The credentials are valid, but the account may not use the provider's product on that site. */
+export class SiteAccessDeniedError extends Error {
+  override name = 'SiteAccessDeniedError';
+
+  constructor(props: { provider: string; site: string; cause?: unknown }) {
+    super(`The account has no ${props.provider} access on ${props.site}`, {
+      cause: props.cause,
+    });
+  }
+}
+
+/** The site gave no usable answer, such as a timeout or a server error, so the credentials are neither accepted nor refused. */
+export class SiteUnavailableError extends Error {
+  override name = 'SiteUnavailableError';
+
+  constructor(props: { provider: string; site: string; cause?: unknown }) {
+    super(`${props.provider} did not answer for ${props.site}`, {
+      cause: props.cause,
+    });
+  }
+}
+
 /** The provider has no such job in that repository, or it was removed. */
 export class CheckJobNotFoundError extends Error {
   override name = 'CheckJobNotFoundError';

@@ -10,6 +10,8 @@ export * from '#src/contracts/read-budget/read-budget-report.ts';
 export type * from '#src/contracts/integration.ts';
 export type * from '#src/contracts/projects-token/projects-token.ts';
 export * from '#src/contracts/projects-token/projects-token-records.ts';
+export type * from '#src/contracts/site-credential/site-credential.ts';
+export * from '#src/contracts/site-credential/site-credential-records.ts';
 export type * from '#src/contracts/source-control.ts';
 export * from '#src/contracts/source-control-records.ts';
 export type * from '#src/contracts/task-tracker.ts';
