@@ -28,7 +28,7 @@ export interface ProcessLock {
 }
 
 /** The newest lease in a lock directory, and whether its holder let go of it. */
-type Newest = {
+type NewestLease = {
   generation: number;
   released: boolean;
   /** When an earlier version's regular-file lock sits at the lock path, which holds no lease of this scheme. */
@@ -128,7 +128,7 @@ export class FileLock implements ProcessLock {
     }
   }
 
-  private async isFree(newest: Newest): Promise<boolean> {
+  private async isFree(newest: NewestLease): Promise<boolean> {
     if (newest.generation === 0 || newest.released) {
       return true;
     }
@@ -140,7 +140,7 @@ export class FileLock implements ProcessLock {
   }
 
   /** Creates the lock directory when it is missing, which reads as no generation yet. */
-  private async newest(): Promise<Newest> {
+  private async newest(): Promise<NewestLease> {
     const listing = await this.files.list(this.lockPath);
     if (listing.kind === 'missing') {
       await this.files.makeDirectory(this.lockPath);

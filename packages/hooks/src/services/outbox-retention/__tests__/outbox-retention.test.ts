@@ -119,7 +119,9 @@ describe('OutboxRetention', () => {
     expect(await RetentionFixture.exists(files.outbox)).toBe(true);
     expect(await RetentionFixture.exists(files.cursor)).toBe(true);
   });
+});
 
+describe('OutboxRetention in sessions', () => {
   it('deletes expired lock directories, claim, pending and temporary files a killed hook left in sessions', async () => {
     await mkdir(state.config.sessionsDirectory, { recursive: true });
     const files = expiredSessionFiles.map((name) =>
@@ -143,5 +145,18 @@ describe('OutboxRetention', () => {
       [...files].sort(),
     );
     expect(await RetentionFixture.exists(fresh)).toBe(true);
+  });
+
+  it("deletes an expired lock file an earlier version's killed hook left in sessions", async () => {
+    await mkdir(state.config.sessionsDirectory, { recursive: true });
+    const legacy = path.join(
+      state.config.sessionsDirectory,
+      'legacy.json.lock',
+    );
+    await writeFile(legacy, '');
+    await utimes(legacy, longAgo, longAgo);
+
+    expect(await OutboxRetention.prune(state.config, now)).toEqual([legacy]);
+    expect(await RetentionFixture.exists(legacy)).toBe(false);
   });
 });

@@ -1,7 +1,6 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { createRequire, syncBuiltinESMExports } from 'node:module';
-
 import { z } from 'zod';
+
+import { AsyncLocalFsPromisesInterceptor } from '#src/__tests__/support/file-lock/fs-promises-interceptor.js';
 
 const waiterGatePropsSchema = z.object({
   cutAt: z
@@ -19,28 +18,6 @@ const waiterGatePropsSchema = z.object({
     ),
 });
 
-type Operation = (...args: never[]) => Promise<object | string | void>;
-
-/** A mutable view of `node:fs/promises`, the same object every named import of it is read from. */
-type FsPromises = Record<OperationName, Operation>;
-
-/** How each `node:fs/promises` function a lock can be built from counts: opening reads unless it creates. */
-const operations = {
-  readdir: 'reads',
-  stat: 'reads',
-  lstat: 'reads',
-  readFile: 'reads',
-  open: 'reads unless it creates',
-  mkdir: 'changes',
-  writeFile: 'changes',
-  link: 'changes',
-  rename: 'changes',
-  rm: 'changes',
-  unlink: 'changes',
-} as const;
-
-type OperationName = keyof typeof operations;
-
 /**
  * Holds one lock waiter at two points between its own file operations, so a test can run other
  * processes' work in the gap the waiter left between looking at the lock and acting on what it saw:
@@ -51,14 +28,16 @@ type OperationName = keyof typeof operations;
  *
  * The points are positions among the waiter's own operations, so they apply to whatever
  * implementation of the lock is under test, however many operations it performs and in whatever
- * order. The gate wraps the real `node:fs/promises` functions, which every implementation reaches
- * through the same named imports, and holds only calls made inside `run`, through an
- * `AsyncLocalStorage` store; every other process runs the real operations untouched.
+ * order. The gate sees the waiter's operations through an `AsyncLocalFsPromisesInterceptor`, so it
+ * holds only calls made inside `run`; every other process runs the real operations untouched.
  * Call `dispose` to put the real functions back.
  */
 export class WaiterGate {
   private readonly cutAt: number;
   private readonly patienceMs: number;
+  private readonly interceptor = new AsyncLocalFsPromisesInterceptor({
+    onOperation: (reads) => this.before(reads),
+  });
   private phase: 'watching' | 'observed' | 'counting' | 'cut' | 'free' =
     'watching';
   private counted = 0;
@@ -73,12 +52,12 @@ export class WaiterGate {
 
     this.cutAt = valid.cutAt;
     this.patienceMs = valid.patienceMs;
-    WaiterGate.install();
+    this.interceptor.install();
   }
 
   /** Runs `start` so every file operation it begins, however late, belongs to this gate's waiter. */
   run<T>(start: () => T): T {
-    return WaiterGate.GATED.run(this, start);
+    return this.interceptor.run(start);
   }
 
   /** Settles once the waiter is held with its old view; rejects when it never gets there. */
@@ -108,7 +87,7 @@ export class WaiterGate {
   dispose(): void {
     this.resumeFromObservation();
     this.resumeFromCut();
-    WaiterGate.uninstall();
+    this.interceptor.uninstall();
   }
 
   private async within(reached: Promise<unknown>, what: string): Promise<void> {
@@ -155,60 +134,5 @@ export class WaiterGate {
       await this.cutResumed.promise;
       this.phase = 'free';
     }
-  }
-
-  private static readonly GATED = new AsyncLocalStorage<WaiterGate>();
-  private static readonly ORIGINALS = new Map<OperationName, Operation>();
-  private static readonly INSTALLS = { count: 0 };
-
-  private static fsPromises(): FsPromises {
-    // SAFETY: `node:fs/promises` exports every function named in `operations` on a writable CommonJS object.
-    return createRequire(import.meta.url)('node:fs/promises') as FsPromises;
-  }
-
-  private static readsOnly(
-    name: OperationName,
-    flag: string | undefined,
-  ): boolean {
-    const kind = operations[name];
-    if (kind === 'reads unless it creates') {
-      return flag === undefined || flag === 'r';
-    }
-    return kind === 'reads';
-  }
-
-  private static install(): void {
-    WaiterGate.INSTALLS.count += 1;
-    if (WaiterGate.INSTALLS.count > 1) {
-      return;
-    }
-
-    const fsPromises = WaiterGate.fsPromises();
-    // SAFETY: the keys of `operations` are exactly the `OperationName`s.
-    for (const name of Object.keys(operations) as OperationName[]) {
-      const original = fsPromises[name];
-      WaiterGate.ORIGINALS.set(name, original);
-      fsPromises[name] = async function (...args: never[]) {
-        await WaiterGate.GATED.getStore()?.before(
-          WaiterGate.readsOnly(name, args[1]),
-        );
-        return original(...args);
-      };
-    }
-    syncBuiltinESMExports();
-  }
-
-  private static uninstall(): void {
-    WaiterGate.INSTALLS.count -= 1;
-    if (WaiterGate.INSTALLS.count > 0) {
-      return;
-    }
-
-    const fsPromises = WaiterGate.fsPromises();
-    for (const [name, original] of WaiterGate.ORIGINALS) {
-      fsPromises[name] = original;
-    }
-    WaiterGate.ORIGINALS.clear();
-    syncBuiltinESMExports();
   }
 }
