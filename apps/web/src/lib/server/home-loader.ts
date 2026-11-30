@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { HttpObjectives } from '#lib/api/objectives.ts';
+import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
 import {
   HttpMissionControl,
   missionControlBaseUrlSchema,
@@ -45,6 +47,8 @@ export interface HomePageData {
   objectives: ObjectivesState | null;
   /** Every initiative and epic in any status, whatever the page's filter shows, so Since yesterday can place a merge under an epic that has closed. `null` when signed out. */
   everyObjective: ObjectivesState | null;
+  /** Overlays whose initiative or epic left the person's trackers. Empty when signed out or when Mission Control couldn't say. */
+  orphans: OrphanedObjective[];
   /** `null` when signed out. */
   briefing: BriefingState | null;
 }
@@ -81,16 +85,18 @@ export class MissionControlHomeLoader implements HomeLoader {
         github: null,
         objectives: null,
         everyObjective: null,
+        orphans: [],
         briefing: null,
       };
     }
 
-    const [checklist, github, objectives, everyObjective, briefing] =
+    const [checklist, github, objectives, everyObjective, orphans, briefing] =
       await Promise.all([
         this.checklist(event),
         this.github.read(event),
         this.objectives.read(event),
         this.readEveryObjective(event),
+        this.readOrphans(event),
         this.briefing.read(event),
       ]);
     return {
@@ -106,6 +112,7 @@ export class MissionControlHomeLoader implements HomeLoader {
         checklist,
         github,
       }),
+      orphans,
       briefing,
     };
   };
@@ -116,6 +123,23 @@ export class MissionControlHomeLoader implements HomeLoader {
       fetch: event.fetch,
       url: new URL(`?${showParam}=parked,done`, event.url),
     });
+  }
+
+  /** A failed read shows no orphans rather than failing the page. */
+  private async readOrphans(
+    event: HomeLoadEvent,
+  ): Promise<OrphanedObjective[]> {
+    try {
+      return await new HttpObjectives({
+        baseUrl: this.apiBaseUrl,
+        fetch: event.fetch,
+      }).listOrphans();
+    } catch (error) {
+      console.warn(
+        `Mission Control did not send orphaned objectives: ${String(error)}`,
+      );
+      return [];
+    }
   }
 
   private async checklist(

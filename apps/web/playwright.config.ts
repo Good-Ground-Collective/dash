@@ -58,6 +58,7 @@ const githubCiFailuresPort = 4340;
 const githubCiFailuresStubPort = 4440;
 const connectSettingsPort = 4341;
 const connectSettingsStubPort = 4441;
+const orphansPort = 4343;
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
@@ -87,6 +88,7 @@ export default defineConfig({
         '**/github-feed.e2e.test.ts',
         '**/github-tabs.e2e.test.ts',
         '**/objectives.e2e.test.ts',
+        '**/objective-orphans.e2e.test.ts',
         '**/time-zone.e2e.test.ts',
         '**/needs-you.e2e.test.ts',
         '**/agents.e2e.test.ts',
@@ -178,6 +180,7 @@ export default defineConfig({
     StubProjects.of('github-feed', feedPort, feedStubPort),
     StubProjects.of('github-tabs', githubTabsPort, githubTabsStubPort),
     StubProjects.of('objectives', objectivesPort, objectivesStubPort),
+    StubProjects.of('objective-orphans', orphansPort, orphansPort + 100),
     StubProjects.of('time-zone', timeZonePort, timeZoneStubPort),
     StubProjects.of('needs-you', needsYouPort, needsYouStubPort),
     StubProjects.of('agents', agentsPort, agentsStubPort),
@@ -257,6 +260,7 @@ export default defineConfig({
       { port: homePort, stubPort: homeStubPort },
       { port: feedPort, stubPort: feedStubPort },
       { port: objectivesPort, stubPort: objectivesStubPort },
+      { port: orphansPort, stubPort: orphansPort + 100 },
       { port: timeZonePort, stubPort: timeZoneStubPort },
       { port: needsYouPort, stubPort: needsYouStubPort },
       { port: agentsPort, stubPort: agentsStubPort },

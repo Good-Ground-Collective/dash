@@ -5,6 +5,12 @@ import {
   type Objectives,
   type ObjectiveStatus,
   objectivesSchema,
+  type OrphanedObjective,
+  orphanedObjectivesSchema,
+  type OrphanResolution,
+  type OrphanResolved,
+  orphanResolutionSchema,
+  orphanResolvedSchema,
   type Overlay,
   type OverlayChanges,
   overlayChangesSchema,
@@ -31,9 +37,16 @@ export interface ObjectivesClient {
   list(props: { statuses: readonly ObjectiveStatus[] }): Promise<Objectives>;
   /** Rejects with code `TRACKER_OWNS_FIELD` (409) when the tracker already sets a field, `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   editOverlay(props: { id: string; changes: OverlayChanges }): Promise<Overlay>;
+  /** The overlays whose initiative or epic left the person's trackers, newest first. */
+  listOrphans(): Promise<OrphanedObjective[]>;
+  /** Rejects with code `ORPHAN_NOT_FOUND` (404), `OBJECTIVE_NOT_FOUND` (404) for a move target outside the person's connections, `TARGET_HAS_OVERLAY` (409) for a target with settings of its own. */
+  resolveOrphan(props: {
+    nodeId: string;
+    resolution: OrphanResolution;
+  }): Promise<OrphanResolved>;
 }
 
-/** Calls Mission Control's `GET /objectives` and `PATCH /objectives/:id/overlay` with credentials, from the web server. */
+/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay` and the orphan routes with credentials, from the web server. */
 export class HttpObjectives implements ObjectivesClient {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -76,5 +89,38 @@ export class HttpObjectives implements ObjectivesClient {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     return this.endpoint.read({ path, response, schema: overlaySchema });
+  }
+
+  async listOrphans(): Promise<OrphanedObjective[]> {
+    const path = 'objectives/orphans';
+    const response = await this.fetcher(this.endpoint.url(path), {
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    const { orphans } = await this.endpoint.read({
+      path,
+      response,
+      schema: orphanedObjectivesSchema,
+    });
+    return orphans;
+  }
+
+  async resolveOrphan(props: {
+    nodeId: string;
+    resolution: OrphanResolution;
+  }): Promise<OrphanResolved> {
+    const path = `objectives/orphans/${encodeURIComponent(props.nodeId)}/resolve`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(orphanResolutionSchema.parse(props.resolution)),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({ path, response, schema: orphanResolvedSchema });
   }
 }

@@ -1,17 +1,30 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
   import { HomeDisclosure } from '#lib/home/home-disclosure.ts';
   import { ObjectiveFilter } from '#lib/objectives/objective-filter.ts';
   import {
     type ObjectivesState,
     ObjectivesView,
   } from '#lib/objectives/objectives-view.ts';
+  import { OrphanTargets } from '#lib/objectives/orphan-targets.ts';
   import ObjectivesFilter from '#lib/objectives-ui/ObjectivesFilter.svelte';
   import ObjectivesNotice from '#lib/objectives-ui/ObjectivesNotice.svelte';
+  import OrphanedObjectiveRow from '#lib/objectives-ui/OrphanedObjectiveRow.svelte';
   import FocusInitiative from '#lib/home-ui/FocusInitiative.svelte';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
 
-  let { objectives }: { objectives: ObjectivesState } = $props();
+  let {
+    objectives,
+    orphans,
+    targets,
+  }: {
+    objectives: ObjectivesState;
+    orphans: OrphanedObjective[];
+    targets: ObjectivesState | null;
+  } = $props();
+
+  let moveTargets = $derived(OrphanTargets.from(targets));
 
   let view = $derived(new ObjectivesView({ state: objectives }));
   let filter = $derived(new ObjectiveFilter({ url: page.url }));
@@ -32,6 +45,18 @@
       {notice.message}
     </p>
   {/each}
+  {#if orphans.length > 0}
+    <div class="orphans">
+      <h3 class="orphans-title" id="orphans-title">
+        No longer in your trackers
+      </h3>
+      <ul aria-labelledby="orphans-title">
+        {#each orphans as orphan (orphan.id)}
+          <OrphanedObjectiveRow {orphan} targets={moveTargets} />
+        {/each}
+      </ul>
+    </div>
+  {/if}
   {#if status === 'ready'}
     <ol class="initiatives">
       {#each view.initiatives as initiative (initiative.row.id)}
@@ -62,6 +87,23 @@
     margin-right: var(--space-1);
     font-family: var(--font-mono);
     font-weight: var(--font-weight-medium);
+  }
+
+  .orphans {
+    border-bottom: var(--border-hairline) solid var(--line);
+  }
+
+  .orphans-title {
+    padding: var(--space-4) var(--density-row-inline) 0;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--warn);
+  }
+
+  .orphans ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .initiatives {

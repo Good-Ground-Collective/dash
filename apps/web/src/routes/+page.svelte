@@ -76,7 +76,11 @@
       <div class="column main">
         <NeedsYouSection {feed} />
         {#if data.objectives !== null}
-          <TodaysFocus objectives={data.objectives} />
+          <TodaysFocus
+            objectives={data.objectives}
+            orphans={data.orphans}
+            targets={data.everyObjective}
+          />
         {/if}
       </div>
       <div class="column side">

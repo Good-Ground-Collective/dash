@@ -19,6 +19,21 @@ const checklist = { items: [{ id: 'connectGitHub', done: false }] };
 
 const objectives = { connections: [], initiatives: [] };
 
+const orphan = {
+  id: 'PVT_gone',
+  kind: 'initiative',
+  title: 'Old roadmap',
+  url: 'https://github.com/orgs/acme/projects/9',
+  orphanedAt: '2026-11-20T10:00:00.000Z',
+  kept: false,
+  overlay: {
+    parked: true,
+    manualProgress: null,
+    priority: 'P2',
+    dueDate: null,
+  },
+};
+
 const feed = {
   connections: [],
   reviewRequests: [],
@@ -93,12 +108,14 @@ describe('MissionControlHomeLoader', () => {
         '/onboarding/checklist': () => Response.json(checklist),
         '/integrations/github/feed': () => Response.json(feed),
         '/objectives': () => Response.json(objectives),
+        '/objectives/orphans': () => Response.json({ orphans: [orphan] }),
         '/briefings': () => Response.json(briefings),
       },
     });
 
     await expect(loader.load(visit.event)).resolves.toEqual({
       checklist,
+      orphans: [{ ...orphan, orphanedAt: new Date(orphan.orphanedAt) }],
       github: { status: 'loaded', feed },
       briefing: { status: 'loaded', briefings },
       objectives: {
@@ -120,6 +137,7 @@ describe('MissionControlHomeLoader', () => {
       '/objectives',
       '/objectives',
       '/objectives',
+      '/objectives/orphans',
       '/onboarding/checklist',
     ]);
   });
@@ -251,6 +269,7 @@ describe('MissionControlHomeLoader when reads fail', () => {
       github: { status: 'failed' },
       objectives: { status: 'failed' },
       everyObjective: { status: 'failed' },
+      orphans: [],
       briefing: { status: 'failed' },
     });
   });
@@ -263,6 +282,7 @@ describe('MissionControlHomeLoader when reads fail', () => {
       github: null,
       objectives: null,
       everyObjective: null,
+      orphans: [],
       briefing: null,
     });
     expect(visit.requested).toEqual([]);
@@ -277,8 +297,9 @@ describe('MissionControlHomeLoader when reads fail', () => {
       github: { status: 'failed' },
       objectives: { status: 'failed' },
       everyObjective: { status: 'failed' },
+      orphans: [],
       briefing: { status: 'failed' },
     });
-    expect(warn).toHaveBeenCalledTimes(5);
+    expect(warn).toHaveBeenCalledTimes(6);
   });
 });
