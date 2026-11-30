@@ -1,6 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import {
     projectsTokenPageUrl,
     type ProjectsTokenStatus,
@@ -30,10 +30,38 @@
   let problem = $state<string | null>(null);
   let warning = $state<string | null>(null);
   let saved = $state(false);
+  let replacing = $state(false);
+
+  let loadFailed = $state(false);
+  let checked = $state(false);
+  let input = $state<HTMLInputElement | null>(null);
+  let replaceButton = $state<HTMLButtonElement | null>(null);
+
+  let holdsToken = $derived(status?.set === true);
+  let showInput = $derived(loadFailed || replacing || status?.set === false);
+  let scopeNote = $derived(
+    status?.set === true && status.scopes.length > 0
+      ? `, with ${status.scopes.join(', ')}`
+      : '',
+  );
+  let endingSentence = $derived(
+    status?.set === true ? `Ending ${status.lastFour}${scopeNote}.` : '',
+  );
+  let noTokenSentence = $derived(
+    `No token yet, so ${login}’s Projects aren’t read.`,
+  );
+  let announcement = $derived.by(() => {
+    if (status === null) return checked ? '' : 'Checking for a token…';
+    return status.set
+      ? `Classic token set. ${endingSentence}`
+      : noTokenSentence;
+  });
 
   let titleId = $derived(`projects-token-title-${connectionId}`);
   let fieldId = $derived(`projects-token-${connectionId}`);
   let hintId = $derived(`projects-token-hint-${connectionId}`);
+
+  const sessionEnded = 'Your session ended. Sign in again to change the token.';
 
   const settle = (outcome: ProjectsTokenOutcome, props: { saved: boolean }) => {
     if (outcome.kind === 'stored') {
@@ -41,33 +69,51 @@
       warning = outcome.warning;
       saved = props.saved;
       pasted = '';
+      replacing = false;
+      loadFailed = false;
     } else if (outcome.kind === 'problem') {
       problem = outcome.message;
     } else {
-      problem = 'Your session ended. Sign in again to change the token.';
+      problem = sessionEnded;
     }
   };
 
   const run = async (
     work: () => Promise<ProjectsTokenOutcome>,
     props: { saved: boolean },
-  ) => {
-    if (busy) return;
+  ): Promise<boolean> => {
+    if (busy) return false;
     busy = true;
     problem = null;
     warning = null;
     saved = false;
-    settle(await work(), props);
+    const outcome = await work();
+    settle(outcome, props);
     busy = false;
+    return outcome.kind === 'stored';
+  };
+
+  const focusInput = async () => {
+    await tick();
+    input?.focus();
+  };
+
+  const focusReplace = async () => {
+    await tick();
+    replaceButton?.focus();
   };
 
   onMount(() => {
     mounted = true;
     void flow.load().then((outcome) => {
+      checked = true;
       if (outcome.kind === 'stored') {
         status = outcome.status;
       } else if (outcome.kind === 'problem') {
         problem = outcome.message;
+        loadFailed = true;
+      } else {
+        problem = sessionEnded;
       }
     });
   });
@@ -91,63 +137,108 @@
     Create a token on GitHub<span class="visually-hidden"> (opens GitHub)</span>
   </a>
 
-  <p class="state" role="status">
-    {#if status === null}
-      Checking for a token…
-    {:else if status.set}
-      Token ending {status.lastFour} is set{status.scopes.length > 0
-        ? `, with ${status.scopes.join(', ')}`
-        : ''}.
-    {:else}
-      No token yet, so {login}’s Projects aren’t read.
-    {/if}
-  </p>
+  <p class="visually-hidden" role="status">{announcement}</p>
 
-  <form
-    class="form"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void run(async () => flow.save(pasted), { saved: true });
-    }}
-  >
-    <div class="auth-field">
-      <label for={fieldId}>
-        {status?.set === true ? 'New classic token' : 'Classic token'}
-      </label>
-      <input
-        id={fieldId}
-        type="password"
-        class="mono"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        placeholder="ghp_…"
-        aria-invalid={problem !== null}
-        aria-describedby={hintId}
-        bind:value={pasted}
-      />
-      <span class="hint" id={hintId}>
-        Paste it here once. Dash checks it with GitHub before keeping it.
-      </span>
-    </div>
-    <div class="actions">
-      <button class="auth-button" type="submit" disabled={busy || !mounted}>
-        {status?.set === true ? 'Replace token' : 'Save token'}
-      </button>
-      {#if status?.set === true}
-        <button
-          class="auth-button quiet"
-          type="button"
-          disabled={busy}
-          onclick={() => {
-            void run(async () => flow.remove(), { saved: false });
-          }}
-        >
-          Remove token
-        </button>
+  {#if status?.set === true}
+    <div class="set-row">
+      <div class="set-text">
+        <p class="set-title">Classic token set</p>
+        <p class="state">{endingSentence}</p>
+      </div>
+      {#if !replacing}
+        <div class="actions">
+          <button
+            class="auth-button"
+            type="button"
+            disabled={busy}
+            bind:this={replaceButton}
+            onclick={() => {
+              problem = null;
+              warning = null;
+              saved = false;
+              replacing = true;
+              void focusInput();
+            }}
+          >
+            Replace token
+          </button>
+          <button
+            class="auth-button quiet"
+            type="button"
+            disabled={busy}
+            onclick={() => {
+              void run(async () => flow.remove(), { saved: false }).then(
+                (stored) => {
+                  if (stored) void focusInput();
+                },
+              );
+            }}
+          >
+            Remove token
+          </button>
+        </div>
       {/if}
     </div>
-  </form>
+  {:else if status?.set === false}
+    <p class="state">{noTokenSentence}</p>
+  {/if}
+
+  {#if showInput}
+    <form
+      class="form"
+      onsubmit={(event) => {
+        event.preventDefault();
+        const wasReplacing = replacing;
+        void run(async () => flow.save(pasted), { saved: true }).then(
+          (stored) => {
+            if (stored && wasReplacing) void focusReplace();
+          },
+        );
+      }}
+    >
+      <div class="auth-field">
+        <label for={fieldId}>
+          {holdsToken ? 'New classic token' : 'Classic token'}
+        </label>
+        <input
+          id={fieldId}
+          type="password"
+          class="mono"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="ghp_…"
+          aria-invalid={problem !== null}
+          aria-describedby={hintId}
+          bind:this={input}
+          bind:value={pasted}
+        />
+        <span class="hint" id={hintId}>
+          Paste it here once. Dash checks it with GitHub before keeping it.
+        </span>
+      </div>
+      <div class="actions">
+        <button class="auth-button" type="submit" disabled={busy || !mounted}>
+          Save token
+        </button>
+        {#if replacing}
+          <button
+            class="auth-button quiet"
+            type="button"
+            disabled={busy}
+            onclick={() => {
+              pasted = '';
+              problem = null;
+              replacing = false;
+              void focusReplace();
+            }}
+          >
+            Cancel
+          </button>
+        {/if}
+      </div>
+    </form>
+  {/if}
 
   <div role="alert" class="region">
     {#if problem !== null}
@@ -209,6 +300,26 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
+  }
+
+  .set-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .set-text {
+    display: grid;
+    flex: 1 1 12rem;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .set-title {
+    font-weight: var(--font-weight-medium);
   }
 
   .region:empty {
