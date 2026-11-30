@@ -90,6 +90,29 @@ export class InMemoryAgentRecords
     return expired.length;
   }
 
+  async findOwn(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): Promise<AgentSessionState | null> {
+    return this.states.get(`${props.reportedBy}/${props.sessionId}/`) ?? null;
+  }
+
+  async saveShortSummary(props: {
+    reportedBy: string;
+    sessionId: string;
+    source: string;
+    text: string;
+  }): Promise<AgentSessionState | null> {
+    const key = `${props.reportedBy}/${props.sessionId}/`;
+    const current = this.states.get(key);
+    if (current === undefined || current.summary !== props.source) {
+      return null;
+    }
+    const saved = { ...current, shortSummary: props.text };
+    this.states.set(key, saved);
+    return saved;
+  }
+
   async listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]> {
     const states = [...this.states.values()];
     const updated = new Set(
@@ -230,6 +253,10 @@ export class InMemoryAgentRecords
           ? current.livenessChangedAt
           : heartbeat.receivedAt,
       summary: heartbeat.summary ?? current?.summary ?? null,
+      shortSummary:
+        heartbeat.summary === null || heartbeat.summary === current?.summary
+          ? (current?.shortSummary ?? null)
+          : null,
       question: heartbeat.question,
       error: heartbeat.error,
       taskId: heartbeat.taskId ?? current?.taskId ?? null,

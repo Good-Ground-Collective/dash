@@ -18,6 +18,21 @@ export const needsYouWhereSchema = z.object({
 
 export type NeedsYouWhere = z.infer<typeof needsYouWhereSchema>;
 
+/** What the session's own row last said, read from the session with `where`. */
+export const needsYouSessionSummarySchema = z.object({
+  text: z.string().describe('The summary exactly as the agent sent it.'),
+  shortText: z
+    .string()
+    .nullable()
+    .describe(
+      'The one-line summary Mission Control wrote of `text`. `null` when none was written, or `text` has changed since.',
+    ),
+});
+
+export type NeedsYouSessionSummary = z.infer<
+  typeof needsYouSessionSummarySchema
+>;
+
 /** An agent waiting on a person. */
 export const agentNeedsYouItemSchema = z.object({
   id: z.uuid(),
@@ -39,6 +54,11 @@ export const agentNeedsYouItemSchema = z.object({
     .nullable()
     .describe(
       'Where the agent is running. `null` only when the session has no state at all.',
+    ),
+  sessionSummary: needsYouSessionSummarySchema
+    .nullable()
+    .describe(
+      'What the session last said. `null` when its own row has no summary.',
     ),
   openedAt: timestampSchema.describe('When Mission Control raised the item.'),
   resolvedAt: timestampSchema

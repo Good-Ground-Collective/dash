@@ -1,0 +1,90 @@
+import { sql } from 'drizzle-orm';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
+
+import {
+  adaId,
+  graceId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { SummariesDatabase } from '#src/summaries/__tests__/support/summaries-database.ts';
+
+const databaseUrl = inject('databaseUrl');
+let store: SummariesDatabase | undefined;
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    store = await SummariesDatabase.open({
+      serverUrl: databaseUrl,
+      name: 'dash_test_summary_spend',
+    });
+  }
+});
+
+beforeEach(async () => {
+  await store?.reset();
+});
+
+afterAll(async () => {
+  await store?.close();
+});
+
+const tokens = { input: 1000, cachedInput: 0, output: 200, reasoning: 0 };
+
+describe.skipIf(databaseUrl === null)('DrizzleSummarySpendRepository', () => {
+  it('totals the spend at or after the start of the month, failed attempts included', async () => {
+    const { spend } = SummariesDatabase.required(store);
+    const spendAt = (
+      spentAt: string,
+      costMicroUsd: number,
+      status: 'written' | 'failed',
+    ) =>
+      spend.record({
+        userId: adaId,
+        status,
+        model: 'gpt-test',
+        tokens,
+        costMicroUsd,
+        spentAt: new Date(spentAt),
+      });
+    await spendAt('2026-10-31T23:59:59.000Z', 900, 'written');
+    await spendAt('2026-11-01T00:00:00.000Z', 120, 'written');
+    await spendAt('2026-11-15T12:00:00.000Z', 30, 'failed');
+
+    await expect(
+      spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+    ).resolves.toBe(150);
+  });
+
+  it('is zero before anything is spent', async () => {
+    const { spend } = SummariesDatabase.required(store);
+
+    await expect(
+      spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+    ).resolves.toBe(0);
+  });
+
+  it('keeps a deleted person’s spend counting toward the month', async () => {
+    const { spend, database } = SummariesDatabase.required(store);
+    await spend.record({
+      userId: graceId,
+      status: 'written',
+      model: null,
+      tokens,
+      costMicroUsd: 77,
+      spentAt: new Date('2026-11-10T00:00:00.000Z'),
+    });
+
+    await database.orm.execute(sql`delete from "user" where id = ${graceId}`);
+
+    await expect(
+      spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+    ).resolves.toBe(77);
+  });
+});
