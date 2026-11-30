@@ -10,6 +10,7 @@ import {
   type Viewer,
   viewerSchema,
 } from '#lib/api/mission-control.ts';
+import { ReturnTo } from '#lib/auth/return-to.ts';
 import type { ServiceAccount } from '#lib/api/service-account-contracts.ts';
 
 export const authPageLoaderPropsSchema = z.object({
@@ -26,6 +27,10 @@ export const shellDataSchema = z.object({
 
 export type AuthPageLoadEvent = Pick<ServerLoadEvent, 'fetch' | 'parent'>;
 
+/** A load that reads the address it was asked for, to send the person back to it after signing in. */
+export type AddressedPageLoadEvent = AuthPageLoadEvent &
+  Pick<ServerLoadEvent, 'url'>;
+
 export interface SetupPageData {
   /** `null` when Mission Control couldn't say. */
   open: boolean | null;
@@ -33,6 +38,8 @@ export interface SetupPageData {
 
 export interface SignInPageData {
   setupOpen: boolean;
+  /** A path on this site to open once signed in. */
+  returnTo: string;
 }
 
 export interface SettingsPageData {
@@ -60,7 +67,7 @@ export interface PairPageData {
 /** Loads for the pages around signing in. Signed-in visitors skip setup and sign-in; signed-out ones are sent to sign in from settings and service accounts. */
 export interface AuthPageLoader {
   readonly setup: (event: AuthPageLoadEvent) => Promise<SetupPageData>;
-  readonly signIn: (event: AuthPageLoadEvent) => Promise<SignInPageData>;
+  readonly signIn: (event: AddressedPageLoadEvent) => Promise<SignInPageData>;
   /** `/recover`. The break-glass page has no load: its enrolment is in the fragment, which a redirect would carry along. */
   readonly recover: (event: AuthPageLoadEvent) => Promise<void>;
   /** `/setup/recovery-codes`, for a signed-in person whose codes aren't confirmed yet. */
@@ -72,7 +79,7 @@ export interface AuthPageLoader {
     event: AuthPageLoadEvent,
   ) => Promise<SecondPasskeyPageData>;
   /** `/pair`, for a signed-in person approving a bench that asked to pair. */
-  readonly pair: (event: AuthPageLoadEvent) => Promise<PairPageData>;
+  readonly pair: (event: AddressedPageLoadEvent) => Promise<PairPageData>;
   readonly settings: (event: AuthPageLoadEvent) => Promise<SettingsPageData>;
   readonly serviceAccounts: (
     event: AuthPageLoadEvent,
@@ -92,10 +99,11 @@ export class MissionControlAuthPageLoader implements AuthPageLoader {
   };
 
   readonly signIn = async (
-    event: AuthPageLoadEvent,
+    event: AddressedPageLoadEvent,
   ): Promise<SignInPageData> => {
-    if ((await this.viewer(event)) !== null) redirect(303, '/');
-    return { setupOpen: (await this.setupOpen(event)) === true };
+    const returnTo = ReturnTo.parse(event.url.searchParams.get('returnTo'));
+    if ((await this.viewer(event)) !== null) redirect(303, returnTo);
+    return { setupOpen: (await this.setupOpen(event)) === true, returnTo };
   };
 
   readonly recover = async (event: AuthPageLoadEvent): Promise<void> => {
@@ -119,8 +127,15 @@ export class MissionControlAuthPageLoader implements AuthPageLoader {
     return { passkeys: await this.passkeys(event) };
   };
 
-  readonly pair = async (event: AuthPageLoadEvent): Promise<PairPageData> => {
-    if ((await this.viewer(event)) === null) redirect(303, '/sign-in');
+  readonly pair = async (
+    event: AddressedPageLoadEvent,
+  ): Promise<PairPageData> => {
+    if ((await this.viewer(event)) === null) {
+      redirect(
+        303,
+        ReturnTo.signInFor(`${event.url.pathname}${event.url.search}`),
+      );
+    }
     try {
       const accounts = await this.reads(event).listServiceAccounts();
       return {

@@ -16,7 +16,7 @@
   let error = $state<string | null>(null);
 
   const finish = async (): Promise<void> => {
-    await goto('/', { invalidateAll: true });
+    await goto(data.returnTo, { invalidateAll: true });
   };
 
   const signIn = async (autofill: boolean): Promise<void> => {
