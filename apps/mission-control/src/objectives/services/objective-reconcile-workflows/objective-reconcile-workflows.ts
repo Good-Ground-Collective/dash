@@ -39,14 +39,11 @@ const objectiveReconcileWorkflowsPropsSchema = z.object({
   refreshDelaySeconds: z
     .number()
     .positive()
-    .default(10)
+    .default(900)
     .describe(
-      'How long a requested refresh waits, so a burst of changes to one connection is read once',
+      'How long a requested refresh waits after the first request of a burst; at most one refresh a connection starts in each such window',
     ),
 });
-
-/** A refresh keeps being pushed back while requests arrive, but never past this many delays. */
-const refreshDebounceCeilingFactor = 6;
 
 type ConnectionWorkflow = (connectionId: string) => Promise<void>;
 type PersonWorkflow = (userId: string) => Promise<void>;
@@ -54,14 +51,16 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
  * Durable objective reads: every 15 minutes, for one person straight after they connect, for
- * a connection whose suspension lifted, and shortly after the tracker reports a change. Each
+ * a connection whose suspension lifted, and within 15 minutes of the tracker reporting a change. Each
  * enqueues one workflow per connection on a queue that reads two connections at a time. A
  * connection whose read is still queued or running is not enqueued again; the later request
  * attaches to the earlier read, so two reads of one connection never overlap.
  *
- * A requested refresh waits in a debounce first: each further request for the connection
- * pushes the start back by the delay, up to a ceiling, and the whole burst becomes one
- * refresh. The refresh then enqueues the read. If it finds an earlier read that has already
+ * A requested refresh waits in a debounce first. Its ceiling equals its delay, so the refresh
+ * starts exactly one delay after the burst's first request, and every request in between joins
+ * it. The next burst can only begin after that refresh has started, so a connection starts at
+ * most one refresh per delay however steadily the tracker changes; each read spends GitHub's
+ * shared GraphQL budget. The refresh then enqueues the read. If it finds an earlier read that has already
  * started, running or just finished, that read may have fetched before the change, so the
  * refresh waits for it to end and enqueues exactly one further read. A read that stored new
  * objectives tells every open browser.
@@ -168,8 +167,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
       refresh: new Debouncer({
         workflow: refresh,
         startWorkflowParams: { queueName: refreshQueueName },
-        debounceTimeoutMs:
-          this.refreshDelaySeconds * 1000 * refreshDebounceCeilingFactor,
+        debounceTimeoutMs: this.refreshDelaySeconds * 1000,
       }),
       person: DBOS.registerWorkflow(
         async (userId: string) => {
