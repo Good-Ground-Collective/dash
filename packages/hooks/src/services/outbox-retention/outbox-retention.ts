@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { HooksConfig } from '#src/config/hooks-config.js';
@@ -100,7 +100,9 @@ export class OutboxRetention {
           const removed =
             lockPathFor === undefined
               ? await remove()
-              : await OutboxRetention.holdLock(lockPathFor(stem), remove);
+              : await new FileLock({ lockPath: lockPathFor(stem) }).hold(
+                  remove,
+                );
           if (removed) {
             result.removed.push(file);
           }
@@ -111,14 +113,5 @@ export class OutboxRetention {
     }
 
     return result;
-  }
-
-  /** Creates the sessions directory first: `FileLock` doesn't, and it may be missing, for example removed externally. */
-  private static async holdLock<T>(
-    lockPath: string,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    await mkdir(path.dirname(lockPath), { recursive: true });
-    return new FileLock({ lockPath }).hold(work);
   }
 }
