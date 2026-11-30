@@ -1,3 +1,4 @@
+import type { AgentSessionUsageTotals } from '#src/agents/contracts/agent-session-usage.ts';
 import type {
   AgentActivity,
   AgentSession,
@@ -14,6 +15,7 @@ export class AgentSessionRollup {
         ...AgentSessionRollup.identity(state),
         parent: null,
         subagents: [],
+        usage: null,
       };
 
       if (state.agentId === null) {
@@ -34,6 +36,23 @@ export class AgentSessionRollup {
         AgentSessionRollup.lastUpdatedAt(right) -
         AgentSessionRollup.lastUpdatedAt(left),
     );
+  }
+
+  /** Puts each session's totals on it, matched by `(reportedBy, sessionId)`. A session with none keeps `usage` null. */
+  static withUsage(props: {
+    sessions: readonly AgentSession[];
+    totals: readonly AgentSessionUsageTotals[];
+  }): AgentSession[] {
+    const usages = new Map(
+      props.totals.map((entry) => [
+        `${entry.reportedBy}/${entry.sessionId}`,
+        entry.usage,
+      ]),
+    );
+    return props.sessions.map((session) => ({
+      ...session,
+      usage: usages.get(`${session.reportedBy}/${session.sessionId}`) ?? null,
+    }));
   }
 
   /** The most recent `updatedAt` among the session's own row and its subagents, in epoch milliseconds. */

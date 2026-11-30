@@ -1,8 +1,14 @@
 import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { ClaudeCodeMetricsFixtures } from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { InMemoryAgentSessionUsage } from '#src/agents/__tests__/support/in-memory-agent-session-usage.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import {
+  agentSessionsSchema,
+  type AgentSession,
+} from '#src/agents/contracts/agent-session.ts';
 import { needsYouItemsSchema } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { AgentsModule } from '#src/agents/module.ts';
@@ -22,6 +28,7 @@ const agentsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   records: z.instanceof(InMemoryAgentRecords),
   needsYouItems: z.instanceof(InMemoryNeedsYouItems),
+  usage: z.instanceof(InMemoryAgentSessionUsage),
   published: z
     .custom<LiveEvent[]>((value) => Array.isArray(value))
     .describe('The array live events are pushed into, kept by reference.'),
@@ -40,6 +47,7 @@ export class AgentsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly records: InMemoryAgentRecords;
   readonly needsYouItems: InMemoryNeedsYouItems;
+  readonly usage: InMemoryAgentSessionUsage;
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
@@ -51,6 +59,7 @@ export class AgentsHarness {
     this.accounts = parsed.accounts;
     this.records = parsed.records;
     this.needsYouItems = parsed.needsYouItems;
+    this.usage = parsed.usage;
     this.published = parsed.published;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
@@ -95,6 +104,28 @@ export class AgentsHarness {
       headers: { authorization: this.benchAuthorization },
       json,
     });
+  }
+
+  /** Posts OTLP metrics to `otlp/v1/metrics` as the bench key, or with `headers` when given. */
+  async sendMetrics(props: {
+    payload: string;
+    headers?: Record<string, string>;
+    contentType?: string;
+  }): Promise<AgentsResponse> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: '/api/agents/otlp/v1/metrics',
+      headers: {
+        authorization: this.benchAuthorization,
+        ...props.headers,
+        'content-type': props.contentType ?? 'application/json',
+      },
+      payload: props.payload,
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
   }
 
   /** Posts `json` to `/api/agents/:path`, such as `seth-laptop/heartbeats`. */
@@ -147,6 +178,21 @@ export class AgentsHarness {
     };
   }
 
+  /** Posts one export of Claude Code metrics as the bench key. */
+  async sendUsage(
+    options: Parameters<typeof ClaudeCodeMetricsFixtures.json>[0],
+  ): Promise<AgentsResponse> {
+    return this.sendMetrics({
+      payload: ClaudeCodeMetricsFixtures.json(options),
+    });
+  }
+
+  /** The sessions `GET /api/agents/sessions` answers to the signed-in owner. */
+  async agentSessions(): Promise<AgentSession[]> {
+    const response = await this.sessions({ headers: { cookie: this.cookie } });
+    return agentSessionsSchema.parse(response.body).sessions;
+  }
+
   async needsYou(props: {
     headers: Record<string, string>;
   }): Promise<AgentsResponse> {
@@ -191,6 +237,7 @@ export class AgentsHarness {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
     const needsYouItems = new InMemoryNeedsYouItems({ records });
+    const usage = new InMemoryAgentSessionUsage();
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
     liveEvents.subscribe((event) => published.push(event));
@@ -208,6 +255,7 @@ export class AgentsHarness {
           identity: accounts.auth.identity,
           heartbeatRepository: records,
           sessionRepository: records,
+          usageRepository: usage,
           needsYouRepository: needsYouItems,
           liveEvents,
           principals: accounts.repository,
@@ -218,6 +266,7 @@ export class AgentsHarness {
       accounts,
       records,
       needsYouItems,
+      usage,
       published,
       app,
       cookie: await accounts.signIn(),
