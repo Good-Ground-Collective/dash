@@ -1,0 +1,70 @@
+// Package heartbeats carries the agents' heartbeats from the outbox the dash
+// hooks write on a bench to Mission Control. It keeps the same files and
+// follows the same rules as the hooks' own relay, so either can take over from
+// the other without a heartbeat being lost or sent twice.
+package heartbeats
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+// Dir is the directory the hooks keep their state in.
+type Dir struct {
+	Root string
+}
+
+// ResolveDir finds the hooks' state directory the way the hooks do: the
+// absolute DASH_STATE_DIR, else dash inside the absolute XDG_STATE_HOME, else
+// dash in .local/state under home. getenv reads the environment, and a
+// relative value is ignored.
+func ResolveDir(getenv func(string) string, home string) Dir {
+	if override := getenv("DASH_STATE_DIR"); strings.HasPrefix(override, "/") {
+		return Dir{Root: override}
+	}
+	if stateHome := getenv("XDG_STATE_HOME"); strings.HasPrefix(stateHome, "/") {
+		return Dir{Root: filepath.Join(stateHome, "dash")}
+	}
+	return Dir{Root: filepath.Join(home, ".local", "state", "dash")}
+}
+
+// ResolveHooksConfigPath finds hooks.json the way the hooks do: dash inside the
+// absolute XDG_CONFIG_HOME, else inside .config under home.
+func ResolveHooksConfigPath(getenv func(string) string, home string) string {
+	if configHome := getenv("XDG_CONFIG_HOME"); strings.HasPrefix(configHome, "/") {
+		return filepath.Join(configHome, "dash", "hooks.json")
+	}
+	return filepath.Join(home, ".config", "dash", "hooks.json")
+}
+
+// Outbox holds one JSONL file per session, appended to by the hooks.
+func (d Dir) Outbox() string { return filepath.Join(d.Root, "outbox") }
+
+// Sessions holds each session's counter and the locks the hooks append under.
+func (d Dir) Sessions() string { return filepath.Join(d.Root, "sessions") }
+
+// Cursors holds one file per session recording how much of its outbox Mission
+// Control has acknowledged.
+func (d Dir) Cursors() string { return filepath.Join(d.Root, "relay") }
+
+// RelayPID holds the process ID of whichever process is sending the outbox.
+func (d Dir) RelayPID() string { return filepath.Join(d.Root, "relay.pid") }
+
+// RelayLog is where problems with individual heartbeats are written.
+func (d Dir) RelayLog() string { return filepath.Join(d.Root, "relay.log") }
+
+func (d Dir) outboxFile(stem string) string {
+	return filepath.Join(d.Outbox(), stem+".jsonl")
+}
+
+func (d Dir) sessionState(stem string) string {
+	return filepath.Join(d.Sessions(), stem+".json")
+}
+
+func (d Dir) sessionLock(stem string) string {
+	return d.sessionState(stem) + ".lock"
+}
+
+func (d Dir) cursorFile(stem string) string {
+	return filepath.Join(d.Cursors(), stem+".json")
+}

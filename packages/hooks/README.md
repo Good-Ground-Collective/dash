@@ -114,14 +114,15 @@ How it behaves:
 - **Outages.** While Mission Control is unreachable or answering 5xx, the relay keeps the heartbeats in the outbox and retries, waiting twice as long after each failure, up to 5 minutes. It logs the first failure in a row, not every retry. It never drops a heartbeat itself; the outbox retention above is the only thing that does.
 - **A refused key stops it.** On a 401 or 403 it logs why, writes `relay-halted.json`, and exits. Hooks start no relay for that key, URL and reporter name again until one of them changes, or until you delete `relay-halted.json` after fixing the key's account in Dash.
 - **One at a time.** `relay.pid` holds the running relay's process ID. A relay that finds a live one exits at once, and one that finds a dead one takes over.
+- **The bench daemon takes over.** On a bench, `bench-daemon run` sends the outbox itself, with the bench's key, and writes its own process ID to `relay.pid` for as long as it runs. Hooks see a live holder and start no relay, and a relay started by hand exits at once. When the daemon stops it removes `relay.pid`, and the next hook starts a relay as before. The daemon reads and writes the same `relay/<sessionId>.json` cursors, so either one can pick up where the other stopped.
 - **Housekeeping.** Once a session has ended (its last heartbeat came from `SessionEnd`) and its outbox is fully delivered, the relay deletes the outbox and its cursor. A session resumed later starts a new outbox file and carries on from its `seq` counter.
 
-| Path                     | What it holds                                                    |
-| ------------------------ | ---------------------------------------------------------------- |
-| `relay/<sessionId>.json` | How far Mission Control has acknowledged the session's outbox    |
-| `relay.pid`              | The running relay's process ID                                   |
-| `relay-halted.json`      | A fingerprint of the configuration Mission Control refused       |
-| `relay.log`              | What went wrong while relaying, moved to `relay.log.1` past 1 MB |
+| Path                     | What it holds                                                      |
+| ------------------------ | ------------------------------------------------------------------ |
+| `relay/<sessionId>.json` | How far Mission Control has acknowledged the session's outbox      |
+| `relay.pid`              | The process ID of whatever is sending: a relay or the bench daemon |
+| `relay-halted.json`      | A fingerprint of the configuration Mission Control refused         |
+| `relay.log`              | What went wrong while relaying, moved to `relay.log.1` past 1 MB   |
 
 ## Sending token and cost usage to Mission Control
 

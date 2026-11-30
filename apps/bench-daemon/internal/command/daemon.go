@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
@@ -39,6 +40,14 @@ type Daemon struct {
 
 	// HTTPClient sends requests to Dash. A nil client means http.DefaultClient.
 	HTTPClient *http.Client
+
+	// HooksState is where the dash hooks on this bench keep their outbox, which
+	// `run` forwards to Dash. Without it `run` forwards nothing.
+	HooksState heartbeats.Dir
+
+	// HooksConfigPath is the hooks' hooks.json, read for the agent name the
+	// heartbeats are reported under.
+	HooksConfigPath string
 
 	// OS is the bench's operating system, `darwin` or `linux`.
 	OS string
