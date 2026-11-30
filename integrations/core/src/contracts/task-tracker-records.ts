@@ -15,6 +15,13 @@ export const trackerQuerySchema = z.object({
       .describe('The account handle as the provider shows it.'),
     kind: z.enum(['organization', 'user']),
   }),
+  projectsToken: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'A personal token that reads the Projects a personal account owns. Without one, such an account is unreadable.',
+    ),
 });
 
 export const ticketActivityKindSchema = z.enum([
