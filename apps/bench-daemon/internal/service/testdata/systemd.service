@@ -1,0 +1,11 @@
+[Unit]
+Description=Dash bench daemon
+Documentation=https://github.com/Good-Ground-Collective/dash/tree/main/apps/bench-daemon
+
+[Service]
+ExecStart="/home/bench co/.local/bin/bench-daemon" run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

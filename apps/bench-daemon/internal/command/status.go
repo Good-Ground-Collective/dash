@@ -10,9 +10,12 @@ import (
 )
 
 // Status says whether this bench is paired and whether Dash accepts its key,
-// without printing the key. It returns an error unless the bench is paired and
+// without printing the key. It also says whether the service is installed and
+// where its logs go. It returns an error unless the bench is paired and
 // Dash is reachable with its key.
 func (d *Daemon) Status(ctx context.Context) error {
+	d.reportService()
+
 	bench, err := d.loadPairedBench()
 	if errors.Is(err, ErrNotPaired) {
 		d.say("Not paired. Run `bench-daemon pair --api-url <url>` to pair with Dash.")
@@ -44,4 +47,18 @@ func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (standards.
 		return standards.BenchConfigV1{}, fmt.Errorf("config file: %w", err)
 	}
 	return client.FetchBenchConfig(ctx, bench.settings.BenchID, bench.key, d.OS)
+}
+
+func (d *Daemon) reportService() {
+	if d.Service == nil {
+		if d.ServiceErr != nil {
+			d.say("Service unavailable: %v.", d.ServiceErr)
+		}
+		return
+	}
+	if !d.Service.Installed() {
+		d.say("Service not installed. Run `bench-daemon install` to start the daemon at boot.")
+		return
+	}
+	d.say("Service installed at %s. Logs: %s.", d.Service.Definition.UnitPath(), d.Service.Definition.LogLocation())
 }

@@ -1,0 +1,44 @@
+{
+  "name": "@dash/bench-daemon",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Release packaging for the bench daemon, a Go program that runs on a bench",
+  "devDependencies": {
+    "@semantic-release/exec": "catalog:",
+    "conventional-changelog-conventionalcommits": "catalog:",
+    "semantic-release": "catalog:"
+  },
+  "release": {
+    "branches": [
+      "main"
+    ],
+    "tagFormat": "bench-daemon-v${version}",
+    "plugins": [
+      [
+        "../../packages/standards/release/package-commits.ts",
+        {
+          "preset": "conventionalcommits"
+        }
+      ],
+      [
+        "@semantic-release/exec",
+        {
+          "prepareCmd": "bin/build-release"
+        }
+      ],
+      [
+        "@semantic-release/github",
+        {
+          "assets": [
+            "dist/bench-daemon-*",
+            "dist/checksums.txt",
+            "dist/install.sh"
+          ],
+          "successComment": false,
+          "failComment": false,
+          "releasedLabels": false
+        }
+      ]
+    ]
+  }
+}

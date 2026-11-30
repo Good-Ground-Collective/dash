@@ -26,7 +26,7 @@ func TestExecuteRunsTheNamedSubcommand(t *testing.T) {
 func TestExecuteRejectsUnknownUsage(t *testing.T) {
 	b := newBench(t, newServer(t, dashtest.Options{}))
 
-	for _, args := range [][]string{nil, {"install"}, {"status", "extra"}, {"pair", "extra"}} {
+	for _, args := range [][]string{nil, {"status", "extra"}, {"pair", "extra"}, {"install", "extra"}, {"uninstall", "--dry-run", "extra"}} {
 		if err := b.daemon.Execute(t.Context(), args); !errors.Is(err, command.ErrUsage) {
 			t.Errorf("Execute(%q) error = %v, want %v", args, err, command.ErrUsage)
 		}

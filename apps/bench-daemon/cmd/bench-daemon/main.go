@@ -4,22 +4,27 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
+	"os/user"
+	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
 
 const requestTimeout = 30 * time.Second
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop)
 	defer stop()
 
@@ -36,13 +41,50 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("find the user config directory: %w", err)
 	}
 
+	installer, serviceErr := newServiceInstaller(configDir)
 	daemon := &command.Daemon{
 		Keys:     keychain.Keychain{},
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
+		Service:  installer,
+
+		ServiceErr: serviceErr,
 
 		HTTPClient: &http.Client{Timeout: requestTimeout},
 	}
 	return daemon.Execute(ctx, os.Args[1:])
+}
+
+// newServiceInstaller returns a nil installer and a nil error when the
+// operating system has no supported service manager, and a nil installer with
+// the cause when it could not work out what to install.
+func newServiceInstaller(configDir string) (*service.Installer, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("find the bench-daemon executable: %w", err)
+	}
+	executable, err = filepath.EvalSymlinks(executable)
+	if err != nil {
+		return nil, fmt.Errorf("resolve the bench-daemon executable path: %w", err)
+	}
+	current, err := user.Current()
+	if err != nil {
+		return nil, fmt.Errorf("resolve the current user: %w", err)
+	}
+
+	definition, err := service.For(runtime.GOOS, service.Environment{
+		Executable: executable,
+		Home:       current.HomeDir,
+		ConfigDir:  configDir,
+		Username:   current.Username,
+		UID:        current.Uid,
+	})
+	if errors.Is(err, service.ErrUnsupportedOS) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("define the %s service: %w", runtime.GOOS, err)
+	}
+	return &service.Installer{Definition: definition, Runner: service.ExecRunner{}, Out: os.Stdout}, nil
 }

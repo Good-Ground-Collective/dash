@@ -9,7 +9,7 @@ import (
 )
 
 // ErrUsage means the arguments did not name a subcommand the daemon has.
-var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | unpair")
+var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | install [--dry-run] | uninstall [--dry-run] | unpair")
 
 // Execute runs the subcommand named by args, which exclude the program name.
 func (d *Daemon) Execute(ctx context.Context, args []string) error {
@@ -25,6 +25,10 @@ func (d *Daemon) Execute(ctx context.Context, args []string) error {
 		return d.executeWithoutFlags(rest, func() error { return d.Serve(ctx) })
 	case "status":
 		return d.executeWithoutFlags(rest, func() error { return d.Status(ctx) })
+	case "install":
+		return d.executeServiceChange(ctx, "install", rest, d.Install)
+	case "uninstall":
+		return d.executeServiceChange(ctx, "uninstall", rest, d.Uninstall)
 	case "unpair":
 		return d.executeWithoutFlags(rest, d.Unpair)
 	default:
@@ -50,4 +54,17 @@ func (d *Daemon) executeWithoutFlags(args []string, run func() error) error {
 		return ErrUsage
 	}
 	return run()
+}
+
+func (d *Daemon) executeServiceChange(ctx context.Context, name string, args []string, change func(context.Context, bool) error) error {
+	flags := flag.NewFlagSet(name, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	dryRun := flags.Bool("dry-run", false, "print the file and commands instead of changing anything")
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if flags.NArg() > 0 {
+		return ErrUsage
+	}
+	return change(ctx, *dryRun)
 }

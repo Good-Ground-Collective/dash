@@ -1,0 +1,116 @@
+package service
+
+import (
+	"bytes"
+	"encoding/xml"
+	"fmt"
+	"path/filepath"
+	"text/template"
+)
+
+const launchdLabel = "com.good-ground-collective.dash.bench-daemon"
+
+var launchdTemplate = template.Must(template.New("launchd").Funcs(template.FuncMap{
+	"xml": func(text string) (string, error) {
+		var escaped bytes.Buffer
+		if err := xml.EscapeText(&escaped, []byte(text)); err != nil {
+			return "", err
+		}
+		return escaped.String(), nil
+	},
+}).Parse(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>{{.Label}}</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>{{xml .Executable}}</string>
+		<string>run</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>StandardOutPath</key>
+	<string>{{xml .LogPath}}</string>
+	<key>StandardErrorPath</key>
+	<string>{{xml .LogPath}}</string>
+</dict>
+</plist>
+`))
+
+// Launchd runs the daemon as a launchd user agent: it starts at login, is
+// restarted if it exits, and writes to a log file under ~/Library/Logs.
+type Launchd struct {
+	Environment
+}
+
+// UnitPath is the user agent's property list.
+func (l Launchd) UnitPath() string {
+	return filepath.Join(l.Home, "Library", "LaunchAgents", launchdLabel+".plist")
+}
+
+func (l Launchd) logDirectory() string {
+	return filepath.Join(l.Home, "Library", "Logs", "bench-daemon")
+}
+
+func (l Launchd) logPath() string {
+	return filepath.Join(l.logDirectory(), "bench-daemon.log")
+}
+
+func (l Launchd) domain() string {
+	return "gui/" + l.UID
+}
+
+// Render is the user agent's property list.
+func (l Launchd) Render() ([]byte, error) {
+	var plist bytes.Buffer
+	data := struct {
+		Label      string
+		Executable string
+		LogPath    string
+	}{launchdLabel, l.Executable, l.logPath()}
+	if err := launchdTemplate.Execute(&plist, data); err != nil {
+		return nil, fmt.Errorf("render launchd plist: %w", err)
+	}
+	return plist.Bytes(), nil
+}
+
+// Directories are the LaunchAgents and log directories.
+func (l Launchd) Directories() []string {
+	return []string{filepath.Dir(l.UnitPath()), l.logDirectory()}
+}
+
+// PrepareCommands is empty: a user agent needs nothing before it starts.
+func (l Launchd) PrepareCommands() []Command { return nil }
+
+// StartCommands load the user agent into the user's GUI session, which starts
+// it.
+func (l Launchd) StartCommands() []Command {
+	return []Command{{Name: "launchctl", Args: []string{"bootstrap", l.domain(), l.UnitPath()}}}
+}
+
+// StopCommands unload the user agent, which stops it.
+func (l Launchd) StopCommands() []Command {
+	return []Command{{Name: "launchctl", Args: []string{"bootout", l.domain() + "/" + launchdLabel}}}
+}
+
+// AfterRemoveCommands is empty: launchd needs no reload.
+func (l Launchd) AfterRemoveCommands() []Command { return nil }
+
+// Leftovers are the property list and the log directory.
+func (l Launchd) Leftovers() []string {
+	return []string{l.UnitPath(), l.logDirectory()}
+}
+
+// LogLocation is the log file.
+func (l Launchd) LogLocation() string {
+	return l.logPath()
+}
+
+// UninstallNote is empty: uninstall removes everything install created.
+func (l Launchd) UninstallNote() string { return "" }
