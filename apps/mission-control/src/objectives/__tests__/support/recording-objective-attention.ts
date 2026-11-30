@@ -7,6 +7,8 @@ export class RecordingObjectiveAttention implements ObjectiveAttention {
   readonly cleared: { userId: string; nodeId: string }[] = [];
   /** Rejects the next raise with this error, once. */
   failNext: Error | null = null;
+  /** Rejects the next clear with this error, once. */
+  failNextClear: Error | null = null;
 
   async raise(props: {
     userId: string;
@@ -22,6 +24,11 @@ export class RecordingObjectiveAttention implements ObjectiveAttention {
   }
 
   async clear(props: { userId: string; nodeId: string }): Promise<void> {
+    if (this.failNextClear !== null) {
+      const failure = this.failNextClear;
+      this.failNextClear = null;
+      throw failure;
+    }
     this.cleared.push(props);
   }
 }

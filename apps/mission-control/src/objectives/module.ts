@@ -18,6 +18,7 @@ import type { ObjectiveRecordReader } from '#src/objectives/repositories/objecti
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
+import { TrackedObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackedObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import {
@@ -42,7 +43,7 @@ const objectivesModulePropsSchema = z.object({
 /**
  * Objectives: initiatives, epics and tickets read from each owned connection's tracker
  * through `taskTrackerCapability`, a reconcile that keeps them fresh, Dash's overlay beside
- * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`.
+ * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, and the resolve route for orphaned overlays.
  */
 export class ObjectivesModule
   implements HttpModule, WorkflowModule, ConnectListener
@@ -90,6 +91,12 @@ export class ObjectivesModule
       overlays: new TrackedObjectiveOverlays({
         reader: props.reader,
         overlays: props.overlays,
+      }),
+      orphans: new TrackedObjectiveOrphanResolution({
+        orphans: props.orphans,
+        overlays: props.overlays,
+        reader: props.reader,
+        attention: props.attention,
       }),
       identity: props.identity,
     });

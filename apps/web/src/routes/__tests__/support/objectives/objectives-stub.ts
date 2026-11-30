@@ -22,6 +22,18 @@ const overlayBodySchema = z.strictObject({
   dueDate: z.iso.date().nullable().optional(),
 });
 
+const resolutionBodySchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('delete') }),
+  z.object({ action: z.literal('keep') }),
+  z.object({ action: z.literal('reparent'), targetNodeId: z.string() }),
+]);
+
+interface StubOrphan {
+  title: string | null;
+  kept: boolean;
+  overlay: StubOverlay;
+}
+
 type Scenario = z.infer<typeof scenarioSchema>;
 
 interface StubJson {
@@ -34,13 +46,17 @@ interface StubJson {
  * Until a scenario is picked, objectives follow GitHub: none while it isn't connected, the
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
- * someone set it in GitHub after the page loaded.
+ * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
+ * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
+ * out, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
+ * answers 404, and `GET`/`POST /objectives/orphans` list and resolve them like Mission Control.
  */
 export class ObjectivesStub {
   private readonly githubConnected: () => boolean;
   private scenario: Scenario | null = null;
   private overlays = new Map<string, StubOverlay>();
   private claimed = new Set<string>();
+  private orphans = new Map<string, StubOrphan>();
 
   constructor(props: { githubConnected: () => boolean }) {
     this.githubConnected = props.githubConnected;
@@ -50,6 +66,7 @@ export class ObjectivesStub {
     this.scenario = null;
     this.overlays = new Map();
     this.claimed = new Set();
+    this.orphans = new Map();
   }
 
   /** Whether any initiative exists in any status, as the setup checklist asks. */
@@ -85,11 +102,39 @@ export class ObjectivesStub {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
     }
+    if (url.pathname === '/objectives/__stub/orphan') {
+      const id = url.searchParams.get('id') ?? '';
+      this.orphans.set(id, {
+        title: url.searchParams.get('title'),
+        kept: false,
+        overlay: {
+          parked: true,
+          manualProgress: null,
+          priority: 'P2',
+          dueDate: null,
+        },
+      });
+      return { status: 200, body: { orphans: [...this.orphans.keys()] } };
+    }
+    if (url.pathname === '/objectives/__stub/vanish') {
+      this.orphans.delete(url.searchParams.get('id') ?? '');
+      return { status: 200, body: { orphans: [...this.orphans.keys()] } };
+    }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
     if (this.current() === 'failing') {
       return { status: 503, body: { code: 'UNAVAILABLE' } };
+    }
+
+    if (url.pathname === '/objectives/orphans') {
+      return { status: 200, body: { orphans: this.listOrphans() } };
+    }
+    const resolve = /^\/objectives\/orphans\/(?<id>[^/]+)\/resolve$/u.exec(
+      url.pathname,
+    );
+    if (resolve?.groups?.['id'] !== undefined) {
+      return this.resolve(decodeURIComponent(resolve.groups['id']), props.body);
     }
 
     const overlay = /^\/objectives\/(?<id>[^/]+)\/overlay$/u.exec(url.pathname);
@@ -127,6 +172,64 @@ export class ObjectivesStub {
       }))
       .filter(shown);
     return { connections: [connection], initiatives };
+  }
+
+  private listOrphans() {
+    return [...this.orphans].map(([id, orphan]) => ({
+      id,
+      kind: orphan.title === null ? null : 'initiative',
+      title: orphan.title,
+      url:
+        orphan.title === null
+          ? null
+          : 'https://github.com/orgs/acme-labs/projects/9',
+      orphanedAt: ObjectivesItems.ago(60 * 24),
+      kept: orphan.kept,
+      overlay: orphan.overlay,
+    }));
+  }
+
+  private resolve(id: string, body: string): StubJson {
+    const orphan = this.orphans.get(id);
+    if (orphan === undefined) {
+      return { status: 404, body: { code: 'ORPHAN_NOT_FOUND' } };
+    }
+    const resolution = resolutionBodySchema.parse(JSON.parse(body || '{}'));
+    if (resolution.action === 'keep') {
+      orphan.kept = true;
+      return { status: 200, body: { overlay: null, droppedFields: [] } };
+    }
+    if (resolution.action === 'delete') {
+      this.orphans.delete(id);
+      return { status: 200, body: { overlay: null, droppedFields: [] } };
+    }
+
+    const target = ObjectivesItems.initiatives()
+      .flatMap((item) => [item, ...(item.epics ?? [])])
+      .find((item) => item.id === resolution.targetNodeId);
+    if (target === undefined) {
+      return { status: 404, body: { code: 'OBJECTIVE_NOT_FOUND' } };
+    }
+    if (this.overlays.has(target.id)) {
+      return { status: 409, body: { code: 'TARGET_HAS_OVERLAY' } };
+    }
+
+    const priorityOwned =
+      target.priority !== null || this.claimed.has(target.id);
+    const moved: StubOverlay = {
+      ...orphan.overlay,
+      priority: priorityOwned ? null : orphan.overlay.priority,
+    };
+    this.overlays.set(target.id, moved);
+    this.orphans.delete(id);
+    return {
+      status: 200,
+      body: {
+        overlay: { id: target.id, ...moved },
+        droppedFields:
+          priorityOwned && orphan.overlay.priority !== null ? ['priority'] : [],
+      },
+    };
   }
 
   private edit(id: string, body: string): StubJson {
