@@ -210,14 +210,19 @@ describe('LocalMetricsTee buffer limits', () => {
     for (const label of ['a', 'b', 'c']) {
       await TeeHarness.exportMetrics({ port, body: Buffer.alloc(150, label) });
     }
-    harness.dash.requests.length = 0;
+    const initials = (): string[] =>
+      TeeHarness.bodies(harness.dash).map((body) => body[0] ?? '');
+
+    await vi.waitFor(() => {
+      expect(initials()).toContain('b');
+    });
+    const afterADropped = initials().indexOf('b');
     harness.dash.status = 200;
 
     await vi.waitFor(() => {
-      const initials = TeeHarness.bodies(harness.dash).map((body) => body[0]);
-      expect(initials).not.toContain('a');
-      expect(initials).toContain('c');
+      expect(initials()).toContain('c');
     });
+    expect(initials().slice(afterADropped)).not.toContain('a');
   });
 });
 
