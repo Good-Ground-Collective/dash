@@ -38,6 +38,7 @@ export class StoredAgentSessions implements Pick<
       liveness: 'live',
       livenessChangedAt: '2026-11-26T08:00:00.000Z',
       summary: 'Fixing the flaky sync test',
+      shortSummary: null,
       question: null,
       error: null,
       taskId: null,

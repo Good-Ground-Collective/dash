@@ -10,10 +10,7 @@ import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchesModule } from '#src/benches/module.ts';
-import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
-import { DrizzleBenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
-import { DrizzleBenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
-import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import { DrizzleBenchRepositories } from '#src/benches/repositories/bench-repositories/drizzle-bench-repositories.ts';
 import { BriefingModule } from '#src/briefing/module.ts';
 import { DrizzlePersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
@@ -59,6 +56,12 @@ import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow
 import { PushModule } from '#src/push/module.ts';
 import { DrizzlePushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
 import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
+import { SummariesModule } from '#src/summaries/module.ts';
+import { DrizzleSummarySettingsRepository } from '#src/summaries/repositories/summary-settings/summary-settings-repository.ts';
+import { DrizzleSummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';
+import { OpenAiSessionSummarizer } from '#src/summaries/services/session-summarizer/session-summarizer.ts';
+import { DbosSessionSummaryWorkflows } from '#src/summaries/services/session-summary-workflows/session-summary-workflows.ts';
+import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
 
 const config = AppConfig.fromEnvironment();
 const database = new PostgresDatabase({ url: config.databaseUrl });
@@ -142,6 +145,39 @@ const connections = new ConnectionsModule({
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],
 });
+const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
+const summarySettings = new DrizzleSummarySettingsRepository({ database });
+const summarySpend = new DrizzleSummarySpendRepository({ database });
+const summarizer =
+  config.summaries === null
+    ? null
+    : OpenAiSessionSummarizer.fromSettings(config.summaries);
+const summaryBudget =
+  config.summaries === null || summarizer === null
+    ? null
+    : new SpendSummaryBudget({
+        spend: summarySpend,
+        ownerTimeZone,
+        settings: config.summaries,
+        worstCaseMicroUsd: summarizer.worstCaseCostMicroUsd(),
+      });
+const summaries = new SummariesModule({
+  settings: summarySettings,
+  budget: summaryBudget,
+  ownerTimeZone,
+  identity: auth.identity,
+  workflows: new DbosSessionSummaryWorkflows({
+    sessions: agentSessions,
+    principals: servicePrincipals,
+    settings: summarySettings,
+    spend: summarySpend,
+    liveEvents,
+    generation:
+      summarizer === null || summaryBudget === null
+        ? null
+        : { summarizer, budget: summaryBudget },
+  }),
+});
 const agents = new AgentsModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
@@ -151,20 +187,17 @@ const agents = new AgentsModule({
   needsYouRepository: needsYouItems,
   liveEvents,
   principals: servicePrincipals,
+  summaries: summaries.requests,
 });
 const benches = new BenchesModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
-  stateRepository: new DrizzleBenchStateRepository({ database }),
-  sampleRepository: new DrizzleBenchMetricSampleRepository({ database }),
-  rollupRepository: new DrizzleBenchMetricRollupRepository({ database }),
   liveEvents,
-  configRepository: new DrizzleBenchConfigRepository({ database }),
+  ...DrizzleBenchRepositories.on(database),
   principals: servicePrincipals,
 });
 
 const briefings = new DrizzleBriefingRepository({ database });
-const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
 const briefing = new BriefingModule({
   briefings,
   ownerTimeZone,
@@ -241,6 +274,7 @@ const platform = new PlatformModule({
     new LiveModule({ liveEvents, identity: auth.identity }),
     briefing,
     push,
+    summaries,
   ],
   workflowModules: [
     agents,
@@ -250,6 +284,7 @@ const platform = new PlatformModule({
     connections,
     briefing,
     push,
+    summaries,
   ],
 });
 

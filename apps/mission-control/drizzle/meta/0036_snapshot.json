@@ -1,5 +1,5 @@
 {
-  "id": "9add5394-f7ee-4929-b4e2-0dadd7d07dc5",
+  "id": "4cb413f9-d109-481c-9533-e4200113f572",
   "prevId": "93ae9e88-4e86-4180-8c82-682b6d5a9955",
   "version": "7",
   "dialect": "postgresql",
@@ -379,6 +379,18 @@
         },
         "summary": {
           "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "short_summary": {
+          "name": "short_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "short_summary_source": {
+          "name": "short_summary_source",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1681,77 +1693,6 @@
         "service_profile_bench_or_agent_check": {
           "name": "service_profile_bench_or_agent_check",
           "value": "(\"service_profile\".\"bench_id\" is null) <> (\"service_profile\".\"agent_name\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.bench_config": {
-      "name": "bench_config",
-      "schema": "",
-      "columns": {
-        "principal_id": {
-          "name": "principal_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "os": {
-          "name": "os",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "watch_added": {
-          "name": "watch_added",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "watch_removed": {
-          "name": "watch_removed",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "sampling_interval_seconds": {
-          "name": "sampling_interval_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "bench_config_principal_id_service_profile_principal_id_fk": {
-          "name": "bench_config_principal_id_service_profile_principal_id_fk",
-          "tableFrom": "bench_config",
-          "tableTo": "service_profile",
-          "columnsFrom": [
-            "principal_id"
-          ],
-          "columnsTo": [
-            "principal_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bench_config_sampling_interval_check": {
-          "name": "bench_config_sampling_interval_check",
-          "value": "\"bench_config\".\"sampling_interval_seconds\" is null or \"bench_config\".\"sampling_interval_seconds\" between 1 and 3600"
         }
       },
       "isRLSEnabled": false
@@ -4762,6 +4703,175 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user_summary_setting": {
+      "name": "user_summary_setting",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "user_summary_setting_user_id_user_id_fk": {
+          "name": "user_summary_setting_user_id_user_id_fk",
+          "tableFrom": "user_summary_setting",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.agent_summary_spend": {
+      "name": "agent_summary_spend",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cached_input_tokens": {
+          "name": "cached_input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reasoning_tokens": {
+          "name": "reasoning_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cost_micro_usd": {
+          "name": "cost_micro_usd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "spent_at": {
+          "name": "spent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "agent_summary_spend_spent_at_idx": {
+          "name": "agent_summary_spend_spent_at_idx",
+          "columns": [
+            {
+              "expression": "spent_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agent_summary_spend_user_id_user_id_fk": {
+          "name": "agent_summary_spend_user_id_user_id_fk",
+          "tableFrom": "agent_summary_spend",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "agent_summary_spend_status_check": {
+          "name": "agent_summary_spend_status_check",
+          "value": "\"agent_summary_spend\".\"status\" in ('written', 'failed')"
+        },
+        "agent_summary_spend_tokens_check": {
+          "name": "agent_summary_spend_tokens_check",
+          "value": "\"agent_summary_spend\".\"input_tokens\" >= 0 and \"agent_summary_spend\".\"cached_input_tokens\" >= 0 and \"agent_summary_spend\".\"output_tokens\" >= 0 and \"agent_summary_spend\".\"reasoning_tokens\" >= 0"
+        },
+        "agent_summary_spend_cost_check": {
+          "name": "agent_summary_spend_cost_check",
+          "value": "\"agent_summary_spend\".\"cost_micro_usd\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     }
   },
