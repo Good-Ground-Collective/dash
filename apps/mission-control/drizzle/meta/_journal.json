@@ -278,8 +278,22 @@
     {
       "idx": 39,
       "version": "7",
-      "when": 1796064297796,
-      "tag": "0039_bench_pairing_requests",
+      "when": 1796064587961,
+      "tag": "0039_author_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796064592107,
+      "tag": "0040_backfill_user_image",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796067824567,
+      "tag": "0041_bench_pairing_requests",
       "breakpoints": true
     }
   ]

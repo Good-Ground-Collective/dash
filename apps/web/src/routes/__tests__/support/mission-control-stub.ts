@@ -34,7 +34,8 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * signs a person straight in, and `POST /__stub/age-session` makes changes that need a fresh
  * sign-in answer `SESSION_NOT_FRESH` until the next passkey sign-in. Every other path belongs
  * to the stub named for it, such as `RecoveryStub`, `GithubStub`, `LiveStubs` (which also
- * answers `/summaries`), `ApiStubs` (`/api/push` and `/api/benches`) or `JiraSitesStub`.
+ * answers `/summaries`), `ApiStubs` (`/api/push` and `/api/benches`), `JiraSitesStub` or
+ * `ViewerPhotoStub` (`POST /__stub/viewer-photo?mode=` sets the viewer's photo).
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -89,6 +90,7 @@ export class MissionControlStub {
 
     const url = new URL(request.url ?? '/', 'http://localhost');
     const signedIn = this.sessions.of(request) !== null;
+    if (this.appearance.servePhoto({ request, response, url })) return;
     if (GithubStub.serves(url.pathname)) {
       const body = await StubRequest.body(request);
       this.github.serve({ request, response, url, body, signedIn });
@@ -244,13 +246,12 @@ export class MissionControlStub {
     if (session === null || this.person === null) {
       return { status: 200, body: null };
     }
-    const user = this.timeZone.withTimeZone(
-      this.appearance.withAppearance(this.person),
-    );
-    return {
-      status: 200,
-      body: { session: { token: session }, user },
+    const user = this.appearance.withAppearance(this.person);
+    const body = {
+      session: { token: session },
+      user: this.timeZone.withTimeZone(user),
     };
+    return { status: 200, body };
   }
 
   /** Without a session, `context` names a setup or recovery enrolment, which registration then spends. */

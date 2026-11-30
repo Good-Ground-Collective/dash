@@ -53,6 +53,7 @@ export class GithubRecordRows {
       mergeState: row.mergeState,
       reviewDecision: row.reviewDecision,
       author: row.author,
+      authorAvatarUrl: row.authorAvatarUrl,
       headRef: row.headRef,
       headSha: row.headSha,
       closingIssues: row.closingIssues,
@@ -72,6 +73,7 @@ export class GithubRecordRows {
       name: row.name,
       url: row.url,
       author: row.author,
+      authorAvatarUrl: row.authorAvatarUrl,
       prerelease: row.prerelease,
       createdAt: row.createdAt?.toISOString() ?? null,
       publishedAt: row.publishedAt.toISOString(),
@@ -144,6 +146,7 @@ export class GithubRecordRows {
       title: row.title,
       url: row.url,
       author: row.author,
+      authorAvatarUrl: row.authorAvatarUrl,
       updatedAt: row.updatedAt.toISOString(),
     };
   }

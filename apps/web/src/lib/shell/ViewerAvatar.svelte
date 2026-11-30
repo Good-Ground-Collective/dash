@@ -6,7 +6,7 @@
   import type { Viewer } from '#lib/api/mission-control.ts';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
-  import { Initials } from '#lib/shell/initials.ts';
+  import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
   import {
     serviceAccountsSection,
     settingsSection,
@@ -39,8 +39,12 @@
           aria-label={`Account, signed in as ${viewer.name}`}
           title={viewer.email}
         >
-          <span class="avatar" aria-hidden="true">
-            {Initials.of(viewer.name)}
+          <span class="frame" aria-hidden="true">
+            <PersonAvatar
+              name={viewer.name}
+              avatarUrl={viewer.image ?? null}
+              size="md"
+            />
           </span>
         </button>
       {/snippet}
@@ -172,9 +176,16 @@
     cursor: pointer;
   }
 
+  .avatar-button:hover :global(.person-avatar),
   .avatar-button:hover .avatar,
+  .avatar-button[data-state='open'] :global(.person-avatar),
   .avatar-button[data-state='open'] .avatar {
     border-color: var(--ink-muted);
+  }
+
+  .frame {
+    display: inline-grid;
+    margin: calc((var(--touch-target) - 2.25rem) / 2);
   }
 
   .avatar {
@@ -186,9 +197,6 @@
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-pill);
     background: var(--faint);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.02em;
     color: var(--ink);
   }
 

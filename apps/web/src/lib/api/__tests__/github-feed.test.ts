@@ -163,6 +163,45 @@ describe('HttpGithubFeed', () => {
   });
 });
 
+describe('HttpGithubFeed author photos', () => {
+  const feedWith = (authorAvatarUrl?: string) => {
+    const { authorAvatarUrl: _unused, ...pull } = {
+      ...wire.myPullRequests[0],
+      authorAvatarUrl,
+    };
+    return new HttpGithubFeed({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({
+            ...wire,
+            myPullRequests: [
+              authorAvatarUrl === undefined
+                ? pull
+                : { ...pull, authorAvatarUrl },
+            ],
+          }),
+      }).fetch,
+    });
+  };
+
+  it('reads the author’s photo', async () => {
+    const answer = await feedWith(
+      'https://avatars.githubusercontent.com/u/1?s=40',
+    ).get();
+
+    expect(answer.myPullRequests[0]?.authorAvatarUrl).toBe(
+      'https://avatars.githubusercontent.com/u/1?s=40',
+    );
+  });
+
+  it('reads a pull request from an older Mission Control without a photo as null', async () => {
+    const answer = await feedWith().get();
+
+    expect(answer.myPullRequests[0]?.authorAvatarUrl).toBeNull();
+  });
+});
+
 describe('HttpGithubFeed against an older Mission Control', () => {
   it('reads a connection without accountKind as null', async () => {
     const legacy = {

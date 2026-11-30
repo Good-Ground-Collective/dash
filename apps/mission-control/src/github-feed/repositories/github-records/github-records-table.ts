@@ -78,6 +78,7 @@ export const githubPullRequestTable = pgTable(
       enum: ['approved', 'changes_requested', 'review_required'],
     }),
     author: text('author'),
+    authorAvatarUrl: text('author_avatar_url'),
     headRef: text('head_ref').notNull(),
     headSha: text('head_sha').notNull(),
     closingIssues: jsonb('closing_issues')
@@ -104,6 +105,7 @@ export const githubReleaseTable = pgTable(
     name: text('name'),
     url: text('url').notNull(),
     author: text('author'),
+    authorAvatarUrl: text('author_avatar_url'),
     prerelease: boolean('prerelease').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
@@ -230,6 +232,7 @@ export const githubIssueTable = pgTable(
     title: text('title').notNull(),
     url: text('url').notNull(),
     author: text('author'),
+    authorAvatarUrl: text('author_avatar_url'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },

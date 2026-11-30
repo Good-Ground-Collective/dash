@@ -1,6 +1,8 @@
 import type { ConnectedAccount } from '@dash/integrations-core';
 import { and, eq } from 'drizzle-orm';
 
+import { DrizzlePersonImageRepository } from '#src/auth/repositories/person-images/person-image-repository.ts';
+import { ProviderPhotos } from '#src/connections/definitions/provider-photos/provider-photos.ts';
 import { linkedAccountTable } from '#src/connections/repositories/linked-accounts/linked-accounts-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -24,7 +26,7 @@ export interface LinkedAccountRepository {
     provider: string;
     externalId: string;
   }): Promise<string | null>;
-  /** Creates or replaces the person's link for the account's provider. */
+  /** Creates or replaces the person's link for the account's provider, and sets their photo from it when the provider has one. */
   save(linked: StoredLinkedAccount): Promise<void>;
 }
 
@@ -94,17 +96,26 @@ export class DrizzleLinkedAccountRepository implements LinkedAccountRepository {
       refreshTokenExpiresAt: this.date(linked.refreshTokenExpiresAt),
       updatedAt: new Date(),
     };
-    await this.database.orm
-      .insert(linkedAccountTable)
-      .values({
-        ...columns,
-        userId: linked.userId,
-        provider: linked.account.provider,
-      })
-      .onConflictDoUpdate({
-        target: [linkedAccountTable.userId, linkedAccountTable.provider],
-        set: columns,
-      });
+    const image = ProviderPhotos.of(linked.account);
+    await this.database.orm.transaction(async (transaction) => {
+      await transaction
+        .insert(linkedAccountTable)
+        .values({
+          ...columns,
+          userId: linked.userId,
+          provider: linked.account.provider,
+        })
+        .onConflictDoUpdate({
+          target: [linkedAccountTable.userId, linkedAccountTable.provider],
+          set: columns,
+        });
+      if (image !== null) {
+        await new DrizzlePersonImageRepository({ executor: transaction }).set({
+          userId: linked.userId,
+          image,
+        });
+      }
+    });
   }
 
   private date(value: string | null): Date | null {
