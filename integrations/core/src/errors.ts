@@ -27,7 +27,7 @@ export class TrackerAccountUnsupportedError extends Error {
   }
 }
 
-/** The provider's budget for the app is used up, so no tracker read can start before `resetAt`. */
+/** The provider's budget for the app is used up, so no read of the app’s installation can start before `resetAt`. */
 export class TrackerRateLimitedError extends Error {
   override name = 'TrackerRateLimitedError';
   readonly resetAt: Date;

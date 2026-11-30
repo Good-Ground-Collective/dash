@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { externalRecordSchema } from '#src/contracts/external-record.ts';
+import { readBudgetFields } from '#src/contracts/read-budget/read-budget-report.ts';
 import { checkStateSchema } from '#src/contracts/source-control-records.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -280,6 +281,7 @@ export const activitySchema = z.object({
     ),
   assignedIssues: z.array(activityIssueSchema),
   truncated: z.boolean().describe('True when a cap cut a list short.'),
+  ...readBudgetFields,
 });
 
 export type ActivityQuery = z.infer<typeof activityQuerySchema>;

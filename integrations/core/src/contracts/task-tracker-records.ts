@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { readBudgetFields } from '#src/contracts/read-budget/read-budget-report.ts';
 import {
   epicSchema,
   initiativeSchema,
@@ -45,22 +46,7 @@ export const trackerSnapshotSchema = z.object({
   tickets: z.array(ticketSchema).describe('The tickets of the epics read.'),
   activity: z.array(ticketActivitySchema),
   truncated: z.boolean().describe('True when a cap cut a list short.'),
-  cost: z
-    .object({
-      points: z.int().nonnegative(),
-      remaining: z.int().nonnegative(),
-      resetAt: z.iso.datetime({ offset: true }),
-    })
-    .optional()
-    .describe(
-      'What the read spent of the provider’s budget for the app and what was left, when the provider reports it.',
-    ),
-  readAgainAfter: z.iso
-    .datetime({ offset: true })
-    .optional()
-    .describe(
-      'Set when the read left the provider’s budget nearly spent: no further read of this installation should start before then.',
-    ),
+  ...readBudgetFields,
 });
 
 export type TrackerQuery = z.infer<typeof trackerQuerySchema>;
