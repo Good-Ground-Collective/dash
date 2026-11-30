@@ -6,6 +6,7 @@ import {
   appConfig,
   type GithubJson,
 } from '#src/__tests__/support/fake-github.ts';
+import { GraphqlHttpReply } from '#src/__tests__/support/graphql-http-reply.ts';
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
 import { githubInstallationRepositoryPageSize } from '#src/contracts/github-installation-repository-page/github-installation-repository-page.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
@@ -23,7 +24,7 @@ export interface GraphqlCall {
   authorization: string | null;
 }
 
-type GraphqlReply = (call: GraphqlCall) => GithubJson;
+type GraphqlReply = (call: GraphqlCall) => GithubJson | GraphqlHttpReply;
 
 export interface InstalledRepository {
   fullName: string;
@@ -39,6 +40,22 @@ type RepositoriesReply = (page: number) => {
 interface RepositoryReplies {
   repositories: RepositoriesReply;
 }
+
+const feedOperations = new Set([
+  'DashActivity',
+  'DashDefaultBranches',
+  'DashReleases',
+]);
+
+const roomyRateLimit = {
+  cost: 1,
+  remaining: 4_000,
+  resetAt: '2099-01-01T00:00:00Z',
+};
+
+const plainDataSchema = z.looseObject({
+  data: z.record(z.string(), z.json()),
+});
 
 const graphqlBodySchema = z.object({
   query: z.string(),
@@ -228,11 +245,16 @@ export class FakeGithubGraphql {
     this.documents.set(operation, body.query);
 
     const reply = this.operations.get(operation);
-    return Response.json(
+    const answer =
       reply === undefined
         ? { data: null, errors: [{ message: `No route for ${operation}` }] }
-        : reply(call),
-    );
+        : FakeGithubGraphql.withRateLimit({ operation, answer: reply(call) });
+    return answer instanceof GraphqlHttpReply
+      ? Response.json(answer.body, {
+          status: answer.status,
+          headers: answer.headers,
+        })
+      : Response.json(answer);
   }
 
   /** A repository as the list endpoint answers it, with the fields the tests do not care about filled in. */
@@ -249,6 +271,25 @@ export class FakeGithubGraphql {
       default_branch: 'main',
       archived: props.archived,
       pushed_at: props.pushedAt,
+    };
+  }
+
+  /** The activity feed's operations always answer with `rateLimit`, so a reply that leaves it out gets a roomy one. */
+  private static withRateLimit(props: {
+    operation: string;
+    answer: GithubJson | GraphqlHttpReply;
+  }): GithubJson | GraphqlHttpReply {
+    const parsed = plainDataSchema.safeParse(props.answer);
+    if (
+      !feedOperations.has(props.operation) ||
+      !parsed.success ||
+      'rateLimit' in parsed.data.data
+    ) {
+      return props.answer;
+    }
+    return {
+      ...parsed.data,
+      data: { ...parsed.data.data, rateLimit: roomyRateLimit },
     };
   }
 

@@ -11,10 +11,8 @@ import { createAppAuth } from '@octokit/auth-app';
 import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
-import {
-  type GithubFailureStatus,
-  githubFailureStatusSchema,
-} from '#src/services/github-check-job-logs/github-failure-status.ts';
+import { githubFailureStatusSchema } from '#src/services/github-check-job-logs/github-failure-status.ts';
+import { GithubRateLimitSignal } from '#src/services/github-graphql/github-rate-limit-signal.ts';
 import type { GithubJobCall } from '#src/services/github-check-job-logs/github-job-call.ts';
 import {
   type GithubJob,
@@ -111,7 +109,12 @@ export class GithubCheckJobLogs implements CheckJobLogs {
       return await read();
     } catch (error) {
       const status = githubFailureStatusSchema.safeParse(error);
-      if (status.success && GithubCheckJobLogs.isRateLimit(status.data)) {
+      if (
+        GithubRateLimitSignal.fromHttpError({
+          thrown: error,
+          now: new Date(),
+        }) !== null
+      ) {
         throw new CheckJobLogsRateLimitedError({
           repository: query.repository,
           cause: error,
@@ -128,18 +131,6 @@ export class GithubCheckJobLogs implements CheckJobLogs {
       }
       throw error;
     }
-  }
-
-  private static isRateLimit(failure: GithubFailureStatus): boolean {
-    if (failure.status === 429) {
-      return true;
-    }
-    const headers = failure.response?.headers ?? {};
-    return (
-      failure.status === 403 &&
-      (headers['retry-after'] !== undefined ||
-        String(headers['x-ratelimit-remaining']) === '0')
-    );
   }
 
   private static report(props: {

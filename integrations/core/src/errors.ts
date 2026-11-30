@@ -27,6 +27,22 @@ export class TrackerAccountUnsupportedError extends Error {
   }
 }
 
+/** The provider's budget for the credential in use, the app’s installation or a person's Projects token, is used up, so no read with it can start before `resetAt`. */
+export class TrackerRateLimitedError extends Error {
+  override name = 'TrackerRateLimitedError';
+  readonly provider: string;
+  readonly resetAt: Date;
+
+  constructor(props: { provider: string; resetAt: Date; cause?: unknown }) {
+    super(
+      `${props.provider} won’t answer until ${props.resetAt.toISOString()}`,
+      { cause: props.cause },
+    );
+    this.provider = props.provider;
+    this.resetAt = props.resetAt;
+  }
+}
+
 /** The provider refused a person's own Projects token because it was revoked, expired or never valid. The stored token stays until they replace or remove it. */
 export class ProjectsTokenRejectedError extends Error {
   override name = 'ProjectsTokenRejectedError';

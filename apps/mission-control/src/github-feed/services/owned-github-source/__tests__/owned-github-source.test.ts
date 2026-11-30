@@ -120,6 +120,30 @@ describe('OwnedGithubSource kept repositories', () => {
     ]);
   });
 
+  it('passes on what the read spent of GitHub’s budget and when to read again', async () => {
+    const { source, feed } = await new Source().linked('ada');
+    feed.activity = {
+      ...GithubFeedFixtures.activity(),
+      cost: {
+        points: 41,
+        remaining: 450,
+        resetAt: '2026-11-26T13:00:00Z',
+      },
+      readAgainAfter: '2026-11-26T13:00:00Z',
+    };
+
+    const snapshot = await source.read(GithubFeedFixtures.target());
+
+    expect(snapshot.cost).toEqual({
+      points: 41,
+      remaining: 450,
+      resetAt: '2026-11-26T13:00:00Z',
+    });
+    expect(snapshot.readAgainAfter).toBe('2026-11-26T13:00:00Z');
+  });
+});
+
+describe('OwnedGithubSource refusals', () => {
   it('refuses when the connecting person has no linked GitHub account', async () => {
     const { source, feed } = new Source();
 

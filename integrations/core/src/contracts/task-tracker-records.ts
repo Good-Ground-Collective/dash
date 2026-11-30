@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { readBudgetFields } from '#src/contracts/read-budget/read-budget-report.ts';
 import {
   epicSchema,
   initiativeSchema,
@@ -52,6 +53,7 @@ export const trackerSnapshotSchema = z.object({
   tickets: z.array(ticketSchema).describe('The tickets of the epics read.'),
   activity: z.array(ticketActivitySchema),
   truncated: z.boolean().describe('True when a cap cut a list short.'),
+  ...readBudgetFields,
 });
 
 export type TrackerQuery = z.infer<typeof trackerQuerySchema>;

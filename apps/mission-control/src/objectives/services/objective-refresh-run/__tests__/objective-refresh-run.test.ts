@@ -8,6 +8,7 @@ import {
 
 class FakeReads implements ObjectiveReadStarter {
   readonly started: string[] = [];
+  readonly order: string[] = [];
   settledCount = 0;
   private readonly existing: { workflowID: string; status: string } | null;
 
@@ -17,9 +18,14 @@ class FakeReads implements ObjectiveReadStarter {
     this.existing = props.existing;
   }
 
+  async untilReadable(): Promise<void> {
+    this.order.push('untilReadable');
+  }
+
   async start(props: { workflowID: string }): Promise<ObjectiveRead> {
     const existing = this.started.length === 0 ? this.existing : null;
     this.started.push(props.workflowID);
+    this.order.push(`start ${props.workflowID}`);
     const workflowID = existing?.workflowID ?? props.workflowID;
     const status = existing?.status ?? 'ENQUEUED';
     return {
@@ -27,6 +33,7 @@ class FakeReads implements ObjectiveReadStarter {
       status: async () => status,
       settled: async () => {
         this.settledCount += 1;
+        this.order.push('settled');
       },
     };
   }
@@ -41,6 +48,23 @@ describe('FollowUpObjectiveRefreshRun', () => {
     await run.run({ refreshId: 'refresh', reads });
 
     expect(reads.started).toEqual(['refresh-read-1']);
+    expect(reads.order).toEqual(['untilReadable', 'start refresh-read-1']);
+  });
+
+  it('waits until the connection may be read again before the one more read', async () => {
+    const reads = new FakeReads({
+      existing: { workflowID: 'earlier', status: 'PENDING' },
+    });
+
+    await run.run({ refreshId: 'refresh', reads });
+
+    expect(reads.order).toEqual([
+      'untilReadable',
+      'start refresh-read-1',
+      'settled',
+      'untilReadable',
+      'start refresh-read-2',
+    ]);
   });
 
   it.each(['ENQUEUED', 'DELAYED'])(

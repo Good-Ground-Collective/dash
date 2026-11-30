@@ -53,11 +53,17 @@ export interface ObjectiveRecordWriter {
     truncated: boolean;
     syncedAt: Date;
   }): Promise<ObjectiveReplacement>;
-  /** Notes a failed read. The rows from the last good read stay, and a failure older than that read is dropped. */
+  /**
+   * Notes a failed read, or a good read that left the provider's budget nearly spent. The rows
+   * from the last good read stay, and a failure older than that read is dropped. With
+   * `rateLimitedUntil`, no read of the connection starts before then; without it, any earlier
+   * pause ends.
+   */
   recordFailure(props: {
     connectionId: string;
     error: string;
     attemptedAt: Date;
+    rateLimitedUntil?: Date;
   }): Promise<void>;
 }
 
@@ -123,17 +129,24 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     connectionId: string;
     error: string;
     attemptedAt: Date;
+    rateLimitedUntil?: Date;
   }): Promise<void> {
+    const rateLimitedUntil = props.rateLimitedUntil ?? null;
     await this.database.orm
       .insert(objectiveSyncTable)
       .values({
         connectionId: props.connectionId,
         lastAttemptedAt: props.attemptedAt,
         lastError: props.error,
+        rateLimitedUntil,
       })
       .onConflictDoUpdate({
         target: objectiveSyncTable.connectionId,
-        set: { lastAttemptedAt: keptAttempt, lastError: props.error },
+        set: {
+          lastAttemptedAt: keptAttempt,
+          lastError: props.error,
+          rateLimitedUntil,
+        },
         setWhere: sql`${isNull(objectiveSyncTable.lastSyncedAt)} or ${lte(
           objectiveSyncTable.lastSyncedAt,
           props.attemptedAt,
@@ -147,7 +160,11 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     truncated: boolean;
     syncedAt: Date;
   }): Promise<void> {
-    const sync = { lastSyncedAt: props.syncedAt, truncated: props.truncated };
+    const sync = {
+      lastSyncedAt: props.syncedAt,
+      truncated: props.truncated,
+      rateLimitedUntil: null,
+    };
     await props.transaction
       .insert(objectiveSyncTable)
       .values({

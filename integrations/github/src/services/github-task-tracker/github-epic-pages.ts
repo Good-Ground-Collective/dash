@@ -76,7 +76,7 @@ export class PersonalGithubEpicPages implements EpicPages {
     projectId: string;
     after: string | null;
   }): Promise<EpicPage> {
-    const references = githubUserProjectItemsDataSchema.parse(
+    const page = githubUserProjectItemsDataSchema.parse(
       await this.token({
         query: githubTrackerQueries.userProjectItems,
         variables: {
@@ -86,7 +86,8 @@ export class PersonalGithubEpicPages implements EpicPages {
           filter: epicFilter,
         },
       }),
-    ).node?.items;
+    );
+    const references = page.node?.items;
     const nodes = references?.nodes ?? [];
     const ids = nodes.flatMap(({ issueId }) =>
       issueId === null ? [] : [issueId],

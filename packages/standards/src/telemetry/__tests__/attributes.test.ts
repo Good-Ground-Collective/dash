@@ -6,7 +6,7 @@ import {
   genAiAttributes,
   genAiSemconvVersion,
 } from '#src/telemetry/attributes.js';
-import pinnedRelease from '#src/telemetry/semconv-v1.45.0.json' with { type: 'json' };
+import pinnedRelease from '#src/telemetry/semconv-genai-v0.1.0.json' with { type: 'json' };
 
 const pinned = z
   .object({ semconvVersion: z.string(), attributes: z.array(z.string()) })

@@ -28,7 +28,7 @@ export const telemetryAttributesSchema = z
     [genAiAttributes.usageInputTokens]: tokenCount.optional(),
     [genAiAttributes.usageOutputTokens]: tokenCount.optional(),
     [genAiAttributes.usageCacheReadInputTokens]: tokenCount.optional(),
-    [genAiAttributes.usageCacheCreationInputTokens]: tokenCount.optional(),
+    [genAiAttributes.usageCacheWriteInputTokens]: tokenCount.optional(),
     [dashAttributes.usageCostUsd]: z
       .number()
       .nonnegative()

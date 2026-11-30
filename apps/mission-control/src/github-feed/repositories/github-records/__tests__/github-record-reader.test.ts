@@ -257,3 +257,68 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+const resetAt = new Date(fixedNow.getTime() + 45 * 60_000);
+const read = {
+  connectionId: ownedId,
+  viewerLogin: 'ada',
+  records,
+  releaseReads: [],
+  truncated: false,
+};
+
+class Paused {
+  /** When the connection's pause ends, as the next read of it finds out. */
+  static async until() {
+    const [target] = await GithubRecordsDatabase.required(
+      store,
+    ).reader.syncTargets({ connectionId: ownedId, kinds: ['owned'], limit: 1 });
+    return target?.rateLimitedUntil;
+  }
+
+  static async rateLimited(attemptedAt = fixedNow) {
+    await GithubRecordsDatabase.required(store).writer.recordFailure({
+      connectionId: ownedId,
+      error: 'rate limited',
+      attemptedAt,
+      rateLimitedUntil: resetAt,
+    });
+  }
+}
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader rate limit pause',
+  () => {
+    it('hands the reset time a failure stored to the next read of the connection, beside the last good rows', async () => {
+      expect(await Paused.until()).toBeNull();
+      await GithubRecordsDatabase.required(store).writer.replace({
+        ...read,
+        syncedAt: fixedNow,
+      });
+      await Paused.rateLimited(new Date(fixedNow.getTime() + 60_000));
+
+      const [owned] = await GithubRecordsDatabase.required(
+        store,
+      ).reader.recordsFor({ connectedBy: adaId });
+      expect(owned).toMatchObject({ lastError: 'rate limited' });
+      expect(owned?.records.pullRequests).toHaveLength(2);
+      expect(await Paused.until()).toEqual(resetAt);
+    });
+
+    it('ends the pause when a later read is applied or a later failure is not a rate limit', async () => {
+      const { writer } = GithubRecordsDatabase.required(store);
+      await Paused.rateLimited();
+      await writer.replace({ ...read, syncedAt: resetAt });
+      expect(await Paused.until()).toBeNull();
+
+      await Paused.rateLimited(new Date(resetAt.getTime() + 30_000));
+      expect(await Paused.until()).toEqual(resetAt);
+      await writer.recordFailure({
+        connectionId: ownedId,
+        error: 'GitHub answered 502.',
+        attemptedAt: new Date(resetAt.getTime() + 60_000),
+      });
+      expect(await Paused.until()).toBeNull();
+    });
+  },
+);

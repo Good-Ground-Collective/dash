@@ -39,9 +39,16 @@ const objectiveReconcileWorkflowsPropsSchema = z.object({
   refreshDelaySeconds: z
     .number()
     .positive()
+    .default(10)
+    .describe(
+      'How long a requested refresh waits, so a burst of changes to one connection is read once',
+    ),
+  refreshWindowSeconds: z
+    .number()
+    .positive()
     .default(900)
     .describe(
-      'How long a requested refresh waits after the first request of a burst; at most one refresh a connection starts in each such window',
+      'The least time between the starts of two reads of one connection that a requested refresh causes, counted from the last read whoever started it, so a busy tracker can’t spend the provider’s hourly budget',
     ),
 });
 
@@ -51,19 +58,22 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
  * Durable objective reads: every 15 minutes, for one person straight after they connect, for
- * a connection whose suspension lifted, and within 15 minutes of the tracker reporting a change. Each
+ * a connection whose suspension lifted, and shortly after the tracker reports a change. Each
  * enqueues one workflow per connection on a queue that reads two connections at a time. A
  * connection whose read is still queued or running is not enqueued again; the later request
  * attaches to the earlier read, so two reads of one connection never overlap.
  *
- * A requested refresh waits in a debounce first. Its ceiling equals its delay, so the refresh
- * starts exactly one delay after the burst's first request, and every request in between joins
- * it. The next burst can only begin after that refresh has started, so a connection starts at
- * most one refresh per delay however steadily the tracker changes; each read spends GitHub's
- * shared GraphQL budget. The refresh then enqueues the read. If it finds an earlier read that has already
+ * A requested refresh waits in a debounce first: each further request for the connection
+ * pushes the start back by the delay, up to a ceiling of one refresh window after the burst's
+ * first request, so steady changes can't postpone it for ever, and the whole burst becomes one
+ * refresh. The refresh then enqueues the read. If it finds an earlier read that has already
  * started, running or just finished, that read may have fetched before the change, so the
  * refresh waits for it to end and enqueues exactly one further read. A read that stored new
  * objectives tells every open browser.
+ *
+ * Refreshes never start reads of one connection closer together than the refresh window, from
+ * the start of the connection's last read, whoever started it. A request inside the window
+ * waits for its end, and every request until then is part of the same refresh.
  *
  * A daily sweep of orphaned overlays runs beside the reads as a single step. It is not per
  * connection, because an orphan belongs to a person and a node, not to a connection.
@@ -73,6 +83,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private readonly orphans: ObjectiveOrphans;
   private readonly liveEvents: LiveEvents;
   private readonly refreshDelaySeconds: number;
+  private readonly refreshWindowSeconds: number;
   private readonly refreshRun = new FollowUpObjectiveRefreshRun();
   private registered: {
     connection: ConnectionWorkflow;
@@ -88,6 +99,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     this.orphans = parsed.orphans;
     this.liveEvents = parsed.liveEvents;
     this.refreshDelaySeconds = parsed.refreshDelaySeconds;
+    this.refreshWindowSeconds = parsed.refreshWindowSeconds;
   }
 
   async activate(): Promise<void> {
@@ -126,18 +138,23 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
   }
 
   /**
-   * Requests a read of the connection after a short delay. Requests for one connection within
-   * the delay are one refresh, durable across a restart. If an earlier read has already started
-   * when the refresh fires, one further read follows it; otherwise the refresh attaches to the
-   * queued read.
+   * Requests a read of the connection after a short delay, or when the refresh window since the
+   * connection's last read ends, whichever is later. Requests for one connection until then are
+   * one refresh, durable across a restart. If an earlier read has already started when the
+   * refresh fires, one further read follows it; otherwise the refresh attaches to the queued
+   * read.
    */
   async requestRefresh(props: { connectionId: string }): Promise<void> {
     if (this.registered === null) {
       throw new ObjectiveReconcileNotRegisteredError();
     }
+    const windowWaitMs = await DBOS.runStep(
+      () => this.windowWaitMs(props.connectionId),
+      { ...workStepRetries, name: 'objectiveRefreshWindowOfRequest' },
+    );
     await this.registered.refresh.debounce(
       `objective-refresh-${props.connectionId}`,
-      this.refreshDelaySeconds * 1000,
+      Math.max(this.refreshDelaySeconds * 1000, windowWaitMs),
       props.connectionId,
     );
   }
@@ -167,7 +184,8 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
       refresh: new Debouncer({
         workflow: refresh,
         startWorkflowParams: { queueName: refreshQueueName },
-        debounceTimeoutMs: this.refreshDelaySeconds * 1000,
+        debounceTimeoutMs:
+          Math.max(this.refreshDelaySeconds, this.refreshWindowSeconds) * 1000,
       }),
       person: DBOS.registerWorkflow(
         async (userId: string) => {
@@ -202,6 +220,21 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     };
   }
 
+  /** How long until the refresh window since the connection's last read ends; 0 once it has, or when it was never read. */
+  private async windowWaitMs(connectionId: string): Promise<number> {
+    const lastAttemptedAt = await this.reconcile.lastAttemptedAt({
+      connectionId,
+    });
+    return lastAttemptedAt === null
+      ? 0
+      : Math.max(
+          0,
+          lastAttemptedAt.getTime() +
+            this.refreshWindowSeconds * 1000 -
+            Date.now(),
+        );
+  }
+
   /** The refresh workflow: `FollowUpObjectiveRefreshRun` over durable reads of the connection. */
   private registerRefresh(connection: ConnectionWorkflow) {
     return DBOS.registerWorkflow(
@@ -209,6 +242,15 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         await this.refreshRun.run({
           refreshId: DBOS.workflowID ?? connectionId,
           reads: {
+            untilReadable: async () => {
+              const waitMs = await DBOS.runStep(
+                () => this.windowWaitMs(connectionId),
+                { name: 'objectiveRefreshWindow' },
+              );
+              if (waitMs > 0) {
+                await DBOS.sleepms(waitMs);
+              }
+            },
             start: async ({ workflowID }) => {
               const read = await this.startRead({
                 connection,

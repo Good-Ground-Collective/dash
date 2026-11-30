@@ -25,6 +25,7 @@ interface StoredSync {
   lastAttemptedAt: Date;
   lastError: string | null;
   truncated: boolean | null;
+  rateLimitedUntil: Date | null;
   records: ObjectiveRecords;
 }
 
@@ -64,7 +65,15 @@ export class InMemoryObjectiveRecords
             target.connectedBy === props.connectedBy),
       )
       .toSorted((left, right) => attempted(left) - attempted(right))
-      .slice(0, props.limit);
+      .slice(0, props.limit)
+      .map((target) => {
+        const sync = this.syncs.get(target.connectionId);
+        return {
+          ...target,
+          lastAttemptedAt: sync?.lastAttemptedAt ?? null,
+          rateLimitedUntil: sync?.rateLimitedUntil ?? null,
+        };
+      });
   }
 
   async recordsFor(props: {
@@ -106,6 +115,7 @@ export class InMemoryObjectiveRecords
       lastAttemptedAt: props.syncedAt,
       lastError: null,
       truncated: props.truncated,
+      rateLimitedUntil: null,
       records: props.records,
     });
     return { applied: true, orphaned: this.orphaned, restored: this.restored };
@@ -115,6 +125,7 @@ export class InMemoryObjectiveRecords
     connectionId: string;
     error: string;
     attemptedAt: Date;
+    rateLimitedUntil?: Date;
   }): Promise<void> {
     const stored = this.syncs.get(props.connectionId);
     this.syncs.set(props.connectionId, {
@@ -122,6 +133,7 @@ export class InMemoryObjectiveRecords
       lastAttemptedAt: props.attemptedAt,
       lastError: props.error,
       truncated: stored?.truncated ?? null,
+      rateLimitedUntil: props.rateLimitedUntil ?? null,
       records: stored?.records ?? InMemoryObjectiveRecords.empty(),
     });
   }

@@ -1,20 +1,10 @@
-import {
-  and,
-  eq,
-  gt,
-  inArray,
-  isNull,
-  lt,
-  lte,
-  ne,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, eq, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import type {
   GithubRecords,
   GithubReleaseRead,
 } from '#src/github-feed/contracts/github-records.ts';
+import { GithubReleaseCoverage } from '#src/github-feed/repositories/github-records/github-release-coverage.ts';
 import { recentActivityRetentionMs } from '#src/github-feed/definitions/feed-retention/feed-retention.ts';
 import {
   githubAssignmentTable,
@@ -70,11 +60,17 @@ export interface GithubRecordWriter {
     truncated: boolean;
     syncedAt: Date;
   }): Promise<{ applied: boolean }>;
-  /** Notes a failed read. The rows from the last good read stay, and a failure older than that read is dropped. */
+  /**
+   * Notes a failed read, or a good read that left GitHub's budget nearly spent. The rows from
+   * the last good read stay, and a failure older than that read is dropped. With
+   * `rateLimitedUntil`, no read of the connection starts before then; without it, any earlier
+   * pause ends. A read that `replace` applies ends any pause.
+   */
   recordFailure(props: {
     connectionId: string;
     error: string;
     attemptedAt: Date;
+    rateLimitedUntil?: Date;
   }): Promise<void>;
 }
 
@@ -133,13 +129,16 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
     connectionId: string;
     error: string;
     attemptedAt: Date;
+    rateLimitedUntil?: Date;
   }): Promise<void> {
+    const rateLimitedUntil = props.rateLimitedUntil ?? null;
     await this.database.orm
       .insert(githubSyncTable)
       .values({
         connectionId: props.connectionId,
         lastAttemptedAt: props.attemptedAt,
         lastError: props.error,
+        rateLimitedUntil,
       })
       .onConflictDoUpdate({
         target: githubSyncTable.connectionId,
@@ -148,6 +147,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
             'greatest("github_sync"."last_attempted_at", excluded."last_attempted_at")',
           ),
           lastError: props.error,
+          rateLimitedUntil,
         },
         setWhere: sql`${isNull(githubSyncTable.lastSyncedAt)} or ${lte(
           githubSyncTable.lastSyncedAt,
@@ -186,7 +186,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
           ),
         ),
       );
-    const covered = DrizzleGithubRecordWriter.covered(releaseReads);
+    const covered = GithubReleaseCoverage.of(releaseReads);
     await transaction
       .delete(githubReleaseTable)
       .where(
@@ -202,30 +202,6 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
       );
   }
 
-  /**
-   * Matches releases a read covered. A partial read cannot establish coverage of ties at its oldest
-   * creation time, but a release it returned that is not among the published ones is a draft now, or outside
-   * the window.
-   */
-  private static covered(releaseReads: readonly GithubReleaseRead[]) {
-    return releaseReads.flatMap((read) => {
-      const { repositoryNodeId, oldestCreatedAt, returnedIds } = read;
-      const repository = eq(
-        githubReleaseTable.repositoryNodeId,
-        repositoryNodeId,
-      );
-      const newer =
-        oldestCreatedAt === null
-          ? []
-          : [gt(githubReleaseTable.createdAt, new Date(oldestCreatedAt))];
-      return read.exhaustive
-        ? [repository]
-        : [...newer, inArray(githubReleaseTable.nodeId, returnedIds)].map(
-            (match) => and(repository, match),
-          );
-    });
-  }
-
   private static async recordSync(props: {
     transaction: Transaction;
     connectionId: string;
@@ -237,6 +213,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
       viewerLogin: props.viewerLogin,
       lastSyncedAt: props.syncedAt,
       truncated: props.truncated,
+      rateLimitedUntil: null,
     };
     await props.transaction
       .insert(githubSyncTable)

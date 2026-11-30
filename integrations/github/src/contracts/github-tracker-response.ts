@@ -1,6 +1,8 @@
 import type { Priority } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { githubRateLimitSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
+
 const priorityPattern = /^\s*P(?<rank>[123])\b/iu;
 const priorities: readonly Priority[] = ['P1', 'P2', 'P3'];
 
@@ -44,12 +46,24 @@ const issueSchema = z.object({
   state: issueStateSchema,
   closedAt: timestampSchema.nullable(),
   updatedAt: timestampSchema,
-  labels: labelsSchema
-    .nullable()
-    .transform((labels) => labels ?? { epic: false, priority: null }),
 });
 
-export const githubTicketNodeSchema = issueSchema.extend({
+const noLabels = { epic: false, priority: null };
+
+/** What a sub-issue shows when the details query has no answer for it. */
+export const githubNoTicketDetail = {
+  labels: noLabels,
+  assignees: [],
+  comments: { nodes: [] },
+  closedByPullRequestsReferences: null,
+};
+
+export const githubTicketNodeSchema = issueSchema;
+
+/** What the second query adds to a sub-issue: the connections GitHub prices once per parent. */
+export const githubTicketDetailSchema = z.object({
+  id: z.string().min(1),
+  labels: labelsSchema.nullable().transform((labels) => labels ?? noLabels),
   assignees: z
     .object({ nodes: z.array(z.object({ login: z.string().min(1) })) })
     .transform(({ nodes }) => nodes.map(({ login }) => login)),
@@ -79,6 +93,7 @@ const epicContentSchema = z
   .discriminatedUnion('__typename', [
     issueSchema.extend({
       __typename: z.literal('Issue'),
+      labels: labelsSchema.nullable().transform((labels) => labels ?? noLabels),
       subIssues: z.object({
         totalCount: z.int().nonnegative(),
         nodes: z.array(githubTicketNodeSchema),
@@ -164,14 +179,22 @@ const projectsConnectionSchema = z.object({
 });
 
 export const githubProjectsDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
   organization: projectsConnectionSchema.nullable(),
 });
 
 export const githubUserProjectsDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
   user: projectsConnectionSchema.nullable(),
 });
 
+export const githubTicketDetailsDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
+  nodes: z.array(githubTicketDetailSchema.nullable()),
+});
+
 export const githubEpicsDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
   node: z
     .object({
       items: z.object({
@@ -186,6 +209,7 @@ export const githubEpicsDataSchema = z.object({
 });
 
 export const githubUserProjectItemsDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
   node: z
     .object({
       items: z.object({
@@ -200,6 +224,7 @@ export const githubUserProjectItemsDataSchema = z.object({
 });
 
 export const githubProjectIssuesDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
   nodes: z
     .array(epicContentSchema.nullable())
     .describe(
@@ -209,6 +234,7 @@ export const githubProjectIssuesDataSchema = z.object({
 
 export type GithubItemReference = z.infer<typeof githubItemReferenceSchema>;
 export type GithubTicketNode = z.infer<typeof githubTicketNodeSchema>;
+export type GithubTicketDetail = z.infer<typeof githubTicketDetailSchema>;
 export type GithubEpicItem = z.infer<typeof githubEpicItemSchema>;
 export type GithubEpicIssue = NonNullable<GithubEpicItem['content']>;
 export type GithubProject = NonNullable<

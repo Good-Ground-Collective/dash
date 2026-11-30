@@ -1,5 +1,5 @@
 {
-  "id": "d0b96d5a-3459-405b-bf44-cc5f0a2b37c5",
+  "id": "0c4f67a6-b16b-4ed7-ae29-261549621146",
   "prevId": "1c1991d2-b7ec-47a4-8548-3b31c147c0aa",
   "version": "7",
   "dialect": "postgresql",
@@ -200,117 +200,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.agent_session_usage": {
-      "name": "agent_session_usage",
-      "schema": "",
-      "columns": {
-        "reported_by": {
-          "name": "reported_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "measure": {
-          "name": "measure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "series": {
-          "name": "series",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_time_unix_nano": {
-          "name": "start_time_unix_nano",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "time_unix_nano": {
-          "name": "time_unix_nano",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "agent_session_usage_updated_at_idx": {
-          "name": "agent_session_usage_updated_at_idx",
-          "columns": [
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "agent_session_usage_reported_by_user_id_fk": {
-          "name": "agent_session_usage_reported_by_user_id_fk",
-          "tableFrom": "agent_session_usage",
-          "tableTo": "user",
-          "columnsFrom": [
-            "reported_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "agent_session_usage_pk": {
-          "name": "agent_session_usage_pk",
-          "columns": [
-            "reported_by",
-            "session_id",
-            "measure",
-            "model",
-            "series",
-            "start_time_unix_nano"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -3316,6 +3205,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": false
+        },
+        "rate_limited_until": {
+          "name": "rate_limited_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -4137,6 +4032,12 @@
         "truncated": {
           "name": "truncated",
           "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate_limited_until": {
+          "name": "rate_limited_until",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

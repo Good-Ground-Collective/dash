@@ -19,6 +19,7 @@ interface StoredSync {
   lastAttemptedAt: Date;
   lastError: string | null;
   truncated: boolean | null;
+  rateLimitedUntil: Date | null;
   records: GithubRecords | null;
 }
 
@@ -55,6 +56,8 @@ export class InMemoryGithubRecords
       .slice(0, props.limit)
       .map((target) => ({
         ...target,
+        rateLimitedUntil:
+          this.syncs.get(target.connectionId)?.rateLimitedUntil ?? null,
         failingRepositories: this.failingRepositories(target.connectionId),
       }));
   }
@@ -164,6 +167,7 @@ export class InMemoryGithubRecords
       lastAttemptedAt: triedLater ? stored.lastAttemptedAt : props.syncedAt,
       lastError: triedLater ? stored.lastError : null,
       truncated: props.truncated,
+      rateLimitedUntil: null,
       records: InMemoryGithubRecords.withRetained({
         read: props.records,
         releaseReads: props.releaseReads,
@@ -178,6 +182,7 @@ export class InMemoryGithubRecords
     connectionId: string;
     error: string;
     attemptedAt: Date;
+    rateLimitedUntil?: Date;
   }): Promise<void> {
     const stored = this.syncs.get(props.connectionId);
     if (
@@ -197,6 +202,7 @@ export class InMemoryGithubRecords
       lastAttemptedAt: new Date(attemptedAt),
       lastError: props.error,
       truncated: stored?.truncated ?? null,
+      rateLimitedUntil: props.rateLimitedUntil ?? null,
       records: stored?.records ?? null,
     });
   }

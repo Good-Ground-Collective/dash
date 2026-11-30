@@ -1,3 +1,4 @@
+import { githubRateLimitFields } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 import { GithubRepositoryBatches } from '#src/contracts/github-repository-batches.ts';
 
 /** GitHub Actions' App id: check suites from it are workflow runs. */
@@ -110,6 +111,7 @@ query DashActivity(
   $assignedQuery: String!, $assignedAfter: String, $withAssigned: Boolean!
   $mergedQuery: String!, $mergedAfter: String, $withMerged: Boolean!
 ) {
+  ${githubRateLimitFields}
   review: search(type: ISSUE, query: $reviewQuery, first: $pageSize, after: $reviewAfter) @include(if: $withReview) {
     ${pageInfo} nodes { ${countedPullRequestFields} }
   }
@@ -132,10 +134,10 @@ export const githubActivityQueries = {
   search: searchDocument,
 
   defaultBranches(count: number): string {
-    return `query DashDefaultBranches(${GithubRepositoryBatches.declarations(count)}) {${GithubRepositoryBatches.aliases(
-      {
-        count,
-        fields: `
+    return `query DashDefaultBranches(${GithubRepositoryBatches.declarations(count)}) {
+  ${githubRateLimitFields}${GithubRepositoryBatches.aliases({
+    count,
+    fields: `
     ${repositoryFields}
     defaultBranchRef {
       name
@@ -150,8 +152,7 @@ export const githubActivityQueries = {
         }
       }
     }`,
-      },
-    )}\n}`;
+  })}\n}`;
   },
 
   /**
@@ -159,13 +160,12 @@ export const githubActivityQueries = {
    * refused a repository's releases, and that must cost only the releases, not the runs.
    */
   releases(count: number): string {
-    return `query DashReleases(${GithubRepositoryBatches.declarations(count)}) {${GithubRepositoryBatches.aliases(
-      {
-        count,
-        fields: `
+    return `query DashReleases(${GithubRepositoryBatches.declarations(count)}) {
+  ${githubRateLimitFields}${GithubRepositoryBatches.aliases({
+    count,
+    fields: `
     id
     releases(first: ${githubReleaseCount}, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { ${releaseFields} } }`,
-      },
-    )}\n}`;
+  })}\n}`;
   },
 };
