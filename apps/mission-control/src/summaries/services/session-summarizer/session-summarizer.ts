@@ -115,6 +115,18 @@ export class OpenAiSessionSummarizer implements SessionSummarizer {
     }
   }
 
+  /** Builds the summarizer on its own OpenAI client: no retries, since the caller owns them, and a 30-second timeout. */
+  static fromSettings(
+    settings: OpenAiSessionSummarizerProps['settings'] & { apiKey: string },
+  ): OpenAiSessionSummarizer {
+    const client = new OpenAI({
+      apiKey: settings.apiKey,
+      maxRetries: 0,
+      timeout: 30_000,
+    });
+    return new OpenAiSessionSummarizer({ client, settings });
+  }
+
   /** Escapes `<` and `>` so a message holding `</message>` can't close the data block early. */
   static promptFor(input: string): string {
     const escaped = input.replaceAll('<', '&lt;').replaceAll('>', '&gt;');

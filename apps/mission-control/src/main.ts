@@ -153,14 +153,7 @@ const summarySpend = new DrizzleSummarySpendRepository({ database });
 const summarizer =
   config.summaries === null
     ? null
-    : new OpenAiSessionSummarizer({
-        client: new OpenAI({
-          apiKey: config.summaries.apiKey,
-          maxRetries: 0,
-          timeout: 30_000,
-        }),
-        settings: config.summaries,
-      });
+    : OpenAiSessionSummarizer.fromSettings(config.summaries);
 const summaryBudget =
   config.summaries === null || summarizer === null
     ? null
