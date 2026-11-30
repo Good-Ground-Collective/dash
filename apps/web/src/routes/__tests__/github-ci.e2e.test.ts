@@ -260,13 +260,13 @@ test('on a phone the CI tab keeps tiles two by two, tappable squares and full-wi
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('the CI tab shows a default branch past the hundredth of the 110 the many-repos stub serves', async () => {
+test('the CI tab shows the 101st of the 110 default branches the many-repos stub serves', async () => {
   await Ci.scenario('many-repos');
   await page.goto('/github?tab=ci');
 
   const squares = page.getByRole('list', { name: 'Repos by watched state' });
   await expect(
-    squares.getByRole('button', { name: /^owner-3\/repo-099/u }),
+    squares.getByRole('button', { name: /^owner-0\/repo-100/u }),
   ).toBeVisible();
 });
 
