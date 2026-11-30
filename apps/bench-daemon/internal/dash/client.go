@@ -67,7 +67,7 @@ func (c *Client) FetchBenchConfig(ctx context.Context, benchID, key, goos string
 	if err != nil {
 		return standards.BenchConfigV1{}, fmt.Errorf("reach Dash: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 		return standards.BenchConfigV1{}, ErrKeyRejected

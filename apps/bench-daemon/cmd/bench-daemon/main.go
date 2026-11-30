@@ -5,17 +5,22 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"runtime"
+	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
 
+const requestTimeout = 30 * time.Second
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	context.AfterFunc(ctx, stop)
 	defer stop()
 
 	if err := run(ctx); err != nil {
@@ -36,6 +41,8 @@ func run(ctx context.Context) error {
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
+
+		HTTPClient: &http.Client{Timeout: requestTimeout},
 	}
 	return daemon.Execute(ctx, os.Args[1:])
 }

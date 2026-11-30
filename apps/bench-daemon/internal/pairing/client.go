@@ -12,7 +12,10 @@ import (
 	"time"
 )
 
-const maxAnswerBytes = 1 << 20
+const (
+	maxAnswerBytes = 1 << 20
+	maxRetryWait   = 60 * time.Second
+)
 
 // WaitFunc pauses for d, or returns early with the context's error.
 type WaitFunc func(ctx context.Context, d time.Duration) error
@@ -84,6 +87,8 @@ func (c *Client) RequestCode(ctx context.Context) (DeviceCode, error) {
 // CollectKey polls Dash until the person approves the code, and returns the
 // key. It gives up with ErrDenied, ErrExpired or ErrInvalidGrant when Dash says
 // the code is no use, and with ErrExpired when the code's lifetime passes.
+// Transport errors and 5xx answers without a flow error are retried with a
+// growing wait until then.
 func (c *Client) CollectKey(ctx context.Context, code DeviceCode) (Paired, error) {
 	lifetime := time.Duration(code.ExpiresIn) * time.Second
 	if lifetime <= 0 {
@@ -97,8 +102,9 @@ func (c *Client) CollectKey(ctx context.Context, code DeviceCode) (Paired, error
 		interval = defaultInterval
 	}
 
+	failures := 0
 	for {
-		if err := c.wait(pollCtx, interval); err != nil {
+		if err := c.wait(pollCtx, backoff(interval, failures)); err != nil {
 			return Paired{}, c.stopped(ctx, err)
 		}
 
@@ -109,8 +115,27 @@ func (c *Client) CollectKey(ctx context.Context, code DeviceCode) (Paired, error
 		if poll.approved {
 			return poll.paired, nil
 		}
+		if poll.retry {
+			failures++
+			continue
+		}
+		failures = 0
 		interval += poll.slowDown
 	}
+}
+
+// backoff is how long to wait before the next poll: the interval Dash asked
+// for, doubled for each poll in a row that failed to get an answer, up to
+// maxRetryWait.
+func backoff(interval time.Duration, failures int) time.Duration {
+	wait := interval
+	for range failures {
+		wait *= 2
+		if wait >= maxRetryWait {
+			return max(interval, maxRetryWait)
+		}
+	}
+	return wait
 }
 
 func (c *Client) stopped(parent context.Context, err error) error {
@@ -124,13 +149,20 @@ type pollResult struct {
 	approved bool
 	paired   Paired
 	slowDown time.Duration
+
+	// retry means Dash could not be reached or failed without a flow answer, so
+	// the same poll should be tried again after a longer wait.
+	retry bool
 }
 
 func (c *Client) pollOnce(ctx context.Context, deviceCode string) (pollResult, error) {
 	request := keyRequest{GrantType: deviceGrantType, DeviceCode: deviceCode, ClientID: benchDaemonClientID}
 	status, body, err := c.post(ctx, c.keyURL, request)
 	if err != nil {
-		return pollResult{}, err
+		if ctx.Err() != nil {
+			return pollResult{}, err
+		}
+		return pollResult{retry: true}, nil
 	}
 	if status == http.StatusOK {
 		paired, err := readPaired(body)
@@ -139,6 +171,9 @@ func (c *Client) pollOnce(ctx context.Context, deviceCode string) (pollResult, e
 
 	var refused refusal
 	if err := json.Unmarshal(body, &refused); err != nil || refused.Error == "" {
+		if status >= http.StatusInternalServerError {
+			return pollResult{retry: true}, nil
+		}
 		return pollResult{}, fmt.Errorf("collect the bench key: %w: status %d", ErrUnexpectedAnswer, status)
 	}
 
@@ -148,6 +183,9 @@ func (c *Client) pollOnce(ctx context.Context, deviceCode string) (pollResult, e
 	case "slow_down":
 		return pollResult{slowDown: slowDownStep}, nil
 	case "access_denied":
+		if refused.Description != "" {
+			return pollResult{}, fmt.Errorf("%w: %s", ErrDenied, refused.Description)
+		}
 		return pollResult{}, ErrDenied
 	case "expired_token":
 		return pollResult{}, ErrExpired
@@ -186,7 +224,7 @@ func (c *Client) post(ctx context.Context, target string, payload any) (int, []b
 	if err != nil {
 		return 0, nil, fmt.Errorf("reach Dash: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes))
 	if err != nil {

@@ -30,7 +30,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 		return err
 	}
 	if err != nil {
-		d.say("Could not reach Dash: %v", err)
+		d.say("Could not reach Dash.")
 		return err
 	}
 

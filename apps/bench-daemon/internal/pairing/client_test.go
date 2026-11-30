@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,8 +117,8 @@ func TestCollectKeyStopsWhenDashSaysTheCodeIsNoUse(t *testing.T) {
 			pairing.ErrUnexpectedAnswer,
 		},
 		{
-			"a body that is not a flow answer",
-			dashtest.Answer{Status: http.StatusBadGateway, Body: `<html>bad gateway</html>`},
+			"a 4xx the flow does not define",
+			dashtest.Answer{Status: http.StatusNotFound, Body: `<html>not found</html>`},
 			pairing.ErrUnexpectedAnswer,
 		},
 	}
@@ -140,6 +141,95 @@ func TestCollectKeyStopsWhenDashSaysTheCodeIsNoUse(t *testing.T) {
 				t.Errorf("polls = %d, want %d", got, want)
 			}
 		})
+	}
+}
+
+func TestCollectKeyRetriesWhenDashFailsWithoutAnAnswer(t *testing.T) {
+	server := dashtest.New(t, dashtest.Options{
+		PollAnswers: []dashtest.Answer{
+			{Status: http.StatusBadGateway, Body: `<html>bad gateway</html>`},
+			{Status: http.StatusBadGateway, Body: `<html>bad gateway</html>`},
+			dashtest.Approved(),
+		},
+		APIKey:  "bench-key-1",
+		BenchID: "bench-7",
+	})
+	waits := &recordedWaits{}
+	client := newClient(t, server.URL, waits)
+	code, err := client.RequestCode(t.Context())
+	if err != nil {
+		t.Fatalf("RequestCode() failed: %v", err)
+	}
+
+	paired, err := client.CollectKey(t.Context(), code)
+	if err != nil {
+		t.Fatalf("CollectKey() failed: %v", err)
+	}
+
+	if paired.APIKey != "bench-key-1" {
+		t.Errorf("CollectKey() did not collect the key Dash issued")
+	}
+	want := []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second}
+	if diff := cmp.Diff(want, waits.waits); diff != "" {
+		t.Errorf("waits between polls mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestCollectKeyRetriesWhenDashCannotBeReached(t *testing.T) {
+	server := dashtest.New(t, dashtest.Options{})
+	waits := &recordedWaits{}
+	client := newClient(t, server.URL, waits)
+	code, err := client.RequestCode(t.Context())
+	if err != nil {
+		t.Fatalf("RequestCode() failed: %v", err)
+	}
+	server.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	client, err = pairing.New(pairing.Options{
+		BaseURL: server.URL,
+		Wait: func(ctx context.Context, d time.Duration) error {
+			waits.waits = append(waits.waits, d)
+			if len(waits.waits) == 4 {
+				cancel()
+			}
+			return ctx.Err()
+		},
+	})
+	if err != nil {
+		t.Fatalf("pairing.New() failed: %v", err)
+	}
+	waits.waits = nil
+
+	_, err = client.CollectKey(ctx, code)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("CollectKey() error = %v, want %v", err, context.Canceled)
+	}
+	want := []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second, 40 * time.Second}
+	if diff := cmp.Diff(want, waits.waits); diff != "" {
+		t.Errorf("waits between polls mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestCollectKeyNamesWhyDashDeniedTheCode(t *testing.T) {
+	denial := dashtest.Answer{
+		Status: http.StatusBadRequest,
+		Body:   `{"error":"access_denied","error_description":"Another person already has a bench with that name."}`,
+	}
+	server := dashtest.New(t, dashtest.Options{PollAnswers: []dashtest.Answer{denial}})
+	client := newClient(t, server.URL, &recordedWaits{})
+	code, err := client.RequestCode(t.Context())
+	if err != nil {
+		t.Fatalf("RequestCode() failed: %v", err)
+	}
+
+	_, err = client.CollectKey(t.Context(), code)
+
+	if !errors.Is(err, pairing.ErrDenied) {
+		t.Errorf("CollectKey() error = %v, want %v", err, pairing.ErrDenied)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Another person already has a bench with that name.") {
+		t.Errorf("CollectKey() error = %v, want it to say why", err)
 	}
 }
 
