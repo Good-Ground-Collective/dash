@@ -101,6 +101,29 @@ describe('MissionControlObjectivesLoader', () => {
     expect(visit.asked).toEqual(['active,parked,done']);
     expect(read).toMatchObject({ anyInitiative: false });
   });
+});
+
+describe('MissionControlObjectivesLoader when Mission Control fails', () => {
+  it('keeps the loaded objectives when only the every-status check fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const visit = new ObjectivesVisit({
+      href: '/',
+      answer: (statuses) =>
+        statuses === 'active'
+          ? Response.json({ connections: [connection], initiatives: [] })
+          : new Response('down', { status: 503 }),
+    });
+
+    const read = await loader.read(visit.event);
+
+    expect(visit.asked).toEqual(['active', 'active,parked,done']);
+    expect(read).toMatchObject({
+      status: 'loaded',
+      objectives: { initiatives: [] },
+      anyInitiative: false,
+    });
+    expect(warn).toHaveBeenCalledOnce();
+  });
 
   it('reports a failed read without failing the page', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

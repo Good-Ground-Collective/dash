@@ -275,12 +275,11 @@ test('a field the tracker took over since the page loaded is explained, not save
     'GitHub already sets this, so change it there.',
   );
   await page.keyboard.press('Escape');
+  await Objectives.openMenu('Docs refresh');
+  await expect(menu.getByRole('alert')).toHaveCount(0);
   await page.reload();
   await expect(
-    Objectives.panel()
-      .getByRole('listitem')
-      .filter({ hasText: 'Docs refresh' })
-      .first(),
+    Objectives.panel().locator('[data-objective="PVT_docs"]'),
   ).toContainText('P1');
 });
 
