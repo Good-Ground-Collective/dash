@@ -13,7 +13,7 @@ const now = new Date('2026-11-27T12:00:00Z');
 
 class Sample {
   static view(state: BriefingState): BriefingView {
-    return new BriefingView({ state, now });
+    return new BriefingView({ state });
   }
 
   static loaded(overrides: Parameters<typeof SampleBriefings.briefings>[0]) {
@@ -54,7 +54,6 @@ describe('BriefingView, a good briefing', () => {
 
   it('says only when it was generated, never how old its data is', () => {
     expect(view.generated).toBe('Generated 20 minutes ago');
-    expect(view.stale).toBe(false);
   });
 
   it('lists the sources that held something', () => {
@@ -89,20 +88,6 @@ describe('BriefingView, model text that looks like a link', () => {
     });
 
     expect(view.sections?.opening).toEqual([{ text, href: null }]);
-  });
-});
-
-describe('BriefingView, a stale snapshot', () => {
-  it('flags a snapshot older than three hours, and not one exactly three hours old', () => {
-    const at = (hours: number) =>
-      Sample.loaded({
-        latest: SampleBriefings.run({
-          snapshotAt: new Date(now.getTime() - hours * 3_600_000),
-        }),
-      }).stale;
-
-    expect(at(3)).toBe(false);
-    expect(at(3.01)).toBe(true);
   });
 });
 

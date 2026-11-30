@@ -15,23 +15,17 @@ export type BriefingCardStatus = 'failed' | 'unconfigured' | 'empty' | 'ready';
 
 export const briefingViewPropsSchema = z.object({
   state: z.custom<BriefingState>(),
-  now: z.date(),
 });
 
 export type BriefingViewProps = z.input<typeof briefingViewPropsSchema>;
 
-/** Hours after which a snapshot reads as stale. */
-const staleAfterMilliseconds = 3 * 60 * 60 * 1000;
-
-/** What the Briefing card shows for the briefings it holds at `now`. */
+/** What the Briefing card shows for the briefings it holds. */
 export class BriefingView {
   private readonly state: BriefingState;
-  private readonly now: Date;
 
   constructor(props: BriefingViewProps) {
     const valid = briefingViewPropsSchema.parse(props);
     this.state = valid.state;
-    this.now = valid.now;
   }
 
   get status(): BriefingCardStatus {
@@ -56,16 +50,6 @@ export class BriefingView {
     return latest === null || latest === undefined
       ? null
       : BriefingWording.generated(latest.finishedAt);
-  }
-
-  /** Whether the data the briefing was written from is more than three hours old now. */
-  get stale(): boolean {
-    const snapshotAt = this.loaded?.latest?.snapshotAt;
-    return (
-      snapshotAt !== null &&
-      snapshotAt !== undefined &&
-      this.now.getTime() - snapshotAt.getTime() > staleAfterMilliseconds
-    );
   }
 
   get sources(): string[] {

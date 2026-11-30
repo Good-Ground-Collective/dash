@@ -20,7 +20,7 @@
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
 
-  let { briefing, now }: { briefing: BriefingState; now: Date } = $props();
+  let { briefing }: { briefing: BriefingState } = $props();
 
   const client = HttpBriefings.inBrowser({ baseUrl: API_BASE_URL });
   const liveEvents = getLiveEventStream();
@@ -36,7 +36,7 @@
   let latestRead = 0;
   const ended = new Set<string>();
 
-  let view = $derived(new BriefingView({ state: reread ?? briefing, now }));
+  let view = $derived(new BriefingView({ state: reread ?? briefing }));
   let run = $derived(
     runState ?? BriefingRun.reconcile(view.running, { ended }),
   );
@@ -158,9 +158,7 @@
   {#snippet aside()}
     <span class="meta">
       {#if view.generated !== null}
-        <span class:stale={view.stale}>
-          {view.generated}{view.stale ? ' · stale' : ''}
-        </span>
+        <span>{view.generated}</span>
       {/if}
     </span>
   {/snippet}
@@ -302,9 +300,5 @@
     flex-wrap: wrap;
     min-width: 0;
     gap: var(--space-1) var(--space-3);
-  }
-
-  .stale {
-    color: var(--warn);
   }
 </style>
