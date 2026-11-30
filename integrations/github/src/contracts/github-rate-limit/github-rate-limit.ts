@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** What GitHub's `rateLimit` field says about the installation's hourly GraphQL budget after a query. */
+/** What GitHub's `rateLimit` field says about the hourly GraphQL budget of the token in use, an installation's or a person's, after a query. */
 export const githubRateLimitSchema = z.object({
   cost: z.int().nonnegative().describe('Points this query spent.'),
   remaining: z.int().nonnegative().describe('Points left in the hour.'),
@@ -14,7 +14,7 @@ export const githubRateLimitFields = 'rateLimit { cost remaining resetAt }';
 
 export type GithubRateLimit = z.infer<typeof githubRateLimitSchema>;
 
-/** The `rateLimit` every query of the activity feed selects, beside whatever else it reads. */
+/** The `rateLimit` every metered query selects, beside whatever else it reads. */
 export const githubRateLimitDataSchema = z.object({
   rateLimit: githubRateLimitSchema,
 });
