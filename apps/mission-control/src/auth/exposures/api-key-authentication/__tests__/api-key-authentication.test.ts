@@ -1,5 +1,7 @@
+import type { FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
 
+import { ApiKeyAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 
 describe('ApiKeyAuthentication caller', () => {
@@ -18,12 +20,17 @@ describe('ApiKeyAuthentication caller', () => {
       },
     });
 
-    const caller = await harness.auth.serviceAccounts.authenticate({
-      context: await harness.auth.identity.auth.$context,
-      key: created.apiKey.secret,
-      scope: 'heartbeat:write',
+    const authentication = new ApiKeyAuthentication({
+      identity: harness.auth.identity,
+      serviceAccounts: harness.auth.serviceAccounts,
     });
+    // SAFETY: the hook reads only `headers`, which this object supplies.
+    const request = {
+      headers: { authorization: `Bearer ${created.apiKey.secret}` },
+    } as FastifyRequest;
 
-    expect(caller.hue).toBe('rose');
+    await authentication.require('heartbeat:write')(request);
+
+    expect(authentication.caller(request).hue).toBe('rose');
   });
 });
