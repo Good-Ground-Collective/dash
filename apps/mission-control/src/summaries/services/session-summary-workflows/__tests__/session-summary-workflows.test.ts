@@ -75,6 +75,9 @@ describe.skipIf(databaseUrl === null)('DbosSessionSummaryWorkflows', () => {
         summary: 'I traced the flake to a race in the sync loop and fixed it.',
         shortSummary: 'Fixed the flaky sync test.',
       });
+      expect(fixture.events.map(({ type }) => type)).toEqual([
+        'agent.session.updated',
+      ]);
     }, settle);
     expect(spend.recorded).toMatchObject([
       {
@@ -82,9 +85,6 @@ describe.skipIf(databaseUrl === null)('DbosSessionSummaryWorkflows', () => {
         status: 'written',
         model: 'gpt-test-2026-11-01',
       },
-    ]);
-    expect(fixture.events.map(({ type }) => type)).toEqual([
-      'agent.session.updated',
     ]);
   }, 30_000);
 
