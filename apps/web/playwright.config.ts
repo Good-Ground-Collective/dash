@@ -29,40 +29,28 @@ const recoveryCodesStubPort = 4426;
 const recoveryCodesWebUrl = `http://localhost:${recoveryCodesPort}`;
 const recoveryCodesStubUrl = `http://localhost:${recoveryCodesStubPort}`;
 const connectGithubPort = 4327;
-const connectGithubStubPort = 4427;
 const secondPasskeyPort = 4328;
-const secondPasskeyStubPort = 4428;
 const homePort = 4329;
-const homeStubPort = 4429;
 const feedPort = 4330;
-const feedStubPort = 4430;
 const objectivesPort = 4331;
-const objectivesStubPort = 4431;
 const timeZonePort = 4332;
-const timeZoneStubPort = 4432;
 const needsYouPort = 4333;
-const needsYouStubPort = 4433;
 const agentsPort = 4334;
-const agentsStubPort = 4434;
 const githubTabsPort = 4335;
-const githubTabsStubPort = 4435;
 const sinceYesterdayPort = 4336;
-const sinceYesterdayStubPort = 4436;
 const briefingCardPort = 4337;
-const briefingCardStubPort = 4437;
 const watchedChecksPort = 4338;
-const watchedChecksStubPort = 4438;
 const githubCiPort = 4339;
-const githubCiStubPort = 4439;
 const githubCiFailuresPort = 4340;
-const githubCiFailuresStubPort = 4440;
 const connectSettingsPort = 4341;
-const connectSettingsStubPort = 4441;
 const orphansPort = 4343;
 const benchSettingsPort = 4352;
-const benchSettingsStubPort = 4452;
 const jiraSettingsPort = 4347;
-const jiraSettingsStubPort = 4447;
+const pairedProjects = {
+  notifications: 4345,
+  summaries: 4346,
+  'agent-sprites': 4348,
+};
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
 const passkeyApiBaseUrl = liveMissionControl ?? `http://localhost:${stubPort}`;
@@ -161,7 +149,7 @@ export default defineConfig({
       name: 'connections',
       testMatch: '**/connect-github.e2e.test.ts',
       metadata: {
-        missionControlUrl: `http://localhost:${connectGithubStubPort}`,
+        missionControlUrl: `http://localhost:${connectGithubPort + 100}`,
       },
       use: {
         ...devices['Desktop Chrome'],
@@ -172,7 +160,7 @@ export default defineConfig({
       name: 'second-passkey',
       testMatch: '**/second-passkey.e2e.test.ts',
       metadata: {
-        missionControlUrl: `http://localhost:${secondPasskeyStubPort}`,
+        missionControlUrl: `http://localhost:${secondPasskeyPort + 100}`,
       },
       use: {
         ...devices['Desktop Chrome'],
@@ -182,34 +170,42 @@ export default defineConfig({
     StubProjects.of(
       'connect-github-settings',
       connectSettingsPort,
-      connectSettingsStubPort,
+      connectSettingsPort + 100,
     ),
-    StubProjects.of('jira-settings', jiraSettingsPort, jiraSettingsStubPort),
-    StubProjects.of('home', homePort, homeStubPort),
-    StubProjects.of('briefing-card', briefingCardPort, briefingCardStubPort),
-    StubProjects.of('github-feed', feedPort, feedStubPort),
-    StubProjects.of('github-tabs', githubTabsPort, githubTabsStubPort),
-    StubProjects.of('objectives', objectivesPort, objectivesStubPort),
+    StubProjects.of('jira-settings', jiraSettingsPort, jiraSettingsPort + 100),
+    StubProjects.of('home', homePort, homePort + 100),
+    StubProjects.of('briefing-card', briefingCardPort, briefingCardPort + 100),
+    StubProjects.of('github-feed', feedPort, feedPort + 100),
+    StubProjects.of('github-tabs', githubTabsPort, githubTabsPort + 100),
+    StubProjects.of('objectives', objectivesPort, objectivesPort + 100),
     StubProjects.of('objective-orphans', orphansPort, orphansPort + 100),
-    StubProjects.of('time-zone', timeZonePort, timeZoneStubPort),
-    StubProjects.of('needs-you', needsYouPort, needsYouStubPort),
-    StubProjects.of('agents', agentsPort, agentsStubPort),
+    StubProjects.of('time-zone', timeZonePort, timeZonePort + 100),
+    StubProjects.of('needs-you', needsYouPort, needsYouPort + 100),
+    StubProjects.of('agents', agentsPort, agentsPort + 100),
     StubProjects.of(
       'since-yesterday',
       sinceYesterdayPort,
-      sinceYesterdayStubPort,
+      sinceYesterdayPort + 100,
     ),
-    StubProjects.of('watched-checks', watchedChecksPort, watchedChecksStubPort),
-    StubProjects.of('bench-settings', benchSettingsPort, benchSettingsStubPort),
-    StubProjects.of('github-ci', githubCiPort, githubCiStubPort),
+    StubProjects.of(
+      'watched-checks',
+      watchedChecksPort,
+      watchedChecksPort + 100,
+    ),
+    StubProjects.of(
+      'bench-settings',
+      benchSettingsPort,
+      benchSettingsPort + 100,
+    ),
+    StubProjects.of('github-ci', githubCiPort, githubCiPort + 100),
     StubProjects.of(
       'github-ci-failures',
       githubCiFailuresPort,
-      githubCiFailuresStubPort,
+      githubCiFailuresPort + 100,
     ),
-    StubProjects.of('notifications', 4345, 4445),
-    StubProjects.of('summaries', 4346, 4446),
-    StubProjects.of('agent-sprites', 4348, 4448),
+    ...Object.entries(pairedProjects).map(([name, port]) =>
+      StubProjects.of(name, port, port + 100),
+    ),
   ],
   webServer: [
     {
@@ -269,25 +265,25 @@ export default defineConfig({
       { port: visualPort, stubPort: visualStubPort },
       { port: recoveryPort, stubPort: recoveryStubPort },
       { port: recoveryCodesPort, stubPort: recoveryCodesStubPort },
-      { port: connectGithubPort, stubPort: connectGithubStubPort },
-      { port: secondPasskeyPort, stubPort: secondPasskeyStubPort },
-      { port: homePort, stubPort: homeStubPort },
-      { port: feedPort, stubPort: feedStubPort },
-      { port: objectivesPort, stubPort: objectivesStubPort },
+      { port: connectGithubPort, stubPort: connectGithubPort + 100 },
+      { port: secondPasskeyPort, stubPort: secondPasskeyPort + 100 },
+      { port: homePort, stubPort: homePort + 100 },
+      { port: feedPort, stubPort: feedPort + 100 },
+      { port: objectivesPort, stubPort: objectivesPort + 100 },
       { port: orphansPort, stubPort: orphansPort + 100 },
-      { port: timeZonePort, stubPort: timeZoneStubPort },
-      { port: needsYouPort, stubPort: needsYouStubPort },
-      { port: agentsPort, stubPort: agentsStubPort },
-      { port: githubTabsPort, stubPort: githubTabsStubPort },
-      { port: sinceYesterdayPort, stubPort: sinceYesterdayStubPort },
-      { port: briefingCardPort, stubPort: briefingCardStubPort },
-      { port: watchedChecksPort, stubPort: watchedChecksStubPort },
-      { port: benchSettingsPort, stubPort: benchSettingsStubPort },
-      { port: githubCiPort, stubPort: githubCiStubPort },
-      { port: githubCiFailuresPort, stubPort: githubCiFailuresStubPort },
-      { port: connectSettingsPort, stubPort: connectSettingsStubPort },
-      { port: jiraSettingsPort, stubPort: jiraSettingsStubPort },
-      ...StubProjects.paired([4345, 4346, 4348]),
+      { port: timeZonePort, stubPort: timeZonePort + 100 },
+      { port: needsYouPort, stubPort: needsYouPort + 100 },
+      { port: agentsPort, stubPort: agentsPort + 100 },
+      { port: githubTabsPort, stubPort: githubTabsPort + 100 },
+      { port: sinceYesterdayPort, stubPort: sinceYesterdayPort + 100 },
+      { port: briefingCardPort, stubPort: briefingCardPort + 100 },
+      { port: watchedChecksPort, stubPort: watchedChecksPort + 100 },
+      { port: benchSettingsPort, stubPort: benchSettingsPort + 100 },
+      { port: githubCiPort, stubPort: githubCiPort + 100 },
+      { port: githubCiFailuresPort, stubPort: githubCiFailuresPort + 100 },
+      { port: connectSettingsPort, stubPort: connectSettingsPort + 100 },
+      { port: jiraSettingsPort, stubPort: jiraSettingsPort + 100 },
+      ...StubProjects.paired(Object.values(pairedProjects)),
     ]),
     ...(liveMissionControl === undefined
       ? [

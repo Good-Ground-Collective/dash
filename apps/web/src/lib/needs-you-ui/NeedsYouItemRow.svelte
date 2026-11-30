@@ -18,6 +18,7 @@
     void now;
     return RelativeTime.since(item.openedAt);
   });
+  const spriteSize = 32;
   const preference = getSummaryPreference();
 
   let said = $derived(
@@ -41,9 +42,15 @@
       harness={item.where.harness}
       hue={item.where.hue}
       state={NeedsYouSpriteState.of(item)}
+      size={spriteSize}
     />
   {:else}
-    <span class="sprite-slot" aria-hidden="true"></span>
+    <span
+      class="sprite-slot"
+      style:width="{spriteSize}px"
+      style:height="{spriteSize}px"
+      aria-hidden="true"
+    ></span>
   {/if}
   <span class="pill">{NeedsYouWording.pill(item)}</span>
   <div class="body">
@@ -87,8 +94,6 @@
 
   .sprite-slot {
     flex: none;
-    width: 32px;
-    height: 32px;
   }
 
   .pill {

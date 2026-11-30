@@ -63,6 +63,26 @@ describe('AgentSpriteState.ofSession', () => {
 
     expect(AgentSpriteState.ofSession(background)).toBe('working');
   });
+});
+
+describe('AgentSpriteState.ofSession with subagents', () => {
+  it('does not count a lost subagent as working while the session itself is live', () => {
+    const parentOnly = session('a', {
+      parent: { status: 'complete' },
+      subagents: [subagent('worker', { liveness: 'lost' })],
+    });
+
+    expect(AgentSpriteState.ofSession(parentOnly)).toBe('idle');
+  });
+
+  it('still counts a stale subagent as working', () => {
+    const background = session('a', {
+      parent: { status: 'complete' },
+      subagents: [subagent('worker', { liveness: 'stale' })],
+    });
+
+    expect(AgentSpriteState.ofSession(background)).toBe('working');
+  });
 
   it('reads a session that only its subagents have reported from them', () => {
     const lost = session('a', {
