@@ -174,8 +174,9 @@ test('authors show their GitHub photo, or initials when there is none or it fail
     name: /Rate-limit the public search/u,
   });
 
-  const photo = search.getByRole('img', { name: 'grace' });
+  const photo = search.locator('.person-avatar img');
   await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute('alt', '');
   await expect(photo).toHaveAttribute('loading', 'lazy');
   await expect(photo).toHaveAttribute('width', '20');
   await expect
@@ -185,12 +186,23 @@ test('authors show their GitHub photo, or initials when there is none or it fail
   await expect(
     page
       .getByRole('link', { name: /Rotate the staging deploy key/u })
-      .getByRole('img', { name: 'margaret' }),
+      .locator('.person-avatar'),
   ).toHaveText('M');
 
   await page.route('**/__stub/avatars/grace.svg', (route) => route.abort());
   await page.reload();
-  await expect(search.getByRole('img', { name: 'grace' })).toHaveText('G');
+  await expect(search.locator('.person-avatar')).toHaveText('G');
   await expect(search.locator('img')).toHaveCount(0);
   await page.unroute('**/__stub/avatars/grace.svg');
+});
+
+test('a feed row link names its author once, since the avatar beside the name is decorative', async () => {
+  await page.goto('/github');
+  const search = page.getByRole('link', {
+    name: /Rate-limit the public search/u,
+  });
+
+  await expect(search).toHaveAccessibleName(/\bby grace\b/u);
+  await expect(search).not.toHaveAccessibleName(/grace[\s\S]*grace/u);
+  await expect(search.getByRole('img')).toHaveCount(0);
 });

@@ -21,6 +21,7 @@
           <PersonAvatar
             name={row.person.name}
             avatarUrl={row.person.avatarUrl}
+            decorative
           />
         {/if}
         {row.detail}

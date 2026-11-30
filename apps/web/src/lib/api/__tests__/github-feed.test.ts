@@ -165,22 +165,16 @@ describe('HttpGithubFeed', () => {
 
 describe('HttpGithubFeed author photos', () => {
   const feedWith = (authorAvatarUrl?: string) => {
-    const { authorAvatarUrl: _unused, ...pull } = {
-      ...wire.myPullRequests[0],
-      authorAvatarUrl,
-    };
+    const [first] = wire.myPullRequests;
+    if (first === undefined) {
+      throw new TypeError('The wire has no pull request');
+    }
+    const pull =
+      authorAvatarUrl === undefined ? first : { ...first, authorAvatarUrl };
     return new HttpGithubFeed({
       baseUrl: 'https://api.example.test',
       fetch: new RecordingFetch({
-        response: () =>
-          Response.json({
-            ...wire,
-            myPullRequests: [
-              authorAvatarUrl === undefined
-                ? pull
-                : { ...pull, authorAvatarUrl },
-            ],
-          }),
+        response: () => Response.json({ ...wire, myPullRequests: [pull] }),
       }).fetch,
     });
   };
