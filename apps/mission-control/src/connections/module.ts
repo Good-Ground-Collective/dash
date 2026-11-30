@@ -2,6 +2,7 @@ import {
   type ConnectFlow,
   connectFlowCapability,
   type IntegrationRegistry,
+  projectsTokenCapability,
 } from '@dash/integrations-core';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -10,6 +11,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
 import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
+import { ProjectsTokenRoutes } from '#src/connections/exposures/projects-token-routes/projects-token-routes.ts';
 import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
@@ -25,6 +27,13 @@ import { OwnedInstallationChanges } from '#src/connections/services/installation
 import { OrganizationLookup } from '#src/connections/services/organization-lookup/organization-lookup.ts';
 import { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { DbosSuspensionRecheck } from '#src/connections/services/suspension-recheck/suspension-recheck.ts';
+import {
+  defaultProjectsTokenThrottleSettings,
+  type ProjectsTokenThrottle,
+  WindowProjectsTokenThrottle,
+} from '#src/connections/services/projects-token-throttle/projects-token-throttle.ts';
+import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
+import { VaultedProjectsTokens } from '#src/connections/services/projects-tokens/projects-tokens.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import {
   DbosWebhookDispatch,
@@ -54,8 +63,22 @@ const connectionsModulePropsSchema = z.object({
     .string()
     .min(32)
     .describe(
-      "Mission Control's auth secret. Keys for the connect state and the token cipher are derived from it.",
+      "Mission Control's auth secret. Keys for the connect state and the provider token cipher are derived from it.",
     ),
+  projectsTokenVault: z
+    .custom<ProjectsTokenVault>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Where personal Projects tokens are kept sealed. Null leaves the token routes off.',
+    ),
+  projectsTokenThrottle: z
+    .custom<ProjectsTokenThrottle>()
+    .default(
+      () =>
+        new WindowProjectsTokenThrottle(defaultProjectsTokenThrottleSettings),
+    )
+    .describe('Limits how often one person may save or remove a token.'),
   baseUrl: webOriginSchema,
   webOrigin: webOriginSchema,
   listeners: z
@@ -69,15 +92,17 @@ const connectionsModulePropsSchema = z.object({
 
 type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 
-type ProviderRoutes = AccountsRoutes | ConnectRoutes | WebhookRoutes;
+type ProviderRoutes =
+  AccountsRoutes | ConnectRoutes | ProjectsTokenRoutes | WebhookRoutes;
 
 /**
  * `owned` connections: for every registered integration that offers a connect flow, the
  * install and OAuth callbacks, the connectable accounts, organisation lookups and pending
  * install requests, and the webhook endpoint under
  * `/integrations/<provider>`, the workflows that process and prune stored deliveries, and the
- * one that lifts a suspension the provider no longer reports.
- * Provider-neutral: it reaches providers only through `connectFlowCapability`.
+ * one that lifts a suspension the provider no longer reports, and, when a vault is given, the
+ * routes for the personal Projects token of a personal-account connection.
+ * Provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
  */
 export class ConnectionsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -133,6 +158,11 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       );
     }
 
+    const tokenRoutes = ConnectionsModule.projectsTokenRoutes(props);
+    if (tokenRoutes !== null) {
+      routes.push(tokenRoutes);
+    }
+
     this.owned = owned;
     this.plugin = async (app) => {
       for (const route of routes) {
@@ -151,6 +181,30 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     for (const workflows of this.workflows) {
       await workflows.activate();
     }
+  }
+
+  private static projectsTokenRoutes(
+    module: ConnectionsModuleProps,
+  ): ProjectsTokenRoutes | null {
+    if (module.projectsTokenVault === null) {
+      return null;
+    }
+    return new ProjectsTokenRoutes({
+      tokens: new VaultedProjectsTokens({
+        connections: module.connections,
+        vault: module.projectsTokenVault,
+        inspectors: new Map(
+          module.registry
+            .offering(projectsTokenCapability)
+            .map(({ integration, implementation }) => [
+              integration.provider,
+              implementation,
+            ]),
+        ),
+        throttle: module.projectsTokenThrottle,
+      }),
+      identity: module.identity,
+    });
   }
 
   private static scheduledWorkflows(props: {

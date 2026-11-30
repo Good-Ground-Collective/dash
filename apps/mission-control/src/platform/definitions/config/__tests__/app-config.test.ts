@@ -23,6 +23,7 @@ const productionEnvWithoutGithub = {
   NODE_ENV: 'production',
   DATABASE_URL: databaseUrl,
   BETTER_AUTH_SECRET: 'production-secret-that-is-long-enough',
+  PROJECTS_TOKEN_SECRET: 'projects-token-secret-that-is-long-enough',
   BETTER_AUTH_URL: 'https://api.dash.doublel.studio',
 };
 const webPushEnv = WebPushEnvironmentValues.environment();
@@ -113,6 +114,38 @@ describe('AppConfig auth settings', () => {
   it('rejects an auth secret shorter than 32 characters', () => {
     expect(
       () => new AppConfig({ ...productionEnv, BETTER_AUTH_SECRET: 'short' }),
+    ).toThrow(ConfigError);
+  });
+});
+
+describe('AppConfig projects token secret', () => {
+  it('is required in production', () => {
+    const { PROJECTS_TOKEN_SECRET: omitted, ...withoutSecret } = productionEnv;
+
+    expect(omitted).toBeDefined();
+    expect(() => new AppConfig(withoutSecret)).toThrow(ConfigError);
+    expect(
+      () => new AppConfig({ ...withoutSecret, PROJECTS_TOKEN_SECRET: '' }),
+    ).toThrow(ConfigError);
+  });
+
+  it('is optional outside production, where the tokens are off', () => {
+    const { PROJECTS_TOKEN_SECRET: secret, ...withoutSecret } = developmentEnv;
+
+    expect(new AppConfig(withoutSecret).projectsTokenSecret).toBeNull();
+    expect(new AppConfig(developmentEnv).projectsTokenSecret).toBe(secret);
+  });
+
+  it('refuses a short secret and the auth secret itself', () => {
+    expect(
+      () => new AppConfig({ ...productionEnv, PROJECTS_TOKEN_SECRET: 'short' }),
+    ).toThrow(ConfigError);
+    expect(
+      () =>
+        new AppConfig({
+          ...productionEnv,
+          PROJECTS_TOKEN_SECRET: productionEnv.BETTER_AUTH_SECRET,
+        }),
     ).toThrow(ConfigError);
   });
 });

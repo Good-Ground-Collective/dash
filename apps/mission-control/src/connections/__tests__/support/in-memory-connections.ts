@@ -15,6 +15,8 @@ import type { WebhookDeliveryRepository } from '#src/connections/repositories/we
 
 export class InMemoryConnectionRepository implements ConnectionRepository {
   readonly owned = new Map<string, OwnedConnection>();
+  /** The person who made each connection, by connection id. */
+  readonly makers = new Map<string, string>();
 
   async saveOwned(props: {
     provider: string;
@@ -39,7 +41,21 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
       updatedAt: now,
     };
     this.owned.set(key, connection);
+    this.makers.set(connection.id, props.connectedBy);
     return connection;
+  }
+
+  async findOwnedBy(props: {
+    connectionId: string;
+    userId: string;
+  }): Promise<OwnedConnection | null> {
+    return (
+      [...this.owned.values()].find(
+        (connection) =>
+          connection.id === props.connectionId &&
+          this.makers.get(connection.id) === props.userId,
+      ) ?? null
+    );
   }
 
   async listOwned(props: { provider: string }): Promise<OwnedConnection[]> {

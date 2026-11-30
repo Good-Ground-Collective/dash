@@ -15,6 +15,11 @@ export interface ConnectionRepository {
     installation: Installation;
   }): Promise<OwnedConnection>;
   listOwned(props: { provider: string }): Promise<OwnedConnection[]>;
+  /** The owned connection `userId` made, or null when none has that id or someone else made it. */
+  findOwnedBy(props: {
+    connectionId: string;
+    userId: string;
+  }): Promise<OwnedConnection | null>;
   /** Whether Dash can read the provider through any connection, owned or guest. A suspended installation doesn't count. */
   exists(props: { provider: string }): Promise<boolean>;
   /** Whether Dash has a connection for this installation of the provider's app. */
@@ -223,6 +228,30 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
         ),
       }),
     );
+  }
+
+  async findOwnedBy(props: {
+    connectionId: string;
+    userId: string;
+  }): Promise<OwnedConnection | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(connectionTable)
+      .where(
+        and(
+          eq(connectionTable.id, props.connectionId),
+          eq(connectionTable.kind, 'owned'),
+          eq(connectionTable.connectedBy, props.userId),
+        ),
+      );
+    if (row === undefined) {
+      return null;
+    }
+    const repositories = await ConnectionRows.repositoriesOf({
+      orm: this.database.orm,
+      connectionIds: [row.id],
+    });
+    return ConnectionRows.owned({ row, repositories });
   }
 
   async exists(props: { provider: string }): Promise<boolean> {

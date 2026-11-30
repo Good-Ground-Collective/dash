@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionProjectsTokenTable } from '#src/connections/repositories/projects-tokens/projects-tokens-table.ts';
 import type {
   ObjectiveRecords,
   ObjectiveSyncTarget,
@@ -17,10 +18,17 @@ import { ObjectiveRecordRows } from '#src/objectives/repositories/objective-reco
 import type { Database } from '#src/platform/services/database/database.ts';
 
 /**
- * The only kind of account Dash reads objectives from. Initiatives live in organisation
- * Projects, and GitHub doesn't let its apps read Projects a personal account owns.
+ * The connections Dash reads objectives from: an organisation's, whose Projects the app can
+ * read, and a personal account's that holds a Projects token, because GitHub doesn't let its
+ * apps read Projects a personal account owns.
  */
-const objectivesAccountKind = 'organization';
+const readableConnection = or(
+  eq(connectionTable.accountKind, 'organization'),
+  and(
+    eq(connectionTable.accountKind, 'user'),
+    sql`exists (select 1 from ${connectionProjectsTokenTable} where ${connectionProjectsTokenTable.connectionId} = ${connectionTable.id})`,
+  ),
+);
 
 /** A connection a person made whose tracker Dash has tried to read, how that went, and what the last good read found. */
 export interface ConnectionObjectives {
@@ -33,7 +41,7 @@ export interface ConnectionObjectives {
 }
 
 export interface ObjectiveRecordReader {
-  /** Owned organisation connections of `providers`, least recently tried first, so a capped run still reaches every one in turn. */
+  /** Owned connections of `providers` Dash can read a tracker for, least recently tried first, so a capped run still reaches every one in turn. */
   syncTargets(props: {
     providers: readonly string[];
     connectionId?: string;
@@ -41,7 +49,7 @@ export interface ObjectiveRecordReader {
     connectedBy?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]>;
-  /** Every organisation connection `connectedBy` made that has been read for objectives, with its stored records. */
+  /** Every readable connection `connectedBy` made that has been read for objectives, with its stored records. */
   recordsFor(props: { connectedBy: string }): Promise<ConnectionObjectives[]>;
 }
 
@@ -62,9 +70,9 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     if (props.providers.length === 0) {
       return [];
     }
-    const filters: SQL[] = [
+    const filters: (SQL | undefined)[] = [
       eq(connectionTable.kind, 'owned'),
-      eq(connectionTable.accountKind, objectivesAccountKind),
+      readableConnection,
       inArray(connectionTable.provider, [...props.providers]),
     ];
     if (props.connectionId !== undefined) {
@@ -110,7 +118,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       .where(
         and(
           eq(connectionTable.connectedBy, props.connectedBy),
-          eq(connectionTable.accountKind, objectivesAccountKind),
+          readableConnection,
         ),
       )
       .orderBy(asc(connectionTable.accountLogin));

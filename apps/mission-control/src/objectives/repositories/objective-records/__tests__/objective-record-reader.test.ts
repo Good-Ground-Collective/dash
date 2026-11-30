@@ -88,37 +88,62 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordReader', () => {
 describe.skipIf(databaseUrl === null)(
   'DrizzleObjectiveRecordReader personal accounts',
   () => {
-    it('never offers a personal account to read', async () => {
+    it('offers a personal account to read only once it holds a Projects token', async () => {
       const database = ObjectiveRecordsDatabase.required(store);
       await database.addPersonalConnection();
+      const readableIds = async (props: { connectionId?: string } = {}) =>
+        (
+          await database.reader.syncTargets({
+            providers: ['github'],
+            limit: 10,
+            ...props,
+          })
+        ).map((target) => target.connectionId);
 
-      const targets = await database.reader.syncTargets({
-        providers: ['github'],
-        limit: 10,
-      });
-      const asked = await database.reader.syncTargets({
-        providers: ['github'],
-        connectionId: personalId,
-        limit: 10,
-      });
+      expect(await readableIds()).toEqual([ownedId]);
+      expect(await readableIds({ connectionId: personalId })).toEqual([]);
 
-      expect(targets.map(({ connectionId }) => connectionId)).toEqual([
-        ownedId,
+      await database.addProjectsToken();
+
+      expect(await readableIds()).toEqual([ownedId, personalId]);
+      expect(await readableIds({ connectionId: personalId })).toEqual([
+        personalId,
       ]);
-      expect(asked).toEqual([]);
     });
 
-    it('lists no objectives for a personal account, even with an error stored', async () => {
+    it('lists no objectives for a personal account without a token, even with an error stored', async () => {
       const database = ObjectiveRecordsDatabase.required(store);
       const { reader, writer } = database;
       await database.addPersonalConnection();
       await writer.recordFailure({
         connectionId: personalId,
-        error: 'Dash reads initiatives from an organisation’s tracker.',
+        error: 'Add a Projects token to read a personal account.',
         attemptedAt: fixedNow,
       });
 
       expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([]);
+    });
+
+    it('lists a personal account’s objectives, and why its last read failed, once it holds a token', async () => {
+      const database = ObjectiveRecordsDatabase.required(store);
+      const { reader, writer } = database;
+      await database.addPersonalConnection();
+      await database.addProjectsToken();
+      await writer.recordFailure({
+        connectionId: personalId,
+        error:
+          'Your Projects token was rejected; add a new one in Settings › GitHub',
+        attemptedAt: fixedNow,
+      });
+
+      expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([
+        expect.objectContaining({
+          connectionId: personalId,
+          accountLogin: 'ada',
+          lastError:
+            'Your Projects token was rejected; add a new one in Settings › GitHub',
+        }),
+      ]);
     });
   },
 );
