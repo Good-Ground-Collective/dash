@@ -31,7 +31,16 @@ export class AgentSessionRollup {
 
     return [...sessions.values()].toSorted(
       (left, right) =>
-        AgentSessionRollup.latest(right) - AgentSessionRollup.latest(left),
+        AgentSessionRollup.lastUpdatedAt(right) -
+        AgentSessionRollup.lastUpdatedAt(left),
+    );
+  }
+
+  /** The most recent `updatedAt` among the session's own row and its subagents, in epoch milliseconds. */
+  static lastUpdatedAt(session: AgentSession): number {
+    const activities = [session.parent ?? [], session.subagents].flat();
+    return Math.max(
+      ...activities.map((activity) => Date.parse(activity.updatedAt)),
     );
   }
 
@@ -67,12 +76,5 @@ export class AgentSessionRollup {
       reportedAt: state.reportedAt,
       updatedAt: state.updatedAt,
     };
-  }
-
-  private static latest(session: AgentSession): number {
-    const activities = [session.parent ?? [], session.subagents].flat();
-    return Math.max(
-      ...activities.map((activity) => Date.parse(activity.updatedAt)),
-    );
   }
 }

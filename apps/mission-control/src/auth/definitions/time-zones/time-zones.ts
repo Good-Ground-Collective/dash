@@ -27,7 +27,7 @@ export const timeZoneSchema = z
     message: 'Not an IANA time zone name',
   })
   .describe(
-    'An IANA time zone name, such as `America/New_York`. The briefing schedule and spend month follow it.',
+    'An IANA time zone name, such as `America/New_York`: the person’s wall clock.',
   );
 
 export type TimeZone = z.infer<typeof timeZoneSchema>;
