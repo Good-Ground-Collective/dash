@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { maxFollowedProjects } from '#src/contracts/followable-projects/followable-projects-records.ts';
 import { readBudgetFields } from '#src/contracts/read-budget/read-budget-report.ts';
 import {
   epicSchema,
@@ -22,6 +23,13 @@ export const trackerQuerySchema = z.object({
     .optional()
     .describe(
       'A personal token that reads the Projects a personal account owns. Without one, such an account is unreadable.',
+    ),
+  projectIds: z
+    .array(z.string().min(1))
+    .max(maxFollowedProjects)
+    .optional()
+    .describe(
+      'The provider’s node ids of the Projects to read, and no others. Without it, the most recently updated Projects are read.',
     ),
 });
 

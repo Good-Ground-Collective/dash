@@ -182,3 +182,52 @@ export class ProjectsTokenRateLimitedError extends Error {
     );
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. The id is not a GitHub connection of the signed-in person. */
+export class GithubConnectionNotFoundError extends Error {
+  override name = 'GithubConnectionNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'GITHUB_CONNECTION_NOT_FOUND';
+
+  constructor(props: { connectionId: string }) {
+    super(`You have no GitHub connection ${props.connectionId}`);
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. A personal account's Projects need its owner's Projects token, which is missing or no longer accepted. */
+export class GithubProjectsUnreadableError extends Error {
+  override name = 'GithubProjectsUnreadableError';
+  readonly statusCode = 422;
+  readonly code = 'GITHUB_PROJECTS_UNREADABLE';
+
+  constructor(props: { message: string; cause?: unknown }) {
+    super(props.message, { cause: props.cause });
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. GitHub's hourly budget for the connection is spent, so its Projects can't be listed until it resets. */
+export class GithubProjectsRateLimitedError extends Error {
+  override name = 'GithubProjectsRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'GITHUB_PROJECTS_RATE_LIMITED';
+
+  constructor(props: { resetAt: Date; cause?: unknown }) {
+    super(
+      `GitHub’s rate limit for this connection is used up. Try again after ${props.resetAt.toISOString().slice(11, 16)} UTC.`,
+      { cause: props.cause },
+    );
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class GithubProjectFollowLimitError extends Error {
+  override name = 'GithubProjectFollowLimitError';
+  readonly statusCode = 422;
+  readonly code = 'GITHUB_PROJECT_FOLLOW_LIMIT';
+
+  constructor(props: { limit: number }) {
+    super(
+      `A connection follows at most ${props.limit} Projects. Unfollow one first.`,
+    );
+  }
+}

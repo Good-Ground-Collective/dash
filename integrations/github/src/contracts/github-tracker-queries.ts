@@ -32,6 +32,39 @@ query DashUserProjects($login: String!, $first: Int!) {
   }
 }`;
 
+const projectsByIdDocument = `
+query DashProjectsById($ids: [ID!]!) {
+  ${githubRateLimitFields}
+  nodes(ids: $ids) {
+    ... on ProjectV2 {
+      id number title url closed updatedAt
+      statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
+    }
+  }
+}`;
+
+const organizationProjectChoicesDocument = `
+query DashOrganizationProjectChoices($login: String!, $first: Int!, $after: String) {
+  ${githubRateLimitFields}
+  organization(login: $login) {
+    projectsV2(first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id number title }
+    }
+  }
+}`;
+
+const userProjectChoicesDocument = `
+query DashUserProjectChoices($login: String!, $first: Int!, $after: String) {
+  ${githubRateLimitFields}
+  user(login: $login) {
+    projectsV2(first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id number title }
+    }
+  }
+}`;
+
 const userProjectItemsDocument = `
 query DashUserProjectItems($projectId: ID!, $first: Int!, $after: String, $filter: String!) {
   ${githubRateLimitFields}
@@ -111,7 +144,8 @@ query DashTicketDetails($ids: [ID!]!) {
 }`;
 
 /**
- * The GraphQL documents the task tracker sends: an organisation's Projects, then each
+ * The GraphQL documents the task tracker sends: an organisation's Projects, or the ones
+ * followed by node id (`projectsById`), then each
  * Project's `epic`-labelled issues with their Priority and Target date fields and their
  * sub-issues in order, then the labels, assignees, latest comment and closing pull requests of
  * the sub-issues actually found. GitHub prices a nested connection by how many parents could
@@ -120,11 +154,15 @@ query DashTicketDetails($ids: [ID!]!) {
  * personal account's Projects are read in two halves: the person's token lists the Projects
  * and which issues sit on them (`userProjects`, `userProjectItems`), and the installation
  * reads those issues and their sub-issues (`projectIssues`), so the token never needs access
- * to repositories. Every document selects `rateLimit`. Logins and ids travel as variables,
+ * to repositories. `organizationProjectChoices` and `userProjectChoices` page through the
+ * Projects a person may choose to follow, with only what the list shows. Every document selects `rateLimit`. Logins and ids travel as variables,
  * never in the text.
  */
 export const githubTrackerQueries = {
   projects: projectsDocument,
+  projectsById: projectsByIdDocument,
+  organizationProjectChoices: organizationProjectChoicesDocument,
+  userProjectChoices: userProjectChoicesDocument,
   epics: epicsDocument,
   ticketDetails: ticketDetailsDocument,
   userProjects: userProjectsDocument,

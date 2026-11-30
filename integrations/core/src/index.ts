@@ -8,6 +8,8 @@ export * from '#src/contracts/custom-fields.ts';
 export type * from '#src/contracts/due-work/due-work.ts';
 export * from '#src/contracts/due-work/due-work-records.ts';
 export * from '#src/contracts/external-record.ts';
+export type * from '#src/contracts/followable-projects/followable-projects.ts';
+export * from '#src/contracts/followable-projects/followable-projects-records.ts';
 export type * from '#src/contracts/followable-work/followable-work.ts';
 export * from '#src/contracts/followable-work/followable-work-records.ts';
 export * from '#src/contracts/read-budget/read-budget-report.ts';
