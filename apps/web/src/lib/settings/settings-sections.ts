@@ -57,6 +57,7 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     label: 'Agents',
     sections: [
       serviceAccountsSection,
+      { label: 'Benches', href: '/settings/benches' },
       { label: 'Session summaries', href: '/settings/summaries' },
     ],
   },

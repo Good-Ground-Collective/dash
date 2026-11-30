@@ -59,6 +59,8 @@ const githubCiFailuresStubPort = 4440;
 const connectSettingsPort = 4341;
 const connectSettingsStubPort = 4441;
 const orphansPort = 4343;
+const benchSettingsPort = 4352;
+const benchSettingsStubPort = 4452;
 const jiraSettingsPort = 4347;
 const jiraSettingsStubPort = 4447;
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
@@ -97,6 +99,7 @@ export default defineConfig({
         '**/agents.e2e.test.ts',
         '**/since-yesterday.e2e.test.ts',
         '**/watched-checks.e2e.test.ts',
+        '**/bench-settings.e2e.test.ts',
         '**/github-ci.e2e.test.ts',
         '**/github-ci-failures.e2e.test.ts',
         '**/notifications.e2e.test.ts',
@@ -196,6 +199,7 @@ export default defineConfig({
       sinceYesterdayStubPort,
     ),
     StubProjects.of('watched-checks', watchedChecksPort, watchedChecksStubPort),
+    StubProjects.of('bench-settings', benchSettingsPort, benchSettingsStubPort),
     StubProjects.of('github-ci', githubCiPort, githubCiStubPort),
     StubProjects.of(
       'github-ci-failures',
@@ -276,6 +280,7 @@ export default defineConfig({
       { port: sinceYesterdayPort, stubPort: sinceYesterdayStubPort },
       { port: briefingCardPort, stubPort: briefingCardStubPort },
       { port: watchedChecksPort, stubPort: watchedChecksStubPort },
+      { port: benchSettingsPort, stubPort: benchSettingsStubPort },
       { port: githubCiPort, stubPort: githubCiStubPort },
       { port: githubCiFailuresPort, stubPort: githubCiFailuresStubPort },
       { port: connectSettingsPort, stubPort: connectSettingsStubPort },
