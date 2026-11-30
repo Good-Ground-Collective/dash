@@ -12,9 +12,9 @@ const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
 /** How long ago something happened, in the words a row shows. */
 export class RelativeTime {
-  /** “just now” under a minute, then “5 minutes ago”, “yesterday”, “3 weeks ago”. A time in the future reads as just now. */
-  static since(when: Date): string {
-    const seconds = Math.max(0, (Date.now() - when.getTime()) / 1000);
+  /** “just now” under a minute, then “5 minutes ago”, “yesterday”, “3 weeks ago”. A time in the future reads as just now. The age is measured against `now`, which defaults to the current time. */
+  static since(when: Date, now: Date = new Date()): string {
+    const seconds = Math.max(0, (now.getTime() - when.getTime()) / 1000);
     const match = units.find((entry) => seconds >= entry.seconds);
     if (match === undefined) return 'just now';
     return format.format(-Math.floor(seconds / match.seconds), match.unit);

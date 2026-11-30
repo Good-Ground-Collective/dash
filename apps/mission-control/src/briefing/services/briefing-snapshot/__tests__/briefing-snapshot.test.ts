@@ -9,10 +9,12 @@ import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agen
 import {
   BriefingWorld,
   briefedPersonId,
+  syncedAt,
 } from '#src/briefing/__tests__/support/briefing-world.ts';
 import { briefingSnapshotSchema } from '#src/briefing/contracts/briefing-snapshot.ts';
 import { briefingLimits } from '#src/briefing/definitions/briefing-limits/briefing-limits.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 
 describe('briefingSnapshotSchema links', () => {
   it.each([
@@ -62,15 +64,17 @@ describe('SourcedBriefingSnapshot assembly', () => {
       5,
     ]);
     expect(
-      digest.connections.map(({ source, accountLogin, truncated }) => ({
+      digest.connections.map(({ source, accountLogin }) => ({
         source,
         accountLogin,
-        truncated,
       })),
     ).toEqual([
-      { source: 'objectives', accountLogin: 'acme', truncated: false },
-      { source: 'github', accountLogin: 'acme', truncated: false },
+      { source: 'objectives', accountLogin: 'acme' },
+      { source: 'github', accountLogin: 'acme' },
     ]);
+    for (const connection of digest.connections) {
+      expect(connection).not.toHaveProperty('truncated');
+    }
     expect(digest.counts).toEqual({
       objectives: 6,
       reviewRequests: 1,
@@ -80,6 +84,45 @@ describe('SourcedBriefingSnapshot assembly', () => {
       agents: 2,
       benches: 2,
     });
+  });
+});
+
+describe('SourcedBriefingSnapshot connection staleness', () => {
+  it.each([
+    [false, 'exactly at the threshold before the snapshot', 0],
+    [true, 'just past the threshold before the snapshot', 1],
+  ])(
+    'reports stale %s for a connection synced %s',
+    async (stale, _name, extra) => {
+      const world = await new BriefingWorld().storeObjectives();
+
+      const digest = await world.snapshot().of({
+        userId: briefedPersonId,
+        now: new Date(
+          syncedAt.getTime() +
+            briefingLimits.staleConnectionMilliseconds +
+            extra,
+        ),
+        previousBriefingAt: null,
+      });
+
+      expect(digest.connections.map((connection) => connection.stale)).toEqual([
+        stale,
+      ]);
+    },
+  );
+
+  it('marks a connection that has never synced as stale', async () => {
+    const world = new BriefingWorld();
+    world.github.add(GithubFeedFixtures.target());
+
+    const digest = await world
+      .snapshot()
+      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+
+    expect(digest.connections).toMatchObject([
+      { lastSyncedAt: null, stale: true },
+    ]);
   });
 });
 

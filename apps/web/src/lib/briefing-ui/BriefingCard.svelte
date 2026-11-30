@@ -156,16 +156,9 @@
 
 <HomeSection id="briefing-title" title="Briefing">
   {#snippet aside()}
-    <span class="meta">
-      {#if view.generated !== null}
-        <span>{view.generated}</span>
-      {/if}
-      {#if view.snapshot !== null}
-        <span class:stale={view.snapshot.stale}>
-          {view.snapshot.text}{view.snapshot.stale ? ' · stale' : ''}
-        </span>
-      {/if}
-    </span>
+    {#if view.generated !== null}
+      <span class="meta">{view.generated}</span>
+    {/if}
   {/snippet}
 
   <div class="body">
@@ -301,13 +294,6 @@
   }
 
   .meta {
-    display: flex;
-    flex-wrap: wrap;
     min-width: 0;
-    gap: var(--space-1) var(--space-3);
-  }
-
-  .stale {
-    color: var(--warn);
   }
 </style>

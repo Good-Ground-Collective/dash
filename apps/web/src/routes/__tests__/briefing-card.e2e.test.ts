@@ -59,7 +59,7 @@ test('on a phone the card has no sideways scroll and a full-size Regenerate', as
   expect(card.x + card.width).toBeLessThanOrEqual(phone.width);
 });
 
-test('the generated and data-age line sits under the title on a phone', async () => {
+test('the generated line stays inside the card beside the title on a phone', async () => {
   await page.goto('/');
 
   const title = await briefing
@@ -70,8 +70,14 @@ test('the generated and data-age line sits under the title on a phone', async ()
     .region()
     .getByText(/^Generated /u)
     .boundingBox();
-  if (title === null || generated === null) {
-    throw new Error('The title and the generated line must both be laid out');
+  const card = await briefing.region().boundingBox();
+  if (title === null || generated === null || card === null) {
+    throw new Error(
+      'The title, the generated line and the card must be laid out',
+    );
   }
-  expect(generated.y).toBeGreaterThan(title.y + title.height - 1);
+  expect(generated.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(generated.x + generated.width).toBeLessThanOrEqual(
+    card.x + card.width,
+  );
 });
