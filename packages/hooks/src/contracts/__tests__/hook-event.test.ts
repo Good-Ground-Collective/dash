@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -190,14 +189,7 @@ class ExecForm {
     await promisify(execFile)(
       invocation.command.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot),
       invocation.args,
-      {
-        env: {
-          PATH: `${this.sandbox.binDirectory}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
-          CLAUDE_PLUGIN_ROOT: pluginRoot,
-          CLAUDE_PLUGIN_DATA: this.sandbox.pluginData,
-          STUB_RECORD: this.sandbox.record,
-        },
-      },
+      { env: await this.sandbox.environment() },
     );
   }
 

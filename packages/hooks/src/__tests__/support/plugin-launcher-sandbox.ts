@@ -4,9 +4,12 @@ import {
   chmod,
   copyFile,
   mkdir,
+  readdir,
   readFile,
+  realpath,
   rm,
   stat,
+  symlink,
   utimes,
   writeFile,
 } from 'node:fs/promises';
@@ -27,9 +30,38 @@ export const pluginRoot = fileURLToPath(
 
 const launcherScript = path.join(pluginRoot, 'scripts', 'dash-hooks.sh');
 const hooksPackage = '@good-ground-collective/dash-hooks';
-const dashHooksStub = '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$STUB_RECORD"\n';
-const npmStub =
-  '#!/bin/sh\nprintf \'npm %s\\n\' "$*" >> "$STUB_RECORD"\nexit "${STUB_NPM_EXIT:-0}"\n';
+const dashHooksStub = `#!/bin/sh
+printf '%s\\n' "$*" >> "$STUB_RECORD"
+printf '%s\\n' "$0" >> "$STUB_RECORD.invoked"
+`;
+const npmStub = `#!/bin/sh
+printf 'npm %s\\n' "$*" >> "$STUB_RECORD"
+while [ $# -gt 0 ]; do
+  [ "$1" = --prefix ] && prefix=$2
+  shift
+done
+mkdir -p "$prefix/node_modules/.bin"
+cp "$STUB_DASH_HOOKS" "$prefix/node_modules/.bin/dash-hooks"
+case "\${STUB_NPM_MODE:-success}" in
+  fail) exit 1 ;;
+  partial) exit 0 ;;
+  kill) kill -9 "$PPID"; exit 137 ;;
+  hold) while [ ! -e "$STUB_RELEASE" ]; do sleep 0.05; done ;;
+esac
+package="$prefix/node_modules/@good-ground-collective/dash-hooks"
+mkdir -p "$package"
+printf '{"name":"@good-ground-collective/dash-hooks","version":"%s"}' "$STUB_NPM_VERSION" > "$package/package.json"
+`;
+
+/**
+ * How the stub `npm` behaves when it installs into its `--prefix`: `success` leaves a complete
+ * install, `fail` exits non-zero after a partial one, `partial` exits zero with the package missing,
+ * `kill` kills the launcher process that ran it mid-install, and `hold` waits for `release()`.
+ */
+export type NpmMode = 'success' | 'fail' | 'partial' | 'kill' | 'hold';
+
+/** Where an existing install lives: the older flat layout, or the staged layout behind `current`. */
+export type InstallLayout = 'flat' | 'staged';
 
 /**
  * A throwaway plugin data directory plus a `PATH` holding stub `dash-hooks` and `npm` executables
@@ -42,16 +74,19 @@ export class PluginLauncherSandbox {
   readonly pluginData = path.join(this.directory, 'plugin-data');
   readonly binDirectory = path.join(this.directory, 'bin');
   readonly stamp = path.join(this.pluginData, 'refresh.stamp');
+  readonly current = path.join(this.pluginData, 'current');
+  readonly installs = path.join(this.pluginData, 'installs');
+  readonly hooksTemplate = path.join(this.directory, 'dash-hooks-template');
+  readonly release = path.join(this.directory, 'release');
 
-  /** Stub executables on `PATH` and in the plugin's installed `.bin`. */
+  private get lock(): string {
+    return path.join(this.pluginData, 'install.lock');
+  }
+
+  /** Stub `dash-hooks` and `npm` executables on `PATH`. */
   async prepare(): Promise<void> {
-    const installedBin = path.join(this.pluginData, 'node_modules', '.bin');
-    await mkdir(installedBin, { recursive: true });
     await mkdir(this.binDirectory, { recursive: true });
-    await this.writeExecutable(
-      path.join(installedBin, 'dash-hooks'),
-      dashHooksStub,
-    );
+    await this.writeExecutable(this.hooksTemplate, dashHooksStub);
     await this.writeExecutable(
       path.join(this.binDirectory, 'dash-hooks'),
       dashHooksStub,
@@ -60,21 +95,35 @@ export class PluginLauncherSandbox {
   }
 
   /** Marks `version` as the installed dash-hooks and the plugin's current `package.json` as already installed. */
-  async installDashHooks(version: string): Promise<void> {
+  async installDashHooks(
+    version: string,
+    layout: InstallLayout = 'staged',
+  ): Promise<void> {
+    const installDirectory =
+      layout === 'flat'
+        ? this.pluginData
+        : path.join(this.pluginData, 'installs', 'seed-0');
+    const installedBin = path.join(installDirectory, 'node_modules', '.bin');
     const packageDirectory = path.join(
-      this.pluginData,
+      installDirectory,
       'node_modules',
       hooksPackage,
     );
+    await mkdir(installedBin, { recursive: true });
     await mkdir(packageDirectory, { recursive: true });
+    await copyFile(this.hooksTemplate, path.join(installedBin, 'dash-hooks'));
+    await chmod(path.join(installedBin, 'dash-hooks'), 0o755);
     await writeFile(
       path.join(packageDirectory, 'package.json'),
       JSON.stringify({ name: hooksPackage, version }),
     );
     await copyFile(
       path.join(pluginRoot, 'package.json'),
-      path.join(this.pluginData, 'package.json'),
+      path.join(installDirectory, 'package.json'),
     );
+    if (layout === 'staged') {
+      await symlink(path.join('installs', 'seed-0'), this.current);
+    }
   }
 
   /** The newest dash-hooks version the plugin's pin allows. */
@@ -96,30 +145,96 @@ export class PluginLauncherSandbox {
     return (await stat(this.stamp)).mtimeMs;
   }
 
+  /** The environment Claude Code gives a hook command, with the stub `npm` set to `mode`. */
+  async environment(
+    env: Record<string, string> = {},
+  ): Promise<Record<string, string>> {
+    return {
+      PATH: `${this.binDirectory}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
+      CLAUDE_PLUGIN_ROOT: pluginRoot,
+      CLAUDE_PLUGIN_DATA: this.pluginData,
+      STUB_RECORD: this.record,
+      STUB_DASH_HOOKS: this.hooksTemplate,
+      STUB_RELEASE: this.release,
+      STUB_NPM_VERSION: await this.pinnedVersion(),
+      ...env,
+    };
+  }
+
   /** Runs the real launcher script with `args`; rejects if it exits non-zero. */
   async run(args: string[], env: Record<string, string> = {}): Promise<void> {
     await promisify(execFile)(launcherScript, args, {
-      env: {
-        PATH: `${this.binDirectory}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
-        CLAUDE_PLUGIN_ROOT: pluginRoot,
-        CLAUDE_PLUGIN_DATA: this.pluginData,
-        STUB_RECORD: this.record,
-        ...env,
-      },
+      env: await this.environment(env),
     });
+  }
+
+  /** Lets a stub `npm` in `hold` mode finish its install. */
+  async releaseNpm(): Promise<void> {
+    await writeFile(this.release, '');
+  }
+
+  /** Waits until the stub `npm` has been called `count` times. */
+  async waitForNpmCalls(count: number): Promise<void> {
+    await this.waitUntil(async () => (await this.npmCalls()).length >= count);
   }
 
   /** Waits for a background refresh to release the install lock. */
   async settle(): Promise<void> {
-    const lock = path.join(this.pluginData, 'install.lock');
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      const held = await stat(lock).then(
-        () => true,
-        () => false,
-      );
-      if (!held) return;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    await this.waitUntil(async () => !(await this.exists(this.lock)));
+  }
+
+  /** Backdates the install lock, as if the process holding it died `minutes` ago. */
+  async lockAged(minutes: number): Promise<void> {
+    await this.backdate(this.lock, minutes);
+  }
+
+  /** Backdates `file` to `minutes` ago. */
+  async backdate(file: string, minutes: number): Promise<void> {
+    const touchedAt = new Date(Date.now() - minutes * 60_000);
+    await utimes(file, touchedAt, touchedAt);
+  }
+
+  async exists(file: string): Promise<boolean> {
+    return stat(file).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  /** The install directory `current` points at, symlinks resolved. */
+  async currentInstall(): Promise<string> {
+    return realpath(this.current);
+  }
+
+  /** Names of every entry under `installs/`, staging directories included. */
+  async installEntries(): Promise<string[]> {
+    return (await readdir(this.installs).catch(() => [])).sort();
+  }
+
+  /** Names of the `installs/` entries that are staging directories, not finished installs. */
+  async stagingEntries(): Promise<string[]> {
+    return (await this.installEntries()).filter((entry) =>
+      entry.startsWith('.staging-'),
+    );
+  }
+
+  /** The `dash-hooks` path each hook invocation was started through. */
+  async invokedPaths(): Promise<string[]> {
+    const text = await readFile(`${this.record}.invoked`, 'utf8').catch(
+      () => '',
+    );
+    return text.split('\n').filter((line) => line !== '');
+  }
+
+  /** The dash-hooks version recorded in the install at `directory`. */
+  async installedVersion(directory: string): Promise<string | undefined> {
+    const text = await readFile(
+      path.join(directory, 'node_modules', hooksPackage, 'package.json'),
+      'utf8',
+    ).catch(() => undefined);
+    return text === undefined
+      ? undefined
+      : z.object({ version: z.string() }).parse(JSON.parse(text)).version;
   }
 
   async received(): Promise<string[]> {
@@ -137,6 +252,13 @@ export class PluginLauncherSandbox {
 
   async remove(): Promise<void> {
     await rm(this.directory, { recursive: true, force: true });
+  }
+
+  private async waitUntil(done: () => Promise<boolean>): Promise<void> {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (await done()) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   }
 
   private async writeExecutable(file: string, contents: string): Promise<void> {
