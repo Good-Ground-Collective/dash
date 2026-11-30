@@ -26,7 +26,7 @@ export interface LinkedAccountRepository {
     provider: string;
     externalId: string;
   }): Promise<string | null>;
-  /** Creates or replaces the person's link for the account's provider, and sets their photo from it when the provider has one. */
+  /** Creates or replaces the person's link for the account's provider, and gives them the provider's photo when the provider has one and they have none yet. */
   save(linked: StoredLinkedAccount): Promise<void>;
 }
 
