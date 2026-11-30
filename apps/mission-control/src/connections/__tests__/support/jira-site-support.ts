@@ -29,7 +29,7 @@ interface RowOwner {
   userId: string;
 }
 
-/** Sites in memory, with the same rules as the database: one row for each site and email, and a person removes only their own. */
+/** Sites in memory, with the same rules as the database: one row for each person, site and email, and a person removes only their own. */
 export class InMemoryJiraSiteRepository implements JiraSiteRepository {
   readonly rows = new Map<string, StoredJiraSite & RowOwner>();
 
@@ -44,7 +44,10 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
     lastFour: string;
   }): Promise<StoredJiraSite | null> {
     const duplicate = [...this.rows.values()].some(
-      (row) => row.site === props.site && row.email === props.email,
+      (row) =>
+        row.userId === props.connectedBy &&
+        row.site === props.site &&
+        row.email === props.email,
     );
     if (duplicate) {
       return null;

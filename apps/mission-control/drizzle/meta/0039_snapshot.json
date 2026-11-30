@@ -1,5 +1,5 @@
 {
-  "id": "bc3a0a94-0e64-4042-a31f-cbbd1423be2a",
+  "id": "7edd17e1-4f73-4f1e-95f6-b008d705a721",
   "prevId": "c35a7c92-c74a-4a19-b69e-894915761b2d",
   "version": "7",
   "dialect": "postgresql",
@@ -2193,6 +2193,12 @@
           "primaryKey": true,
           "notNull": true
         },
+        "connected_by": {
+          "name": "connected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "site": {
           "name": "site",
           "type": "text",
@@ -2240,9 +2246,15 @@
         }
       },
       "indexes": {
-        "connection_jira_credential_site_email_idx": {
-          "name": "connection_jira_credential_site_email_idx",
+        "connection_jira_credential_person_site_email_idx": {
+          "name": "connection_jira_credential_person_site_email_idx",
           "columns": [
+            {
+              "expression": "connected_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "site",
               "isExpression": false,
@@ -2269,6 +2281,19 @@
           "tableTo": "connection",
           "columnsFrom": [
             "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "connection_jira_credential_connected_by_user_id_fk": {
+          "name": "connection_jira_credential_connected_by_user_id_fk",
+          "tableFrom": "connection_jira_credential",
+          "tableTo": "user",
+          "columnsFrom": [
+            "connected_by"
           ],
           "columnsTo": [
             "id"

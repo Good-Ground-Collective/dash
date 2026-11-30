@@ -7,6 +7,14 @@ import type { Database } from '#src/platform/services/database/database.ts';
 
 const provider = 'jira';
 
+/** Postgres's unique_violation on the one-site-per-person index, as node-postgres reports it under Drizzle's query error. */
+const duplicateSiteViolationSchema = z.object({
+  cause: z.object({
+    code: z.literal('23505'),
+    constraint: z.literal('connection_jira_credential_person_site_email_idx'),
+  }),
+});
+
 /** A Jira site as stored. `sealedToken` opens only with the Jira token secret. */
 export interface StoredJiraSite {
   connectionId: string;
@@ -20,7 +28,7 @@ export interface StoredJiraSite {
 }
 
 export interface JiraSiteRepository {
-  /** Stores the site as a new `guest` connection of the `jira` provider with its credential. Null when the site is already stored with that email. */
+  /** Stores the site as a new `guest` connection of the `jira` provider with its credential. Null when `connectedBy` already stored the site with that email, including when two saves race. */
   save(props: {
     connectionId: string;
     connectedBy: string;
@@ -59,41 +67,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
     sealedToken: string;
     lastFour: string;
   }): Promise<StoredJiraSite | null> {
-    const connectionId = await this.database.orm.transaction(
-      async (transaction) => {
-        const [existing] = await transaction
-          .select({ connectionId: connectionJiraCredentialTable.connectionId })
-          .from(connectionJiraCredentialTable)
-          .where(
-            and(
-              eq(connectionJiraCredentialTable.site, props.site),
-              eq(connectionJiraCredentialTable.email, props.email),
-            ),
-          );
-        if (existing !== undefined) {
-          return null;
-        }
-
-        await transaction.insert(connectionTable).values({
-          id: props.connectionId,
-          provider,
-          kind: 'guest',
-          accountExternalId: props.accountId,
-          accountLogin: props.accountName,
-          accountKind: 'user',
-          accountUrl: `https://${props.site}`,
-          connectedBy: props.connectedBy,
-        });
-        await transaction.insert(connectionJiraCredentialTable).values({
-          connectionId: props.connectionId,
-          site: props.site,
-          email: props.email,
-          sealedToken: props.sealedToken,
-          lastFour: props.lastFour,
-        });
-        return props.connectionId;
-      },
-    );
+    const connectionId = await this.insertUnlessDuplicate(props);
     return connectionId === null ? null : this.find({ connectionId });
   }
 
@@ -137,6 +111,62 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
       )
       .returning({ id: connectionTable.id });
     return removed.length > 0;
+  }
+
+  private async insertUnlessDuplicate(props: {
+    connectionId: string;
+    connectedBy: string;
+    site: string;
+    email: string;
+    accountId: string;
+    accountName: string;
+    sealedToken: string;
+    lastFour: string;
+  }): Promise<string | null> {
+    try {
+      return await this.database.orm.transaction(async (transaction) => {
+        const [existing] = await transaction
+          .select({
+            connectionId: connectionJiraCredentialTable.connectionId,
+          })
+          .from(connectionJiraCredentialTable)
+          .where(
+            and(
+              eq(connectionJiraCredentialTable.connectedBy, props.connectedBy),
+              eq(connectionJiraCredentialTable.site, props.site),
+              eq(connectionJiraCredentialTable.email, props.email),
+            ),
+          );
+        if (existing !== undefined) {
+          return null;
+        }
+
+        await transaction.insert(connectionTable).values({
+          id: props.connectionId,
+          provider,
+          kind: 'guest',
+          accountExternalId: props.accountId,
+          accountLogin: props.accountName,
+          accountKind: 'user',
+          accountUrl: `https://${props.site}`,
+          connectedBy: props.connectedBy,
+        });
+        await transaction.insert(connectionJiraCredentialTable).values({
+          connectionId: props.connectionId,
+          connectedBy: props.connectedBy,
+          site: props.site,
+          email: props.email,
+          sealedToken: props.sealedToken,
+          lastFour: props.lastFour,
+        });
+        return props.connectionId;
+      });
+    } catch (cause) {
+      if (duplicateSiteViolationSchema.safeParse(cause).success) {
+        return null;
+      }
+      throw cause;
+    }
   }
 
   private rows() {

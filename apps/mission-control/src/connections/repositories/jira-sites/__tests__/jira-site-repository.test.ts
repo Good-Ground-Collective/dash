@@ -9,6 +9,7 @@ import {
   it,
 } from 'vitest';
 
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { DrizzleJiraSiteRepository } from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
@@ -64,6 +65,10 @@ beforeEach(async () => {
   await database.orm
     .delete(connectionTable)
     .where(eq(connectionTable.provider, 'jira'));
+  await database.orm.delete(userTable).where(eq(userTable.id, graceId));
+  await database.orm
+    .insert(userTable)
+    .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
 });
 
 afterAll(async () => {
@@ -98,7 +103,7 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
     });
   });
 
-  it('stores a site once for each email, and another site or email beside it', async () => {
+  it('stores a site once for each email for a person, and another site or email beside it', async () => {
     await Stored.save();
 
     expect(await Stored.save({ connectionId: secondId })).toBeNull();
@@ -111,6 +116,29 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
     expect(
       (await Stored.sites().list({ userId: adaId })).map(({ email }) => email),
     ).toEqual(['dev@example.com', 'other@example.com']);
+  });
+
+  it('lets two people store the same site and email, each seeing only their own', async () => {
+    await Stored.save();
+
+    const graces = await Stored.save({
+      connectionId: secondId,
+      connectedBy: graceId,
+    });
+
+    expect(graces).not.toBeNull();
+    expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
+    expect(await Stored.sites().list({ userId: graceId })).toHaveLength(1);
+  });
+
+  it('answers a duplicate to one of two saves racing for the same person, site and email, without throwing', async () => {
+    const results = await Promise.all([
+      Stored.save({ connectionId: firstId }),
+      Stored.save({ connectionId: secondId }),
+    ]);
+
+    expect(results.filter((saved) => saved !== null)).toHaveLength(1);
+    expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
   });
 });
 

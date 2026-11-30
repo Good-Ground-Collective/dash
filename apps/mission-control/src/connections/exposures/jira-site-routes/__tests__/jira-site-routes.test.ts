@@ -213,7 +213,9 @@ describe('jira site routes refusals', () => {
     expect(refused.statusCode).toBe(422);
     expect(refused.json()).toMatchObject({
       code: 'JIRA_SITE_REFUSED',
-      message: expect.stringContaining('rejected that email and token'),
+      message: expect.stringMatching(
+        /rejected that email and token.*classic API token.*scopes/u,
+      ),
     });
     expect(refused.body).not.toContain('revoked-synthetic-token');
     expect(harness.jiraSiteRows.rows.size).toBe(0);
