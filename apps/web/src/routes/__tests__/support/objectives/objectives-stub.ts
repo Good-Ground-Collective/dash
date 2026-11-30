@@ -48,7 +48,8 @@ interface StubJson {
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
  * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
- * out, and `GET`/`POST /objectives/orphans` list and resolve them like Mission Control.
+ * out, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
+ * answers 404, and `GET`/`POST /objectives/orphans` list and resolve them like Mission Control.
  */
 export class ObjectivesStub {
   private readonly githubConnected: () => boolean;
@@ -113,6 +114,10 @@ export class ObjectivesStub {
           dueDate: null,
         },
       });
+      return { status: 200, body: { orphans: [...this.orphans.keys()] } };
+    }
+    if (url.pathname === '/objectives/__stub/vanish') {
+      this.orphans.delete(url.searchParams.get('id') ?? '');
       return { status: 200, body: { orphans: [...this.orphans.keys()] } };
     }
     if (!props.signedIn) {

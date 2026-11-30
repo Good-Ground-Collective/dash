@@ -120,10 +120,71 @@ test('a target that already has settings of its own is refused in the picker', a
     .getByRole('button', { name: /^Public launch Initiative$/u })
     .click();
 
+  await expect(page.getByRole('alert')).toHaveCount(1);
   await expect(picker.getByRole('alert')).toContainText(
     'already has settings of its own',
   );
   await expect(Orphans.orphanRow('PVT_refused')).toHaveCount(1);
+
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(picker).toHaveCount(0);
+  await expect(Orphans.orphanRow('PVT_refused').getByRole('alert')).toHaveCount(
+    0,
+  );
+});
+
+test.describe('a delete or keep that fails', () => {
+  for (const [label, name] of [
+    ['Delete', /^Delete/u],
+    ['Leave as is', /^Leave as is/u],
+  ] as const) {
+    test(`${label} shows one alert on the row and none in the picker`, async () => {
+      const id = `PVT_vanished_${label === 'Delete' ? 'delete' : 'keep'}`;
+      await Orphans.orphan(id, 'Vanishing roadmap');
+      await page.goto('/');
+      await page.request.post(
+        `${missionControl}/objectives/__stub/vanish?id=${id}`,
+      );
+
+      const row = Orphans.orphanRow(id);
+      await row.getByRole('button', { name }).click();
+
+      await expect(page.getByRole('alert')).toHaveCount(1);
+      await expect(row.getByRole('alert')).toContainText('already settled');
+
+      const picker = await Orphans.openPicker(id);
+      await expect(picker.getByRole('alert')).toHaveCount(0);
+      await expect(page.getByRole('alert')).toHaveCount(1);
+      await picker.getByRole('button', { name: 'Cancel' }).click();
+    });
+  }
+});
+
+test('a move onto a target whose tracker sets the priority says what Dash left behind', async () => {
+  await Orphans.orphan('PVT_dropped', 'Dropped roadmap');
+  await page.goto('/');
+
+  const picker = await Orphans.openPicker('PVT_dropped');
+  await picker.getByRole('button', { name: /^Sign-in with passkeys/u }).click();
+
+  await expect(Orphans.orphanRow('PVT_dropped')).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Moved.' }),
+  ).toHaveText(
+    'Moved. Its tracker already sets the priority, so Dash didn’t carry that over.',
+  );
+});
+
+test('a move that drops nothing shows no such message', async () => {
+  await Orphans.orphan('PVT_clean', 'Clean roadmap');
+  await page.goto('/');
+
+  const picker = await Orphans.openPicker('PVT_clean');
+  await picker.getByRole('button', { name: /^Billing page/u }).click();
+
+  await expect(Orphans.orphanRow('PVT_clean')).toHaveCount(0);
+  await expect(page.getByText('Moved.')).toHaveCount(0);
 });
 
 test('the Needs you item for an orphan leads to its row on the panel', async () => {

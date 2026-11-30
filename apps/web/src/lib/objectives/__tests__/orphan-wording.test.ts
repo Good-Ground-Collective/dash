@@ -42,4 +42,13 @@ describe('OrphanWording', () => {
     expect(OrphanWording.held(empty)).toEqual([]);
     expect(OrphanWording.title(empty)).toBe('An objective');
   });
+
+  it('names what a move left behind in plain words', () => {
+    expect(OrphanWording.moved(['priority'])).toBe(
+      'Moved. Its tracker already sets the priority, so Dash didn’t carry that over.',
+    );
+    expect(OrphanWording.moved(['priority', 'dueDate', 'manualProgress'])).toBe(
+      'Moved. Its tracker already sets the priority, due date and progress, so Dash didn’t carry that over.',
+    );
+  });
 });

@@ -53,23 +53,39 @@ afterEach(() => {
 
 describe('MissionControlOrphanResolutionAction', () => {
   it.each([
-    ['deletes', { nodeId: 'PVT_gone', action: 'delete' }, { action: 'delete' }],
-    ['keeps', { nodeId: 'PVT_gone', action: 'keep' }, { action: 'keep' }],
+    [
+      'deletes',
+      { nodeId: 'PVT_gone', action: 'delete' },
+      { action: 'delete' },
+      'delete',
+    ],
+    [
+      'keeps',
+      { nodeId: 'PVT_gone', action: 'keep' },
+      { action: 'keep' },
+      'keep',
+    ],
     [
       'moves',
       { nodeId: 'PVT_gone', action: 'reparent', targetNodeId: 'PVT_docs' },
       { action: 'reparent', targetNodeId: 'PVT_docs' },
+      'reparent',
     ],
   ])(
     '%s through the resolve route and names the row',
-    async (_label, fields, body) => {
+    async (_label, fields, body, choice) => {
       const post = new OrphanPost({
         fields,
         answer: () => Response.json(resolved),
       });
 
       await expect(action.resolve(post.event)).resolves.toEqual({
-        orphan: { id: 'PVT_gone', message: null },
+        orphan: {
+          id: 'PVT_gone',
+          action: choice,
+          message: null,
+          droppedFields: [],
+        },
       });
       expect(post.sent).toEqual([
         {
@@ -80,6 +96,38 @@ describe('MissionControlOrphanResolutionAction', () => {
       ]);
     },
   );
+});
+
+describe('MissionControlOrphanResolutionAction dropped fields', () => {
+  it('carries the fields a move left behind to the page', async () => {
+    const post = new OrphanPost({
+      fields: {
+        nodeId: 'PVT_gone',
+        action: 'reparent',
+        targetNodeId: 'PVT_docs',
+      },
+      answer: () =>
+        Response.json({
+          overlay: {
+            id: 'PVT_docs',
+            parked: true,
+            manualProgress: null,
+            priority: null,
+            dueDate: null,
+          },
+          droppedFields: ['priority', 'dueDate'],
+        }),
+    });
+
+    await expect(action.resolve(post.event)).resolves.toEqual({
+      orphan: {
+        id: 'PVT_gone',
+        action: 'reparent',
+        message: null,
+        droppedFields: ['priority', 'dueDate'],
+      },
+    });
+  });
 });
 
 describe('MissionControlOrphanResolutionAction refusals', () => {
@@ -105,6 +153,7 @@ describe('MissionControlOrphanResolutionAction refusals', () => {
       data: {
         orphan: {
           id: 'PVT_gone',
+          action: 'reparent',
           message:
             'That objective already has settings of its own in Dash. Pick another.',
         },

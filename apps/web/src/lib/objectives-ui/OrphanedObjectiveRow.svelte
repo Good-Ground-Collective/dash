@@ -2,7 +2,7 @@
   import { enhance } from '$app/forms';
   import { page } from '$app/state';
   import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
-  import { orphanResultSchema } from '#lib/objectives/orphan-actions.ts';
+  import { OrphanActions } from '#lib/objectives/orphan-actions.ts';
   import type { OrphanTarget } from '#lib/objectives/orphan-targets.ts';
   import { OrphanWording } from '#lib/objectives/orphan-wording.ts';
   import OrphanMovePicker from '#lib/objectives-ui/OrphanMovePicker.svelte';
@@ -16,9 +16,11 @@
   let held = $derived(OrphanWording.held(orphan));
 
   let failure = $derived.by(() => {
-    const result = orphanResultSchema.safeParse(page.form);
-    return result.success && result.data.orphan.id === orphan.id
-      ? result.data.orphan.message
+    const result = OrphanActions.result(page.form);
+    return result !== null &&
+      result.id === orphan.id &&
+      result.action !== 'reparent'
+      ? result.message
       : null;
   });
 </script>

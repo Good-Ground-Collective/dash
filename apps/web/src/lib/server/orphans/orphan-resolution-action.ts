@@ -51,13 +51,25 @@ export class MissionControlOrphanResolutionAction implements OrphanResolutionAct
     const form = OrphanActions.parseForm(await event.request.formData());
     if (form === null) {
       return fail(400, {
-        orphan: { id: null, message: 'That isn’t a choice Dash can make.' },
+        orphan: {
+          id: null,
+          action: null,
+          message: 'That isn’t a choice Dash can make.',
+          droppedFields: [],
+        },
       });
     }
 
     try {
-      await this.client(event).resolveOrphan(form);
-      return { orphan: { id: form.nodeId, message: null } };
+      const { droppedFields } = await this.client(event).resolveOrphan(form);
+      return {
+        orphan: {
+          id: form.nodeId,
+          action: form.resolution.action,
+          message: null,
+          droppedFields,
+        },
+      };
     } catch (error) {
       const known =
         error instanceof MissionControlError
@@ -72,6 +84,8 @@ export class MissionControlOrphanResolutionAction implements OrphanResolutionAct
       return fail(status >= 400 && status < 600 ? status : 502, {
         orphan: {
           id: form.nodeId,
+          action: form.resolution.action,
+          droppedFields: [],
           message: known ?? 'Mission Control didn’t save that. Try again.',
         },
       });

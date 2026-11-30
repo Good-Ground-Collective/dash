@@ -7,7 +7,9 @@
     type ObjectivesState,
     ObjectivesView,
   } from '#lib/objectives/objectives-view.ts';
+  import { OrphanActions } from '#lib/objectives/orphan-actions.ts';
   import { OrphanTargets } from '#lib/objectives/orphan-targets.ts';
+  import { OrphanWording } from '#lib/objectives/orphan-wording.ts';
   import ObjectivesFilter from '#lib/objectives-ui/ObjectivesFilter.svelte';
   import ObjectivesNotice from '#lib/objectives-ui/ObjectivesNotice.svelte';
   import OrphanedObjectiveRow from '#lib/objectives-ui/OrphanedObjectiveRow.svelte';
@@ -25,6 +27,8 @@
   } = $props();
 
   let moveTargets = $derived(OrphanTargets.from(targets));
+
+  let dropped = $derived(OrphanActions.dropped(page.form));
 
   let view = $derived(new ObjectivesView({ state: objectives }));
   let filter = $derived(new ObjectiveFilter({ url: page.url }));
@@ -45,6 +49,11 @@
       {notice.message}
     </p>
   {/each}
+  {#if dropped !== null}
+    <p class="connection-notice" role="status">
+      {OrphanWording.moved(dropped)}
+    </p>
+  {/if}
   {#if orphans.length > 0}
     <div class="orphans">
       <h3 class="orphans-title" id="orphans-title">

@@ -1,4 +1,7 @@
-import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
+import type {
+  OrphanedObjective,
+  OrphanResolved,
+} from '#lib/api/objectives-contracts.ts';
 
 /** The words an orphaned objective's row shows. */
 export class OrphanWording {
@@ -15,5 +18,20 @@ export class OrphanWording {
       ...(dueDate === null ? [] : [`Due ${dueDate}`]),
       ...(manualProgress === null ? [] : [`Progress ${manualProgress}%`]),
     ];
+  }
+
+  /** What Home says after a move that left fields behind, because the target's tracker already sets them. */
+  static moved(dropped: OrphanResolved['droppedFields']): string {
+    const names = {
+      priority: 'priority',
+      dueDate: 'due date',
+      manualProgress: 'progress',
+    } as const;
+    const words = dropped.map((field) => names[field]);
+    const list =
+      words.length > 1
+        ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
+        : (words[0] ?? '');
+    return `Moved. Its tracker already sets the ${list}, so Dash didn’t carry that over.`;
   }
 }

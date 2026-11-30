@@ -2,7 +2,7 @@
   import { Dialog } from 'bits-ui';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { page } from '$app/state';
-  import { orphanResultSchema } from '#lib/objectives/orphan-actions.ts';
+  import { OrphanActions } from '#lib/objectives/orphan-actions.ts';
   import type { OrphanTarget } from '#lib/objectives/orphan-targets.ts';
 
   let {
@@ -14,9 +14,11 @@
   let open = $state(false);
 
   let failure = $derived.by(() => {
-    const result = orphanResultSchema.safeParse(page.form);
-    return result.success && result.data.orphan.id === nodeId
-      ? result.data.orphan.message
+    const result = OrphanActions.result(page.form);
+    return result !== null &&
+      result.id === nodeId &&
+      result.action === 'reparent'
+      ? result.message
       : null;
   });
 
