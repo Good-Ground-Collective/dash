@@ -2,6 +2,8 @@ import type { Locator } from '@playwright/test';
 
 export interface EpicGeometry {
   title: string;
+  hasChip: boolean;
+  chipInSlot: boolean;
   chipBesideTitle: boolean;
   rowHeight: number;
   titleX: number;
@@ -27,15 +29,20 @@ export class EpicGeometries {
       items.map((item) => {
         const title = item.querySelector('.title');
         const titleBox = title?.getBoundingClientRect();
-        const before = title?.previousElementSibling;
-        const chipBox =
-          before !== null &&
-          before !== undefined &&
-          !before.classList.contains('chevron')
-            ? before.getBoundingClientRect()
-            : undefined;
+        const slotBox = item
+          .querySelector('.priority')
+          ?.getBoundingClientRect();
+        const chipBox = item
+          .querySelector('.priority .chip')
+          ?.getBoundingClientRect();
         return {
           title: title?.textContent.trim() ?? '',
+          hasChip: chipBox !== undefined,
+          chipInSlot:
+            chipBox !== undefined &&
+            slotBox !== undefined &&
+            chipBox.left >= slotBox.left &&
+            chipBox.right <= slotBox.right,
           chipBesideTitle:
             chipBox !== undefined &&
             titleBox !== undefined &&
@@ -50,6 +57,21 @@ export class EpicGeometries {
         };
       }),
     );
+  }
+
+  /** The title's computed font weight and colour in the epic's summary row. */
+  static async titleStyle(
+    panel: Locator,
+    title: string,
+  ): Promise<{ weight: number; color: string }> {
+    return panel
+      .getByRole('button')
+      .filter({ hasText: title })
+      .locator('.title')
+      .evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { weight: Number(style.fontWeight), color: style.color };
+      });
   }
 
   /** One epic's geometry, by title. */

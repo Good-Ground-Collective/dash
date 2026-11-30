@@ -21,7 +21,6 @@ export interface StubObjective {
   title: string;
   url: string;
   closed: boolean;
-  parked?: boolean;
   priority: string | null;
   dueDate: string | null;
   progress: { done: number; total: number } | null;
@@ -89,7 +88,7 @@ export class ObjectivesItems {
         : dash === null || dash === undefined
           ? null
           : { value: dash, source: 'dash' };
-    const parked = overlay?.parked ?? item.parked === true;
+    const parked = overlay?.parked === true;
     const percent = overlay?.manualProgress ?? null;
     return {
       id: item.id,
@@ -276,7 +275,6 @@ export class ObjectivesItems {
       },
       {
         ...ObjectivesItems.base('E_partners', 'Partner portal', 14),
-        parked: true,
         priority: 'P3',
         progress: { done: 1, total: 8 },
       },

@@ -60,7 +60,10 @@
             <span class="visually-hidden">Parked</span>
           {/if}
         </span>
-        <ProgressMeter progress={row.progress} />
+        <ProgressMeter
+          progress={row.progress}
+          quiet={row.status !== 'active'}
+        />
         <span class="due" class:empty={row.due === null}>
           {#if row.due !== null}
             <Chip tone="neutral" dash={row.due.fromDash} column>
@@ -167,14 +170,6 @@
 
   .quiet .title {
     font-weight: var(--font-weight-regular);
-    color: var(--ink-muted);
-  }
-
-  .quiet :global(.fill) {
-    background: var(--ink-muted);
-  }
-
-  .quiet :global(.progress .label) {
     color: var(--ink-muted);
   }
 

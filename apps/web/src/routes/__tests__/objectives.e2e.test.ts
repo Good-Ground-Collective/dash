@@ -329,15 +329,19 @@ test('done and parked epics keep the grid of active ones', async () => {
 
   const epics = Objectives.epics('Public launch').getByRole('listitem');
   await expect(epics).toHaveCount(6);
-  await expect(epics.getByText('Done', { exact: true })).toHaveCount(2);
-  await expect(epics.getByText('Parked', { exact: true })).toHaveCount(1);
 
-  await FocusLayoutChecks.sharedGrid(Objectives.panel(), 'Public launch');
+  const panel = Objectives.panel();
+  await FocusLayoutChecks.statusAndMuting(panel);
+  await FocusLayoutChecks.publicLaunchSharedGrid(panel);
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await HomeLayout.sidewaysOverflow(page)).toBeLessThanOrEqual(0);
   await expect(Objectives.epicToggle('Retire the legacy login')).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('saving another Dash field on a parked epic leaves it parked', async () => {
+  await FocusLayoutChecks.parkedAfterSave(page.request, missionControl);
 });
 
 test('home fits a phone and keeps Needs you clear of the last panel', async () => {
