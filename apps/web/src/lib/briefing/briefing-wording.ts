@@ -53,12 +53,8 @@ const unknownFailureSentence = 'Something went wrong while writing it.';
 
 /** The sentences the Briefing card and the Settings spend readout show for times, sources, stages, refusals and spend. */
 export class BriefingWording {
-  static generated(when: Date): string {
-    return `Generated ${RelativeTime.since(when)}`;
-  }
-
-  static snapshot(when: Date): string {
-    return `Data from ${RelativeTime.since(when)}`;
+  static generated(props: { when: Date; now: Date }): string {
+    return `Generated ${RelativeTime.since(props.when, props.now)}`;
   }
 
   static sources(counts: BriefingCounts): string[] {
@@ -107,8 +103,9 @@ export class BriefingWording {
   }
 
   /** What happened to a run that left the last good briefing in place. */
-  static lastRunNote(run: BriefingRecord): string | null {
-    const when = RelativeTime.since(run.finishedAt);
+  static lastRunNote(props: { run: BriefingRecord; now: Date }): string | null {
+    const { run, now } = props;
+    const when = RelativeTime.since(run.finishedAt, now);
     if (run.status === 'failed') {
       const reason =
         run.failureReason === null

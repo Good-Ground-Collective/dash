@@ -92,7 +92,10 @@ const batchItemSchema = z
 
 export type AgentHeartbeatBatchItem = z.output<typeof batchItemSchema>;
 
-/** The most heartbeats one batch carries. */
+/**
+ * The most heartbeats the batch route accepts. Its body limit is computed from this, so raising it
+ * raises the accepted body size. The hooks relay's `OutboxReader.MAX_LINES` must stay at or below it.
+ */
 export const maxBatchHeartbeats = 100;
 
 export const agentHeartbeatBatchSchema = z.object({
