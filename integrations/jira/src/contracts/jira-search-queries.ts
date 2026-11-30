@@ -1,0 +1,34 @@
+import { z } from 'zod';
+
+export const jiraIssueKeySchema = z
+  .string()
+  .regex(/^[A-Z][A-Z\d_]*-\d+$/u, 'Expected a Jira issue key such as DL-10');
+
+/** The issue fields Dash shows, and nothing else, so Jira sends small pages. */
+export const jiraSearchFields = [
+  'summary',
+  'issuetype',
+  'status',
+  'assignee',
+  'priority',
+  'duedate',
+  'parent',
+  'updated',
+] as const;
+
+/** The JQL Dash sends. Keys are validated before they get here, so they never need quoting. */
+export class JiraSearchQueries {
+  static byKeys(keys: readonly string[]): string {
+    return `key in (${keys.join(', ')}) ORDER BY key ASC`;
+  }
+
+  /** Epics a JPD idea is implemented by, through the "Polaris work item link". */
+  static implementedBy(ideaKey: string): string {
+    return `issue in linkedIssues(${ideaKey}, "is implemented by") ORDER BY key ASC`;
+  }
+
+  /** Children of the epics, in the order the board ranks them. */
+  static childrenOf(epicKeys: readonly string[]): string {
+    return `parent in (${epicKeys.join(', ')}) ORDER BY Rank ASC`;
+  }
+}

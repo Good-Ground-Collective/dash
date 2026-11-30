@@ -1,0 +1,117 @@
+import type {
+  Epic,
+  ExternalRecord,
+  Initiative,
+  Priority,
+  Ticket,
+  WorkItemState,
+} from '@dash/integrations-core';
+
+import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
+
+interface SharedFields extends ExternalRecord {
+  title: string;
+  state: WorkItemState;
+  priority: Priority | null;
+  dueDate: string | null;
+}
+
+/** Jira issues read as provider-neutral initiatives, epics and tickets. */
+export class JiraTrackerRecords {
+  static initiative(props: {
+    site: string;
+    idea: JiraIssue;
+    epics: readonly Epic[];
+  }): Initiative {
+    const { idea } = props;
+    return {
+      ...JiraTrackerRecords.shared({ site: props.site, issue: idea }),
+      level: 'initiative',
+      lastActivityAt: JiraTrackerRecords.latest([
+        idea.fields.updated,
+        ...props.epics.map(({ lastActivityAt }) => lastActivityAt),
+      ]),
+    };
+  }
+
+  static epic(props: {
+    site: string;
+    epic: JiraIssue;
+    initiativeIds: readonly string[];
+    tickets: readonly Ticket[];
+  }): Epic {
+    return {
+      ...JiraTrackerRecords.shared({ site: props.site, issue: props.epic }),
+      level: 'epic',
+      lastActivityAt: JiraTrackerRecords.latest([
+        props.epic.fields.updated,
+        ...props.tickets.map(({ lastActivityAt }) => lastActivityAt),
+      ]),
+      initiativeIds: [...props.initiativeIds],
+    };
+  }
+
+  static ticket(props: {
+    site: string;
+    issue: JiraIssue;
+    epicId: string;
+    position: number;
+  }): Ticket {
+    const { issue } = props;
+    return {
+      ...JiraTrackerRecords.shared({ site: props.site, issue }),
+      level: 'ticket',
+      lastActivityAt: issue.fields.updated,
+      epicId: props.epicId,
+      position: props.position,
+      assignees:
+        issue.fields.assignee === null
+          ? []
+          : [issue.fields.assignee.displayName],
+    };
+  }
+
+  /** Jira's To Do and In Progress are open and only Done is closed, because Dash tracks two states. */
+  static state(issue: JiraIssue): WorkItemState {
+    return issue.fields.status.statusCategory.key === 'done'
+      ? 'closed'
+      : 'open';
+  }
+
+  /** Highest and High are P1, Medium is P2, Low and Lowest are P3. A site's own priority names map to none. */
+  static priority(issue: JiraIssue): Priority | null {
+    const name = issue.fields.priority?.name.toLowerCase();
+    if (name === 'highest' || name === 'high') {
+      return 'P1';
+    }
+    if (name === 'medium') {
+      return 'P2';
+    }
+    if (name === 'low' || name === 'lowest') {
+      return 'P3';
+    }
+    return null;
+  }
+
+  private static shared(props: {
+    site: string;
+    issue: JiraIssue;
+  }): SharedFields {
+    const { issue } = props;
+    return {
+      provider: 'jira',
+      externalId: issue.key,
+      url: `https://${props.site}/browse/${issue.key}`,
+      title: issue.fields.summary,
+      state: JiraTrackerRecords.state(issue),
+      priority: JiraTrackerRecords.priority(issue),
+      dueDate: issue.fields.duedate,
+    };
+  }
+
+  private static latest(timestamps: readonly string[]): string {
+    return timestamps.reduce((latest, timestamp) =>
+      Date.parse(timestamp) > Date.parse(latest) ? timestamp : latest,
+    );
+  }
+}
