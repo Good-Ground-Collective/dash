@@ -145,6 +145,8 @@ To ask for an install on an organisation the list can't show, you name it. `GET 
 
 Both callbacks end by redirecting to the web app's `returnTo` path with `connect=linked|installed|requested|error`, `provider` and, on error, `reason`.
 
+GitHub gives apps no access to the Projects a personal account owns, so the owner of a personal-account connection can add a classic token with only the `read:project` scope. `GET`, `PUT` and `DELETE /api/connections/:id/projects-token` read, replace and remove it, for the person who made the connection; anyone else gets 404. `PUT` takes `{ "token": "…" }` and checks it with GitHub first (`GET /user` and its `X-OAuth-Scopes` header): it refuses with 422 a token that belongs to another account, a fine-grained token, or one that can't read Projects, and keeps a token with broader scopes, such as `repo`, with a `warning` that suggests one limited to `read:project`. Saving or removing is limited to ten changes per person every fifteen minutes. The token is stored sealed with AES-256-GCM under `PROJECTS_TOKEN_SECRET`, bound to its connection, and deleted with it. The routes answer only whether a token is set, its last four characters and its scopes, and never log it. The tracker lists the account's Projects and their items with the token and reads the issues and sub-issues with the installation, so the token needs no access to repositories. Items GitHub redacts because the token can't see their repository are skipped. When GitHub answers 401 to the token, the connection's read fails with "Your Projects token was rejected; add a new one in Settings › GitHub" and the token stays until its owner replaces or removes it. Without `PROJECTS_TOKEN_SECRET`, outside production, these routes are off.
+
 User tokens are stored sealed: AES in GCM mode, with the row and column as associated data, under a key derived with HKDF from `BETTER_AUTH_SECRET`. The connect state is signed with another key derived the same way. Rotating `BETTER_AUTH_SECRET` therefore asks everyone to authorize GitHub again, and needs no new secret.
 
 #### Service accounts and API keys
@@ -241,6 +243,12 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
    ```
 
    Kamal's env file turns the key's newlines into literal `\n`; Mission Control turns them back. Locally, `bin/kamal` passes the same `DASH_GITHUB_*` names through from the environment.
+
+   Mission Control encrypts the personal tokens people add to read their personal GitHub Projects with a key of its own, and refuses to start in production without it, or with the auth secret in its place. Generate it once; Mission Control reads it as `PROJECTS_TOKEN_SECRET`. Replacing it makes every stored token unreadable, so people add theirs again:
+
+   ```sh
+   openssl rand -base64 32 | gh secret set DASH_PROJECTS_TOKEN_SECRET --env production
+   ```
 
    The AI briefing is optional and Mission Control boots without it. To turn it on, set the OpenAI key as a secret; Mission Control reads it as `OPENAI_API_KEY`:
 

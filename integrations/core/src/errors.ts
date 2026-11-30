@@ -27,6 +27,17 @@ export class TrackerAccountUnsupportedError extends Error {
   }
 }
 
+/** The provider refused a person's own Projects token because it was revoked, expired or never valid. The stored token stays until they replace or remove it. */
+export class ProjectsTokenRejectedError extends Error {
+  override name = 'ProjectsTokenRejectedError';
+
+  constructor(props: { provider: string; cause?: unknown }) {
+    super(`${props.provider} refused the Projects token`, {
+      cause: props.cause,
+    });
+  }
+}
+
 /** The provider has no such job in that repository, or it was removed. */
 export class CheckJobNotFoundError extends Error {
   override name = 'CheckJobNotFoundError';

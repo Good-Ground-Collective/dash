@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
+import { ProjectsTokenStub } from './projects-token-stub.ts';
 import {
   type StubAccount,
   GithubStubAccounts,
@@ -37,6 +38,7 @@ export class GithubStub {
   /** Numbers each lookup's install link, standing in for the fresh signed state Mission Control gives it. */
   private lookups = 0;
   private readonly watched = new GithubWatchedChecksStub();
+  private readonly projectsTokens = new ProjectsTokenStub();
   private readonly feed = new GithubFeedStub({ watched: this.watched });
 
   constructor(props: {
@@ -52,6 +54,7 @@ export class GithubStub {
     this.lookups = 0;
     this.feed.reset();
     this.watched.reset();
+    this.projectsTokens.reset();
   }
 
   /** Whether Dash would hold a GitHub connection: authorized, with an installation that isn't suspended. */
@@ -128,6 +131,15 @@ export class GithubStub {
   }): StubJson | null {
     const { page, url, signedIn, returnTo } = props;
     const origin = `http://${props.request.headers.host ?? 'localhost'}`;
+    const token = this.projectsTokens.reply({
+      method: props.request.method ?? 'GET',
+      pathname: url.pathname,
+      body: props.body,
+      signedIn,
+    });
+    if (token !== null) {
+      return token;
+    }
 
     if (page === '/check-jobs/123') {
       return GithubCiJobStub.report();
@@ -272,6 +284,14 @@ export class GithubStub {
             },
           }
         : account,
+    );
+  }
+
+  /** Whether `pathname` is one the stub answers: GitHub's, and a connection's Projects token. */
+  static serves(pathname: string): boolean {
+    return (
+      pathname.startsWith('/integrations/github/') ||
+      ProjectsTokenStub.handles(pathname)
     );
   }
 

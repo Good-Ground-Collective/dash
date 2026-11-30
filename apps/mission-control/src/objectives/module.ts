@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { WebhookEventHandler } from '#src/connections/contracts/webhook-events.ts';
+import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
@@ -37,6 +38,13 @@ const objectivesModulePropsSchema = z.object({
   overlays: z.custom<ObjectiveOverlayRepository>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
   attention: z.custom<ObjectiveAttention>(),
+  projectsTokens: z
+    .custom<Pick<ProjectsTokenVault, 'open'>>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Opens the Projects token of a personal-account connection. Null leaves personal accounts unreadable.',
+    ),
   liveEvents: z.custom<LiveEvents>(),
 });
 
@@ -66,6 +74,7 @@ export class ObjectivesModule
       reader: props.reader,
       writer: props.writer,
       attention: props.attention,
+      projectsTokens: props.projectsTokens,
     });
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,

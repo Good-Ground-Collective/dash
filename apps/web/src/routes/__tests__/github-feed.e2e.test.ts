@@ -281,10 +281,10 @@ test('Settings › Connections lists owned installs with where to manage them', 
   await expect(installs).toContainText('Synced 4 minutes ago');
   await expect(
     installs.getByRole('listitem').filter({ hasText: 'ada' }),
-  ).toContainText('Initiatives come from organisation Projects.');
+  ).toContainText('need a Projects token of yours');
   await expect(
     installs.getByRole('listitem').filter({ hasText: 'acme-labs' }),
-  ).not.toContainText('Initiatives come from');
+  ).not.toContainText('Projects token');
   await expect(installs).toContainText('rate-limited');
   await expect(
     connections.getByRole('link', { name: 'Manage on GitHub acme-labs' }),

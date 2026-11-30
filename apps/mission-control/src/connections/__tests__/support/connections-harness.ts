@@ -5,6 +5,7 @@ import {
   connectFlowCapability,
   InMemoryIntegrationRegistry,
   type Integration,
+  projectsTokenCapability,
 } from '@dash/integrations-core';
 
 import { vi } from 'vitest';
@@ -18,7 +19,13 @@ import {
   InMemoryLinkedAccountRepository,
   InMemoryWebhookDeliveryRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
+import {
+  FakeProjectsTokenInspector,
+  InMemoryProjectsTokenRepository,
+} from '#src/connections/__tests__/support/projects-token-support.ts';
 import { ConnectionsModule } from '#src/connections/module.ts';
+import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
+import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -28,19 +35,23 @@ export const graceId = '00000000-0000-4000-8000-00000000000b';
 export const webOrigin = 'http://localhost:5173';
 export const baseUrl = 'http://localhost:3000';
 export const secret = 'test-secret-that-is-at-least-32-characters';
+export const projectsTokenSecret =
+  'projects-secret-that-is-at-least-32-characters';
 export const fixedNow = new Date('2026-11-26T12:00:00Z');
 
-/** Offers the fake connect flow as the `github` provider, so routes sit where GitHub's will. */
+/** Offers the fake connect flow and token inspector as the `github` provider, so routes sit where GitHub's will. */
 class FakeIntegration implements Integration {
   readonly id = 'github';
   readonly provider = 'github';
   private readonly capabilities: Capabilities;
 
-  constructor(props: { flow: FakeConnectFlow }) {
-    this.capabilities = CapabilitySet.empty().with(
-      connectFlowCapability,
-      props.flow,
-    );
+  constructor(props: {
+    flow: FakeConnectFlow;
+    inspector: FakeProjectsTokenInspector;
+  }) {
+    this.capabilities = CapabilitySet.empty()
+      .with(connectFlowCapability, props.flow)
+      .with(projectsTokenCapability, props.inspector);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -58,6 +69,12 @@ export class ConnectionsHarness {
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
   readonly installRequests = new InMemoryInstallRequestRepository();
   readonly deliveries = new InMemoryWebhookDeliveryRepository();
+  readonly projectsTokenRows = new InMemoryProjectsTokenRepository();
+  readonly projectsTokenInspector = new FakeProjectsTokenInspector();
+  readonly projectsTokenVault = new SealedProjectsTokenVault({
+    tokens: this.projectsTokenRows,
+    cipher: new AesGcmTokenCipher({ secret: projectsTokenSecret }),
+  });
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
   readonly module: ConnectionsModule;
   private app: ZodFastifyInstance | undefined;
@@ -77,7 +94,12 @@ export class ConnectionsHarness {
         integrations:
           props.offerFlow === false
             ? []
-            : [new FakeIntegration({ flow: this.flow })],
+            : [
+                new FakeIntegration({
+                  flow: this.flow,
+                  inspector: this.projectsTokenInspector,
+                }),
+              ],
       }),
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {
@@ -95,6 +117,7 @@ export class ConnectionsHarness {
       deliveries: this.deliveries,
       webhookEvents: this.webhookEvents,
       secret,
+      projectsTokenVault: this.projectsTokenVault,
       baseUrl,
       webOrigin,
       listeners: props.listeners,

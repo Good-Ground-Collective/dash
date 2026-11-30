@@ -42,6 +42,7 @@ env:
     PGSSLMODE: no-verify
   secret:
     - BETTER_AUTH_SECRET
+    - PROJECTS_TOKEN_SECRET
     - DATABASE_URL
     - GITHUB_APP_ID
     - GITHUB_APP_SLUG

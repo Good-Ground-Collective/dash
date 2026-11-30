@@ -9,6 +9,17 @@ export class ObjectiveConnectionUnreadableError extends Error {
   }
 }
 
+/** A personal account's stored Projects token no longer opens, as after the Projects token secret changed. Its owner adds one again. */
+export class ObjectiveProjectsTokenUnreadableError extends Error {
+  override name = 'ObjectiveProjectsTokenUnreadableError';
+
+  constructor(props: { connectionId: string }) {
+    super(
+      `Connection ${props.connectionId} holds a Projects token that no longer opens`,
+    );
+  }
+}
+
 export class ObjectiveInstallationSuspendedError extends Error {
   override name = 'ObjectiveInstallationSuspendedError';
 

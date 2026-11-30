@@ -1,6 +1,10 @@
-import { TrackerAccountUnsupportedError } from '@dash/integrations-core';
+import {
+  ProjectsTokenRejectedError,
+  TrackerAccountUnsupportedError,
+} from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import {
   adaId,
   FakeTaskTracker,
@@ -12,19 +16,43 @@ import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-m
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
+class HeldProjectsTokens {
+  readonly opened: string[] = [];
+
+  private readonly tokens: ReadonlyMap<string, string>;
+
+  constructor(tokens: ReadonlyMap<string, string>) {
+    this.tokens = tokens;
+  }
+
+  async open(props: { connectionId: string }): Promise<string | null> {
+    this.opened.push(props.connectionId);
+    return this.tokens.get(props.connectionId) ?? null;
+  }
+}
+
 class Reconciling {
   readonly tracker = new FakeTaskTracker();
   readonly records = new InMemoryObjectiveRecords();
   readonly attention = new RecordingObjectiveAttention();
-  readonly reconcile = new TrackedObjectiveReconcile({
-    trackers: [{ provider: 'github', tracker: this.tracker }],
-    reader: this.records,
-    writer: this.records,
-    attention: this.attention,
-  });
+  readonly tokens: HeldProjectsTokens;
+  readonly reconcile: TrackedObjectiveReconcile;
 
-  constructor(target = ObjectivesFixtures.target()) {
-    this.records.add(target);
+  constructor(
+    props: {
+      target?: ObjectiveSyncTarget;
+      tokens?: ReadonlyMap<string, string>;
+    } = {},
+  ) {
+    this.tokens = new HeldProjectsTokens(props.tokens ?? new Map());
+    this.reconcile = new TrackedObjectiveReconcile({
+      trackers: [{ provider: 'github', tracker: this.tracker }],
+      reader: this.records,
+      writer: this.records,
+      attention: this.attention,
+      projectsTokens: this.tokens,
+    });
+    this.records.add(props.target ?? ObjectivesFixtures.target());
   }
 
   async sync() {
@@ -33,6 +61,16 @@ class Reconciling {
 
   stored() {
     return this.records.syncs.get(ownedId);
+  }
+
+  /** Ada's personal account, which holds `token` when one is given. */
+  static personal(token?: string): Reconciling {
+    return new Reconciling({
+      target: ObjectivesFixtures.target({
+        account: { login: 'ada', kind: 'user' },
+      }),
+      tokens: token === undefined ? new Map() : new Map([[ownedId, token]]),
+    });
   }
 }
 
@@ -82,14 +120,63 @@ describe('TrackedObjectiveReconcile', () => {
 
     expect(await reconciling.sync()).toMatchObject({ status: 'failed' });
     expect(reconciling.stored()?.lastError).toBe(
-      'GitHub doesn’t let apps read a personal account’s Projects, so Dash reads initiatives only from organisations.',
+      'GitHub doesn’t let apps read a personal account’s Projects. Add a Projects token in Settings › GitHub to read them.',
     );
   });
+});
 
-  it('records a suspended installation without reading it', async () => {
-    const reconciling = new Reconciling(
-      ObjectivesFixtures.target({ suspended: true }),
+describe('TrackedObjectiveReconcile Projects tokens', () => {
+  it('reads a personal account with its owner’s Projects token and never opens one for an organisation', async () => {
+    const reconciling = Reconciling.personal('ghp_fake_projects_token');
+
+    expect(await reconciling.sync()).toEqual({ status: 'synced' });
+    expect(reconciling.tracker.queries).toEqual([
+      {
+        installationId: '42',
+        account: { login: 'ada', kind: 'user' },
+        projectsToken: 'ghp_fake_projects_token',
+      },
+    ]);
+
+    const organisation = new Reconciling({
+      tokens: new Map([[ownedId, 'ghp_fake_projects_token']]),
+    });
+    await organisation.sync();
+    expect(organisation.tokens.opened).toEqual([]);
+  });
+
+  it('records that a rejected Projects token needs replacing, keeps the last rows, and keeps the token', async () => {
+    const reconciling = Reconciling.personal('ghp_fake_projects_token');
+    await reconciling.sync();
+    reconciling.tracker.failure = new ProjectsTokenRejectedError({
+      provider: 'github',
+    });
+
+    expect(await reconciling.sync()).toMatchObject({ status: 'failed' });
+    expect(reconciling.stored()).toMatchObject({
+      lastError:
+        'Your Projects token was rejected; add a new one in Settings › GitHub',
+      lastSyncedAt: fixedNow,
+    });
+    expect(reconciling.stored()?.records.epics).toHaveLength(3);
+  });
+
+  it('records that a stored token that no longer opens needs replacing, without reading', async () => {
+    const reconciling = Reconciling.personal();
+
+    expect(await reconciling.sync()).toMatchObject({ status: 'failed' });
+    expect(reconciling.tracker.queries).toEqual([]);
+    expect(reconciling.stored()?.lastError).toMatch(
+      /add a new one in Settings/u,
     );
+  });
+});
+
+describe('TrackedObjectiveReconcile unreadable connections', () => {
+  it('records a suspended installation without reading it', async () => {
+    const reconciling = new Reconciling({
+      target: ObjectivesFixtures.target({ suspended: true }),
+    });
 
     await reconciling.sync();
 
@@ -98,9 +185,9 @@ describe('TrackedObjectiveReconcile', () => {
   });
 
   it('skips a connection no registered tracker reads', async () => {
-    const reconciling = new Reconciling(
-      ObjectivesFixtures.target({ provider: 'jira' }),
-    );
+    const reconciling = new Reconciling({
+      target: ObjectivesFixtures.target({ provider: 'jira' }),
+    });
 
     expect(await reconciling.sync()).toEqual({ status: 'skipped' });
     expect(

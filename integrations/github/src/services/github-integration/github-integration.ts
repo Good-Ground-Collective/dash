@@ -7,6 +7,7 @@ import {
   connectFlowCapability,
   customFieldsCapability,
   type Integration,
+  projectsTokenCapability,
   sourceControlCapability,
   taskTrackerCapability,
 } from '@dash/integrations-core';
@@ -17,6 +18,7 @@ import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubCheckJobLogs } from '#src/services/github-check-job-logs/github-check-job-logs.ts';
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
+import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
 import { GithubSourceControl } from '#src/services/github-source-control/github-source-control.ts';
 import { GithubTaskTracker } from '#src/services/github-task-tracker/github-task-tracker.ts';
@@ -59,6 +61,10 @@ export class GithubIntegration implements Integration {
       .with(connectFlowCapability, new GithubConnectFlow({ config: props.app }))
       .with(activityFeedCapability, new GithubActivityFeed(installation))
       .with(taskTrackerCapability, new GithubTaskTracker(installation))
+      .with(
+        projectsTokenCapability,
+        new GithubProjectsTokenInspector({ request: installation.request }),
+      )
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation));
   }
 

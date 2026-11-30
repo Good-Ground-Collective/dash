@@ -2,6 +2,7 @@ import type { ActivityFeed } from '#src/contracts/activity-feed.ts';
 import type { CheckJobLogs } from '#src/contracts/check-job/check-job-logs.ts';
 import type { ConnectFlow } from '#src/contracts/connect-flow.ts';
 import type { CustomFieldReader } from '#src/contracts/custom-fields.ts';
+import type { ProjectsTokenInspector } from '#src/contracts/projects-token/projects-token.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
 import type { TaskTracker } from '#src/contracts/task-tracker.ts';
 import { Capability } from '#src/definitions/capabilities/capability.ts';
@@ -32,4 +33,9 @@ export const activityFeedCapability = new Capability<ActivityFeed>({
 /** One pipeline job and the end of its failing step's log, read on demand through an installation of the provider's app, for `owned` connections. */
 export const checkJobLogsCapability = new Capability<CheckJobLogs>({
   name: 'check-job-logs',
+});
+
+/** Checking a person's own token for reading the Projects their personal account owns, for `owned` connections. */
+export const projectsTokenCapability = new Capability<ProjectsTokenInspector>({
+  name: 'projects-token',
 });

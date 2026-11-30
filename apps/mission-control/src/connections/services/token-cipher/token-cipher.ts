@@ -21,10 +21,10 @@ export interface TokenCipher {
 }
 
 /**
- * AES in GCM mode, with a 256-bit key derived with HKDF-SHA256 from Mission Control's auth secret, so no
- * new secret is needed and the key is never the secret itself. Sealed values read
- * `v1.<iv>.<ciphertext>.<tag>` in base64url. Rotating the auth secret makes stored tokens
- * unreadable; people then authorize again.
+ * AES in GCM mode, with a 256-bit key derived with HKDF-SHA256 from the secret it is given, so the key is
+ * never the secret itself. Provider tokens are sealed under Mission Control's auth secret and personal Projects
+ * tokens under the Projects token secret. Sealed values read `v1.<iv>.<ciphertext>.<tag>` in base64url.
+ * Rotating a secret makes the tokens sealed under it unreadable; people then authorize or add theirs again.
  */
 export class AesGcmTokenCipher implements TokenCipher {
   private readonly key: Buffer;

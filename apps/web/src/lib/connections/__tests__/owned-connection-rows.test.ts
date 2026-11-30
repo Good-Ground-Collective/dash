@@ -77,7 +77,7 @@ describe('OwnedConnectionRows.rows', () => {
 });
 
 describe('OwnedConnectionRows.rows notes', () => {
-  it('notes that a personal account’s Projects never feed initiatives', () => {
+  it('notes that a personal account’s Projects need a Projects token, and marks the row personal', () => {
     const rows = OwnedConnectionRows.rows({
       connections: [
         SampleFeed.connection({ id: 'a', accountLogin: 'acme-labs' }),
@@ -90,11 +90,12 @@ describe('OwnedConnectionRows.rows notes', () => {
       accounts: [Sample.installed('acme-labs'), Sample.installed('ada')],
     });
 
-    expect(rows.map((row) => [row.login, row.note])).toEqual([
-      ['acme-labs', null],
+    expect(rows.map((row) => [row.login, row.note, row.personal])).toEqual([
+      ['acme-labs', null, false],
       [
         'Ada',
-        'Initiatives come from organisation Projects. GitHub doesn’t let apps read a personal account’s Projects.',
+        'GitHub doesn’t let apps read a personal account’s Projects, so its initiatives need a Projects token of yours.',
+        true,
       ],
     ]);
   });
