@@ -23,6 +23,7 @@ import { DrizzleConnectionRepository } from '#src/connections/repositories/conne
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
+import { StoredJiraFollowing } from '#src/connections/services/stored-jira-following/stored-jira-following.ts';
 import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
@@ -94,7 +95,6 @@ const vaults = new TokenVaults({
   jiraTokenSecret: config.jiraTokenSecret,
 });
 const projectsTokenVault = vaults.projectsTokens;
-const jiraSiteVault = vaults.jiraSites;
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
@@ -139,7 +139,8 @@ const connections = new ConnectionsModule({
   webhookEvents,
   secret: config.authSecret,
   projectsTokenVault,
-  jiraSiteVault,
+  jiraSiteVault: vaults.jiraSites,
+  jiraFollowing: StoredJiraFollowing.of({ database, listeners: [objectives] }),
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],

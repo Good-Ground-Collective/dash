@@ -3,15 +3,16 @@ import {
   connectFlowCapability,
   type IntegrationRegistry,
   projectsTokenCapability,
-  siteCredentialCapability,
 } from '@dash/integrations-core';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
+import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
 import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
 import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
+import { JiraFollowRoutes } from '#src/connections/exposures/jira-follow-routes/jira-follow-routes.ts';
 import { JiraSiteRoutes } from '#src/connections/exposures/jira-site-routes/jira-site-routes.ts';
 import { ProjectsTokenRoutes } from '#src/connections/exposures/projects-token-routes/projects-token-routes.ts';
 import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
@@ -25,7 +26,6 @@ import {
   WindowJiraSiteThrottle,
 } from '#src/connections/services/jira-site-throttle/jira-site-throttle.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
-import { VaultedJiraSites } from '#src/connections/services/jira-sites/jira-sites.ts';
 import { ConnectPaths } from '#src/connections/services/connect-paths/connect-paths.ts';
 import { ConnectableAccounts } from '#src/connections/services/connectable-accounts/connectable-accounts.ts';
 import {
@@ -99,6 +99,13 @@ const connectionsModulePropsSchema = z.object({
     .custom<JiraSiteThrottle>()
     .default(() => new WindowJiraSiteThrottle(defaultJiraSiteThrottleSettings))
     .describe('Limits how often one person may add or remove Jira sites.'),
+  jiraFollowing: z
+    .custom<JiraFollowing>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Where the ideas and epics followed on each Jira site are kept, and who is told when they change. Null leaves the follow routes off.',
+    ),
   baseUrl: webOriginSchema,
   webOrigin: webOriginSchema,
   listeners: z
@@ -115,6 +122,7 @@ type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 type ProviderRoutes =
   | AccountsRoutes
   | ConnectRoutes
+  | JiraFollowRoutes
   | JiraSiteRoutes
   | ProjectsTokenRoutes
   | WebhookRoutes;
@@ -183,12 +191,7 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       );
     }
 
-    routes.push(
-      ...[
-        ConnectionsModule.projectsTokenRoutes(props),
-        ConnectionsModule.jiraSiteRoutes(props),
-      ].filter((guest) => guest !== null),
-    );
+    routes.push(...ConnectionsModule.guestRoutes(props));
 
     this.owned = owned;
     this.plugin = async (app) => {
@@ -210,6 +213,24 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     }
   }
 
+  private static guestRoutes(module: ConnectionsModuleProps): ProviderRoutes[] {
+    return [
+      ConnectionsModule.projectsTokenRoutes(module),
+      JiraSiteRoutes.offered({
+        registry: module.registry,
+        vault: module.jiraSiteVault,
+        throttle: module.jiraSiteThrottle,
+        identity: module.identity,
+      }),
+      JiraFollowRoutes.offered({
+        registry: module.registry,
+        vault: module.jiraSiteVault,
+        following: module.jiraFollowing,
+        identity: module.identity,
+      }),
+    ].filter((guest) => guest !== null);
+  }
+
   private static projectsTokenRoutes(
     module: ConnectionsModuleProps,
   ): ProjectsTokenRoutes | null {
@@ -229,27 +250,6 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
             ]),
         ),
         throttle: module.projectsTokenThrottle,
-      }),
-      identity: module.identity,
-    });
-  }
-
-  private static jiraSiteRoutes(
-    module: ConnectionsModuleProps,
-  ): JiraSiteRoutes | null {
-    const inspector = module.registry
-      .offering(siteCredentialCapability)
-      .find(
-        ({ integration }) => integration.provider === 'jira',
-      )?.implementation;
-    if (module.jiraSiteVault === null || inspector === undefined) {
-      return null;
-    }
-    return new JiraSiteRoutes({
-      sites: new VaultedJiraSites({
-        vault: module.jiraSiteVault,
-        inspector,
-        throttle: module.jiraSiteThrottle,
       }),
       identity: module.identity,
     });

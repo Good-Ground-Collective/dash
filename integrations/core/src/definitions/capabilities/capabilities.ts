@@ -2,6 +2,7 @@ import type { ActivityFeed } from '#src/contracts/activity-feed.ts';
 import type { CheckJobLogs } from '#src/contracts/check-job/check-job-logs.ts';
 import type { ConnectFlow } from '#src/contracts/connect-flow.ts';
 import type { CustomFieldReader } from '#src/contracts/custom-fields.ts';
+import type { FollowableWorkSearch } from '#src/contracts/followable-work/followable-work.ts';
 import type { ProjectsTokenInspector } from '#src/contracts/projects-token/projects-token.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
@@ -45,3 +46,8 @@ export const projectsTokenCapability = new Capability<ProjectsTokenInspector>({
 export const siteCredentialCapability = new Capability<SiteCredentialInspector>(
   { name: 'site-credential' },
 );
+
+/** Searching a site's ideas and epics for a person to follow, for `guest` connections. */
+export const followableWorkCapability = new Capability<FollowableWorkSearch>({
+  name: 'followable-work',
+});
