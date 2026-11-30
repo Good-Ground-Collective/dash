@@ -392,6 +392,9 @@ importers:
       '@dash/integrations-github':
         specifier: workspace:*
         version: link:../../integrations/github
+      '@dash/integrations-jira':
+        specifier: workspace:*
+        version: link:../../integrations/jira
       '@dbos-inc/dbos-sdk':
         specifier: 'catalog:'
         version: 5.7.0
@@ -551,6 +554,31 @@ importers:
       '@octokit/request':
         specifier: 'catalog:'
         version: 10.0.16
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@dash/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      eslint:
+        specifier: 'catalog:'
+        version: 10.15.0(supports-color@7.2.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  integrations/jira:
+    dependencies:
+      '@dash/integrations-core':
+        specifier: workspace:*
+        version: link:../core
       zod:
         specifier: 'catalog:'
         version: 4.6.7
