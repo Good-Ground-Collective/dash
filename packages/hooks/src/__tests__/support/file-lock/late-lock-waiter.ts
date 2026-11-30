@@ -1,14 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { ExclusionCounter } from '#src/__tests__/support/file-lock/exclusion-counter.js';
-import { GatedLockFileSystem } from '#src/__tests__/support/file-lock/gated-lock-file-system.js';
 import { LockHolder } from '#src/__tests__/support/file-lock/lock-holder.js';
 import { ShiftedClock } from '#src/__tests__/support/file-lock/shifted-clock.js';
+import { WaiterGate } from '#src/__tests__/support/file-lock/waiter-gate.js';
 import { FileLock } from '#src/services/file-lock/file-lock.js';
-import {
-  type LockFileSystem,
-  NodeLockFileSystem,
-} from '#src/services/file-lock/lock-file-system.js';
 
 export type Interference =
   'holder releases' | 'third process waits' | 'third process takes over';
@@ -32,31 +28,32 @@ export class LateLockWaiter {
   private readonly exclusion = new ExclusionCounter();
   private readonly clock = new ShiftedClock();
   private readonly holders: LockHolder[] = [];
-  private readonly files: GatedLockFileSystem;
+  private readonly gate: WaiterGate;
   private readonly lockPath: string;
   private waiter: LockHolder | undefined;
   private second: LockHolder | undefined;
 
   constructor(props: { lockPath: string; cutAt: number }) {
     this.lockPath = props.lockPath;
-    this.files = new GatedLockFileSystem({ cutAt: props.cutAt });
+    this.gate = new WaiterGate({ cutAt: props.cutAt });
   }
 
   private start(props: {
     blocked: boolean;
-    files: LockFileSystem;
+    gated: boolean;
     tracked: boolean;
   }): LockHolder {
-    const holder = new LockHolder({
-      lock: new FileLock({
-        lockPath: this.lockPath,
-        staleMs: LateLockWaiter.STALE_MS,
-        timeoutMs: 5_000,
-        files: props.files,
-      }),
-      blocked: props.blocked,
-      exclusion: props.tracked ? this.exclusion : undefined,
-    });
+    const create = (): LockHolder =>
+      new LockHolder({
+        lock: new FileLock({
+          lockPath: this.lockPath,
+          staleMs: LateLockWaiter.STALE_MS,
+          timeoutMs: 5_000,
+        }),
+        blocked: props.blocked,
+        exclusion: props.tracked ? this.exclusion : undefined,
+      });
+    const holder = props.gated ? this.gate.run(create) : create();
     this.holders.push(holder);
     return holder;
   }
@@ -65,7 +62,7 @@ export class LateLockWaiter {
   private async reachCut(): Promise<void> {
     const dead = this.start({
       blocked: true,
-      files: new NodeLockFileSystem(),
+      gated: false,
       tracked: false,
     });
     await dead.entered;
@@ -73,21 +70,21 @@ export class LateLockWaiter {
     this.clock.shiftByAnHour();
     this.waiter = this.start({
       blocked: false,
-      files: this.files,
+      gated: true,
       tracked: true,
     });
-    await this.files.observed;
+    await this.gate.observed();
 
     this.second = this.start({
       blocked: true,
-      files: new NodeLockFileSystem(),
+      gated: false,
       tracked: true,
     });
     await this.second.entered;
     this.clock.reset();
 
-    this.files.resumeFromObservation();
-    await this.files.cut;
+    this.gate.resumeFromObservation();
+    await this.gate.cut(this.waiter.finished);
   }
 
   private async interfere(
@@ -105,7 +102,7 @@ export class LateLockWaiter {
     this.second?.release();
     await this.second?.finished;
     const released = performance.now();
-    this.files.resumeFromCut();
+    this.gate.resumeFromCut();
     await this.waiter?.entered;
 
     return this.outcome(released);
@@ -114,16 +111,18 @@ export class LateLockWaiter {
   private async askForLockWhileSecondHolds(): Promise<LateWaiterOutcome> {
     const third = this.start({
       blocked: true,
-      files: new NodeLockFileSystem(),
+      gated: false,
       tracked: true,
     });
     await Promise.race([third.entered, sleep(LateLockWaiter.WINDOW_MS)]);
-    this.files.resumeFromCut();
+    this.gate.resumeFromCut();
     this.second?.release();
     third.release();
-    await Promise.all(this.holders.slice(1).map((holder) => holder.finished));
+    await Promise.all([this.second?.finished, third.finished]);
+    const released = performance.now();
+    await this.waiter?.finished;
 
-    return this.outcome(performance.now());
+    return this.outcome(released);
   }
 
   private async takeLockAfterSecondLetsGo(): Promise<LateWaiterOutcome> {
@@ -131,11 +130,11 @@ export class LateLockWaiter {
     await this.second?.finished;
     const third = this.start({
       blocked: true,
-      files: new NodeLockFileSystem(),
+      gated: false,
       tracked: true,
     });
     await third.entered;
-    this.files.resumeFromCut();
+    this.gate.resumeFromCut();
     await sleep(LateLockWaiter.WINDOW_MS);
     const released = performance.now();
     third.release();
@@ -152,8 +151,7 @@ export class LateLockWaiter {
   }
 
   private async finish(): Promise<void> {
-    this.files.resumeFromObservation();
-    this.files.resumeFromCut();
+    this.gate.dispose();
     for (const holder of this.holders) {
       holder.release();
     }

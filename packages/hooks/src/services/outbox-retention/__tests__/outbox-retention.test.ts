@@ -73,6 +73,14 @@ class RetentionFixture {
   }
 }
 
+const expiredSessionFiles = [
+  'old.json',
+  'old.json.lock',
+  'old.json.lock.abc-123.claimed',
+  'old.json.lock.abc-123.pending',
+  'old.json.123.tmp',
+];
+
 describe('OutboxRetention', () => {
   it("removes an expired outbox's cursor and outbox only once the session's lock is free", async () => {
     const files = await RetentionFixture.writeExpiredOutbox();
@@ -112,15 +120,14 @@ describe('OutboxRetention', () => {
     expect(await RetentionFixture.exists(files.cursor)).toBe(true);
   });
 
-  it('deletes expired lock directories and temporary files a killed hook left in sessions', async () => {
+  it('deletes expired lock directories, claim, pending and temporary files a killed hook left in sessions', async () => {
     await mkdir(state.config.sessionsDirectory, { recursive: true });
-    const names = ['old.json', 'old.json.lock', 'old.json.123.tmp'];
-    const files = names.map((name) =>
+    const files = expiredSessionFiles.map((name) =>
       path.join(state.config.sessionsDirectory, name),
     );
     const fresh = path.join(state.config.sessionsDirectory, 'live.json.lock');
     for (const file of [...files, fresh]) {
-      if (file.endsWith('.lock')) {
+      if (file.endsWith('.json.lock')) {
         await mkdir(file);
         await writeFile(path.join(file, '3'), 'x');
         await writeFile(path.join(file, '3.released'), 'x');

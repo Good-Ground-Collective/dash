@@ -4,10 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 
 import { SessionLockTimeoutError } from '#src/errors.js';
-import {
-  type LockFileSystem,
-  NodeLockFileSystem,
-} from '#src/services/file-lock/lock-file-system.js';
+import { NodeLockFileSystem } from '#src/services/file-lock/lock-file-system.js';
 
 const fileLockPropsSchema = z.object({
   lockPath: z.string().min(1),
@@ -19,12 +16,6 @@ const fileLockPropsSchema = z.object({
       'A lock whose file is older than this belongs to a process that died holding it.',
     ),
   timeoutMs: z.int().positive().default(2_500),
-  files: z
-    .custom<LockFileSystem>()
-    .default(() => new NodeLockFileSystem())
-    .describe(
-      'The file operations the lock is built from; tests hold a waiter between them.',
-    ),
 });
 
 const leaseEntry = /^(\d+)(\.released)?$/;
@@ -37,7 +28,12 @@ export interface ProcessLock {
 }
 
 /** The newest lease in a lock directory, and whether its holder let go of it. */
-type Newest = { generation: number; released: boolean };
+type Newest = {
+  generation: number;
+  released: boolean;
+  /** When an earlier version's regular-file lock sits at the lock path, which holds no lease of this scheme. */
+  legacyModifiedAt: number | undefined;
+};
 
 /**
  * A lock shared by separate hook processes, kept as a directory of numbered leases. Lease `N` is
@@ -51,12 +47,17 @@ type Newest = { generation: number; released: boolean };
  * lock it saw long ago, after others took and released it, may create a generation that is no longer
  * the newest, and then deletes only the lease it just created. A process that holds the newest
  * generation deletes the older ones, which are superseded and can't be held again.
+ *
+ * Versions before this scheme kept the lock as one regular file at the lock path. One left behind by
+ * a process that died is migrated: removed once older than `staleMs`, and until then the lock counts
+ * as held. That removal is the only one of a file the remover did not create, and it applies to the
+ * old scheme's files alone, never to a lease directory.
  */
 export class FileLock implements ProcessLock {
   private readonly lockPath: string;
   private readonly staleMs: number;
   private readonly timeoutMs: number;
-  private readonly files: LockFileSystem;
+  private readonly files = new NodeLockFileSystem();
 
   constructor(props: FileLockProps) {
     const valid = fileLockPropsSchema.parse(props);
@@ -64,7 +65,6 @@ export class FileLock implements ProcessLock {
     this.lockPath = valid.lockPath;
     this.staleMs = valid.staleMs;
     this.timeoutMs = valid.timeoutMs;
-    this.files = valid.files;
   }
 
   async hold<T>(work: () => Promise<T>): Promise<T> {
@@ -78,7 +78,7 @@ export class FileLock implements ProcessLock {
   }
 
   private async acquire(): Promise<number> {
-    const started = Date.now();
+    const started = performance.now();
 
     for (let attempt = 0; ; attempt += 1) {
       const generation = await this.tryAcquire();
@@ -86,7 +86,7 @@ export class FileLock implements ProcessLock {
         return generation;
       }
 
-      const waitedMs = Date.now() - started;
+      const waitedMs = Math.round(performance.now() - started);
       if (waitedMs > this.timeoutMs) {
         throw new SessionLockTimeoutError({
           lockPath: this.lockPath,
@@ -100,6 +100,10 @@ export class FileLock implements ProcessLock {
   /** Takes the generation after the newest one if that one is free, and answers the generation held. */
   private async tryAcquire(): Promise<number | undefined> {
     const newest = await this.newest();
+    if (newest.legacyModifiedAt !== undefined) {
+      await this.clearLegacy(newest.legacyModifiedAt);
+      return undefined;
+    }
     if (!(await this.isFree(newest))) {
       return undefined;
     }
@@ -117,6 +121,13 @@ export class FileLock implements ProcessLock {
     return generation;
   }
 
+  /** Removes an earlier version's lock file once its holder must be dead; a younger one stays and the lock reads as held. */
+  private async clearLegacy(modifiedAt: number): Promise<void> {
+    if (Date.now() - modifiedAt > this.staleMs) {
+      await this.files.remove(this.lockPath);
+    }
+  }
+
   private async isFree(newest: Newest): Promise<boolean> {
     if (newest.generation === 0 || newest.released) {
       return true;
@@ -130,15 +141,22 @@ export class FileLock implements ProcessLock {
 
   /** Creates the lock directory when it is missing, which reads as no generation yet. */
   private async newest(): Promise<Newest> {
-    const names = await this.files.list(this.lockPath);
-    if (names === undefined) {
+    const listing = await this.files.list(this.lockPath);
+    if (listing.kind === 'missing') {
       await this.files.makeDirectory(this.lockPath);
-      return { generation: 0, released: false };
+      return { generation: 0, released: false, legacyModifiedAt: undefined };
+    }
+    if (listing.kind === 'legacy-file') {
+      return {
+        generation: 0,
+        released: false,
+        legacyModifiedAt: listing.modifiedAt,
+      };
     }
 
     const leases = new Set<number>();
     const released = new Set<number>();
-    for (const name of names) {
+    for (const name of listing.names) {
       const match = leaseEntry.exec(name);
       if (match?.[1] !== undefined) {
         (match[2] === undefined ? leases : released).add(Number(match[1]));
@@ -146,7 +164,11 @@ export class FileLock implements ProcessLock {
     }
     const generation = Math.max(0, ...leases);
 
-    return { generation, released: released.has(generation) };
+    return {
+      generation,
+      released: released.has(generation),
+      legacyModifiedAt: undefined,
+    };
   }
 
   /** Marks the holder's own generation released. A holder that overran and was superseded marks one nobody reads. */
@@ -155,7 +177,9 @@ export class FileLock implements ProcessLock {
   }
 
   private async removeOlderThan(generation: number): Promise<void> {
-    for (const name of (await this.files.list(this.lockPath)) ?? []) {
+    const listing = await this.files.list(this.lockPath);
+    const names = listing.kind === 'directory' ? listing.names : [];
+    for (const name of names) {
       const match = leaseEntry.exec(name);
       if (match?.[1] !== undefined && Number(match[1]) < generation) {
         await this.files.remove(path.join(this.lockPath, name));

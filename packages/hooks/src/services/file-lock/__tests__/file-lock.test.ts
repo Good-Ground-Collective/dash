@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync } from 'node:fs';
-import { readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -56,6 +56,13 @@ class LockFiles {
   static async leaveLive(lockPath: string): Promise<void> {
     mkdirSync(lockPath, { recursive: true });
     await writeFile(path.join(lockPath, '1'), '');
+  }
+
+  /** A regular file at the lock path as dash-hooks 1.0 to 1.2 left it, last changed `ageMs` ago. */
+  static async leaveLegacyFile(lockPath: string, ageMs: number): Promise<void> {
+    await writeFile(lockPath, '');
+    const past = new Date(Date.now() - ageMs);
+    await utimes(lockPath, past, past);
   }
 
   /** The newest generation, undefined once released or when there is none. */
@@ -115,7 +122,6 @@ describe('FileLock stale takeover', () => {
       releaseSuccessor = resolve;
     });
     let successor: Promise<void> | undefined;
-    let heldAfterOverrunReleased: number | undefined;
 
     await new FileLock({ lockPath }).hold(async () => {
       await LockFiles.ageBeyondStale(lockPath);
@@ -127,7 +133,7 @@ describe('FileLock stale takeover', () => {
         await sleep(2);
       }
     });
-    heldAfterOverrunReleased = await LockFiles.heldGeneration(lockPath);
+    const heldAfterOverrunReleased = await LockFiles.heldGeneration(lockPath);
     releaseSuccessor();
     await successor;
 
@@ -166,6 +172,37 @@ describe('FileLock waiters racing for one stale lock', () => {
       );
     },
   );
+});
+
+describe('FileLock over a lock file an earlier version left', () => {
+  it('takes over a regular-file lock older than staleMs', async () => {
+    const lockPath = LockFiles.pathIn(directory);
+    await LockFiles.leaveLegacyFile(lockPath, 60 * 60 * 1_000);
+
+    const held = await new FileLock({ lockPath }).hold(async () => 'held');
+
+    expect(held).toBe('held');
+    expect(await LockFiles.names(lockPath)).toEqual(['1', '1.released']);
+  });
+
+  it('waits on a regular-file lock younger than staleMs and leaves it in place', async () => {
+    const lockPath = LockFiles.pathIn(directory);
+    await LockFiles.leaveLegacyFile(lockPath, 0);
+    const lock = new FileLock({ lockPath, staleMs: 60_000, timeoutMs: 100 });
+
+    await expect(lock.hold(async () => 'held')).rejects.toBeInstanceOf(
+      SessionLockTimeoutError,
+    );
+    expect((await stat(lockPath)).isFile()).toBe(true);
+  });
+
+  it('takes the lock once a young regular-file lock goes stale', async () => {
+    const lockPath = LockFiles.pathIn(directory);
+    await LockFiles.leaveLegacyFile(lockPath, 0);
+    const lock = new FileLock({ lockPath, staleMs: 150, timeoutMs: 5_000 });
+
+    expect(await lock.hold(async () => 'held')).toBe('held');
+  });
 });
 
 describe('FileLock timeout', () => {
