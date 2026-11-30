@@ -102,6 +102,17 @@ test('the Jira section is in the Settings sidebar and starts with no sites and a
   );
 });
 
+test('the API token hint says a classic token is required and scoped tokens are not supported', async () => {
+  await Settings.open();
+
+  await expect(Settings.panel().locator('#jira-token-hint')).toContainText(
+    'classic API token',
+  );
+  await expect(Settings.panel().locator('#jira-token-hint')).toContainText(
+    'with scopes',
+  );
+});
+
 test('adding a site lists it with the account name and the last four characters of the token, never the token', async () => {
   await Settings.open();
 
@@ -142,7 +153,12 @@ test('a refused site is announced as an alert with a message for each reason and
   const alert = Settings.panel().getByRole('alert');
 
   await Settings.add({ site: 'other-synthetic', token: 'revoked-token-1234' });
-  await expect(alert).toContainText('Atlassian rejected that email and token');
+  await expect(alert).toContainText('classic API token');
+  await expect(alert).toContainText('scopes');
+  await expect(Settings.panel().getByLabel('API token')).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
 
   await Settings.add({ site: 'other-synthetic', token: 'nosite-token-1234' });
   await expect(alert).toContainText('couldn’t find an Atlassian site');
@@ -152,6 +168,11 @@ test('a refused site is announced as an alert with a message for each reason and
 
   await Settings.add({ site: 'other-synthetic', token: 'down-token-1234' });
   await expect(alert).toContainText('Atlassian didn’t answer');
+  for (const field of ['Site', 'Atlassian email', 'API token']) {
+    await expect(
+      Settings.panel().getByLabel(field, { exact: true }),
+    ).not.toHaveAttribute('aria-invalid', 'true');
+  }
 
   await expect(Settings.sites()).toHaveCount(2);
   expect(await Settings.sentTokens()).toContain('revoked-token-1234');

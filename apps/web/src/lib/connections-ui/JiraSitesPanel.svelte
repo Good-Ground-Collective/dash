@@ -24,6 +24,7 @@
   let busy = $state(false);
   let mounted = $state(false);
   let problem = $state<string | null>(null);
+  let inputRefused = $state(false);
   let added = $state<string | null>(null);
   let confirming = $state<string | null>(null);
 
@@ -38,6 +39,7 @@
       }
     } else if (outcome.kind === 'problem') {
       problem = outcome.message;
+      inputRefused = outcome.aboutInput;
     } else {
       problem = 'Your session ended. Sign in again to change your Jira sites.';
     }
@@ -47,6 +49,7 @@
     if (busy) return;
     busy = true;
     problem = null;
+    inputRefused = false;
     added = null;
     confirming = null;
     settle(await work());
@@ -165,7 +168,7 @@
         autocapitalize="none"
         spellcheck="false"
         placeholder="example.atlassian.net"
-        aria-invalid={problem !== null}
+        aria-invalid={inputRefused}
         aria-describedby="jira-site-hint"
         bind:value={site}
       />
@@ -182,7 +185,7 @@
         autocapitalize="none"
         spellcheck="false"
         placeholder="you@example.com"
-        aria-invalid={problem !== null}
+        aria-invalid={inputRefused}
         bind:value={email}
       />
     </div>
@@ -195,12 +198,14 @@
         autocomplete="off"
         autocapitalize="none"
         spellcheck="false"
-        aria-invalid={problem !== null}
+        aria-invalid={inputRefused}
         aria-describedby="jira-token-hint"
         bind:value={token}
       />
       <span class="hint" id="jira-token-hint">
-        Paste it here once. Dash checks it with Atlassian before keeping it.
+        Paste it here once. It must be a classic API token: tokens made with
+        “Create API token with scopes” aren’t supported. Dash checks it with
+        Atlassian before keeping it.
       </span>
     </div>
     <div class="actions">

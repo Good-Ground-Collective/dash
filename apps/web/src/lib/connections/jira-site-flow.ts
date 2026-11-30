@@ -5,12 +5,13 @@ import { MissionControlError } from '#lib/api/mission-control-error.ts';
 
 /**
  * What reading, adding or removing a site gave. `sites` carries every site to show now, and
- * `added` names the one just added. `problem` is a message to show beside the form.
+ * `added` names the one just added. `problem` is a message to show beside the form, and
+ * `aboutInput` says whether it faults the values entered, so the form marks its fields invalid.
  * `signed-out` means the session is gone.
  */
 export type JiraSiteOutcome =
   | { kind: 'sites'; sites: JiraSiteList['sites']; added: string | null }
-  | { kind: 'problem'; message: string }
+  | { kind: 'problem'; message: string; aboutInput: boolean }
   | { kind: 'signed-out' };
 
 export const jiraSiteFlowPropsSchema = z.object({
@@ -53,6 +54,7 @@ export class JiraSiteFlow {
       return {
         kind: 'problem',
         message: 'Fill in the site, your Atlassian email and the API token.',
+        aboutInput: true,
       };
     }
     return this.attempt({
@@ -82,12 +84,12 @@ export class JiraSiteFlow {
       if (cause instanceof MissionControlError && cause.status === 401) {
         return { kind: 'signed-out' };
       }
+      const shown =
+        cause instanceof MissionControlError && refusalCodes.has(cause.code);
       return {
         kind: 'problem',
-        message:
-          cause instanceof MissionControlError && refusalCodes.has(cause.code)
-            ? cause.message
-            : props.failure,
+        message: shown ? cause.message : props.failure,
+        aboutInput: shown && cause.code === 'JIRA_SITE_REFUSED',
       };
     }
   }

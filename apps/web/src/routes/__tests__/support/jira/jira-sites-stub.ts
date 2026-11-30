@@ -97,7 +97,7 @@ export class JiraSitesStub {
     this.posts.push(token);
     if (token.includes('revoked')) {
       return JiraSitesStub.refusal(
-        'Atlassian rejected that email and token. Check that the email is the one you sign in with, that you copied all of the token, and that it hasn’t expired or been revoked.',
+        'Atlassian rejected that email and token. Dash needs a classic API token: tokens created with “Create API token with scopes” aren’t supported, so create one with “Create API token”. Also check that the email is the one you sign in with, that you copied all of the token, and that it hasn’t expired or been revoked.',
       );
     }
     if (token.includes('nosite')) {

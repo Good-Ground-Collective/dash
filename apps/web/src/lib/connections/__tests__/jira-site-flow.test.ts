@@ -131,6 +131,7 @@ describe('JiraSiteFlow refusals', () => {
     expect(outcome).toEqual({
       kind: 'problem',
       message: 'Atlassian rejected that email and token.',
+      aboutInput: true,
     });
     expect(JSON.stringify(outcome)).not.toContain('synthetic-token-abcd');
   });
@@ -145,7 +146,44 @@ describe('JiraSiteFlow refusals', () => {
     expect(await harness.flow.add(credentials)).toEqual({
       kind: 'problem',
       message: 'Dash couldn’t add that site. Try again.',
+      aboutInput: false,
     });
+  });
+});
+
+describe('JiraSiteFlow marking the entered values', () => {
+  it('faults the entered values only for a refusal, not for an outage or a rate limit', async () => {
+    const harness = new Harness({
+      answers: [
+        Harness.refusal({
+          status: 502,
+          code: 'JIRA_SITE_UNAVAILABLE',
+          message: 'Atlassian didn’t answer.',
+        }),
+        Harness.refusal({
+          status: 429,
+          code: 'JIRA_SITE_RATE_LIMITED',
+          message: 'Too many site changes.',
+        }),
+      ],
+    });
+
+    expect(await harness.flow.add(credentials)).toMatchObject({
+      message: 'Atlassian didn’t answer.',
+      aboutInput: false,
+    });
+    expect(await harness.flow.add(credentials)).toMatchObject({
+      message: 'Too many site changes.',
+      aboutInput: false,
+    });
+  });
+
+  it('faults the entered values when a field is missing', async () => {
+    const harness = new Harness({ answers: [] });
+
+    expect(await harness.flow.add({ ...credentials, site: ' ' })).toMatchObject(
+      { aboutInput: true },
+    );
   });
 
   it('reports a signed-out session', async () => {
