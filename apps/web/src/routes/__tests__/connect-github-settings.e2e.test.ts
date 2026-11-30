@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { SettingsSessions } from './support/settings/settings-sessions.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const sentTokensSchema = z.object({ tokens: z.array(z.string()) });
@@ -86,28 +87,22 @@ class Settings {
     });
   }
 
-  static field(): Locator {
-    return Settings.section().getByLabel(/classic token/iu);
+  static button(name: string | RegExp, on: Page = page): Locator {
+    return Settings.section(on).getByRole('button', { name });
+  }
+
+  static field(on: Page = page): Locator {
+    return Settings.section(on).getByLabel(/classic token/iu);
   }
 
   static async replace(token: string): Promise<void> {
-    await Settings.section()
-      .getByRole('button', { name: 'Replace token' })
-      .click();
+    await Settings.button('Replace token').click();
     await Settings.paste(token, 'Save token');
   }
 
   static async paste(token: string, button: string | RegExp): Promise<void> {
     await Settings.field().fill(token);
-    await Settings.section().getByRole('button', { name: button }).click();
-  }
-
-  static async overflow(): Promise<number> {
-    return page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
+    await Settings.button(button).click();
   }
 
   static async sentTokens(): Promise<string[]> {
@@ -180,9 +175,7 @@ test('a token with broader scopes is kept with a warning that suggests read:proj
 
   await expect(Settings.section()).toContainText('Ending 1111');
   await expect(Settings.section()).toContainText('repo, read:project');
-  await expect(
-    Settings.section().getByRole('button', { name: 'Replace token' }),
-  ).toBeFocused();
+  await expect(Settings.button('Replace token')).toBeFocused();
   await expect(Settings.section()).toContainText(
     'a token with just read:project is safer',
   );
@@ -227,7 +220,7 @@ test('Replace opens the input and Cancel returns to the set state untouched', as
   await expect(Settings.field()).toBeVisible();
   await expect(Settings.field()).toBeFocused();
   await Settings.field().fill('ghp_neverSaved');
-  await Settings.section().getByRole('button', { name: 'Cancel' }).click();
+  await Settings.button('Cancel').click();
   await expect(replaceButton).toBeFocused();
 
   await expect(Settings.field()).toHaveCount(0);
@@ -239,73 +232,81 @@ test('Replace opens the input and Cancel returns to the set state untouched', as
 test('removing the token puts the section back to no token', async () => {
   await Settings.open();
 
-  await Settings.section()
-    .getByRole('button', { name: 'Remove token' })
-    .click();
+  await Settings.button('Remove token').click();
 
   await expect(Settings.section()).toContainText('No token yet');
   await expect(Settings.field()).toBeVisible();
   await expect(Settings.field()).toBeFocused();
-  await expect(
-    Settings.section().getByRole('button', { name: 'Remove token' }),
-  ).toHaveCount(0);
-  await expect(
-    Settings.section().getByRole('button', { name: 'Save token' }),
-  ).toBeVisible();
+  await expect(Settings.button('Remove token')).toHaveCount(0);
+  await expect(Settings.button('Save token')).toBeVisible();
 });
 
-test('without JavaScript a submit never sends the token anywhere', async ({
+test('without JavaScript no token input is offered', async ({
   browser,
   baseURL,
 }) => {
-  const fakeToken = 'ghp_noScriptToken0123456789';
-  const context = await browser.newContext({
-    baseURL: baseURL ?? '',
-    javaScriptEnabled: false,
-    storageState: await page.context().storageState(),
+  const bare = await SettingsSessions.openFresh({
+    browser,
+    baseURL,
+    signedIn: page,
+    javaScript: false,
   });
-  const bare = await context.newPage();
-  await bare.goto('/settings/github');
-  const section = Settings.section(bare);
-  const before = bare.url();
 
-  await expect(section).toBeVisible();
-  await expect(section.getByLabel(/classic token/iu)).toHaveCount(0);
-  await expect(
-    section.getByRole('button', { name: /^(?:Save|Replace) token$/u }),
-  ).toHaveCount(0);
-  await bare.waitForTimeout(500);
-
-  expect(bare.url()).toBe(before);
-  expect(await Settings.sentTokens()).not.toContain(fakeToken);
-  await context.close();
+  await expect(Settings.section(bare)).toBeVisible();
+  await expect(Settings.field(bare)).toHaveCount(0);
+  await expect(Settings.button(/^(?:Save|Replace) token$/u, bare)).toHaveCount(
+    0,
+  );
+  await bare.context().close();
 });
 
-test('when the status cannot be loaded the form still appears with an alert', async ({
+test('when the status cannot be loaded the form still appears with an alert, and saving settles into the set state', async ({
   browser,
   baseURL,
 }) => {
-  const context = await browser.newContext({
-    baseURL: baseURL ?? '',
-    storageState: await page.context().storageState(),
+  const failing = await SettingsSessions.openFresh({
+    browser,
+    baseURL,
+    signedIn: page,
+    status: 500,
   });
-  await context.route('**/api/connections/*/projects-token', async (route) => {
-    if (route.request().method() === 'GET') {
-      await route.fulfill({ status: 500, body: '{}' });
-    } else {
-      await route.continue();
-    }
-  });
-  const failing = await context.newPage();
-  await failing.goto('/settings/github');
   const section = Settings.section(failing);
+  const save = Settings.button('Save token', failing);
 
-  await expect(section.getByLabel(/classic token/iu)).toBeVisible();
-  await expect(
-    section.getByRole('button', { name: 'Save token' }),
-  ).toBeVisible();
+  await expect(Settings.field(failing)).toBeVisible();
+  await expect(save).toBeVisible();
   await expect(section.getByRole('alert')).toBeVisible();
-  await context.close();
+
+  await Settings.field(failing).fill(goodToken);
+  await save.click();
+
+  await expect(section).toContainText('Classic token set');
+  await expect(Settings.field(failing)).toHaveCount(0);
+  await expect(
+    section.getByRole('button', { name: 'Replace token' }),
+  ).toBeVisible();
+  await Settings.button('Remove token', failing).click();
+  await expect(Settings.field(failing)).toBeVisible();
+  await failing.context().close();
+});
+
+test('when the session has ended the status check says so instead of checking forever', async ({
+  browser,
+  baseURL,
+}) => {
+  const signedOut = await SettingsSessions.openFresh({
+    browser,
+    baseURL,
+    signedIn: page,
+    status: 401,
+  });
+  const section = Settings.section(signedOut);
+
+  await expect(section.getByRole('alert')).toContainText(
+    'Your session ended. Sign in again to change the token.',
+  );
+  await expect(section).not.toContainText('Checking for a token');
+  await signedOut.context().close();
 });
 
 for (const mode of ['light', 'dark'] as const) {
@@ -336,13 +337,11 @@ for (const mode of ['light', 'dark'] as const) {
       'fine-grained',
     );
 
-    expect(await Settings.overflow()).toBeLessThanOrEqual(0);
+    expect(await SettingsSessions.overflow(page)).toBeLessThanOrEqual(0);
     await Settings.assertTapTargets();
-    await Settings.section().getByRole('button', { name: 'Cancel' }).click();
+    await Settings.button('Cancel').click();
     await Settings.assertTapTargets();
-    await Settings.section()
-      .getByRole('button', { name: 'Remove token' })
-      .click();
+    await Settings.button('Remove token').click();
     await expect(Settings.field()).toBeVisible();
 
     page = original;

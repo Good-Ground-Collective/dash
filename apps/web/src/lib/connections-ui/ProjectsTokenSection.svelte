@@ -33,6 +33,7 @@
   let replacing = $state(false);
 
   let loadFailed = $state(false);
+  let checked = $state(false);
   let input = $state<HTMLInputElement | null>(null);
   let replaceButton = $state<HTMLButtonElement | null>(null);
 
@@ -43,17 +44,24 @@
       ? `, with ${status.scopes.join(', ')}`
       : '',
   );
+  let endingSentence = $derived(
+    status?.set === true ? `Ending ${status.lastFour}${scopeNote}.` : '',
+  );
+  let noTokenSentence = $derived(
+    `No token yet, so ${login}’s Projects aren’t read.`,
+  );
   let announcement = $derived.by(() => {
-    if (status === null) return loadFailed ? '' : 'Checking for a token…';
-    if (status.set) {
-      return `Classic token set. Ending ${status.lastFour}${scopeNote}.`;
-    }
-    return `No token yet, so ${login}’s Projects aren’t read.`;
+    if (status === null) return checked ? '' : 'Checking for a token…';
+    return status.set
+      ? `Classic token set. ${endingSentence}`
+      : noTokenSentence;
   });
 
   let titleId = $derived(`projects-token-title-${connectionId}`);
   let fieldId = $derived(`projects-token-${connectionId}`);
   let hintId = $derived(`projects-token-hint-${connectionId}`);
+
+  const sessionEnded = 'Your session ended. Sign in again to change the token.';
 
   const settle = (outcome: ProjectsTokenOutcome, props: { saved: boolean }) => {
     if (outcome.kind === 'stored') {
@@ -62,10 +70,11 @@
       saved = props.saved;
       pasted = '';
       replacing = false;
+      loadFailed = false;
     } else if (outcome.kind === 'problem') {
       problem = outcome.message;
     } else {
-      problem = 'Your session ended. Sign in again to change the token.';
+      problem = sessionEnded;
     }
   };
 
@@ -97,11 +106,14 @@
   onMount(() => {
     mounted = true;
     void flow.load().then((outcome) => {
+      checked = true;
       if (outcome.kind === 'stored') {
         status = outcome.status;
       } else if (outcome.kind === 'problem') {
         problem = outcome.message;
         loadFailed = true;
+      } else {
+        problem = sessionEnded;
       }
     });
   });
@@ -131,7 +143,7 @@
     <div class="set-row">
       <div class="set-text">
         <p class="set-title">Classic token set</p>
-        <p class="state">Ending {status.lastFour}{scopeNote}.</p>
+        <p class="state">{endingSentence}</p>
       </div>
       {#if !replacing}
         <div class="actions">
@@ -142,6 +154,7 @@
             bind:this={replaceButton}
             onclick={() => {
               problem = null;
+              warning = null;
               saved = false;
               replacing = true;
               void focusInput();
@@ -167,7 +180,7 @@
       {/if}
     </div>
   {:else if status?.set === false}
-    <p class="state">No token yet, so {login}’s Projects aren’t read.</p>
+    <p class="state">{noTokenSentence}</p>
   {/if}
 
   {#if showInput}
