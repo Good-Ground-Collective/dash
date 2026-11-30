@@ -1,0 +1,198 @@
+import { eq } from 'drizzle-orm';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { DrizzleJiraSiteRepository } from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
+import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
+import {
+  adaId,
+  graceId,
+  ownedId,
+} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+
+const databaseUrl = inject('databaseUrl');
+let store: GithubRecordsDatabase | undefined;
+
+const firstId = '00000000-0000-4000-8000-0000000000f1';
+const secondId = '00000000-0000-4000-8000-0000000000f2';
+
+class Stored {
+  static sites() {
+    return new DrizzleJiraSiteRepository({
+      database: GithubRecordsDatabase.required(store).database,
+    });
+  }
+
+  static async save(
+    props: Partial<Parameters<DrizzleJiraSiteRepository['save']>[0]> = {},
+  ) {
+    return Stored.sites().save({
+      connectionId: firstId,
+      connectedBy: adaId,
+      site: 'example-synthetic.atlassian.net',
+      email: 'dev@example.com',
+      accountId: 'synthetic-account-1',
+      accountName: 'Dev Example',
+      sealedToken: 'v1.first',
+      lastFour: 'abcd',
+      ...props,
+    });
+  }
+}
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    store = await GithubRecordsDatabase.open({
+      serverUrl: databaseUrl,
+      name: 'dash_test_jira_sites',
+    });
+  }
+});
+
+beforeEach(async () => {
+  const database = GithubRecordsDatabase.required(store).database;
+  await store?.reset();
+  await database.orm
+    .delete(connectionTable)
+    .where(eq(connectionTable.provider, 'jira'));
+  await database.orm.delete(userTable).where(eq(userTable.id, graceId));
+  await database.orm
+    .insert(userTable)
+    .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
+});
+
+afterAll(async () => {
+  await store?.close();
+});
+
+describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
+  it('stores a site as a guest connection of the jira provider with its credential', async () => {
+    const saved = await Stored.save();
+
+    expect(saved).toEqual({
+      connectionId: firstId,
+      site: 'example-synthetic.atlassian.net',
+      email: 'dev@example.com',
+      accountName: 'Dev Example',
+      sealedToken: 'v1.first',
+      lastFour: 'abcd',
+      checkedAt: expect.any(String),
+      connectedAt: expect.any(String),
+    });
+    const [connection] = await GithubRecordsDatabase.required(store)
+      .database.orm.select()
+      .from(connectionTable)
+      .where(eq(connectionTable.id, firstId));
+    expect(connection).toMatchObject({
+      provider: 'jira',
+      kind: 'guest',
+      accountExternalId: 'synthetic-account-1',
+      accountUrl: 'https://example-synthetic.atlassian.net',
+      installationId: null,
+      connectedBy: adaId,
+    });
+  });
+
+  it('stores a site once for each email for a person, and another site or email beside it', async () => {
+    await Stored.save();
+
+    expect(await Stored.save({ connectionId: secondId })).toBeNull();
+    expect(
+      await Stored.save({
+        connectionId: secondId,
+        email: 'other@example.com',
+      }),
+    ).not.toBeNull();
+    expect(
+      (await Stored.sites().list({ userId: adaId })).map(({ email }) => email),
+    ).toEqual(['dev@example.com', 'other@example.com']);
+  });
+
+  it('lets two people store the same site and email, each seeing only their own', async () => {
+    await Stored.save();
+
+    const graces = await Stored.save({
+      connectionId: secondId,
+      connectedBy: graceId,
+    });
+
+    expect(graces).not.toBeNull();
+    expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
+    expect(await Stored.sites().list({ userId: graceId })).toHaveLength(1);
+  });
+
+  it('answers a duplicate to one of two saves racing for the same person, site and email, without throwing', async () => {
+    const results = await Promise.all([
+      Stored.save({ connectionId: firstId }),
+      Stored.save({ connectionId: secondId }),
+    ]);
+
+    expect(results.filter((saved) => saved !== null)).toHaveLength(1);
+    expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
+  });
+});
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleJiraSiteRepository reading and removing',
+  () => {
+    it('lists only the sites a person connected, and finds one by its connection', async () => {
+      await Stored.save();
+
+      expect(await Stored.sites().list({ userId: graceId })).toEqual([]);
+      expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
+      expect(
+        (await Stored.sites().find({ connectionId: firstId }))?.sealedToken,
+      ).toBe('v1.first');
+      expect(await Stored.sites().find({ connectionId: secondId })).toBeNull();
+    });
+
+    it('keeps the GitHub connections out of its reads', async () => {
+      expect(await Stored.sites().list({ userId: adaId })).toEqual([]);
+    });
+
+    it('removes a site only for the person who connected it', async () => {
+      await Stored.save();
+
+      expect(
+        await Stored.sites().remove({ connectionId: firstId, userId: graceId }),
+      ).toBe(false);
+      expect(
+        await Stored.sites().find({ connectionId: firstId }),
+      ).not.toBeNull();
+      expect(
+        await Stored.sites().remove({ connectionId: firstId, userId: adaId }),
+      ).toBe(true);
+      expect(await Stored.sites().find({ connectionId: firstId })).toBeNull();
+    });
+
+    it('deletes the credential with its connection', async () => {
+      await Stored.save();
+      const { orm } = GithubRecordsDatabase.required(store).database;
+
+      await Stored.sites().remove({ connectionId: firstId, userId: adaId });
+
+      expect(
+        await orm
+          .select()
+          .from(connectionJiraCredentialTable)
+          .where(eq(connectionJiraCredentialTable.connectionId, firstId)),
+      ).toEqual([]);
+    });
+
+    it('never removes a GitHub connection', async () => {
+      expect(
+        await Stored.sites().remove({ connectionId: ownedId, userId: adaId }),
+      ).toBe(false);
+    });
+  },
+);

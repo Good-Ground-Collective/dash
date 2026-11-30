@@ -1,0 +1,84 @@
+import type { FastifyRequest } from 'fastify';
+
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import {
+  jiraSiteBodySchema,
+  jiraSiteParamsSchema,
+  jiraSiteSchema,
+  jiraSitesSchema,
+} from '#src/connections/contracts/jira-sites.ts';
+import { SignInRequiredError } from '#src/connections/errors.ts';
+import type { JiraSites } from '#src/connections/services/jira-sites/jira-sites.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+
+/**
+ * The Atlassian sites a person reads Jira from:
+ * - `GET /api/jira/sites`: their sites, each with its address, the account's name, whether a token is set, its last four characters and when Atlassian last accepted it.
+ * - `POST /api/jira/sites`: checks the email and API token with the site and keeps them. Refuses with 422 a site that doesn't exist, credentials Atlassian rejects, and an account with no Jira access.
+ * - `DELETE /api/jira/sites/:id`: removes the site with its token.
+ *
+ * Another person's site gets 404. The token is never returned and never logged. Adding and
+ * removing are rate-limited for each person.
+ */
+export class JiraSiteRoutes {
+  private readonly sites: JiraSites;
+  private readonly person: SignedInPerson;
+
+  constructor(props: {
+    sites: JiraSites;
+    identity: Pick<Identity, 'session'>;
+  }) {
+    this.sites = props.sites;
+    this.person = new SignedInPerson({ identity: props.identity });
+  }
+
+  register(app: ZodFastifyInstance): void {
+    app.get(
+      '/api/jira/sites',
+      { schema: { response: { 200: jiraSitesSchema } } },
+      async (request) =>
+        this.sites.list({ userId: await this.signedIn(request) }),
+    );
+
+    app.post(
+      '/api/jira/sites',
+      {
+        schema: {
+          body: jiraSiteBodySchema,
+          response: { 201: jiraSiteSchema },
+        },
+      },
+      async (request, reply) => {
+        const site = await this.sites.add({
+          userId: await this.signedIn(request),
+          ...request.body,
+        });
+        return reply.code(201).send(site);
+      },
+    );
+
+    app.delete(
+      '/api/jira/sites/:id',
+      {
+        schema: {
+          params: jiraSiteParamsSchema,
+          response: { 200: jiraSitesSchema },
+        },
+      },
+      async (request) =>
+        this.sites.remove({
+          userId: await this.signedIn(request),
+          connectionId: request.params.id,
+        }),
+    );
+  }
+
+  private async signedIn(request: FastifyRequest): Promise<string> {
+    const userId = await this.person.of(request);
+    if (userId === null) {
+      throw new SignInRequiredError();
+    }
+    return userId;
+  }
+}

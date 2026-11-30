@@ -111,7 +111,7 @@ describe.skipIf(databaseUrl === null)(
       const backfill = await readFile(
         fileURLToPath(
           new URL(
-            '../../../../../drizzle/0038_backfill_user_image.sql',
+            '../../../../../drizzle/0040_backfill_user_image.sql',
             import.meta.url,
           ),
         ),

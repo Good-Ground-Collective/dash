@@ -4,13 +4,14 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
+import { ApiStubs } from './api/api-stubs.ts';
 import { AppearanceStub } from './appearance-stub.ts';
 import { GithubStub } from './github/github-stub.ts';
+import { JiraSitesStub } from './jira/jira-sites-stub.ts';
 import { LiveStubs } from './live/live-stubs.ts';
 import { ObjectivesStub } from './objectives/objectives-stub.ts';
 import { OnboardingStub } from './onboarding-stub.ts';
 import { PasskeysStub } from './passkeys-stub.ts';
-import { PushStub } from './push/push-stub.ts';
 import { RecoveryCodesStub } from './recovery-codes-stub.ts';
 import { RecoveryStub } from './recovery-stub.ts';
 import { ServiceAccountsStub } from './service-accounts-stub.ts';
@@ -32,8 +33,13 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * `POST /__stub/sign-in` signs a person straight in, `POST /__stub/age-session` makes
  * service account changes and new recovery codes answer `SESSION_NOT_FRESH` until the next
  * passkey sign-in, and `POST /__stub/viewer-photo?mode=` sets the viewer's photo (`ViewerPhotoStub`).
- * Other paths belong to `RecoveryStub`, `RecoveryCodesStub`, `GithubStub`, `OnboardingStub`,
- * `ObjectivesStub`, `LiveStubs`, `TimeZoneStub` and `PushStub`.
+ * `POST /__stub/recovery-codes {codes}`, `POST /__stub/break-glass` and
+ * `POST /__stub/expire-enrolments` drive recovery (see `RecoveryStub`), and
+ * `/recovery-codes` answers as `RecoveryCodesStub` describes. `/integrations/github` and `/api/connections/:id/projects-token` are `GithubStub`,
+ * `/onboarding/checklist` is `OnboardingStub`, `/objectives` is `ObjectivesStub`, `/briefings`,
+ * `/briefing/regenerate`, `/api/needs-you`, `/summaries` and `/events` are `LiveStubs`, and
+ * `/api/people/me/time-zone` is `TimeZoneStub`, with `GET /api/people/me/time-zone/__stub/saves`
+ * counting what browsers sent. `/api/push` and `/api/benches` are `ApiStubs`. `/api/jira/sites` is `JiraSitesStub`.
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -43,9 +49,10 @@ export class MissionControlStub {
   private sessionStale = false;
   private readonly appearance = new AppearanceStub();
   private readonly timeZone = new TimeZoneStub();
-  private readonly push = new PushStub();
+  private readonly api = new ApiStubs();
   private readonly serviceAccounts = new ServiceAccountsStub();
   private readonly setup = new SetupStub();
+  private readonly jira = new JiraSitesStub();
   private readonly github = new GithubStub({ webOrigin: () => this.webOrigin });
   private readonly objectives = new ObjectivesStub({
     githubConnected: () => this.github.connected(),
@@ -93,6 +100,7 @@ export class MissionControlStub {
       this.github.serve({ request, response, url, body, signedIn });
       return;
     }
+    if (await this.jira.serve({ request, response, url, signedIn })) return;
     if (url.pathname.startsWith('/objectives')) {
       const body = await StubRequest.body(request);
       this.objectives.serve({ body, response, url, signedIn });
@@ -104,9 +112,7 @@ export class MissionControlStub {
       StubRequest.respond({ response, answer: reply });
       return;
     }
-    if (url.pathname.startsWith('/api/push/')) {
-      return this.servePush({ request, response, url, signedIn });
-    }
+    if (await this.api.serve({ request, response, url, signedIn })) return;
     if (url.pathname.startsWith('/api/people/me/time-zone')) {
       const reply = url.pathname.endsWith('/__stub/saves')
         ? this.timeZone.count()
@@ -134,21 +140,6 @@ export class MissionControlStub {
       'content-type': 'application/json',
     });
     response.end(JSON.stringify(reply.body));
-  }
-
-  private async servePush(props: {
-    request: IncomingMessage;
-    response: ServerResponse;
-    url: URL;
-    signedIn: boolean;
-  }): Promise<void> {
-    const answer = this.push.serve({
-      method: props.request.method ?? 'GET',
-      pathname: props.url.pathname,
-      body: await StubRequest.body(props.request),
-      signedIn: props.signedIn,
-    });
-    StubRequest.respond({ response: props.response, answer });
   }
 
   private route(props: {
@@ -221,11 +212,12 @@ export class MissionControlStub {
     this.sessionStale = false;
     this.appearance.reset();
     this.timeZone.reset();
-    this.push.reset();
+    this.api.reset();
     this.serviceAccounts.reset();
     this.recovery.reset();
     this.recoveryCodes.reset();
     this.github.reset();
+    this.jira.reset();
     this.objectives.reset();
     this.live.reset();
     return { status: 200, body: { status: true } };

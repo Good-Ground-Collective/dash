@@ -264,15 +264,29 @@
     {
       "idx": 37,
       "version": "7",
-      "when": 1796063088040,
-      "tag": "0037_github_author_avatars",
+      "when": 1796062787168,
+      "tag": "0037_connection_jira_credential",
       "breakpoints": true
     },
     {
       "idx": 38,
       "version": "7",
-      "when": 1796063805137,
-      "tag": "0038_backfill_user_image",
+      "when": 1796063515990,
+      "tag": "0038_bench_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796064587961,
+      "tag": "0039_author_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796064592107,
+      "tag": "0040_backfill_user_image",
       "breakpoints": true
     }
   ]

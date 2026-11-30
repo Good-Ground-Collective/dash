@@ -10,9 +10,7 @@ import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchesModule } from '#src/benches/module.ts';
-import { DrizzleBenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
-import { DrizzleBenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
-import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import { DrizzleBenchRepositories } from '#src/benches/repositories/bench-repositories/drizzle-bench-repositories.ts';
 import { BriefingModule } from '#src/briefing/module.ts';
 import { DrizzlePersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
@@ -24,10 +22,8 @@ import { ConnectionsModule } from '#src/connections/module.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
-import { DrizzleProjectsTokenRepository } from '#src/connections/repositories/projects-tokens/projects-token-repository.ts';
 import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
-import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
-import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
 import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
@@ -92,13 +88,13 @@ const integrations = new IntegrationsModule({ githubApp: config.githubApp });
 const connectionRepository = new DrizzleConnectionRepository({ database });
 const linkedAccounts = new DrizzleLinkedAccountRepository({ database });
 const webhookEvents = new InMemoryWebhookEventRegistry();
-const projectsTokenVault =
-  config.projectsTokenSecret === null
-    ? null
-    : new SealedProjectsTokenVault({
-        tokens: new DrizzleProjectsTokenRepository({ database }),
-        cipher: new AesGcmTokenCipher({ secret: config.projectsTokenSecret }),
-      });
+const vaults = new TokenVaults({
+  database,
+  projectsTokenSecret: config.projectsTokenSecret,
+  jiraTokenSecret: config.jiraTokenSecret,
+});
+const projectsTokenVault = vaults.projectsTokens;
+const jiraSiteVault = vaults.jiraSites;
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
@@ -143,6 +139,7 @@ const connections = new ConnectionsModule({
   webhookEvents,
   secret: config.authSecret,
   projectsTokenVault,
+  jiraSiteVault,
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],
@@ -194,10 +191,9 @@ const agents = new AgentsModule({
 const benches = new BenchesModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
-  stateRepository: new DrizzleBenchStateRepository({ database }),
-  sampleRepository: new DrizzleBenchMetricSampleRepository({ database }),
-  rollupRepository: new DrizzleBenchMetricRollupRepository({ database }),
   liveEvents,
+  ...DrizzleBenchRepositories.on(database),
+  principals: servicePrincipals,
 });
 
 const briefings = new DrizzleBriefingRepository({ database });

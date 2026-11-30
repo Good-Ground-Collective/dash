@@ -149,6 +149,12 @@ GitHub gives apps no access to the Projects a personal account owns, so the owne
 
 User tokens are stored sealed: AES in GCM mode, with the row and column as associated data, under a key derived with HKDF from `BETTER_AUTH_SECRET`. The connect state is signed with another key derived the same way. Rotating `BETTER_AUTH_SECRET` therefore asks everyone to authorize GitHub again, and needs no new secret.
 
+#### Jira sites
+
+A person adds an Atlassian site with their account email and an API token, and Dash reads Jira with it (read-only). `GET`, `POST` and `DELETE /api/jira/sites` list, add and remove the signed-in person's sites; another person's site answers 404. `POST` takes `{ "site", "email", "token" }`, where `site` is a name (`example`), an address (`example.atlassian.net`) or a link copied from the browser, and always resolves to `<name>.atlassian.net` so the credentials only go to Atlassian. Dash checks them with `GET /rest/api/3/myself` before keeping anything, never following a redirect, and refuses with 422 `JIRA_SITE_REFUSED` and a message to show: a site that doesn't exist, an email and token Atlassian rejects (401), an account with no Jira access (403 or an inactive account), or a site already added with that email. An Atlassian that gives no usable answer is 502 `JIRA_SITE_UNAVAILABLE`, and nothing is saved. Adding or removing is limited to ten changes per person every fifteen minutes.
+
+Each site is a `guest` connection of the `jira` provider; its address, email and sealed token live in `connection_jira_credential`, which is deleted with the connection, so removing a site removes its credential and anything read through it. The token is stored sealed with AES-256-GCM under `JIRA_TOKEN_SECRET`, bound to its connection. The routes answer only the site, the account's name, that a token is set, its last four characters and when Atlassian last accepted it, and never log the token. Without `JIRA_TOKEN_SECRET`, outside production, these routes are off. Settings › Jira › Sites adds, lists and removes sites.
+
 #### Service accounts and API keys
 
 Benches and agents authenticate with API keys from Better Auth's api-key plugin. Each key belongs to a service principal (`references: "user"`). People manage them at `/settings/service-accounts`, backed by `/api/auth/service-accounts/{list,create,revoke}` and `/api/auth/service-accounts/keys/{create,revoke}`. Creating or revoking needs a passkey sign-in from the last 15 minutes, like passkey changes. The plugin's own `/api/auth/api-key/*` endpoints are closed.
@@ -248,6 +254,12 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
    ```sh
    openssl rand -base64 32 | gh secret set DASH_PROJECTS_TOKEN_SECRET --env production
+   ```
+
+   Mission Control encrypts the API tokens people add for their Jira sites with a key of its own too, and refuses to start in production without it, or with the auth secret or the Projects token secret in its place. Generate it once; Mission Control reads it as `JIRA_TOKEN_SECRET`. Replacing it makes every stored Jira token unreadable, so people add their sites again:
+
+   ```sh
+   openssl rand -base64 32 | gh secret set DASH_JIRA_TOKEN_SECRET --env production
    ```
 
    The AI briefing is optional and Mission Control boots without it. To turn it on, set the OpenAI key as a secret; Mission Control reads it as `OPENAI_API_KEY`:
