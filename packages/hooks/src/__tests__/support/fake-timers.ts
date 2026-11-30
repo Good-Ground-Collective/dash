@@ -2,11 +2,12 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import { vi } from 'vitest';
 
+import { RelaySleeps } from '#src/__tests__/support/relay-sleeps.js';
 import type { RelayOutcome } from '#src/services/heartbeat-relay/heartbeat-relay.js';
 
 /**
- * Moves fake time forward one timer at a time, with real turns of the event loop before each step
- * so the relay's I/O finishes before its next poll or backoff fires. A hung relay fails with a
+ * Moves fake time forward one timer at a time, only while the relay is sleeping between polls or
+ * backoffs, with real turns of the event loop before each step so its I/O finishes first. A hung relay fails with a
  * message, not a test timeout, by bounds on the relay and not the machine: `MAX_STEPS` fired
  * timers for a relay that never exits, and `MAX_IDLE_MS` of real time since the last timer fired
  * for one waiting on I/O that never finishes (under vitest's default 5 s test timeout).
@@ -54,7 +55,7 @@ export class FakeTimers {
     }
   }
 
-  /** Whether a fake timer is pending, or false once `work` has settled; rejects when neither happens within `MAX_IDLE_MS`. */
+  /** Whether the relay is sleeping on a fake timer, or false once `work` has settled; rejects when neither happens within `MAX_IDLE_MS`. */
   private static async untilTimerPending(
     work: Promise<unknown>,
   ): Promise<boolean> {
@@ -70,7 +71,7 @@ export class FakeTimers {
       if (settled) {
         return false;
       }
-      if (vi.getTimerCount() > 0) {
+      if (RelaySleeps.pending > 0) {
         return true;
       }
       if (performance.now() - idleSince >= FakeTimers.MAX_IDLE_MS) {
