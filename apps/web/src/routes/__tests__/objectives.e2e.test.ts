@@ -300,25 +300,7 @@ test('progress bars and the actions button line up whatever the count or due dat
 
   await FocusLayoutChecks.alignment(Objectives.panel());
 
-  const count = await EpicGeometries.initiativeCount(
-    Objectives.panel(),
-    'PVT_docs',
-  );
-  expect(count.text).toBe('100 of 120 done');
-  expect(count.fits, 'a 3-figure count stays inside its progress box').toBe(
-    true,
-  );
-
-  const label = Objectives.panel().locator(
-    '[data-objective="PVT_docs"] .head .progress .label',
-  );
-  await label.evaluate((node) => {
-    node.setAttribute('style', 'max-width: 1px');
-  });
-  expect(
-    (await EpicGeometries.initiativeCount(Objectives.panel(), 'PVT_docs')).fits,
-  ).toBe(false);
-  await label.evaluate((node) => node.removeAttribute('style'));
+  await FocusLayoutChecks.initiativeCountFits(Objectives.panel(), 'PVT_docs');
 
   for (const width of [1024, 900]) {
     await page.setViewportSize({ width, height: 800 });
@@ -338,6 +320,28 @@ test('progress bars and the actions button line up whatever the count or due dat
   );
 
   await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('done and parked epics keep the grid of active ones', async () => {
+  await Objectives.scenario('populated');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?show=parked,done');
+
+  const epics = Objectives.epics('Public launch').getByRole('listitem');
+  await expect(epics).toHaveCount(6);
+
+  const panel = Objectives.panel();
+  await FocusLayoutChecks.statusAndMuting(panel);
+  await FocusLayoutChecks.publicLaunchSharedGrid(panel);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await HomeLayout.sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  await expect(Objectives.epicToggle('Retire the legacy login')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('saving another Dash field on a parked epic leaves it parked', async () => {
+  await FocusLayoutChecks.parkedAfterSave(page.request, missionControl);
 });
 
 test('home fits a phone and keeps Needs you clear of the last panel', async () => {

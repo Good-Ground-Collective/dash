@@ -54,7 +54,7 @@ interface StubJson {
 export class ObjectivesStub {
   private readonly githubConnected: () => boolean;
   private scenario: Scenario | null = null;
-  private overlays = new Map<string, StubOverlay>();
+  private overlays = ObjectivesStub.seededOverlays();
   private claimed = new Set<string>();
   private orphans = new Map<string, StubOrphan>();
 
@@ -64,7 +64,7 @@ export class ObjectivesStub {
 
   reset(): void {
     this.scenario = null;
-    this.overlays = new Map();
+    this.overlays = ObjectivesStub.seededOverlays();
     this.claimed = new Set();
     this.orphans = new Map();
   }
@@ -276,5 +276,15 @@ export class ObjectivesStub {
   private current(): Scenario {
     if (this.scenario !== null) return this.scenario;
     return this.githubConnected() ? 'populated' : 'not-connected';
+  }
+
+  /** Dash's own values the populated scenario starts with: the Partner portal epic is parked. */
+  private static seededOverlays(): Map<string, StubOverlay> {
+    return new Map([
+      [
+        'E_partners',
+        { parked: true, manualProgress: null, priority: null, dueDate: null },
+      ],
+    ]);
   }
 }
