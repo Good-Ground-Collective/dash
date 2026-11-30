@@ -180,6 +180,7 @@ test('a connection’s last error shows beside its sync time', async () => {
   await expect(synced.getByRole('status')).toHaveText(
     'GitHub rate-limited the read.',
   );
+  await expect(page.getByText('GitHub rate-limited the read.')).toHaveCount(1);
   await expect(ObjectivesPage.initiativeTitles()).toHaveCount(2);
   await ObjectivesPage.scenario('populated');
 });
