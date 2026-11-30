@@ -7,11 +7,14 @@
   import { invalidateAll } from '$app/navigation';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpMissionControl } from '#lib/api/mission-control.ts';
+  import { HttpSummarySettings } from '#lib/api/summaries/summary-settings.ts';
   import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
   import { setLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
   import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
   import { setNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
+  import { BrowserSummaryPreferenceSvelte } from '#lib/summaries/browser-summary-preference.svelte.ts';
+  import { setSummaryPreference } from '#lib/summaries/summary-preference.ts';
   import { HttpTimeZoneStore } from '#lib/time-zone/time-zone-store.ts';
   import {
     MissionControlTimeZoneReporter,
@@ -42,6 +45,9 @@
   });
   setNeedsYouFeed(needsYou);
 
+  const summaryPreference = new BrowserSummaryPreferenceSvelte();
+  setSummaryPreference(summaryPreference);
+
   const signedIn = $derived(data.viewer !== null);
 
   $effect(() => {
@@ -55,6 +61,9 @@
 
   onMount(() => {
     if (data.viewer === null) return;
+    void summaryPreference.refresh(
+      HttpSummarySettings.inBrowser({ baseUrl: API_BASE_URL }),
+    );
     const sessionRenewer: SessionRenewer = new MissionControlSessionRenewer({
       missionControl: new HttpMissionControl({
         baseUrl: API_BASE_URL,

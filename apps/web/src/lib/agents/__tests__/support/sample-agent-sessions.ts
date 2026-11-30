@@ -23,6 +23,7 @@ export class SampleAgentSessions {
       status: 'working',
       liveness: 'live',
       summary: null,
+      shortSummary: null,
       question: null,
       error: null,
       taskId: null,

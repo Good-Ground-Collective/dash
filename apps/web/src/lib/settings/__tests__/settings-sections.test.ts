@@ -25,7 +25,7 @@ describe('settingsGroups', () => {
       ],
       ['GitHub', ['Connections', 'Watched checks']],
       ['Jira', ['Sites']],
-      ['Agents', ['Service accounts']],
+      ['Agents', ['Service accounts', 'Session summaries']],
       ['Briefings', ['Spend']],
     ]);
   });

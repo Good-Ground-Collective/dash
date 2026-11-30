@@ -37,7 +37,7 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * `POST /__stub/expire-enrolments` drive recovery (see `RecoveryStub`), and
  * `/recovery-codes` answers as `RecoveryCodesStub` describes. `/integrations/github` and `/api/connections/:id/projects-token` are `GithubStub`,
  * `/onboarding/checklist` is `OnboardingStub`, `/objectives` is `ObjectivesStub`, `/briefings`,
- * `/briefing/regenerate`, `/api/needs-you` and `/events` are `LiveStubs`, and
+ * `/briefing/regenerate`, `/api/needs-you`, `/summaries` and `/events` are `LiveStubs`, and
  * `/api/people/me/time-zone` is `TimeZoneStub`, with `GET /api/people/me/time-zone/__stub/saves`
  * counting what browsers sent. `/api/push` is `PushStub`. `/api/jira/sites` is `JiraSitesStub`.
  */
@@ -105,7 +105,7 @@ export class MissionControlStub {
       this.objectives.serve({ body, response, url, signedIn });
       return;
     }
-    if (this.live.serve({ response, url, signedIn })) return;
+    if (this.live.serve({ request, response, url, signedIn })) return;
     if (url.pathname === '/onboarding/checklist') {
       const reply = this.onboarding.checklist({ signedIn });
       StubRequest.respond({ response, answer: reply });

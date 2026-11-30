@@ -18,6 +18,18 @@ const drizzleAgentSessionRepositoryPropsSchema = z.object({
 });
 
 export interface AgentSessionRepository {
+  /** The session's own row, or `null` while only its subagents have reported or nothing has. */
+  findOwn(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): Promise<AgentSessionState | null>;
+  /** Keeps `text` as the one-line summary of `source`, but only while the session's own `summary` is still `source`. Answers the session's own state as it now stands, or `null` when it has moved on or isn't there. */
+  saveShortSummary(props: {
+    reportedBy: string;
+    sessionId: string;
+    source: string;
+    text: string;
+  }): Promise<AgentSessionState | null>;
   /** Every row of each session where the session or any subagent was updated at or after `since`, oldest first. A session is its `(reportedBy, sessionId)`. */
   listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]>;
   /** Marks every `working` row last updated at or before `staleBefore` as `stale`, and at or before `lostBefore` as `lost`. Rows in any other status, and rows already marked so, are left alone. A session's own row is also left alone while any of its subagents was updated after `staleBefore` or is waiting on a question. Each row is marked in a transaction of its own, in which `whenMarked` runs on `transaction` (`null` in memory): if it throws, that row's mark is rolled back and the error goes to `whenFailed`, or is thrown when there is none, and the sweep goes on with the next row. Answers the rows whose liveness changed and committed. */
@@ -38,6 +50,44 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
   constructor(props: z.input<typeof drizzleAgentSessionRepositoryPropsSchema>) {
     this.database =
       drizzleAgentSessionRepositoryPropsSchema.parse(props).database;
+  }
+
+  async findOwn(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): Promise<AgentSessionState | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(agentSessionTable)
+      .where(
+        and(
+          eq(agentSessionTable.reportedBy, props.reportedBy),
+          eq(agentSessionTable.sessionId, props.sessionId),
+          eq(agentSessionTable.agentId, parentAgentId),
+        ),
+      );
+    return row === undefined ? null : AgentSessionRows.state(row);
+  }
+
+  async saveShortSummary(props: {
+    reportedBy: string;
+    sessionId: string;
+    source: string;
+    text: string;
+  }): Promise<AgentSessionState | null> {
+    const [row] = await this.database.orm
+      .update(agentSessionTable)
+      .set({ shortSummary: props.text, shortSummarySource: props.source })
+      .where(
+        and(
+          eq(agentSessionTable.reportedBy, props.reportedBy),
+          eq(agentSessionTable.sessionId, props.sessionId),
+          eq(agentSessionTable.agentId, parentAgentId),
+          eq(agentSessionTable.summary, props.source),
+        ),
+      )
+      .returning();
+    return row === undefined ? null : AgentSessionRows.state(row);
   }
 
   async listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]> {

@@ -22,6 +22,12 @@ export const agentActivitySchema = z.object({
     .describe(
       'The latest summary reported. A heartbeat without one keeps the last.',
     ),
+  shortSummary: z
+    .string()
+    .nullable()
+    .describe(
+      'A one-line summary Mission Control wrote of `summary`, when its owner has summaries on. `null` when none was written, and again as soon as a newer `summary` arrives. `summary` is always the agent’s own text.',
+    ),
   question: agentHeartbeatQuestionSchema
     .nullable()
     .describe('The open question, from the latest heartbeat only.'),

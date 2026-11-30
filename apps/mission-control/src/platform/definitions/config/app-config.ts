@@ -2,9 +2,20 @@ import { z } from 'zod';
 
 import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
 import {
+  BriefingEnvironment,
+  type BriefingPrices,
+  type BriefingSettings,
+  briefingVariableSchemas,
+} from '#src/platform/definitions/config/briefing-environment.ts';
+import {
   ProjectsTokenEnvironment,
   projectsTokenVariableSchemas,
 } from '#src/platform/definitions/config/projects-token-environment.ts';
+import {
+  SummaryEnvironment,
+  type SummarySettings,
+  summaryVariableSchemas,
+} from '#src/platform/definitions/config/summary-environment.ts';
 import {
   WebPushEnvironment,
   type WebPushSettings,
@@ -63,25 +74,6 @@ export interface GithubAppSettings {
   webhookSecret: string;
 }
 
-export interface BriefingPrices {
-  inputUsdPerMTok: number;
-  cachedInputUsdPerMTok: number;
-  outputUsdPerMTok: number;
-}
-
-export interface BriefingSettings {
-  apiKey: string;
-  model: string;
-  prices: BriefingPrices;
-  monthlyBudgetUsd: number;
-  maxOutputTokens: number;
-}
-
-const usdSchema = z
-  .string()
-  .regex(/^\d+(\.\d+)?$/u, 'Expected a decimal number such as 0.10')
-  .transform(Number);
-
 export const appConfigSchema = z
   .object({
     NODE_ENV: environmentSchema,
@@ -121,40 +113,8 @@ export const appConfigSchema = z
         'Turns the AI briefing on. Unset or empty, the briefing is off and production still boots.',
       ),
     ...webPushVariableSchemas,
-    BRIEFING_MODEL: z
-      .string()
-      .min(1)
-      .default('gpt-6-luna')
-      .describe(
-        "The OpenAI model. gpt-6-luna is OpenAI's most efficient model for high-volume tasks, checked 2026-11-27.",
-      ),
-    BRIEFING_INPUT_USD_PER_MTOK: usdSchema
-      .default(0.1)
-      .describe(
-        'USD per million input tokens. OpenAI has no pricing API, so this is the Standard tier, short context (up to 272K input) estimate from its pricing page, checked 2026-11-27.',
-      ),
-    BRIEFING_CACHED_INPUT_USD_PER_MTOK: usdSchema
-      .default(0.01)
-      .describe(
-        'USD per million cached input tokens, Standard tier, short context, from the pricing page checked 2026-11-27.',
-      ),
-    BRIEFING_OUTPUT_USD_PER_MTOK: usdSchema
-      .default(0.5)
-      .describe(
-        'USD per million output tokens, Standard tier, short context, from the pricing page checked 2026-11-27.',
-      ),
-    BRIEFING_MONTHLY_BUDGET_USD: usdSchema
-      .default(100)
-      .describe("The briefing's monthly spend budget in USD."),
-    BRIEFING_MAX_OUTPUT_TOKENS: z
-      .string()
-      .regex(/^\d+$/u, 'Expected a positive whole number')
-      .transform(Number)
-      .pipe(z.number().int().positive())
-      .default(4000)
-      .describe(
-        'The per-run ceiling, sent as max_output_tokens. It includes reasoning tokens.',
-      ),
+    ...summaryVariableSchemas,
+    ...briefingVariableSchemas,
   })
   .refine(
     (env) => {
@@ -243,21 +203,17 @@ export const appConfigSchema = z
             webhookSecret: env.GITHUB_WEBHOOK_SECRET,
           },
     webPush: WebPushEnvironment.settings(env),
-    briefing:
-      env.OPENAI_API_KEY === undefined
-        ? null
-        : {
-            apiKey: env.OPENAI_API_KEY,
-            model: env.BRIEFING_MODEL,
-            prices: {
-              inputUsdPerMTok: env.BRIEFING_INPUT_USD_PER_MTOK,
-              cachedInputUsdPerMTok: env.BRIEFING_CACHED_INPUT_USD_PER_MTOK,
-              outputUsdPerMTok: env.BRIEFING_OUTPUT_USD_PER_MTOK,
-            },
-            monthlyBudgetUsd: env.BRIEFING_MONTHLY_BUDGET_USD,
-            maxOutputTokens: env.BRIEFING_MAX_OUTPUT_TOKENS,
-          },
+    briefing: BriefingEnvironment.settings({
+      env,
+      apiKey: env.OPENAI_API_KEY,
+    }),
+    summaries: SummaryEnvironment.settings({
+      env,
+      apiKey: env.OPENAI_API_KEY,
+    }),
   }));
+
+export type { BriefingPrices, BriefingSettings };
 
 export type Environment = z.infer<typeof environmentSchema>;
 
@@ -286,6 +242,8 @@ export class AppConfig {
   /** Keys the encrypted personal Projects tokens, or null outside production when unset and the tokens are off. */
   readonly projectsTokenSecret: string | null;
   readonly secureCookies: boolean;
+  /** The agent session summaries' OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and summaries are off. */
+  readonly summaries: SummarySettings | null;
   /** The VAPID keys and contact for browser push notifications, or null outside production when they aren't configured. */
   readonly webPush: WebPushSettings | null;
   /** The web app's origin, where passkey ceremonies run: production's, or `DEV_WEB_ORIGIN` in development. */
@@ -312,6 +270,7 @@ export class AppConfig {
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;
     this.webPush = config.webPush;
+    this.summaries = config.summaries;
     this.secureCookies = config.environment === 'production';
     this.apiKeyPrefix =
       config.environment === 'production' ? 'dash_live_' : 'dash_dev_';

@@ -270,6 +270,8 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
    The model, prices, monthly budget and output ceiling default sensibly (see `apps/mission-control/.env.example`); override them with `BRIEFING_MODEL`, `BRIEFING_INPUT_USD_PER_MTOK`, `BRIEFING_CACHED_INPUT_USD_PER_MTOK`, `BRIEFING_OUTPUT_USD_PER_MTOK`, `BRIEFING_MONTHLY_BUDGET_USD` and `BRIEFING_MAX_OUTPUT_TOKENS` under `env.clear` in `deploy/mission-control.yml` when needed.
 
+   The same key powers one-line summaries of an agent's finished turn, which each person turns on in Settings. They have a monthly budget of their own, $5 by default, and fall back to the agent's own words once it is used up. Override it with `SUMMARY_MONTHLY_BUDGET_USD`; `SUMMARY_MODEL`, `SUMMARY_MAX_OUTPUT_TOKENS` and the `SUMMARY_*_USD_PER_MTOK` prices (which follow the briefing's when unset) are tunable the same way.
+
    Browser push notifications need a VAPID key pair, and Mission Control refuses to start in production without one. Generate it once with `npx web-push generate-vapid-keys`. The public key is not secret, so it is a variable; the private key is a secret. The deploy passes them as `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY`, and `deploy/mission-control.yml` sets `WEB_PUSH_SUBJECT`, the contact push services may write to:
 
    ```sh

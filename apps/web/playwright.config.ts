@@ -100,6 +100,7 @@ export default defineConfig({
         '**/github-ci.e2e.test.ts',
         '**/github-ci-failures.e2e.test.ts',
         '**/notifications.e2e.test.ts',
+        '**/summaries.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
@@ -202,6 +203,7 @@ export default defineConfig({
       githubCiFailuresStubPort,
     ),
     StubProjects.of('notifications', 4345, 4445),
+    StubProjects.of('summaries', 4346, 4446),
   ],
   webServer: [
     {
@@ -279,6 +281,7 @@ export default defineConfig({
       { port: connectSettingsPort, stubPort: connectSettingsStubPort },
       { port: jiraSettingsPort, stubPort: jiraSettingsStubPort },
       { port: 4345, stubPort: 4445 },
+      { port: 4346, stubPort: 4446 },
     ]),
     ...(liveMissionControl === undefined
       ? [

@@ -52,6 +52,8 @@ export class AgentSessionRows {
       liveness: row.liveness,
       livenessChangedAt: row.livenessChangedAt.toISOString(),
       summary: row.summary,
+      shortSummary:
+        row.shortSummarySource === row.summary ? row.shortSummary : null,
       question: row.question,
       error: row.error,
       taskId: row.taskId,

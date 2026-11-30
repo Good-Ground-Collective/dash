@@ -65,6 +65,7 @@ const settingsSections = [
   { href: '/settings/watched-checks', label: 'Watched checks' },
   { href: '/settings/jira', label: 'Sites' },
   { href: '/settings/service-accounts', label: 'Service accounts' },
+  { href: '/settings/summaries', label: 'Session summaries' },
   { href: '/settings/briefings', label: 'Spend' },
 ] as const;
 

@@ -5,6 +5,7 @@ import { ClaudeCodeMetricsFixtures } from '#src/agents/__tests__/support/claude-
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryAgentSessionUsage } from '#src/agents/__tests__/support/in-memory-agent-session-usage.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import { RecordedSessionSummaryRequests } from '#src/agents/__tests__/support/recorded-session-summary-requests.ts';
 import {
   agentSessionsSchema,
   type AgentSession,
@@ -259,6 +260,7 @@ export class AgentsHarness {
           needsYouRepository: needsYouItems,
           liveEvents,
           principals: accounts.repository,
+          summaries: new RecordedSessionSummaryRequests(),
         }),
       ],
     }).build();
