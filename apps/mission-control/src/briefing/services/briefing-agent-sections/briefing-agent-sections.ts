@@ -15,7 +15,8 @@ import { BriefingText } from '#src/briefing/services/briefing-text/briefing-text
 /**
  * Agents and benches from the session state `GET /api/agents/sessions` reads, limited to
  * what the person's own service accounts reported. A bench's last heartbeat is the latest
- * update among the sessions its key reported, so a bench quiet for a day has none. Service
+ * update among the sessions its key reported, so a bench quiet for a day has none. Benches
+ * with a recent heartbeat come first, so the newest active benches survive the cap. Service
  * principals contribute a bench id and a description, never an email or a scope.
  */
 export class BriefingAgentSections {
@@ -41,7 +42,6 @@ export class BriefingAgentSections {
     sessions: readonly AgentSession[];
   }): BriefingBenchDraft[] {
     return BriefingAgentSections.benchPrincipals(props.principals)
-      .slice(0, briefingLimits.benches)
       .map((principal) => ({
         benchId: BriefingText.cap(
           principal.benchId ?? '',
@@ -55,7 +55,11 @@ export class BriefingAgentSections {
           principalId: principal.id,
           sessions: props.sessions,
         }),
-      }));
+      }))
+      .toSorted((left, right) =>
+        BriefingAgentSections.byRecentHeartbeat(left, right),
+      )
+      .slice(0, briefingLimits.benches);
   }
 
   static benchCount(principals: readonly ServicePrincipal[]): number {
@@ -68,23 +72,29 @@ export class BriefingAgentSections {
     return principals.filter(({ benchId }) => benchId !== null);
   }
 
+  private static byRecentHeartbeat(
+    left: BriefingBenchDraft,
+    right: BriefingBenchDraft,
+  ): number {
+    if (left.lastHeartbeatAt === null || right.lastHeartbeatAt === null) {
+      return (
+        Number(left.lastHeartbeatAt === null) -
+        Number(right.lastHeartbeatAt === null)
+      );
+    }
+    return Date.parse(right.lastHeartbeatAt) - Date.parse(left.lastHeartbeatAt);
+  }
+
   private static latestFor(props: {
     principalId: string;
     sessions: readonly AgentSession[];
   }): string | null {
     const updates = props.sessions
       .filter(({ reportedBy }) => reportedBy === props.principalId)
-      .map((session) => BriefingAgentSections.lastUpdate(session));
+      .map((session) => AgentSessionRollup.lastUpdatedAt(session));
     return updates.length === 0
       ? null
       : new Date(Math.max(...updates)).toISOString();
-  }
-
-  private static lastUpdate(session: AgentSession): number {
-    const activities = [session.parent ?? [], session.subagents].flat();
-    return Math.max(
-      ...activities.map(({ updatedAt }) => Date.parse(updatedAt)),
-    );
   }
 
   private static agent(session: AgentSession): BriefingAgentDraft {
@@ -117,7 +127,7 @@ export class BriefingAgentSections {
       branch: BriefingText.capped(workspace?.branch, briefingLimits.nameLength),
       subagents: session.subagents.length,
       lastHeartbeatAt: new Date(
-        BriefingAgentSections.lastUpdate(session),
+        AgentSessionRollup.lastUpdatedAt(session),
       ).toISOString(),
     };
   }
