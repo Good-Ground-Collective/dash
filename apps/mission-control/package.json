@@ -32,6 +32,7 @@
     "fastify-type-provider-zod": "catalog:",
     "openai": "catalog:",
     "pg": "catalog:",
+    "web-push": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -39,6 +40,7 @@
     "@simplewebauthn/server": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "@types/web-push": "catalog:",
     "drizzle-kit": "catalog:",
     "eslint": "catalog:",
     "pino-pretty": "catalog:",

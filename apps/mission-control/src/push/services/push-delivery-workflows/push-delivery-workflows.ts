@@ -1,0 +1,141 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { z } from 'zod';
+
+import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import type { PushNotification } from '#src/push/contracts/push-notification.ts';
+import type { PushTarget } from '#src/push/contracts/push-subscription.ts';
+import { PushDeliveryNotRegisteredError } from '#src/push/errors.ts';
+import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
+import type {
+  PushOutcome,
+  PushSender,
+} from '#src/push/services/push-sender/push-sender.ts';
+
+const queueName = 'push-delivery';
+const deliverWorkflowName = 'pushDeliver';
+
+const sendStepOptions = {
+  name: 'pushSend',
+  retriesAllowed: true,
+  maxAttempts: 3,
+  intervalSeconds: 2,
+  backoffRate: 2,
+};
+
+const pushDeliveryWorkflowsPropsSchema = z.object({
+  subscriptions: z.custom<PushSubscriptionRepository>(),
+  sender: z.custom<PushSender>(),
+});
+
+type StartOptions = NonNullable<Parameters<typeof DBOS.startWorkflow>[1]>;
+
+type DeliverWorkflow = (
+  userId: string,
+  notification: PushNotification,
+) => Promise<void>;
+
+export interface PushDeliveryWorkflows extends WorkflowModule {
+  /** Queues a notification to every browser the person subscribed. A push for the same non-null `itemId` is queued once, however often it is asked for. */
+  deliver(props: {
+    userId: string;
+    notification: PushNotification;
+    itemId: string | null;
+  }): Promise<void>;
+}
+
+/**
+ * Durable push delivery. A notification is queued as a workflow, so a Mission Control restart
+ * resumes it at the browser it had reached instead of losing it. The workflow reads the person's
+ * subscriptions once, then sends to each in a step of its own: a browser whose push service keeps
+ * failing is logged and skipped after three attempts and never holds up the others, a push
+ * service that refuses the notification for good is logged and not retried, and a subscription
+ * the push service reports gone is deleted.
+ */
+export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
+  private readonly subscriptions: PushSubscriptionRepository;
+  private readonly sender: PushSender;
+  private registered: DeliverWorkflow | null = null;
+
+  constructor(props: z.input<typeof pushDeliveryWorkflowsPropsSchema>) {
+    const parsed = pushDeliveryWorkflowsPropsSchema.parse(props);
+    this.subscriptions = parsed.subscriptions;
+    this.sender = parsed.sender;
+  }
+
+  async activate(): Promise<void> {
+    if (this.registered === null) {
+      throw new PushDeliveryNotRegisteredError();
+    }
+    await DBOS.registerQueue(queueName, { workerConcurrency: 4 });
+  }
+
+  registerWorkflows(): void {
+    this.registered = DBOS.registerWorkflow(
+      async (userId: string, notification: PushNotification) =>
+        this.deliverTo({ userId, notification }),
+      { name: deliverWorkflowName },
+    );
+  }
+
+  async deliver(props: {
+    userId: string;
+    notification: PushNotification;
+    itemId: string | null;
+  }): Promise<void> {
+    if (this.registered === null) {
+      throw new PushDeliveryNotRegisteredError();
+    }
+    const options: StartOptions = { queueName };
+    if (props.itemId !== null) {
+      options.workflowID = `push:${props.itemId}`;
+    }
+    await DBOS.startWorkflow(this.registered, options)(
+      props.userId,
+      props.notification,
+    );
+  }
+
+  private async deliverTo(props: {
+    userId: string;
+    notification: PushNotification;
+  }): Promise<void> {
+    const targets = await DBOS.runStep(
+      () => this.subscriptions.listForUser({ userId: props.userId }),
+      { name: 'pushSubscriptions' },
+    );
+
+    for (const target of targets) {
+      const outcome = await this.sendTo({
+        target,
+        notification: props.notification,
+      });
+      if (outcome === 'refused') {
+        DBOS.logger.warn(
+          `Push to subscription ${target.id} was refused by its push service and will not be retried`,
+        );
+      }
+      if (outcome === 'gone') {
+        await DBOS.runStep(
+          () => this.subscriptions.deleteById({ id: target.id }),
+          { name: 'pushForget' },
+        );
+      }
+    }
+  }
+
+  private async sendTo(props: {
+    target: PushTarget;
+    notification: PushNotification;
+  }): Promise<PushOutcome | 'failed'> {
+    try {
+      return await DBOS.runStep(() => this.sender.send(props), sendStepOptions);
+    } catch (error) {
+      DBOS.logger.warn(
+        `Push to subscription ${props.target.id} failed: ${
+          error instanceof Error ? error.message : 'non-error thrown'
+        }`,
+      );
+      return 'failed';
+    }
+  }
+}

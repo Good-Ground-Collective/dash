@@ -246,6 +246,13 @@ jobs:
             args+=(-e DATABASE_URL="$BOOT_DATABASE_URL" -e BETTER_AUTH_SECRET="$BOOT_AUTH_SECRET" -e BETTER_AUTH_URL=https://api.dash.doublel.studio -e PGSSLMODE=disable)
             args+=(-e GITHUB_APP_ID=1 -e GITHUB_APP_SLUG=image-check -e GITHUB_APP_CLIENT_ID=image-check -e GITHUB_APP_CLIENT_SECRET=image-check -e GITHUB_WEBHOOK_SECRET=image-check)
             args+=(-e GITHUB_APP_PRIVATE_KEY="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null)")
+            vapid_der="$(mktemp)"
+            openssl ecparam -name prime256v1 -genkey -noout -outform DER >"$vapid_der" 2>/dev/null
+            base64url() { base64 | tr -d '\n=' | tr '+/' '-_'; }
+            args+=(-e WEB_PUSH_VAPID_PUBLIC_KEY="$(tail -c 65 "$vapid_der" | base64url)")
+            args+=(-e WEB_PUSH_VAPID_PRIVATE_KEY="$(tail -c +8 "$vapid_der" | head -c 32 | base64url)")
+            args+=(-e WEB_PUSH_SUBJECT=mailto:image-check@example.com)
+            rm -f "$vapid_der"
           else
             args+=(-e ORIGIN=http://127.0.0.1:3000 -e API_BASE_URL=https://api.dash.doublel.studio)
           fi
@@ -402,6 +409,7 @@ jobs:
           DASH_GITHUB_APP_PRIVATE_KEY: ${{ secrets.DASH_GITHUB_APP_PRIVATE_KEY }}
           DASH_GITHUB_WEBHOOK_SECRET: ${{ secrets.DASH_GITHUB_WEBHOOK_SECRET }}
           DASH_OPENAI_API_KEY: ${{ secrets.DASH_OPENAI_API_KEY }}
+          DASH_WEB_PUSH_VAPID_PRIVATE_KEY: ${{ secrets.DASH_WEB_PUSH_VAPID_PRIVATE_KEY }}
 
   deploy:
     needs: [release, images]
@@ -489,6 +497,8 @@ jobs:
           DASH_GITHUB_APP_PRIVATE_KEY: ${{ secrets.DASH_GITHUB_APP_PRIVATE_KEY }}
           DASH_GITHUB_WEBHOOK_SECRET: ${{ secrets.DASH_GITHUB_WEBHOOK_SECRET }}
           DASH_OPENAI_API_KEY: ${{ secrets.DASH_OPENAI_API_KEY }}
+          DASH_WEB_PUSH_VAPID_PUBLIC_KEY: ${{ vars.DASH_WEB_PUSH_VAPID_PUBLIC_KEY }}
+          DASH_WEB_PUSH_VAPID_PRIVATE_KEY: ${{ secrets.DASH_WEB_PUSH_VAPID_PRIVATE_KEY }}
 
       - name: Deploy web
         if: steps.gate.outputs.go == 'true'
@@ -505,6 +515,8 @@ jobs:
           DASH_GITHUB_APP_PRIVATE_KEY: ${{ secrets.DASH_GITHUB_APP_PRIVATE_KEY }}
           DASH_GITHUB_WEBHOOK_SECRET: ${{ secrets.DASH_GITHUB_WEBHOOK_SECRET }}
           DASH_OPENAI_API_KEY: ${{ secrets.DASH_OPENAI_API_KEY }}
+          DASH_WEB_PUSH_VAPID_PUBLIC_KEY: ${{ vars.DASH_WEB_PUSH_VAPID_PUBLIC_KEY }}
+          DASH_WEB_PUSH_VAPID_PRIVATE_KEY: ${{ secrets.DASH_WEB_PUSH_VAPID_PRIVATE_KEY }}
 
       - name: Smoke check
         if: steps.gate.outputs.go == 'true'

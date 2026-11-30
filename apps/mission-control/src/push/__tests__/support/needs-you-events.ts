@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+
+export type EventData = z.infer<ReturnType<typeof z.json>>;
+
+export const reporterId = '00000000-0000-4000-8000-0000000000b1';
+
+/** `needs-you.*` live events for a person, as the modules that open and resolve items publish them. */
+export class NeedsYouEvents {
+  /** An open `needs_input` item, with `item` laid over it. */
+  static needsInput(item: Partial<AgentNeedsYouItem> = {}): EventData {
+    return z.json().parse(NeedsYouEvents.item(item));
+  }
+
+  /** The same item as the contract types it, for repositories that store it. */
+  static item(item: Partial<AgentNeedsYouItem> = {}): AgentNeedsYouItem {
+    return {
+      id: crypto.randomUUID(),
+      reportedBy: reporterId,
+      sessionId: 'session-1',
+      agentId: null,
+      kind: 'needs_input',
+      question: { text: 'Which database should the migration target?' },
+      where: {
+        harness: 'claude-code',
+        machine: 'studio-mac',
+        benchId: 'studio-mac',
+        reporterName: 'Studio Mac',
+      },
+      openedAt: '2026-11-27T09:30:00.000Z',
+      resolvedAt: null,
+      ...item,
+    };
+  }
+
+  static opened(props: { userId: string; data: EventData }): LiveEvent {
+    return NeedsYouEvents.event({ type: 'needs-you.opened', ...props });
+  }
+
+  static resolved(props: { userId: string; data: EventData }): LiveEvent {
+    return NeedsYouEvents.event({ type: 'needs-you.resolved', ...props });
+  }
+
+  private static event(props: {
+    type: string;
+    userId: string;
+    data: EventData;
+  }): LiveEvent {
+    return {
+      type: props.type,
+      audience: { kind: 'person', userId: props.userId },
+      data: props.data,
+    };
+  }
+}

@@ -37,6 +37,7 @@ run+=(
   --env DASH_GITHUB_APP_ID --env DASH_GITHUB_APP_SLUG --env DASH_GITHUB_APP_CLIENT_ID
   --env DASH_GITHUB_APP_CLIENT_SECRET --env DASH_GITHUB_APP_PRIVATE_KEY --env DASH_GITHUB_WEBHOOK_SECRET
   --env DASH_OPENAI_API_KEY
+  --env DASH_WEB_PUSH_VAPID_PUBLIC_KEY --env DASH_WEB_PUSH_VAPID_PRIVATE_KEY
 )
 [[ $common == "$root"/* ]] || run+=(--volume "$common:$common")
 [[ -d $HOME/.ssh ]] && run+=(--volume "$HOME/.ssh:/root/.ssh:ro")
