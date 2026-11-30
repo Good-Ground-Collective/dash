@@ -86,6 +86,7 @@ export class GithubActivityRecords {
       number: node.number,
       title: node.title,
       author: node.author?.login ?? null,
+      authorAvatarUrl: node.author?.avatarUrl ?? null,
       state: node.state,
       draft: node.isDraft,
       mergeable: node.mergeable,
@@ -154,6 +155,7 @@ export class GithubActivityRecords {
       number: node.number,
       title: node.title,
       author: node.author?.login ?? null,
+      authorAvatarUrl: node.author?.avatarUrl ?? null,
       assignees: node.assignees.nodes.map(({ login }) => login),
       updatedAt: node.updatedAt,
     };
@@ -176,6 +178,7 @@ export class GithubActivityRecords {
       tagName: node.tagName,
       name: node.name,
       author: node.author?.login ?? null,
+      authorAvatarUrl: node.author?.avatarUrl ?? null,
       prerelease: node.isPrerelease,
       createdAt: node.createdAt,
       publishedAt: node.publishedAt,

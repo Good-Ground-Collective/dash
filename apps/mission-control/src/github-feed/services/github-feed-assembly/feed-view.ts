@@ -54,6 +54,7 @@ export class FeedView {
       number: record.number,
       title: record.title,
       author: record.author,
+      authorAvatarUrl: record.authorAvatarUrl,
       state: record.state,
       draft: record.draft,
       mergeable: record.mergeable,
@@ -180,6 +181,7 @@ export class FeedView {
       number: record.number,
       title: record.title,
       author: record.author,
+      authorAvatarUrl: record.authorAvatarUrl,
       assignees: this.records.assignments
         .filter(
           (assignment) =>
@@ -196,6 +198,7 @@ export class FeedView {
       tagName: record.tagName,
       name: record.name,
       author: record.author,
+      authorAvatarUrl: record.authorAvatarUrl,
       prerelease: record.prerelease,
       publishedAt: record.publishedAt,
     };

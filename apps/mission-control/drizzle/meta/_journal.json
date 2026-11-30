@@ -260,6 +260,20 @@
       "when": 1796061969349,
       "tag": "0036_agent_session_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796063088040,
+      "tag": "0037_github_author_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796063805137,
+      "tag": "0038_backfill_user_image",
+      "breakpoints": true
     }
   ]
 }

@@ -76,6 +76,7 @@ export const githubPullRequestRecordSchema = z.object({
   mergeState: mergeStateSchema.nullable(),
   reviewDecision: reviewDecisionSchema.nullable(),
   author: z.string().min(1).nullable(),
+  authorAvatarUrl: webUrlSchema.nullable(),
   headRef: z.string().min(1),
   headSha: z.string().min(1),
   closingIssues: z
@@ -95,6 +96,7 @@ export const githubReleaseRecordSchema = z.object({
   name: z.string().min(1).nullable(),
   url: z.url(),
   author: z.string().min(1).nullable(),
+  authorAvatarUrl: webUrlSchema.nullable(),
   prerelease: z.boolean(),
   createdAt: timestampSchema.nullable(),
   publishedAt: timestampSchema,
@@ -183,6 +185,7 @@ export const githubIssueRecordSchema = z.object({
   title: z.string(),
   url: z.url(),
   author: z.string().min(1).nullable(),
+  authorAvatarUrl: webUrlSchema.nullable(),
   updatedAt: timestampSchema,
 });
 

@@ -10,6 +10,10 @@ describe('FeedRows.reviewRequest', () => {
       title: 'Add rate limits',
       context: 'acme-labs/api #42',
       detail: 'by grace',
+      person: {
+        name: 'grace',
+        avatarUrl: 'https://avatars.githubusercontent.com/grace?s=40',
+      },
       updatedAt: new Date('2026-11-27T10:00:00Z'),
       badges: [],
     });
@@ -21,6 +25,7 @@ describe('FeedRows.reviewRequest', () => {
     );
 
     expect(row.detail).toBeNull();
+    expect(row.person).toBeNull();
     expect(row.badges).toEqual([{ label: 'Draft', tone: 'neutral' }]);
   });
 });
@@ -113,6 +118,14 @@ describe('FeedRows.assignedIssue', () => {
     expect(row.href).toBe('https://github.com/acme-labs/web/issues/7');
     expect(row.context).toBe('acme-labs/web #7');
     expect(row.detail).toBe('by linus');
+  });
+
+  it('names an author with no photo, so the row shows their initials', () => {
+    const row = FeedRows.assignedIssue(
+      SampleFeed.issue({ authorAvatarUrl: null }),
+    );
+
+    expect(row.person).toEqual({ name: 'linus', avatarUrl: null });
   });
 });
 

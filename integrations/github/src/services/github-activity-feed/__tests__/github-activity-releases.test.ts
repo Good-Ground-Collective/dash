@@ -167,6 +167,7 @@ describe('GithubActivityReleases recent releases', () => {
         tagName: 'v-REL_new',
         name: 'Dash 1.2.0',
         author: 'grace',
+        authorAvatarUrl: 'https://avatars.githubusercontent.com/grace?s=40',
         prerelease: false,
         createdAt: '2026-11-15T08:00:00Z',
         publishedAt: '2026-11-26T09:00:00Z',

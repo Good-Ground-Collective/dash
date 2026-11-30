@@ -211,3 +211,35 @@ describe('HttpMissionControl setup checklist', () => {
     });
   });
 });
+
+describe('HttpMissionControl viewer photo', () => {
+  it('reads the viewer’s photo, and drops one that is not an http(s) link', async () => {
+    const viewerWith = async (image: string) =>
+      new HttpMissionControl({
+        baseUrl,
+        fetch: new RecordingFetch({
+          respond: async () =>
+            Response.json({
+              user: {
+                id: 'u1',
+                name: 'Ada Lovelace',
+                email: 'ada@example.com',
+                image,
+                theme: 'characters',
+                colorMode: null,
+                timeZone: 'Europe/London',
+              },
+            }),
+        }).fetch,
+      }).getViewer();
+
+    await expect(
+      viewerWith('https://avatars.githubusercontent.com/u/1?s=72'),
+    ).resolves.toMatchObject({
+      image: 'https://avatars.githubusercontent.com/u/1?s=72',
+    });
+    await expect(viewerWith('javascript:alert(1)')).resolves.toMatchObject({
+      image: null,
+    });
+  });
+});

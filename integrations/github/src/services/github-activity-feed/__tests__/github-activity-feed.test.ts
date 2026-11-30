@@ -98,6 +98,7 @@ describe('GithubActivityFeed pull requests and issues', () => {
         url: 'https://github.com/acme/app/pull/1',
         repositoryId: 'R_acme/app',
         author: 'grace',
+        authorAvatarUrl: 'https://avatars.githubusercontent.com/grace?s=40',
         state: 'open',
         mergeable: 'mergeable',
         reviewDecision: 'review_required',
@@ -123,6 +124,7 @@ describe('GithubActivityFeed pull requests and issues', () => {
         externalId: 'I_9',
         assignees: ['octocat', 'grace'],
         author: null,
+        authorAvatarUrl: null,
       }),
     ]);
     expect(activity.repositories).toEqual([

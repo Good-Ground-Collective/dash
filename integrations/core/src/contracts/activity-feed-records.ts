@@ -163,6 +163,9 @@ export const activityPullRequestSchema = externalRecordSchema.extend({
   number: z.int().positive(),
   title: z.string(),
   author: handleSchema.nullable().describe('Null for a deleted account.'),
+  authorAvatarUrl: webUrlSchema
+    .nullable()
+    .describe('Null when the author has none or the account is deleted.'),
   state: z.enum(['open', 'closed', 'merged']),
   draft: z.boolean(),
   mergeable: z.enum(['mergeable', 'conflicting', 'unknown']),
@@ -199,6 +202,9 @@ export const activityReleaseSchema = externalRecordSchema.extend({
     .nullable()
     .describe('Null when the release has no title of its own.'),
   author: handleSchema.nullable().describe('Null for a deleted account.'),
+  authorAvatarUrl: webUrlSchema
+    .nullable()
+    .describe('Null when the author has none or the account is deleted.'),
   prerelease: z.boolean(),
   createdAt: timestampSchema.nullable(),
   publishedAt: timestampSchema,
@@ -227,6 +233,9 @@ export const activityIssueSchema = externalRecordSchema.extend({
   number: z.int().positive(),
   title: z.string(),
   author: handleSchema.nullable(),
+  authorAvatarUrl: webUrlSchema
+    .nullable()
+    .describe('Null when the author has none or the account is deleted.'),
   assignees: z.array(handleSchema),
   updatedAt: timestampSchema,
 });
