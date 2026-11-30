@@ -1,0 +1,191 @@
+import {
+  followableProjectsCapability,
+  type IntegrationRegistry,
+} from '@dash/integrations-core';
+import type { FastifyRequest } from 'fastify';
+
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import type { GithubProjectFollowListener } from '#src/connections/contracts/github-project-follow-listener.ts';
+import type { GithubProjectFollowing } from '#src/connections/contracts/github-project-following.ts';
+import {
+  githubProjectChoicesQuerySchema,
+  githubProjectChoicesSchema,
+  githubProjectFollowBodySchema,
+  githubProjectFollowConnectionParamsSchema,
+  githubProjectFollowParamsSchema,
+  githubProjectFollowsSchema,
+} from '#src/connections/contracts/github-project-follows.ts';
+import { SignInRequiredError } from '#src/connections/errors.ts';
+import {
+  type GithubProjectFollows,
+  OwnedGithubProjectFollows,
+} from '#src/connections/services/github-project-follows/github-project-follows.ts';
+import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+
+/**
+ * The GitHub Projects a person follows on one of their connections, which are all Dash reads
+ * from it once any is followed:
+ * - `GET /api/connections/:id/github-projects?after=`: a page of the Projects the connection can read, most recently updated first, followed or not. Pass the answer's `nextCursor` as `after` for older ones. Refuses with 422 a personal account without a Projects token GitHub accepts and 429 when GitHub's budget for the connection is spent.
+ * - `GET /api/connections/:id/github-project-follows`: what is followed.
+ * - `POST /api/connections/:id/github-project-follows`: follows one.
+ * - `DELETE /api/connections/:id/github-project-follows/:projectId`: stops following one.
+ *
+ * Following and unfollowing answer what is followed afterwards, and tell the listeners, so the
+ * connection is read again soon. Another person's connection gets 404.
+ */
+export class GithubProjectFollowRoutes {
+  private readonly follows: GithubProjectFollows;
+  private readonly listeners: readonly GithubProjectFollowListener[];
+  private readonly person: SignedInPerson;
+
+  constructor(props: {
+    follows: GithubProjectFollows;
+    listeners: readonly GithubProjectFollowListener[];
+    identity: Pick<Identity, 'session'>;
+  }) {
+    this.follows = props.follows;
+    this.listeners = props.listeners;
+    this.person = new SignedInPerson({ identity: props.identity });
+  }
+
+  register(app: ZodFastifyInstance): void {
+    this.registerReads(app);
+    this.registerChanges(app);
+  }
+
+  private registerReads(app: ZodFastifyInstance): void {
+    app.get(
+      '/api/connections/:id/github-projects',
+      {
+        schema: {
+          params: githubProjectFollowConnectionParamsSchema,
+          querystring: githubProjectChoicesQuerySchema,
+          response: { 200: githubProjectChoicesSchema },
+        },
+      },
+      async (request) =>
+        this.follows.available({
+          userId: await this.signedIn(request),
+          connectionId: request.params.id,
+          after: request.query.after,
+        }),
+    );
+
+    app.get(
+      '/api/connections/:id/github-project-follows',
+      {
+        schema: {
+          params: githubProjectFollowConnectionParamsSchema,
+          response: { 200: githubProjectFollowsSchema },
+        },
+      },
+      async (request) =>
+        this.follows.list({
+          userId: await this.signedIn(request),
+          connectionId: request.params.id,
+        }),
+    );
+  }
+
+  private registerChanges(app: ZodFastifyInstance): void {
+    app.post(
+      '/api/connections/:id/github-project-follows',
+      {
+        schema: {
+          params: githubProjectFollowConnectionParamsSchema,
+          body: githubProjectFollowBodySchema,
+          response: { 201: githubProjectFollowsSchema },
+        },
+      },
+      async (request, reply) => {
+        const followed = await this.follows.follow({
+          userId: await this.signedIn(request),
+          connectionId: request.params.id,
+          project: request.body,
+        });
+        await this.announce({ request, connectionId: request.params.id });
+        return reply.code(201).send(followed);
+      },
+    );
+
+    app.delete(
+      '/api/connections/:id/github-project-follows/:projectId',
+      {
+        schema: {
+          params: githubProjectFollowParamsSchema,
+          response: { 200: githubProjectFollowsSchema },
+        },
+      },
+      async (request) => {
+        const followed = await this.follows.unfollow({
+          userId: await this.signedIn(request),
+          connectionId: request.params.id,
+          projectId: request.params.projectId,
+        });
+        await this.announce({ request, connectionId: request.params.id });
+        return followed;
+      },
+    );
+  }
+
+  /** Each listener's failure is logged and never fails the change or another listener: the next scheduled read catches up. */
+  private async announce(props: {
+    request: FastifyRequest;
+    connectionId: string;
+  }): Promise<void> {
+    for (const listener of this.listeners) {
+      try {
+        await listener.followsChanged({ connectionId: props.connectionId });
+      } catch (error) {
+        props.request.log.error(
+          {
+            error:
+              error instanceof Error
+                ? `${error.name}: ${error.message}`
+                : 'unknown',
+          },
+          'Starting a read after a GitHub Project follow change failed',
+        );
+      }
+    }
+  }
+
+  private async signedIn(request: FastifyRequest): Promise<string> {
+    const userId = await this.person.of(request);
+    if (userId === null) {
+      throw new SignInRequiredError();
+    }
+    return userId;
+  }
+
+  /** The routes over the stored follows, or null when they are missing or no provider lists a GitHub account's Projects. */
+  static offered(props: {
+    registry: IntegrationRegistry;
+    connections: ConnectionRepository;
+    following: GithubProjectFollowing | null;
+    projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
+    identity: Pick<Identity, 'session'>;
+  }): GithubProjectFollowRoutes | null {
+    const projects = props.registry
+      .offering(followableProjectsCapability)
+      .find(
+        ({ integration }) => integration.provider === 'github',
+      )?.implementation;
+    if (props.following === null || projects === undefined) {
+      return null;
+    }
+    return new GithubProjectFollowRoutes({
+      follows: new OwnedGithubProjectFollows({
+        connections: props.connections,
+        follows: props.following.repository,
+        projects,
+        projectsTokens: props.projectsTokens,
+      }),
+      listeners: props.following.listeners,
+      identity: props.identity,
+    });
+  }
+}

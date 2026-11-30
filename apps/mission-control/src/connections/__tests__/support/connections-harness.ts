@@ -3,6 +3,7 @@ import {
   type Capability,
   CapabilitySet,
   connectFlowCapability,
+  followableProjectsCapability,
   InMemoryIntegrationRegistry,
   type Integration,
   projectsTokenCapability,
@@ -13,6 +14,11 @@ import { vi } from 'vitest';
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { FakeConnectFlow } from '#src/connections/__tests__/support/fake-connect-flow.ts';
+import {
+  FakeFollowableProjects,
+  InMemoryGithubProjectFollowRepository,
+  RecordingGithubProjectFollowListener,
+} from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import {
   FakeFollowableWorkSearch,
   InMemoryJiraFollowRepository,
@@ -61,10 +67,12 @@ class FakeIntegration implements Integration {
   constructor(props: {
     flow: FakeConnectFlow;
     inspector: FakeProjectsTokenInspector;
+    projects: FakeFollowableProjects;
   }) {
     this.capabilities = CapabilitySet.empty()
       .with(connectFlowCapability, props.flow)
-      .with(projectsTokenCapability, props.inspector);
+      .with(projectsTokenCapability, props.inspector)
+      .with(followableProjectsCapability, props.projects);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -97,6 +105,10 @@ export class ConnectionsHarness {
   readonly jiraFollowRows = new InMemoryJiraFollowRepository();
   readonly followableWorkSearch = new FakeFollowableWorkSearch();
   readonly followListener = new RecordingJiraFollowListener();
+  readonly githubProjectFollowRows =
+    new InMemoryGithubProjectFollowRepository();
+  readonly followableProjects = new FakeFollowableProjects();
+  readonly projectFollowListener = new RecordingGithubProjectFollowListener();
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
   readonly module: ConnectionsModule;
   private app: ZodFastifyInstance | undefined;
@@ -120,6 +132,7 @@ export class ConnectionsHarness {
                 new FakeIntegration({
                   flow: this.flow,
                   inspector: this.projectsTokenInspector,
+                  projects: this.followableProjects,
                 }),
                 new FakeJiraIntegration({
                   inspector: this.siteCredentialInspector,
@@ -148,6 +161,10 @@ export class ConnectionsHarness {
       jiraFollowing: {
         repository: this.jiraFollowRows,
         listeners: [this.followListener],
+      },
+      githubProjectFollowing: {
+        repository: this.githubProjectFollowRows,
+        listeners: [this.projectFollowListener],
       },
       baseUrl,
       webOrigin,

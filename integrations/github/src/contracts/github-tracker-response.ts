@@ -154,26 +154,42 @@ export const githubItemReferenceSchema = z
     'A Project item as a personal token sees it. The issue id is null for a draft, a pull request, or an item GitHub redacts because the token can’t see its repository.',
   );
 
+const projectSchema = z
+  .object({
+    id: z.string().min(1),
+    number: z.int().positive(),
+    title: z.string().min(1),
+    url: z.url(),
+    closed: z.boolean(),
+    updatedAt: timestampSchema,
+    statusUpdates: z.object({
+      nodes: z.array(z.object({ targetDate: z.iso.date().nullable() })),
+    }),
+  })
+  .transform(({ statusUpdates, ...project }) => ({
+    ...project,
+    targetDate: statusUpdates.nodes[0]?.targetDate ?? null,
+  }));
+
 const projectsConnectionSchema = z.object({
   projectsV2: z.object({
     pageInfo: z.object({ hasNextPage: z.boolean() }),
+    nodes: z.array(projectSchema),
+  }),
+});
+
+const projectChoicesConnectionSchema = z.object({
+  projectsV2: z.object({
+    pageInfo: z.object({
+      hasNextPage: z.boolean(),
+      endCursor: z.string().nullable(),
+    }),
     nodes: z.array(
-      z
-        .object({
-          id: z.string().min(1),
-          number: z.int().positive(),
-          title: z.string().min(1),
-          url: z.url(),
-          closed: z.boolean(),
-          updatedAt: timestampSchema,
-          statusUpdates: z.object({
-            nodes: z.array(z.object({ targetDate: z.iso.date().nullable() })),
-          }),
-        })
-        .transform(({ statusUpdates, ...project }) => ({
-          ...project,
-          targetDate: statusUpdates.nodes[0]?.targetDate ?? null,
-        })),
+      z.object({
+        id: z.string().min(1),
+        number: z.int().positive(),
+        title: z.string(),
+      }),
     ),
   }),
 });
@@ -186,6 +202,28 @@ export const githubProjectsDataSchema = z.object({
 export const githubUserProjectsDataSchema = z.object({
   rateLimit: githubRateLimitSchema,
   user: projectsConnectionSchema.nullable(),
+});
+
+export const githubProjectChoicesDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
+  organization: projectChoicesConnectionSchema.nullish(),
+  user: projectChoicesConnectionSchema.nullish(),
+});
+
+export const githubProjectsByIdDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
+  nodes: z
+    .array(
+      z.union([
+        z.null(),
+        z.strictObject({}).transform(() => null),
+        projectSchema,
+      ]),
+    )
+    .describe(
+      'In the order asked. An id that is no longer a Project, or one the caller can’t read, is null or an empty object and is left out; any other node must be a Project.',
+    )
+    .transform((nodes) => nodes.filter((node) => node !== null)),
 });
 
 export const githubTicketDetailsDataSchema = z.object({

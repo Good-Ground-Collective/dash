@@ -9,6 +9,7 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type { GithubProjectFollowReader } from '#src/connections/repositories/github-project-follows/github-project-follow-repository.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import type {
@@ -60,7 +61,8 @@ export interface ObjectiveReconcile {
 /**
  * Keeps the stored objectives in step with each owned connection's tracker: reads it through
  * its provider's task tracker and replaces what the last read stored. A personal account's
- * tracker is read with the Projects token its owner added. A failed read is
+ * tracker is read with the Projects token its owner added. A connection that follows
+ * Projects reads exactly those, and one that follows none reads its most recently updated. A failed read is
  * recorded on the connection and keeps the previous rows, so home shows them as stale
  * instead of empty. Dash's overlays are never part of a read.
  */
@@ -70,6 +72,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly writer: ObjectiveRecordWriter;
   private readonly attention: ObjectiveAttention;
   private readonly projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
+  private readonly projectFollows: GithubProjectFollowReader | null;
 
   constructor(props: {
     trackers: readonly ProviderTracker[];
@@ -78,12 +81,15 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     attention: ObjectiveAttention;
     /** Opens a personal account's Projects token. Null when tokens are off, so a personal account can't be read. */
     projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
+    /** The Projects followed on each connection. Null reads every connection's most recently updated Projects. */
+    projectFollows: GithubProjectFollowReader | null;
   }) {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
     this.attention = props.attention;
     this.projectsTokens = props.projectsTokens;
+    this.projectFollows = props.projectFollows;
   }
 
   async dueConnectionIds(): Promise<string[]> {
@@ -198,6 +204,10 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     const projectsToken = await this.projectsTokenOf(target);
     if (projectsToken !== null) {
       query.projectsToken = projectsToken;
+    }
+    const projectIds = await this.projectFollows?.idsOf(target);
+    if (projectIds !== undefined && projectIds.length > 0) {
+      query.projectIds = projectIds;
     }
     return tracker.read(query);
   }

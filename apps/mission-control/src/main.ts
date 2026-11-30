@@ -23,7 +23,7 @@ import { DrizzleConnectionRepository } from '#src/connections/repositories/conne
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
-import { StoredJiraFollowing } from '#src/connections/services/stored-jira-following/stored-jira-following.ts';
+import { StoredFollows } from '#src/connections/services/stored-follows/stored-follows.ts';
 import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
@@ -95,7 +95,6 @@ const vaults = new TokenVaults({
   projectsTokenSecret: config.projectsTokenSecret,
   jiraTokenSecret: config.jiraTokenSecret,
 });
-const projectsTokenVault = vaults.projectsTokens;
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
@@ -124,7 +123,8 @@ const objectives = new ObjectivesModule({
     items: needsYouItems,
     liveEvents,
   }),
-  projectsTokens: projectsTokenVault,
+  projectsTokens: vaults.projectsTokens,
+  githubProjectFollows: new StoredFollows({ database }).githubProjects,
   liveEvents,
 });
 for (const handler of objectives.webhookHandlers) {
@@ -139,9 +139,9 @@ const connections = new ConnectionsModule({
   deliveries: new DrizzleWebhookDeliveryRepository({ database }),
   webhookEvents,
   secret: config.authSecret,
-  projectsTokenVault,
+  projectsTokenVault: vaults.projectsTokens,
   jiraSiteVault: vaults.jiraSites,
-  jiraFollowing: StoredJiraFollowing.of({ database, listeners: [objectives] }),
+  ...new StoredFollows({ database }).listenedBy([objectives]),
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],
