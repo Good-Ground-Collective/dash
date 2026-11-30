@@ -35,7 +35,7 @@ export class BenchConfigRoutes {
     app.get(
       '/api/benches/:benchId/config',
       {
-        onRequest: this.authentication.require(),
+        onRequest: this.authentication.requireKey(),
         schema: {
           params: benchConfigParamsSchema,
           querystring: benchConfigQuerySchema,
