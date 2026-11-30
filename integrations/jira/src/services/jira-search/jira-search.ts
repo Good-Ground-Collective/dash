@@ -1,34 +1,23 @@
 import { TrackerRateLimitedError } from '@dash/integrations-core';
-import { z } from 'zod';
+import type { z } from 'zod';
 
+import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
 import { jiraSearchFields } from '#src/contracts/jira-search-queries.ts';
 import {
+  jiraErrorBodySchema,
   type JiraIssue,
   jiraSearchPageSchema,
 } from '#src/contracts/jira-search-response.ts';
-import { JiraAccessRefusedError, JiraRequestFailedError } from '#src/errors.ts';
+import {
+  JiraAccessRefusedError,
+  JiraRequestFailedError,
+  JiraResponseUnreadableError,
+  JiraUnreachableError,
+} from '#src/errors.ts';
 
 const pageSize = 100;
 const maxPages = 10;
 const defaultRetryAfterSeconds = 60;
-
-export const jiraSiteSchema = z
-  .string()
-  .regex(
-    /^[a-z\d](?:[a-z\d.-]*[a-z\d])?$/iu,
-    'Expected a site host such as example.atlassian.net',
-  );
-
-export const jiraFetchSchema = z
-  .custom<typeof fetch>((value) => value instanceof Function)
-  .default(() => globalThis.fetch.bind(globalThis));
-
-const httpJiraSearchPropsSchema = z.object({
-  site: jiraSiteSchema,
-  email: z.email(),
-  token: z.string().min(1),
-  fetch: jiraFetchSchema,
-});
 
 interface JiraSearchBody {
   jql: string;
@@ -54,8 +43,8 @@ export class HttpJiraSearch implements JiraSearch {
   private readonly authorization: string;
   private readonly fetcher: typeof fetch;
 
-  constructor(props: z.input<typeof httpJiraSearchPropsSchema>) {
-    const valid = httpJiraSearchPropsSchema.parse(props);
+  constructor(props: z.input<typeof jiraConnectionPropsSchema>) {
+    const valid = jiraConnectionPropsSchema.parse(props);
     this.site = valid.site;
     this.fetcher = valid.fetch;
     this.authorization = `Basic ${Buffer.from(`${valid.email}:${valid.token}`).toString('base64')}`;
@@ -94,18 +83,7 @@ export class HttpJiraSearch implements JiraSearch {
       body.nextPageToken = props.nextPageToken;
     }
 
-    const response = await this.fetcher(
-      `https://${this.site}/rest/api/3/search/jql`,
-      {
-        method: 'POST',
-        headers: {
-          authorization: this.authorization,
-          accept: 'application/json',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      },
-    );
+    const response = await this.send(body);
 
     if (response.status === 401 || response.status === 403) {
       throw new JiraAccessRefusedError({
@@ -123,9 +101,31 @@ export class HttpJiraSearch implements JiraSearch {
       throw new JiraRequestFailedError({
         status: response.status,
         site: this.site,
+        messages: jiraErrorBodySchema.parse(await response.text())
+          .errorMessages,
       });
     }
-    return jiraSearchPageSchema.parse(await response.json());
+    try {
+      return jiraSearchPageSchema.parse(await response.json());
+    } catch (cause) {
+      throw new JiraResponseUnreadableError({ site: this.site, cause });
+    }
+  }
+
+  private async send(body: JiraSearchBody): Promise<Response> {
+    try {
+      return await this.fetcher(`https://${this.site}/rest/api/3/search/jql`, {
+        method: 'POST',
+        headers: {
+          authorization: this.authorization,
+          accept: 'application/json',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    } catch (cause) {
+      throw new JiraUnreachableError({ site: this.site, cause });
+    }
   }
 
   /** `Retry-After` is seconds or an HTTP date; a missing or unreadable one waits a minute. */

@@ -16,7 +16,7 @@ export const jiraSearchFields = [
   'updated',
 ] as const;
 
-/** The JQL Dash sends. Keys are validated before they get here, so they never need quoting. */
+/** The JQL Dash sends. Every key is a followed key or one Jira returned, and both are checked with `jiraIssueKeySchema`, so none needs quoting. */
 export class JiraSearchQueries {
   static byKeys(keys: readonly string[]): string {
     return `key in (${keys.join(', ')}) ORDER BY key ASC`;

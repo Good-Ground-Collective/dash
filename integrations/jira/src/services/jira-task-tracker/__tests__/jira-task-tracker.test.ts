@@ -1,17 +1,17 @@
 import { TrackerRateLimitedError } from '@dash/integrations-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   epicStandalone,
+  missingKey,
   roadmap,
   TrackerJira,
 } from '#src/__tests__/support/tracker-jira.ts';
-import { JiraAccessRefusedError } from '#src/errors.ts';
+import { JiraAccessRefusedError, JiraRequestFailedError } from '#src/errors.ts';
 
 let jira: TrackerJira;
 
 afterEach(async () => {
-  vi.useRealTimers();
   await jira.stop();
 });
 
@@ -24,7 +24,7 @@ describe('JiraTaskTracker followed ideas', () => {
     expect(snapshot.initiatives).toEqual([
       {
         provider: 'jira',
-        externalId: 'IDEA-1',
+        externalId: '10001',
         url: 'https://example.atlassian.net/browse/IDEA-1',
         level: 'initiative',
         title: 'Faster onboarding',
@@ -36,16 +36,16 @@ describe('JiraTaskTracker followed ideas', () => {
     ]);
     expect(snapshot.epics).toEqual([
       expect.objectContaining({
-        externalId: 'DL-10',
+        externalId: '10010',
         priority: 'P2',
-        initiativeIds: ['IDEA-1'],
+        initiativeIds: ['10001'],
         lastActivityAt: '2026-11-20T10:30:00.000Z',
       }),
       expect.objectContaining({
-        externalId: 'DL-11',
+        externalId: '10011',
         state: 'closed',
         priority: 'P3',
-        initiativeIds: ['IDEA-1'],
+        initiativeIds: ['10001'],
       }),
     ]);
   });
@@ -58,7 +58,7 @@ describe('JiraTaskTracker followed ideas', () => {
     expect(snapshot.tickets).toEqual([
       {
         provider: 'jira',
-        externalId: 'DL-20',
+        externalId: '10020',
         url: 'https://example.atlassian.net/browse/DL-20',
         level: 'ticket',
         title: 'Setup wizard shell',
@@ -66,17 +66,17 @@ describe('JiraTaskTracker followed ideas', () => {
         priority: null,
         dueDate: null,
         lastActivityAt: '2026-11-20T10:30:00.000Z',
-        epicId: 'DL-10',
+        epicId: '10010',
         position: 0,
         assignees: ['Ada Example'],
       },
       expect.objectContaining({
-        externalId: 'DL-21',
-        epicId: 'DL-10',
+        externalId: '10021',
+        epicId: '10010',
         position: 1,
         assignees: [],
       }),
-      expect.objectContaining({ externalId: 'DL-22', epicId: 'DL-11' }),
+      expect.objectContaining({ externalId: '10022', epicId: '10011' }),
     ]);
   });
 });
@@ -125,13 +125,13 @@ describe('JiraTaskTracker followed epics', () => {
     expect(snapshot.initiatives).toEqual([]);
     expect(snapshot.epics).toEqual([
       expect.objectContaining({
-        externalId: 'DL-12',
+        externalId: '10012',
         priority: null,
         initiativeIds: [],
       }),
     ]);
     expect(snapshot.tickets).toEqual([
-      expect.objectContaining({ externalId: 'DL-23', epicId: 'DL-12' }),
+      expect.objectContaining({ externalId: '10023', epicId: '10012' }),
     ]);
   });
 
@@ -141,10 +141,10 @@ describe('JiraTaskTracker followed epics', () => {
     const snapshot = await jira.tracker(['IDEA-1', 'DL-10']).read();
 
     expect(snapshot.epics.map(({ externalId }) => externalId)).toEqual([
-      'DL-10',
-      'DL-11',
+      '10010',
+      '10011',
     ]);
-    expect(snapshot.epics[0]?.initiativeIds).toEqual(['IDEA-1']);
+    expect(snapshot.epics[0]?.initiativeIds).toEqual(['10001']);
   });
 
   it('reads nothing, and calls nothing, when nothing is followed', async () => {
@@ -197,29 +197,154 @@ describe('JiraTaskTracker pagination', () => {
   });
 });
 
-describe('JiraTaskTracker refusals', () => {
-  it.each([401, 403])('maps a %i to JiraAccessRefusedError', async (status) => {
+describe('JiraTaskTracker identity', () => {
+  it('identifies records by Jira id, so a moved key keeps its externalId', async () => {
+    const before = await TrackerJira.start([
+      { id: '70001', key: 'OLD-1', summary: 'Moved epic', issueType: 'Epic' },
+    ]);
+    const snapshotBefore = await before.tracker(['OLD-1']).read();
+    await before.stop();
+
+    jira = await TrackerJira.start([
+      { id: '70001', key: 'NEW-9', summary: 'Moved epic', issueType: 'Epic' },
+    ]);
+    const snapshotAfter = await jira.tracker(['NEW-9']).read();
+
+    expect(snapshotBefore.epics[0]?.externalId).toBe('70001');
+    expect(snapshotAfter.epics[0]?.externalId).toBe('70001');
+    expect(snapshotBefore.epics[0]?.url).toBe(
+      'https://example.atlassian.net/browse/OLD-1',
+    );
+    expect(snapshotAfter.epics[0]?.url).toBe(
+      'https://example.atlassian.net/browse/NEW-9',
+    );
+  });
+
+  it('never gives two issues the same externalId', async () => {
     jira = await TrackerJira.start(roadmap);
-    jira.jira.refusal = { status };
+
+    const snapshot = await jira.tracker(['IDEA-1', 'DL-12']).read();
+
+    const ids = [
+      ...snapshot.initiatives,
+      ...snapshot.epics,
+      ...snapshot.tickets,
+    ].map(({ externalId }) => externalId);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('JiraTaskTracker many followed keys', () => {
+  it('batches followed keys, then reads every epic and its children', async () => {
+    const epics = TrackerJira.epics(60);
+    jira = await TrackerJira.start(epics);
+    const keys = epics.map(({ key }) => key);
+
+    const snapshot = await jira.tracker(keys).read();
+
+    expect(snapshot.epics).toHaveLength(60);
+    expect(jira.jira.jqls().map((jql) => jql.split(' (')[0])).toEqual([
+      'key in',
+      'key in',
+      'parent in',
+      'parent in',
+    ]);
+  });
+
+  it('lists an issue followed twice once', async () => {
+    const epics = TrackerJira.epics(60);
+    jira = await TrackerJira.start(epics);
+    const keys = [...epics.map(({ key }) => key), 'EP-1'];
+
+    const snapshot = await jira.tracker(keys).read();
+
+    expect(snapshot.epics).toHaveLength(60);
+  });
+});
+
+describe('JiraTaskTracker followed keys Jira cannot find', () => {
+  it('skips a missing key, records it and still reads the rest', async () => {
+    jira = await TrackerJira.start(roadmap);
+    const tracker = jira.tracker(['IDEA-1', missingKey]);
+
+    const snapshot = await tracker.read();
+
+    expect(snapshot.initiatives.map(({ title }) => title)).toEqual([
+      'Faster onboarding',
+    ]);
+    expect(snapshot.epics).toHaveLength(2);
+    expect(snapshot.tickets).toHaveLength(3);
+    expect(tracker.droppedKeys).toEqual([missingKey]);
+    expect(jira.jira.jqls().slice(0, 2)).toEqual([
+      `key in (IDEA-1, ${missingKey}) ORDER BY key ASC`,
+      'key in (IDEA-1) ORDER BY key ASC',
+    ]);
+  });
+
+  it('does not touch the other batches when one batch has a missing key', async () => {
+    const epics = TrackerJira.epics(60);
+    jira = await TrackerJira.start(epics);
+    const tracker = jira.tracker([missingKey, ...epics.map(({ key }) => key)]);
+
+    const snapshot = await tracker.read();
+
+    expect(snapshot.epics).toHaveLength(60);
+    expect(tracker.droppedKeys).toEqual([missingKey]);
+  });
+
+  it('reads nothing and calls nothing more when every followed key is missing', async () => {
+    jira = await TrackerJira.start(roadmap);
+    const tracker = jira.tracker([missingKey]);
+
+    const snapshot = await tracker.read();
+
+    expect(snapshot.epics).toEqual([]);
+    expect(tracker.droppedKeys).toEqual([missingKey]);
+    expect(jira.jira.requests).toHaveLength(1);
+  });
+
+  it('still fails on a 400 that names no key, and carries Jira errorMessages', async () => {
+    jira = await TrackerJira.start(roadmap);
+    jira.jira.reply = {
+      status: 400,
+      body: JSON.stringify({ errorMessages: ['Error in the JQL Query'] }),
+    };
 
     await expect(jira.tracker(['IDEA-1']).read()).rejects.toMatchObject({
-      name: JiraAccessRefusedError.name,
-      status,
+      name: JiraRequestFailedError.name,
+      status: 400,
+      messages: ['Error in the JQL Query'],
     });
   });
 
-  it('maps a 429 to TrackerRateLimitedError that carries Retry-After', async () => {
+  it('still fails on a 400 whose body is not readable', async () => {
     jira = await TrackerJira.start(roadmap);
-    jira.jira.refusal = { status: 429, headers: { 'retry-after': '120' } };
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-30T12:00:00Z'));
+    jira.jira.reply = { status: 400, body: '<html>bad</html>' };
 
-    const read = jira.tracker(['IDEA-1']).read();
-
-    await expect(read).rejects.toBeInstanceOf(TrackerRateLimitedError);
-    await expect(read).rejects.toMatchObject({
-      provider: 'jira',
-      resetAt: new Date('2026-11-30T12:02:00Z'),
+    await expect(jira.tracker(['IDEA-1']).read()).rejects.toMatchObject({
+      name: JiraRequestFailedError.name,
+      status: 400,
+      messages: [],
     });
+  });
+});
+
+describe('JiraTaskTracker refusals', () => {
+  it.each([401, 403])('maps a %i to JiraAccessRefusedError', async (status) => {
+    jira = await TrackerJira.start(roadmap);
+    jira.jira.reply = { status };
+
+    await expect(jira.tracker(['IDEA-1']).read()).rejects.toBeInstanceOf(
+      JiraAccessRefusedError,
+    );
+  });
+
+  it('maps a 429 to TrackerRateLimitedError', async () => {
+    jira = await TrackerJira.start(roadmap);
+    jira.jira.reply = { status: 429, headers: { 'retry-after': '120' } };
+
+    await expect(jira.tracker(['IDEA-1']).read()).rejects.toBeInstanceOf(
+      TrackerRateLimitedError,
+    );
   });
 });

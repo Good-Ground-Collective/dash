@@ -100,12 +100,12 @@ export class JiraTrackerRecords {
     const { issue } = props;
     return {
       provider: 'jira',
-      externalId: issue.key,
+      externalId: issue.id,
       url: `https://${props.site}/browse/${issue.key}`,
       title: issue.fields.summary,
       state: JiraTrackerRecords.state(issue),
       priority: JiraTrackerRecords.priority(issue),
-      dueDate: issue.fields.duedate,
+      dueDate: issue.fields.dueDate,
     };
   }
 

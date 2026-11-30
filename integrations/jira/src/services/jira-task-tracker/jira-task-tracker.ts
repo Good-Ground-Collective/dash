@@ -7,50 +7,52 @@ import type {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
 import {
   jiraIssueKeySchema,
   JiraSearchQueries,
 } from '#src/contracts/jira-search-queries.ts';
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 import { JiraTrackerRecords } from '#src/contracts/jira-tracker-records.ts';
+import { JiraRequestFailedError } from '#src/errors.ts';
 import {
   HttpJiraSearch,
-  jiraFetchSchema,
   type JiraSearch,
-  jiraSiteSchema,
+  type JiraSearchResult,
 } from '#src/services/jira-search/jira-search.ts';
 
-const epicBatchSize = 50;
+const keyBatchSize = 50;
 const ideaIssueType = 'idea';
+const missingKeyMessage = /issue with key '([^']+)' does not exist/giu;
 
-const jiraTaskTrackerPropsSchema = z.object({
-  site: jiraSiteSchema,
-  email: z.email(),
-  token: z.string().min(1),
+const jiraTaskTrackerPropsSchema = jiraConnectionPropsSchema.extend({
   followedKeys: z
     .array(jiraIssueKeySchema)
     .describe(
       'Keys of the ideas or epics the caller follows. Only these, what links to them and their children are read.',
     ),
-  fetch: jiraFetchSchema,
 });
 
-interface ReadEpics {
+interface EpicGathering {
   epics: Map<string, JiraIssue>;
-  ideaKeysByEpic: Map<string, string[]>;
+  ideaIdsByEpic: Map<string, string[]>;
   truncated: boolean;
 }
 
 /**
  * Reads followed Jira ideas (Jira Product Discovery issues of type Idea) as initiatives,
  * the epics each idea is implemented by as epics, and every epic's children as tickets.
- * A followed key that isn't an idea is read as an epic with no initiative. Ideas are
+ * A followed key that isn't an idea is read as an epic with no initiative. A followed key
+ * Jira says does not exist, or the account cannot see, is skipped and listed in
+ * `droppedKeys` instead of failing the read. Records are identified by Jira's issue id,
+ * which survives renames and moves; keys only build links and queries. Ideas are
  * found by issue type, so the caller passes one list of keys. The query's installation and
  * account are not used: the site and credentials come from construction. Each search
  * follows its pages up to a cap, and a search the cap cut short marks the snapshot truncated.
  * Read-only.
  */
 export class JiraTaskTracker implements TaskTracker {
+  readonly droppedKeys: string[] = [];
   private readonly site: string;
   private readonly followedKeys: readonly string[];
   private readonly jira: JiraSearch;
@@ -63,6 +65,7 @@ export class JiraTaskTracker implements TaskTracker {
   }
 
   async read(): Promise<TrackerSnapshot> {
+    this.droppedKeys.length = 0;
     if (this.followedKeys.length === 0) {
       return {
         initiatives: [],
@@ -73,75 +76,106 @@ export class JiraTaskTracker implements TaskTracker {
       };
     }
 
-    const followed = await this.jira.search(
-      JiraSearchQueries.byKeys(this.followedKeys),
-    );
+    const followed = await this.searchFollowed();
     const ideas = followed.issues.filter(JiraTaskTracker.isIdea);
-    const read: ReadEpics = {
+    const gathered: EpicGathering = {
       epics: new Map(
         followed.issues
           .filter((issue) => !JiraTaskTracker.isIdea(issue))
-          .map((epic) => [epic.key, epic]),
+          .map((epic) => [epic.id, epic]),
       ),
-      ideaKeysByEpic: new Map(),
+      ideaIdsByEpic: new Map(),
       truncated: followed.truncated,
     };
-    await this.readIdeaEpics({ ideas, read });
+    await this.readIdeaEpics({ ideas, gathered });
 
     const tickets = JiraTaskTracker.tickets({
       site: this.site,
-      children: await this.readChildren(read),
+      children: await this.readChildren(gathered),
     });
-    const epics = this.epics({ read, tickets });
+    const epics = this.epics({ gathered, tickets });
 
     return {
       initiatives: this.initiatives({ ideas, epics }),
       epics,
       tickets,
       activity: [],
-      truncated: read.truncated,
+      truncated: gathered.truncated,
     };
+  }
+
+  private async searchFollowed(): Promise<JiraSearchResult> {
+    const issues = new Map<string, JiraIssue>();
+    let truncated = false;
+
+    for (let from = 0; from < this.followedKeys.length; from += keyBatchSize) {
+      const found = await this.searchKeys(
+        this.followedKeys.slice(from, from + keyBatchSize),
+      );
+      truncated ||= found.truncated;
+      for (const issue of found.issues) {
+        issues.set(issue.id, issue);
+      }
+    }
+    return { issues: [...issues.values()], truncated };
+  }
+
+  private async searchKeys(keys: readonly string[]): Promise<JiraSearchResult> {
+    if (keys.length === 0) {
+      return { issues: [], truncated: false };
+    }
+    try {
+      return await this.jira.search(JiraSearchQueries.byKeys(keys));
+    } catch (error) {
+      const missing =
+        error instanceof JiraRequestFailedError && error.status === 400
+          ? JiraTaskTracker.missingKeys({ messages: error.messages, keys })
+          : [];
+      if (missing.length === 0) {
+        throw error;
+      }
+      this.droppedKeys.push(...missing);
+      return this.searchKeys(keys.filter((key) => !missing.includes(key)));
+    }
   }
 
   private async readIdeaEpics(props: {
     ideas: readonly JiraIssue[];
-    read: ReadEpics;
+    gathered: EpicGathering;
   }): Promise<void> {
-    const { read } = props;
+    const { gathered } = props;
     for (const idea of props.ideas) {
       const linked = await this.jira.search(
         JiraSearchQueries.implementedBy(idea.key),
       );
-      read.truncated ||= linked.truncated;
+      gathered.truncated ||= linked.truncated;
 
       for (const epic of linked.issues) {
-        read.epics.set(epic.key, epic);
-        read.ideaKeysByEpic.set(epic.key, [
-          ...(read.ideaKeysByEpic.get(epic.key) ?? []),
-          idea.key,
+        gathered.epics.set(epic.id, epic);
+        gathered.ideaIdsByEpic.set(epic.id, [
+          ...(gathered.ideaIdsByEpic.get(epic.id) ?? []),
+          idea.id,
         ]);
       }
     }
   }
 
   private async readChildren(
-    read: ReadEpics,
+    gathered: EpicGathering,
   ): Promise<Map<string, JiraIssue[]>> {
     const children = new Map<string, JiraIssue[]>();
-    const epicKeys = [...read.epics.keys()];
+    const epicKeys = [...gathered.epics.values()].map(({ key }) => key);
 
-    for (let from = 0; from < epicKeys.length; from += epicBatchSize) {
+    for (let from = 0; from < epicKeys.length; from += keyBatchSize) {
       const found = await this.jira.search(
-        JiraSearchQueries.childrenOf(
-          epicKeys.slice(from, from + epicBatchSize),
-        ),
+        JiraSearchQueries.childrenOf(epicKeys.slice(from, from + keyBatchSize)),
       );
-      read.truncated ||= found.truncated;
+      gathered.truncated ||= found.truncated;
 
       for (const issue of found.issues) {
-        const parentKey = issue.fields.parent?.key;
-        if (parentKey !== undefined) {
-          children.set(parentKey, [...(children.get(parentKey) ?? []), issue]);
+        const parentId = issue.fields.parent?.id;
+        if (parentId !== undefined) {
+          children.set(parentId, [...(children.get(parentId) ?? []), issue]);
         }
       }
     }
@@ -149,15 +183,15 @@ export class JiraTaskTracker implements TaskTracker {
   }
 
   private epics(props: {
-    read: ReadEpics;
+    gathered: EpicGathering;
     tickets: readonly Ticket[];
   }): Epic[] {
-    return [...props.read.epics.values()].map((epic) =>
+    return [...props.gathered.epics.values()].map((epic) =>
       JiraTrackerRecords.epic({
         site: this.site,
         epic,
-        initiativeIds: props.read.ideaKeysByEpic.get(epic.key) ?? [],
-        tickets: props.tickets.filter(({ epicId }) => epicId === epic.key),
+        initiativeIds: props.gathered.ideaIdsByEpic.get(epic.id) ?? [],
+        tickets: props.tickets.filter(({ epicId }) => epicId === epic.id),
       }),
     );
   }
@@ -171,10 +205,20 @@ export class JiraTaskTracker implements TaskTracker {
         site: this.site,
         idea,
         epics: props.epics.filter(({ initiativeIds }) =>
-          initiativeIds.includes(idea.key),
+          initiativeIds.includes(idea.id),
         ),
       }),
     );
+  }
+
+  private static missingKeys(props: {
+    messages: readonly string[];
+    keys: readonly string[];
+  }): string[] {
+    const named = props.messages.flatMap((message) =>
+      [...message.matchAll(missingKeyMessage)].map(([, key]) => key),
+    );
+    return props.keys.filter((key) => named.includes(key));
   }
 
   private static tickets(props: {
@@ -194,6 +238,6 @@ export class JiraTaskTracker implements TaskTracker {
   }
 
   private static isIdea(issue: JiraIssue): boolean {
-    return issue.fields.issuetype.name.toLowerCase() === ideaIssueType;
+    return issue.fields.issueType.name.toLowerCase() === ideaIssueType;
   }
 }
