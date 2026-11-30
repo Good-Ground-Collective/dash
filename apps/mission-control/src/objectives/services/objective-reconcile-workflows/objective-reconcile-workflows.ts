@@ -46,7 +46,7 @@ const objectiveReconcileWorkflowsPropsSchema = z.object({
   refreshWindowSeconds: z
     .number()
     .positive()
-    .default(900)
+    .default(300)
     .describe(
       'The least time between the starts of two reads of one connection that a requested refresh causes, counted from the last read whoever started it, so a busy tracker can’t spend the provider’s hourly budget',
     ),
