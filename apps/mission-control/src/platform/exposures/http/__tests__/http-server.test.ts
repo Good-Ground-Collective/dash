@@ -103,3 +103,39 @@ describe('HttpServer request logs', () => {
     expect(text).not.toContain('context=');
   });
 });
+
+describe('HttpServer CORS preflight', () => {
+  let app: ZodFastifyInstance | undefined;
+
+  afterEach(async () => {
+    await app?.close();
+  });
+
+  it.each(['PUT', 'PATCH', 'DELETE'])(
+    'allows %s from an allowlisted origin in a preflight',
+    async (method) => {
+      app = await new HttpServer({
+        config: {
+          corsOrigins: ['https://dash.doublel.studio'],
+          environment: 'test',
+          logLevel: 'silent',
+        },
+        modules: [],
+      }).build();
+
+      const preflight = await app.inject({
+        method: 'OPTIONS',
+        url: '/anything',
+        headers: {
+          origin: 'https://dash.doublel.studio',
+          'access-control-request-method': method,
+        },
+      });
+
+      expect(preflight.statusCode).toBe(204);
+      expect(preflight.headers['access-control-allow-methods']).toContain(
+        method,
+      );
+    },
+  );
+});

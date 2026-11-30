@@ -71,6 +71,7 @@ export class HttpServer {
     await app.register(cors, {
       origin: [...this.props.config.corsOrigins],
       credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
       exposedHeaders: ['retry-after'],
     });
 
