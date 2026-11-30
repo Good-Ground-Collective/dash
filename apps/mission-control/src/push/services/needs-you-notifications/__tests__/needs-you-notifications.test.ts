@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type EventData,
   NeedsYouEvents,
+  reporterId,
 } from '#src/push/__tests__/support/needs-you-events.ts';
 import {
   notificationBodyLimit,
@@ -33,7 +34,7 @@ describe('NeedsYouNotifications for a question', () => {
     expect(Worded.of(NeedsYouEvents.needsInput())).toEqual({
       title: 'Studio Mac',
       body: 'Which database should the migration target?',
-      url: 'https://dash.example.com/',
+      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
     });
   });
 
@@ -160,7 +161,7 @@ describe('NeedsYouNotifications for a session that stopped responding', () => {
     expect(notification).toEqual({
       title: 'Studio Mac',
       body: 'Stopped responding',
-      url: 'https://dash.example.com/',
+      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
     });
   });
 });
@@ -178,7 +179,7 @@ describe('NeedsYouNotifications for an orphaned objective', () => {
     expect(Worded.of(orphaned)).toEqual({
       title: 'Objective needs a decision',
       body: 'Launch the beta',
-      url: 'https://dash.example.com/',
+      url: 'https://dash.example.com/?needsYou=open',
     });
   });
 
@@ -203,7 +204,7 @@ describe('NeedsYouNotifications for anything else', () => {
     expect(Worded.of(data)).toEqual({
       title: 'Dash',
       body: 'Something needs you',
-      url: 'https://dash.example.com/',
+      url: 'https://dash.example.com/?needsYou=open',
     });
   });
 
@@ -218,7 +219,35 @@ describe('NeedsYouNotifications for anything else', () => {
     expect(notification).toEqual({
       title: 'An agent',
       body: 'Waiting for your input',
-      url: 'https://dash.example.com/',
+      url: 'https://dash.example.com/?needsYou=open',
     });
+  });
+});
+
+describe('NeedsYouNotifications urls', () => {
+  it('encodes a session id that is not url safe', () => {
+    const notification = Worded.of(
+      NeedsYouEvents.needsInput({ sessionId: 'a b&c' }),
+    );
+
+    expect(notification.url).toBe(
+      `https://dash.example.com/agents?reportedBy=${reporterId}&session=a+b%26c&needsYou=open`,
+    );
+  });
+
+  it('opens the Needs you panel on Home for an item with no session', () => {
+    const notification = Worded.of({ kind: 'needs_input', id: 'x' });
+
+    expect(notification.url).toBe('https://dash.example.com/?needsYou=open');
+  });
+
+  it('opens the panel on Home for an orphaned objective even when it names a session', () => {
+    const notification = Worded.of({
+      kind: 'orphaned_objective',
+      reportedBy: reporterId,
+      sessionId: 'session-1',
+    });
+
+    expect(notification.url).toBe('https://dash.example.com/?needsYou=open');
   });
 });

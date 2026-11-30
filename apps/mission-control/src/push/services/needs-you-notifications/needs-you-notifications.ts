@@ -14,14 +14,18 @@ const ellipsis = '…';
  * Words a notification for a Needs you item that was just opened. The wording follows the
  * item's kind: a question an agent asked, a session that stopped responding, or an objective
  * that needs a decision. A kind this code does not know still gets a plain notification, so a
- * new kind reaches people before anyone teaches this class about it. Clicking any of them
- * opens Dash, where the Needs you bubble lists the item.
+ * new kind reaches people before anyone teaches this class about it. Clicking one opens Dash
+ * with the Needs you panel showing: on the Agents page focused on the item's session when it
+ * has one, else on Home.
  */
 export class NeedsYouNotifications {
   /** The notification for the data of a `needs-you.opened` event; data of any shape gives one. */
   static from(props: { data: unknown; webOrigin: string }): PushNotification {
     const item = needsYouOpenedDataSchema.safeParse(props.data).data ?? null;
-    const url = `${props.webOrigin}/`;
+    const url = NeedsYouNotifications.urlFor({
+      item,
+      webOrigin: props.webOrigin,
+    });
 
     if (item?.kind === 'needs_input') {
       return {
@@ -53,6 +57,23 @@ export class NeedsYouNotifications {
       };
     }
     return { title: 'Dash', body: 'Something needs you', url };
+  }
+
+  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. */
+  private static urlFor(props: {
+    item: NeedsYouOpenedData | null;
+    webOrigin: string;
+  }): string {
+    const { reportedBy, sessionId, kind } = props.item ?? {};
+    if (kind === 'orphaned_objective' || !reportedBy || !sessionId) {
+      return `${props.webOrigin}/?needsYou=open`;
+    }
+    const query = new URLSearchParams({
+      reportedBy,
+      session: sessionId,
+      needsYou: 'open',
+    });
+    return `${props.webOrigin}/agents?${query.toString()}`;
   }
 
   /** The subagent that asked, else the name the session reports as, cut to `notificationTitleLimit` characters. */

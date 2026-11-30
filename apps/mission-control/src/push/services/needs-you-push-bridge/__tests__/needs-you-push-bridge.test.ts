@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { NeedsYouEvents } from '#src/push/__tests__/support/needs-you-events.ts';
+import {
+  NeedsYouEvents,
+  reporterId,
+} from '#src/push/__tests__/support/needs-you-events.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   adaId,
@@ -67,7 +70,7 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
         notification: {
           title: 'Studio Mac',
           body: 'Which database should the migration target?',
-          url: 'https://dash.example.com/',
+          url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
         },
       },
       {
