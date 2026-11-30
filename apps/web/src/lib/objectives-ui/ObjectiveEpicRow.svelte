@@ -15,6 +15,7 @@
 
   let row = $derived(epic.row);
   let panelId = $derived(`epic-${row.id}`);
+  let named = $derived(`: ${row.title}`);
 </script>
 
 <li class="epic" class:quiet={row.status !== 'active'} data-objective={row.id}>
@@ -90,9 +91,7 @@
       {/if}
       <EpicTasks {row} />
       <a class="line open" href={row.href} target="_blank" rel="noreferrer">
-        Open on {row.sourceLabel}<span class="visually-hidden">
-          : {row.title}
-        </span>
+        Open on {row.sourceLabel}<span class="visually-hidden">{named}</span>
       </a>
     </div>
   {/if}
