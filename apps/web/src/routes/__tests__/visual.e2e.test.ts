@@ -72,7 +72,7 @@ class Screens {
     await page.setViewportSize(desktop);
   }
 
-  /** The watched checks section's edit modal on a desktop, then the section and its modal at phone width, then the account pages at phone width. */
+  /** The watched checks section's edit modal on a desktop, then the section and its modal at phone width. */
   static async captureWatchedChecks(props: {
     page: Page;
     suffix: string;
@@ -108,6 +108,15 @@ class Screens {
       testInfo,
     });
     await page.setViewportSize(desktop);
+  }
+
+  /** The watched checks pass, then the Profile and Security pages at phone width. */
+  static async capturePhonePasses(props: {
+    page: Page;
+    suffix: string;
+    testInfo: TestInfo;
+  }): Promise<void> {
+    await Screens.captureWatchedChecks(props);
     await Screens.captureAccountPhone(props);
   }
 }
@@ -247,7 +256,7 @@ for (const theme of themes) {
           testInfo,
         });
       }
-      await Screens.captureWatchedChecks({
+      await Screens.capturePhonePasses({
         page,
         suffix: `${theme}-${mode}`,
         testInfo,
