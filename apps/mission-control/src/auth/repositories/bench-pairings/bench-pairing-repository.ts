@@ -32,6 +32,8 @@ export interface BenchPairingRepository {
     personId: string;
     decision: PairingDecision;
   }): Promise<boolean>;
+  /** Removes requests whose code has expired, so abandoned ones don't pile up when no bench ever polls them. */
+  deleteExpired(props: { context: AuthContext }): Promise<void>;
 }
 
 /** Pairing requests through Better Auth's adapter, so the guarded transitions run as one atomic update in Postgres. */
@@ -83,5 +85,12 @@ export class BetterAuthBenchPairingRepository implements BenchPairingRepository 
       set: props.decision,
     });
     return decided !== null;
+  }
+
+  async deleteExpired(props: { context: AuthContext }): Promise<void> {
+    await props.context.adapter.deleteMany({
+      model: deviceCodeModel,
+      where: [{ field: 'expiresAt', operator: 'lt', value: new Date() }],
+    });
   }
 }

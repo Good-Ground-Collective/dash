@@ -5,11 +5,12 @@ import { benchDaemonClientId } from '#src/auth/contracts/bench-pairing.ts';
 import {
   BenchPairingClientRejectedError,
   BenchPairingSessionRedemptionError,
-} from '#src/auth/errors.ts';
+  BenchPairingUserBindingError,
+} from '#src/auth/services/bench-pairing/bench-pairing-errors.ts';
 
 /**
- * How the device-authorization plugin serves benches: only the Dash daemon may ask for a code, the
- * code records which bench and permissions a person approved, and it is never exchanged for a web
+ * How the device-authorization plugin serves benches: only the Dash daemon may ask for a code, and
+ * never for one already bound to a person. The code records which bench and permissions a person approved, and it is never exchanged for a web
  * session the way the plugin's own token endpoint would.
  */
 export class DaemonBenchPairingGrant implements DeviceAuthorizationGrant {
@@ -19,9 +20,14 @@ export class DaemonBenchPairingGrant implements DeviceAuthorizationGrant {
     harnessUpdate: { type: 'boolean', required: false },
   } satisfies Record<string, DBFieldAttribute>;
 
-  authorizeRequest(input: { request: { client_id?: string | undefined } }) {
+  authorizeRequest(input: {
+    request: { client_id?: string | undefined; user_id?: string | undefined };
+  }) {
     if (input.request.client_id !== benchDaemonClientId) {
       throw new BenchPairingClientRejectedError();
+    }
+    if (input.request.user_id !== undefined) {
+      throw new BenchPairingUserBindingError();
     }
     return { clientId: benchDaemonClientId, deviceCodeFields: {} };
   }

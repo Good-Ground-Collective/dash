@@ -16,9 +16,19 @@ import { AuthModule } from '#src/auth/module.ts';
 
 const secret = 'test-secret-that-is-at-least-32-characters';
 
-const issuedCodeSchema = z.object({
-  user_code: z.string(),
-  device_code: z.string(),
+const issuedCodeSchema = z
+  .object({
+    user_code: z.string(),
+    device_code: z.string(),
+  })
+  .transform((wire) => ({
+    userCode: wire.user_code,
+    deviceCode: wire.device_code,
+  }));
+const deviceTokenApiSchema = z.object({
+  deviceToken: z.custom<(input: { body: object }) => Promise<object>>(
+    (value) => value instanceof Function,
+  ),
 });
 export const harnessWebOrigin = 'http://localhost:5173';
 
@@ -98,6 +108,14 @@ export class ServiceAccountHarness {
     return `${context.authCookies.sessionToken.name}=${token}.${signature}`;
   }
 
+  /** Exchanges a device code at the plugin's token endpoint by calling it directly, as server code would, with no HTTP request behind it. */
+  async exchangeDeviceCode(props: { body: object }): Promise<void> {
+    const { deviceToken } = deviceTokenApiSchema.parse(
+      this.auth.identity.auth.api,
+    );
+    await deviceToken({ body: props.body });
+  }
+
   /** Moves every session's start back, as if the sign-in happened `minutes` ago. */
   ageSessions(props: { minutes: number }): void {
     for (const session of this.tables.session) {
@@ -151,7 +169,7 @@ export class ServiceAccountHarness {
       body: { client_id: benchDaemonClientId },
     });
     const issued = issuedCodeSchema.parse(await response.json());
-    return { userCode: issued.user_code, deviceCode: issued.device_code };
+    return issued;
   }
 
   private async send(props: {

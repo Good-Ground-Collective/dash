@@ -173,17 +173,19 @@ describe('OwnedBenchPairing redeeming', () => {
       body: { userCode, benchId: 'mac-studio' },
     });
 
-    const response = await harness.post({
-      path: '/device/token',
-      cookie,
+    const exchange = harness.exchangeDeviceCode({
       body: { ...codeGrant, device_code: deviceCode },
     });
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: 'invalid_request' });
+    await expect(exchange).rejects.toMatchObject({
+      status: 'BAD_REQUEST',
+      body: { error: 'invalid_request' },
+    });
     expect(harness.tables.session).toHaveLength(1);
   });
+});
 
+describe('OwnedBenchPairing code requests', () => {
   it('answers a code only to the daemon client', async () => {
     const harness = new ServiceAccountHarness();
     const cookie = await harness.signIn();
@@ -196,5 +198,47 @@ describe('OwnedBenchPairing redeeming', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: 'invalid_client' });
+  });
+
+  it('refuses a code request that names a person, and stores no code', async () => {
+    const harness = new ServiceAccountHarness();
+    const cookie = await harness.signIn();
+
+    const response = await harness.post({
+      path: '/device/code',
+      cookie,
+      body: { client_id: benchDaemonClientId, user_id: crypto.randomUUID() },
+    });
+    const unbound = await harness.post({
+      path: '/device/code',
+      cookie,
+      body: { client_id: benchDaemonClientId },
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: 'invalid_request',
+      error_description: expect.any(String),
+    });
+    expect(unbound.status).toBe(200);
+    expect(harness.tables.deviceCode).toHaveLength(1);
+  });
+
+  it('clears expired codes when a new one is requested', async () => {
+    const harness = new ServiceAccountHarness();
+    await harness.signIn();
+    const stale = await harness.requestBenchCode();
+    const [row] = harness.tables.deviceCode;
+    if (row !== undefined) {
+      row.expiresAt = new Date(Date.now() - 1000);
+    }
+
+    const fresh = await harness.requestBenchCode();
+
+    expect(harness.tables.deviceCode).toHaveLength(1);
+    expect(harness.tables.deviceCode).toMatchObject([
+      { userCode: fresh.userCode },
+    ]);
+    expect(fresh.userCode).not.toBe(stale.userCode);
   });
 });

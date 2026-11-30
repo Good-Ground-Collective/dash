@@ -12,6 +12,10 @@ import {
 import { BenchPairingRefusedError } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-client-errors.ts';
 import { BenchPairingPerson } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-person.ts';
 import { BenchPairingWorld } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-world.ts';
+import {
+  benchDaemonClientId,
+  deviceGrantType,
+} from '#src/auth/contracts/bench-pairing.ts';
 import { ApiKeyScopeError } from '#src/auth/errors.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -234,6 +238,7 @@ describe.skipIf(databaseUrl === null)(
       const world = BenchPairingWorld.required(started);
       const person = BenchPairingPerson.required(signedIn);
       const pairing = await world.startPairing();
+      const issued = await world.requestCode();
       await world.ageSessions({ minutes: 16 });
 
       const approve = await person.browser.post(
@@ -243,10 +248,20 @@ describe.skipIf(databaseUrl === null)(
       const verify = await person.browser.get(
         `/device?user_code=${pairing.userCode}`,
       );
+      const token = await person.browser.post(
+        '/device/token',
+        JSON.stringify({
+          grant_type: deviceGrantType,
+          device_code: issued.deviceCode,
+          client_id: benchDaemonClientId,
+        }),
+      );
       await person.signInAgain();
       await person.deny(pairing.userCode);
 
-      expect([approve.status, verify.status]).toEqual([404, 404]);
+      expect([approve.status, verify.status, token.status]).toEqual([
+        404, 404, 404,
+      ]);
       await expect(pairing.outcome).rejects.toBeInstanceOf(
         BenchPairingRefusedError,
       );

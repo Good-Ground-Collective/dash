@@ -93,6 +93,16 @@ export class BenchPairingWorld {
     return { shown, userCode: await codeShown.promise, outcome };
   }
 
+  /** A bench asks for a code and goes no further, answering the code it was given. */
+  async requestCode(): Promise<{ deviceCode: string; userCode: string }> {
+    const client = new BenchPairingClient({
+      baseUrl: this.baseUrl,
+      print: () => undefined,
+    });
+    const { deviceCode, userCode } = await client.requestCode();
+    return { deviceCode, userCode };
+  }
+
   /** A bench pairs, approved by `person` as `benchId`, and answers what it printed and the key it received. */
   async pairBench(props: {
     person: BenchPairingPerson;

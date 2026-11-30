@@ -14,19 +14,33 @@ import {
   pairedBenchSchema,
 } from '#src/auth/contracts/bench-pairing.ts';
 
-const codeGrantSchema = z.object({
-  device_code: z.string(),
-  user_code: z.string(),
-  verification_uri: z.url(),
-  verification_uri_complete: z.url(),
-  expires_in: z.number(),
-  interval: z.number(),
-});
+const codeGrantSchema = z
+  .object({
+    device_code: z.string(),
+    user_code: z.string(),
+    verification_uri: z.url(),
+    verification_uri_complete: z.url(),
+    expires_in: z.number(),
+    interval: z.number(),
+  })
+  .transform((wire) => ({
+    deviceCode: wire.device_code,
+    userCode: wire.user_code,
+    verificationUri: wire.verification_uri,
+    verificationUriComplete: wire.verification_uri_complete,
+    expiresIn: wire.expires_in,
+    interval: wire.interval,
+  }));
 
-const refusalSchema = z.object({
-  error: z.string(),
-  error_description: z.string(),
-});
+const refusalSchema = z
+  .object({
+    error: z.string(),
+    error_description: z.string(),
+  })
+  .transform((wire) => ({
+    error: wire.error,
+    errorDescription: wire.error_description,
+  }));
 
 const clientPropsSchema = z.object({
   baseUrl: z.url(),
@@ -53,15 +67,15 @@ export class BenchPairingClient {
   /** Requests a code, shows it, and polls until the person approves. Rejects with `BenchPairingRefusedError` when they deny it or it expires. */
   async pair(): Promise<PairedBench> {
     const grant = await this.requestCode();
-    this.print(`Open ${grant.verification_uri}`);
-    this.print(`Code: ${displayedUserCodeSchema.parse(grant.user_code)}`);
+    this.print(`Open ${grant.verificationUri}`);
+    this.print(`Code: ${displayedUserCodeSchema.parse(grant.userCode)}`);
 
     const paired = await this.collectKey(grant);
     this.print(`... approved as bench "${paired.benchId}"`);
     return paired;
   }
 
-  async requestCode(): Promise<z.infer<typeof codeGrantSchema>> {
+  async requestCode(): Promise<z.output<typeof codeGrantSchema>> {
     const response = await this.post({
       path: '/api/auth/device/code',
       body: { client_id: benchDaemonClientId },
@@ -75,7 +89,7 @@ export class BenchPairingClient {
 
   /** Polls `/bench-pairing/key` at the interval Mission Control asked for, slowing down when told to. */
   async collectKey(
-    grant: z.infer<typeof codeGrantSchema>,
+    grant: z.output<typeof codeGrantSchema>,
   ): Promise<PairedBench> {
     const path = '/api/auth/bench-pairing/key';
     let waitSeconds = grant.interval;
@@ -86,7 +100,7 @@ export class BenchPairingClient {
         path,
         body: {
           grant_type: deviceGrantType,
-          device_code: grant.device_code,
+          device_code: grant.deviceCode,
           client_id: benchDaemonClientId,
         },
       });
@@ -104,7 +118,7 @@ export class BenchPairingClient {
       } else if (refusal.error !== 'authorization_pending') {
         throw new BenchPairingRefusedError({
           reason: refusal.error,
-          description: refusal.error_description,
+          description: refusal.errorDescription,
         });
       }
     }
@@ -121,7 +135,7 @@ export class BenchPairingClient {
   private async answer<T>(props: {
     path: string;
     response: Response;
-    schema: z.ZodType<T>;
+    schema: z.ZodType<T, unknown>;
   }): Promise<T> {
     const parsed = props.schema.safeParse(await props.response.json());
     if (!parsed.success) {

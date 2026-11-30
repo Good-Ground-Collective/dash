@@ -18,7 +18,7 @@ import {
   BenchPairingCodeExpiredError,
   BenchPairingCodeUnknownError,
   BenchPairingNotApprovedError,
-} from '#src/auth/errors.ts';
+} from '#src/auth/services/bench-pairing/bench-pairing-errors.ts';
 import type { BenchPairingRepository } from '#src/auth/repositories/bench-pairings/bench-pairing-repository.ts';
 import type { PairedBenches } from '#src/auth/services/paired-benches/paired-benches.ts';
 
@@ -51,6 +51,8 @@ export interface BenchPairing {
     personId: string;
     userCode: string;
   }): Promise<void>;
+  /** Clears the requests whose code has expired, whether or not a bench ever polled them. */
+  clearExpired(props: { context: AuthContext }): Promise<void>;
   /** Collects the key for an approved code, once: the code is spent, the bench's old keys are revoked and a new key is issued. Failures answer in the OAuth device flow's error shape, such as `authorization_pending`. */
   redeem(props: {
     endpoint: GenericEndpointContext;
@@ -69,6 +71,10 @@ export class OwnedBenchPairing implements BenchPairing {
   }) {
     this.repository = props.repository;
     this.pairedBenches = props.pairedBenches;
+  }
+
+  async clearExpired(props: { context: AuthContext }): Promise<void> {
+    await this.repository.deleteExpired(props);
   }
 
   async lookup(props: {

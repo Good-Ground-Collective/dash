@@ -13,7 +13,7 @@ import {
   keyRequestSchema,
   pairingLookupQuerySchema,
 } from '#src/auth/contracts/bench-pairing.ts';
-import { DeviceEndpointClosedError } from '#src/auth/errors.ts';
+import { DeviceEndpointClosedError } from '#src/auth/services/bench-pairing/bench-pairing-errors.ts';
 import type { BenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
 import { DaemonBenchPairingGrant } from '#src/auth/services/bench-pairing/bench-pairing-grant.ts';
 import type { SessionOwner } from '#src/auth/services/session-owner/session-owner.ts';
@@ -35,11 +35,12 @@ export type BenchPairingEndpointsProps = z.input<
   typeof benchPairingEndpointsPropsSchema
 >;
 
-/** The device-authorization plugin's endpoints that skip the passkey check Dash needs, or would hand a bench's code a web session. */
+/** The device-authorization plugin's endpoints that skip the passkey check Dash needs, or would hand a bench's code a web session. Over HTTP they answer 404. */
 const closedDevicePaths: ReadonlySet<string> = new Set([
   '/device',
   '/device/approve',
   '/device/deny',
+  '/device/token',
 ]);
 
 const approving = 'approve a bench';
@@ -49,8 +50,8 @@ const approving = 'approve a bench';
  * `/device/code`. A person claims it at `/bench-pairing/lookup`, then approves it at
  * `/bench-pairing/approve`, which needs a passkey sign-in from the fresh window, as creating a
  * service account does. The bench collects its key at `/bench-pairing/key`. The plugin's other
- * endpoints are closed to HTTP, because they would approve a code with any session or issue one a
- * web session.
+ * endpoints are closed to HTTP, because they would approve a code with any session or exchange one
+ * for a web session. Each new code request clears the codes that have expired.
  */
 export class BenchPairingEndpoints {
   readonly plugins: readonly BetterAuthPlugin[];
@@ -77,6 +78,12 @@ export class BenchPairingEndpoints {
         id: 'bench-pairing-policy',
         hooks: {
           before: [
+            {
+              matcher: (context) => context.path === '/device/code',
+              handler: createAuthMiddleware(async (context) => {
+                await this.pairing.clearExpired({ context: context.context });
+              }),
+            },
             {
               matcher: (context) => closedDevicePaths.has(context.path ?? ''),
               handler: createAuthMiddleware(async (context) => {
