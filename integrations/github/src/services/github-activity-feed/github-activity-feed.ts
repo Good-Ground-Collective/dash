@@ -71,9 +71,10 @@ const githubActivityQuerySchema = activityQuerySchema.extend({
  * repositories are capped, so one read costs at most two installation token requests, one
  * for GraphQL and one for the repository list, each cached by `@octokit/auth-app`, and
  * 33 GitHub requests: three search pages, ten repository list pages, ten default branch
- * batches and ten release batches. Reads of repositories beyond the 100 most recently
- * active, or of an unfinished search or repository list, make the activity `truncated`;
- * dormant repositories never do.
+ * batches and ten release batches. Watched repositories and those whose default branch
+ * was failing at the last read are read whatever their activity, ahead of the rest. Reads
+ * of repositories beyond the first 100 in that order, or of an unfinished search or
+ * repository list, make the activity `truncated`; other dormant repositories never do.
  */
 export class GithubActivityFeed implements ActivityFeed {
   private readonly graphql: GithubGraphql;
@@ -105,6 +106,8 @@ export class GithubActivityFeed implements ActivityFeed {
     const candidates = GithubBranchCandidates.from({
       searched,
       pushed: pushed.repositories,
+      watched: parsed.watchedRepositories,
+      failing: parsed.failingRepositories,
     });
     const branches = await this.defaultBranches({
       graphql,
