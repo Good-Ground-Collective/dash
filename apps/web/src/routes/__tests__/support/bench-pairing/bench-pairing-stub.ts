@@ -9,7 +9,9 @@ const approvalSchema = z.object({
   harnessUpdate: z.boolean().default(false),
 });
 const decisionSchema = z.object({ userCode: z.string() });
-const keyRequestSchema = z.object({ device_code: z.string() });
+const keyRequestSchema = z
+  .object({ device_code: z.string() })
+  .transform((wire) => ({ deviceCode: wire.device_code }));
 
 export interface BenchPairingReply {
   status: number;
@@ -126,10 +128,10 @@ export class BenchPairingStub {
   }
 
   private collectKey(
-    input: z.infer<typeof keyRequestSchema>,
+    input: z.output<typeof keyRequestSchema>,
   ): BenchPairingReply {
     const request = this.requests.find(
-      (candidate) => candidate.deviceCode === input.device_code,
+      (candidate) => candidate.deviceCode === input.deviceCode,
     );
     if (request === undefined) {
       return this.oauthError('invalid_grant');

@@ -2,10 +2,15 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
-const issuedCodeSchema = z.object({
-  device_code: z.string(),
-  user_code: z.string(),
-});
+const issuedCodeSchema = z
+  .object({
+    device_code: z.string(),
+    user_code: z.string(),
+  })
+  .transform((wire) => ({
+    deviceCode: wire.device_code,
+    userCode: wire.user_code,
+  }));
 const pairedSchema = z.object({
   apiKey: z.string(),
   benchId: z.string(),
@@ -72,8 +77,8 @@ class Daemon {
     );
     const issued = issuedCodeSchema.parse(await response.json());
     return new Daemon({
-      deviceCode: issued.device_code,
-      userCode: issued.user_code,
+      deviceCode: issued.deviceCode,
+      userCode: issued.userCode,
     });
   }
 }
