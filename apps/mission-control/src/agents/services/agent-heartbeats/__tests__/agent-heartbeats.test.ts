@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -44,7 +45,7 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
     expect(result.outcome).toBe('created');
     expect(records.heartbeats).toHaveLength(1);
     expect(find).toHaveBeenCalledExactlyOnceWith({ id: reportedBy });
-    expect(await needsYouItems.listOpen()).toMatchObject([
+    expect(await needsYouItems.listOpen(viewer)).toMatchObject([
       { kind: 'needs_input' },
     ]);
   });

@@ -46,8 +46,10 @@ describe('MissionControlNeedsYouLoader', () => {
 
     const waiting = await loader.read({ fetch: answers.fetch });
 
-    expect(waiting[0]?.question?.text).toBe('Which outbox path?');
-    expect(waiting[0]?.where?.harness).toBe('claude-code');
+    expect(waiting[0]).toMatchObject({
+      question: { text: 'Which outbox path?' },
+      where: { harness: 'claude-code' },
+    });
     expect(answers.paths).toEqual(['/api/needs-you']);
   });
 

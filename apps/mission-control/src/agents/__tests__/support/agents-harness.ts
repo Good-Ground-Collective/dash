@@ -168,9 +168,11 @@ export class AgentsHarness {
     await this.send(JSON.stringify(AgentHeartbeatFixtures.message(payload)));
   }
 
-  /** The open items `GET /api/needs-you` answers to the signed-in owner. */
-  async openNeedsYou(): Promise<NeedsYouItem[]> {
-    const response = await this.needsYou({ headers: { cookie: this.cookie } });
+  /** The open items `GET /api/needs-you` answers to the signed-in owner, or to the person holding `cookie`. */
+  async openNeedsYou(props: { cookie?: string } = {}): Promise<NeedsYouItem[]> {
+    const response = await this.needsYou({
+      headers: { cookie: props.cookie ?? this.cookie },
+    });
     return needsYouItemsSchema.parse(response.body).items;
   }
 

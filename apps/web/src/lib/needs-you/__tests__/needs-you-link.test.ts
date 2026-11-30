@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
+import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
+
+describe('NeedsYouLink', () => {
+  it('sends an agent item to its session', () => {
+    const asked = SampleNeedsYouItems.open({
+      id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      openedAt: '2026-11-27T12:00:00.000Z',
+    });
+
+    expect(NeedsYouLink.href(asked)).toBe(
+      '/agents?reportedBy=2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099&session=session-1234567890',
+    );
+    expect(NeedsYouLink.label(asked)).toBe('Go to session');
+  });
+
+  it('sends an orphaned objective to its row on the objectives panel', () => {
+    const orphaned = SampleNeedsYouItems.orphaned({
+      id: 'aaaaaaaa-0000-4000-8000-000000000004',
+      openedAt: '2026-11-27T12:10:00.000Z',
+      nodeId: 'PVTI_a b',
+    });
+
+    expect(NeedsYouLink.href(orphaned)).toBe('/#orphan-PVTI_a%20b');
+    expect(NeedsYouLink.label(orphaned)).toBe('Go to objective');
+  });
+});

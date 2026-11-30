@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const timestampSchema = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
 
-export const needsYouKindSchema = z
+export const agentNeedsYouKindSchema = z
   .enum(['needs_input', 'stopped_responding'])
   .describe(
     '`needs_input` is an agent waiting on an answer. `stopped_responding` is a session the watchdog marked lost.',
@@ -32,8 +32,8 @@ export const needsYouWhereSchema = z.object({
   reporterName: z.string().describe('The name the hooks report as.'),
 });
 
-/** Something waiting on a person. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
-export const needsYouItemSchema = z.object({
+/** An agent waiting on a person. */
+export const agentNeedsYouItemSchema = z.object({
   id: z.uuid(),
   reportedBy: z
     .uuid()
@@ -43,7 +43,7 @@ export const needsYouItemSchema = z.object({
     .string()
     .nullable()
     .describe('The subagent that asked. `null` for the session itself.'),
-  kind: needsYouKindSchema,
+  kind: agentNeedsYouKindSchema,
   question: needsYouQuestionSchema
     .nullable()
     .describe(
@@ -62,6 +62,31 @@ export const needsYouItemSchema = z.object({
     ),
 });
 
+/** An objective setting whose initiative or epic is gone from the trackers, waiting on its owner. */
+export const objectiveNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('orphaned_objective'),
+  objective: z.object({
+    nodeId: z.string(),
+    title: z
+      .string()
+      .nullable()
+      .describe('The last title the trackers reported. `null` when unknown.'),
+  }),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When the owner decided, the orphan expired or the node came back. `null` while it is open.',
+    ),
+});
+
+/** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
+export const needsYouItemSchema = z.discriminatedUnion('kind', [
+  agentNeedsYouItemSchema,
+  objectiveNeedsYouItemSchema,
+]);
+
 /** `GET /api/needs-you` on Mission Control. */
 export const needsYouItemsSchema = z.object({
   items: z
@@ -70,4 +95,6 @@ export const needsYouItemsSchema = z.object({
 });
 
 export type NeedsYouQuestion = z.infer<typeof needsYouQuestionSchema>;
+export type AgentNeedsYouItem = z.infer<typeof agentNeedsYouItemSchema>;
+export type ObjectiveNeedsYouItem = z.infer<typeof objectiveNeedsYouItemSchema>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;

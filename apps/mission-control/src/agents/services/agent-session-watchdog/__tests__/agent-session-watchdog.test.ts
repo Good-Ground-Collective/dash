@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import { sessionId } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
@@ -128,7 +129,7 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
     await scenario.sweepAfter(31);
     await scenario.sweepAfter(32);
 
-    expect(await scenario.needsYouItems.listOpen()).toMatchObject([
+    expect(await scenario.needsYouItems.listOpen(viewer)).toMatchObject([
       { kind: 'stopped_responding', agentId: null, question: null },
     ]);
     expect(scenario.needsYouTypes()).toEqual([
@@ -165,7 +166,7 @@ describe('PublishingAgentSessionWatchdog Needs you', () => {
 
     expect(changed).toBe(0);
     expect(await scenario.liveness()).toEqual(['live', 'live']);
-    expect(await scenario.needsYouItems.listOpen()).toMatchObject([
+    expect(await scenario.needsYouItems.listOpen(viewer)).toMatchObject([
       { kind: 'needs_input', agentId: 'plan-1' },
     ]);
     expect(scenario.published).toEqual([]);
@@ -182,7 +183,7 @@ describe('PublishingAgentSessionWatchdog without a reporting account', () => {
     await orphaned.sweepAfter(31);
 
     expect(await orphaned.liveness()).toEqual(['lost']);
-    expect(await orphaned.needsYouItems.listOpen()).toMatchObject([
+    expect(await orphaned.needsYouItems.listOpen(viewer)).toMatchObject([
       { kind: 'stopped_responding', agentId: null, question: null },
     ]);
     expect(orphaned.sessionEvents()).toHaveLength(1);
@@ -241,7 +242,7 @@ describe('PublishingAgentSessionWatchdog failures', () => {
       'agent.session.updated',
     ]);
     expect(await failing.liveness()).toEqual(['lost', 'lost']);
-    expect(await failing.needsYouItems.listOpen()).toMatchObject([
+    expect(await failing.needsYouItems.listOpen(viewer)).toMatchObject([
       { kind: 'stopped_responding' },
       { kind: 'stopped_responding' },
     ]);
