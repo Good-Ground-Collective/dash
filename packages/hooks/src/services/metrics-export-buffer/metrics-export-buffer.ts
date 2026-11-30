@@ -37,6 +37,9 @@ const bufferedHeaderSchema = jsonLineSchema.pipe(
   metricsExportSchema.omit({ body: true }),
 );
 
+/** Counts exports added in this process, so ones added in the same millisecond keep their arrival order. */
+let arrivals = 0;
+
 /** An export waiting in the buffer, named so it can be removed once it has been delivered. */
 export interface BufferedMetricsExport {
   id: string;
@@ -72,7 +75,9 @@ export class DirectoryMetricsExportBuffer implements MetricsExportBuffer {
   async add(metricsExport: MetricsExport): Promise<number> {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
 
-    const id = `${String(Date.now()).padStart(15, '0')}-${randomUUID()}`;
+    arrivals += 1;
+    const arrival = String(arrivals).padStart(9, '0');
+    const id = `${String(Date.now()).padStart(15, '0')}-${arrival}-${randomUUID()}`;
     const header = JSON.stringify({
       contentType: metricsExport.contentType,
       contentEncoding: metricsExport.contentEncoding,
@@ -141,7 +146,7 @@ export class DirectoryMetricsExportBuffer implements MetricsExportBuffer {
     return dropped;
   }
 
-  /** Time-ordered, since each name starts with the millisecond the export arrived. */
+  /** Arrival-ordered: each name starts with the millisecond the export arrived, then its arrival count in that process. */
   private async exportNames(): Promise<string[]> {
     const names = await readdir(this.directory).catch(() => []);
     return names.filter((name) => name.endsWith('.export')).sort();
