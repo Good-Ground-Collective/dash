@@ -19,11 +19,11 @@ export class OutboxRetention {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
 
   /**
-   * A counter file and what a hook killed mid-write leaves beside it: the lock, a lock being taken over
-   * or created, and a counter's temporary file. Only the age cutoff decides, so a live lock is never touched.
+   * A counter file and what a hook killed mid-write leaves beside it: the lock, a directory of leases,
+   * and a counter's temporary file. Only the age cutoff decides, so a live lock, whose directory changes
+   * whenever it is taken or released, is never touched.
    */
-  private static readonly SESSION_FILE =
-    /\.json(\.lock(\..+\.(claimed|pending))?|\.\d+\.tmp)?$/;
+  private static readonly SESSION_FILE = /\.json(\.lock|\.\d+\.tmp)?$/;
 
   /**
    * Runs on SessionStart, which fires once per session, so the cost isn't paid on every tool call.
@@ -91,7 +91,7 @@ export class OutboxRetention {
               return false;
             }
             await beforeRemove?.(stem);
-            await rm(file, { force: true });
+            await rm(file, { force: true, recursive: file.endsWith('.lock') });
             return true;
           };
 
