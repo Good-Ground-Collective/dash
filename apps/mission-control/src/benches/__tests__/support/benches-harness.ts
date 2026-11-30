@@ -7,121 +7,93 @@ import {
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
+import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { BenchesModule } from '#src/benches/module.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
-const etagHeaderSchema = z.object({ etag: z.string().optional() });
 
 const benchesHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
-  configs: z.instanceof(InMemoryBenchConfigs),
+  records: z.instanceof(InMemoryBenchRecords),
+  published: z
+    .custom<LiveEvent[]>((value) => Array.isArray(value))
+    .describe('The array live events are pushed into, kept by reference.'),
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
 });
 
-export const studioMac: NewServiceAccount = {
-  kind: 'bench',
-  name: 'Studio Mac',
-  benchId: 'studio-mac',
-  description: 'The desk machine',
-  scopes: ['heartbeat:write'],
-};
-
-export const otherMac: NewServiceAccount = {
-  kind: 'bench',
-  name: 'Other Mac',
-  benchId: 'other-mac',
-  description: 'Another desk',
-  scopes: ['heartbeat:write'],
-};
-
-export const ciReviewer: NewServiceAccount = {
-  kind: 'agent',
-  name: 'CI reviewer',
-  agentName: 'ci-reviewer',
-  description: 'Runs in GitHub Actions',
-  scopes: ['heartbeat:write'],
-};
-
-/** A JSON answer from Mission Control, with the headers a poller reads. */
 export interface BenchesResponse {
   statusCode: number;
-  etag: string | undefined;
-  body: z.infer<typeof responseBodySchema> | null;
+  body: z.infer<typeof responseBodySchema>;
 }
 
-/** Mission Control with auth and benches over in-memory configs, and a signed-in owner of every account the harness creates. */
+/** Mission Control with auth and benches over in-memory records, a signed-in owner, and the live events it published. */
 export class BenchesHarness {
   readonly accounts: ServiceAccountHarness;
-  readonly configs: InMemoryBenchConfigs;
+  readonly records: InMemoryBenchRecords;
+  readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
 
   private constructor(props: z.input<typeof benchesHarnessPropsSchema>) {
     const parsed = benchesHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
-    this.configs = parsed.configs;
+    this.records = parsed.records;
+    this.published = parsed.published;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
   }
 
-  /** Creates a service account and answers its key's secret and id. */
-  async keyFor(
-    account: NewServiceAccount,
-  ): Promise<{ secret: string; serviceAccountId: string }> {
+  /** Creates a service account and answers the `Authorization` header its key reports with. A bench account is also made known to the records. */
+  async authorizationFor(account: NewServiceAccount): Promise<string> {
     const created = await this.accounts.createAccount({
       cookie: this.cookie,
       account,
     });
-    return {
-      secret: created.apiKey.secret,
-      serviceAccountId: created.serviceAccount.id,
-    };
+    if (account.kind === 'bench') {
+      this.records.addBench({
+        principalId: created.serviceAccount.id,
+        benchId: account.benchId,
+        name: account.name,
+      });
+    }
+    return `Bearer ${created.apiKey.secret}`;
   }
 
-  /** What a bench's daemon sends: a `GET` of `/api/benches/:benchId/config`, with the key as a bearer token and `query` as given. */
-  async pull(props: {
+  /** Posts `message` to `/api/benches/:benchId/:report` as the holder of `authorization`. */
+  async report(props: {
     benchId: string;
-    query?: string;
-    secret?: string;
-    headers?: Record<string, string>;
+    report: 'info' | 'metrics' | 'processes' | 'harnesses';
+    authorization: string;
+    message: object;
   }): Promise<BenchesResponse> {
-    const authorization =
-      props.secret === undefined
-        ? {}
-        : { authorization: `Bearer ${props.secret}` };
-    return this.get({
-      url: `/api/benches/${props.benchId}/config${props.query ?? '?os=darwin'}`,
-      headers: { ...authorization, ...props.headers },
-    });
+    return this.answer(
+      await this.app.inject({
+        method: 'POST',
+        url: `/api/benches/${props.benchId}/${props.report}`,
+        headers: {
+          authorization: props.authorization,
+          'content-type': 'application/json',
+        },
+        payload: JSON.stringify(props.message),
+      }),
+    );
   }
 
+  /** `GET url` as the signed-in owner, or with `headers` when given. */
   async get(props: {
     url: string;
-    headers: Record<string, string>;
+    headers?: Record<string, string>;
   }): Promise<BenchesResponse> {
     return this.answer(
       await this.app.inject({
         method: 'GET',
         url: props.url,
-        headers: props.headers,
-      }),
-    );
-  }
-
-  async put(props: {
-    url: string;
-    headers: Record<string, string>;
-    body: unknown;
-  }): Promise<BenchesResponse> {
-    return this.answer(
-      await this.app.inject({
-        method: 'PUT',
-        url: props.url,
-        headers: { ...props.headers, 'content-type': 'application/json' },
-        payload: JSON.stringify(props.body),
+        headers: props.headers ?? { cookie: this.cookie },
       }),
     );
   }
@@ -130,22 +102,19 @@ export class BenchesHarness {
     await this.app.close();
   }
 
-  private answer(
-    response: Pick<LightMyRequestResponse, 'statusCode' | 'headers' | 'body'>,
-  ): BenchesResponse {
+  private answer(response: LightMyRequestResponse): BenchesResponse {
     return {
       statusCode: response.statusCode,
-      etag: etagHeaderSchema.parse(response.headers).etag,
-      body:
-        response.body === ''
-          ? null
-          : responseBodySchema.parse(JSON.parse(response.body)),
+      body: responseBodySchema.parse(response.json()),
     };
   }
 
   static async start(): Promise<BenchesHarness> {
     const accounts = new ServiceAccountHarness();
-    const configs = new InMemoryBenchConfigs();
+    const records = new InMemoryBenchRecords();
+    const liveEvents = new InProcessLiveEvents();
+    const published: LiveEvent[] = [];
+    liveEvents.subscribe((event) => published.push(event));
 
     const app = await new HttpServer({
       config: {
@@ -158,14 +127,19 @@ export class BenchesHarness {
         new BenchesModule({
           authentication: accounts.auth.agentAuthentication,
           identity: accounts.auth.identity,
-          configRepository: configs,
+          stateRepository: records,
+          sampleRepository: records,
+          rollupRepository: records,
+          liveEvents,
+          configRepository: new InMemoryBenchConfigs(),
           principals: accounts.repository,
         }),
       ],
     }).build();
     return new BenchesHarness({
       accounts,
-      configs,
+      records,
+      published,
       app,
       cookie: await accounts.signIn(),
     });

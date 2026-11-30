@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  BenchesHarness,
+  BenchConfigHarness,
   ciReviewer,
   otherMac,
   studioMac,
-} from '#src/benches/__tests__/support/benches-harness.ts';
+} from '#src/benches/__tests__/support/bench-config-harness.ts';
 import {
   defaultSamplingIntervalSeconds,
   defaultWatchLists,
 } from '#src/benches/definitions/bench-config-defaults/bench-config-defaults.ts';
 
-let served: BenchesHarness;
+let served: BenchConfigHarness;
 let secret: string;
 
 beforeEach(async () => {
-  served = await BenchesHarness.start();
+  served = await BenchConfigHarness.start();
   ({ secret } = await served.keyFor(studioMac));
 });
 

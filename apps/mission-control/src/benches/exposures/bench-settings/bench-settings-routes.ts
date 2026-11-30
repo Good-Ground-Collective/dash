@@ -8,7 +8,7 @@ import {
   benchSettingsListSchema,
   benchSettingsSchema,
 } from '#src/benches/contracts/bench-config.ts';
-import { BenchSettingsSignInRequiredError } from '#src/benches/errors.ts';
+import { BenchesSignInRequiredError } from '#src/benches/errors.ts';
 import type { OwnedBenchSettings } from '#src/benches/services/owned-bench-settings/owned-bench-settings.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
@@ -82,7 +82,7 @@ export class BenchSettingsRoutes {
   ): Promise<string> {
     const userId = await this.person.of(request);
     if (userId === null) {
-      throw new BenchSettingsSignInRequiredError();
+      throw new BenchesSignInRequiredError();
     }
     return userId;
   }

@@ -1,6 +1,6 @@
 {
-  "id": "e6775dd1-f72b-466f-996f-64870a2e6d69",
-  "prevId": "c35a7c92-c74a-4a19-b69e-894915761b2d",
+  "id": "9add5394-f7ee-4929-b4e2-0dadd7d07dc5",
+  "prevId": "93ae9e88-4e86-4180-8c82-682b6d5a9955",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1754,6 +1754,326 @@
           "value": "\"bench_config\".\"sampling_interval_seconds\" is null or \"bench_config\".\"sampling_interval_seconds\" between 1 and 3600"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.bench_metric_rollup": {
+      "name": "bench_metric_rollup",
+      "schema": "",
+      "columns": {
+        "service_profile_id": {
+          "name": "service_profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bucket_start": {
+          "name": "bucket_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sample_count": {
+          "name": "sample_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cpu_percent_average": {
+          "name": "cpu_percent_average",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cpu_percent_maximum": {
+          "name": "cpu_percent_maximum",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_used_average": {
+          "name": "memory_used_average",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_used_maximum": {
+          "name": "memory_used_maximum",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disk_used_average": {
+          "name": "disk_used_average",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disk_used_maximum": {
+          "name": "disk_used_maximum",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_in_average": {
+          "name": "network_in_average",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_in_maximum": {
+          "name": "network_in_maximum",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_out_average": {
+          "name": "network_out_average",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_out_maximum": {
+          "name": "network_out_maximum",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "bench_metric_rollup_bucket_start_idx": {
+          "name": "bench_metric_rollup_bucket_start_idx",
+          "columns": [
+            {
+              "expression": "bucket_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bench_metric_rollup_service_profile_id_service_profile_principal_id_fk": {
+          "name": "bench_metric_rollup_service_profile_id_service_profile_principal_id_fk",
+          "tableFrom": "bench_metric_rollup",
+          "tableTo": "service_profile",
+          "columnsFrom": [
+            "service_profile_id"
+          ],
+          "columnsTo": [
+            "principal_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "bench_metric_rollup_pk": {
+          "name": "bench_metric_rollup_pk",
+          "columns": [
+            "service_profile_id",
+            "bucket_start"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bench_metric_sample": {
+      "name": "bench_metric_sample",
+      "schema": "",
+      "columns": {
+        "service_profile_id": {
+          "name": "service_profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sampled_at": {
+          "name": "sampled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rolled_up_at": {
+          "name": "rolled_up_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cpu_percent": {
+          "name": "cpu_percent",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_used_bytes": {
+          "name": "memory_used_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memory_total_bytes": {
+          "name": "memory_total_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disks": {
+          "name": "disks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disk_used_bytes": {
+          "name": "disk_used_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_bytes_in": {
+          "name": "network_bytes_in",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_bytes_out": {
+          "name": "network_bytes_out",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "bench_metric_sample_sampled_at_idx": {
+          "name": "bench_metric_sample_sampled_at_idx",
+          "columns": [
+            {
+              "expression": "sampled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bench_metric_sample_unrolled_idx": {
+          "name": "bench_metric_sample_unrolled_idx",
+          "columns": [
+            {
+              "expression": "sampled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"bench_metric_sample\".\"rolled_up_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bench_metric_sample_service_profile_id_service_profile_principal_id_fk": {
+          "name": "bench_metric_sample_service_profile_id_service_profile_principal_id_fk",
+          "tableFrom": "bench_metric_sample",
+          "tableTo": "service_profile",
+          "columnsFrom": [
+            "service_profile_id"
+          ],
+          "columnsTo": [
+            "principal_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "bench_metric_sample_pk": {
+          "name": "bench_metric_sample_pk",
+          "columns": [
+            "service_profile_id",
+            "sampled_at"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bench_state": {
+      "name": "bench_state",
+      "schema": "",
+      "columns": {
+        "service_profile_id": {
+          "name": "service_profile_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "info": {
+          "name": "info",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "processes": {
+          "name": "processes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "harnesses": {
+          "name": "harnesses",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_reported_at": {
+          "name": "last_reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bench_state_service_profile_id_service_profile_principal_id_fk": {
+          "name": "bench_state_service_profile_id_service_profile_principal_id_fk",
+          "tableFrom": "bench_state",
+          "tableTo": "service_profile",
+          "columnsFrom": [
+            "service_profile_id"
+          ],
+          "columnsTo": [
+            "principal_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.briefing": {
