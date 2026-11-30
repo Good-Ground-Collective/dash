@@ -3,6 +3,8 @@ import { z } from 'zod';
 import {
   agentLostAfterMinutes,
   agentStaleAfterMinutes,
+  agentWaitingLostAfterMinutes,
+  agentWaitingStaleAfterMinutes,
 } from '#src/agents/definitions/agent-liveness/agent-liveness.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
@@ -22,11 +24,11 @@ const publishingAgentSessionWatchdogPropsSchema = z.object({
 });
 
 export interface AgentSessionWatchdog {
-  /** Marks working sessions and subagents that have gone silent as of `now`, publishes each change, and answers how many changed. */
+  /** Marks working and waiting sessions and subagents that have gone silent as of `now`, publishes each change, and answers how many changed. */
   sweep(props: { now: Date }): Promise<number>;
 }
 
-/** A working agent silent for 10 minutes is `stale`, and for 30 is `lost`. Publishes `agent.session.updated` for each row it marks. When a session's own row goes `lost`, its open Needs you items resolve and one "stopped responding" item opens, in the same transaction as the mark, and events are published once it has committed. A row that fails is rolled back and retried by the next sweep. A committed row whose Needs you events cannot be announced is not retried. Both kinds of failure are thrown together once the rest of the sweep has finished. */
+/** A working agent silent for 10 minutes is `stale`, and for 30 is `lost`. A waiting agent, which sends no heartbeats of its own while background work runs, is `stale` after 30 minutes and `lost` after 2 hours. Publishes `agent.session.updated` for each row it marks. When a session's own row goes `lost`, its open Needs you items resolve and one "stopped responding" item opens, in the same transaction as the mark, and events are published once it has committed. A row that fails is rolled back and retried by the next sweep. A committed row whose Needs you events cannot be announced is not retried. Both kinds of failure are thrown together once the rest of the sweep has finished. */
 export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
   private readonly repository: Pick<AgentSessionRepository, 'markSilent'>;
   private readonly liveEvents: LiveEvents;
@@ -48,14 +50,26 @@ export class PublishingAgentSessionWatchdog implements AgentSessionWatchdog {
     const outcomes = new Map<string, SessionLostOutcome>();
     const failures: unknown[] = [];
     const marked = await this.repository.markSilent({
-      staleBefore: PublishingAgentSessionWatchdog.minutesBefore({
-        now: props.now,
-        minutes: agentStaleAfterMinutes,
-      }),
-      lostBefore: PublishingAgentSessionWatchdog.minutesBefore({
-        now: props.now,
-        minutes: agentLostAfterMinutes,
-      }),
+      working: {
+        staleBefore: PublishingAgentSessionWatchdog.minutesBefore({
+          now: props.now,
+          minutes: agentStaleAfterMinutes,
+        }),
+        lostBefore: PublishingAgentSessionWatchdog.minutesBefore({
+          now: props.now,
+          minutes: agentLostAfterMinutes,
+        }),
+      },
+      waiting: {
+        staleBefore: PublishingAgentSessionWatchdog.minutesBefore({
+          now: props.now,
+          minutes: agentWaitingStaleAfterMinutes,
+        }),
+        lostBefore: PublishingAgentSessionWatchdog.minutesBefore({
+          now: props.now,
+          minutes: agentWaitingLostAfterMinutes,
+        }),
+      },
       whenMarked: async ({ state, transaction }) => {
         if (state.agentId === null && state.liveness === 'lost') {
           outcomes.set(

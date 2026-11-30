@@ -18,7 +18,7 @@ export const agentStatusSchema = z.enum(agentStatuses);
 export const agentLivenessSchema = z
   .enum(['live', 'stale', 'lost'])
   .describe(
-    'Whether a working agent is still reporting. `stale` and `lost` mean it went silent while working; its next heartbeat makes it `live` again.',
+    'Whether a working or waiting agent is still reporting. `stale` and `lost` mean it went silent while working or waiting; its next heartbeat makes it `live` again.',
   );
 
 const agentQuestionSchema = z

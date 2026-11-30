@@ -10,7 +10,9 @@ import {
 } from 'vitest';
 
 import { AgentRecordsDatabase } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { SweepCutoffs } from '#src/agents/__tests__/fixtures/sweep-cutoffs.ts';
 
+const production = SweepCutoffs.PRODUCTION;
 const databaseUrl = inject('databaseUrl');
 let store: AgentRecordsDatabase | undefined;
 
@@ -60,7 +62,7 @@ describe.skipIf(databaseUrl === null)('DrizzleAgentSessionRepository', () => {
 describe.skipIf(databaseUrl === null)(
   'DrizzleAgentSessionRepository silence',
   () => {
-    it('marks only working rows silent past the cutoffs, and answers only the rows that changed', async () => {
+    it('marks only working and waiting rows silent past their cutoffs, and answers only the rows that changed', async () => {
       const database = AgentRecordsDatabase.required(store);
       const heardAgo = async (props: {
         payload: Parameters<typeof AgentRecordsDatabase.record>[0] & {
@@ -83,10 +85,7 @@ describe.skipIf(databaseUrl === null)(
         payload: { sessionId: 'asking', seq: 1, status: 'question' },
         minutes: 90,
       });
-      const cutoffs = {
-        staleBefore: new Date('2026-11-27T09:50:00Z'),
-        lostBefore: new Date('2026-11-27T09:30:00Z'),
-      };
+      const cutoffs = production;
 
       const first = await database.sessions.markSilent(cutoffs);
       const second = await database.sessions.markSilent(cutoffs);
@@ -108,10 +107,7 @@ describe.skipIf(databaseUrl === null)(
       await database.heartbeats.record(
         AgentRecordsDatabase.record({ sessionId: 'gone', seq: 1 }),
       );
-      await database.sessions.markSilent({
-        staleBefore: new Date(Date.now() + 60_000),
-        lostBefore: new Date(Date.now() + 60_000),
-      });
+      await database.sessions.markSilent(SweepCutoffs.everythingSilent());
 
       await database.heartbeats.record(
         AgentRecordsDatabase.record({ sessionId: 'gone', seq: 2 }),
@@ -146,10 +142,9 @@ describe.skipIf(databaseUrl === null)(
       );
       const stillLive = await changedAt();
       await new Promise((resolve) => setTimeout(resolve, 5));
-      const [marked] = await database.sessions.markSilent({
-        staleBefore: new Date(Date.now() + 60_000),
-        lostBefore: new Date(Date.now() + 60_000),
-      });
+      const [marked] = await database.sessions.markSilent(
+        SweepCutoffs.everythingSilent(),
+      );
       await new Promise((resolve) => setTimeout(resolve, 5));
       await database.heartbeats.record(
         AgentRecordsDatabase.record({ sessionId: 'moving', seq: 3 }),
@@ -195,10 +190,7 @@ describe.skipIf(databaseUrl === null)(
       await database.database.orm.execute(
         sql`update agent_session set updated_at = '2026-11-27T09:55:00Z' where session_id = 'busy' and agent_id = 'plan-2'`,
       );
-      const cutoffs = {
-        staleBefore: new Date('2026-11-27T09:50:00Z'),
-        lostBefore: new Date('2026-11-27T09:30:00Z'),
-      };
+      const cutoffs = production;
 
       const marked = await database.sessions.markSilent(cutoffs);
 
@@ -231,10 +223,7 @@ describe.skipIf(databaseUrl === null)(
         at: new Date('2026-11-27T09:00:00Z'),
       });
 
-      const marked = await database.sessions.markSilent({
-        staleBefore: new Date('2026-11-27T09:50:00Z'),
-        lostBefore: new Date('2026-11-27T09:30:00Z'),
-      });
+      const marked = await database.sessions.markSilent(production);
 
       expect(marked).toEqual([]);
     });
@@ -256,12 +245,84 @@ describe.skipIf(databaseUrl === null)(
         at: new Date('2026-11-27T09:00:00Z'),
       });
 
-      const marked = await database.sessions.markSilent({
-        staleBefore: new Date('2026-11-27T09:50:00Z'),
-        lostBefore: new Date('2026-11-27T09:30:00Z'),
-      });
+      const marked = await database.sessions.markSilent(production);
 
       expect(marked.map(({ liveness }) => liveness)).toEqual(['lost', 'lost']);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionRepository waiting silence',
+  () => {
+    it('marks waiting rows by the waiting cutoffs, and leaves them live before those', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      const heardAgo = async (sessionId: string, minutes: number) => {
+        await database.heartbeats.record(
+          AgentRecordsDatabase.record({
+            sessionId,
+            seq: 1,
+            status: 'waiting',
+          }),
+        );
+        await database.heardAt({
+          sessionId,
+          at: new Date(Date.UTC(2026, 10, 27, 10) - minutes * 60_000),
+        });
+      };
+      await heardAgo('recent', 29);
+      await heardAgo('quiet', 30);
+      await heardAgo('gone', 120);
+      const cutoffs = production;
+
+      const first = await database.sessions.markSilent(cutoffs);
+      const second = await database.sessions.markSilent(cutoffs);
+
+      expect(
+        first.map(({ sessionId, liveness }) => ({ sessionId, liveness })),
+      ).toEqual(
+        expect.arrayContaining([
+          { sessionId: 'quiet', liveness: 'stale' },
+          { sessionId: 'gone', liveness: 'lost' },
+        ]),
+      );
+      expect(first).toHaveLength(2);
+      expect(second).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionRepository waiting parent',
+  () => {
+    it('leaves a waiting session’s own row while a subagent was updated after the waiting staleBefore', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({
+          sessionId: 'parked',
+          seq: 1,
+          status: 'waiting',
+        }),
+      );
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({
+          sessionId: 'parked',
+          seq: 2,
+          agentId: 'plan-1',
+        }),
+      );
+      await database.database.orm.execute(
+        sql`update agent_session set updated_at = '2026-11-27T08:50:00Z' where session_id = 'parked' and agent_id = ''`,
+      );
+      await database.database.orm.execute(
+        sql`update agent_session set updated_at = '2026-11-27T09:40:00Z' where session_id = 'parked' and agent_id = 'plan-1'`,
+      );
+
+      const marked = await database.sessions.markSilent(production);
+
+      expect(
+        marked.map(({ agentId, liveness }) => ({ agentId, liveness })),
+      ).toEqual([{ agentId: 'plan-1', liveness: 'stale' }]);
     });
   },
 );

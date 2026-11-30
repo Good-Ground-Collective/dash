@@ -27,7 +27,7 @@
     <AgentTonePill
       label={flag}
       tone={AgentWording.livenessTone(liveness)}
-      hint={AgentWording.livenessHint(liveness)}
+      hint={AgentWording.livenessHint(liveness, status)}
     />
   {/if}
 </span>

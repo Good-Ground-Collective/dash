@@ -45,7 +45,7 @@ const agentsModulePropsSchema = z.object({
  * signed-in people. Heartbeats that need input open Needs you items, served at `GET /api/needs-you`.
  * Raw heartbeats are kept for 30 days. Token and cost usage from OTLP metrics posted to
  * `/api/agents/otlp/v1/metrics` is totalled per session and returned with `GET /api/agents/sessions`,
- * and is kept for 30 days after it last changes. A working agent that goes quiet is marked stale, then lost.
+ * and is kept for 30 days after it last changes. A working or waiting agent that goes quiet is marked stale, then lost.
  */
 export class AgentsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;

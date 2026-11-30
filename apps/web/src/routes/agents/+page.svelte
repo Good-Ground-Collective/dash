@@ -95,7 +95,10 @@
     <p class="note">
       Agents report through heartbeats. A working agent that goes quiet for {AgentWording.STALE_AFTER_MINUTES}
       minutes shows as stale, and after {AgentWording.LOST_AFTER_MINUTES} minutes
-      as lost; its next heartbeat brings it back.
+      as lost; a waiting agent is given {AgentWording.duration(
+        AgentWording.WAITING_STALE_AFTER_MINUTES,
+      )} and {AgentWording.duration(AgentWording.WAITING_LOST_AFTER_MINUTES)}.
+      Its next heartbeat brings it back.
     </p>
   {/if}
 </section>
