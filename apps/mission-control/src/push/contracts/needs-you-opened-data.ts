@@ -1,0 +1,28 @@
+import { z } from 'zod';
+
+/**
+ * The fields of a `needs-you.opened` event's data that a notification reads. Every field is
+ * optional and a field of the wrong type reads as absent, so an item of a kind this code has
+ * never seen still produces a notification instead of being dropped.
+ */
+export const needsYouOpenedDataSchema = z.object({
+  kind: z.string().nullish().catch(null),
+  agentId: z.string().nullish().catch(null),
+  question: z
+    .object({ text: z.string() })
+    .nullish()
+    .catch(null)
+    .describe('The question an agent asked, when it asked one'),
+  where: z
+    .object({ reporterName: z.string() })
+    .nullish()
+    .catch(null)
+    .describe('The name the agent reports as'),
+  objective: z
+    .object({ title: z.string().nullish().catch(null) })
+    .nullish()
+    .catch(null)
+    .describe('The objective an `orphaned_objective` item is about'),
+});
+
+export type NeedsYouOpenedData = z.infer<typeof needsYouOpenedDataSchema>;

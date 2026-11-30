@@ -3,6 +3,7 @@ import { parseEnv } from 'node:util';
 
 import { describe, expect, it } from 'vitest';
 
+import { WebPushEnvironmentValues } from '#src/platform/definitions/config/__tests__/support/web-push-environment-values.ts';
 import {
   AppConfig,
   developmentAuthSecret,
@@ -24,7 +25,12 @@ const productionEnvWithoutGithub = {
   BETTER_AUTH_SECRET: 'production-secret-that-is-long-enough',
   BETTER_AUTH_URL: 'https://api.dash.doublel.studio',
 };
-const productionEnv = { ...productionEnvWithoutGithub, ...githubAppEnv };
+const webPushEnv = WebPushEnvironmentValues.environment();
+const productionEnv = {
+  ...productionEnvWithoutGithub,
+  ...githubAppEnv,
+  ...webPushEnv,
+};
 const developmentEnv = {
   ...productionEnvWithoutGithub,
   NODE_ENV: 'development',
@@ -205,9 +211,9 @@ describe('AppConfig GitHub App', () => {
   });
 
   it('refuses to start production without the App', () => {
-    expect(() => new AppConfig(productionEnvWithoutGithub)).toThrow(
-      /Production needs the GitHub App/u,
-    );
+    expect(
+      () => new AppConfig({ ...productionEnvWithoutGithub, ...webPushEnv }),
+    ).toThrow(/Production needs the GitHub App/u);
   });
 
   it('refuses half an App', () => {

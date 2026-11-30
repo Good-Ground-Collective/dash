@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+
+import { NeedsYouEvents } from '#src/push/__tests__/support/needs-you-events.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import {
+  adaId,
+  graceId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import type { PushNotification } from '#src/push/contracts/push-notification.ts';
+import { LiveNeedsYouPushBridge } from '#src/push/services/needs-you-push-bridge/needs-you-push-bridge.ts';
+import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
+
+class RecordedDeliveries implements Pick<PushDeliveryWorkflows, 'deliver'> {
+  readonly requests: { userId: string; notification: PushNotification }[] = [];
+
+  async deliver(props: {
+    userId: string;
+    notification: PushNotification;
+  }): Promise<void> {
+    this.requests.push(props);
+  }
+}
+
+class Bridged {
+  readonly liveEvents = new InProcessLiveEvents();
+  readonly deliveries = new RecordedDeliveries();
+
+  constructor() {
+    new LiveNeedsYouPushBridge({
+      liveEvents: this.liveEvents,
+      workflows: this.deliveries,
+      webOrigin: 'https://dash.example.com',
+    }).start();
+  }
+}
+
+describe('LiveNeedsYouPushBridge for opened items', () => {
+  it('queues one push for the owner of each opened item', () => {
+    const bridged = new Bridged();
+
+    bridged.liveEvents.publish(
+      NeedsYouEvents.opened({
+        userId: adaId,
+        data: NeedsYouEvents.needsInput(),
+      }),
+    );
+    bridged.liveEvents.publish(
+      NeedsYouEvents.opened({
+        userId: graceId,
+        data: NeedsYouEvents.needsInput({ agentId: 'code-reviewer' }),
+      }),
+    );
+
+    expect(bridged.deliveries.requests).toEqual([
+      {
+        userId: adaId,
+        notification: {
+          title: 'Studio Mac',
+          body: 'Which database should the migration target?',
+          url: 'https://dash.example.com/',
+        },
+      },
+      {
+        userId: graceId,
+        notification: expect.objectContaining({ title: 'code-reviewer' }),
+      },
+    ]);
+  });
+
+  it('pushes an item of a kind another module opens, as it is published', () => {
+    const bridged = new Bridged();
+
+    bridged.liveEvents.publish(
+      NeedsYouEvents.opened({
+        userId: adaId,
+        data: {
+          id: crypto.randomUUID(),
+          kind: 'orphaned_objective',
+          objective: { nodeId: 'node-1', title: 'Launch the beta' },
+        },
+      }),
+    );
+
+    expect(bridged.deliveries.requests).toEqual([
+      {
+        userId: adaId,
+        notification: expect.objectContaining({ body: 'Launch the beta' }),
+      },
+    ]);
+  });
+});
+
+describe('LiveNeedsYouPushBridge for everything else', () => {
+  it('queues nothing for a resolved item', () => {
+    const bridged = new Bridged();
+
+    bridged.liveEvents.publish(
+      NeedsYouEvents.resolved({
+        userId: adaId,
+        data: NeedsYouEvents.needsInput({ resolvedAt: '2026-11-27T09:40:00Z' }),
+      }),
+    );
+
+    expect(bridged.deliveries.requests).toEqual([]);
+  });
+
+  it('queues nothing for events that are not about Needs you or are not for one person', () => {
+    const bridged = new Bridged();
+
+    bridged.liveEvents.publish({
+      type: 'briefing.ready',
+      audience: { kind: 'person', userId: adaId },
+      data: {},
+    });
+    bridged.liveEvents.publish({
+      type: 'needs-you.opened',
+      audience: { kind: 'workspace' },
+      data: NeedsYouEvents.needsInput(),
+    });
+
+    expect(bridged.deliveries.requests).toEqual([]);
+  });
+
+  it('keeps listening after queueing a push fails', async () => {
+    const liveEvents = new InProcessLiveEvents();
+    const attempts: string[] = [];
+    new LiveNeedsYouPushBridge({
+      liveEvents,
+      workflows: {
+        deliver: async (props) => {
+          attempts.push(props.userId);
+          throw new Error('The queue is down');
+        },
+      },
+      webOrigin: 'https://dash.example.com',
+    }).start();
+
+    for (const userId of [adaId, graceId]) {
+      liveEvents.publish(
+        NeedsYouEvents.opened({ userId, data: NeedsYouEvents.needsInput() }),
+      );
+    }
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+
+    expect(attempts).toEqual([adaId, graceId]);
+  });
+});

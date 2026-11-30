@@ -1,0 +1,14 @@
+import type { PushNotification } from '#src/push/contracts/push-notification.ts';
+import type { PushTarget } from '#src/push/contracts/push-subscription.ts';
+
+/** `gone` means the push service no longer knows the subscription, so it will never work again. */
+export type PushOutcome = 'delivered' | 'gone';
+
+/** Hands a notification to the push service that delivers to one browser. */
+export interface PushSender {
+  /** Throws `PushDeliveryFailedError` when the push service refuses for any reason but the subscription being gone, so the caller may try again. */
+  send(props: {
+    target: Pick<PushTarget, 'endpoint' | 'p256dh' | 'auth'>;
+    notification: PushNotification;
+  }): Promise<PushOutcome>;
+}

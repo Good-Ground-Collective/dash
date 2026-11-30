@@ -1,0 +1,79 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import { PushRoutes } from '#src/push/exposures/push-routes/push-routes.ts';
+import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
+import {
+  LiveNeedsYouPushBridge,
+  type NeedsYouPushBridge,
+} from '#src/push/services/needs-you-push-bridge/needs-you-push-bridge.ts';
+import {
+  DbosPushDeliveryWorkflows,
+  type PushDeliveryWorkflows,
+} from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
+import type { PushSender } from '#src/push/services/push-sender/push-sender.ts';
+
+const pushModulePropsSchema = z.object({
+  subscriptions: z.custom<PushSubscriptionRepository>(),
+  liveEvents: z.custom<LiveEvents>(),
+  identity: z.custom<Pick<Identity, 'session'>>(),
+  webOrigin: z.url(),
+  webPush: z
+    .object({ publicKey: z.string(), sender: z.custom<PushSender>() })
+    .nullable()
+    .describe(
+      'The VAPID public key browsers subscribe with and the sender that signs with its private half. Null turns push off.',
+    ),
+});
+
+/**
+ * Browser push notifications: each browser's subscription (`/api/push/*` for signed-in
+ * people) and a durable push to every subscribed browser of the person a Needs you item is
+ * opened for. With no `webPush` the routes answer 409 and nothing is sent.
+ */
+export class PushModule implements HttpModule, WorkflowModule {
+  readonly plugin: FastifyPluginAsyncZod;
+  private readonly delivery: PushDeliveryWorkflows | null;
+  private readonly bridge: NeedsYouPushBridge | null;
+
+  constructor(input: z.input<typeof pushModulePropsSchema>) {
+    const props = pushModulePropsSchema.parse(input);
+    this.delivery =
+      props.webPush === null
+        ? null
+        : new DbosPushDeliveryWorkflows({
+            subscriptions: props.subscriptions,
+            sender: props.webPush.sender,
+          });
+    this.bridge =
+      this.delivery === null
+        ? null
+        : new LiveNeedsYouPushBridge({
+            liveEvents: props.liveEvents,
+            workflows: this.delivery,
+            webOrigin: props.webOrigin,
+          });
+
+    const routes = new PushRoutes({
+      subscriptions: props.subscriptions,
+      publicKey: props.webPush?.publicKey ?? null,
+      identity: props.identity,
+    });
+    this.plugin = async (app) => {
+      routes.register(app);
+    };
+  }
+
+  async activate(): Promise<void> {
+    await this.delivery?.activate();
+    this.bridge?.start();
+  }
+
+  registerWorkflows(): void {
+    this.delivery?.registerWorkflows();
+  }
+}

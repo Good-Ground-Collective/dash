@@ -47,6 +47,9 @@ import { StrandedWorkflowGauge } from '#src/platform/services/workflows/stranded
 import { UnregisteredStrandedWorkflowGauge } from '#src/platform/services/workflows/unregistered-stranded-workflow-gauge.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
+import { PushModule } from '#src/push/module.ts';
+import { DrizzlePushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
+import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
 
 const config = AppConfig.fromEnvironment();
 const database = new PostgresDatabase({ url: config.databaseUrl });
@@ -159,6 +162,20 @@ const briefing = new BriefingModule({
   settings: config.briefing,
 });
 
+const push = new PushModule({
+  subscriptions: new DrizzlePushSubscriptionRepository({ database }),
+  liveEvents,
+  identity: auth.identity,
+  webOrigin: config.webOrigin,
+  webPush:
+    config.webPush === null
+      ? null
+      : {
+          publicKey: config.webPush.publicKey,
+          sender: new WebPushSender({ settings: config.webPush }),
+        },
+});
+
 const platform = new PlatformModule({
   config,
   database,
@@ -185,8 +202,16 @@ const platform = new PlatformModule({
     }),
     new LiveModule({ liveEvents, identity: auth.identity }),
     briefing,
+    push,
   ],
-  workflowModules: [agents, githubFeed, objectives, connections, briefing],
+  workflowModules: [
+    agents,
+    githubFeed,
+    objectives,
+    connections,
+    briefing,
+    push,
+  ],
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
