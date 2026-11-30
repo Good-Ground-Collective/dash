@@ -288,6 +288,13 @@
       "when": 1796064592107,
       "tag": "0040_backfill_user_image",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796067258228,
+      "tag": "0041_agent_session_hue",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reportedCharacterHueSchema } from '#lib/theme/character-hue.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
 
@@ -80,6 +81,10 @@ export const agentActivitySchema = z.object({
   ),
 });
 
+const hueSchema = reportedCharacterHueSchema.describe(
+  'The colour Dash draws the reporting account in. Reads as neutral when Mission Control sends none or one this build does not know.',
+);
+
 const reportedBySchema = z
   .uuid()
   .describe(
@@ -97,6 +102,7 @@ export const agentSessionStateSchema = agentActivitySchema.extend({
   reporterName: z.string(),
   benchId: z.string().nullable(),
   harness: z.string(),
+  hue: hueSchema,
 });
 
 export const subagentSchema = agentActivitySchema.extend({
@@ -109,6 +115,7 @@ export const agentSessionSchema = z.object({
   reporterName: z.string().describe('The name the hooks report as.'),
   benchId: z.string().nullable(),
   harness: z.string(),
+  hue: hueSchema,
   parent: agentActivitySchema
     .nullable()
     .describe(

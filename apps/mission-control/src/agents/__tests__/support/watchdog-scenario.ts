@@ -64,6 +64,7 @@ export class WatchdogScenario {
       reporterName: 'seth-laptop',
       benchId: 'studio-mac',
       reportedBy,
+      hue: 'blue',
       message: AgentHeartbeatFixtures.message(payload),
     });
   }

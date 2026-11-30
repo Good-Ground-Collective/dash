@@ -226,7 +226,11 @@ export class InMemoryAgentRecords
     };
     this.heartbeats.push(heartbeat);
     this.reporters.set(heartbeat.id, record.reportedBy);
-    const session = this.advance({ reportedBy: record.reportedBy, heartbeat });
+    const session = this.advance({
+      reportedBy: record.reportedBy,
+      hue: record.hue,
+      heartbeat,
+    });
     if (session !== null) {
       await whenAdvanced?.({ state: session, transaction: null });
     }
@@ -235,9 +239,10 @@ export class InMemoryAgentRecords
 
   private advance(props: {
     reportedBy: string;
+    hue: AgentSessionState['hue'];
     heartbeat: StoredAgentHeartbeat;
   }): AgentSessionState | null {
-    const { reportedBy, heartbeat } = props;
+    const { reportedBy, hue, heartbeat } = props;
     const key = `${reportedBy}/${heartbeat.sessionId}/${heartbeat.agentId ?? ''}`;
     const current = this.states.get(key);
     if (current !== undefined && current.highestSeq >= heartbeat.seq) {
@@ -251,6 +256,7 @@ export class InMemoryAgentRecords
       reporterName: heartbeat.reporterName,
       benchId: heartbeat.benchId,
       harness: heartbeat.harness,
+      hue,
       status: heartbeat.status,
       liveness: 'live',
       livenessChangedAt:

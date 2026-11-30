@@ -67,7 +67,7 @@ export class AgentSessionRollup {
     state: AgentSessionState,
   ): Pick<
     AgentSession,
-    'reportedBy' | 'sessionId' | 'reporterName' | 'benchId' | 'harness'
+    'reportedBy' | 'sessionId' | 'reporterName' | 'benchId' | 'harness' | 'hue'
   > {
     return {
       reportedBy: state.reportedBy,
@@ -75,6 +75,7 @@ export class AgentSessionRollup {
       reporterName: state.reporterName,
       benchId: state.benchId,
       harness: state.harness,
+      hue: state.hue,
     };
   }
 

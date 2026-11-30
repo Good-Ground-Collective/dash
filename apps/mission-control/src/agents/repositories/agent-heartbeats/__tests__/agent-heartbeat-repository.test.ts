@@ -79,6 +79,25 @@ describe.skipIf(databaseUrl === null)('DrizzleAgentHeartbeatRepository', () => {
 });
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentHeartbeatRepository hue',
+  () => {
+    it('draws a session in the colour its reporter had on its latest heartbeat', async () => {
+      const { heartbeats } = AgentRecordsDatabase.required(store);
+
+      const first = await heartbeats.record(
+        AgentRecordsDatabase.record({ seq: 1 }, { hue: 'rose' }),
+      );
+      const later = await heartbeats.record(
+        AgentRecordsDatabase.record({ seq: 2 }, { hue: 'teal' }),
+      );
+
+      expect(first.session).toMatchObject({ hue: 'rose' });
+      expect(later.session).toMatchObject({ hue: 'teal' });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleAgentHeartbeatRepository reporters',
   () => {
     it('gives a second key sending the same (sessionId, seq) its own row, and never shows or moves the first key’s', async () => {

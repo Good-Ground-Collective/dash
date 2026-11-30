@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { agentHeartbeatQuestionSchema } from '#src/agents/contracts/agent-heartbeat.ts';
+import { characterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { agentNeedsYouKindSchema } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -14,6 +15,9 @@ export const needsYouWhereSchema = z.object({
     .describe('The latest machine the session reported.'),
   benchId: z.string().nullable(),
   reporterName: z.string().describe('The name the hooks report as.'),
+  hue: characterHueSchema.describe(
+    'The colour Dash draws the reporting account in.',
+  ),
 });
 
 export type NeedsYouWhere = z.infer<typeof needsYouWhereSchema>;

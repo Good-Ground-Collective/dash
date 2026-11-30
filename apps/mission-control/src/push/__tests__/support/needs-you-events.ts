@@ -28,6 +28,7 @@ export class NeedsYouEvents {
         machine: 'studio-mac',
         benchId: 'studio-mac',
         reporterName: 'Studio Mac',
+        hue: 'blue',
       },
       sessionSummary: null,
       openedAt: '2026-11-27T09:30:00.000Z',
