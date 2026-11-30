@@ -10,14 +10,14 @@ import {
   inject,
   it,
 } from 'vitest';
+import { ZodError } from 'zod';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
-import { PostgresDatabase } from '#src/platform/services/database/database.ts';
-import { ZodError } from 'zod';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
+import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
