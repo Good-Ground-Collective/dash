@@ -22,11 +22,9 @@ export const activityQuerySchema = z.object({
   viewerLogin: handleSchema.describe(
     'The person the activity is for: whose reviews are requested, who authored, who is assigned.',
   ),
-  repositories: z
-    .array(z.string().min(1))
-    .describe(
-      'Full names of the repositories whose default branch to check for failed runs and whose releases to read. Providers read at most their cap, after the repositories the viewer’s own work is in.',
-    ),
+  activeSince: timestampSchema.describe(
+    'The oldest activity that makes a repository worth reading. Providers read the default branch and releases of every repository with work or pushes since then, up to their cap, most recent first.',
+  ),
   since: timestampSchema.describe(
     'The oldest merge or release worth reading. Pull requests merged and releases published before it are left out.',
   ),
