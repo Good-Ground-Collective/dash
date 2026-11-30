@@ -1,3 +1,5 @@
+import type { ProviderId } from '@dash/integrations-core';
+
 import type {
   ActivityRecord,
   EpicRecord,
@@ -25,6 +27,7 @@ type Tracked = InitiativeRecord | EpicRecord;
 /** Shared by every initiative and epic of one connection. */
 interface Rollup {
   connectionId: string;
+  provider: ProviderId;
   overlays: ReadonlyMap<string, Overlay>;
   now: Date;
   ticketsOf: ReadonlyMap<string, TicketRecord[]>;
@@ -45,6 +48,7 @@ export class ObjectiveRollup {
     const { records } = props.connection;
     const rollup: Rollup = {
       connectionId: props.connection.connectionId,
+      provider: props.connection.provider,
       overlays: props.overlays,
       now: props.now,
       ticketsOf: Map.groupBy(records.tickets, ({ epicNodeId }) => epicNodeId),
@@ -168,6 +172,7 @@ export class ObjectiveRollup {
     return {
       id: record.nodeId,
       connectionId: rollup.connectionId,
+      provider: rollup.provider,
       title: record.title,
       url: record.url,
       status:

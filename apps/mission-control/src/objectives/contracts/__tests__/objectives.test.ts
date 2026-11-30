@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { epicTasksSchema } from '#src/objectives/contracts/objectives.ts';
+import {
+  epicTasksSchema,
+  objectivesConnectionSchema,
+} from '#src/objectives/contracts/objectives.ts';
 
 const task = {
   id: 'I_1',
@@ -33,6 +36,38 @@ describe('epicTasksSchema', () => {
     expect(
       epicTasksSchema.safeParse({ items: [], total: 1, urls: ['issue 1'] })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe('objectivesConnectionSchema', () => {
+  const connection = {
+    id: '5f1d1a4e-9c3b-4a57-8f0e-2b7c61d0a111',
+    provider: 'github',
+    accountLogin: 'acme',
+    lastSyncedAt: null,
+    lastError: null,
+    truncated: null,
+  };
+
+  it('carries the provider the connection reads', () => {
+    expect(objectivesConnectionSchema.parse(connection).provider).toBe(
+      'github',
+    );
+  });
+
+  it('refuses a connection without a provider', () => {
+    const { provider: _omitted, ...bare } = connection;
+
+    expect(objectivesConnectionSchema.safeParse(bare).success).toBe(false);
+  });
+
+  it('refuses a provider that is not an id', () => {
+    expect(
+      objectivesConnectionSchema.safeParse({
+        ...connection,
+        provider: 'Git Hub',
+      }).success,
     ).toBe(false);
   });
 });

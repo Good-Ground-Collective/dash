@@ -117,6 +117,12 @@ describe('GET /objectives', () => {
       dueAfterInitiative: true,
       latestUpdate: { kind: 'commented', ticket: { id: 'T2' } },
     });
+    expect(launch?.provider).toBe('github');
+    expect(launch?.epics.map(({ provider }) => provider)).toEqual([
+      'github',
+      'github',
+      'github',
+    ]);
     expect(launch).toMatchObject({
       progress: { source: 'tracker', done: 0, total: 3 },
       nextTicket: { id: 'T3' },
@@ -158,6 +164,7 @@ describe('GET /objectives filters', () => {
     expect(objectives.connections).toEqual([
       {
         id: expect.any(String),
+        provider: 'github',
         accountLogin: 'acme',
         lastSyncedAt: fixedNow.toISOString(),
         lastError: null,

@@ -86,6 +86,7 @@ export class InMemoryObjectiveRecords
         : [
             {
               connectionId: target.connectionId,
+              provider: target.provider,
               accountLogin: target.account.login,
               lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
               lastError: sync.lastError,

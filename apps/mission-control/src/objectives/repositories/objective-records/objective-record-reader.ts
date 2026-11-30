@@ -1,3 +1,4 @@
+import type { ProviderId } from '@dash/integrations-core';
 import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
@@ -33,6 +34,7 @@ const readableConnection = or(
 /** A connection a person made whose tracker Dash has tried to read, how that went, and what the last good read found. */
 export interface ConnectionObjectives {
   connectionId: string;
+  provider: ProviderId;
   accountLogin: string;
   lastSyncedAt: string | null;
   lastError: string | null;
@@ -136,6 +138,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         table.filter((row) => row.connectionId === connection.id);
       return {
         connectionId: connection.id,
+        provider: connection.provider,
         accountLogin: connection.accountLogin,
         lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
         lastError: sync.lastError,

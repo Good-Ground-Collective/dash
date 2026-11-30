@@ -61,6 +61,7 @@ export const epicTasksSchema = z.object({
 const objectiveSchema = z.object({
   id: z.string(),
   connectionId: z.string(),
+  provider: z.string(),
   title: z.string(),
   url: linkSchema,
   status: objectiveStatusSchema,
@@ -88,6 +89,7 @@ export const initiativeObjectiveSchema = objectiveSchema.extend({
 
 export const objectivesConnectionSchema = z.object({
   id: z.string(),
+  provider: z.string(),
   accountLogin: z.string(),
   lastSyncedAt: z.coerce.date().nullable(),
   lastError: z.string().nullable(),
