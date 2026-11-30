@@ -16,6 +16,12 @@ export interface FeedBadge {
   action?: FailingCheckSet;
 }
 
+/** Who an item is by, as a row shows them: their name and, when GitHub has one, their photo. */
+export interface FeedPerson {
+  name: string;
+  avatarUrl: string | null;
+}
+
 /** One feed item as a row shows it. Every row opens the item on GitHub. */
 export interface FeedRow {
   id: string;
@@ -25,6 +31,8 @@ export interface FeedRow {
   context: string;
   /** Such as “by grace”, or `null`. */
   detail: string | null;
+  /** The author `detail` names, shown beside it with their photo. `null` when `detail` names nobody. */
+  person: FeedPerson | null;
   updatedAt: Date;
   badges: FeedBadge[];
 }
@@ -43,7 +51,7 @@ export class FeedRows {
   static reviewRequest(pull: GithubFeedPullRequest): FeedRow {
     return {
       ...FeedRows.pullBase(pull),
-      detail: FeedRows.byAuthor(pull.author),
+      ...FeedRows.byAuthor(pull),
       badges: pull.draft ? [{ label: 'Draft', tone: 'neutral' }] : [],
     };
   }
@@ -71,7 +79,12 @@ export class FeedRows {
     const checks = FeedRows.pullChecks(pull);
     if (checks !== null) badges.push(checks);
 
-    return { ...FeedRows.pullBase(pull), detail: null, badges };
+    return {
+      ...FeedRows.pullBase(pull),
+      detail: null,
+      person: null,
+      badges,
+    };
   }
 
   /** A pull request of yours that merged, timed by its merge. */
@@ -79,7 +92,7 @@ export class FeedRows {
     return {
       ...FeedRows.pullBase(pull),
       updatedAt: pull.mergedAt ?? pull.updatedAt,
-      detail: FeedRows.byAuthor(pull.author),
+      ...FeedRows.byAuthor(pull),
       badges: [{ label: 'Merged', tone: 'ok' }],
     };
   }
@@ -91,7 +104,7 @@ export class FeedRows {
       href: release.url,
       title: release.name ?? release.tagName,
       context: `${release.repository.fullName} · ${release.tagName}`,
-      detail: FeedRows.byAuthor(release.author),
+      ...FeedRows.byAuthor(release),
       updatedAt: release.publishedAt,
       badges: [
         { label: 'Shipped', tone: 'ok' },
@@ -108,7 +121,7 @@ export class FeedRows {
       href: issue.url,
       title: issue.title,
       context: `${issue.repository.fullName} #${issue.number}`,
-      detail: FeedRows.byAuthor(issue.author),
+      ...FeedRows.byAuthor(issue),
       updatedAt: issue.updatedAt,
       badges: [],
     };
@@ -142,7 +155,7 @@ export class FeedRows {
 
   private static pullBase(
     pull: GithubFeedPullRequest,
-  ): Omit<FeedRow, 'detail' | 'badges'> {
+  ): Omit<FeedRow, 'detail' | 'person' | 'badges'> {
     return {
       id: pull.id,
       href: pull.url,
@@ -152,7 +165,14 @@ export class FeedRows {
     };
   }
 
-  private static byAuthor(author: string | null): string | null {
-    return author === null ? null : `by ${author}`;
+  private static byAuthor(item: {
+    author: string | null;
+    authorAvatarUrl: string | null;
+  }): Pick<FeedRow, 'detail' | 'person'> {
+    if (item.author === null) return { detail: null, person: null };
+    return {
+      detail: `by ${item.author}`,
+      person: { name: item.author, avatarUrl: item.authorAvatarUrl },
+    };
   }
 }

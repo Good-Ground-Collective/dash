@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GithubFeedBranches } from './github-feed-branches.ts';
 import { GithubFeedBusyDay } from './github-feed-busy-day.ts';
+import { GithubFeedAvatars } from './avatars/github-feed-avatars.ts';
 import { GithubFeedCiDay } from './github-feed-ci-day.ts';
 import { acme, ada, GithubFeedItems, night } from './github-feed-items.ts';
 import type { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
@@ -48,7 +49,7 @@ export class GithubFeedStub {
     this.scenario = feedScenarioSchema.parse(name);
   }
 
-  feed(props: { signedIn: boolean }): StubJson {
+  feed(props: { signedIn: boolean; origin: string }): StubJson {
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
@@ -93,7 +94,11 @@ export class GithubFeedStub {
     if (this.scenario === 'empty') {
       return { status: 200, body: { connections, ...empty } };
     }
-    return { status: 200, body: { connections, ...this.populated() } };
+    const populated = GithubFeedAvatars.attach({
+      body: this.populated(),
+      origin: props.origin,
+    });
+    return { status: 200, body: { connections, ...populated } };
   }
 
   private populated() {

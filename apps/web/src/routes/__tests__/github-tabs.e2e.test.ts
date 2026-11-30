@@ -167,3 +167,30 @@ test('the Review requests pill opens one stand-in check, since the feed names no
   await page.keyboard.press('Escape');
   await expect(pill).toBeFocused();
 });
+
+test('authors show their GitHub photo, or initials when there is none or it fails to load', async () => {
+  await page.goto('/github');
+  const search = page.getByRole('link', {
+    name: /Rate-limit the public search/u,
+  });
+
+  const photo = search.getByRole('img', { name: 'grace' });
+  await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute('loading', 'lazy');
+  await expect(photo).toHaveAttribute('width', '20');
+  await expect
+    .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await expect(
+    page
+      .getByRole('link', { name: /Rotate the staging deploy key/u })
+      .getByRole('img', { name: 'margaret' }),
+  ).toHaveText('M');
+
+  await page.route('**/__stub/avatars/grace.svg', (route) => route.abort());
+  await page.reload();
+  await expect(search.getByRole('img', { name: 'grace' })).toHaveText('G');
+  await expect(search.locator('img')).toHaveCount(0);
+  await page.unroute('**/__stub/avatars/grace.svg');
+});

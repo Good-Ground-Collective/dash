@@ -274,6 +274,20 @@
       "when": 1796063515990,
       "tag": "0038_bench_config",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796064587961,
+      "tag": "0039_author_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796064592107,
+      "tag": "0040_backfill_user_image",
+      "breakpoints": true
     }
   ]
 }

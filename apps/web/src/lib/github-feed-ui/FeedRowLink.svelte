@@ -2,6 +2,7 @@
   import { getCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+  import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
 
   let { row }: { row: FeedRow } = $props();
 
@@ -15,7 +16,15 @@
     <span class="context">{row.context}</span>
     {#if row.detail !== null}
       <span aria-hidden="true">·</span>
-      <span>{row.detail}</span>
+      <span class="by">
+        {#if row.person !== null}
+          <PersonAvatar
+            name={row.person.name}
+            avatarUrl={row.person.avatarUrl}
+          />
+        {/if}
+        {row.detail}
+      </span>
     {/if}
     <span aria-hidden="true">·</span>
     <time datetime={row.updatedAt.toISOString()}>
@@ -152,6 +161,12 @@
     gap: 0 var(--space-1);
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
+  }
+
+  .by {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   .context {

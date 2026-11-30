@@ -46,13 +46,12 @@ class IdentityFixture {
     });
   }
 
-  async signIn(): Promise<{ cookie: string; expiresAt: Date }> {
+  async signIn(
+    props: { image?: string } = {},
+  ): Promise<{ cookie: string; expiresAt: Date }> {
     const context = await this.identity.auth.$context;
     const person = await context.internalAdapter.createUser(
-      {
-        name: 'Ada',
-        email: 'ada@example.com',
-      },
+      { name: 'Ada', email: 'ada@example.com', image: props.image ?? null },
       { method: 'test' },
     );
     const session = await context.internalAdapter.createSession(person.id);
@@ -140,6 +139,20 @@ describe('BetterAuthIdentity sessions', () => {
     expectTypeOf<NonNullable<typeof session>['kind']>().toEqualTypeOf<
       'user' | 'service'
     >();
+  });
+
+  it('sends the person’s photo as `image` in the session the web reads', async () => {
+    const fixture = new IdentityFixture({ settings: localSettings });
+    const image = 'https://avatars.githubusercontent.com/u/583231?v=4&s=72';
+    const { cookie } = await fixture.signIn({ image });
+
+    const response = await fixture.identity.handle(
+      new Request('http://localhost:3000/api/auth/get-session', {
+        headers: { cookie },
+      }),
+    );
+
+    expect(await response.json()).toMatchObject({ user: { image } });
   });
 
   it('reads no session without a cookie', async () => {

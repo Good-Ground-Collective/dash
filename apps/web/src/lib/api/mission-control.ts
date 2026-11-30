@@ -7,6 +7,7 @@ import {
   colorModeSchema,
   themeNameSchema,
 } from '#lib/theme/theme-preference-reader.ts';
+import { linkSchema } from '#lib/api/github-account-contracts.ts';
 import {
   type ServiceAccount,
   serviceAccountListSchema,
@@ -21,6 +22,10 @@ export const viewerSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
+  image: linkSchema
+    .nullish()
+    .catch(null)
+    .describe('The viewer’s photo. `null` when Mission Control has none.'),
   theme: themeNameSchema.catch('characters'),
   colorMode: colorModeSchema
     .nullable()

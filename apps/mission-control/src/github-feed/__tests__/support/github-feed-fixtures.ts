@@ -33,6 +33,11 @@ export class FakeActivityFeed implements ActivityFeed {
   }
 }
 
+/** Where GitHub serves Grace's photo at the size the feed asks for. */
+export const graceAvatarUrl =
+  'https://avatars.githubusercontent.com/u/2?v=4&s=40';
+const adaAvatarUrl = 'https://avatars.githubusercontent.com/u/1?v=4&s=40';
+
 /** Ada's GitHub work in the acme organisation, as a provider reports it. */
 export class GithubFeedFixtures {
   static target(overrides: Partial<GithubSyncTarget> = {}): GithubSyncTarget {
@@ -61,6 +66,7 @@ export class GithubFeedFixtures {
       number,
       title: `Change ${number}`,
       author: 'grace',
+      authorAvatarUrl: graceAvatarUrl,
       state: 'open',
       draft: false,
       mergeable: 'mergeable',
@@ -91,6 +97,7 @@ export class GithubFeedFixtures {
       number: props.number,
       closingIssues: props.closingIssues ?? [],
       author: 'ada',
+      authorAvatarUrl: adaAvatarUrl,
       state: 'merged',
       requestedReviewers: [],
       checks: null,
@@ -113,6 +120,7 @@ export class GithubFeedFixtures {
       tagName: props.id,
       name: `Release ${props.id}`,
       author: 'grace',
+      authorAvatarUrl: graceAvatarUrl,
       prerelease: false,
       createdAt:
         props.createdAt === undefined ? props.publishedAt : props.createdAt,
@@ -226,6 +234,7 @@ export class GithubFeedFixtures {
           number: 5,
           title: 'Broken build badge',
           author: null,
+          authorAvatarUrl: null,
           assignees: ['ada', 'grace'],
           updatedAt: '2026-11-25T12:00:00Z',
         },
