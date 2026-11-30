@@ -1,6 +1,7 @@
 <script lang="ts">
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+  import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
   import { NeedsYouSpriteState } from '#lib/needs-you/needs-you-sprite-state.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
@@ -22,7 +23,7 @@
   const preference = getSummaryPreference();
 
   let said = $derived(
-    item.kind === 'orphaned_objective' || item.sessionSummary === null
+    !NeedsYouItemKinds.agent(item) || item.sessionSummary === null
       ? null
       : SessionSummary.shown({
           summary: item.sessionSummary.text,
@@ -31,12 +32,17 @@
         }),
   );
   let options = $derived(
-    item.kind === 'orphaned_objective' ? [] : (item.question?.options ?? []),
+    NeedsYouItemKinds.agent(item) ? (item.question?.options ?? []) : [],
   );
+  let due = $derived.by(() => {
+    if (item.kind !== 'jira_due_issue') return null;
+    return NeedsYouWording.due({ item, now });
+  });
+  let external = $derived(NeedsYouLink.external(item));
 </script>
 
 <li class="item">
-  {#if item.kind !== 'orphaned_objective' && item.where !== null}
+  {#if NeedsYouItemKinds.agent(item) && item.where !== null}
     <AgentSprite
       name={item.where.reporterName}
       harness={item.where.harness}
@@ -66,15 +72,26 @@
       </ul>
     {/if}
     <p class="meta">
-      {#if item.kind !== 'orphaned_objective'}
+      {#if NeedsYouItemKinds.agent(item)}
         <span class="agent">{NeedsYouWording.agent(item)}</span>
         <span aria-hidden="true">·</span>
         <span>{NeedsYouWording.place(where)}</span>
         <span aria-hidden="true">·</span>
       {/if}
-      <time datetime={item.openedAt.toISOString()}>{waiting}</time>
+      {#if due !== null}
+        <span class="due" data-late={due === 'Overdue' || due === 'Due today'}>
+          {due}
+        </span>
+      {:else}
+        <time datetime={item.openedAt.toISOString()}>{waiting}</time>
+      {/if}
     </p>
-    <a class="session-link" href={NeedsYouLink.href(item)}>
+    <a
+      class="session-link"
+      href={NeedsYouLink.href(item)}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+    >
       {NeedsYouLink.label(item)}
     </a>
   </div>
@@ -153,11 +170,18 @@
   }
 
   .session-link {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
     margin-top: var(--space-1);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--ink);
+  }
+
+  .due[data-late='true'] {
+    font-weight: var(--font-weight-semibold);
+    color: var(--warn);
   }
 
   .agent {

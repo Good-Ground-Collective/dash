@@ -1,18 +1,26 @@
 import { AgentSessionLink } from '#lib/agents/agent-session-link.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 
-/** Where a Needs you row sends the person: an agent's session, or an orphaned objective on the objectives panel. */
+/** Where a Needs you row sends the person: an agent's session, an orphaned objective on the objectives panel, or a Jira issue on its Jira site. */
 export class NeedsYouLink {
   static href(item: NeedsYouItem): string {
     if (item.kind === 'orphaned_objective') {
       return `/#orphan-${encodeURIComponent(item.objective.nodeId)}`;
     }
+    if (item.kind === 'jira_due_issue') {
+      return item.issue.url;
+    }
     return AgentSessionLink.href(item);
   }
 
   static label(item: NeedsYouItem): string {
-    return item.kind === 'orphaned_objective'
-      ? 'Go to objective'
-      : 'Go to session';
+    if (item.kind === 'orphaned_objective') return 'Go to objective';
+    if (item.kind === 'jira_due_issue') return 'Open in Jira';
+    return 'Go to session';
+  }
+
+  /** A Jira issue lives on another site, so its link opens in a new tab. */
+  static external(item: NeedsYouItem): boolean {
+    return item.kind === 'jira_due_issue';
   }
 }

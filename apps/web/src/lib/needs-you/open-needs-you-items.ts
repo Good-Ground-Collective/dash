@@ -1,6 +1,6 @@
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 
-/** The items waiting on the person, newest first. Each change returns a new list. */
+/** The items waiting on the person: agents and objectives newest first, then Jira issues earliest due first, so what is overdue or due today leads the week. Each change returns a new list. */
 export class OpenNeedsYouItems {
   readonly items: readonly NeedsYouItem[];
 
@@ -28,9 +28,17 @@ export class OpenNeedsYouItems {
 
   static of(items: readonly NeedsYouItem[]): OpenNeedsYouItems {
     const open = items.filter((item) => item.resolvedAt === null);
-    const newestFirst = open.toSorted(
-      (left, right) => right.openedAt.getTime() - left.openedAt.getTime(),
-    );
-    return new OpenNeedsYouItems(newestFirst);
+    const waiting = open.filter((item) => item.kind !== 'jira_due_issue');
+    const due = open.filter((item) => item.kind === 'jira_due_issue');
+    return new OpenNeedsYouItems([
+      ...waiting.toSorted(
+        (left, right) => right.openedAt.getTime() - left.openedAt.getTime(),
+      ),
+      ...due.toSorted(
+        (left, right) =>
+          left.issue.dueDate.localeCompare(right.issue.dueDate) ||
+          left.issue.key.localeCompare(right.issue.key),
+      ),
+    ]);
   }
 }

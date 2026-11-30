@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
@@ -8,11 +8,19 @@ import type {
   ObjectiveNeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
 import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
-import type { AgentNeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
+import {
+  type AgentNeedsYouKind,
+  agentNeedsYouKinds,
+} from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import {
   agentSessionTable,
   parentAgentId,
 } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
+import {
+  type DueJiraIssue,
+  type JiraDueReplacement,
+  NeedsYouItemJiraIssues,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-jira-issues.ts';
 import { NeedsYouItemObjectives } from '#src/agents/repositories/needs-you-items/needs-you-item-objectives.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
@@ -80,7 +88,15 @@ export interface NeedsYouItemRepository {
     nodeId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<ObjectiveNeedsYouItem[]>;
-  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own objective items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
+  /** Makes the person's open `jira_due_issue` items for the connection match `issues`: opens the new ones, updates those whose summary, link or due date changed, and resolves the rest. A read cut short by its cap passes `resolveDueBefore`, the due date of the last issue it kept, and only open items due before that are resolved. Runs on `transaction` when given, else in one of its own. */
+  replaceJiraDue(props: {
+    userId: string;
+    connectionId: string;
+    issues: readonly DueJiraIssue[];
+    resolveDueBefore: string | null;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<JiraDueReplacement>;
+  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own objective and Jira items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(props: { userId: string }): Promise<NeedsYouItem[]>;
 }
 
@@ -165,6 +181,25 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     });
   }
 
+  async replaceJiraDue(props: {
+    userId: string;
+    connectionId: string;
+    issues: readonly DueJiraIssue[];
+    resolveDueBefore: string | null;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<JiraDueReplacement> {
+    const { transaction, ...replacing } = props;
+    if (transaction !== undefined) {
+      return NeedsYouItemJiraIssues.replace({
+        executor: transaction,
+        ...replacing,
+      });
+    }
+    return this.database.orm.transaction((own) =>
+      NeedsYouItemJiraIssues.replace({ executor: own, ...replacing }),
+    );
+  }
+
   async lockParent(props: {
     reportedBy: string;
     sessionId: string;
@@ -230,7 +265,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
         and(
           isNull(needsYouItemTable.resolvedAt),
           or(
-            sql`${needsYouItemTable.kind} <> 'orphaned_objective'`,
+            inArray(needsYouItemTable.kind, agentNeedsYouKinds),
             eq(needsYouItemTable.ownerUserId, props.userId),
           ),
         ),
@@ -238,18 +273,23 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       .orderBy(desc(needsYouItemTable.openedAt), desc(needsYouItemTable.id))
       .limit(openItemLimit);
 
-    const agentRows = rows.filter((row) => row.kind !== 'orphaned_objective');
+    const agentRows = rows.filter(({ kind }) =>
+      NeedsYouItemRows.isAgentKind(kind),
+    );
     const agentItems = await NeedsYouItemSessions.itemsOf({
       executor: this.database.orm,
       rows: agentRows,
     });
     const agentItemsById = new Map(agentItems.map((item) => [item.id, item]));
 
-    return rows.flatMap((row) => {
-      const item =
-        row.kind === 'orphaned_objective'
-          ? NeedsYouItemRows.objectiveItem(row)
-          : agentItemsById.get(row.id);
+    return rows.flatMap((row): NeedsYouItem[] => {
+      if (row.kind === 'orphaned_objective') {
+        return [NeedsYouItemRows.objectiveItem(row)];
+      }
+      if (row.kind === 'jira_due_issue') {
+        return [NeedsYouItemRows.jiraDueItem(row)];
+      }
+      const item = agentItemsById.get(row.id);
       return item === undefined ? [] : [item];
     });
   }

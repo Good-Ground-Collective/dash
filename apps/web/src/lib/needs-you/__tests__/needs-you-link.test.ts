@@ -25,4 +25,26 @@ describe('NeedsYouLink', () => {
     expect(NeedsYouLink.href(orphaned)).toBe('/#orphan-PVTI_a%20b');
     expect(NeedsYouLink.label(orphaned)).toBe('Go to objective');
   });
+
+  it('sends a due Jira issue to its page on the Jira site, in a new tab', () => {
+    const due = SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-000000000009',
+      openedAt: '2026-11-27T12:10:00.000Z',
+      dueDate: '2026-11-30',
+    });
+
+    expect(NeedsYouLink.href(due)).toBe(
+      'https://example.atlassian.net/browse/DL-10',
+    );
+    expect(NeedsYouLink.label(due)).toBe('Open in Jira');
+    expect(NeedsYouLink.external(due)).toBe(true);
+    expect(
+      NeedsYouLink.external(
+        SampleNeedsYouItems.open({
+          id: 'a',
+          openedAt: '2026-11-27T12:00:00.000Z',
+        }),
+      ),
+    ).toBe(false);
+  });
 });

@@ -60,7 +60,9 @@ describe('GET /api/needs-you', () => {
 
     expect(
       items.map((item) =>
-        item.kind === 'orphaned_objective' ? '' : item.sessionId,
+        item.kind === 'needs_input' || item.kind === 'stopped_responding'
+          ? item.sessionId
+          : '',
       ),
     ).toEqual(['newer', 'older']);
   });
@@ -107,6 +109,40 @@ describe('GET /api/needs-you objectives', () => {
     expect(
       hers.filter((item) => item.kind === 'orphaned_objective'),
     ).toMatchObject([{ objective: { nodeId: 'initiative-hers' } }]);
+  });
+});
+
+describe('GET /api/needs-you Jira issues', () => {
+  it("lists only the viewer's own due Jira issues", async () => {
+    const owner = served.accounts.personIdOf({ email: 'ada@example.com' });
+    const grace = await served.accounts.signIn({ email: 'grace@example.com' });
+    const graceId = served.accounts.personIdOf({ email: 'grace@example.com' });
+    const issue = {
+      key: 'DL-10',
+      summary: 'Draft the synthetic report',
+      url: 'https://example.atlassian.net/browse/DL-10',
+      dueDate: '2026-11-30',
+    };
+    await served.needsYouItems.replaceJiraDue({
+      userId: owner,
+      connectionId: crypto.randomUUID(),
+      issues: [issue],
+      resolveDueBefore: null,
+    });
+    await served.needsYouItems.replaceJiraDue({
+      userId: graceId,
+      connectionId: crypto.randomUUID(),
+      issues: [{ ...issue, key: 'DL-20' }],
+      resolveDueBefore: null,
+    });
+
+    const mine = await served.openNeedsYou();
+    const hers = await served.openNeedsYou({ cookie: grace });
+
+    expect(mine).toMatchObject([{ kind: 'jira_due_issue', issue }]);
+    expect(hers).toMatchObject([
+      { kind: 'jira_due_issue', issue: { key: 'DL-20' } },
+    ]);
   });
 });
 

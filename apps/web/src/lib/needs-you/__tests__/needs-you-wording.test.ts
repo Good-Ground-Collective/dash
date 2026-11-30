@@ -77,3 +77,56 @@ describe('NeedsYouWording', () => {
     expect(NeedsYouWording.where({ ...asked, where: null })).toBeNull();
   });
 });
+
+describe('NeedsYouWording for a due Jira issue', () => {
+  const today = new Date(2026, 10, 30, 15, 0);
+
+  function dueOn(dueDate: string) {
+    return SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-000000000009',
+      openedAt: '2026-11-27T12:10:00.000Z',
+      dueDate,
+    });
+  }
+
+  it('shows a Jira chip and the issue key with its title', () => {
+    const item = dueOn('2026-12-02');
+
+    expect(NeedsYouWording.pill(item)).toBe('Jira');
+    expect(NeedsYouWording.headline(item)).toBe(
+      'DL-10 Draft the synthetic report',
+    );
+    expect(NeedsYouWording.where(item)).toBeNull();
+  });
+
+  it.each([
+    ['2026-11-27', 'Overdue'],
+    ['2026-11-29', 'Overdue'],
+    ['2026-11-30', 'Due today'],
+    ['2026-12-02', 'Due Wed'],
+    ['2026-12-06', 'Due Sun'],
+    ['2026-12-07', 'Due Dec 7'],
+  ])('labels an issue due %s as %s on Monday 30 November', (dueDate, label) => {
+    expect(NeedsYouWording.due({ item: dueOn(dueDate), now: today })).toBe(
+      label,
+    );
+  });
+
+  it('measures “today” by the viewer’s calendar day, not the time of day', () => {
+    const justAfterMidnight = new Date(2026, 10, 30, 0, 5);
+    const justBeforeMidnight = new Date(2026, 10, 30, 23, 55);
+
+    expect(
+      NeedsYouWording.due({
+        item: dueOn('2026-11-30'),
+        now: justAfterMidnight,
+      }),
+    ).toBe('Due today');
+    expect(
+      NeedsYouWording.due({
+        item: dueOn('2026-11-30'),
+        now: justBeforeMidnight,
+      }),
+    ).toBe('Due today');
+  });
+});

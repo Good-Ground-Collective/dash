@@ -31,4 +31,9 @@ export class JiraSearchQueries {
   static childrenOf(epicKeys: readonly string[]): string {
     return `parent in (${epicKeys.join(', ')}) ORDER BY Rank ASC`;
   }
+
+  /** The open issues assigned to the account the credentials act as that are due by the end of this week, so overdue ones are included. Ordered so a capped read keeps the earliest due. */
+  static assignedDueThisWeek(): string {
+    return 'assignee = currentUser() AND statusCategory != Done AND duedate <= endOfWeek() ORDER BY duedate ASC, key ASC';
+  }
 }

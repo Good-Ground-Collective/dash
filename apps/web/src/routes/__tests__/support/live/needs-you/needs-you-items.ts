@@ -9,6 +9,15 @@ export interface StubObjectiveNeedsYouItem {
   resolvedAt: string | null;
 }
 
+/** An open Jira issue assigned to the viewer that is due by the end of this week. */
+export interface StubJiraDueNeedsYouItem {
+  id: string;
+  kind: 'jira_due_issue';
+  issue: { key: string; summary: string; url: string; dueDate: string };
+  openedAt: string;
+  resolvedAt: string | null;
+}
+
 export interface StubAgentNeedsYouItem {
   id: string;
   reportedBy: string;
@@ -31,7 +40,7 @@ export interface StubAgentNeedsYouItem {
 }
 
 export type StubNeedsYouItem =
-  StubAgentNeedsYouItem | StubObjectiveNeedsYouItem;
+  StubAgentNeedsYouItem | StubObjectiveNeedsYouItem | StubJiraDueNeedsYouItem;
 
 type StubItemWithoutWhere = Omit<StubAgentNeedsYouItem, 'where'>;
 
@@ -64,15 +73,20 @@ export class NeedsYouItems {
     'stopped',
     'orphan',
     'orphan-untitled',
+    'jira-overdue',
+    'jira-week',
   ] as const;
 
   /** The session an item came from, for the items that have one. The rest show without where their agent runs. */
   static sessionOf(
     item:
       | StubObjectiveNeedsYouItem
+      | StubJiraDueNeedsYouItem
       | Pick<StubAgentNeedsYouItem, 'kind' | 'reportedBy' | 'sessionId'>,
   ): StubSession | null {
-    if (item.kind === 'orphaned_objective') return null;
+    if (item.kind === 'orphaned_objective' || item.kind === 'jira_due_issue') {
+      return null;
+    }
     const base = { reportedBy: item.reportedBy, sessionId: item.sessionId };
     if (item.sessionId === 'session-outbox-1') {
       return {
@@ -105,6 +119,23 @@ export class NeedsYouItems {
         objective: {
           nodeId: name === 'orphan' ? 'PVT_gone' : 'PVT_lost',
           title: name === 'orphan' ? 'Old roadmap' : null,
+        },
+        openedAt: NeedsYouItems.minutesAgo(props.minutesAgo),
+        resolvedAt: null,
+      };
+    }
+    if (name === 'jira-overdue' || name === 'jira-week') {
+      const overdue = name === 'jira-overdue';
+      return {
+        id: `b0000000-0000-4000-8000-0000000000${overdue ? '09' : '10'}`,
+        kind: 'jira_due_issue',
+        issue: {
+          key: overdue ? 'DL-10' : 'DL-11',
+          summary: overdue
+            ? 'Draft the synthetic report'
+            : 'Review the synthetic plan',
+          url: `https://example.atlassian.net/browse/${overdue ? 'DL-10' : 'DL-11'}`,
+          dueDate: NeedsYouItems.daysFromToday(overdue ? -1 : 2),
         },
         openedAt: NeedsYouItems.minutesAgo(props.minutesAgo),
         resolvedAt: null,
@@ -197,6 +228,11 @@ export class NeedsYouItems {
       default:
         throw new Error(`No Needs you item is named ${name}`);
     }
+  }
+
+  private static daysFromToday(days: number): string {
+    const day = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    return day.toISOString().slice(0, 10);
   }
 
   private static minutesAgo(minutes: number): string {

@@ -32,6 +32,7 @@ import { DrizzleSyncRequestRepository } from '#src/github-feed/repositories/sync
 import { DrizzleCheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import { DrizzleWatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { HealthModule } from '#src/health/module.ts';
+import { JiraDueModule } from '#src/jira-due/module.ts';
 import { LiveModule } from '#src/live/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -245,6 +246,8 @@ const push = new PushModule({
         },
 });
 
+const jiraDue = JiraDueModule.on({ database, integrations, vaults, agents });
+
 const platform = new PlatformModule({
   config,
   database,
@@ -284,6 +287,7 @@ const platform = new PlatformModule({
     briefing,
     push,
     summaries,
+    jiraDue,
   ],
 });
 

@@ -34,7 +34,11 @@ export interface JiraSearchResult {
 
 /** Runs a JQL search and returns every issue it matches, up to a cap. */
 export interface JiraSearch {
-  search(jql: string): Promise<JiraSearchResult>;
+  /** `limit` asks for no more than that many issues, from a single page, and marks the result truncated when more matched. */
+  search(
+    jql: string,
+    options?: { limit?: number | undefined },
+  ): Promise<JiraSearchResult>;
 }
 
 /** Searches a Jira Cloud site through `/rest/api/3/search/jql` with an email and API token, following `nextPageToken` for at most `maxPages` pages of `pageSize`. */
@@ -50,7 +54,14 @@ export class HttpJiraSearch implements JiraSearch {
     this.authorization = `Basic ${Buffer.from(`${valid.email}:${valid.token}`).toString('base64')}`;
   }
 
-  async search(jql: string): Promise<JiraSearchResult> {
+  async search(
+    jql: string,
+    options: { limit?: number | undefined } = {},
+  ): Promise<JiraSearchResult> {
+    if (options.limit !== undefined) {
+      return this.searchOnePage({ jql, limit: options.limit });
+    }
+
     const issues: JiraIssue[] = [];
     let nextPageToken: string | undefined;
 
@@ -70,14 +81,35 @@ export class HttpJiraSearch implements JiraSearch {
     return { issues, truncated: true };
   }
 
+  private async searchOnePage(props: {
+    jql: string;
+    limit: number;
+  }): Promise<JiraSearchResult> {
+    const limit = Math.min(props.limit, pageSize);
+    const answer = await this.fetchPage({
+      jql: props.jql,
+      nextPageToken: undefined,
+      maxResults: limit,
+    });
+    const hasMore =
+      answer.isLast !== true &&
+      answer.nextPageToken !== undefined &&
+      answer.nextPageToken !== null;
+    return {
+      issues: answer.issues.slice(0, limit),
+      truncated: hasMore || answer.issues.length > limit,
+    };
+  }
+
   private async fetchPage(props: {
     jql: string;
     nextPageToken: string | undefined;
+    maxResults?: number;
   }) {
     const body: JiraSearchBody = {
       jql: props.jql,
       fields: jiraSearchFields,
-      maxResults: pageSize,
+      maxResults: props.maxResults ?? pageSize,
     };
     if (props.nextPageToken !== undefined) {
       body.nextPageToken = props.nextPageToken;

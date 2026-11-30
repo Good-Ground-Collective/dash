@@ -185,3 +185,27 @@ describe('LiveNeedsYouPushBridge for everything else', () => {
     expect(attempts).toEqual([adaId, graceId]);
   });
 });
+
+describe('LiveNeedsYouPushBridge for due Jira issues', () => {
+  it('queues nothing for a due Jira issue, since a sync can open dozens at once', () => {
+    const bridged = new Bridged();
+
+    bridged.liveEvents.publish(
+      NeedsYouEvents.opened({
+        userId: adaId,
+        data: {
+          id: crypto.randomUUID(),
+          kind: 'jira_due_issue',
+          issue: {
+            key: 'DL-10',
+            summary: 'Draft the synthetic report',
+            url: 'https://example.atlassian.net/browse/DL-10',
+            dueDate: '2026-11-27',
+          },
+        },
+      }),
+    );
+
+    expect(bridged.deliveries.requests).toEqual([]);
+  });
+});
