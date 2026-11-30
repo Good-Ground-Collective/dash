@@ -6,6 +6,7 @@ import {
   appConfig,
   type GithubJson,
 } from '#src/__tests__/support/fake-github.ts';
+import { GraphqlHttpReply } from '#src/__tests__/support/graphql-http-reply.ts';
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
 import { githubInstallationRepositoryPageSize } from '#src/contracts/github-installation-repository-page/github-installation-repository-page.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
@@ -21,23 +22,6 @@ export interface GraphqlCall {
   operation: string;
   variables: GraphqlVariables;
   authorization: string | null;
-}
-
-/** An answer with its own status and headers, such as a 403 with `x-ratelimit-reset`. */
-export class GraphqlHttpReply {
-  readonly status: number;
-  readonly headers: Record<string, string>;
-  readonly body: GithubJson;
-
-  constructor(props: {
-    status: number;
-    headers: Record<string, string>;
-    body: GithubJson;
-  }) {
-    this.status = props.status;
-    this.headers = props.headers;
-    this.body = props.body;
-  }
 }
 
 type GraphqlReply = (call: GraphqlCall) => GithubJson | GraphqlHttpReply;

@@ -1,28 +1,36 @@
 import { z } from 'zod';
 
 const fallbackWaitMs = 15 * 60 * 1000;
+const rateLimitedStatusMessage = /rate limit/iu;
 const rateLimitMessage = /API rate limit (?:already )?exceeded/iu;
 
 const headerNumberSchema = z.coerce.number().int().nonnegative().optional();
 
-const rateLimitHeadersSchema = z.object({
-  'x-ratelimit-remaining': headerNumberSchema,
-  'x-ratelimit-reset': headerNumberSchema,
-  'retry-after': headerNumberSchema,
-});
+const rateLimitHeadersSchema = z
+  .object({
+    'x-ratelimit-remaining': headerNumberSchema,
+    'x-ratelimit-reset': headerNumberSchema,
+    'retry-after': headerNumberSchema,
+  })
+  .transform((headers) => ({
+    remaining: headers['x-ratelimit-remaining'],
+    resetEpochSeconds: headers['x-ratelimit-reset'],
+    retryAfterSeconds: headers['retry-after'],
+  }));
 
 const httpErrorSchema = z.object({
   status: z.number(),
+  message: z.string().optional(),
   response: z
     .object({ headers: rateLimitHeadersSchema })
     .optional()
     .describe('Absent when the failure never reached GitHub.'),
 });
 
-type RateLimitHeaders = z.infer<typeof rateLimitHeadersSchema>;
+type RateLimitHeaders = z.output<typeof rateLimitHeadersSchema>;
 
 /**
- * Tells GitHub's two ways of saying the installation's budget is spent: a GraphQL error
+ * Tells GitHub's two ways of saying the token's budget is spent: a GraphQL error
  * (`RATE_LIMITED`, or "API rate limit exceeded" in its message) inside an HTTP 200, and an HTTP
  * 403 or 429 before any GraphQL is parsed. Both answer with when to try again, from GitHub's
  * `x-ratelimit-reset` or `retry-after` header, or a quarter of an hour on when it names none.
@@ -52,13 +60,14 @@ export class GithubRateLimitSignal {
     if (!parsed.success) {
       return null;
     }
-    const { status, response } = parsed.data;
-    const headers = response?.headers ?? {};
+    const { status, message, response } = parsed.data;
+    const headers = response?.headers ?? rateLimitHeadersSchema.parse({});
     const spent =
       status === 429 ||
       (status === 403 &&
-        (headers['x-ratelimit-remaining'] === 0 ||
-          headers['retry-after'] !== undefined));
+        (headers.remaining === 0 ||
+          headers.retryAfterSeconds !== undefined ||
+          rateLimitedStatusMessage.test(message ?? '')));
     return spent
       ? GithubRateLimitSignal.resetAt({ headers, now: props.now })
       : null;
@@ -69,11 +78,11 @@ export class GithubRateLimitSignal {
     now: Date;
   }): Date {
     const { headers, now } = props;
-    if (headers['retry-after'] !== undefined) {
-      return new Date(now.getTime() + headers['retry-after'] * 1000);
+    if (headers.retryAfterSeconds !== undefined) {
+      return new Date(now.getTime() + headers.retryAfterSeconds * 1000);
     }
-    if (headers['x-ratelimit-reset'] !== undefined) {
-      return new Date(headers['x-ratelimit-reset'] * 1000);
+    if (headers.resetEpochSeconds !== undefined) {
+      return new Date(headers.resetEpochSeconds * 1000);
     }
     return new Date(now.getTime() + fallbackWaitMs);
   }

@@ -1,7 +1,7 @@
 import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
-import { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
+import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
 
 const resetAt = '2026-11-29T13:00:00Z';
 

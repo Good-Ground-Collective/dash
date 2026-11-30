@@ -3,7 +3,12 @@ import {
   TrackerRateLimitedError,
 } from '@dash/integrations-core';
 
-import type { GithubRateLimit } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
+import {
+  type GithubRateLimit,
+  githubRateLimitDataSchema,
+} from '#src/contracts/github-rate-limit/github-rate-limit.ts';
+import { GithubRateLimitedError } from '#src/errors.ts';
+import type { GraphqlCall } from '#src/services/github-graphql/github-graphql.ts';
 
 /** Below this many points left in the hour, a read stops so the other reads that share the installation's budget, the tracker's and the activity feed's, still have room. */
 const lowBudgetPoints = 500;
@@ -16,6 +21,16 @@ export class GithubReadBudget {
   record(rateLimit: GithubRateLimit): void {
     this.spent += rateLimit.cost;
     this.latest = rateLimit;
+  }
+
+  /** Counts each query's points, and refuses to send one when the last answer left too little of the hour. */
+  meter(call: GraphqlCall): GraphqlCall {
+    return async (query) => {
+      this.assertRoom();
+      const data = await call(query);
+      this.record(githubRateLimitDataSchema.parse(data).rateLimit);
+      return data;
+    };
   }
 
   /** Stops the read before another query when the last answer left less than `lowBudgetPoints`. */
@@ -46,5 +61,23 @@ export class GithubReadBudget {
 
   private isLow(rateLimit: GithubRateLimit): boolean {
     return rateLimit.remaining < lowBudgetPoints;
+  }
+
+  /** Runs `read`, turning GitHub's refusal because a token's hour is spent into the `TrackerRateLimitedError` every tracker and feed read reports. */
+  static async translated<Result>(
+    read: () => Promise<Result>,
+  ): Promise<Result> {
+    try {
+      return await read();
+    } catch (thrown) {
+      if (thrown instanceof GithubRateLimitedError) {
+        throw new TrackerRateLimitedError({
+          provider: 'github',
+          resetAt: thrown.resetAt,
+          cause: thrown,
+        });
+      }
+      throw thrown;
+    }
   }
 }

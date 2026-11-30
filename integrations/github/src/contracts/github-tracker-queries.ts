@@ -1,4 +1,4 @@
-const rateLimitFields = 'rateLimit { cost remaining resetAt }';
+import { githubRateLimitFields } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
 const ticketScalars = 'id number title url state closedAt updatedAt';
 
@@ -6,7 +6,7 @@ const epicFields = `${ticketScalars} labels(first: 20) { nodes { name } }`;
 
 const projectsDocument = `
 query DashProjects($login: String!, $first: Int!) {
-  ${rateLimitFields}
+  ${githubRateLimitFields}
   organization(login: $login) {
     projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage }
@@ -20,7 +20,7 @@ query DashProjects($login: String!, $first: Int!) {
 
 const userProjectsDocument = `
 query DashUserProjects($login: String!, $first: Int!) {
-  ${rateLimitFields}
+  ${githubRateLimitFields}
   user(login: $login) {
     projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage }
@@ -34,7 +34,7 @@ query DashUserProjects($login: String!, $first: Int!) {
 
 const userProjectItemsDocument = `
 query DashUserProjectItems($projectId: ID!, $first: Int!, $after: String, $filter: String!) {
-  ${rateLimitFields}
+  ${githubRateLimitFields}
   node(id: $projectId) {
     ... on ProjectV2 {
       items(first: $first, after: $after, query: $filter) {
@@ -59,7 +59,7 @@ query DashUserProjectItems($projectId: ID!, $first: Int!, $after: String, $filte
 
 const projectIssuesDocument = `
 query DashProjectIssues($ids: [ID!]!, $tickets: Int!) {
-  ${rateLimitFields}
+  ${githubRateLimitFields}
   nodes(ids: $ids) {
     __typename
     ... on Issue {
@@ -71,7 +71,7 @@ query DashProjectIssues($ids: [ID!]!, $tickets: Int!) {
 
 const epicsDocument = `
 query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: String!, $tickets: Int!) {
-  ${rateLimitFields}
+  ${githubRateLimitFields}
   node(id: $projectId) {
     ... on ProjectV2 {
       items(first: $first, after: $after, query: $filter) {
@@ -98,7 +98,7 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
 
 const ticketDetailsDocument = `
 query DashTicketDetails($ids: [ID!]!) {
-  ${rateLimitFields}
+  ${githubRateLimitFields}
   nodes(ids: $ids) {
     ... on Issue {
       id

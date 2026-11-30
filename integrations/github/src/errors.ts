@@ -9,14 +9,14 @@ export class GithubGraphqlError extends Error {
   }
 }
 
-/** GitHub says the installation's hourly budget is spent, and gives the time it is full again. */
+/** GitHub says the hourly budget of the token in use, an installation's or a person's, is spent, and gives the time it is full again. */
 export class GithubRateLimitedError extends Error {
   override name = 'GithubRateLimitedError';
   readonly resetAt: Date;
 
   constructor(props: { resetAt: Date; cause?: unknown }) {
     super(
-      `GitHub’s rate limit for the installation is used up until ${props.resetAt.toISOString()}`,
+      `GitHub’s rate limit for this token is used up until ${props.resetAt.toISOString()}`,
       { cause: props.cause },
     );
     this.resetAt = props.resetAt;

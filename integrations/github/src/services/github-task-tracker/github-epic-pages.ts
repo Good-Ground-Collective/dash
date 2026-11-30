@@ -6,7 +6,6 @@ import {
   githubUserProjectItemsDataSchema,
 } from '#src/contracts/github-tracker-response.ts';
 import type { GraphqlCall } from '#src/services/github-graphql/github-graphql.ts';
-import type { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
 
 const epicPageSize = 50;
 const maxTicketsPerEpic = 50;
@@ -25,21 +24,18 @@ export interface EpicPages {
   page(props: { projectId: string; after: string | null }): Promise<EpicPage>;
 }
 
-/** An organisation's Project, read with the installation token alone. Each query waits for room in `budget` and is counted against it. */
+/** An organisation's Project, read with the installation token alone. */
 export class InstallationGithubEpicPages implements EpicPages {
   private readonly installation: GraphqlCall;
-  private readonly budget: GithubReadBudget;
 
-  constructor(props: { installation: GraphqlCall; budget: GithubReadBudget }) {
+  constructor(props: { installation: GraphqlCall }) {
     this.installation = props.installation;
-    this.budget = props.budget;
   }
 
   async page(props: {
     projectId: string;
     after: string | null;
   }): Promise<EpicPage> {
-    this.budget.assertRoom();
     const data = githubEpicsDataSchema.parse(
       await this.installation({
         query: githubTrackerQueries.epics,
@@ -52,7 +48,6 @@ export class InstallationGithubEpicPages implements EpicPages {
         },
       }),
     );
-    this.budget.record(data.rateLimit);
     const items = data.node?.items;
     return {
       items: items?.nodes ?? [],
@@ -66,33 +61,21 @@ export class InstallationGithubEpicPages implements EpicPages {
  * A personal account's Project. The person's token reads which issues sit on it, with their
  * Priority and Target date, and the installation reads those issues and their sub-issues, so
  * the token needs no access to repositories. An item the token can't see, which GitHub
- * redacts, and an issue the installation can't see are skipped. The token's queries are counted
- * against `tokenBudget`, the installation's against `installationBudget`, since GitHub gives
- * each its own hour.
+ * redacts, and an issue the installation can't see are skipped.
  */
 export class PersonalGithubEpicPages implements EpicPages {
   private readonly token: GraphqlCall;
   private readonly installation: GraphqlCall;
-  private readonly tokenBudget: GithubReadBudget;
-  private readonly installationBudget: GithubReadBudget;
 
-  constructor(props: {
-    token: GraphqlCall;
-    installation: GraphqlCall;
-    tokenBudget: GithubReadBudget;
-    installationBudget: GithubReadBudget;
-  }) {
+  constructor(props: { token: GraphqlCall; installation: GraphqlCall }) {
     this.token = props.token;
     this.installation = props.installation;
-    this.tokenBudget = props.tokenBudget;
-    this.installationBudget = props.installationBudget;
   }
 
   async page(props: {
     projectId: string;
     after: string | null;
   }): Promise<EpicPage> {
-    this.tokenBudget.assertRoom();
     const page = githubUserProjectItemsDataSchema.parse(
       await this.token({
         query: githubTrackerQueries.userProjectItems,
@@ -104,7 +87,6 @@ export class PersonalGithubEpicPages implements EpicPages {
         },
       }),
     );
-    this.tokenBudget.record(page.rateLimit);
     const references = page.node?.items;
     const nodes = references?.nodes ?? [];
     const ids = nodes.flatMap(({ issueId }) =>
@@ -129,15 +111,13 @@ export class PersonalGithubEpicPages implements EpicPages {
     if (ids.length === 0) {
       return new Map();
     }
-    this.installationBudget.assertRoom();
-    const { nodes, rateLimit } = githubProjectIssuesDataSchema.parse(
+    const { nodes } = githubProjectIssuesDataSchema.parse(
       await this.installation({
         query: githubTrackerQueries.projectIssues,
         variables: { ids, tickets: maxTicketsPerEpic },
         tolerate: unreadableIssueErrors,
       }),
     );
-    this.installationBudget.record(rateLimit);
     return new Map(
       ids.map((id, position) => [id, nodes[position] ?? null] as const),
     );

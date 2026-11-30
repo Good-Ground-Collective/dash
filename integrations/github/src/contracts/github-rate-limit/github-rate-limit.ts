@@ -9,6 +9,9 @@ export const githubRateLimitSchema = z.object({
     .describe('When the budget is full again.'),
 });
 
+/** The `rateLimit` selection every query sends, matching `githubRateLimitSchema`. */
+export const githubRateLimitFields = 'rateLimit { cost remaining resetAt }';
+
 export type GithubRateLimit = z.infer<typeof githubRateLimitSchema>;
 
 /** The `rateLimit` every query of the activity feed selects, beside whatever else it reads. */

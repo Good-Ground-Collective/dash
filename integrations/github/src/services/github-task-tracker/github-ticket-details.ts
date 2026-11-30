@@ -12,7 +12,8 @@ import {
   type GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
 import type { GraphqlCall } from '#src/services/github-graphql/github-graphql.ts';
-import type { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
+
+const unreadableTicketErrors = new Set(['NOT_FOUND', 'FORBIDDEN']);
 
 /** A sub-issue as its epic lists it, before the details query has added its labels, assignees and activity. */
 export interface FoundTicket {
@@ -21,14 +22,12 @@ export interface FoundTicket {
   position: number;
 }
 
-/** The tickets found, with the labels, assignees and activity the details query adds, asked for `ticketDetailsBatchSize` at a time with the installation token. Each query waits for room in `budget` and is counted against it. */
+/** The tickets found, with the labels, assignees and activity the details query adds, asked for `ticketDetailsBatchSize` at a time with the installation token. A ticket deleted, moved or hidden since the epics were read answers `null` and keeps empty details. */
 export class GithubTicketDetails {
   private readonly graphql: GraphqlCall;
-  private readonly budget: GithubReadBudget;
 
-  constructor(props: { graphql: GraphqlCall; budget: GithubReadBudget }) {
+  constructor(props: { graphql: GraphqlCall }) {
     this.graphql = props.graphql;
-    this.budget = props.budget;
   }
 
   async read(
@@ -38,14 +37,13 @@ export class GithubTicketDetails {
     const details = new Map<string, GithubTicketDetail>();
 
     for (let start = 0; start < ids.length; start += ticketDetailsBatchSize) {
-      this.budget.assertRoom();
       const data = githubTicketDetailsDataSchema.parse(
         await this.graphql({
           query: githubTrackerQueries.ticketDetails,
           variables: { ids: ids.slice(start, start + ticketDetailsBatchSize) },
+          tolerate: unreadableTicketErrors,
         }),
       );
-      this.budget.record(data.rateLimit);
       for (const detail of data.nodes) {
         if (detail !== null) {
           details.set(detail.id, detail);

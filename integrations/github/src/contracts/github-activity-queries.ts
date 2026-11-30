@@ -1,9 +1,8 @@
+import { githubRateLimitFields } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 import { GithubRepositoryBatches } from '#src/contracts/github-repository-batches.ts';
 
 /** GitHub Actions' App id: check suites from it are workflow runs. */
 const actionsAppId = 15_368;
-
-const rateLimitFields = 'rateLimit { cost remaining resetAt }';
 
 const repositoryFields = 'id nameWithOwner url isArchived';
 
@@ -112,7 +111,7 @@ query DashActivity(
   $assignedQuery: String!, $assignedAfter: String, $withAssigned: Boolean!
   $mergedQuery: String!, $mergedAfter: String, $withMerged: Boolean!
 ) {
-  ${rateLimitFields}
+  ${githubRateLimitFields}
   review: search(type: ISSUE, query: $reviewQuery, first: $pageSize, after: $reviewAfter) @include(if: $withReview) {
     ${pageInfo} nodes { ${countedPullRequestFields} }
   }
@@ -136,7 +135,7 @@ export const githubActivityQueries = {
 
   defaultBranches(count: number): string {
     return `query DashDefaultBranches(${GithubRepositoryBatches.declarations(count)}) {
-  ${rateLimitFields}${GithubRepositoryBatches.aliases({
+  ${githubRateLimitFields}${GithubRepositoryBatches.aliases({
     count,
     fields: `
     ${repositoryFields}
@@ -162,7 +161,7 @@ export const githubActivityQueries = {
    */
   releases(count: number): string {
     return `query DashReleases(${GithubRepositoryBatches.declarations(count)}) {
-  ${rateLimitFields}${GithubRepositoryBatches.aliases({
+  ${githubRateLimitFields}${GithubRepositoryBatches.aliases({
     count,
     fields: `
     id

@@ -2,7 +2,6 @@ import {
   type Epic,
   type TaskTracker,
   TrackerAccountUnsupportedError,
-  TrackerRateLimitedError,
   type TrackerQuery,
   trackerQuerySchema,
   type TrackerSnapshot,
@@ -19,12 +18,12 @@ import {
   githubProjectsDataSchema,
   githubUserProjectsDataSchema,
 } from '#src/contracts/github-tracker-response.ts';
-import { GithubRateLimitedError } from '#src/errors.ts';
 import {
   AppGithubGraphql,
   type GithubGraphql,
   type GraphqlCall,
 } from '#src/services/github-graphql/github-graphql.ts';
+import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
 import {
   PersonalProjectsTokenGraphql,
   type ProjectsTokenGraphql,
@@ -34,7 +33,6 @@ import {
   InstallationGithubEpicPages,
   PersonalGithubEpicPages,
 } from '#src/services/github-task-tracker/github-epic-pages.ts';
-import type { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
 import { GithubReadBudgets } from '#src/services/github-task-tracker/github-read-budgets.ts';
 import {
   type FoundTicket,
@@ -117,22 +115,13 @@ export class GithubTaskTracker implements TaskTracker {
       });
     }
 
-    try {
-      return await this.readProjects({
+    return GithubReadBudget.translated(() =>
+      this.readProjects({
         installationId,
         login: account.login,
         personalToken,
-      });
-    } catch (thrown) {
-      if (thrown instanceof GithubRateLimitedError) {
-        throw new TrackerRateLimitedError({
-          provider: 'github',
-          resetAt: thrown.resetAt,
-          cause: thrown,
-        });
-      }
-      throw thrown;
-    }
+      }),
+    );
   }
 
   private async readProjects(props: {
@@ -141,14 +130,15 @@ export class GithubTaskTracker implements TaskTracker {
     personalToken: string | undefined;
   }): Promise<TrackerSnapshot> {
     const { installationId, login, personalToken } = props;
-    const installation = await this.graphql.forInstallation(installationId);
     const budgets = new GithubReadBudgets();
+    const installation = budgets.installation.meter(
+      await this.graphql.forInstallation(installationId),
+    );
     const { projects, truncated, pages } =
       personalToken === undefined
         ? await GithubTaskTracker.organisationProjects({
             installation,
             login,
-            budget: budgets.installation,
           })
         : await this.personalProjects({
             installation,
@@ -172,7 +162,6 @@ export class GithubTaskTracker implements TaskTracker {
 
     const { tickets, activity } = await new GithubTicketDetails({
       graphql: installation,
-      budget: budgets.installation,
     }).read(read.found);
 
     return {
@@ -197,22 +186,19 @@ export class GithubTaskTracker implements TaskTracker {
     budgets: GithubReadBudgets;
   }): Promise<ProjectList> {
     const { budgets } = props;
-    const token = this.tokenGraphql.forToken(props.token);
+    const token = budgets.token.meter(this.tokenGraphql.forToken(props.token));
     const data = githubUserProjectsDataSchema.parse(
       await token({
         query: githubTrackerQueries.userProjects,
         variables: { login: props.login, first: maxProjects },
       }),
     );
-    budgets.token.record(data.rateLimit);
     return {
       projects: data.user?.projectsV2.nodes ?? [],
       truncated: data.user?.projectsV2.pageInfo.hasNextPage ?? false,
       pages: new PersonalGithubEpicPages({
         token,
         installation: props.installation,
-        tokenBudget: budgets.token,
-        installationBudget: budgets.installation,
       }),
     };
   }
@@ -220,7 +206,6 @@ export class GithubTaskTracker implements TaskTracker {
   private static async organisationProjects(props: {
     installation: GraphqlCall;
     login: string;
-    budget: GithubReadBudget;
   }): Promise<ProjectList> {
     const data = githubProjectsDataSchema.parse(
       await props.installation({
@@ -228,13 +213,11 @@ export class GithubTaskTracker implements TaskTracker {
         variables: { login: props.login, first: maxProjects },
       }),
     );
-    props.budget.record(data.rateLimit);
     return {
       projects: data.organization?.projectsV2.nodes ?? [],
       truncated: data.organization?.projectsV2.pageInfo.hasNextPage ?? false,
       pages: new InstallationGithubEpicPages({
         installation: props.installation,
-        budget: props.budget,
       }),
     };
   }

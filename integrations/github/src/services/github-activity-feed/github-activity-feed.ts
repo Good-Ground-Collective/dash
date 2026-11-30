@@ -8,18 +8,15 @@ import {
   type ActivityRepository,
   type ActivityRun,
   type ReadBudgetReport,
-  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { githubActivityQueries } from '#src/contracts/github-activity-queries.ts';
 import { GithubActivityRecords } from '#src/contracts/github-activity-records.ts';
 import { githubDefaultBranchNodeSchema } from '#src/contracts/github-activity-response.ts';
-import { githubRateLimitDataSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import { GithubRepositoryBatches } from '#src/contracts/github-repository-batches.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { GithubRateLimitedError } from '#src/errors.ts';
 import { GithubActiveRepositories } from '#src/services/github-activity-feed/github-active-repositories.ts';
 import {
   GithubActivityReleases,
@@ -30,7 +27,7 @@ import {
   type SearchedActivity,
 } from '#src/services/github-activity-feed/github-activity-search.ts';
 import { GithubBranchCandidates } from '#src/services/github-activity-feed/github-branch-candidates.ts';
-import { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
+import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
 import {
   AppGithubInstallationRepositories,
   type GithubInstallationRepositories,
@@ -99,30 +96,18 @@ export class GithubActivityFeed implements ActivityFeed {
   }
 
   async read(query: ActivityQuery): Promise<Activity> {
-    try {
-      return await this.readInstallation(
-        githubActivityQuerySchema.parse(query),
-      );
-    } catch (thrown) {
-      if (thrown instanceof GithubRateLimitedError) {
-        throw new TrackerRateLimitedError({
-          provider: 'github',
-          resetAt: thrown.resetAt,
-          cause: thrown,
-        });
-      }
-      throw thrown;
-    }
+    return GithubReadBudget.translated(() =>
+      this.readInstallation(githubActivityQuerySchema.parse(query)),
+    );
   }
 
   private async readInstallation(
     parsed: z.output<typeof githubActivityQuerySchema>,
   ): Promise<Activity> {
     const budget = new GithubReadBudget();
-    const graphql = GithubActivityFeed.metered({
-      graphql: await this.graphql.forInstallation(parsed.installationId),
-      budget,
-    });
+    const graphql = budget.meter(
+      await this.graphql.forInstallation(parsed.installationId),
+    );
     const readPage = await this.installationRepositories.pagesFor(
       parsed.installationId,
     );
@@ -189,19 +174,6 @@ export class GithubActivityFeed implements ActivityFeed {
       }
     }
     return { repositories, runs, branches, checks };
-  }
-
-  /** Counts each query's points, and refuses to send one when the last answer left too little of the hour. */
-  private static metered(props: {
-    graphql: GraphqlCall;
-    budget: GithubReadBudget;
-  }): GraphqlCall {
-    return async (call) => {
-      props.budget.assertRoom();
-      const data = await props.graphql(call);
-      props.budget.record(githubRateLimitDataSchema.parse(data).rateLimit);
-      return data;
-    };
   }
 
   /** GitHub's search takes whole seconds in UTC. */

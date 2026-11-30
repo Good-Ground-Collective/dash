@@ -45,4 +45,32 @@ describe('GithubTaskTracker ticket details', () => {
 
     expect(snapshot.tickets[0]?.assignees).toEqual(assignees);
   });
+
+  it('keeps a ticket whose details GitHub answers with null because it vanished since the epics were read', async () => {
+    const github = TrackerGithub.withEpics([
+      TrackerNodes.epicItem({
+        number: 1,
+        tickets: [
+          TrackerNodes.ticket({
+            number: 11,
+            assignees: ['ada'],
+            comment: '2026-11-22T10:00:00Z',
+          }),
+        ],
+      }),
+    ]).on({
+      operation: 'DashTicketDetails',
+      reply: () => ({
+        data: { rateLimit: TrackerNodes.rateLimit(), nodes: [null] },
+        errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a node' }],
+      }),
+    });
+
+    const snapshot = await github.tracker().read(query);
+
+    expect(snapshot.tickets).toHaveLength(1);
+    expect(snapshot.tickets[0]?.assignees).toEqual([]);
+    expect(snapshot.tickets[0]?.priority).toBeNull();
+    expect(snapshot.activity).toEqual([]);
+  });
 });

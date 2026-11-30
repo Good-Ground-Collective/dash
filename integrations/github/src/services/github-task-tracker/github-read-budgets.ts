@@ -1,6 +1,6 @@
 import type { ReadBudgetReport } from '@dash/integrations-core';
 
-import { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
+import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
 
 /** What one read has spent of the installation's hour and of a person's token's, which GitHub counts apart. */
 export class GithubReadBudgets {

@@ -2,10 +2,8 @@ import { type ActivityQuery } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
 import { ActivityNodes } from '#src/__tests__/support/activity-nodes.ts';
-import {
-  FakeGithubGraphql,
-  GraphqlHttpReply,
-} from '#src/__tests__/support/fake-github-graphql.ts';
+import { FakeGithubGraphql } from '#src/__tests__/support/fake-github-graphql.ts';
+import { GraphqlHttpReply } from '#src/__tests__/support/graphql-http-reply.ts';
 
 const query: ActivityQuery = {
   installationId: '42',

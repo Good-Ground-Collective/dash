@@ -76,6 +76,15 @@ describe('GithubRateLimitSignal HTTP refusals', () => {
       thrown: { status: 403, response: { headers: { 'retry-after': '60' } } },
       resetAt: new Date('2026-11-29T12:01:00Z'),
     },
+    {
+      says: 'a 403 whose message says rate limit, with no headers',
+      thrown: {
+        status: 403,
+        message: 'You have exceeded a secondary rate limit',
+        response: { headers: {} },
+      },
+      resetAt: new Date('2026-11-29T12:15:00Z'),
+    },
   ])('reads the reset time from $says', ({ thrown, resetAt }) => {
     expect(GithubRateLimitSignal.fromHttpError({ thrown, now })).toEqual(
       resetAt,
