@@ -1,10 +1,12 @@
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { makeSignature } from 'better-auth/crypto';
+import { z } from 'zod';
 
 import {
   InMemoryServicePrincipalRepository,
   type MemoryUserRow,
 } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
+import { codeRequestWireSchema } from '#src/auth/contracts/bench-pairing.ts';
 import {
   type CreatedServiceAccount,
   createdServiceAccountSchema,
@@ -13,6 +15,21 @@ import {
 import { AuthModule } from '#src/auth/module.ts';
 
 const secret = 'test-secret-that-is-at-least-32-characters';
+
+const issuedCodeSchema = z
+  .object({
+    user_code: z.string(),
+    device_code: z.string(),
+  })
+  .transform((wire) => ({
+    userCode: wire.user_code,
+    deviceCode: wire.device_code,
+  }));
+const deviceTokenApiSchema = z.object({
+  deviceToken: z.custom<(input: { body: object }) => Promise<object>>(
+    (value) => value instanceof Function,
+  ),
+});
 export const harnessWebOrigin = 'http://localhost:5173';
 
 /** A memory-adapter row, typed only as far as tests read it. */
@@ -36,6 +53,7 @@ export class ServiceAccountHarness {
     setupToken: new Array<HarnessRow>(),
     recoveryCode: new Array<HarnessRow>(),
     apikey: new Array<HarnessRow>(),
+    deviceCode: new Array<HarnessRow>(),
   };
   readonly repository = new InMemoryServicePrincipalRepository({
     users: this.tables.user,
@@ -90,6 +108,14 @@ export class ServiceAccountHarness {
     return `${context.authCookies.sessionToken.name}=${token}.${signature}`;
   }
 
+  /** Exchanges a device code at the plugin's token endpoint by calling it directly, as server code would, with no HTTP request behind it. */
+  async exchangeDeviceCode(props: { body: object }): Promise<void> {
+    const { deviceToken } = deviceTokenApiSchema.parse(
+      this.auth.identity.auth.api,
+    );
+    await deviceToken({ body: props.body });
+  }
+
   /** Moves every session's start back, as if the sign-in happened `minutes` ago. */
   ageSessions(props: { minutes: number }): void {
     for (const session of this.tables.session) {
@@ -131,6 +157,19 @@ export class ServiceAccountHarness {
       throw new Error(`Create failed: ${await response.text()}`);
     }
     return createdServiceAccountSchema.parse(await response.json());
+  }
+
+  /** A bench asks for a pairing code, as its daemon does. */
+  async requestBenchCode(
+    props: { cookie?: string } = {},
+  ): Promise<{ userCode: string; deviceCode: string }> {
+    const response = await this.post({
+      path: '/device/code',
+      cookie: props.cookie ?? '',
+      body: codeRequestWireSchema.parse({}),
+    });
+    const issued = issuedCodeSchema.parse(await response.json());
+    return issued;
   }
 
   private async send(props: {

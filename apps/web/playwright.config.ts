@@ -36,6 +36,7 @@ const stubProjects = [
   { name: 'notifications', port: 4345 },
   { name: 'summaries', port: 4346 },
   { name: 'agent-sprites', port: 4348 },
+  { name: 'pair', port: 4351 },
 ];
 const passkeyWebUrl = `http://localhost:${passkeyPort}`;
 const liveMissionControl = process.env['DASH_E2E_API_BASE_URL'];
@@ -79,6 +80,7 @@ export default defineConfig({
         '**/notifications.e2e.test.ts',
         '**/summaries.e2e.test.ts',
         '**/agent-sprites.e2e.test.ts',
+        '**/pair.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

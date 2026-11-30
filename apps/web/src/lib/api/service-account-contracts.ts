@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { reportedCharacterHueSchema } from '#lib/theme/character-hue.ts';
 
-export const apiKeyScopeSchema = z.enum(['heartbeat:write', 'telemetry:write']);
+export const apiKeyScopeSchema = z.enum([
+  'heartbeat:write',
+  'telemetry:write',
+  'bench:harness-update',
+]);
+
+/** The scopes the New service account dialog offers. `bench:harness-update` is granted only when a bench is approved on `/pair`. */
+export const selectableApiKeyScopeSchema = apiKeyScopeSchema.exclude([
+  'bench:harness-update',
+]);
 
 /** Scopes as Mission Control reports them. Ones this build doesn't know yet are dropped, so a scope added there first doesn't break the page. */
 export const reportedScopesSchema = z.array(z.string()).transform((values) =>
@@ -57,18 +66,19 @@ export const newServiceAccountSchema = z.discriminatedUnion('kind', [
     name: z.string(),
     description: z.string(),
     benchId: z.string(),
-    scopes: z.array(apiKeyScopeSchema),
+    scopes: z.array(selectableApiKeyScopeSchema),
   }),
   z.object({
     kind: z.literal('agent'),
     name: z.string(),
     description: z.string(),
     agentName: z.string(),
-    scopes: z.array(apiKeyScopeSchema),
+    scopes: z.array(selectableApiKeyScopeSchema),
   }),
 ]);
 
 export type ApiKeyScope = z.infer<typeof apiKeyScopeSchema>;
+export type SelectableApiKeyScope = z.infer<typeof selectableApiKeyScopeSchema>;
 export type ServiceAccountKind = z.infer<typeof serviceAccountKindSchema>;
 export type ApiKeySummary = z.infer<typeof apiKeySummarySchema>;
 export type ServiceAccount = z.infer<typeof serviceAccountSchema>;

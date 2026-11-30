@@ -284,3 +284,60 @@ describe('MissionControlAuthPageLoader service accounts', () => {
     });
   });
 });
+
+describe('MissionControlAuthPageLoader pair', () => {
+  it('sends a signed-out visitor to sign in', async () => {
+    const visit = new PageVisit({ viewer: null });
+
+    expect(await RedirectCatcher.location(loader.pair(visit.event))).toBe(
+      '/sign-in',
+    );
+  });
+
+  it('lists the benches already paired, so approving one can warn', async () => {
+    const visit = new PageVisit({
+      viewer: ada,
+      answers: {
+        '/api/auth/service-accounts/list': () =>
+          Response.json({
+            serviceAccounts: [
+              {
+                id: 'a1',
+                kind: 'bench',
+                name: 'Studio Mac',
+                benchId: 'studio-mac',
+                agentName: null,
+                description: 'The desk machine',
+                scopes: ['heartbeat:write'],
+                createdAt: '2026-11-20T00:00:00.000Z',
+                keys: [],
+              },
+              {
+                id: 'a2',
+                kind: 'agent',
+                name: 'CI reviewer',
+                benchId: null,
+                agentName: 'ci-reviewer',
+                description: 'Runs in Actions',
+                scopes: ['heartbeat:write'],
+                createdAt: '2026-11-20T00:00:00.000Z',
+                keys: [],
+              },
+            ],
+          }),
+      },
+    });
+
+    await expect(loader.pair(visit.event)).resolves.toEqual({
+      pairedBenchIds: ['studio-mac'],
+    });
+  });
+
+  it('still renders when the list fails, without warnings', async () => {
+    const visit = new PageVisit({ viewer: ada });
+
+    await expect(loader.pair(visit.event)).resolves.toEqual({
+      pairedBenchIds: [],
+    });
+  });
+});

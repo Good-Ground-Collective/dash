@@ -1,25 +1,16 @@
 import type { AuthContext, BetterAuthPlugin } from 'better-auth';
 import { createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
-import { z } from 'zod';
 
-import { principalKindSchema } from '#src/auth/contracts/principal.ts';
 import {
   apiKeyRefSchema,
   newApiKeySchema,
   newServiceAccountSchema,
   serviceAccountRefSchema,
 } from '#src/auth/contracts/service-account.ts';
-import { ServicePrincipalForbiddenError } from '#src/auth/errors.ts';
-import type { FreshSession } from '#src/auth/services/fresh-session/fresh-session.ts';
 import type { ServiceAccounts } from '#src/auth/services/service-accounts/service-accounts.ts';
+import type { SessionOwner } from '#src/auth/services/session-owner/session-owner.ts';
 
-/** The part of Better Auth's session Dash reads to authorise an owner. */
-const ownerSessionSchema = z.object({
-  user: z.object({ id: z.uuid(), kind: principalKindSchema }),
-  session: z.object({ createdAt: z.coerce.date() }),
-});
-
-type OwnerSession = z.infer<typeof ownerSessionSchema>;
+const managing = 'manage service accounts';
 
 /**
  * The owner-facing API under `/api/auth/service-accounts`, as Better Auth endpoints so the origin
@@ -29,14 +20,14 @@ type OwnerSession = z.infer<typeof ownerSessionSchema>;
 export class ServiceAccountEndpoints {
   readonly plugin: BetterAuthPlugin;
   private readonly serviceAccounts: ServiceAccounts;
-  private readonly freshSession: FreshSession;
+  private readonly sessionOwner: SessionOwner;
 
   constructor(props: {
     serviceAccounts: ServiceAccounts;
-    freshSession: FreshSession;
+    sessionOwner: SessionOwner;
   }) {
     this.serviceAccounts = props.serviceAccounts;
-    this.freshSession = props.freshSession;
+    this.sessionOwner = props.sessionOwner;
     this.plugin = {
       id: 'service-accounts',
       endpoints: { ...this.reads(), ...this.changes() },
@@ -52,7 +43,7 @@ export class ServiceAccountEndpoints {
           context.json(
             await this.serviceAccounts.list({
               context: context.context,
-              ownerUserId: this.owner(context.context.session).user.id,
+              ownerUserId: this.owner(context.context.session),
             }),
           ),
       ),
@@ -113,21 +104,12 @@ export class ServiceAccountEndpoints {
     };
   }
 
-  /** The signed-in person. Service principals never hold sessions, but this fails closed if one did. */
-  private owner(session: AuthContext['session']): OwnerSession {
-    const owner = ownerSessionSchema.parse(session);
-    if (owner.user.kind !== principalKindSchema.enum.user) {
-      throw new ServicePrincipalForbiddenError({
-        action: 'manage service accounts',
-      });
-    }
-    return owner;
+  private owner(session: AuthContext['session']): string {
+    return this.sessionOwner.person({ session, action: managing });
   }
 
   /** The signed-in person's id, once their sign-in is fresh enough to change credentials. */
   private freshOwner(session: AuthContext['session']): string {
-    const owner = this.owner(session);
-    this.freshSession.assert(owner.session);
-    return owner.user.id;
+    return this.sessionOwner.freshPerson({ session, action: managing });
   }
 }

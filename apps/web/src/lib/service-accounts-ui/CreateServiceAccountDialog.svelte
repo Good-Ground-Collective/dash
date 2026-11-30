@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Checkbox, Dialog, RadioGroup } from 'bits-ui';
   import {
-    type ApiKeyScope,
-    apiKeyScopeSchema,
     type NewServiceAccount,
+    type SelectableApiKeyScope,
+    selectableApiKeyScopeSchema,
     type ServiceAccountKind,
     serviceAccountKindSchema,
   } from '#lib/api/service-account-contracts.ts';
@@ -45,10 +45,12 @@
   let name = $state('');
   let identifier = $state('');
   let description = $state('');
-  let scopes = $state<string[]>([...apiKeyScopeSchema.options]);
+  let scopes = $state<string[]>([...selectableApiKeyScopeSchema.options]);
 
-  let chosenScopes: ApiKeyScope[] = $derived(
-    apiKeyScopeSchema.options.filter((scope) => scopes.includes(scope)),
+  let chosenScopes: SelectableApiKeyScope[] = $derived(
+    selectableApiKeyScopeSchema.options.filter((scope) =>
+      scopes.includes(scope),
+    ),
   );
 
   const reset = (): void => {
@@ -56,7 +58,7 @@
     name = '';
     identifier = '';
     description = '';
-    scopes = [...apiKeyScopeSchema.options];
+    scopes = [...selectableApiKeyScopeSchema.options];
   };
 
   const submit = (event: SubmitEvent): void => {
@@ -177,7 +179,7 @@
             <fieldset class="scopes">
               <legend>Its keys may</legend>
               <Checkbox.Group bind:value={scopes} name="scopes">
-                {#each apiKeyScopeSchema.options as scope (scope)}
+                {#each selectableApiKeyScopeSchema.options as scope (scope)}
                   <label class="scope">
                     <Checkbox.Root value={scope}>
                       {#snippet child({ props: boxProps, checked })}

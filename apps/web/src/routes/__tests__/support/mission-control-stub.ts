@@ -6,6 +6,7 @@ import {
 } from 'node:http';
 import { ApiStubs } from './api/api-stubs.ts';
 import { AppearanceStub } from './appearance-stub.ts';
+import { BenchPairingStub } from './bench-pairing/bench-pairing-stub.ts';
 import { GithubStub } from './github/github-stub.ts';
 import { JiraSitesStub } from './jira/jira-sites-stub.ts';
 import { LiveStubs } from './live/live-stubs.ts';
@@ -29,17 +30,12 @@ import { WebAuthnOptions } from './webauthn-options.ts';
 /**
  * Stands in for Mission Control's `/api/auth` in the web e2e tests, which run without Postgres.
  * It speaks the same paths and error codes but trusts every WebAuthn response: the real checks
- * are Mission Control's own tests. `POST /__stub/reset` forgets everyone,
- * `POST /__stub/sign-in` signs a person straight in, `POST /__stub/age-session` makes
- * service account changes and new recovery codes answer `SESSION_NOT_FRESH` until the next
- * passkey sign-in, and `POST /__stub/viewer-photo?mode=` sets the viewer's photo (`ViewerPhotoStub`).
- * `POST /__stub/recovery-codes {codes}`, `POST /__stub/break-glass` and
- * `POST /__stub/expire-enrolments` drive recovery (see `RecoveryStub`), and
- * `/recovery-codes` answers as `RecoveryCodesStub` describes. `/integrations/github` and `/api/connections/:id/projects-token` are `GithubStub`,
- * `/onboarding/checklist` is `OnboardingStub`, `/objectives` is `ObjectivesStub`, `/briefings`,
- * `/briefing/regenerate`, `/api/needs-you`, `/summaries` and `/events` are `LiveStubs`, and
- * `/api/people/me/time-zone` is `TimeZoneStub`, with `GET /api/people/me/time-zone/__stub/saves`
- * counting what browsers sent. `/api/push` and `/api/benches` are `ApiStubs`. `/api/jira/sites` is `JiraSitesStub`.
+ * are Mission Control's own tests. `POST /__stub/reset` forgets everyone, `POST /__stub/sign-in`
+ * signs a person straight in, and `POST /__stub/age-session` makes changes that need a fresh
+ * sign-in answer `SESSION_NOT_FRESH` until the next passkey sign-in. Every other path belongs
+ * to the stub named for it, such as `RecoveryStub`, `GithubStub`, `LiveStubs` (which also
+ * answers `/summaries`), `ApiStubs` (`/api/push` and `/api/benches`), `JiraSitesStub` or
+ * `ViewerPhotoStub` (`POST /__stub/viewer-photo?mode=` sets the viewer's photo).
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -131,6 +127,7 @@ export class MissionControlStub {
       body,
       context: url.searchParams.get('context'),
       attachment: url.searchParams.get('authenticatorAttachment'),
+      userCode: url.searchParams.get('userCode'),
     });
     if (reply.cookie !== undefined) {
       response.setHeader('set-cookie', reply.cookie);
@@ -148,8 +145,12 @@ export class MissionControlStub {
     body: string;
     context: string | null;
     attachment: string | null;
+    userCode: string | null;
   }): StubReply {
     const { path, session, body } = props;
+    if (BenchPairingStub.serves(path)) {
+      return this.serviceAccounts.route(props);
+    }
     switch (path) {
       case '/__stub/reset':
         return this.reset();
@@ -176,6 +177,8 @@ export class MissionControlStub {
         return this.authenticate(body);
       case '/sign-out':
         return this.signOut(session);
+      case '/__stub/bench-pairings':
+        return this.serviceAccounts.route(props);
       default:
         return this.recovery.route(props) ?? this.manage(props);
     }
@@ -185,6 +188,7 @@ export class MissionControlStub {
     path: string;
     session: string | null;
     body: string;
+    userCode: string | null;
   }): StubReply {
     if (props.session === null) {
       return this.fail(401, 'UNAUTHORIZED');
@@ -196,6 +200,8 @@ export class MissionControlStub {
       case '/appearance/update':
         return this.appearance.save(props.body);
       case '/service-accounts/list':
+      case '/bench-pairing/lookup':
+      case '/bench-pairing/deny':
         return this.serviceAccounts.route(props);
       default:
         return this.sessionStale
