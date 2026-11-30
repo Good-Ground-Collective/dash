@@ -18,6 +18,10 @@ npm install --global @good-ground-collective/dash-hooks
 
 Then copy the `hooks` object from [`hooks/hooks.json`](hooks/hooks.json) (also exported as `@good-ground-collective/dash-hooks/hooks.json`) into `~/.claude/settings.json`. It runs `dash-hooks` from your `PATH`.
 
+### Upgrading
+
+After upgrading `dash-hooks`, stop any relay that is still running, or restart the machine. A relay keeps running the version it started with, and a relay from before the lock-directory scheme can't take the new per-session locks: it re-sends its current batch, never saves its cursor and never exits, and while it runs the hooks won't start a new one. To stop it, run `kill "$(cat ~/.local/state/dash/relay.pid)"` (use your `DASH_STATE_DIR` or `$XDG_STATE_HOME/dash` if you set one). The next hook starts a relay from the new version.
+
 ## Using it with Codex
 
 `dash-hooks` also runs under the Codex CLI. The harness is named by the `--harness claude-code|codex` flag and is never guessed from the payload; without the flag it is `claude-code`, so existing installs keep working. Each heartbeat records its harness in `harness`, which Mission Control stores and the Agents page shows as a label next to the session. A `--harness` value `dash-hooks` doesn't know writes nothing and logs why.
