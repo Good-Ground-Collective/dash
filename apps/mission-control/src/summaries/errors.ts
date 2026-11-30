@@ -53,6 +53,14 @@ export class SummaryWorkflowsNotRegisteredError extends Error {
   }
 }
 
+export class SummaryRetentionNotRegisteredError extends Error {
+  override name = 'SummaryRetentionNotRegisteredError';
+
+  constructor() {
+    super('Register the summary spend retention workflow before using it');
+  }
+}
+
 export class SummaryRunOutsideWorkflowError extends Error {
   override name = 'SummaryRunOutsideWorkflowError';
 

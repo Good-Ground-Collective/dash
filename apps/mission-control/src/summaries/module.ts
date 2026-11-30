@@ -8,10 +8,13 @@ import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { SummarySettingsRoutes } from '#src/summaries/exposures/summary-settings-routes/summary-settings-routes.ts';
 import type { SummarySettingsRepository } from '#src/summaries/repositories/summary-settings/summary-settings-repository.ts';
+import type { SummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';
 import type { SummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
+import { DbosSummarySpendRetention } from '#src/summaries/services/summary-spend-retention/summary-spend-retention.ts';
 
 const summariesModulePropsSchema = z.object({
   settings: z.custom<SummarySettingsRepository>(),
+  spend: z.custom<Pick<SummarySpendRepository, 'deleteSpentBefore'>>(),
   budget: z.custom<SummaryBudget>().nullable(),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   workflows: z.custom<SessionSummaryRequests & WorkflowModule>(),
@@ -28,11 +31,16 @@ export class SummariesModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   readonly requests: SessionSummaryRequests;
   private readonly workflows: WorkflowModule;
+  private readonly retention: DbosSummarySpendRetention;
 
   constructor(input: z.input<typeof summariesModulePropsSchema>) {
     const props = summariesModulePropsSchema.parse(input);
     this.workflows = props.workflows;
     this.requests = props.workflows;
+    this.retention = new DbosSummarySpendRetention({
+      spend: props.spend,
+      ownerTimeZone: props.ownerTimeZone,
+    });
     const routes = new SummarySettingsRoutes({
       settings: props.settings,
       budget: props.budget,
@@ -45,10 +53,12 @@ export class SummariesModule implements HttpModule, WorkflowModule {
   }
 
   async activate(): Promise<void> {
+    await this.retention.activate();
     await this.workflows.activate();
   }
 
   registerWorkflows(): void {
+    this.retention.registerWorkflows();
     this.workflows.registerWorkflows();
   }
 }

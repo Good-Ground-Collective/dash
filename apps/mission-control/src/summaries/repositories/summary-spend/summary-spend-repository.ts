@@ -1,4 +1,4 @@
-import { gte, sql } from 'drizzle-orm';
+import { gte, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
@@ -24,6 +24,8 @@ export interface SummarySpendRepository {
   record(spend: NewSummarySpend): Promise<void>;
   /** Micro-USD spent on summaries at or after `since`, failed attempts included. */
   spentSince(props: { since: Date }): Promise<number>;
+  /** Deletes spend recorded strictly before `cutoff` and says how many rows went. */
+  deleteSpentBefore(props: { cutoff: Date }): Promise<number>;
 }
 
 export class DrizzleSummarySpendRepository implements SummarySpendRepository {
@@ -55,5 +57,13 @@ export class DrizzleSummarySpendRepository implements SummarySpendRepository {
       .from(agentSummarySpendTable)
       .where(gte(agentSummarySpendTable.spentAt, props.since));
     return Number(row?.total ?? 0);
+  }
+
+  async deleteSpentBefore(props: { cutoff: Date }): Promise<number> {
+    const deleted = await this.database.orm
+      .delete(agentSummarySpendTable)
+      .where(lt(agentSummarySpendTable.spentAt, props.cutoff))
+      .returning({ id: agentSummarySpendTable.id });
+    return deleted.length;
   }
 }

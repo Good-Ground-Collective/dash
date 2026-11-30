@@ -40,6 +40,7 @@ class Served {
       modules: [
         new SummariesModule({
           settings: this.settings,
+          spend: this.spend,
           ownerTimeZone,
           budget: this.configured
             ? new SpendSummaryBudget({

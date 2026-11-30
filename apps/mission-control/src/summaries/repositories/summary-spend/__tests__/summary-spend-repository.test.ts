@@ -61,30 +61,70 @@ describe.skipIf(databaseUrl === null)('DrizzleSummarySpendRepository', () => {
       spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
     ).resolves.toBe(150);
   });
+});
 
-  it('is zero before anything is spent', async () => {
-    const { spend } = SummariesDatabase.required(store);
+describe.skipIf(databaseUrl === null)(
+  'DrizzleSummarySpendRepository pruning',
+  () => {
+    it('deletes spend strictly before the cutoff and leaves the month’s total alone', async () => {
+      const { spend } = SummariesDatabase.required(store);
+      for (const spentAt of [
+        '2026-09-30T23:59:59.000Z',
+        '2026-10-01T00:00:00.000Z',
+        '2026-11-05T00:00:00.000Z',
+      ]) {
+        await spend.record({
+          userId: adaId,
+          status: 'written',
+          model: null,
+          tokens,
+          costMicroUsd: 5,
+          spentAt: new Date(spentAt),
+        });
+      }
 
-    await expect(
-      spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
-    ).resolves.toBe(0);
-  });
+      await expect(
+        spend.deleteSpentBefore({
+          cutoff: new Date('2026-10-01T00:00:00.000Z'),
+        }),
+      ).resolves.toBe(1);
+      await expect(
+        spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+      ).resolves.toBe(5);
+      await expect(
+        spend.spentSince({ since: new Date('2026-01-01T00:00:00.000Z') }),
+      ).resolves.toBe(10);
+    });
+  },
+);
 
-  it('keeps a deleted person’s spend counting toward the month', async () => {
-    const { spend, database } = SummariesDatabase.required(store);
-    await spend.record({
-      userId: graceId,
-      status: 'written',
-      model: null,
-      tokens,
-      costMicroUsd: 77,
-      spentAt: new Date('2026-11-10T00:00:00.000Z'),
+describe.skipIf(databaseUrl === null)(
+  'DrizzleSummarySpendRepository totals',
+  () => {
+    it('is zero before anything is spent', async () => {
+      const { spend } = SummariesDatabase.required(store);
+
+      await expect(
+        spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+      ).resolves.toBe(0);
     });
 
-    await database.orm.execute(sql`delete from "user" where id = ${graceId}`);
+    it('keeps a deleted person’s spend counting toward the month', async () => {
+      const { spend, database } = SummariesDatabase.required(store);
+      await spend.record({
+        userId: graceId,
+        status: 'written',
+        model: null,
+        tokens,
+        costMicroUsd: 77,
+        spentAt: new Date('2026-11-10T00:00:00.000Z'),
+      });
 
-    await expect(
-      spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
-    ).resolves.toBe(77);
-  });
-});
+      await database.orm.execute(sql`delete from "user" where id = ${graceId}`);
+
+      await expect(
+        spend.spentSince({ since: new Date('2026-11-01T00:00:00.000Z') }),
+      ).resolves.toBe(77);
+    });
+  },
+);

@@ -19,7 +19,7 @@ export class InMemorySummarySettings implements SummarySettingsRepository {
 
 /** Summary spend in memory. */
 export class InMemorySummarySpend implements SummarySpendRepository {
-  readonly recorded: NewSummarySpend[] = [];
+  recorded: NewSummarySpend[] = [];
 
   async record(spend: NewSummarySpend): Promise<void> {
     this.recorded.push(spend);
@@ -29,5 +29,13 @@ export class InMemorySummarySpend implements SummarySpendRepository {
     return this.recorded
       .filter(({ spentAt }) => spentAt >= props.since)
       .reduce((total, { costMicroUsd }) => total + costMicroUsd, 0);
+  }
+
+  async deleteSpentBefore(props: { cutoff: Date }): Promise<number> {
+    const before = this.recorded.length;
+    this.recorded = this.recorded.filter(
+      ({ spentAt }) => spentAt >= props.cutoff,
+    );
+    return before - this.recorded.length;
   }
 }

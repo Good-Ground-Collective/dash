@@ -164,6 +164,7 @@ const summaryBudget =
       });
 const summaries = new SummariesModule({
   settings: summarySettings,
+  spend: summarySpend,
   budget: summaryBudget,
   ownerTimeZone,
   identity: auth.identity,
