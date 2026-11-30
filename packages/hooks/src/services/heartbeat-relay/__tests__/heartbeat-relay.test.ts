@@ -62,6 +62,18 @@ describe('FakeTimers.fire', () => {
   });
 });
 
+describe('FakeTimers.runUntil', () => {
+  it('keeps fake time still while the relay waits on a slow Mission Control', async () => {
+    await state.writeTurns(1);
+    ingest.responseDelayMs = 400;
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(ingest.requests).toBe(1);
+    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+  });
+});
+
 describe('OutboxHeartbeatRelay', () => {
   it(
     'sends a session in order across batches and exits once the outbox is drained',

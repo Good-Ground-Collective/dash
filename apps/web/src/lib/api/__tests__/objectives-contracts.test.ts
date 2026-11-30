@@ -8,6 +8,7 @@ import {
 const epic = {
   id: 'I_10',
   connectionId: '10000000-0000-4000-8000-000000000001',
+  provider: 'github',
   title: 'Sign-up flow',
   url: 'https://github.com/acme/app/issues/10',
   status: 'active',
@@ -54,6 +55,7 @@ describe('objectivesSchema', () => {
       connections: [
         {
           id: epic.connectionId,
+          provider: 'github',
           accountLogin: 'acme',
           lastSyncedAt: '2026-11-26T12:00:00.000Z',
           lastError: null,
@@ -75,6 +77,9 @@ describe('objectivesSchema', () => {
     expect(objectives.initiatives[0]?.epics[0]?.lastActivityAt).toEqual(
       new Date('2026-11-25T09:00:00.000Z'),
     );
+    expect(objectives.connections[0]?.provider).toBe('github');
+    expect(objectives.initiatives[0]?.provider).toBe('github');
+    expect(objectives.initiatives[0]?.epics[0]?.provider).toBe('github');
     expect(objectives.initiatives[0]?.epics[0]?.tasks).toEqual(epic.tasks);
     expect(objectives.initiatives[0]?.progress).toEqual({
       source: 'manual',

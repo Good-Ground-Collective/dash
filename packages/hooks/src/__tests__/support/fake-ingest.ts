@@ -5,6 +5,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import { text } from 'node:stream/consumers';
+import { setTimeout as realDelay } from 'node:timers/promises';
 
 import { z } from 'zod';
 
@@ -30,6 +31,8 @@ export class FakeIngest {
   readonly invalidSeqs = new Set<number>();
   mode: FakeIngestMode = 'up';
   refusalStatus: 401 | 403 = 401;
+  /** Real milliseconds each request takes to answer, for a slow Mission Control. */
+  responseDelayMs = 0;
   requests = 0;
   sent = 0;
 
@@ -87,6 +90,9 @@ export class FakeIngest {
     response: ServerResponse,
   ): Promise<void> {
     this.requests += 1;
+    if (this.responseDelayMs > 0) {
+      await realDelay(this.responseDelayMs);
+    }
     const body = batchSchema.parse(JSON.parse(await text(request)));
     const expectedPath = `/api/agents/${FakeIngest.REPORTER}/heartbeats/batch`;
     const authorized =

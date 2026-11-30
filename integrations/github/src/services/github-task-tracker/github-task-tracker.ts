@@ -33,6 +33,8 @@ import {
   InstallationGithubEpicPages,
   PersonalGithubEpicPages,
 } from '#src/services/github-task-tracker/github-epic-pages.ts';
+import { GithubFollowedProjects } from '#src/services/github-task-tracker/github-followed-projects.ts';
+import type { ProjectList } from '#src/services/github-task-tracker/github-project-list.ts';
 import { GithubReadBudgets } from '#src/services/github-task-tracker/github-read-budgets.ts';
 import {
   type FoundTicket,
@@ -60,12 +62,6 @@ const githubTrackerQuerySchema = trackerQuerySchema.extend({
 /** Whether an epic's priority came from a Project's Priority field or its `P1`–`P3` label. */
 type PrioritySource = 'field' | 'label';
 
-interface ProjectList {
-  projects: GithubProject[];
-  truncated: boolean;
-  pages: EpicPages;
-}
-
 interface ReadEpics {
   epics: Map<string, Epic>;
   prioritySources: Map<string, PrioritySource>;
@@ -74,17 +70,19 @@ interface ReadEpics {
 }
 
 /**
- * Reads an organisation's Projects as initiatives, the `epic`-labelled issues in each as
+ * Reads an organisation's Projects as initiatives, or only the ones a query names by
+ * `projectIds`, however long ago they were updated, the `epic`-labelled issues in each as
  * epics and their sub-issues, in order, as tickets, with an installation token. At most
- * `maxProjects` Projects (most recently updated first), `epicPageSize × maxEpicPages` epics
- * a Project and `maxTicketsPerEpic` tickets an epic, so a read sends at most 21 epic queries
- * and one details query for every hundred tickets found: the labels, assignees, latest
+ * `maxProjects` Projects (most recently updated first), or `maxFollowedProjects` when
+ * `projectIds` name them, `epicPageSize × maxEpicPages` epics a Project and
+ * `maxTicketsPerEpic` tickets an epic, so a read sends at most 21 epic queries (101 with
+ * `projectIds`) and one details query for every hundred tickets found: the labels, assignees, latest
  * comment and closing pull requests of a sub-issue are asked for once per ticket found, not
  * under every possible sub-issue of every epic page, which GitHub would price per parent.
  * GitHub gives apps no access to Projects a personal account owns. With the owner's
  * `projectsToken` the Projects of a personal account are listed and their items found with
  * that token, and the issues and sub-issues are still read with the installation token, at
- * most 41 epic queries and the details queries.
+ * most 41 epic queries (201 with `projectIds`) and the details queries.
  *
  * Every answer, the token's included, carries GitHub's `rateLimit`. A read stops with
  * `TrackerRateLimitedError` when GitHub refuses it or leaves too little of the hour of the
@@ -104,7 +102,7 @@ export class GithubTaskTracker implements TaskTracker {
   }
 
   async read(query: TrackerQuery): Promise<TrackerSnapshot> {
-    const { account, installationId, projectsToken } =
+    const { account, installationId, projectsToken, projectIds } =
       githubTrackerQuerySchema.parse(query);
     const personalToken =
       account.kind === 'organization' ? undefined : projectsToken;
@@ -120,6 +118,7 @@ export class GithubTaskTracker implements TaskTracker {
         installationId,
         login: account.login,
         personalToken,
+        projectIds,
       }),
     );
   }
@@ -128,8 +127,9 @@ export class GithubTaskTracker implements TaskTracker {
     installationId: string;
     login: string;
     personalToken: string | undefined;
+    projectIds: readonly string[] | undefined;
   }): Promise<TrackerSnapshot> {
-    const { installationId, login, personalToken } = props;
+    const { installationId, login, personalToken, projectIds } = props;
     const budgets = new GithubReadBudgets();
     const installation = budgets.installation.meter(
       await this.graphql.forInstallation(installationId),
@@ -139,12 +139,14 @@ export class GithubTaskTracker implements TaskTracker {
         ? await GithubTaskTracker.organisationProjects({
             installation,
             login,
+            projectIds,
           })
         : await this.personalProjects({
             installation,
             login,
             token: personalToken,
             budgets,
+            projectIds,
           });
     const read: ReadEpics = {
       epics: new Map(),
@@ -184,9 +186,22 @@ export class GithubTaskTracker implements TaskTracker {
     login: string;
     token: string;
     budgets: GithubReadBudgets;
+    projectIds: readonly string[] | undefined;
   }): Promise<ProjectList> {
-    const { budgets } = props;
+    const { budgets, projectIds } = props;
     const token = budgets.token.meter(this.tokenGraphql.forToken(props.token));
+    const pages = new PersonalGithubEpicPages({
+      token,
+      installation: props.installation,
+    });
+    if (projectIds !== undefined) {
+      return new GithubFollowedProjects().list({
+        call: token,
+        ids: projectIds,
+        pages,
+      });
+    }
+
     const data = githubUserProjectsDataSchema.parse(
       await token({
         query: githubTrackerQueries.userProjects,
@@ -196,17 +211,26 @@ export class GithubTaskTracker implements TaskTracker {
     return {
       projects: data.user?.projectsV2.nodes ?? [],
       truncated: data.user?.projectsV2.pageInfo.hasNextPage ?? false,
-      pages: new PersonalGithubEpicPages({
-        token,
-        installation: props.installation,
-      }),
+      pages,
     };
   }
 
   private static async organisationProjects(props: {
     installation: GraphqlCall;
     login: string;
+    projectIds: readonly string[] | undefined;
   }): Promise<ProjectList> {
+    const pages = new InstallationGithubEpicPages({
+      installation: props.installation,
+    });
+    if (props.projectIds !== undefined) {
+      return new GithubFollowedProjects().list({
+        call: props.installation,
+        ids: props.projectIds,
+        pages,
+      });
+    }
+
     const data = githubProjectsDataSchema.parse(
       await props.installation({
         query: githubTrackerQueries.projects,
@@ -216,9 +240,7 @@ export class GithubTaskTracker implements TaskTracker {
     return {
       projects: data.organization?.projectsV2.nodes ?? [],
       truncated: data.organization?.projectsV2.pageInfo.hasNextPage ?? false,
-      pages: new InstallationGithubEpicPages({
-        installation: props.installation,
-      }),
+      pages,
     };
   }
 

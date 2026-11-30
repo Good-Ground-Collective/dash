@@ -57,7 +57,12 @@ export interface ObjectiveRow {
   tasks: ObjectiveTaskList;
   hints: string[];
   dueAfterInitiative: boolean;
+  /** The tracker the row links out to, as link-out copy names it: “Open on GitHub”. */
+  sourceLabel: string;
 }
+
+/** The only tracker the feed carries today. */
+const defaultSourceLabel = 'GitHub';
 
 const hintLabels = {
   all_tickets_closed: 'All tickets closed',
@@ -105,6 +110,7 @@ export class ObjectiveRows {
       hints: objective.hints.map((hint) => hintLabels[hint]),
       dueAfterInitiative:
         'dueAfterInitiative' in objective && objective.dueAfterInitiative,
+      sourceLabel: defaultSourceLabel,
     };
   }
 

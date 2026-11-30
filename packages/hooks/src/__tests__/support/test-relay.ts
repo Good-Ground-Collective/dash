@@ -4,6 +4,7 @@ import { type MockInstance, vi } from 'vitest';
 
 import type { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
+import { RelaySleeps } from '#src/__tests__/support/relay-sleeps.js';
 import type { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import {
   OutboxHeartbeatRelay,
@@ -29,6 +30,7 @@ export class TestRelay {
     TestRelay.BOUND.state = props.state;
     TestRelay.BOUND.ingest = props.ingest;
     TestRelay.BOUND.runs = [];
+    RelaySleeps.track();
   }
 
   /** Settles once every relay started since `bind` has finished, however it finished. */

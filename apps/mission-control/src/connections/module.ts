@@ -2,19 +2,20 @@ import {
   type ConnectFlow,
   connectFlowCapability,
   type IntegrationRegistry,
-  projectsTokenCapability,
 } from '@dash/integrations-core';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
+import type { GithubProjectFollowing } from '#src/connections/contracts/github-project-following.ts';
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
 import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
 import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
-import { JiraFollowRoutes } from '#src/connections/exposures/jira-follow-routes/jira-follow-routes.ts';
-import { JiraSiteRoutes } from '#src/connections/exposures/jira-site-routes/jira-site-routes.ts';
-import { ProjectsTokenRoutes } from '#src/connections/exposures/projects-token-routes/projects-token-routes.ts';
+import {
+  SettingsRoutes,
+  type SettingsRoute,
+} from '#src/connections/exposures/settings-routes/settings-routes.ts';
 import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
@@ -42,7 +43,6 @@ import {
   WindowProjectsTokenThrottle,
 } from '#src/connections/services/projects-token-throttle/projects-token-throttle.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
-import { VaultedProjectsTokens } from '#src/connections/services/projects-tokens/projects-tokens.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import {
   DbosWebhookDispatch,
@@ -106,6 +106,13 @@ const connectionsModulePropsSchema = z.object({
     .describe(
       'Where the ideas and epics followed on each Jira site are kept, and who is told when they change. Null leaves the follow routes off.',
     ),
+  githubProjectFollowing: z
+    .custom<GithubProjectFollowing>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Where the GitHub Projects followed on each connection are kept, and who is told when they change. Null leaves the Project follow routes off.',
+    ),
   baseUrl: webOriginSchema,
   webOrigin: webOriginSchema,
   listeners: z
@@ -120,12 +127,7 @@ const connectionsModulePropsSchema = z.object({
 type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 
 type ProviderRoutes =
-  | AccountsRoutes
-  | ConnectRoutes
-  | JiraFollowRoutes
-  | JiraSiteRoutes
-  | ProjectsTokenRoutes
-  | WebhookRoutes;
+  AccountsRoutes | ConnectRoutes | SettingsRoute | WebhookRoutes;
 
 /**
  * `owned` connections: for every registered integration that offers a connect flow, the
@@ -134,7 +136,9 @@ type ProviderRoutes =
  * `/integrations/<provider>`, the workflows that process and prune stored deliveries, and the
  * one that lifts a suspension the provider no longer reports, and, when a vault is given, the
  * routes for the personal Projects token of a personal-account connection. When a Jira vault
- * is given and a provider checks site credentials, the routes for a person's Jira sites.
+ * is given and a provider checks site credentials, the routes for a person's Jira sites. When
+ * Project follows are given and a provider lists an account's Projects, the routes to choose
+ * which of a connection's Projects Dash reads.
  * Provider-neutral: it reaches providers only through `connectFlowCapability` and `projectsTokenCapability`.
  */
 export class ConnectionsModule implements HttpModule, WorkflowModule {
@@ -191,7 +195,7 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       );
     }
 
-    routes.push(...ConnectionsModule.guestRoutes(props));
+    routes.push(...SettingsRoutes.offered(props));
 
     this.owned = owned;
     this.plugin = async (app) => {
@@ -211,48 +215,6 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     for (const workflows of this.workflows) {
       await workflows.activate();
     }
-  }
-
-  private static guestRoutes(module: ConnectionsModuleProps): ProviderRoutes[] {
-    return [
-      ConnectionsModule.projectsTokenRoutes(module),
-      JiraSiteRoutes.offered({
-        registry: module.registry,
-        vault: module.jiraSiteVault,
-        throttle: module.jiraSiteThrottle,
-        identity: module.identity,
-      }),
-      JiraFollowRoutes.offered({
-        registry: module.registry,
-        vault: module.jiraSiteVault,
-        following: module.jiraFollowing,
-        identity: module.identity,
-      }),
-    ].filter((guest) => guest !== null);
-  }
-
-  private static projectsTokenRoutes(
-    module: ConnectionsModuleProps,
-  ): ProjectsTokenRoutes | null {
-    if (module.projectsTokenVault === null) {
-      return null;
-    }
-    return new ProjectsTokenRoutes({
-      tokens: new VaultedProjectsTokens({
-        connections: module.connections,
-        vault: module.projectsTokenVault,
-        inspectors: new Map(
-          module.registry
-            .offering(projectsTokenCapability)
-            .map(({ integration, implementation }) => [
-              integration.provider,
-              implementation,
-            ]),
-        ),
-        throttle: module.projectsTokenThrottle,
-      }),
-      identity: module.identity,
-    });
   }
 
   private static scheduledWorkflows(props: {

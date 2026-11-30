@@ -21,7 +21,9 @@
   </ul>
   {#if tasks.hiddenCount > 0}
     <a class="more" href={row.href} target="_blank" rel="noreferrer">
-      {tasks.hiddenCount} more on GitHub<span class="visually-hidden">
+      {tasks.hiddenCount} more on {row.sourceLabel}<span
+        class="visually-hidden"
+      >
         : {row.title}
       </span>
     </a>
