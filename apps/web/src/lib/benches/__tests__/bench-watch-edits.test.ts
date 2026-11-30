@@ -135,3 +135,19 @@ describe('BenchWatchEdits unknown names, restore and reset', () => {
     ).toBeNull();
   });
 });
+
+describe('BenchWatchEdits remove of an added default', () => {
+  it('removes an added default in one edit by dropping it from added and skipping it', () => {
+    expect(
+      BenchWatchEdits.apply({
+        overrides: { ...none, added: ['claude'] },
+        defaults,
+        edit: { kind: 'remove', name: 'claude' },
+      }),
+    ).toEqual({
+      added: [],
+      removed: ['claude'],
+      samplingIntervalSeconds: null,
+    });
+  });
+});

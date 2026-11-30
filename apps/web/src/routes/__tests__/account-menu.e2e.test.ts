@@ -64,6 +64,7 @@ const settingsSections = [
   { href: '/settings/github', label: 'Connections' },
   { href: '/settings/watched-checks', label: 'Watched checks' },
   { href: '/settings/service-accounts', label: 'Service accounts' },
+  { href: '/settings/benches', label: 'Benches' },
   { href: '/settings/briefings', label: 'Spend' },
 ] as const;
 

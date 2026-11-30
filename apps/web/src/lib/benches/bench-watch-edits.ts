@@ -63,18 +63,12 @@ export class BenchWatchEdits {
     name: string;
   }): BenchOverrides {
     const { overrides, defaults, name } = props;
-    if (overrides.added.includes(name)) {
-      return {
-        ...overrides,
-        added: overrides.added.filter((added) => added !== name),
-      };
-    }
-    if (
-      defaults?.includes(name) === true &&
-      !overrides.removed.includes(name)
-    ) {
-      return { ...overrides, removed: [...overrides.removed, name] };
-    }
-    return overrides;
+    const isDefault = defaults?.includes(name) === true;
+    const added = overrides.added.filter((entry) => entry !== name);
+    const removed =
+      isDefault && !overrides.removed.includes(name)
+        ? [...overrides.removed, name]
+        : overrides.removed;
+    return { ...overrides, added, removed };
   }
 }
