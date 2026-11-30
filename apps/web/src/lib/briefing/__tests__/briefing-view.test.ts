@@ -13,7 +13,7 @@ const now = new Date('2026-11-27T12:00:00Z');
 
 class Sample {
   static view(state: BriefingState): BriefingView {
-    return new BriefingView({ state });
+    return new BriefingView({ state, now });
   }
 
   static loaded(overrides: Parameters<typeof SampleBriefings.briefings>[0]) {
@@ -52,8 +52,20 @@ describe('BriefingView, a good briefing', () => {
     ]);
   });
 
-  it('says only when it was generated, never how old its data is', () => {
+  it('says when it was generated', () => {
     expect(view.generated).toBe('Generated 20 minutes ago');
+  });
+
+  it('moves the generated age on when only the clock advances', () => {
+    const later = new BriefingView({
+      state: {
+        status: 'loaded',
+        briefings: SampleBriefings.briefings({}),
+      },
+      now: new Date(now.getTime() + 60 * 60_000),
+    });
+
+    expect(later.generated).toBe('Generated 1 hour ago');
   });
 
   it('lists the sources that held something', () => {

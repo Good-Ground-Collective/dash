@@ -70,7 +70,7 @@
   {/if}
   {#if feed !== null}
     {#if data.briefing !== null}
-      <BriefingCard briefing={data.briefing} />
+      <BriefingCard briefing={data.briefing} {now} />
     {/if}
     <div class="columns">
       <div class="column main">

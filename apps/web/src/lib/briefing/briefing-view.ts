@@ -15,17 +15,20 @@ export type BriefingCardStatus = 'failed' | 'unconfigured' | 'empty' | 'ready';
 
 export const briefingViewPropsSchema = z.object({
   state: z.custom<BriefingState>(),
+  now: z.date(),
 });
 
 export type BriefingViewProps = z.input<typeof briefingViewPropsSchema>;
 
-/** What the Briefing card shows for the briefings it holds. */
+/** What the Briefing card shows for the briefings it holds at `now`. */
 export class BriefingView {
   private readonly state: BriefingState;
+  private readonly now: Date;
 
   constructor(props: BriefingViewProps) {
     const valid = briefingViewPropsSchema.parse(props);
     this.state = valid.state;
+    this.now = valid.now;
   }
 
   get status(): BriefingCardStatus {
@@ -49,7 +52,10 @@ export class BriefingView {
     const latest = this.loaded?.latest;
     return latest === null || latest === undefined
       ? null
-      : BriefingWording.generated(latest.finishedAt);
+      : BriefingWording.generated({
+          when: latest.finishedAt,
+          now: this.now,
+        });
   }
 
   get sources(): string[] {
@@ -66,7 +72,9 @@ export class BriefingView {
     const newer =
       latest === null ||
       lastRun.finishedAt.getTime() > latest.finishedAt.getTime();
-    return newer ? BriefingWording.lastRunNote(lastRun) : null;
+    return newer
+      ? BriefingWording.lastRunNote({ run: lastRun, now: this.now })
+      : null;
   }
 
   get budgetNote(): string | null {
