@@ -58,7 +58,55 @@ describe('GET /api/needs-you', () => {
 
     const items = await served.openNeedsYou();
 
-    expect(items.map((item) => item.sessionId)).toEqual(['newer', 'older']);
+    expect(
+      items.map((item) =>
+        item.kind === 'orphaned_objective' ? '' : item.sessionId,
+      ),
+    ).toEqual(['newer', 'older']);
+  });
+});
+
+describe('GET /api/needs-you objectives', () => {
+  it("lists only the viewer's own orphaned objective items beside every agent item", async () => {
+    const owner = served.accounts.personIdOf({ email: 'ada@example.com' });
+    const grace = await served.accounts.signIn({ email: 'grace@example.com' });
+    const graceId = served.accounts.personIdOf({ email: 'grace@example.com' });
+    await served.heartbeat({
+      sessionId: 'asked',
+      seq: 1,
+      status: 'question',
+      question,
+    });
+    await served.needsYouItems.openForObjective({
+      userId: owner,
+      nodeId: 'initiative-mine',
+      title: 'Mine',
+    });
+    await served.needsYouItems.openForObjective({
+      userId: graceId,
+      nodeId: 'initiative-hers',
+      title: 'Hers',
+    });
+
+    const mine = await served.openNeedsYou();
+    const hers = await served.openNeedsYou({ cookie: grace });
+
+    expect(mine.map((item) => item.kind).toSorted()).toEqual([
+      'needs_input',
+      'orphaned_objective',
+    ]);
+    expect(
+      mine.filter((item) => item.kind === 'orphaned_objective'),
+    ).toMatchObject([
+      { objective: { nodeId: 'initiative-mine', title: 'Mine' } },
+    ]);
+    expect(hers.map((item) => item.kind).toSorted()).toEqual([
+      'needs_input',
+      'orphaned_objective',
+    ]);
+    expect(
+      hers.filter((item) => item.kind === 'orphaned_objective'),
+    ).toMatchObject([{ objective: { nodeId: 'initiative-hers' } }]);
   });
 });
 
