@@ -61,11 +61,18 @@ export class OwnedGithubSource implements GithubSource {
       ).toISOString(),
       since: new Date(Date.now() - recentActivityRetentionMs).toISOString(),
     });
-    return {
+    const snapshot: GithubSnapshot = {
       viewerLogin,
       records: ActivityRecords.from({ activity, viewerLogin }),
       releaseReads: ActivityRecords.releaseReads(activity),
       truncated: activity.truncated,
     };
+    if (activity.cost !== undefined) {
+      snapshot.cost = activity.cost;
+    }
+    if (activity.readAgainAfter !== undefined) {
+      snapshot.readAgainAfter = activity.readAgainAfter;
+    }
+    return snapshot;
   }
 }

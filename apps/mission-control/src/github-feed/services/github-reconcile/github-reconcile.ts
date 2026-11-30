@@ -1,7 +1,12 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { ConnectionKind } from '#src/github-feed/contracts/github-records.ts';
-import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
+import type {
+  GithubSnapshot,
+  GithubSource,
+} from '#src/github-feed/contracts/github-source.ts';
 import {
   ConnectionNotReadableError,
   ConnectorUnknownError,
@@ -35,6 +40,7 @@ export interface GithubReconcile {
   staleConnections(): Promise<StaleConnection[]>;
   dueConnectionIds(): Promise<string[]>;
   connectionIdsOf(props: { userId: string }): Promise<string[]>;
+  /** Reads the connection unless it is paused until GitHub's budget is back, in which case the outcome is `skipped` and GitHub is not called. */
   syncConnection(props: { connectionId: string }): Promise<SyncOutcome>;
 }
 
@@ -96,6 +102,13 @@ export class SourcedGithubReconcile implements GithubReconcile {
     }
 
     const attemptedAt = new Date();
+    if (
+      target.rateLimitedUntil !== null &&
+      target.rateLimitedUntil > attemptedAt
+    ) {
+      return { status: 'skipped' };
+    }
+
     try {
       if (target.suspended) {
         throw new InstallationSuspendedError();
@@ -109,16 +122,56 @@ export class SourcedGithubReconcile implements GithubReconcile {
         truncated: snapshot.truncated,
         syncedAt: attemptedAt,
       });
+      await this.pauseAfterSpentBudget({
+        connectionId: target.connectionId,
+        snapshot,
+        attemptedAt,
+      });
       return { status: applied ? 'synced' : 'stale' };
     } catch (thrown) {
       const error =
         thrown instanceof Error ? thrown : new Error('A non-error was thrown');
-      await this.writer.recordFailure({
+      const failure = {
         connectionId: target.connectionId,
         error: SourcedGithubReconcile.describe(error),
         attemptedAt,
-      });
+      };
+      await this.writer.recordFailure(
+        error instanceof TrackerRateLimitedError
+          ? { ...failure, rateLimitedUntil: error.resetAt }
+          : failure,
+      );
       return { status: 'failed', error: this.errorDescriber.describe(error) };
+    }
+  }
+
+  /**
+   * Logs what a read cost, and when it left GitHub's budget nearly spent records the same
+   * rate-limit message a refused read would, so no read of the connection starts before the
+   * budget is back. The rows the read stored stay.
+   */
+  private async pauseAfterSpentBudget(props: {
+    connectionId: string;
+    snapshot: GithubSnapshot;
+    attemptedAt: Date;
+  }): Promise<void> {
+    const { snapshot } = props;
+    if (snapshot.cost !== undefined) {
+      DBOS.logger.debug(
+        `GitHub feed read of connection ${props.connectionId} cost ${String(snapshot.cost.points)} points, ${String(snapshot.cost.remaining)} left until ${snapshot.cost.resetAt}`,
+      );
+    }
+    if (snapshot.readAgainAfter !== undefined) {
+      const error = new TrackerRateLimitedError({
+        provider: 'github',
+        resetAt: new Date(snapshot.readAgainAfter),
+      });
+      await this.writer.recordFailure({
+        connectionId: props.connectionId,
+        error: SourcedGithubReconcile.describe(error),
+        attemptedAt: props.attemptedAt,
+        rateLimitedUntil: error.resetAt,
+      });
     }
   }
 
@@ -133,6 +186,9 @@ export class SourcedGithubReconcile implements GithubReconcile {
       error instanceof InstallationSuspendedError
     ) {
       return error.message;
+    }
+    if (error instanceof TrackerRateLimitedError) {
+      return `GitHub’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;
     }
     if (
       error instanceof ConnectionNotReadableError ||

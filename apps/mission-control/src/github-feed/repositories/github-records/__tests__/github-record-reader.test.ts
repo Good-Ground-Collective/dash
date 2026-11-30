@@ -178,3 +178,89 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+const resetAt = new Date(fixedNow.getTime() + 45 * 60_000);
+const read = {
+  connectionId: ownedId,
+  viewerLogin: 'ada',
+  records,
+  releaseReads: [],
+  truncated: false,
+};
+
+class Paused {
+  static async targets() {
+    return GithubRecordsDatabase.required(store).reader.syncTargets({
+      connectionId: ownedId,
+      kinds: ['owned'],
+      limit: 1,
+    });
+  }
+
+  static async rateLimited() {
+    await GithubRecordsDatabase.required(store).writer.recordFailure({
+      connectionId: ownedId,
+      error: 'rate limited',
+      attemptedAt: fixedNow,
+      rateLimitedUntil: resetAt,
+    });
+  }
+}
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader rate limit pause',
+  () => {
+    it('lists a connection never read with no pause', async () => {
+      expect(await Paused.targets()).toMatchObject([
+        { rateLimitedUntil: null },
+      ]);
+    });
+
+    it('hands the reset time a failure stored to the next read of the connection, beside the last good rows', async () => {
+      await GithubRecordsDatabase.required(store).writer.replace({
+        ...read,
+        syncedAt: fixedNow,
+      });
+      await GithubRecordsDatabase.required(store).writer.recordFailure({
+        connectionId: ownedId,
+        error: 'rate limited',
+        attemptedAt: new Date(fixedNow.getTime() + 60_000),
+        rateLimitedUntil: resetAt,
+      });
+
+      const [owned] = await GithubRecordsDatabase.required(
+        store,
+      ).reader.recordsFor({ connectedBy: adaId });
+      expect(owned).toMatchObject({ lastError: 'rate limited' });
+      expect(owned?.records.pullRequests).toHaveLength(2);
+      expect(await Paused.targets()).toMatchObject([
+        { rateLimitedUntil: resetAt },
+      ]);
+    });
+
+    it('ends the pause when a later read is applied', async () => {
+      await Paused.rateLimited();
+      await GithubRecordsDatabase.required(store).writer.replace({
+        ...read,
+        syncedAt: resetAt,
+      });
+
+      expect(await Paused.targets()).toMatchObject([
+        { rateLimitedUntil: null },
+      ]);
+    });
+
+    it('ends the pause when a later failure is not a rate limit', async () => {
+      await Paused.rateLimited();
+      await GithubRecordsDatabase.required(store).writer.recordFailure({
+        connectionId: ownedId,
+        error: 'GitHub answered 502.',
+        attemptedAt: resetAt,
+      });
+
+      expect(await Paused.targets()).toMatchObject([
+        { rateLimitedUntil: null },
+      ]);
+    });
+  },
+);

@@ -232,6 +232,13 @@
       "when": 1796005617695,
       "tag": "0032_objective_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796006755119,
+      "tag": "0033_feed_rate_limit",
+      "breakpoints": true
     }
   ]
 }

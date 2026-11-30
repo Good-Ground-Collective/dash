@@ -1,10 +1,12 @@
+import type { ReadBudgetReport } from '@dash/integrations-core';
+
 import type {
   ConnectionKind,
   GithubRecords,
   GithubReleaseRead,
 } from '#src/github-feed/contracts/github-records.ts';
 
-/** A GitHub connection as a source reads it. `owned` ones carry their installation; `guest` ones will carry a personal token instead. */
+/** A GitHub connection as a source reads it. `rateLimitedUntil` is when GitHub's budget for it is back, when a read found it spent. `owned` ones carry their installation; `guest` ones will carry a personal token instead. */
 export interface GithubSyncTarget {
   connectionId: string;
   kind: ConnectionKind;
@@ -12,6 +14,7 @@ export interface GithubSyncTarget {
   account: { login: string; kind: 'organization' | 'user' };
   connectedBy: string | null;
   suspended: boolean;
+  rateLimitedUntil: Date | null;
 }
 
 /** One read of a connection, for the person it was read for. */
@@ -20,6 +23,8 @@ export interface GithubSnapshot {
   records: GithubRecords;
   releaseReads: GithubReleaseRead[];
   truncated: boolean;
+  cost?: ReadBudgetReport['cost'];
+  readAgainAfter?: ReadBudgetReport['readAgainAfter'];
 }
 
 /**
