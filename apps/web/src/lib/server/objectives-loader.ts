@@ -50,12 +50,22 @@ export class MissionControlObjectivesLoader implements ObjectivesLoader {
     }
   };
 
-  /** Only asked when the filtered list is empty, to tell “none yet” from “all hidden”. */
+  /**
+   * Only asked when the filtered list is empty, to tell “none yet” from “all hidden”.
+   * The main read already succeeded, so a failure here answers “none yet” instead of failing the panel.
+   */
   private async anyHidden(client: ObjectivesClient): Promise<boolean> {
-    const everything = await client.list({
-      statuses: ['active', 'parked', 'done'],
-    });
-    return everything.initiatives.length > 0;
+    try {
+      const everything = await client.list({
+        statuses: ['active', 'parked', 'done'],
+      });
+      return everything.initiatives.length > 0;
+    } catch (error) {
+      console.warn(
+        `Mission Control did not say whether objectives are hidden: ${String(error)}`,
+      );
+      return false;
+    }
   }
 
   private client(event: ObjectivesLoadEvent): ObjectivesClient {

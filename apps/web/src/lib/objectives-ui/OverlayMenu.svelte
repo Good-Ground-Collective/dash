@@ -15,13 +15,20 @@
   }: { id: string; title: string; actions: OverlayActionSet } = $props();
 
   let open = $state(false);
+  /** The action result already showing when the menu last opened; its error belongs to an earlier visit. */
+  let staleForm: unknown = $state.raw(null);
 
   let failure = $derived.by(() => {
+    if (page.form === staleForm) return null;
     const result = overlayResultSchema.safeParse(page.form);
     return result.success && result.data.overlay.id === id
       ? result.data.overlay.message
       : null;
   });
+
+  const opened = (next: boolean): void => {
+    if (next) staleForm = page.form;
+  };
 
   let editable = $derived(
     actions.priority !== null ||
@@ -37,7 +44,7 @@
     };
 </script>
 
-<Popover.Root bind:open>
+<Popover.Root bind:open onOpenChange={opened}>
   <Popover.Trigger>
     {#snippet child({ props })}
       <button {...props} class="trigger" aria-label={`Change ${title}`}>
