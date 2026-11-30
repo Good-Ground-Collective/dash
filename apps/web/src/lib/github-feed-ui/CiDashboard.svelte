@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getCheckInspector } from '#lib/github-feed/check-inspector.ts';
+  import { getCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import type { CiView } from '#lib/github-feed/ci-view.ts';
   import CiTiles from '#lib/github-feed-ui/CiTiles.svelte';
   import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';

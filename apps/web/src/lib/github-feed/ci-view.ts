@@ -4,12 +4,11 @@ import type {
   GithubFeedDefaultBranch,
   GithubFeedMyPullRequest,
 } from '#lib/api/github-feed-contracts.ts';
+import { CiPanels } from '#lib/github-feed/ci-panels.ts';
 import {
-  CiPanels,
-  pullPanelPrefix,
   repoPanelPrefix,
   tilePanelPrefix,
-} from '#lib/github-feed/ci-panels.ts';
+} from '#lib/github-feed/ci-panel-ids.ts';
 import type {
   CiAttention,
   CiPanel,
@@ -177,16 +176,14 @@ export class CiView {
         id: `${repoPanelPrefix}${branch.repository.fullName}`,
         title: `${branch.repository.fullName} · ${branch.branch}`,
         detail: matching.map(({ check }) => check.name).join(', '),
-        panel: `${repoPanelPrefix}${branch.repository.fullName}`,
         failingChecks: FailingChecks.forBranch(branch),
       };
       return [line];
     });
     const pulls = this.failingPulls.map((pull): CiAttention => ({
-      id: `${pullPanelPrefix}${pull.id}`,
+      id: pull.id,
       title: `${pull.repository.fullName}#${pull.number}`,
       detail: CiPanels.pullFailureSummary(pull),
-      panel: `${pullPanelPrefix}${pull.id}`,
       failingChecks: FailingChecks.forPull(pull),
     }));
     return [...branches, ...pulls];
@@ -250,8 +247,9 @@ export class CiView {
       name: `${branch.repository.fullName}: ${detail}`,
       panel: `${repoPanelPrefix}${branch.repository.fullName}`,
     };
-    if (state === 'failing')
-      square.failingChecks = FailingChecks.forBranch(branch);
+    const failing = FailingChecks.forBranch(branch);
+    if (state === 'failing' && failing.checks.length > 0)
+      square.failingChecks = failing;
     return square;
   }
 }

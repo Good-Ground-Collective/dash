@@ -75,6 +75,5 @@ export interface CiAttention {
   id: string;
   title: string;
   detail: string;
-  panel: string;
   failingChecks: FailingCheckSet;
 }

@@ -257,6 +257,7 @@ test.describe('the switcher on a repository with three watched failures', () => 
       modal.getByRole('button', { name: 'Next failing check' }),
     ).toBeVisible();
 
+    await page.keyboard.press('Shift+ArrowRight');
     await page.keyboard.press('ArrowRight');
     await expect(modal).toContainText('Deploy to Production');
     await expect(modal).toContainText('2 of 3');
@@ -320,31 +321,23 @@ test.describe('every other place a failing check shows', () => {
     await page.keyboard.press('Escape');
     await expect(row).toBeFocused();
   });
+});
 
-  test('the My PRs pill opens the failing checks, and the title still links to GitHub', async () => {
-    await page.goto('/github?tab=mine');
-    const pill = page.getByRole('button', { name: /2 checks failing/u });
-    await pill.click();
+test('the modal closes when the page behind it changes', async () => {
+  await Ci.scenario('ci-states');
+  await page.goto('/github?tab=review');
+  await page
+    .getByRole('navigation', { name: 'GitHub views' })
+    .getByRole('link', { name: /^CI/u })
+    .click();
+  await page
+    .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
+    .click();
+  const modal = page.getByRole('dialog', { name: 'Deploy to Staging' });
+  await expect(modal).toBeVisible();
 
-    await expect(page.getByRole('dialog', { name: 'build' })).toContainText(
-      '1 of 2',
-    );
-    await page.keyboard.press('Escape');
-    await expect(pill).toBeFocused();
-    await expect(
-      page.getByRole('link', { name: /Show sync freshness on the dashboard/u }),
-    ).toHaveAttribute('href', 'https://github.com/acme-labs/web/pull/90');
-  });
+  await page.goBack();
 
-  test('the Review requests pill opens the pull request’s checks', async () => {
-    await page.goto('/github?tab=review');
-    const pill = page.getByRole('button', { name: /1 check failing/u });
-    await pill.click();
-
-    await expect(
-      page.getByRole('dialog', { name: 'Failing checks' }),
-    ).toContainText('GitHub did not name the failing checks');
-    await page.keyboard.press('Escape');
-    await expect(pill).toBeFocused();
-  });
+  await expect(page).toHaveURL('/github?tab=review');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

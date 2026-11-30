@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getCheckInspector } from '#lib/github-feed/check-inspector.ts';
+  import { getCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 

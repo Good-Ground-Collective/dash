@@ -14,13 +14,10 @@ import {
 } from '#lib/github-feed/ci-types.ts';
 import { CiWording } from '#lib/github-feed/ci-wording.ts';
 import {
-  FailingChecks,
   repoPanelPrefix,
-} from '#lib/github-feed/failing-checks.ts';
-
-export { repoPanelPrefix };
-export const tilePanelPrefix = 'tile:';
-export const pullPanelPrefix = 'pull:';
+  tilePanelPrefix,
+} from '#lib/github-feed/ci-panel-ids.ts';
+import { FailingChecks } from '#lib/github-feed/failing-checks.ts';
 
 export const ciPanelsPropsSchema = z.object({
   branches: z.custom<readonly GithubFeedDefaultBranch[]>(),
@@ -68,7 +65,7 @@ const tileCopy = {
   Pick<CiPanel, 'title' | 'meta' | 'empty' | 'note'>
 >;
 
-/** Builds the slide-outs behind the CI tiles, the repo squares and the “Needs a look” lines. */
+/** Builds the slide-outs behind the CI tiles and the repositories. */
 export class CiPanels {
   private readonly branches: readonly GithubFeedDefaultBranch[];
   private readonly failingPulls: readonly GithubFeedMyPullRequest[];
@@ -88,9 +85,6 @@ export class CiPanels {
     }
     if (id.startsWith(repoPanelPrefix)) {
       return this.repository(id.slice(repoPanelPrefix.length));
-    }
-    if (id.startsWith(pullPanelPrefix)) {
-      return this.pull(id.slice(pullPanelPrefix.length));
     }
     return null;
   }
@@ -169,48 +163,6 @@ export class CiPanels {
         watched,
         truncated: branch.checksTruncated,
       }),
-    };
-  }
-
-  private pull(id: string): CiPanel | null {
-    const pull = this.failingPulls.find((entry) => entry.id === id);
-    if (pull === undefined) return null;
-
-    const rows: CiRow[] = [
-      ...pull.failingChecks.map((check) => ({
-        id: `${pull.id}/check/${check.name}`,
-        title: check.name,
-        context: `${pull.repository.fullName}#${pull.number}`,
-        detail: null,
-        href: check.url ?? `${pull.url}/checks`,
-        badges: [{ label: 'Failing', tone: 'bad' } satisfies FeedBadge],
-        failingCheck: FailingChecks.pullCheck({
-          pull,
-          headRef: pull.headRef,
-          name: check.name,
-          check,
-        }),
-      })),
-      {
-        id: `${pull.id}/all-checks`,
-        title: 'All checks on the pull request',
-        context: `${pull.repository.fullName}#${pull.number}`,
-        detail:
-          pull.failingChecks.length === 0
-            ? 'GitHub named none of the failing checks.'
-            : null,
-        href: `${pull.url}/checks`,
-        badges: [],
-      },
-    ];
-
-    return {
-      id: `${pullPanelPrefix}${id}`,
-      title: pull.title,
-      meta: `${pull.repository.fullName}#${pull.number} · ${CiPanels.pullFailureSummary(pull)}`,
-      empty: null,
-      groups: [{ heading: null, rows }],
-      note: 'Only the latest push counts.',
     };
   }
 

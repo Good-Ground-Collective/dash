@@ -1,137 +1,80 @@
 import { describe, expect, it } from 'vitest';
-import { CiView } from '#lib/github-feed/ci-view.ts';
-import { FeedRows } from '#lib/github-feed/feed-rows.ts';
-import { CiSamples, now } from './support/ci-samples.ts';
+import { FailingChecks } from '#lib/github-feed/failing-checks.ts';
+import { CiSamples } from './support/ci-samples.ts';
 import { SampleFeed } from './support/sample-feed.ts';
 
-describe('the checks a failing-checks pill opens', () => {
-  it('lets only an open pull request’s failing-checks pill open its checks', () => {
-    const failing = {
-      state: 'failure',
-      success: 3,
-      failure: 1,
-      pending: 0,
-    } as const;
-    const pillOf = (pull: ReturnType<typeof SampleFeed.myPull>) =>
-      FeedRows.myPullRequest(pull).badges[0];
-
-    expect(
-      pillOf(SampleFeed.myPull({ checks: failing }))?.action,
-    ).toBeDefined();
-    expect(
-      pillOf(SampleFeed.myPull({ checks: failing, state: 'merged' }))?.action,
-    ).toBeUndefined();
-    expect(
-      pillOf(
-        SampleFeed.myPull({
-          checks: { state: 'pending', success: 1, failure: 0, pending: 1 },
-        }),
-      )?.action,
-    ).toBeUndefined();
-  });
-
+describe('FailingChecks.forPull', () => {
   it('opens every named failing check of the pull request, on its branch', () => {
-    const action = FeedRows.pullChecks(
+    const set = FailingChecks.forPull(
       CiSamples.failingPull({ headRef: 'feature/heartbeats' }),
-    )?.action;
+    );
 
-    expect(action?.checks.map((check) => check.name)).toEqual([
-      'test',
-      'review',
-    ]);
-    expect(action?.checks[0]).toMatchObject({
+    expect(set.checks.map((check) => check.name)).toEqual(['test', 'review']);
+    expect(set.checks[0]).toMatchObject({
       repository: 'acme-labs/api',
       branch: 'feature/heartbeats',
+      href: 'https://github.com/acme-labs/api/runs/1',
     });
-    expect(action?.repoPanel).toBeNull();
+    expect(set.checks[1]?.href).toBe(
+      'https://github.com/acme-labs/api/pull/141/checks',
+    );
+    expect(set.repoPanel).toBeNull();
   });
 
-  it('opens one stand-in check when GitHub named none, or the feed has none', () => {
-    const named = FeedRows.pullChecks(
+  it('opens one stand-in check saying GitHub named none, when the pull request carries an empty list', () => {
+    const set = FailingChecks.forPull(
       CiSamples.failingPull({ failingChecks: [] }),
-    )?.action;
-    const review = FeedRows.reviewRequestWithChecks(
-      SampleFeed.pull({
-        checks: { state: 'failure', success: 0, failure: 1, pending: 0 },
-      }),
-    ).badges.at(-1)?.action;
-
-    for (const action of [named, review]) {
-      expect(action?.checks).toHaveLength(1);
-      expect(action?.checks[0]).toMatchObject({
-        name: 'Failing checks',
-        jobId: null,
-        href: expect.stringMatching(/\/checks$/u),
-      });
-    }
-  });
-});
-
-const severalFeed = SampleFeed.feed({
-  defaultBranches: [
-    CiSamples.branch('acme-labs/web', 'failing', [
-      CiSamples.watchedFailing('Deploy to Production'),
-      CiSamples.watchedFailing('Deploy to Staging'),
-    ]),
-    CiSamples.branch('acme-labs/api', 'failing', [
-      CiSamples.watchedFailing('Deploy to Staging'),
-      SampleFeed.check({ name: 'build', state: 'failure' }),
-    ]),
-  ],
-});
-
-describe('CiView a repository with several watched failures', () => {
-  const several = new CiView({ feed: severalFeed, now });
-
-  it('opens every watched failure from its square, keeping the repository’s panel as the full list', () => {
-    const square = several.squares.find(
-      ({ repository }) => repository === 'acme-labs/web',
     );
 
-    expect(square).toMatchObject({
-      name: 'acme-labs/web: Deploy to Production, Deploy to Staging failing',
-      panel: 'repo:acme-labs/web',
+    expect(set.checks).toHaveLength(1);
+    expect(set.checks[0]).toMatchObject({
+      name: 'Failing checks',
+      jobId: null,
+      href: 'https://github.com/acme-labs/api/pull/141/checks',
     });
-    expect(square?.failingChecks?.checks.map((check) => check.name)).toEqual([
+    expect(set.checks[0]?.description).toMatch(/^GitHub did not name/u);
+  });
+
+  it('opens one stand-in check saying the feed has no per-check detail, for a pull request that carries no list', () => {
+    const set = FailingChecks.forPull(SampleFeed.pull());
+
+    expect(set.checks).toHaveLength(1);
+    expect(set.checks[0]?.description).toMatch(
+      /^The feed does not include per-check detail/u,
+    );
+    expect(set.checks[0]?.href).toMatch(/\/checks$/u);
+  });
+});
+
+describe('FailingChecks.forBranch', () => {
+  const branch = CiSamples.branch('acme-labs/web', 'failing', [
+    CiSamples.watchedFailing('Deploy to Staging'),
+    SampleFeed.check({
+      name: 'Deploy to Production',
+      state: 'failure',
+      watched: true,
+      url: 'https://github.com/acme-labs/web/runs/9',
+    }),
+    SampleFeed.check({ name: 'lint', state: 'failure' }),
+    SampleFeed.check({ name: 'build', state: 'success', watched: true }),
+  ]);
+
+  it('lists only the watched failures, with the repository’s panel as the full list', () => {
+    const set = FailingChecks.forBranch(branch);
+
+    expect(set.checks.map((check) => check.name)).toEqual([
+      'Deploy to Staging',
       'Deploy to Production',
-      'Deploy to Staging',
     ]);
-    expect(square?.failingChecks?.repoPanel).toBe('repo:acme-labs/web');
+    expect(set.repoPanel).toBe('repo:acme-labs/web');
   });
 
-  it('opens every failure from its needs-a-look line, naming each', () => {
-    const line = several.needsLook.find(
-      ({ panel }) => panel === 'repo:acme-labs/web',
+  it('links a check to its own page, else to the commit’s checks', () => {
+    const [staging, production] = FailingChecks.forBranch(branch).checks;
+
+    expect(staging?.href).toBe(
+      'https://github.com/acme-labs/web/commit/def456/checks',
     );
-
-    expect(line?.detail).toBe('Deploy to Production, Deploy to Staging');
-    expect(line?.failingChecks.checks).toHaveLength(2);
-  });
-
-  it('still opens the one watched failure of a repository whose other failure is not watched', () => {
-    const square = several.squares.find(
-      ({ repository }) => repository === 'acme-labs/api',
-    );
-    const line = several.needsLook.find(
-      ({ panel }) => panel === 'repo:acme-labs/api',
-    );
-
-    expect(square?.failingChecks?.checks.map((c) => c.name)).toEqual([
-      'Deploy to Staging',
-    ]);
-    expect(line?.failingChecks.checks.map((c) => c.name)).toEqual([
-      'Deploy to Staging',
-    ]);
-  });
-
-  it('lists every failure in the repository’s panel, each with its own check to open', () => {
-    const rows = several
-      .panel('repo:acme-labs/web')
-      ?.groups.flatMap((group) => group.rows);
-
-    expect(rows?.map((row) => row.failingCheck?.name)).toEqual([
-      'Deploy to Production',
-      'Deploy to Staging',
-    ]);
+    expect(production?.href).toBe('https://github.com/acme-labs/web/runs/9');
   });
 });

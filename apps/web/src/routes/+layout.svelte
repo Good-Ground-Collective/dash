@@ -21,8 +21,8 @@
     MissionControlSessionRenewer,
     type SessionRenewer,
   } from '#lib/session/session-renewer.ts';
-  import { setCheckInspector } from '#lib/github-feed/check-inspector.ts';
-  import { ShellCheckInspectorSvelte } from '#lib/github-feed/shell-check-inspector.svelte.ts';
+  import { setCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
+  import { ShellCheckInspectorSvelte } from '#lib/github-feed/check-modal/shell-check-inspector.svelte.ts';
   import CheckInspectorHost from '#lib/github-feed-ui/CheckInspectorHost.svelte';
   import ThemeRoot from '#lib/theme-ui/ThemeRoot.svelte';
   import type { LayoutProps } from './$types';

@@ -1,11 +1,9 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
+  import { untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
-  import {
-    HttpCheckJob,
-    type CheckJobReport,
-  } from '#lib/api/check-job/check-job.ts';
-  import { MissionControlError } from '#lib/api/mission-control-error.ts';
+  import { HttpCheckJob } from '#lib/api/check-job/check-job.ts';
+  import { CheckReportsSvelte } from '#lib/github-feed/check-modal/check-reports.svelte.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
   import { CiWording } from '#lib/github-feed/ci-wording.ts';
@@ -19,13 +17,13 @@
     onClose: () => void;
     onShowRepository: () => void;
   } = $props();
+  const reports = new CheckReportsSvelte({
+    reads: new HttpCheckJob({ baseUrl: API_BASE_URL, fetch }),
+  });
   let index = $state(0);
   let check = $derived(checks.checks[index]);
   let total = $derived(checks.checks.length);
-  const reports = new Map<number, CheckJobReport>();
-  let report = $state<CheckJobReport | null>(null);
-  let error = $state<string | null>(null);
-  let loading = $state(false);
+  let report = $derived(reports.report);
   let meta = $derived(
     check === undefined
       ? ''
@@ -41,20 +39,24 @@
     report?.commitMessage ? CiWording.firstLine(report.commitMessage) : '',
   );
 
-  function failureMessage(cause: unknown): string {
-    if (cause instanceof MissionControlError && cause.status === 403)
-      return "Dash can't read logs for this repo";
-    if (cause instanceof MissionControlError && cause.status === 429)
-      return 'GitHub is rate-limiting Dash; try again shortly';
-    return 'Could not load this check. Try opening it on GitHub.';
-  }
-
   function step(direction: 1 | -1): void {
     index = (index + direction + total) % total;
   }
 
+  function keepsArrowsForItself(event: KeyboardEvent): boolean {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
+      return true;
+    return (
+      event.target instanceof Element &&
+      event.target.closest(
+        'input, textarea, select, pre, [contenteditable]:not([contenteditable="false"])',
+      ) !== null
+    );
+  }
+
   function onArrowKey(event: KeyboardEvent): void {
-    if (total < 2 || event.defaultPrevented) return;
+    if (total < 2 || event.defaultPrevented || keepsArrowsForItself(event))
+      return;
     if (event.key === 'ArrowRight') step(1);
     else if (event.key === 'ArrowLeft') step(-1);
     else return;
@@ -63,34 +65,7 @@
 
   $effect(() => {
     const jobId = check?.jobId ?? null;
-    report = null;
-    error = null;
-    loading = false;
-    if (jobId === null) return;
-
-    const cached = reports.get(jobId);
-    if (cached !== undefined) {
-      report = cached;
-      return;
-    }
-
-    let stale = false;
-    loading = true;
-    new HttpCheckJob({ baseUrl: API_BASE_URL, fetch })
-      .get(jobId)
-      .then((value) => {
-        reports.set(jobId, value);
-        if (!stale) report = value;
-      })
-      .catch((cause: unknown) => {
-        if (!stale) error = failureMessage(cause);
-      })
-      .finally(() => {
-        if (!stale) loading = false;
-      });
-    return () => {
-      stale = true;
-    };
+    untrack(() => reports.show(jobId));
   });
 </script>
 
@@ -172,8 +147,8 @@
               </Dialog.Close>
             </header>
             <div class="body">
-              {#if loading}<p>Loading check details…</p>{/if}
-              {#if error}<p role="alert">{error}</p>{/if}
+              {#if reports.loading}<p>Loading check details…</p>{/if}
+              {#if reports.error}<p role="alert">{reports.error}</p>{/if}
               {#if check.jobId === null}<p>
                   {check.description ??
                     'Details for this check are available on GitHub.'}

@@ -4,12 +4,11 @@ import type {
   GithubFeedMyPullRequest,
   GithubFeedPullRequest,
 } from '#lib/api/github-feed-contracts.ts';
+import { repoPanelPrefix } from '#lib/github-feed/ci-panel-ids.ts';
 import type {
   FailingCheck,
   FailingCheckSet,
 } from '#lib/github-feed/ci-types.ts';
-
-export const repoPanelPrefix = 'repo:';
 
 /** Builds what the check modal opens: one failing check, or every failing check behind a pill or square. */
 export class FailingChecks {
@@ -33,8 +32,8 @@ export class FailingChecks {
   static pullCheck(props: {
     pull: GithubFeedPullRequest;
     headRef: string;
-    name: string;
     check: {
+      name: string;
       url?: string | null;
       jobId: number | null;
       description: string | null;
@@ -42,7 +41,7 @@ export class FailingChecks {
   }): FailingCheck {
     const { pull, check } = props;
     return {
-      name: props.name,
+      name: check.name,
       repository: pull.repository.fullName,
       branch: props.headRef,
       headSha: pull.headSha,
@@ -52,11 +51,12 @@ export class FailingChecks {
     };
   }
 
-  /** The checks a pull request's failing-checks pill opens. When GitHub named none, or the feed does not carry them, one stand-in check sends the viewer to the pull request's checks. */
+  /** The checks a pull request's failing-checks pill opens. When GitHub named none, or the feed does not carry them for this kind of pull request, one stand-in check sends the viewer to the pull request's checks and says which. */
   static forPull(
     pull: GithubFeedPullRequest | GithubFeedMyPullRequest,
   ): FailingCheckSet {
-    const named = 'failingChecks' in pull ? pull.failingChecks : [];
+    const carriesChecks = 'failingChecks' in pull;
+    const named = carriesChecks ? pull.failingChecks : [];
     const headRef = 'headRef' in pull ? pull.headRef : '';
     const checks =
       named.length > 0
@@ -64,7 +64,6 @@ export class FailingChecks {
             FailingChecks.pullCheck({
               pull,
               headRef,
-              name: check.name,
               check,
             }),
           )
@@ -76,8 +75,9 @@ export class FailingChecks {
               headSha: pull.headSha,
               href: `${pull.url}/checks`,
               jobId: null,
-              description:
-                'GitHub did not name the failing checks. Open the pull request’s checks to see them.',
+              description: carriesChecks
+                ? 'GitHub did not name the failing checks. Open the pull request’s checks to see them.'
+                : 'The feed does not include per-check detail for this pull request. Open its checks on GitHub to see which are failing.',
             },
           ];
     return { checks, repoPanel: null };

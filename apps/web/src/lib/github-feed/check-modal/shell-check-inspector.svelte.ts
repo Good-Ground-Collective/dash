@@ -2,16 +2,20 @@ import { tick } from 'svelte';
 import type {
   CheckInspector,
   CiPanelSource,
-} from '#lib/github-feed/check-inspector.ts';
+} from '#lib/github-feed/check-modal/check-inspector.ts';
 import type { CiPanel, FailingCheckSet } from '#lib/github-feed/ci-types.ts';
 
 /** Holds what the shell shows over any page: the check modal and the slide-out behind it. */
 export class ShellCheckInspectorSvelte implements CheckInspector {
-  checks = $state<FailingCheckSet | null>(null);
+  private openSet = $state<FailingCheckSet | null>(null);
   private panelId = $state<string | null>(null);
   private source = $state<CiPanelSource | null>(null);
   private checksOpener: HTMLElement | null = null;
   private panelOpener: HTMLElement | null = null;
+
+  get checks(): FailingCheckSet | null {
+    return this.openSet;
+  }
 
   get panel(): CiPanel | null {
     if (this.panelId === null || this.source === null) return null;
@@ -19,8 +23,9 @@ export class ShellCheckInspectorSvelte implements CheckInspector {
   }
 
   openChecks(set: FailingCheckSet, trigger: HTMLElement): void {
+    if (set.checks.length === 0) return;
     this.checksOpener = trigger;
-    this.checks = set;
+    this.openSet = set;
   }
 
   openPanel(id: string, trigger: HTMLElement): void {
@@ -35,7 +40,7 @@ export class ShellCheckInspectorSvelte implements CheckInspector {
 
   async closeChecks(): Promise<void> {
     const opener = this.checksOpener;
-    this.checks = null;
+    this.openSet = null;
     this.checksOpener = null;
     await tick();
     opener?.focus();
@@ -49,11 +54,19 @@ export class ShellCheckInspectorSvelte implements CheckInspector {
     opener?.focus();
   }
 
+  /** Closes whatever is open without moving focus, for when the page underneath has gone. */
+  closeAll(): void {
+    this.openSet = null;
+    this.checksOpener = null;
+    this.panelId = null;
+    this.panelOpener = null;
+  }
+
   /** Swaps the modal for the repository's slide-out; closing that returns focus to what opened the modal. */
   showRepositoryChecks(): void {
-    const panel = this.checks?.repoPanel ?? null;
+    const panel = this.openSet?.repoPanel ?? null;
     const opener = this.checksOpener;
-    this.checks = null;
+    this.openSet = null;
     this.checksOpener = null;
     if (panel !== null && opener !== null) this.openPanel(panel, opener);
   }

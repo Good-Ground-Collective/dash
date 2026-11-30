@@ -65,6 +65,7 @@ describe('FeedRows.myPullRequest', () => {
       { label: '2 checks failing', tone: 'bad' },
     ]);
   });
+
   it('shows nothing extra for a pull request without review rules or checks', () => {
     expect(FeedRows.myPullRequest(SampleFeed.myPull()).badges).toEqual([]);
   });
@@ -112,5 +113,41 @@ describe('FeedRows.assignedIssue', () => {
     expect(row.href).toBe('https://github.com/acme-labs/web/issues/7');
     expect(row.context).toBe('acme-labs/web #7');
     expect(row.detail).toBe('by linus');
+  });
+});
+
+describe('FeedRows.pullChecks', () => {
+  const failing = {
+    state: 'failure',
+    success: 3,
+    failure: 1,
+    pending: 0,
+  } as const;
+
+  it('lets only an open pull request’s failing-checks pill open its checks', () => {
+    const pillOf = (pull: ReturnType<typeof SampleFeed.myPull>) =>
+      FeedRows.pullChecks(pull);
+
+    expect(
+      pillOf(SampleFeed.myPull({ checks: failing }))?.action,
+    ).toBeDefined();
+    expect(
+      pillOf(SampleFeed.myPull({ checks: failing, state: 'merged' }))?.action,
+    ).toBeUndefined();
+    expect(
+      pillOf(
+        SampleFeed.myPull({
+          checks: { state: 'pending', success: 1, failure: 0, pending: 1 },
+        }),
+      )?.action,
+    ).toBeUndefined();
+  });
+
+  it('opens the pill of a review request too, though the feed names none of its checks', () => {
+    const row = FeedRows.reviewRequestWithChecks(
+      SampleFeed.pull({ checks: failing }),
+    );
+
+    expect(row.badges.at(-1)?.action?.checks).toHaveLength(1);
   });
 });
