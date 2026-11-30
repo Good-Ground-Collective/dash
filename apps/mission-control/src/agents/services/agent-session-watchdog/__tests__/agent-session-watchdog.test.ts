@@ -305,7 +305,7 @@ describe('PublishingAgentSessionWatchdog recovery', () => {
     expect(await scenario.liveness()).toEqual(['live']);
   });
 
-  it.each(['question', 'waiting', 'blocked', 'complete'] as const)(
+  it.each(['question', 'blocked', 'complete'] as const)(
     'never marks a session whose status is %s',
     async (status) => {
       await scenario.hear({ seq: 1, status });
@@ -317,4 +317,45 @@ describe('PublishingAgentSessionWatchdog recovery', () => {
       expect(scenario.published).toEqual([]);
     },
   );
+});
+
+describe('PublishingAgentSessionWatchdog waiting sessions', () => {
+  it('marks a waiting session stale at 30 minutes and lost at 2 hours, publishing each change once', async () => {
+    await scenario.hear({ seq: 1, status: 'waiting' });
+
+    await scenario.sweepAfter(29);
+    expect(await scenario.liveness()).toEqual(['live']);
+    await scenario.sweepAfter(30);
+    expect(await scenario.liveness()).toEqual(['stale']);
+    await scenario.sweepAfter(120);
+
+    expect(await scenario.liveness()).toEqual(['lost']);
+    expect(scenario.sessionEvents()).toMatchObject([
+      { data: { status: 'waiting', liveness: 'stale' } },
+      { data: { status: 'waiting', liveness: 'lost' } },
+    ]);
+  });
+
+  it('opens one stopped_responding item when a waiting session is lost, and a heartbeat clears it', async () => {
+    await scenario.hear({ seq: 1, status: 'waiting' });
+    await scenario.sweepAfter(121);
+    expect(await scenario.needsYouItems.listOpen(viewer)).toMatchObject([
+      { kind: 'stopped_responding', agentId: null },
+    ]);
+    vi.setSystemTime(new Date(heardAt.getTime() + 123 * 60_000));
+    await scenario.hear({ seq: 2, status: 'waiting' });
+
+    expect(await scenario.liveness()).toEqual(['live']);
+  });
+
+  it('leaves a waiting parent live while a subagent is still reporting', async () => {
+    await scenario.hear({ seq: 1, status: 'waiting' });
+    await scenario.hear({ seq: 2, agentId: 'plan-1' });
+    vi.setSystemTime(new Date(heardAt.getTime() + 25 * 60_000));
+    await scenario.hear({ seq: 3, agentId: 'plan-1' });
+
+    await scenario.sweepAfter(35);
+
+    expect(await scenario.liveness()).toEqual(['live', 'stale']);
+  });
 });

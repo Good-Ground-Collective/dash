@@ -8,7 +8,10 @@ import type {
   RecordedAgentHeartbeat,
 } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
-import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
+import type {
+  AgentSessionRepository,
+  SilenceCutoffs,
+} from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 
 /** Other in-memory state that a failed `record` puts back as the Drizzle transaction would. */
 export interface InMemoryRollbackParticipant {
@@ -126,8 +129,8 @@ export class InMemoryAgentRecords
   }
 
   async markSilent(props: {
-    staleBefore: Date;
-    lostBefore: Date;
+    working: SilenceCutoffs;
+    waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
       transaction: DatabaseExecutor | null;
@@ -138,8 +141,10 @@ export class InMemoryAgentRecords
     const states = [...this.states.values()];
     for (const [key, state] of this.states) {
       const updatedAt = Date.parse(state.updatedAt);
+      const cutoffs =
+        state.status === 'waiting' ? props.waiting : props.working;
       const liveness =
-        updatedAt <= props.lostBefore.getTime() ? 'lost' : 'stale';
+        updatedAt <= cutoffs.lostBefore.getTime() ? 'lost' : 'stale';
       const childIsFresh =
         state.agentId === null &&
         states.some(
@@ -147,12 +152,12 @@ export class InMemoryAgentRecords
             child.agentId !== null &&
             child.reportedBy === state.reportedBy &&
             child.sessionId === state.sessionId &&
-            (Date.parse(child.updatedAt) > props.staleBefore.getTime() ||
+            (Date.parse(child.updatedAt) > cutoffs.staleBefore.getTime() ||
               child.status === 'question'),
         );
       if (
-        state.status === 'working' &&
-        updatedAt <= props.staleBefore.getTime() &&
+        (state.status === 'working' || state.status === 'waiting') &&
+        updatedAt <= cutoffs.staleBefore.getTime() &&
         !childIsFresh &&
         state.liveness !== liveness
       ) {

@@ -41,6 +41,24 @@ describe('AgentWording', () => {
     expect(AgentWording.livenessTone('stale')).toBe('warn');
     expect(AgentWording.livenessTone('lost')).toBe('bad');
   });
+});
+
+describe('AgentWording silence hint', () => {
+  it('words the silence hint by how long the status is given', () => {
+    expect(AgentWording.livenessHint('live', 'working')).toBeNull();
+    expect(AgentWording.livenessHint('stale', 'working')).toBe(
+      'Working, but silent for over 10 minutes',
+    );
+    expect(AgentWording.livenessHint('lost', 'working')).toBe(
+      'Working, but silent for over 30 minutes',
+    );
+    expect(AgentWording.livenessHint('stale', 'waiting')).toBe(
+      'Waiting, but silent for over 30 minutes',
+    );
+    expect(AgentWording.livenessHint('lost', 'waiting')).toBe(
+      'Waiting, but silent for over 2 hours',
+    );
+  });
 
   it('words statuses for pills and for counts', () => {
     expect(AgentWording.statusLabel('complete')).toBe('done');

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, lte, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
@@ -17,6 +17,12 @@ const drizzleAgentSessionRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
+/** When a status's rows count as stale and as lost: rows last updated at or before `staleBefore` are stale, and at or before `lostBefore` lost. */
+export interface SilenceCutoffs {
+  staleBefore: Date;
+  lostBefore: Date;
+}
+
 export interface AgentSessionRepository {
   /** The session's own row, or `null` while only its subagents have reported or nothing has. */
   findOwn(props: {
@@ -32,10 +38,10 @@ export interface AgentSessionRepository {
   }): Promise<AgentSessionState | null>;
   /** Every row of each session where the session or any subagent was updated at or after `since`, oldest first. A session is its `(reportedBy, sessionId)`. */
   listUpdatedSince(props: { since: Date }): Promise<AgentSessionState[]>;
-  /** Marks every `working` row last updated at or before `staleBefore` as `stale`, and at or before `lostBefore` as `lost`. Rows in any other status, and rows already marked so, are left alone. A session's own row is also left alone while any of its subagents was updated after `staleBefore` or is waiting on a question. Each row is marked in a transaction of its own, in which `whenMarked` runs on `transaction` (`null` in memory): if it throws, that row's mark is rolled back and the error goes to `whenFailed`, or is thrown when there is none, and the sweep goes on with the next row. Answers the rows whose liveness changed and committed. */
+  /** Marks every `working` row by the `working` cutoffs and every `waiting` row by the `waiting` cutoffs: last updated at or before `staleBefore` is `stale`, and at or before `lostBefore` is `lost`. Rows in any other status, and rows already marked so, are left alone. A session's own row is also left alone while any of its subagents was updated after its own status's `staleBefore` or is waiting on a question. Each row is marked in a transaction of its own, in which `whenMarked` runs on `transaction` (`null` in memory): if it throws, that row's mark is rolled back and the error goes to `whenFailed`, or is thrown when there is none, and the sweep goes on with the next row. Answers the rows whose liveness changed and committed. */
   markSilent(props: {
-    staleBefore: Date;
-    lostBefore: Date;
+    working: SilenceCutoffs;
+    waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
       transaction: DatabaseExecutor | null;
@@ -114,8 +120,8 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
   }
 
   async markSilent(props: {
-    staleBefore: Date;
-    lostBefore: Date;
+    working: SilenceCutoffs;
+    waiting: SilenceCutoffs;
     whenMarked?: (marked: {
       state: AgentSessionState;
       transaction: DatabaseExecutor | null;
@@ -123,11 +129,18 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
     whenFailed?: (error: Error) => void;
   }): Promise<AgentSessionState[]> {
     const orm = this.database.orm;
-    const silence = sql<AgentLiveness>`case when ${lte(agentSessionTable.updatedAt, props.lostBefore)} then 'lost' else 'stale' end`;
+    const silence = sql<AgentLiveness>`case when ${agentSessionTable.status} = 'waiting' then ${DrizzleAgentSessionRepository.silenceBy(props.waiting)} else ${DrizzleAgentSessionRepository.silenceBy(props.working)} end`;
     const eligible = and(
-      eq(agentSessionTable.status, 'working'),
-      lte(agentSessionTable.updatedAt, props.staleBefore),
-      sql`(agent_session.agent_id <> ${parentAgentId} or not exists (select 1 from agent_session child where child.reported_by = agent_session.reported_by and child.session_id = agent_session.session_id and child.agent_id <> ${parentAgentId} and (child.updated_at > ${props.staleBefore} or child.status = 'question')))`,
+      or(
+        DrizzleAgentSessionRepository.silentIn({
+          status: 'working',
+          cutoffs: props.working,
+        }),
+        DrizzleAgentSessionRepository.silentIn({
+          status: 'waiting',
+          cutoffs: props.waiting,
+        }),
+      ),
       sql`${agentSessionTable.liveness} <> ${silence}`,
     );
     const candidates = await orm
@@ -193,5 +206,20 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
       await props.whenMarked?.({ state, transaction });
       return state;
     });
+  }
+
+  private static silenceBy(cutoffs: SilenceCutoffs): SQL<AgentLiveness> {
+    return sql<AgentLiveness>`case when ${lte(agentSessionTable.updatedAt, cutoffs.lostBefore)} then 'lost' else 'stale' end`;
+  }
+
+  private static silentIn(props: {
+    status: 'working' | 'waiting';
+    cutoffs: SilenceCutoffs;
+  }): SQL | undefined {
+    return and(
+      eq(agentSessionTable.status, props.status),
+      lte(agentSessionTable.updatedAt, props.cutoffs.staleBefore),
+      sql`(agent_session.agent_id <> ${parentAgentId} or not exists (select 1 from agent_session child where child.reported_by = agent_session.reported_by and child.session_id = agent_session.session_id and child.agent_id <> ${parentAgentId} and (child.updated_at > ${props.cutoffs.staleBefore} or child.status = 'question')))`,
+    );
   }
 }

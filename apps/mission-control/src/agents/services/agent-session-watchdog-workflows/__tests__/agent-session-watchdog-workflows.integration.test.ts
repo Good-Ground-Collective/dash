@@ -61,6 +61,20 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog on DBOS', () => {
       { type: 'needs-you.opened', data: { kind: 'stopped_responding' } },
     ]);
   }, 30_000);
+
+  it('marks a waiting session stale at 30 minutes and lost at 2 hours', async () => {
+    await fixture.hear({ sessionId: 'parked', seq: 1, status: 'waiting' });
+
+    await fixture.tick(29);
+    expect(await fixture.liveness()).toEqual({ parked: 'live' });
+    await fixture.tick(30);
+    expect(await fixture.liveness()).toEqual({ parked: 'stale' });
+    await fixture.tick(119);
+    expect(await fixture.liveness()).toEqual({ parked: 'stale' });
+    await fixture.tick(120);
+
+    expect(await fixture.liveness()).toEqual({ parked: 'lost' });
+  }, 30_000);
 });
 
 describe.skipIf(databaseUrl === null)(
@@ -136,7 +150,7 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
     expect(await fixture.liveness()).toEqual({ quiet: 'live' });
   }, 30_000);
 
-  it('never marks a session that is waiting on an answer', async () => {
+  it('never marks a session that is asking a question', async () => {
     await fixture.hear({ sessionId: 'asking', seq: 1, status: 'question' });
 
     await fixture.tick(120);

@@ -36,6 +36,8 @@ const harnessLabels = {
 export class AgentWording {
   static readonly STALE_AFTER_MINUTES = 10;
   static readonly LOST_AFTER_MINUTES = 30;
+  static readonly WAITING_STALE_AFTER_MINUTES = 30;
+  static readonly WAITING_LOST_AFTER_MINUTES = 120;
 
   /** Lowercase, so counts read “12 working, 3 done”. */
   static statusLabel(status: AgentStatus): string {
@@ -63,11 +65,23 @@ export class AgentWording {
   }
 
   /** Why the watchdog flagged it, for the pill's tooltip. */
-  static livenessHint(liveness: AgentLiveness): string | null {
+  static livenessHint(
+    liveness: AgentLiveness,
+    status: AgentStatus | null,
+  ): string | null {
     if (liveness === 'live') return null;
-    return liveness === 'stale'
-      ? `Working, but silent for over ${AgentWording.STALE_AFTER_MINUTES} minutes`
-      : `Working, but silent for over ${AgentWording.LOST_AFTER_MINUTES} minutes`;
+    const waiting = status === 'waiting';
+    const minutes =
+      liveness === 'stale'
+        ? waiting
+          ? AgentWording.WAITING_STALE_AFTER_MINUTES
+          : AgentWording.STALE_AFTER_MINUTES
+        : waiting
+          ? AgentWording.WAITING_LOST_AFTER_MINUTES
+          : AgentWording.LOST_AFTER_MINUTES;
+    const duration =
+      minutes >= 120 ? `${minutes / 60} hours` : `${minutes} minutes`;
+    return `${waiting ? 'Waiting' : 'Working'}, but silent for over ${duration}`;
   }
 
   /** What failed, as the agent reported it. */
