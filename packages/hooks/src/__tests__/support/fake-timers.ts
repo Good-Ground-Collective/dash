@@ -7,10 +7,11 @@ import type { RelayOutcome } from '#src/services/heartbeat-relay/heartbeat-relay
 
 /**
  * Moves fake time forward one timer at a time, only while the relay is sleeping between polls or
- * backoffs, with real turns of the event loop before each step so its I/O finishes first. A hung relay fails with a
- * message, not a test timeout, by bounds on the relay and not the machine: `MAX_STEPS` fired
- * timers for a relay that never exits, and `MAX_IDLE_MS` of real time since the last timer fired
- * for one waiting on I/O that never finishes (under vitest's default 5 s test timeout).
+ * backoffs, with real turns of the event loop before each step so its I/O finishes first. A hung
+ * relay fails with a message, not a test timeout, by bounds on the relay and not the machine:
+ * `MAX_STEPS` fired timers for a relay that never exits, and `MAX_IDLE_MS` of real time with the
+ * relay neither sleeping nor settled, for one waiting on I/O that never finishes (under vitest's
+ * default 5 s test timeout).
  */
 export class FakeTimers {
   private static readonly MAX_STEPS = 1_000;
@@ -18,7 +19,7 @@ export class FakeTimers {
 
   static async runUntil<T>(work: Promise<T>): Promise<T> {
     for (let fired = 0; ; fired += 1) {
-      if (!(await FakeTimers.untilTimerPending(work))) {
+      if (!(await FakeTimers.untilRelaySleeps(work))) {
         return work;
       }
       if (fired >= FakeTimers.MAX_STEPS) {
@@ -36,7 +37,7 @@ export class FakeTimers {
     count: number,
   ): Promise<void> {
     for (let fired = 0; ; fired += 1) {
-      if (!(await FakeTimers.untilTimerPending(running))) {
+      if (!(await FakeTimers.untilRelaySleeps(running))) {
         const [outcome] = await Promise.allSettled([running]);
         if (outcome?.status === 'rejected') {
           throw new Error(
@@ -55,8 +56,11 @@ export class FakeTimers {
     }
   }
 
-  /** Whether the relay is sleeping on a fake timer, or false once `work` has settled; rejects when neither happens within `MAX_IDLE_MS`. */
-  private static async untilTimerPending(
+  /**
+   * Whether the relay is sleeping on a fake timer, or false once `work` has settled; rejects when
+   * neither happens within `MAX_IDLE_MS`.
+   */
+  private static async untilRelaySleeps(
     work: Promise<unknown>,
   ): Promise<boolean> {
     let settled = false;

@@ -91,7 +91,7 @@ export class FakeIngest {
   ): Promise<void> {
     this.requests += 1;
     if (this.responseDelayMs > 0) {
-      await realDelay(this.responseDelayMs, undefined, { ref: true });
+      await realDelay(this.responseDelayMs);
     }
     const body = batchSchema.parse(JSON.parse(await text(request)));
     const expectedPath = `/api/agents/${FakeIngest.REPORTER}/heartbeats/batch`;
