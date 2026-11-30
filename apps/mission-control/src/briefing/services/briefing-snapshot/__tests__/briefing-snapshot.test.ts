@@ -88,19 +88,21 @@ describe('SourcedBriefingSnapshot assembly', () => {
 });
 
 describe('SourcedBriefingSnapshot connection staleness', () => {
-  const threeHours = 3 * 60 * 60 * 1000;
-
   it.each([
-    ['exactly three hours before the snapshot', 0, false],
-    ['just past three hours before the snapshot', 1, true],
+    [false, 'exactly at the threshold before the snapshot', 0],
+    [true, 'just past the threshold before the snapshot', 1],
   ])(
-    'marks a connection synced %s as stale: %s',
-    async (_name, extra, stale) => {
+    'reports stale %s for a connection synced %s',
+    async (stale, _name, extra) => {
       const world = await new BriefingWorld().storeObjectives();
 
       const digest = await world.snapshot().of({
         userId: briefedPersonId,
-        now: new Date(syncedAt.getTime() + threeHours + extra),
+        now: new Date(
+          syncedAt.getTime() +
+            briefingLimits.staleConnectionMilliseconds +
+            extra,
+        ),
         previousBriefingAt: null,
       });
 
