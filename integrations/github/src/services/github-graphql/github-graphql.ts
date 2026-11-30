@@ -34,7 +34,7 @@ export interface GithubGraphql {
   repositoryPagesFor(installationId: string): Promise<ReadRepositoryPage>;
 }
 
-const repositoryPageSize = 100;
+export const repositoryPageSize = 100;
 
 const appGithubGraphqlPropsSchema = githubAppConfigSchema
   .pick({ appId: true, privateKey: true })

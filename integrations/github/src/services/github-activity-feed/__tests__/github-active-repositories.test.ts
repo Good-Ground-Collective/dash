@@ -163,6 +163,34 @@ describe('GithubActiveRepositories the repository list itself', () => {
     expect(activity.truncated).toBe(true);
   });
 
+  it('reads every active repository when the pages are smaller than the requested size', async () => {
+    const repositories = InstalledRepositories.pushed({
+      count: 70,
+      prefix: 'busy',
+    });
+    const github = new FakeGithubGraphql()
+      .withEmptyActivity()
+      .onRepositories((pageNumber) => ({
+        body: {
+          total_count: repositories.length,
+          repositories: repositories
+            .slice((pageNumber - 1) * 30, pageNumber * 30)
+            .map((repository, index) => ({
+              id: pageNumber * 1000 + index,
+              full_name: repository.fullName,
+              archived: false,
+              pushed_at: repository.pushedAt,
+            })),
+        },
+      }));
+
+    const activity = await github.feed().read(query);
+
+    expect(github.repositoryPages).toHaveLength(3);
+    expect(InstalledRepositories.readNames(github)).toHaveLength(70);
+    expect(activity.truncated).toBe(false);
+  });
+
   it('fails the whole read when GitHub rate limits the repository list', async () => {
     const github = new FakeGithubGraphql()
       .withEmptyActivity()

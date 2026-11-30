@@ -8,6 +8,7 @@ import {
 } from '#src/__tests__/support/fake-github.ts';
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
+import { repositoryPageSize } from '#src/services/github-graphql/github-graphql.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubTaskTracker } from '#src/services/github-task-tracker/github-task-tracker.ts';
 
@@ -35,8 +36,6 @@ type RepositoriesReply = (page: number) => {
 interface RepositoryReplies {
   repositories: RepositoriesReply;
 }
-
-const repositoryPageSize = 100;
 
 const graphqlBodySchema = z.object({
   query: z.string(),

@@ -1,6 +1,5 @@
 import type { ReadRepositoryPage } from '#src/services/github-graphql/github-graphql.ts';
 
-const repositoryPageSize = 100;
 export const maxRepositoryPages = 10;
 
 export interface ActiveRepository {
@@ -45,10 +44,7 @@ export class GithubActiveRepositories {
           repositories.push({ fullName, pushedAt });
         }
       }
-      if (
-        parsed.repositories.length < repositoryPageSize ||
-        listed >= totalCount
-      ) {
+      if (parsed.repositories.length === 0 || listed >= totalCount) {
         return { repositories, truncated: false };
       }
     }
