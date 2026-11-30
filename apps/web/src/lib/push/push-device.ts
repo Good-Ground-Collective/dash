@@ -26,6 +26,9 @@ export interface PushDevice {
   unsubscribe(): Promise<void>;
 }
 
+/** How long to wait for the service worker to become ready before concluding there is none. */
+export const pushReadyTimeoutMs = 10_000;
+
 /** The browser's service worker registration, Notification permission and `PushManager`. */
 export class BrowserPushDevice implements PushDevice {
   async availability(): Promise<PushAvailability> {
@@ -65,7 +68,23 @@ export class BrowserPushDevice implements PushDevice {
 
   private async registration(): Promise<ServiceWorkerRegistration> {
     if (!BrowserPushDevice.canPush()) throw new PushUnsupportedError();
-    return navigator.serviceWorker.ready;
+    return BrowserPushDevice.withinReadyTimeout(navigator.serviceWorker.ready);
+  }
+
+  /** `serviceWorker.ready` never settles when registration fails or is disabled, so give up waiting. */
+  private static async withinReadyTimeout<T>(ready: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new PushUnsupportedError()),
+        pushReadyTimeoutMs,
+      );
+    });
+    try {
+      return await Promise.race([ready, expired]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private static async permission(): Promise<PermissionState> {

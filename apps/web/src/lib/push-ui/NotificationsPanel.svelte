@@ -14,7 +14,12 @@
   );
 
   const refresh = async (): Promise<void> => {
-    status = await optIn.status();
+    try {
+      status = await optIn.status();
+    } catch (cause) {
+      error = PushWording.explain(cause);
+      status = 'unsupported';
+    }
   };
 
   const change = async (action: () => Promise<void>): Promise<void> => {
@@ -25,8 +30,8 @@
     } catch (cause) {
       error = PushWording.explain(cause);
     } finally {
-      await refresh();
       busy = false;
+      await refresh();
     }
   };
 

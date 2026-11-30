@@ -44,9 +44,11 @@ class FakeDevice implements PushDevice {
 class FakeRegistry implements PushRegistry {
   readonly registered: string[] = [];
   private readonly failure: Error | null;
+  private readonly unregisterFailure: Error | null;
 
-  constructor(props: { failure?: Error } = {}) {
+  constructor(props: { failure?: Error; unregisterFailure?: Error } = {}) {
     this.failure = props.failure ?? null;
+    this.unregisterFailure = props.unregisterFailure ?? props.failure ?? null;
   }
 
   async publicKey(): Promise<string> {
@@ -59,7 +61,7 @@ class FakeRegistry implements PushRegistry {
   }
 
   async unregister(props: { endpoint: string }): Promise<void> {
-    if (this.failure !== null) throw this.failure;
+    if (this.unregisterFailure !== null) throw this.unregisterFailure;
     this.registered.splice(this.registered.indexOf(props.endpoint), 1);
   }
 }
@@ -88,7 +90,9 @@ describe('RegisteredPushOptIn', () => {
 
     expect(await optIn.status()).toBe('off');
   });
+});
 
+describe('RegisteredPushOptIn declined', () => {
   it('registers nothing when the person declines permission', async () => {
     const registry = new FakeRegistry();
     const optIn = new RegisteredPushOptIn({
@@ -102,7 +106,9 @@ describe('RegisteredPushOptIn', () => {
 
     expect(registry.registered).toEqual([]);
   });
+});
 
+describe('RegisteredPushOptIn turning off and status', () => {
   it('unregisters the browser and drops its subscription when turned off', async () => {
     const device = new FakeDevice();
     const registry = new FakeRegistry();
@@ -120,12 +126,23 @@ describe('RegisteredPushOptIn', () => {
     device.current = subscription;
     const optIn = new RegisteredPushOptIn({
       device,
-      registry: new FakeRegistry({ failure: new Error('refused') }),
+      registry: new FakeRegistry({ unregisterFailure: new Error('refused') }),
     });
 
     await expect(optIn.turnOff()).rejects.toThrow('refused');
 
     expect(await optIn.status()).toBe('on');
+  });
+
+  it('registers a subscription Mission Control has lost before reporting on', async () => {
+    const device = new FakeDevice();
+    device.current = subscription;
+    const registry = new FakeRegistry();
+    const optIn = new RegisteredPushOptIn({ device, registry });
+
+    expect(await optIn.status()).toBe('on');
+
+    expect(registry.registered).toEqual([subscription.endpoint]);
   });
 
   it.each(['unsupported', 'needs-home-screen', 'blocked'] as const)(

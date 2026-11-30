@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type PushWorkerClickEvent,
-  type PushWorkerEvents,
-  type PushWorkerOpenWindow,
-  type PushWorkerPushEvent,
-  type PushWorkerScope,
-  ServicePushNotificationWorker,
-} from '#lib/push/push-notification-worker.ts';
+import { ServicePushNotificationWorker } from '#lib/push/push-notification-worker.ts';
+import type {
+  PushWorkerClickEvent,
+  PushWorkerEvents,
+  PushWorkerOpenWindow,
+  PushWorkerPushEvent,
+  PushWorkerScope,
+} from '#lib/push/push-worker-scope.ts';
 
 type FakeEvent = PushWorkerPushEvent & PushWorkerClickEvent;
 type Listener = (event: never) => void;
@@ -101,16 +101,23 @@ describe('ServicePushNotificationWorker', () => {
     ]);
   });
 
-  it('shows nothing for a push that is not a notification', async () => {
+  it('shows a generic notification for a push that is not a notification', async () => {
     const scope = new FakeScope();
     new ServicePushNotificationWorker({ scope }).listen();
 
     await scope.receive('not json');
     await scope.receive(null);
 
-    expect(scope.shown).toEqual([]);
+    const generic = {
+      title: 'Dash',
+      body: 'Something needs you',
+      url: 'https://dash.example.test',
+    };
+    expect(scope.shown).toEqual([generic, generic]);
   });
+});
 
+describe('ServicePushNotificationWorker clicks', () => {
   it('focuses an open Dash window already on the item’s URL', async () => {
     const scope = new FakeScope();
     scope.openWindowAt(dashUrl, 'works');

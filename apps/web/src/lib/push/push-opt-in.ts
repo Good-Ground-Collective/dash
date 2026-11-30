@@ -25,6 +25,7 @@ export type PushOptInStatus = Exclude<PushAvailability, 'ready'> | 'on' | 'off';
 
 /** The person's choice to be notified in this browser. */
 export interface PushOptIn {
+  /** When this browser holds a subscription, registers it again first (idempotent), so Mission Control has it for whoever is signed in now even after a reset. */
   status(): Promise<PushOptInStatus>;
   /** Asks permission, subscribes this browser and registers it with Mission Control. Rejects with `PushPermissionDeniedError` when declined, or with a `MissionControlError`, in which case the browser is left unsubscribed. */
   turnOn(): Promise<void>;
@@ -47,7 +48,10 @@ export class RegisteredPushOptIn implements PushOptIn {
     if (availability !== 'ready') return availability;
 
     const subscription = await this.device.subscription();
-    return subscription === null ? 'off' : 'on';
+    if (subscription === null) return 'off';
+
+    await this.registry.register(subscription);
+    return 'on';
   }
 
   async turnOn(): Promise<void> {

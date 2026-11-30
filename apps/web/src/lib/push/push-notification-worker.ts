@@ -1,66 +1,7 @@
 import { z } from 'zod';
 import { jsonTextSchema } from '#lib/api/mission-control-endpoint.ts';
 import { pushNotificationSchema } from '#lib/push/push-contracts.ts';
-
-/** What the worker needs of an event: a way to keep the worker alive until its work is done. */
-export interface PushWorkerEvent {
-  waitUntil(work: Promise<unknown>): void;
-}
-
-export interface PushWorkerPushEvent extends PushWorkerEvent {
-  data: { text(): string } | null;
-}
-
-export interface PushWorkerClickEvent extends PushWorkerEvent {
-  notification: { close(): void; data: unknown };
-}
-
-/** A Dash window as the worker can reach it. */
-export interface PushWorkerWindow {
-  url: string;
-}
-
-/** An open Dash window the worker can bring forward and move to another page. */
-export interface PushWorkerOpenWindow extends PushWorkerWindow {
-  focus(): Promise<PushWorkerWindow>;
-  navigate(url: string): Promise<PushWorkerWindow | null>;
-}
-
-export interface PushWorkerEvents {
-  install: PushWorkerEvent;
-  activate: PushWorkerEvent;
-  push: PushWorkerPushEvent;
-  notificationclick: PushWorkerClickEvent;
-}
-
-/** The part of a service worker's global scope the worker uses, so it needs no worker typings in the page's program. */
-export interface PushWorkerScope {
-  location: { origin: string };
-  skipWaiting(): Promise<void>;
-  registration: {
-    showNotification(
-      title: string,
-      options: {
-        body: string;
-        icon: string;
-        badge: string;
-        data: { url: string };
-      },
-    ): Promise<void>;
-  };
-  clients: {
-    claim(): Promise<void>;
-    matchAll(options: {
-      type: 'window';
-      includeUncontrolled: boolean;
-    }): Promise<readonly PushWorkerOpenWindow[]>;
-    openWindow(url: string): Promise<PushWorkerWindow | null>;
-  };
-  addEventListener<K extends keyof PushWorkerEvents>(
-    type: K,
-    listener: (event: PushWorkerEvents[K]) => void,
-  ): void;
-}
+import type { PushWorkerScope } from '#lib/push/push-worker-scope.ts';
 
 export const pushNotificationWorkerPropsSchema = z.object({
   scope: z.custom<PushWorkerScope>(
@@ -74,7 +15,7 @@ export type PushNotificationWorkerProps = z.input<
 
 const clickedNotificationSchema = z.object({ url: z.string() });
 
-/** Shows a notification for each push Mission Control sends and takes a click on one to the item's page: an open Dash window is focused and moved there, otherwise a new one opens. Pages are never cached. */
+/** Shows a notification for each push Mission Control sends (a generic one when the push carries nothing readable, since the browser requires every push to be shown) and takes a click on one to the item's page: an open Dash window is focused and moved there, otherwise a new one opens. Pages are never cached. */
 export interface PushNotificationWorker {
   listen(): void;
 }
@@ -111,13 +52,19 @@ export class ServicePushNotificationWorker implements PushNotificationWorker {
     const notification = jsonTextSchema
       .pipe(pushNotificationSchema)
       .safeParse(payload);
-    if (!notification.success) return;
+    const shown = notification.success
+      ? notification.data
+      : {
+          title: 'Dash',
+          body: 'Something needs you',
+          url: this.homeUrl(),
+        };
 
-    await this.scope.registration.showNotification(notification.data.title, {
-      body: notification.data.body,
+    await this.scope.registration.showNotification(shown.title, {
+      body: shown.body,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      data: { url: notification.data.url },
+      data: { url: shown.url },
     });
   }
 

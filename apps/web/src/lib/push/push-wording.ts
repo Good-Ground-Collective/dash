@@ -1,6 +1,9 @@
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type { PushOptInStatus } from '#lib/push/push-opt-in.ts';
-import { PushPermissionDeniedError } from '#lib/push/push-errors.ts';
+import {
+  PushPermissionDeniedError,
+  PushUnsupportedError,
+} from '#lib/push/push-errors.ts';
 
 /** What the Notifications section says to the person. */
 export class PushWording {
@@ -22,6 +25,9 @@ export class PushWording {
   static explain(cause: unknown): string {
     if (cause instanceof PushPermissionDeniedError) {
       return 'Dash needs your permission to show notifications. You can allow it in the browser’s site settings.';
+    }
+    if (cause instanceof PushUnsupportedError) {
+      return 'This browser can’t receive push notifications. Try Dash in a recent Chrome, Firefox, Edge or Safari.';
     }
     if (cause instanceof MissionControlError && cause.status === 409) {
       return 'Notifications aren’t set up on this Dash yet. Ask whoever runs it to turn them on.';
