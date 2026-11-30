@@ -1,0 +1,68 @@
+// Package keychain keeps the bench's API key in the operating system's secret
+// store: the macOS Keychain, or the Secret Service on Linux. The key lives
+// nowhere else.
+package keychain
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/zalando/go-keyring"
+)
+
+const (
+	// Service is the one service name the key is stored under.
+	Service = "dash-bench-daemon"
+
+	keyAccount   = "bench-api-key"
+	probeAccount = "availability-probe"
+)
+
+// ErrNoKey means the bench has no key stored, so it is not paired.
+var ErrNoKey = errors.New("no bench key in the keychain")
+
+// Keychain reads and writes the bench key in the operating system's secret
+// store. Its zero value is ready to use.
+type Keychain struct{}
+
+// CheckAvailable reports whether the secret store can be reached, without
+// reading or writing the key. It returns an *UnavailableError when it cannot.
+func (Keychain) CheckAvailable() error {
+	_, err := keyring.Get(Service, probeAccount)
+	if err == nil || errors.Is(err, keyring.ErrNotFound) {
+		return nil
+	}
+	return newUnavailableError(err)
+}
+
+// Key returns the stored key, or ErrNoKey when the bench is not paired.
+func (Keychain) Key() (string, error) {
+	key, err := keyring.Get(Service, keyAccount)
+	if errors.Is(err, keyring.ErrNotFound) {
+		return "", ErrNoKey
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the bench key from the keychain: %w", err)
+	}
+	return key, nil
+}
+
+// SaveKey stores the key, replacing any key already there.
+func (Keychain) SaveKey(key string) error {
+	if err := keyring.Set(Service, keyAccount, key); err != nil {
+		return fmt.Errorf("save the bench key to the keychain: %w", err)
+	}
+	return nil
+}
+
+// DeleteKey removes the key, or returns ErrNoKey when there was none.
+func (Keychain) DeleteKey() error {
+	err := keyring.Delete(Service, keyAccount)
+	if errors.Is(err, keyring.ErrNotFound) {
+		return ErrNoKey
+	}
+	if err != nil {
+		return fmt.Errorf("delete the bench key from the keychain: %w", err)
+	}
+	return nil
+}

@@ -1,0 +1,53 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+)
+
+// ErrUsage means the arguments did not name a subcommand the daemon has.
+var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | unpair")
+
+// Execute runs the subcommand named by args, which exclude the program name.
+func (d *Daemon) Execute(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return ErrUsage
+	}
+
+	rest := args[1:]
+	switch args[0] {
+	case "pair":
+		return d.executePair(ctx, rest)
+	case "run":
+		return d.executeWithoutFlags(rest, func() error { return d.Serve(ctx) })
+	case "status":
+		return d.executeWithoutFlags(rest, func() error { return d.Status(ctx) })
+	case "unpair":
+		return d.executeWithoutFlags(rest, d.Unpair)
+	default:
+		return ErrUsage
+	}
+}
+
+func (d *Daemon) executePair(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("pair", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	apiURL := flags.String("api-url", "", "where Dash is, such as https://dash.example.com")
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("pair: %w", err)
+	}
+	if flags.NArg() > 0 {
+		return ErrUsage
+	}
+	return d.Pair(ctx, *apiURL)
+}
+
+func (d *Daemon) executeWithoutFlags(args []string, run func() error) error {
+	if len(args) > 0 {
+		return ErrUsage
+	}
+	return run()
+}

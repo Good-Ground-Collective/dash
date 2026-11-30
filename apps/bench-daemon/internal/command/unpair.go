@@ -1,0 +1,23 @@
+package command
+
+import (
+	"errors"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+)
+
+// Unpair removes the key from the keychain and the config file, so this
+// machine no longer holds anything that identifies the bench. It does not
+// revoke the key in Dash.
+func (d *Daemon) Unpair() error {
+	err := d.Keys.DeleteKey()
+	if err != nil && !errors.Is(err, keychain.ErrNoKey) {
+		return err
+	}
+	if err := d.Settings.Remove(); err != nil {
+		return err
+	}
+
+	d.say("Unpaired. The key is gone from this machine; revoke it in Dash too if the bench is retired.")
+	return nil
+}
