@@ -8,12 +8,16 @@ import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
+import type { WebhookEventHandler } from '#src/connections/contracts/webhook-events.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
+import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackedObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import {
@@ -32,18 +36,21 @@ const objectivesModulePropsSchema = z.object({
   overlays: z.custom<ObjectiveOverlayRepository>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
   attention: z.custom<ObjectiveAttention>(),
+  liveEvents: z.custom<LiveEvents>(),
 });
 
 /**
  * Objectives: initiatives, epics and tickets read from each owned connection's tracker
  * through `taskTrackerCapability`, a reconcile that keeps them fresh, Dash's overlay beside
- * them, and `GET /objectives` with `PATCH /objectives/:id/overlay`.
+ * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`.
  */
 export class ObjectivesModule
   implements HttpModule, WorkflowModule, ConnectListener
 {
   readonly plugin: FastifyPluginAsyncZod;
   readonly reconcile: ObjectiveReconcile;
+  /** The provider webhooks that make a connection's objectives read again soon. The composition root registers them with the webhook events. */
+  readonly webhookHandlers: readonly WebhookEventHandler[];
   private readonly workflows: ObjectiveReconcileWorkflows;
 
   constructor(input: z.input<typeof objectivesModulePropsSchema>) {
@@ -65,7 +72,18 @@ export class ObjectivesModule
         orphans: props.orphans,
         attention: props.attention,
       }),
+      liveEvents: props.liveEvents,
     });
+    this.webhookHandlers = objectiveWebhookEvents.map(
+      ({ provider, event, actions }) =>
+        new ObjectiveRefreshHandler({
+          provider,
+          event,
+          actions,
+          reconcile: this.reconcile,
+          workflows: this.workflows,
+        }),
+    );
     const routes = new ObjectivesRoutes({
       reader: props.reader,
       overlayRepository: props.overlays,

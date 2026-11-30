@@ -88,6 +88,7 @@ const githubFeed = new GithubFeedModule({
   watchedChecks: new DrizzleWatchedChecksRepository({ database }),
   webhookEvents,
 });
+const liveEvents = new InProcessLiveEvents();
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });
 const objectives = new ObjectivesModule({
@@ -98,7 +99,11 @@ const objectives = new ObjectivesModule({
   overlays: objectiveOverlays,
   orphans: new DrizzleObjectiveOrphanRepository({ database }),
   attention: new NoopObjectiveAttention(),
+  liveEvents,
 });
+for (const handler of objectives.webhookHandlers) {
+  webhookEvents.register(handler);
+}
 const connections = new ConnectionsModule({
   registry: integrations.registry,
   identity: auth.identity,
@@ -112,7 +117,6 @@ const connections = new ConnectionsModule({
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],
 });
-const liveEvents = new InProcessLiveEvents();
 const agents = new AgentsModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
