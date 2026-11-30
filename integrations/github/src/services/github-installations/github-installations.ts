@@ -1,8 +1,13 @@
-import type { Installation, Repository } from '@dash/integrations-core';
+import {
+  type Installation,
+  InstallationNotFoundError,
+  type Repository,
+} from '@dash/integrations-core';
 import { createAppAuth } from '@octokit/auth-app';
 import { z } from 'zod';
 
 import { githubAccountSchema } from '#src/contracts/github-account.ts';
+import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 
 const pageSize = 100;
@@ -139,14 +144,25 @@ export class GithubInstallations {
 
   private async readAsApp(props: { installationId: string }) {
     const app = await this.auth({ type: 'app' });
-    const { data } = await this.request(
-      'GET /app/installations/{installation_id}',
-      {
-        headers: { authorization: `Bearer ${app.token}` },
-        installation_id: Number(props.installationId),
-      },
-    );
-    return installationResponseSchema.parse(data);
+    try {
+      const { data } = await this.request(
+        'GET /app/installations/{installation_id}',
+        {
+          headers: { authorization: `Bearer ${app.token}` },
+          installation_id: Number(props.installationId),
+        },
+      );
+      return installationResponseSchema.parse(data);
+    } catch (error) {
+      if (githubErrorStatusSchema.safeParse(error).data?.status === 404) {
+        throw new InstallationNotFoundError({
+          provider: 'github',
+          installationId: props.installationId,
+          cause: error,
+        });
+      }
+      throw error;
+    }
   }
 
   private async tokenFor(props: { installationId: string }): Promise<string> {

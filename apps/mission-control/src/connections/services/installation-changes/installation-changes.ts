@@ -1,4 +1,8 @@
-import type { ConnectFlow, InstallationChange } from '@dash/integrations-core';
+import {
+  type ConnectFlow,
+  type InstallationChange,
+  InstallationNotFoundError,
+} from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
@@ -24,7 +28,9 @@ export interface InstallationChanges {
  * reads the installation's current state rather than trusting the event, because deliveries are
  * processed concurrently and in no set order, so a suspension can be processed after the
  * unsuspension that lifted it. A suspended installation's repositories can't be read, so only
- * its suspension is recorded; otherwise the whole installation is read again.
+ * its suspension is recorded; otherwise the whole installation is read again. An installation the
+ * provider no longer has was uninstalled whether or not its delivery arrived, so its connection
+ * is removed.
  */
 export class OwnedInstallationChanges implements InstallationChanges {
   private readonly flows: ReadonlyMap<string, ConnectFlow>;
@@ -55,6 +61,22 @@ export class OwnedInstallationChanges implements InstallationChanges {
       return;
     }
 
+    try {
+      await this.readAndRecord({ provider, installationId, flow });
+    } catch (error) {
+      if (!(error instanceof InstallationNotFoundError)) {
+        throw error;
+      }
+      await this.connections.removeInstallation({ provider, installationId });
+    }
+  }
+
+  private async readAndRecord(props: {
+    provider: string;
+    installationId: string;
+    flow: ConnectFlow;
+  }): Promise<void> {
+    const { provider, installationId, flow } = props;
     if (await flow.isInstallationSuspended({ installationId })) {
       await this.connections.setSuspended({
         provider,

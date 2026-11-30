@@ -1,3 +1,4 @@
+import { InstallationNotFoundError } from '@dash/integrations-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -83,5 +84,34 @@ describe('GithubConnectFlow isInstallationSuspended', () => {
         .flow()
         .isInstallationSuspended({ installationId: '42' }),
     ).toBe(false);
+  });
+});
+
+describe('GithubConnectFlow for an installation GitHub no longer has', () => {
+  it('reports a 404 on the installation record as installation not found when reading it', async () => {
+    await expect(
+      new FakeGithub().flow().getInstallation({ installationId: '42' }),
+    ).rejects.toThrow(InstallationNotFoundError);
+  });
+
+  it('reports a 404 on the installation record as installation not found when checking its suspension', async () => {
+    await expect(
+      new FakeGithub().flow().isInstallationSuspended({ installationId: '42' }),
+    ).rejects.toThrow(InstallationNotFoundError);
+  });
+
+  it('leaves other failures of the installation record as they are', async () => {
+    const github = new FakeGithub().on({
+      method: 'GET',
+      url: installationUrl,
+      reply: () => ({ status: 500, body: { message: 'Server Error' } }),
+    });
+
+    const read = github
+      .flow()
+      .isInstallationSuspended({ installationId: '42' });
+
+    await expect(read).rejects.toThrow();
+    await expect(read).rejects.not.toBeInstanceOf(InstallationNotFoundError);
   });
 });

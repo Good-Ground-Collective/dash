@@ -52,6 +52,7 @@ beforeEach(() => {
   connections.owned.clear();
   flow.suspendedInstallations.clear();
   flow.unavailableReads = 0;
+  flow.deletedInstallations.clear();
 });
 
 afterEach(() => {
@@ -150,6 +151,18 @@ describe('DbosSuspensionRecheck recheck', () => {
     expect(await Stored.find('42')).toMatchObject({ suspended: true });
   });
 
+  it('removes a suspended connection whose installation the provider no longer has', async () => {
+    await Stored.save({ installationId: '42', suspended: true });
+    await Stored.save({ installationId: '43', suspended: true });
+    flow.deletedInstallations.add('42');
+
+    await expect(
+      recheck.recheck({ provider: 'github', installationId: '42' }),
+    ).resolves.toBe(false);
+    expect(await Stored.find('42')).toBeUndefined();
+    expect(await Stored.find('43')).toMatchObject({ suspended: true });
+  });
+
   it('leaves alone a provider without a connect flow', async () => {
     await expect(
       recheck.recheck({ provider: 'jira', installationId: '42' }),
@@ -160,6 +173,23 @@ describe('DbosSuspensionRecheck recheck', () => {
     await expect(recheck.activate()).rejects.toThrow(
       SuspensionRecheckNotRegisteredError,
     );
+  });
+});
+
+describe('DbosSuspensionRecheck concurrent suspension', () => {
+  it('records a suspension that lands while the installation is being refreshed, and reports nothing lifted', async () => {
+    await Stored.save({ installationId: '42', suspended: true });
+    const getInstallation = flow.getInstallation.bind(flow);
+    vi.spyOn(flow, 'getInstallation').mockImplementationOnce(async (props) => {
+      const read = await getInstallation(props);
+      flow.suspendedInstallations.add(props.installationId);
+      return read;
+    });
+
+    await expect(
+      recheck.recheck({ provider: 'github', installationId: '42' }),
+    ).resolves.toBe(false);
+    expect(await Stored.find('42')).toMatchObject({ suspended: true });
   });
 });
 

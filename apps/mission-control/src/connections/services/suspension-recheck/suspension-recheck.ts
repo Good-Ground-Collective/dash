@@ -1,4 +1,7 @@
-import type { ConnectFlow } from '@dash/integrations-core';
+import {
+  type ConnectFlow,
+  InstallationNotFoundError,
+} from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
@@ -30,15 +33,19 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 export interface SuspensionRecheck {
   /** Suspended owned connections to ask about, least recently updated first. */
   due(): Promise<SuspendedInstallation[]>;
-  /** Asks the provider again. Reads the installation and returns true once the suspension has lifted; a failed ask goes to the back of `due()`. */
+  /** Asks the provider again. Reads the installation and returns true once the suspension has lifted and stays lifted after the write; a failed ask goes to the back of `due()`, and an installation the provider no longer has is removed. */
   recheck(installation: SuspendedInstallation): Promise<boolean>;
 }
 
 /**
  * Every 15 minutes, asks the provider about each suspended connection in turn. A connection still
  * suspended, or one the provider failed to answer for, is touched, so the next run asks about
- * others first. One whose suspension has lifted is read again and announced to the listeners, so
- * a lost unsuspend delivery heals by itself.
+ * others first. One whose suspension has lifted is read again, then the provider is asked once
+ * more: a suspend delivery that landed between the read and the write would otherwise be
+ * overwritten, so a suspension found then is recorded again and not announced. A lifted
+ * suspension that holds is announced to the listeners, so a lost unsuspend delivery heals by
+ * itself. One the provider no longer has was uninstalled without its delivery arriving, so its
+ * connection is removed.
  */
 export class DbosSuspensionRecheck
   implements SuspensionRecheck, WorkflowModule
@@ -66,6 +73,10 @@ export class DbosSuspensionRecheck
     try {
       return await this.askProvider(installation);
     } catch (error) {
+      if (error instanceof InstallationNotFoundError) {
+        await this.connections.removeInstallation(installation);
+        return false;
+      }
       await this.touchOrLog(installation);
       throw error;
     }
@@ -139,12 +150,7 @@ export class DbosSuspensionRecheck
     if (flow === undefined) {
       return false;
     }
-    if (await flow.isInstallationSuspended({ installationId })) {
-      await this.connections.setSuspended({
-        provider,
-        installationId,
-        suspended: true,
-      });
+    if (await this.suspendedAtProvider({ flow, installationId, provider })) {
       return false;
     }
 
@@ -153,7 +159,32 @@ export class DbosSuspensionRecheck
       provider,
       installation: current,
     });
-    return refreshed && !current.suspended;
+    if (!refreshed || current.suspended) {
+      return false;
+    }
+    return !(await this.suspendedAtProvider({
+      flow,
+      installationId,
+      provider,
+    }));
+  }
+
+  /** Asks the provider, and records the suspension when it reports one. */
+  private async suspendedAtProvider(props: {
+    flow: ConnectFlow;
+    provider: string;
+    installationId: string;
+  }): Promise<boolean> {
+    const { flow, provider, installationId } = props;
+    if (!(await flow.isInstallationSuspended({ installationId }))) {
+      return false;
+    }
+    await this.connections.setSuspended({
+      provider,
+      installationId,
+      suspended: true,
+    });
+    return true;
   }
 
   /** Each listener's failure is logged and never stops another: the connection is readable again, and the next scheduled read catches up. */

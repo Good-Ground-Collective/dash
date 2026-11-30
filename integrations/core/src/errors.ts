@@ -58,6 +58,21 @@ export class CheckJobLogsRateLimitedError extends Error {
   }
 }
 
+/** The provider has no such installation: the app was uninstalled, so nothing can be read through it any more. */
+export class InstallationNotFoundError extends Error {
+  override name = 'InstallationNotFoundError';
+
+  constructor(props: {
+    provider: string;
+    installationId: string;
+    cause?: unknown;
+  }) {
+    super(`${props.provider} has no installation ${props.installationId}`, {
+      cause: props.cause,
+    });
+  }
+}
+
 /** The provider refused a person's token or refresh token because it was revoked, expired or already spent. They must authorize again. */
 export class GrantRevokedError extends Error {
   override name = 'GrantRevokedError';
