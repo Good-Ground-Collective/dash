@@ -9,7 +9,10 @@ import {
   it,
 } from 'vitest';
 
-import { NeedsYouEvents } from '#src/push/__tests__/support/needs-you-events.ts';
+import {
+  NeedsYouEvents,
+  reporterId,
+} from '#src/push/__tests__/support/needs-you-events.ts';
 import { PushDeliveryFixture } from '#src/push/__tests__/support/push-delivery-fixture.ts';
 import { graceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
@@ -73,7 +76,7 @@ describe.skipIf(databaseUrl === null)(
       expect(fixture.sender.sent[0]?.notification).toEqual({
         title: 'code-reviewer',
         body: 'Which database should the migration target?',
-        url: 'https://dash.example.com/',
+        url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
       });
     });
 
