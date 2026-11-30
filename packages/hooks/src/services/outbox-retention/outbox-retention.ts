@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { HooksConfig } from '#src/config/hooks-config.js';
@@ -19,8 +19,10 @@ export class OutboxRetention {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
 
   /**
-   * A counter file and what a hook killed mid-write leaves beside it: the lock, a lock being taken over
-   * or created, and a counter's temporary file. Only the age cutoff decides, so a live lock is never touched.
+   * A counter file and what a hook killed mid-write leaves beside it: the lock, a directory of leases
+   * (or an earlier version's lock file, with the claim and pending files it left mid-takeover), and a
+   * counter's temporary file. Only the age cutoff decides, so a live lock, whose directory changes
+   * whenever it is taken or released, is never touched.
    */
   private static readonly SESSION_FILE =
     /\.json(\.lock(\..+\.(claimed|pending))?|\.\d+\.tmp)?$/;
@@ -91,14 +93,16 @@ export class OutboxRetention {
               return false;
             }
             await beforeRemove?.(stem);
-            await rm(file, { force: true });
+            await rm(file, { force: true, recursive: file.endsWith('.lock') });
             return true;
           };
 
           const removed =
             lockPathFor === undefined
               ? await remove()
-              : await OutboxRetention.holdLock(lockPathFor(stem), remove);
+              : await new FileLock({ lockPath: lockPathFor(stem) }).hold(
+                  remove,
+                );
           if (removed) {
             result.removed.push(file);
           }
@@ -109,14 +113,5 @@ export class OutboxRetention {
     }
 
     return result;
-  }
-
-  /** Creates the sessions directory first: `FileLock` doesn't, and it may be missing, for example removed externally. */
-  private static async holdLock<T>(
-    lockPath: string,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    await mkdir(path.dirname(lockPath), { recursive: true });
-    return new FileLock({ lockPath }).hold(work);
   }
 }

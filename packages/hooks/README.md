@@ -18,6 +18,10 @@ npm install --global @good-ground-collective/dash-hooks
 
 Then copy the `hooks` object from [`hooks/hooks.json`](hooks/hooks.json) (also exported as `@good-ground-collective/dash-hooks/hooks.json`) into `~/.claude/settings.json`. It runs `dash-hooks` from your `PATH`.
 
+### Upgrading
+
+After upgrading `dash-hooks`, stop any relay that is still running, or restart the machine. A relay keeps running the version it started with, and a relay from before the lock-directory scheme can't take the new per-session locks: it re-sends its current batch, never saves its cursor and never exits, and while it runs the hooks won't start a new one. To stop it, run `kill "$(cat ~/.local/state/dash/relay.pid)"` (use your `DASH_STATE_DIR` or `$XDG_STATE_HOME/dash` if you set one). The next hook starts a relay from the new version.
+
 ## Using it with Codex
 
 `dash-hooks` also runs under the Codex CLI. The harness is named by the `--harness claude-code|codex` flag and is never guessed from the payload; without the flag it is `claude-code`, so existing installs keep working. Each heartbeat records its harness in `harness`, which Mission Control stores and the Agents page shows as a label next to the session. A `--harness` value `dash-hooks` doesn't know writes nothing and logs why.
@@ -77,11 +81,11 @@ Everything lives under `$XDG_STATE_HOME/dash/`, falling back to `~/.local/state/
 | `sessions/<sessionId>.json` | The session's next `seq`, its agents' last statuses, the background subagents each agent launched that haven't finished, its model and whether it has ended |
 | `hooks.log`                 | Anything that went wrong, moved to `hooks.log.1` once it passes 1 MB                                                                                        |
 
-A parent agent and its subagents run hooks as separate processes at the same moment, and they share one `seq` counter. Each heartbeat takes a per-session lock file, reads the counter, appends its line and writes the counter back before releasing it, so no two heartbeats share a `seq` and lines land in `seq` order. A resumed session keeps its session ID and continues from its counter. If the counter file is lost, or lags behind the outbox because a hook was killed after appending its line, the next heartbeat continues after the highest `seq` in the outbox file.
+A parent agent and its subagents run hooks as separate processes at the same moment, and they share one `seq` counter. Each heartbeat takes a per-session lock, reads the counter, appends its line and writes the counter back before releasing it, so no two heartbeats share a `seq` and lines land in `seq` order. The lock is a directory beside the counter holding numbered leases: a process takes it by creating the next number with `O_EXCL`, lets go by adding a `.released` file beside its own lease, and takes over a lease older than 2 seconds, left by a hook that was killed. No process moves or deletes a lease that might be another's, so a waiter acting late on a stale lock it saw can't release a lock someone else holds or leave one nobody owns. A lock file left by an earlier version (a regular file where the directory goes) is waited on until it is older than 2 seconds, then removed. A resumed session keeps its session ID and continues from its counter. If the counter file is lost, or lags behind the outbox because a hook was killed after appending its line, the next heartbeat continues after the highest `seq` in the outbox file.
 
 A heartbeat that would pass 4 KB once encoded loses detail step by step until it fits: text is shortened, option descriptions are dropped and labels shortened (keeping the first 5 options), text is shortened further, then options and the workspace are dropped, and finally text is cut to its shortest. Text is trimmed by `String.length`, keeping the start and ending with `…`.
 
-On `SessionStart` the hooks delete outbox files nobody has written to for 7 days (`DASH_OUTBOX_RETENTION_DAYS` changes it) and counter files after 180 days, along with any lock, claim, pending or temporary files a killed hook left beside them.
+On `SessionStart` the hooks delete outbox files nobody has written to for 7 days (`DASH_OUTBOX_RETENTION_DAYS` changes it) and counter files after 180 days, along with any lock directory (or earlier version's lock file) or temporary file a killed hook left beside them.
 
 ## Sending the outbox to Mission Control
 
