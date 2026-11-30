@@ -161,6 +161,33 @@ describe('POST /api/agents/otlp/v1/metrics real exports', () => {
   });
 });
 
+describe('POST /api/agents/otlp/v1/metrics cumulative points without a start time', () => {
+  it('replaces the earlier reading of a cumulative point that gives no start time', async () => {
+    await served.heartbeat({ seq: 1 });
+
+    for (const [end, value] of [
+      [10, 100],
+      [20, 400],
+    ] as const) {
+      await served.sendMetrics({
+        payload: metrics.json({
+          temporality: 2,
+          points: [
+            {
+              ...metrics.tokens({ type: 'output', value, start: 0, end }),
+              start: null,
+            },
+          ],
+        }),
+      });
+    }
+
+    expect((await served.agentSessions())[0]?.usage).toMatchObject({
+      outputTokens: 400,
+    });
+  });
+});
+
 describe('POST /api/agents/otlp/v1/metrics temporality', () => {
   it('adds up delta points that give no start time, each covering only its own instant', async () => {
     await served.heartbeat({ seq: 1 });

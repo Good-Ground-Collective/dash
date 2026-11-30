@@ -35,7 +35,7 @@ export class ClaudeCodeUsageReader {
     for (const resourceMetrics of request.resourceMetrics) {
       for (const scope of resourceMetrics.scopeMetrics) {
         for (const metric of scope.metrics) {
-          for (const point of metric.sum?.dataPoints ?? []) {
+          for (const point of metric.sum ?? []) {
             yield {
               metricName: metric.name,
               attributes: { ...resourceMetrics.resource, ...point.attributes },

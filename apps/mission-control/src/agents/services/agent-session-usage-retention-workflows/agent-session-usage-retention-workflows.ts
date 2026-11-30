@@ -16,7 +16,7 @@ const agentSessionUsageRetentionWorkflowsPropsSchema = z.object({
 
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
-/** Once a day, deletes usage that has not changed within the retention window. A session that quiet no longer reports, and its totals leave the session list with it. */
+/** Once a day, deletes the usage of each session none of whose rows has changed within the retention window. A session that quiet no longer reports, and its totals leave the session list with it. */
 export class AgentSessionUsageRetentionWorkflows implements WorkflowModule {
   private readonly repository: Pick<
     AgentSessionUsageRepository,
@@ -33,7 +33,7 @@ export class AgentSessionUsageRetentionWorkflows implements WorkflowModule {
     this.retentionDays = parsed.retentionDays;
   }
 
-  /** Deletes usage last changed more than the retention window before `now`, and answers how many rows. */
+  /** Deletes the usage of each session whose latest change is more than the retention window before `now`, and answers how many rows. */
   async prune(props: { now: Date }): Promise<number> {
     return this.repository.deleteUpdatedBefore({
       cutoff: new Date(

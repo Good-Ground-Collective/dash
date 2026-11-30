@@ -225,7 +225,7 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)(
   'DrizzleAgentSessionUsageRepository deleteUpdatedBefore',
   () => {
-    it('deletes rows last changed before the cutoff, keeps recent ones, and leaves their totals unchanged', async () => {
+    it('deletes a session once all its rows are older than the cutoff, keeps a session with any recent row whole, and leaves their totals unchanged', async () => {
       const database = AgentRecordsDatabase.required(store);
       const { usage } = database;
       const day = 24 * 60 * 60 * 1000;
@@ -233,6 +233,12 @@ describe.skipIf(databaseUrl === null)(
         reportedBy: reporterIds.bench,
         samples: [
           sample({ sessionId: 'old-session', value: 7 }),
+          sample({ sessionId: 'mixed-session', value: 11 }),
+          sample({
+            sessionId: 'mixed-session',
+            measure: 'output_tokens',
+            value: 13,
+          }),
           sample({ sessionId: 'recent-session', value: 100 }),
           sample({
             sessionId: 'recent-session',
@@ -245,6 +251,11 @@ describe.skipIf(databaseUrl === null)(
         sessionId: 'old-session',
         at: new Date(Date.now() - 31 * day),
       });
+      await database.usageChangedAt({
+        sessionId: 'mixed-session',
+        measure: 'input_tokens',
+        at: new Date(Date.now() - 31 * day),
+      });
 
       const deleted = await usage.deleteUpdatedBefore({
         cutoff: new Date(Date.now() - 30 * day),
@@ -255,10 +266,15 @@ describe.skipIf(databaseUrl === null)(
         await usage.totalsFor({
           sessions: [
             { reportedBy: reporterIds.bench, sessionId: 'old-session' },
+            { reportedBy: reporterIds.bench, sessionId: 'mixed-session' },
             { reportedBy: reporterIds.bench, sessionId: 'recent-session' },
           ],
         }),
       ).toMatchObject([
+        {
+          sessionId: 'mixed-session',
+          usage: { inputTokens: 11, outputTokens: 13 },
+        },
         {
           sessionId: 'recent-session',
           usage: { inputTokens: 100, outputTokens: 30 },

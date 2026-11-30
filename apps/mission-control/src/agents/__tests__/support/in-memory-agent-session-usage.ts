@@ -19,7 +19,7 @@ interface MeasureGroup {
   models: Set<string>;
 }
 
-/** Usage in memory, replacing an interval's earlier reading only with a later one, as the Drizzle repository does. */
+/** Usage in memory, deleting a session only when all its rows are quiet, and replacing an interval's earlier reading only with a later one, as the Drizzle repository does. */
 export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
   private readonly held = new Map<string, HeldSample>();
 
@@ -76,9 +76,19 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
   }
 
   async deleteUpdatedBefore(props: { cutoff: Date }): Promise<number> {
+    const latest = new Map<string, number>();
+    for (const sample of this.held.values()) {
+      const key = InMemoryAgentSessionUsage.sessionKey(sample);
+      latest.set(
+        key,
+        Math.max(latest.get(key) ?? 0, sample.updatedAt.getTime()),
+      );
+    }
+
     let deleted = 0;
     for (const [key, sample] of this.held) {
-      if (sample.updatedAt < props.cutoff) {
+      const changed = latest.get(InMemoryAgentSessionUsage.sessionKey(sample));
+      if (changed !== undefined && changed < props.cutoff.getTime()) {
         this.held.delete(key);
         deleted += 1;
       }

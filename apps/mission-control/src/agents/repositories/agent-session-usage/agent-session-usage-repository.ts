@@ -1,4 +1,4 @@
-import { lt, sql } from 'drizzle-orm';
+import { lt, max, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -19,7 +19,7 @@ export interface AgentSessionUsageRepository {
     reportedBy: string;
     samples: readonly AgentUsageSample[];
   }): Promise<AgentSessionUsageTotals[]>;
-  /** Deletes usage rows last changed before `cutoff`, and answers how many. */
+  /** Deletes all usage of each session, `(reportedBy, sessionId)`, whose latest change is before `cutoff`, and answers how many rows. A session with any row changed since keeps all of them. */
   deleteUpdatedBefore(props: { cutoff: Date }): Promise<number>;
   /** The totals of each listed session that has any usage. A session is its `(reportedBy, sessionId)`. */
   totalsFor(props: {
@@ -79,9 +79,22 @@ export class DrizzleAgentSessionUsageRepository implements AgentSessionUsageRepo
   }
 
   async deleteUpdatedBefore(props: { cutoff: Date }): Promise<number> {
+    const quiet = this.database.orm
+      .select({
+        reportedBy: agentSessionUsageTable.reportedBy,
+        sessionId: agentSessionUsageTable.sessionId,
+      })
+      .from(agentSessionUsageTable)
+      .groupBy(
+        agentSessionUsageTable.reportedBy,
+        agentSessionUsageTable.sessionId,
+      )
+      .having(lt(max(agentSessionUsageTable.updatedAt), props.cutoff));
     const deleted = await this.database.orm
       .delete(agentSessionUsageTable)
-      .where(lt(agentSessionUsageTable.updatedAt, props.cutoff))
+      .where(
+        sql`(${agentSessionUsageTable.reportedBy}, ${agentSessionUsageTable.sessionId}) in (${quiet})`,
+      )
       .returning({ sessionId: agentSessionUsageTable.sessionId });
     return deleted.length;
   }

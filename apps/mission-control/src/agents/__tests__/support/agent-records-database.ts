@@ -88,10 +88,18 @@ export class AgentRecordsDatabase {
     );
   }
 
-  /** Sets when usage for `sessionId` last changed, on every row it has. */
-  async usageChangedAt(props: { sessionId: string; at: Date }): Promise<void> {
+  /** Sets when usage for `sessionId` last changed, on every row it has, or only on its `measure` rows when given. */
+  async usageChangedAt(props: {
+    sessionId: string;
+    at: Date;
+    measure?: string;
+  }): Promise<void> {
+    const measure =
+      props.measure === undefined
+        ? sql``
+        : sql` and measure = ${props.measure}`;
     await this.database.orm.execute(
-      sql`update agent_session_usage set updated_at = ${props.at} where session_id = ${props.sessionId}`,
+      sql`update agent_session_usage set updated_at = ${props.at} where session_id = ${props.sessionId}${measure}`,
     );
   }
 
