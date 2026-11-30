@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type {
   AgentNeedsYouItem,
   ObjectiveNeedsYouItem,
+  NeedsYouSessionSummary,
   NeedsYouWhere,
 } from '#src/agents/contracts/needs-you-item.ts';
 import {
@@ -48,6 +49,18 @@ export class NeedsYouItemRows {
     };
   }
 
+  /** What the session's own row last said, or `null` when it has no row or no summary. */
+  static sessionSummary(sessions: SessionRow[]): NeedsYouSessionSummary | null {
+    const own = sessions.find((row) => row.agentId === parentAgentId);
+    if (own?.summary === null || own?.summary === undefined) return null;
+
+    return {
+      text: own.summary,
+      shortText:
+        own.shortSummarySource === own.summary ? own.shortSummary : null,
+    };
+  }
+
   static reportedBy(row: NeedsYouItemRow): string {
     if (row.reportedBy === null) throw new NeedsYouItemRowMismatchError(row);
     return row.reportedBy;
@@ -84,6 +97,7 @@ export class NeedsYouItemRows {
       kind: row.kind,
       question: row.question,
       where: NeedsYouItemRows.where(sessions),
+      sessionSummary: NeedsYouItemRows.sessionSummary(sessions),
       openedAt: row.openedAt.toISOString(),
       resolvedAt: row.resolvedAt?.toISOString() ?? null,
     };

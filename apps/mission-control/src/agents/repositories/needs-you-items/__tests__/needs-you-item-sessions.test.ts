@@ -142,3 +142,59 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository session summary',
+  () => {
+    it('carries what the session’s own row last said, with its short summary only while that text stands', async () => {
+      const { needsYou, heartbeats, sessions } =
+        AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          sessionId: session.sessionId,
+          summary: 'A long account of the work.',
+        }),
+      );
+      await sessions.saveShortSummary({
+        ...session,
+        source: 'A long account of the work.',
+        text: 'Did the work.',
+      });
+      const subagent = { ...session, agentId: 'plan-1', question, kind };
+
+      const opened = await needsYou.open(subagent);
+
+      expect(opened?.sessionSummary).toEqual({
+        text: 'A long account of the work.',
+        shortText: 'Did the work.',
+      });
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 2,
+          sessionId: session.sessionId,
+          summary: 'A newer account.',
+        }),
+      );
+      expect(await needsYou.listOpen(viewer)).toMatchObject([
+        { sessionSummary: { text: 'A newer account.', shortText: null } },
+      ]);
+    });
+
+    it('carries none when the session has said nothing of its own', async () => {
+      const { needsYou, heartbeats } = AgentRecordsDatabase.required(store);
+      await heartbeats.record(
+        AgentRecordsDatabase.record({
+          seq: 1,
+          sessionId: session.sessionId,
+          agentId: 'plan-1',
+          summary: 'Only the subagent spoke.',
+        }),
+      );
+
+      const opened = await needsYou.open(subagentItem);
+
+      expect(opened?.sessionSummary).toBeNull();
+    });
+  },
+);

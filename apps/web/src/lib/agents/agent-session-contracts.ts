@@ -40,6 +40,13 @@ export const agentActivitySchema = z.object({
     .string()
     .nullable()
     .describe('The latest summary reported, as plain text.'),
+  shortSummary: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      'A one-line summary Mission Control wrote of `summary`, for a person who turned summaries on. `null` when none was written for the current `summary`.',
+    ),
   question: agentQuestionSchema
     .nullable()
     .describe('The open question, from the latest heartbeat only.'),

@@ -21,7 +21,7 @@ import { agentLivenesses } from '#src/agents/definitions/agent-liveness/agent-li
 /** The `agent_id` of a session's own row. Subagents carry their own id; an empty string keeps the parent inside the primary key, where `null` could not be. */
 export const parentAgentId = '';
 
-/** The current state of each session and each subagent under it, as of the highest `seq` it has reported. Keyed by the principal that reported it, so another key sending the same `sessionId` gets a row of its own. `reported_by` has no foreign key: like `agent_heartbeat`, state stays when the account is revoked. */
+/** The current state of each session and each subagent under it, as of the highest `seq` it has reported. Keyed by the principal that reported it, so another key sending the same `sessionId` gets a row of its own. `reported_by` has no foreign key: like `agent_heartbeat`, state stays when the account is revoked. `short_summary` is the one-line summary written for the exact text kept in `short_summary_source`, and only counts while `summary` still equals that text. */
 export const agentSessionTable = pgTable(
   'agent_session',
   {
@@ -39,6 +39,8 @@ export const agentSessionTable = pgTable(
       .notNull()
       .defaultNow(),
     summary: text('summary'),
+    shortSummary: text('short_summary'),
+    shortSummarySource: text('short_summary_source'),
     question: jsonb('question').$type<AgentHeartbeatQuestion>(),
     error: jsonb('error').$type<AgentHeartbeatError>(),
     taskId: text('task_id'),

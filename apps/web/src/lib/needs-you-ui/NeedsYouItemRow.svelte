@@ -3,6 +3,8 @@
   import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
+  import { SessionSummary } from '#lib/summaries/session-summary.ts';
+  import { getSummaryPreference } from '#lib/summaries/summary-preference.ts';
 
   let {
     item,
@@ -14,6 +16,17 @@
     void now;
     return RelativeTime.since(item.openedAt);
   });
+  const preference = getSummaryPreference();
+
+  let said = $derived(
+    item.kind === 'orphaned_objective' || item.sessionSummary === null
+      ? null
+      : SessionSummary.shown({
+          summary: item.sessionSummary.text,
+          shortSummary: item.sessionSummary.shortText,
+          enabled: preference.enabled,
+        }),
+  );
   let options = $derived(
     item.kind === 'orphaned_objective' ? [] : (item.question?.options ?? []),
   );
@@ -23,6 +36,9 @@
   <span class="pill">{NeedsYouWording.pill(item)}</span>
   <div class="body">
     <p class="headline">{NeedsYouWording.headline(item)}</p>
+    {#if said !== null}
+      <p class="said">{said}</p>
+    {/if}
     {#if options.length > 0}
       <ul class="options" aria-label="Options">
         {#each options as option, index (index)}
@@ -78,6 +94,12 @@
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-medium);
     color: var(--ink);
+  }
+
+  .said {
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-sm);
+    color: var(--ink-muted);
   }
 
   .options {

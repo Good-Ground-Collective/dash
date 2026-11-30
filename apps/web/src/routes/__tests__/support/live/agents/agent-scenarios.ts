@@ -84,7 +84,9 @@ export class AgentScenarios {
         agentId: null,
         status: 'working',
         minutesAgo: 1,
-        summary: 'Splitting the outbox relay into stages',
+        summary:
+          'Splitting the outbox relay into stages. The read side now lives in OutboxReader and batches 50 rows at a time; next I wire the publish stage and rerun the relay tests.',
+        shortSummary: 'Outbox relay split into stages; publish stage next',
         machine: 'studio-mini',
         workspace: { repository: 'dash', branch: 'feat/outbox-relay' },
       }),
