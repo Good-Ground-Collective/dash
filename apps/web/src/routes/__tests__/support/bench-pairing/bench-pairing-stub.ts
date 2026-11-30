@@ -12,6 +12,29 @@ const decisionSchema = z.object({ userCode: z.string() });
 const keyRequestSchema = z
   .object({ device_code: z.string() })
   .transform((wire) => ({ deviceCode: wire.device_code }));
+const codeGrantWireSchema = z
+  .object({
+    deviceCode: z.string(),
+    userCode: z.string(),
+    verificationUri: z.string(),
+    verificationUriComplete: z.string(),
+    expiresIn: z.number(),
+    interval: z.number(),
+  })
+  .transform((grant) => ({
+    device_code: grant.deviceCode,
+    user_code: grant.userCode,
+    verification_uri: grant.verificationUri,
+    verification_uri_complete: grant.verificationUriComplete,
+    expires_in: grant.expiresIn,
+    interval: grant.interval,
+  }));
+const oauthErrorWireSchema = z
+  .object({ error: z.string(), errorDescription: z.string() })
+  .transform((refusal) => ({
+    error: refusal.error,
+    error_description: refusal.errorDescription,
+  }));
 
 export interface BenchPairingReply {
   status: number;
@@ -39,11 +62,6 @@ export class BenchPairingStub {
   reset(): void {
     this.requests = [];
     this.pairedBenchIds.clear();
-  }
-
-  /** The device-facing paths need no session. */
-  serves(path: string): boolean {
-    return path === '/device/code' || path === '/bench-pairing/key';
   }
 
   route(props: {
@@ -85,14 +103,14 @@ export class BenchPairingStub {
     });
     return {
       status: 200,
-      body: {
-        device_code: deviceCode,
-        user_code: userCode,
-        verification_uri: 'http://localhost/pair',
-        verification_uri_complete: `http://localhost/pair?user_code=${userCode}`,
-        expires_in: 900,
+      body: codeGrantWireSchema.parse({
+        deviceCode,
+        userCode,
+        verificationUri: 'http://localhost/pair',
+        verificationUriComplete: `http://localhost/pair?user_code=${userCode}`,
+        expiresIn: 900,
         interval: 1,
-      },
+      }),
     };
   }
 
@@ -187,7 +205,15 @@ export class BenchPairingStub {
   private oauthError(error: string): BenchPairingReply {
     return {
       status: 400,
-      body: { error, error_description: error.replaceAll('_', ' ') },
+      body: oauthErrorWireSchema.parse({
+        error,
+        errorDescription: error.replaceAll('_', ' '),
+      }),
     };
+  }
+
+  /** The device-facing paths, which need no session. */
+  static serves(path: string): boolean {
+    return path === '/device/code' || path === '/bench-pairing/key';
   }
 }

@@ -11,6 +11,20 @@ const issuedCodeSchema = z
     deviceCode: wire.device_code,
     userCode: wire.user_code,
   }));
+const keyRequestWireSchema = z
+  .object({
+    grantType: z.string().optional(),
+    deviceCode: z.string(),
+    clientId: z.string().optional(),
+  })
+  .transform((request) => ({
+    grant_type: request.grantType,
+    device_code: request.deviceCode,
+    client_id: request.clientId,
+  }));
+const codeRequestWireSchema = z
+  .object({ clientId: z.string() })
+  .transform((request) => ({ client_id: request.clientId }));
 const pairedSchema = z.object({
   apiKey: z.string(),
   benchId: z.string(),
@@ -52,11 +66,11 @@ class Daemon {
     const response = await page.request.post(
       `${missionControl}/api/auth/bench-pairing/key`,
       {
-        data: {
-          grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
-          device_code: this.deviceCode,
-          client_id: 'dash-bench-daemon',
-        },
+        data: keyRequestWireSchema.parse({
+          grantType: 'urn:ietf:params:oauth:grant-type:device_code',
+          deviceCode: this.deviceCode,
+          clientId: 'dash-bench-daemon',
+        }),
       },
     );
     return pairedSchema.parse(await response.json());
@@ -65,7 +79,7 @@ class Daemon {
   async refusal(): Promise<string> {
     const response = await page.request.post(
       `${missionControl}/api/auth/bench-pairing/key`,
-      { data: { device_code: this.deviceCode } },
+      { data: keyRequestWireSchema.parse({ deviceCode: this.deviceCode }) },
     );
     return refusalSchema.parse(await response.json()).error;
   }
@@ -73,7 +87,7 @@ class Daemon {
   static async ask(): Promise<Daemon> {
     const response = await page.request.post(
       `${missionControl}/api/auth/device/code`,
-      { data: { client_id: 'dash-bench-daemon' } },
+      { data: codeRequestWireSchema.parse({ clientId: 'dash-bench-daemon' }) },
     );
     const issued = issuedCodeSchema.parse(await response.json());
     return new Daemon({

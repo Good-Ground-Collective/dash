@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  selectableApiKeyScopeSchema,
+  newServiceAccountSchema,
   serviceAccountListSchema,
 } from '#lib/api/service-account-contracts.ts';
 
@@ -38,12 +38,17 @@ describe('serviceAccountListSchema', () => {
   });
 });
 
-describe('selectableApiKeyScopeSchema', () => {
-  it('leaves out the scope only a bench pairing grants', () => {
-    expect(selectableApiKeyScopeSchema.options).toEqual([
-      'heartbeat:write',
-      'telemetry:write',
-    ]);
+describe('newServiceAccountSchema', () => {
+  it('refuses the scope only a bench pairing grants', () => {
+    const created = newServiceAccountSchema.safeParse({
+      kind: 'bench',
+      name: 'Studio Mac',
+      description: 'The studio bench',
+      benchId: 'studio-mac',
+      scopes: ['bench:harness-update'],
+    });
+
+    expect(created.success).toBe(false);
   });
 
   it('still shows the harness update scope on a paired bench', () => {

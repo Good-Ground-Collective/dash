@@ -101,7 +101,7 @@
       onsubmit={(event) => {
         event.preventDefault();
         const typed = typedCode;
-        void advance(async () => flow.look(typed));
+        void advance(async () => flow.findCode(typed));
       }}
     >
       <div class="auth-field">

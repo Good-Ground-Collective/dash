@@ -6,6 +6,7 @@ import {
 } from 'node:http';
 import { ApiStubs } from './api/api-stubs.ts';
 import { AppearanceStub } from './appearance-stub.ts';
+import { BenchPairingStub } from './bench-pairing/bench-pairing-stub.ts';
 import { GithubStub } from './github/github-stub.ts';
 import { JiraSitesStub } from './jira/jira-sites-stub.ts';
 import { LiveStubs } from './live/live-stubs.ts';
@@ -145,6 +146,9 @@ export class MissionControlStub {
     userCode: string | null;
   }): StubReply {
     const { path, session, body } = props;
+    if (BenchPairingStub.serves(path)) {
+      return this.serviceAccounts.route(props);
+    }
     switch (path) {
       case '/__stub/reset':
         return this.reset();
@@ -171,8 +175,6 @@ export class MissionControlStub {
         return this.authenticate(body);
       case '/sign-out':
         return this.signOut(session);
-      case '/device/code':
-      case '/bench-pairing/key':
       case '/__stub/bench-pairings':
         return this.serviceAccounts.route(props);
       default:

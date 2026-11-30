@@ -58,7 +58,7 @@ export class BenchPairingFlow {
   }
 
   /** Looks the typed code up, which claims it for this person. A code that was already decided can't be approved. */
-  async look(typed: string): Promise<PairingStep> {
+  async findCode(typed: string): Promise<PairingStep> {
     const code = typedPairingCodeSchema.safeParse(typed);
     if (!code.success) {
       return {

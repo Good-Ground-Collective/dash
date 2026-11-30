@@ -23,7 +23,7 @@ describe('BenchPairingFlow looking a code up', () => {
   it('sends the normalized code and moves on to name the bench', async () => {
     const pairing = new FakeBenchPairing({ lookup: waiting });
 
-    const step = await pairing.flow().look('kxqf-7hpm');
+    const step = await pairing.flow().findCode('kxqf-7hpm');
 
     expect(step).toEqual({ step: 'review', pairing: waiting, error: null });
     expect(pairing.looked).toEqual(['KXQF7HPM']);
@@ -32,7 +32,7 @@ describe('BenchPairingFlow looking a code up', () => {
   it('asks for the code again without calling Mission Control when it can’t be a code', async () => {
     const pairing = new FakeBenchPairing({ lookup: waiting });
 
-    const step = await pairing.flow().look('KXQF');
+    const step = await pairing.flow().findCode('KXQF');
 
     expect(step).toEqual({
       step: 'code',
@@ -50,7 +50,7 @@ describe('BenchPairingFlow looking a code up', () => {
       }),
     });
 
-    const step = await pairing.flow().look('KXQF-7HPM');
+    const step = await pairing.flow().findCode('KXQF-7HPM');
 
     expect(step).toMatchObject({
       step: 'code',
@@ -63,7 +63,7 @@ describe('BenchPairingFlow looking a code up', () => {
       lookup: { ...waiting, status: 'approved' },
     });
 
-    const step = await pairing.flow().look('KXQF-7HPM');
+    const step = await pairing.flow().findCode('KXQF-7HPM');
 
     expect(step).toEqual({
       step: 'code',
