@@ -65,3 +65,46 @@ describe('MissionControlTimeZoneReporter', () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 });
+
+describe('MissionControlTimeZoneReporter repeated reports', () => {
+  it('sends a refused zone once and warns once across repeated reports', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = new RecordingStore({ failure: new Error('offline') });
+    const reporter = new MissionControlTimeZoneReporter({ store });
+    const zones = { stored: 'America/New_York', browser: 'Europe/London' };
+
+    await reporter.report(zones);
+    const second = await reporter.report(zones);
+
+    expect(second).toBe(false);
+    expect(store.saved).toEqual(['Europe/London']);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('sends a zone once when two reports overlap', async () => {
+    const store = new RecordingStore();
+    const reporter = new MissionControlTimeZoneReporter({ store });
+    const zones = { stored: 'America/New_York', browser: 'Europe/London' };
+
+    await Promise.all([reporter.report(zones), reporter.report(zones)]);
+
+    expect(store.saved).toEqual(['Europe/London']);
+  });
+
+  it('sends a different zone after an earlier one was attempted', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = new RecordingStore({ failure: new Error('offline') });
+    const reporter = new MissionControlTimeZoneReporter({ store });
+
+    await reporter.report({
+      stored: 'America/New_York',
+      browser: 'Europe/London',
+    });
+    await reporter.report({
+      stored: 'America/New_York',
+      browser: 'Asia/Tokyo',
+    });
+
+    expect(store.saved).toEqual(['Europe/London', 'Asia/Tokyo']);
+  });
+});

@@ -103,7 +103,11 @@ const objectives = new ObjectivesModule({
     items: needsYouItems,
     liveEvents,
   }),
+  liveEvents,
 });
+for (const handler of objectives.webhookHandlers) {
+  webhookEvents.register(handler);
+}
 const connections = new ConnectionsModule({
   registry: integrations.registry,
   identity: auth.identity,

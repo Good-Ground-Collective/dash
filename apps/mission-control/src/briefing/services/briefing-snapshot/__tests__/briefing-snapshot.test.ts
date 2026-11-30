@@ -1,88 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  StockedWorld,
+  studioId,
+  nobodyId,
+} from '#src/briefing/__tests__/support/stocked/stocked-world.ts';
 import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agent-sessions.ts';
 import {
   BriefingWorld,
   briefedPersonId,
-  otherPersonId,
 } from '#src/briefing/__tests__/support/briefing-world.ts';
 import { briefingSnapshotSchema } from '#src/briefing/contracts/briefing-snapshot.ts';
+import { briefingLimits } from '#src/briefing/definitions/briefing-limits/briefing-limits.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-
-const studioId = '20000000-0000-4000-8000-000000000001';
-const quietBenchId = '20000000-0000-4000-8000-000000000002';
-const reviewerId = '20000000-0000-4000-8000-000000000003';
-const nobodyId = '00000000-0000-4000-8000-0000000000ff';
-const strangerBenchId = '20000000-0000-4000-8000-000000000004';
-
-class StockedWorld {
-  static async build(): Promise<BriefingWorld> {
-    const world = new BriefingWorld();
-    await world.storeObjectives();
-    await world.storeGithub();
-    await world.addBench({ id: studioId, benchId: 'studio-mac' });
-    await world.addBench({ id: quietBenchId, benchId: 'quiet-mac' });
-    await world.addAgentAccount({ id: reviewerId, agentName: 'ci-reviewer' });
-    await world.addBench({
-      id: strangerBenchId,
-      benchId: 'other-mac',
-      ownerUserId: otherPersonId,
-    });
-    StockedWorld.report(world);
-    return world;
-  }
-
-  private static report(world: BriefingWorld): void {
-    world.sessions
-      .add(
-        StoredAgentSessions.state({
-          reportedBy: studioId,
-          sessionId: 'session-a',
-          question: {
-            text: 'Which database should the sync use?',
-            options: [
-              { label: 'Postgres', description: 'secret-option-description' },
-            ],
-          },
-          status: 'question',
-        }),
-      )
-      .add(
-        StoredAgentSessions.state({
-          reportedBy: studioId,
-          sessionId: 'session-a',
-          agentId: 'sub-1',
-          updatedAt: '2026-11-26T11:45:00.000Z',
-        }),
-      )
-      .add(
-        StoredAgentSessions.state({
-          reportedBy: reviewerId,
-          sessionId: 'session-b',
-          reporterName: 'ci-reviewer',
-          benchId: null,
-          status: 'error',
-          error: { kind: 'tool', message: 'The test run exited with 1' },
-          updatedAt: '2026-11-26T10:00:00.000Z',
-        }),
-      )
-      .add(
-        StoredAgentSessions.state({
-          reportedBy: strangerBenchId,
-          sessionId: 'session-c',
-          reporterName: 'other-mac',
-          summary: 'Somebody else’s work',
-        }),
-      )
-      .add(
-        StoredAgentSessions.state({
-          reportedBy: quietBenchId,
-          sessionId: 'session-d',
-          updatedAt: '2026-11-24T11:00:00.000Z',
-        }),
-      );
-  }
-}
 
 describe('briefingSnapshotSchema links', () => {
   it.each([
@@ -237,6 +167,39 @@ describe('SourcedBriefingSnapshot agents', () => {
         lastHeartbeatAt: null,
       },
     ]);
+  });
+});
+
+describe('SourcedBriefingSnapshot benches over the cap', () => {
+  it('keeps the benches with the most recent heartbeat and counts them all', async () => {
+    const world = new BriefingWorld();
+    await world.storeObjectives();
+    await world.storeGithub();
+    const total = briefingLimits.benches + 1;
+    for (let index = 0; index < total; index += 1) {
+      const id = `20000000-0000-4000-8000-${String(index + 100).padStart(12, '0')}`;
+      await world.addBench({ id, benchId: `bench-${index}` });
+    }
+    world.sessions.add(
+      StoredAgentSessions.state({
+        reportedBy: `20000000-0000-4000-8000-${String(total + 99).padStart(12, '0')}`,
+        sessionId: 'session-newest',
+        benchId: `bench-${total - 1}`,
+      }),
+    );
+
+    const digest = await world
+      .snapshot()
+      .of({ userId: briefedPersonId, now: fixedNow, previousBriefingAt: null });
+
+    expect(digest.counts.benches).toBe(total);
+    expect(digest.benches).toHaveLength(briefingLimits.benches);
+    expect(digest.benches[0]).toEqual(
+      expect.objectContaining({
+        benchId: `bench-${total - 1}`,
+        lastHeartbeatAt: '2026-11-26T11:00:00.000Z',
+      }),
+    );
   });
 });
 
