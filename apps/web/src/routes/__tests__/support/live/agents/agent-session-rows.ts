@@ -10,6 +10,7 @@ export interface StubAgentRow {
   status: string;
   liveness: 'live' | 'stale' | 'lost';
   summary: string | null;
+  shortSummary: string | null;
   question: {
     text: string;
     options?: { label: string; description?: string }[];
@@ -70,6 +71,7 @@ export class AgentSessionRows {
     harness?: string;
     liveness?: StubAgentRow['liveness'];
     summary?: string | null;
+    shortSummary?: string | null;
     question?: StubAgentRow['question'];
     error?: StubAgentRow['error'];
     machine?: string | null;
@@ -87,6 +89,7 @@ export class AgentSessionRows {
       status: props.status,
       liveness: props.liveness ?? 'live',
       summary: props.summary ?? null,
+      shortSummary: props.shortSummary ?? null,
       question: props.question ?? null,
       error: props.error ?? null,
       taskId: null,

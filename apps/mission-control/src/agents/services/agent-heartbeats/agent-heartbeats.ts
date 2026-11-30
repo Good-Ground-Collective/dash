@@ -7,6 +7,7 @@ import type {
   AgentHeartbeatMessage,
   AgentHeartbeatReport,
 } from '#src/agents/contracts/agent-heartbeat.ts';
+import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import { AgentMismatchError } from '#src/agents/errors.ts';
 import type { AgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
@@ -14,12 +15,14 @@ import type {
   HeartbeatTriageOutcome,
   NeedsYouTriage,
 } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import type { SessionSummaryRequests } from '#src/agents/services/session-summary-requests/session-summary-requests.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const callerCheckedAgentHeartbeatsPropsSchema = z.object({
   repository: z.custom<AgentHeartbeatRepository>(),
   liveEvents: z.custom<LiveEvents>(),
   triage: z.custom<NeedsYouTriage>(),
+  summaries: z.custom<SessionSummaryRequests>(),
 });
 
 export interface AgentHeartbeats {
@@ -42,12 +45,14 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
   private readonly repository: AgentHeartbeatRepository;
   private readonly liveEvents: LiveEvents;
   private readonly triage: NeedsYouTriage;
+  private readonly summaries: SessionSummaryRequests;
 
   constructor(props: z.input<typeof callerCheckedAgentHeartbeatsPropsSchema>) {
     const parsed = callerCheckedAgentHeartbeatsPropsSchema.parse(props);
     this.repository = parsed.repository;
     this.liveEvents = parsed.liveEvents;
     this.triage = parsed.triage;
+    this.summaries = parsed.summaries;
   }
 
   async report(props: {
@@ -102,6 +107,7 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
         audience: { kind: 'workspace' },
         data: z.json().parse(recorded.session),
       });
+      await this.requestSummary(recorded.session);
     }
     for (const outcome of triaged) {
       try {
@@ -113,6 +119,24 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
       }
     }
     return { outcome: recorded.outcome, heartbeat: recorded.heartbeat };
+  }
+
+  /** Queues a summary when the heartbeat ended a session's own turn: `complete`, or `waiting` on background work, with something to summarise. A failure to queue is logged, never thrown, so it can't fail a heartbeat that has already committed. */
+  private async requestSummary(state: AgentSessionState): Promise<void> {
+    const finishedTurn =
+      state.agentId === null &&
+      state.summary !== null &&
+      (state.status === 'complete' || state.status === 'waiting');
+    if (!finishedTurn) {
+      return;
+    }
+    try {
+      await this.summaries.request({ state });
+    } catch (error) {
+      DBOS.logger.warn(
+        `Could not queue a session summary for a committed heartbeat: ${String(error)}`,
+      );
+    }
   }
 
   private static checkCaller(props: {

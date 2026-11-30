@@ -3,6 +3,7 @@ import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import { RecordedSessionSummaryRequests } from '#src/agents/__tests__/support/recorded-session-summary-requests.ts';
 import { reportedBy } from '#src/agents/__tests__/support/watchdog-scenario.ts';
 import { CallerCheckedAgentHeartbeats } from '#src/agents/services/agent-heartbeats/agent-heartbeats.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
@@ -24,6 +25,7 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
       repository: records,
       liveEvents,
       triage,
+      summaries: new RecordedSessionSummaryRequests(),
     });
     const caller = {
       principalId: reportedBy,

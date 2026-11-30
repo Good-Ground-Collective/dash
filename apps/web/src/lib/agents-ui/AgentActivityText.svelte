@@ -1,8 +1,22 @@
 <script lang="ts">
   import type { AgentActivity } from '#lib/agents/agent-session-contracts.ts';
   import { AgentWording } from '#lib/agents/agent-wording.ts';
+  import { SessionSummary } from '#lib/summaries/session-summary.ts';
+  import { getSummaryPreference } from '#lib/summaries/summary-preference.ts';
 
   let { activity }: { activity: AgentActivity | null } = $props();
+
+  const preference = getSummaryPreference();
+
+  let summary = $derived(
+    activity === null
+      ? null
+      : SessionSummary.shown({
+          summary: activity.summary,
+          shortSummary: activity.shortSummary,
+          enabled: preference.enabled,
+        }),
+  );
 
   let errorText = $derived(
     activity === null ? null : AgentWording.errorText(activity),
@@ -11,8 +25,8 @@
 </script>
 
 {#if activity !== null}
-  {#if activity.summary !== null}
-    <p class="summary">{activity.summary}</p>
+  {#if summary !== null}
+    <p class="summary">{summary}</p>
   {/if}
   {#if activity.question !== null}
     <p class="question">

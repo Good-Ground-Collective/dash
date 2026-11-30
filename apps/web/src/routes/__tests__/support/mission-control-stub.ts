@@ -31,7 +31,8 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * are Mission Control's own tests. `POST /__stub/reset` forgets everyone, `POST /__stub/sign-in`
  * signs a person straight in, and `POST /__stub/age-session` makes changes that need a fresh
  * sign-in answer `SESSION_NOT_FRESH` until the next passkey sign-in. Every other path belongs
- * to the stub named for it, such as `RecoveryStub`, `GithubStub`, `LiveStubs` or `PushStub`.
+ * to the stub named for it, such as `RecoveryStub`, `GithubStub`, `LiveStubs` (which also
+ * answers `/summaries`) or `PushStub`.
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -95,7 +96,7 @@ export class MissionControlStub {
       this.objectives.serve({ body, response, url, signedIn });
       return;
     }
-    if (this.live.serve({ response, url, signedIn })) return;
+    if (this.live.serve({ request, response, url, signedIn })) return;
     if (url.pathname === '/onboarding/checklist') {
       const reply = this.onboarding.checklist({ signedIn });
       StubRequest.respond({ response, answer: reply });

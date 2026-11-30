@@ -257,8 +257,15 @@
     {
       "idx": 36,
       "version": "7",
-      "when": 1796062008647,
-      "tag": "0036_bench_pairing_requests",
+      "when": 1796061969349,
+      "tag": "0036_agent_session_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796062739908,
+      "tag": "0037_bench_pairing_requests",
       "breakpoints": true
     }
   ]

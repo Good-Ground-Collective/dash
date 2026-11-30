@@ -69,6 +69,7 @@ export class InMemoryNeedsYouItems
       question: props.question,
       kind: props.kind,
       where: this.whereOf(props),
+      sessionSummary: this.sessionSummaryOf(props),
       openedAt: new Date().toISOString(),
       resolvedAt: null,
     };
@@ -177,7 +178,22 @@ export class InMemoryNeedsYouItems
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */
   private withCurrentWhere(item: AgentNeedsYouItem): AgentNeedsYouItem {
-    return { ...item, where: this.whereOf(item) };
+    return {
+      ...item,
+      where: this.whereOf(item),
+      sessionSummary: this.sessionSummaryOf(item),
+    };
+  }
+
+  private sessionSummaryOf(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): AgentNeedsYouItem['sessionSummary'] {
+    const own = this.records
+      ?.sessionStates(props)
+      .find((state) => state.agentId === null);
+    if (own?.summary === null || own?.summary === undefined) return null;
+    return { text: own.summary, shortText: own.shortSummary };
   }
 
   private whereOf(props: {

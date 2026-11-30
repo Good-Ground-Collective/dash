@@ -29,6 +29,7 @@ export class NeedsYouEvents {
         benchId: 'studio-mac',
         reporterName: 'Studio Mac',
       },
+      sessionSummary: null,
       openedAt: '2026-11-27T09:30:00.000Z',
       resolvedAt: null,
       ...item,

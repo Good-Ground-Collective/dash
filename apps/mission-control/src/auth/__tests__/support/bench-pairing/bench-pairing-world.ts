@@ -5,6 +5,7 @@ import pg from 'pg';
 import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { RecordedSessionSummaryRequests } from '#src/agents/__tests__/support/recorded-session-summary-requests.ts';
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
@@ -222,6 +223,7 @@ export class BenchPairingWorld {
           needsYouRepository: new DrizzleNeedsYouItemRepository({ database }),
           liveEvents: new InProcessLiveEvents(),
           principals: servicePrincipals,
+          summaries: new RecordedSessionSummaryRequests(),
         }),
       ],
     }).build();
