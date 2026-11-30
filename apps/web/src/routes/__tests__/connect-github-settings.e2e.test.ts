@@ -73,15 +73,15 @@ class Settings {
     await expect(Settings.personal()).toBeVisible();
   }
 
-  static personal(): Locator {
-    return page
+  static personal(on: Page = page): Locator {
+    return on
       .getByRole('list', { name: 'GitHub installs' })
       .getByRole('listitem')
       .filter({ hasText: 'ada' });
   }
 
-  static section(): Locator {
-    return Settings.personal().getByRole('region', {
+  static section(on: Page = page): Locator {
+    return Settings.personal(on).getByRole('region', {
       name: 'Read my personal Projects',
     });
   }
@@ -163,6 +163,9 @@ test('saving a token shows only its last four characters, never the token', asyn
     Settings.section().getByRole('status').filter({ hasText: 'Token saved' }),
   ).toBeVisible();
   await expect(Settings.field()).toHaveCount(0);
+  await expect(
+    Settings.section().getByRole('status').getByRole('button'),
+  ).toHaveCount(0);
   expect(await page.content()).not.toContain(goodToken);
 
   await page.reload();
@@ -177,6 +180,9 @@ test('a token with broader scopes is kept with a warning that suggests read:proj
 
   await expect(Settings.section()).toContainText('Ending 1111');
   await expect(Settings.section()).toContainText('repo, read:project');
+  await expect(
+    Settings.section().getByRole('button', { name: 'Replace token' }),
+  ).toBeFocused();
   await expect(Settings.section()).toContainText(
     'a token with just read:project is safer',
   );
@@ -192,12 +198,14 @@ test('a refused token is announced as an alert and replaces nothing', async () =
       .getByRole('alert')
       .filter({ hasText: 'That is a fine-grained token' }),
   ).toBeVisible();
+  await expect(Settings.section()).toContainText('Ending 1111');
 
   await Settings.paste('ghp_otherAccountToken0123456789', 'Save token');
 
   await expect(Settings.section().getByRole('alert')).toContainText(
     'belongs to grace, not ada',
   );
+  await expect(Settings.section()).toContainText('Ending 1111');
   expect(await Settings.sentTokens()).toContain(
     'ghp_fineGrainedToken0123456789',
   );
@@ -207,13 +215,20 @@ test('Replace opens the input and Cancel returns to the set state untouched', as
   await Settings.open();
   await expect(Settings.field()).toHaveCount(0);
 
-  await Settings.section()
-    .getByRole('button', { name: 'Replace token' })
-    .click();
+  const replaceButton = Settings.section().getByRole('button', {
+    name: 'Replace token',
+  });
+  await expect(replaceButton).toBeVisible();
+  await expect(
+    Settings.section().getByRole('status').getByRole('button'),
+  ).toHaveCount(0);
+  await replaceButton.click();
 
   await expect(Settings.field()).toBeVisible();
+  await expect(Settings.field()).toBeFocused();
   await Settings.field().fill('ghp_neverSaved');
   await Settings.section().getByRole('button', { name: 'Cancel' }).click();
+  await expect(replaceButton).toBeFocused();
 
   await expect(Settings.field()).toHaveCount(0);
   await expect(Settings.section()).toContainText('Classic token set');
@@ -230,6 +245,7 @@ test('removing the token puts the section back to no token', async () => {
 
   await expect(Settings.section()).toContainText('No token yet');
   await expect(Settings.field()).toBeVisible();
+  await expect(Settings.field()).toBeFocused();
   await expect(
     Settings.section().getByRole('button', { name: 'Remove token' }),
   ).toHaveCount(0);
@@ -250,26 +266,45 @@ test('without JavaScript a submit never sends the token anywhere', async ({
   });
   const bare = await context.newPage();
   await bare.goto('/settings/github');
-  const section = bare
-    .getByRole('list', { name: 'GitHub installs' })
-    .getByRole('listitem')
-    .filter({ hasText: 'ada' })
-    .getByRole('region', { name: 'Read my personal Projects' });
-  const field = section.getByLabel(/classic token/iu);
-  const button = section.getByRole('button', {
-    name: /^(?:Save|Replace) token$/u,
-  });
+  const section = Settings.section(bare);
   const before = bare.url();
 
-  await field.fill(fakeToken);
-  await expect(button).toBeDisabled();
-  await field.press('Enter');
-  await button.click({ force: true });
+  await expect(section).toBeVisible();
+  await expect(section.getByLabel(/classic token/iu)).toHaveCount(0);
+  await expect(
+    section.getByRole('button', { name: /^(?:Save|Replace) token$/u }),
+  ).toHaveCount(0);
   await bare.waitForTimeout(500);
 
   expect(bare.url()).toBe(before);
-  expect(bare.url()).not.toContain(fakeToken);
   expect(await Settings.sentTokens()).not.toContain(fakeToken);
+  await context.close();
+});
+
+test('when the status cannot be loaded the form still appears with an alert', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    storageState: await page.context().storageState(),
+  });
+  await context.route('**/api/connections/*/projects-token', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ status: 500, body: '{}' });
+    } else {
+      await route.continue();
+    }
+  });
+  const failing = await context.newPage();
+  await failing.goto('/settings/github');
+  const section = Settings.section(failing);
+
+  await expect(section.getByLabel(/classic token/iu)).toBeVisible();
+  await expect(
+    section.getByRole('button', { name: 'Save token' }),
+  ).toBeVisible();
+  await expect(section.getByRole('alert')).toBeVisible();
   await context.close();
 });
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import {
     projectsTokenPageUrl,
     type ProjectsTokenStatus,
@@ -32,8 +32,24 @@
   let saved = $state(false);
   let replacing = $state(false);
 
+  let loadFailed = $state(false);
+  let input = $state<HTMLInputElement | null>(null);
+  let replaceButton = $state<HTMLButtonElement | null>(null);
+
   let holdsToken = $derived(status?.set === true);
-  let showInput = $derived(!holdsToken || replacing);
+  let showInput = $derived(loadFailed || replacing || status?.set === false);
+  let scopeNote = $derived(
+    status?.set === true && status.scopes.length > 0
+      ? `, with ${status.scopes.join(', ')}`
+      : '',
+  );
+  let announcement = $derived.by(() => {
+    if (status === null) return loadFailed ? '' : 'Checking for a token…';
+    if (status.set) {
+      return `Classic token set. Ending ${status.lastFour}${scopeNote}.`;
+    }
+    return `No token yet, so ${login}’s Projects aren’t read.`;
+  });
 
   let titleId = $derived(`projects-token-title-${connectionId}`);
   let fieldId = $derived(`projects-token-${connectionId}`);
@@ -56,14 +72,26 @@
   const run = async (
     work: () => Promise<ProjectsTokenOutcome>,
     props: { saved: boolean },
-  ) => {
-    if (busy) return;
+  ): Promise<boolean> => {
+    if (busy) return false;
     busy = true;
     problem = null;
     warning = null;
     saved = false;
-    settle(await work(), props);
+    const outcome = await work();
+    settle(outcome, props);
     busy = false;
+    return outcome.kind === 'stored';
+  };
+
+  const focusInput = async () => {
+    await tick();
+    input?.focus();
+  };
+
+  const focusReplace = async () => {
+    await tick();
+    replaceButton?.focus();
   };
 
   onMount(() => {
@@ -73,6 +101,7 @@
         status = outcome.status;
       } else if (outcome.kind === 'problem') {
         problem = outcome.message;
+        loadFailed = true;
       }
     });
   });
@@ -96,17 +125,13 @@
     Create a token on GitHub<span class="visually-hidden"> (opens GitHub)</span>
   </a>
 
-  {#if status === null}
-    <p class="state" role="status">Checking for a token…</p>
-  {:else if status.set}
-    <div class="set-row" role="status">
+  <p class="visually-hidden" role="status">{announcement}</p>
+
+  {#if status?.set === true}
+    <div class="set-row">
       <div class="set-text">
         <p class="set-title">Classic token set</p>
-        <p class="state">
-          Ending {status.lastFour}{status.scopes.length > 0
-            ? `, with ${status.scopes.join(', ')}`
-            : ''}.
-        </p>
+        <p class="state">Ending {status.lastFour}{scopeNote}.</p>
       </div>
       {#if !replacing}
         <div class="actions">
@@ -114,10 +139,12 @@
             class="auth-button"
             type="button"
             disabled={busy}
+            bind:this={replaceButton}
             onclick={() => {
               problem = null;
               saved = false;
               replacing = true;
+              void focusInput();
             }}
           >
             Replace token
@@ -127,7 +154,11 @@
             type="button"
             disabled={busy}
             onclick={() => {
-              void run(async () => flow.remove(), { saved: false });
+              void run(async () => flow.remove(), { saved: false }).then(
+                (stored) => {
+                  if (stored) void focusInput();
+                },
+              );
             }}
           >
             Remove token
@@ -135,10 +166,8 @@
         </div>
       {/if}
     </div>
-  {:else}
-    <p class="state" role="status">
-      No token yet, so {login}’s Projects aren’t read.
-    </p>
+  {:else if status?.set === false}
+    <p class="state">No token yet, so {login}’s Projects aren’t read.</p>
   {/if}
 
   {#if showInput}
@@ -146,7 +175,12 @@
       class="form"
       onsubmit={(event) => {
         event.preventDefault();
-        void run(async () => flow.save(pasted), { saved: true });
+        const wasReplacing = replacing;
+        void run(async () => flow.save(pasted), { saved: true }).then(
+          (stored) => {
+            if (stored && wasReplacing) void focusReplace();
+          },
+        );
       }}
     >
       <div class="auth-field">
@@ -163,6 +197,7 @@
           placeholder="ghp_…"
           aria-invalid={problem !== null}
           aria-describedby={hintId}
+          bind:this={input}
           bind:value={pasted}
         />
         <span class="hint" id={hintId}>
@@ -182,6 +217,7 @@
               pasted = '';
               problem = null;
               replacing = false;
+              void focusReplace();
             }}
           >
             Cancel
@@ -254,13 +290,23 @@
   }
 
   .set-row {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
   }
 
+  .set-text {
+    display: grid;
+    flex: 1 1 12rem;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .set-title {
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-medium);
   }
 
   .region:empty {
