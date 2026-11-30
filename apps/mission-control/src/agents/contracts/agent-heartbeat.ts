@@ -92,7 +92,7 @@ const batchItemSchema = z
 
 export type AgentHeartbeatBatchItem = z.output<typeof batchItemSchema>;
 
-/** The most heartbeats one batch carries. */
+/** Bounds the batch route's body limit, which scales with it, and how many heartbeats a relay sends per catch-up request. */
 export const maxBatchHeartbeats = 100;
 
 export const agentHeartbeatBatchSchema = z.object({
