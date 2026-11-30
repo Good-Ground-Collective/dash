@@ -146,6 +146,35 @@ describe('MissionControlSettingsLoader watched checks', () => {
   });
 });
 
+describe('MissionControlSettingsLoader benches', () => {
+  const bench = {
+    benchId: 'studio-mac',
+    name: 'Studio Mac',
+    os: 'darwin',
+    defaults: { watchList: ['claude'], samplingIntervalSeconds: 30 },
+    overrides: { added: [], removed: [], samplingIntervalSeconds: null },
+    effective: { watchList: ['claude'], samplingIntervalSeconds: 30 },
+  };
+
+  it('loads the person’s benches for the benches section', async () => {
+    const event = Visit.of({
+      '/api/benches/settings': () => Response.json({ benches: [bench] }),
+    });
+
+    await expect(loader.benches(event)).resolves.toEqual({
+      benches: { status: 'loaded', benches: [bench] },
+    });
+  });
+
+  it('keeps the section when the read fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(loader.benches(Visit.of({}))).resolves.toEqual({
+      benches: { status: 'failed' },
+    });
+  });
+});
+
 describe('MissionControlSettingsLoader briefing and sign-in', () => {
   it('sends a signed-in viewer from /settings to the first section', async () => {
     await expect(loader.index(Visit.of({}))).rejects.toMatchObject({
@@ -178,6 +207,7 @@ describe('MissionControlSettingsLoader briefing and sign-in', () => {
     'passkeys',
     'github',
     'watchedChecks',
+    'benches',
     'briefing',
   ] as const)(
     'sends a signed-out visitor to sign in from %s without reading anything',
