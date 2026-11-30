@@ -9,6 +9,8 @@ import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-yo
 import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { BenchesModule } from '#src/benches/module.ts';
+import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
 import { BriefingModule } from '#src/briefing/module.ts';
 import { DrizzlePersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
@@ -148,6 +150,13 @@ const agents = new AgentsModule({
   principals: servicePrincipals,
 });
 
+const benches = new BenchesModule({
+  authentication: auth.agentAuthentication,
+  identity: auth.identity,
+  configRepository: new DrizzleBenchConfigRepository({ database }),
+  principals: servicePrincipals,
+});
+
 const briefings = new DrizzleBriefingRepository({ database });
 const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
 const briefing = new BriefingModule({
@@ -214,6 +223,7 @@ const platform = new PlatformModule({
     }),
     auth,
     agents,
+    benches,
     connections,
     githubFeed,
     objectives,

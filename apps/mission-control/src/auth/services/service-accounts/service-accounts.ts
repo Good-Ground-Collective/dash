@@ -64,11 +64,11 @@ export interface ServiceAccounts {
     ownerUserId: string;
     keyId: string;
   }): Promise<void>;
-  /** The caller behind an API key that holds `scope`. Rejects with `ApiKeyRejectedError` or `ApiKeyScopeError`. */
+  /** The caller behind an API key that holds `scope`, or behind any valid key when no scope is asked for. Rejects with `ApiKeyRejectedError` or `ApiKeyScopeError`. */
   authenticate(props: {
     context: AuthContext;
     key: string;
-    scope: ApiKeyScope;
+    scope?: ApiKeyScope | undefined;
   }): Promise<AgentCaller>;
 }
 
@@ -88,7 +88,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
   async authenticate(props: {
     context: AuthContext;
     key: string;
-    scope: ApiKeyScope;
+    scope?: ApiKeyScope | undefined;
   }): Promise<AgentCaller> {
     const key = await this.apiKeys.verify(props);
     const principal =
@@ -98,7 +98,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     if (key === null || principal === null) {
       throw new ApiKeyRejectedError();
     }
-    if (!key.scopes.includes(props.scope)) {
+    if (props.scope !== undefined && !key.scopes.includes(props.scope)) {
       throw new ApiKeyScopeError({ scope: props.scope });
     }
 

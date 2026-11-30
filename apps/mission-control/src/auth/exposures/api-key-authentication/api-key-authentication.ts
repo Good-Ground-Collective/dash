@@ -15,8 +15,8 @@ export type AgentRequestHook = (request: FastifyRequest) => Promise<void>;
 
 /** How agent-facing routes authenticate: a service account's API key with the scope the route needs. */
 export interface AgentAuthentication {
-  /** A Fastify `onRequest` hook that admits only a valid key holding `scope`: 401 without one, 403 without the scope. It runs before body validation, so an unauthenticated caller learns nothing about the route's schema. */
-  require(scope: ApiKeyScope): AgentRequestHook;
+  /** A Fastify `onRequest` hook that admits only a valid key holding `scope`: 401 without one, 403 without the scope. With no `scope` any valid key is admitted, for routes that decide from who the key belongs to. It runs before body validation, so an unauthenticated caller learns nothing about the route's schema. */
+  require(scope?: ApiKeyScope | undefined): AgentRequestHook;
   /** The caller a `require` hook admitted for this request. */
   caller(request: FastifyRequest): AgentCaller;
 }
@@ -35,7 +35,7 @@ export class ApiKeyAuthentication implements AgentAuthentication {
     this.serviceAccounts = props.serviceAccounts;
   }
 
-  require(scope: ApiKeyScope): AgentRequestHook {
+  require(scope?: ApiKeyScope | undefined): AgentRequestHook {
     return async (request) => {
       const key = this.keyOf(request);
       if (key === null) {
