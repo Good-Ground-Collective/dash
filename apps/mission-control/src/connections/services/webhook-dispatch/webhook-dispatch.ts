@@ -13,8 +13,6 @@ import type { WebhookEventRegistry } from '#src/connections/services/webhook-eve
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const queueName = 'webhook-dispatch-by-installation';
-/** Where attempts ran before partitioning. */
-export const legacyQueueName = 'webhook-dispatch';
 const redispatchScheduleName = 'webhook-redispatch-every-minute';
 /** A delivery stored this recently may still be on its way to its workflow. */
 const redispatchGraceMilliseconds = 60_000;
@@ -54,12 +52,6 @@ export interface WebhookDispatch {
  * installation run one at a time, so a suspension and the unsuspension that lifts it can't read
  * the provider and then write their results in the opposite order; deliveries for different
  * installations, and those that change nothing, still run side by side.
- *
- * Attempts are enqueued on a partitioned queue, `webhook-dispatch-by-installation`. The
- * unpartitioned `webhook-dispatch` queue is still registered, though nothing enqueues on it:
- * DBOS only dequeues a partitioned queue's rows that carry a partition key, so an attempt
- * enqueued there before the queue was partitioned, or rewound onto it by stranded-workflow
- * recovery, which keeps its original queue and no key, would otherwise never run.
  */
 export class DbosWebhookDispatch implements WebhookDispatch, WorkflowModule {
   private readonly registry: WebhookEventRegistry;
@@ -97,7 +89,6 @@ export class DbosWebhookDispatch implements WebhookDispatch, WorkflowModule {
       workerConcurrency: 10,
       partitionConcurrency: 1,
     });
-    await DBOS.registerQueue(legacyQueueName, { workerConcurrency: 10 });
     await DBOS.applySchedules([
       {
         scheduleName: redispatchScheduleName,
