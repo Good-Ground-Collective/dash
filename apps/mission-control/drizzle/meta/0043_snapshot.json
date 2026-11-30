@@ -1,5 +1,5 @@
 {
-  "id": "3c478325-e262-4442-aab3-d6a0dd791ad2",
+  "id": "546525e4-b2ca-49bb-a1b5-9144fe6fa7b1",
   "prevId": "45102122-9f37-45b4-a684-30fbc6c01eaf",
   "version": "7",
   "dialect": "postgresql",
@@ -559,36 +559,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_key": {
-          "name": "issue_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_summary": {
-          "name": "issue_summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_url": {
-          "name": "issue_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_due_date": {
-          "name": "issue_due_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "opened_at": {
           "name": "opened_at",
           "type": "timestamp with time zone",
@@ -627,7 +597,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"needs_you_item\".\"resolved_at\" is null and \"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding')",
+          "where": "\"needs_you_item\".\"resolved_at\" is null and \"needs_you_item\".\"kind\" <> 'orphaned_objective'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -653,28 +623,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "needs_you_item_open_jira_idx": {
-          "name": "needs_you_item_open_jira_idx",
-          "columns": [
-            {
-              "expression": "connection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "issue_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"needs_you_item\".\"resolved_at\" is null and \"needs_you_item\".\"kind\" = 'jira_due_issue'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -690,19 +638,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "needs_you_item_connection_id_connection_id_fk": {
-          "name": "needs_you_item_connection_id_connection_id_fk",
-          "tableFrom": "needs_you_item",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -711,7 +646,7 @@
       "checkConstraints": {
         "needs_you_item_subject_check": {
           "name": "needs_you_item_subject_check",
-          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null)"
+          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null) or (\"needs_you_item\".\"kind\" <> 'orphaned_objective' and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -2811,6 +2746,72 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.connection_jira_follow": {
+      "name": "connection_jira_follow",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_key": {
+          "name": "issue_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connection_jira_follow_connection_id_connection_id_fk": {
+          "name": "connection_jira_follow_connection_id_connection_id_fk",
+          "tableFrom": "connection_jira_follow",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "connection_jira_follow_connection_id_issue_key_pk": {
+          "name": "connection_jira_follow_connection_id_issue_key_pk",
+          "columns": [
+            "connection_id",
+            "issue_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.connection_jira_credential": {
       "name": "connection_jira_credential",
       "schema": "",
@@ -4392,69 +4393,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.jira_due_sync": {
-      "name": "jira_due_sync",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_attempted_at": {
-          "name": "last_attempted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_synced_at": {
-          "name": "last_synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "truncated": {
-          "name": "truncated",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rate_limited_until": {
-          "name": "rate_limited_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "jira_due_sync_connection_id_connection_id_fk": {
-          "name": "jira_due_sync_connection_id_connection_id_fk",
-          "tableFrom": "jira_due_sync",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

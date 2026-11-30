@@ -2,6 +2,8 @@ import {
   type Capabilities,
   type Capability,
   CapabilitySet,
+  followableWorkCapability,
+  type FollowableWorkSearch,
   type InspectedSiteAccount,
   type Integration,
   SiteCredentialsRejectedError,
@@ -122,11 +124,18 @@ export class FakeJiraIntegration implements Integration {
   readonly provider = 'jira';
   private readonly capabilities: Capabilities;
 
-  constructor(props: { inspector: FakeSiteCredentialInspector }) {
-    this.capabilities = CapabilitySet.empty().with(
+  constructor(props: {
+    inspector: FakeSiteCredentialInspector;
+    finder?: FollowableWorkSearch;
+  }) {
+    const capabilities = CapabilitySet.empty().with(
       siteCredentialCapability,
       props.inspector,
     );
+    this.capabilities =
+      props.finder === undefined
+        ? capabilities
+        : capabilities.with(followableWorkCapability, props.finder);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {

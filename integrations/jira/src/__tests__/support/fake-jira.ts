@@ -18,6 +18,8 @@ const keyList = /\(([^)]*)\)/u;
 export class FakeJira {
   readonly requests: FakeJiraRequest[] = [];
   reply: FakeJiraReply | undefined;
+  /** Answers a search by its JQL, taking precedence over `reply` when it returns a reply. */
+  replyTo: ((jql: string) => FakeJiraReply | undefined) | undefined;
   /** Which of Jira's wording for an unknown key the 400 uses. */
   missingKeyForm: 'issue-with-key' | 'value-for-field' = 'issue-with-key';
   /** Holds back the answer to the first request this long, in milliseconds. */
@@ -75,9 +77,10 @@ export class FakeJira {
   }
 
   private answer(body: FakeJiraSearchBody, response: ServerResponse): void {
-    if (this.reply !== undefined) {
-      response.writeHead(this.reply.status, this.reply.headers);
-      response.end(this.reply.body ?? '{}');
+    const reply = this.replyTo?.(body.jql) ?? this.reply;
+    if (reply !== undefined) {
+      response.writeHead(reply.status, reply.headers);
+      response.end(reply.body ?? '{}');
       return;
     }
     const unknown = this.unknownKeys(body.jql);

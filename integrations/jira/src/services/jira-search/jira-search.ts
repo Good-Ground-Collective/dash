@@ -1,5 +1,5 @@
 import { TrackerRateLimitedError } from '@dash/integrations-core';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
 import { jiraSearchFields } from '#src/contracts/jira-search-queries.ts';
@@ -15,9 +15,23 @@ import {
   JiraUnreachableError,
 } from '#src/errors.ts';
 
-const pageSize = 100;
-const maxPages = 10;
 const defaultRetryAfterSeconds = 60;
+
+const httpJiraSearchPropsSchema = jiraConnectionPropsSchema.extend({
+  pageSize: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(100)
+    .describe('Issues asked for in each page.'),
+  maxPages: z
+    .number()
+    .int()
+    .min(1)
+    .default(10)
+    .describe('Pages followed before the result is marked truncated.'),
+});
 
 interface JiraSearchBody {
   jql: string;
@@ -41,15 +55,19 @@ export interface JiraSearch {
   ): Promise<JiraSearchResult>;
 }
 
-/** Searches a Jira Cloud site through `/rest/api/3/search/jql` with an email and API token, following `nextPageToken` for at most `maxPages` pages of `pageSize`. */
+/** Searches a Jira Cloud site through `/rest/api/3/search/jql` with an email and API token, following `nextPageToken` for at most `maxPages` pages of `pageSize`: 10 pages of 100 unless the caller asks for less. */
 export class HttpJiraSearch implements JiraSearch {
   private readonly site: string;
   private readonly authorization: string;
   private readonly fetcher: typeof fetch;
+  private readonly pageSize: number;
+  private readonly maxPages: number;
 
-  constructor(props: z.input<typeof jiraConnectionPropsSchema>) {
-    const valid = jiraConnectionPropsSchema.parse(props);
+  constructor(props: z.input<typeof httpJiraSearchPropsSchema>) {
+    const valid = httpJiraSearchPropsSchema.parse(props);
     this.site = valid.site;
+    this.pageSize = valid.pageSize;
+    this.maxPages = valid.maxPages;
     this.fetcher = valid.fetch;
     this.authorization = `Basic ${Buffer.from(`${valid.email}:${valid.token}`).toString('base64')}`;
   }
@@ -65,7 +83,7 @@ export class HttpJiraSearch implements JiraSearch {
     const issues: JiraIssue[] = [];
     let nextPageToken: string | undefined;
 
-    for (let page = 0; page < maxPages; page += 1) {
+    for (let page = 0; page < this.maxPages; page += 1) {
       const answer = await this.fetchPage({ jql, nextPageToken });
       issues.push(...answer.issues);
 
@@ -85,7 +103,7 @@ export class HttpJiraSearch implements JiraSearch {
     jql: string;
     limit: number;
   }): Promise<JiraSearchResult> {
-    const limit = Math.min(props.limit, pageSize);
+    const limit = Math.min(props.limit, this.pageSize);
     const answer = await this.fetchPage({
       jql: props.jql,
       nextPageToken: undefined,
@@ -109,7 +127,7 @@ export class HttpJiraSearch implements JiraSearch {
     const body: JiraSearchBody = {
       jql: props.jql,
       fields: jiraSearchFields,
-      maxResults: props.maxResults ?? pageSize,
+      maxResults: props.maxResults ?? this.pageSize,
     };
     if (props.nextPageToken !== undefined) {
       body.nextPageToken = props.nextPageToken;

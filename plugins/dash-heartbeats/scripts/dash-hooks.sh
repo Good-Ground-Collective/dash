@@ -4,46 +4,117 @@ data=${CLAUDE_PLUGIN_DATA:-}
 if [ -z "$root" ] || [ -z "$data" ]; then
   exit 0
 fi
+mkdir -p "$data" && data=$(cd "$data" && pwd -P) || exit 0
 
 refresh_minutes=${DASH_HOOKS_REFRESH_MINUTES:-1440}
+retire_minutes=${DASH_HOOKS_RETIRE_MINUTES:-1440}
 stamp="$data/refresh.stamp"
+installs="$data/installs"
+current="$data/current"
 
 run_npm() {
-  npm "$1" --prefix "$data" --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error
+  npm install --prefix "$1" --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error
 }
 
 take_lock() {
-  mkdir -p "$data" || return 1
   find "$data" -maxdepth 1 -name install.lock -mmin +10 -exec rmdir {} \; 2>/dev/null
   mkdir "$data/install.lock" 2>/dev/null
 }
 
-installed_satisfies_pin() {
+active_install() {
+  if [ -d "$current/node_modules" ]; then
+    (cd "$current" && pwd -P)
+  elif [ -d "$data/node_modules" ]; then
+    printf '%s\n' "$data"
+  fi
+}
+
+satisfies_pin() {
   node -e '
     const fs = require("fs");
-    const [root, data] = process.argv.slice(1);
+    const [root, dir] = process.argv.slice(1);
     const name = "@good-ground-collective/dash-hooks";
     const range = JSON.parse(fs.readFileSync(root + "/package.json", "utf8")).dependencies[name];
     const caret = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range);
     if (!caret) process.exit(0);
-    const installed = JSON.parse(fs.readFileSync(data + "/node_modules/" + name + "/package.json", "utf8")).version;
+    const installed = JSON.parse(fs.readFileSync(dir + "/node_modules/" + name + "/package.json", "utf8")).version;
     const found = /^(\d+)\.(\d+)\.(\d+)/.exec(installed);
     if (!found) process.exit(1);
     const [want, have] = [caret, found].map((m) => m.slice(1).map(Number));
     const sameMajor = have[0] === want[0];
     const atLeast = have[1] > want[1] || (have[1] === want[1] && have[2] >= want[2]);
     process.exit(sameMajor && atLeast ? 0 : 1);
-  ' "$root" "$data" 2>/dev/null
+  ' "$root" "$1" 2>/dev/null
+}
+
+is_recent() {
+  [ "$2" -gt 0 ] && [ -n "$(find "$1" -maxdepth 0 -mmin "-$2" 2>/dev/null)" ]
+}
+
+complete_install() {
+  [ -x "$1/node_modules/.bin/dash-hooks" ] && satisfies_pin "$1"
+}
+
+point_current_at() {
+  node -e '
+    const fs = require("fs");
+    const [target, link] = process.argv.slice(1);
+    const pending = link + ".pending-" + process.pid;
+    try {
+      fs.symlinkSync(target, pending);
+      fs.renameSync(pending, link);
+    } catch (error) {
+      fs.rmSync(pending, { force: true });
+      process.exit(1);
+    }
+  ' "$1" "$current" 2>/dev/null
+}
+
+remove_abandoned_and_retired_installs() {
+  live=$(active_install)
+  rm -rf "$installs"/.staging-*
+  for dir in "$installs"/*; do
+    [ -d "$dir" ] || continue
+    [ "$dir" = "$live" ] && continue
+    is_recent "$dir" "$retire_minutes" && continue
+    rm -rf "$dir"
+  done
+  if [ -d "$current/node_modules" ] && [ -d "$data/node_modules" ] && ! is_recent "$data/node_modules" "$retire_minutes"; then
+    rm -rf "$data/node_modules" "$data/package.json" "$data/package-lock.json" "$data/.npmrc"
+  fi
+}
+
+mark_retired() {
+  if [ "$1" = "$data" ]; then
+    touch "$data/node_modules"
+  elif [ -n "$1" ]; then
+    touch "$1"
+  fi
+}
+
+stage_and_swap() {
+  previous=$(active_install)
+  id="$(date +%s)-$$"
+  stage="$installs/.staging-$id"
+  remove_abandoned_and_retired_installs
+  if mkdir -p "$stage" &&
+    cp "$root/package.json" "$root/.npmrc" "$stage/" &&
+    run_npm "$stage" >"$data/install.log" 2>&1 &&
+    complete_install "$stage" &&
+    mv "$stage" "$installs/$id" &&
+    point_current_at "installs/$id"; then
+    touch "$stamp"
+    mark_retired "$previous"
+    remove_abandoned_and_retired_installs
+    return 0
+  fi
+  rm -rf "${stage:?}" "${installs:?}/${id:?}"
+  return 1
 }
 
 install_pinned() {
   take_lock || return 0
-  if cp "$root/package.json" "$root/.npmrc" "$data/" &&
-    run_npm install >"$data/install.log" 2>&1; then
-    touch "$stamp"
-  else
-    rm -f "$data/package.json"
-  fi
+  stage_and_swap
   rmdir "$data/install.lock"
 }
 
@@ -51,7 +122,7 @@ refresh_in_background() {
   take_lock || return 0
   touch "$stamp"
   (
-    run_npm update >"$data/install.log" 2>&1
+    stage_and_swap
     rmdir "$data/install.lock"
   ) </dev/null >/dev/null 2>&1 &
 }
@@ -61,9 +132,10 @@ refresh_is_due() {
 }
 
 start_session() {
-  if ! cmp -s "$root/package.json" "$data/package.json" || ! installed_satisfies_pin; then
+  active=$(active_install)
+  if [ -z "$active" ] || ! cmp -s "$root/package.json" "$active/package.json" || ! satisfies_pin "$active"; then
     install_pinned
-  elif refresh_is_due; then
+  elif [ "$active" = "$data" ] || refresh_is_due; then
     refresh_in_background
   fi
 }
@@ -72,8 +144,8 @@ if [ "${1:-}" = session-start ]; then
   start_session
 fi
 
-bin="$data/node_modules/.bin/dash-hooks"
-if [ -x "$bin" ]; then
-  "$bin" "$@"
+active=$(active_install)
+if [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ]; then
+  "$active/node_modules/.bin/dash-hooks" "$@"
 fi
 exit 0
