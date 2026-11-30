@@ -68,10 +68,9 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
     }
 
     return AgentSessionUsageTally.totals(
-      [...groups.values()].map((group) => ({
-        ...group,
-        models: [...group.models],
-      })),
+      [...groups.values()]
+        .toSorted(InMemoryAgentSessionUsage.byReporterSessionMeasure)
+        .map((group) => ({ ...group, models: [...group.models] })),
     );
   }
 
@@ -94,6 +93,24 @@ export class InMemoryAgentSessionUsage implements AgentSessionUsageRepository {
       }
     }
     return deleted;
+  }
+
+  private static byReporterSessionMeasure(
+    a: MeasureGroup,
+    b: MeasureGroup,
+  ): number {
+    return (
+      InMemoryAgentSessionUsage.compareBytewise(a.reportedBy, b.reportedBy) ||
+      InMemoryAgentSessionUsage.compareBytewise(a.sessionId, b.sessionId) ||
+      InMemoryAgentSessionUsage.compareBytewise(a.measure, b.measure)
+    );
+  }
+
+  private static compareBytewise(a: string, b: string): number {
+    if (a === b) {
+      return 0;
+    }
+    return a < b ? -1 : 1;
   }
 
   private static sessionKey(props: {
