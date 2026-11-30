@@ -7,10 +7,27 @@ test.describe.configure({ mode: 'serial' });
 
 let page: Page;
 
+let missionControl = '';
+
+class ViewerPhoto {
+  static async choose(mode: string): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/auth/__stub/viewer-photo?mode=${mode}`,
+    );
+  }
+
+  static avatar(): Locator {
+    return page
+      .getByRole('button', { name: 'Account, signed in as Ada Lovelace' })
+      .locator('.person-avatar');
+  }
+}
+
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   const { missionControlUrl } = projectSettingsSchema.parse(
     testInfo.project.metadata,
   );
+  missionControl = missionControlUrl;
   page = await browser.newPage({ baseURL: baseURL ?? '' });
   await page.request.post(`${missionControlUrl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControlUrl}/api/auth/__stub/sign-in`);
@@ -230,4 +247,26 @@ test('sign-in and recovery fit a phone without scrolling sideways', async () => 
     await page.goto(path);
     expect(await PhoneLayout.scrollsSideways(), path).toBe(false);
   }
+});
+
+test('the account button shows the viewer’s photo, or initials without one or when it fails to load', async () => {
+  await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+  await ViewerPhoto.choose('available');
+  await page.goto('/');
+  const photo = ViewerPhoto.avatar().locator('img');
+  await expect(photo).toHaveAttribute('alt', 'Ada Lovelace');
+  await expect(photo).toHaveAttribute('width', '36');
+  await expect(photo).toHaveAttribute('loading', 'lazy');
+  await expect
+    .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await ViewerPhoto.choose('broken');
+  await page.goto('/');
+  await expect(ViewerPhoto.avatar()).toHaveText('AL');
+  await expect(ViewerPhoto.avatar().locator('img')).toHaveCount(0);
+
+  await ViewerPhoto.choose('none');
+  await page.goto('/');
+  await expect(ViewerPhoto.avatar()).toHaveText('AL');
 });

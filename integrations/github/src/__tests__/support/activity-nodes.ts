@@ -8,6 +8,11 @@ const updatedAt = '2026-11-26T11:00:00Z';
 
 /** GraphQL nodes as GitHub returns them for the activity feed's queries. */
 export class ActivityNodes {
+  /** Where GitHub serves a login's photo at the size the feed asks for. */
+  static avatarUrl(login: string): string {
+    return `https://avatars.githubusercontent.com/${login}?s=40`;
+  }
+
   static repositoryNode(props: {
     fullName: string;
     archived?: boolean;
@@ -72,7 +77,10 @@ export class ActivityNodes {
       updatedAt,
       headRefName: `feature-${props.number}`,
       headRefOid: `sha${props.number}`,
-      author: { login: props.author ?? 'grace' },
+      author: {
+        login: props.author ?? 'grace',
+        avatarUrl: ActivityNodes.avatarUrl(props.author ?? 'grace'),
+      },
       repository: ActivityNodes.repositoryNode({ fullName }),
       reviewRequests: {
         nodes: [
@@ -153,7 +161,10 @@ export class ActivityNodes {
       isPrerelease: false,
       createdAt: props.createdAt ?? props.publishedAt ?? '2026-11-27T00:00:00Z',
       publishedAt: props.publishedAt,
-      author: { login: 'grace' },
+      author: {
+        login: 'grace',
+        avatarUrl: ActivityNodes.avatarUrl('grace'),
+      },
     };
   }
 

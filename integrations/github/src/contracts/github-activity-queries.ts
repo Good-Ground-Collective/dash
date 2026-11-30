@@ -6,6 +6,11 @@ const actionsAppId = 15_368;
 
 const repositoryFields = 'id nameWithOwner url isArchived';
 
+/** Twice the 20 px avatar the feed draws, so it stays sharp on a dense screen. */
+export const githubAvatarSize = 40;
+
+const authorFields = `author { login avatarUrl(size: ${githubAvatarSize}) }`;
+
 const failedSuiteFields = `conclusion workflowRun { id runNumber url event updatedAt workflow { name } }`;
 
 const checkContextNodeFields = `
@@ -34,7 +39,7 @@ class PullRequestFields {
     return `
   ... on PullRequest {
     id number title url state isDraft mergeable mergeStateStatus reviewDecision mergedAt createdAt updatedAt headRefName headRefOid
-    author { login }
+    ${authorFields}
     repository { ${repositoryFields} defaultBranchRef { name } }${
       props.withClosingIssues
         ? `
@@ -87,12 +92,12 @@ const mergedPullRequestFields = PullRequestFields.selection({
 const issueFields = `
   ... on Issue {
     id number title url updatedAt
-    author { login }
+    ${authorFields}
     repository { ${repositoryFields} defaultBranchRef { name } }
     assignees(first: 10) { nodes { login } }
   }`;
 
-const releaseFields = `id name tagName url isDraft isPrerelease createdAt publishedAt author { login }`;
+const releaseFields = `id name tagName url isDraft isPrerelease createdAt publishedAt ${authorFields}`;
 
 /**
  * How many of a repository's newest releases one read asks for. GitHub orders them only by

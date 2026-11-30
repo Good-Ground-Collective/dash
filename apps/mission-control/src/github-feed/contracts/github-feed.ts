@@ -64,6 +64,9 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
   number: z.int().positive(),
   title: z.string(),
   author: z.string().min(1).nullable(),
+  authorAvatarUrl: webUrlSchema
+    .nullable()
+    .describe('The author’s GitHub photo. Null when there is none.'),
   state: pullRequestStateSchema,
   draft: z.boolean(),
   mergeable: mergeabilitySchema,
@@ -231,6 +234,9 @@ export const githubFeedReleaseSchema = feedItemSchema
       .nullable()
       .describe('Null when the release has no title of its own.'),
     author: z.string().min(1).nullable(),
+    authorAvatarUrl: webUrlSchema
+      .nullable()
+      .describe('The author’s GitHub photo. Null when there is none.'),
     prerelease: z.boolean(),
     publishedAt: timestampSchema,
     url: z.url().describe('Opens the release on GitHub.'),
@@ -240,6 +246,9 @@ export const githubFeedIssueSchema = feedItemSchema.extend({
   number: z.int().positive(),
   title: z.string(),
   author: z.string().min(1).nullable(),
+  authorAvatarUrl: webUrlSchema
+    .nullable()
+    .describe('The author’s GitHub photo. Null when there is none.'),
   assignees: z.array(z.string().min(1)),
 });
 

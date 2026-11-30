@@ -55,6 +55,13 @@ export const githubFeedConnectionSchema = z.object({
     ),
 });
 
+const authorAvatarUrlSchema = linkSchema
+  .nullable()
+  .default(null)
+  .describe(
+    'The author’s GitHub photo. Null when there is none and for older feed responses without one.',
+  );
+
 const feedItemSchema = z.object({
   id: z.string(),
   connectionId: z.string(),
@@ -77,6 +84,7 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
   number: z.number().int(),
   title: z.string(),
   author: z.string().nullable(),
+  authorAvatarUrl: authorAvatarUrlSchema,
   state: z.enum(['open', 'closed', 'merged']),
   draft: z.boolean(),
   mergeable: z.enum(['mergeable', 'conflicting', 'unknown']),
@@ -227,6 +235,7 @@ export const githubFeedReleaseSchema = feedItemSchema
       .nullable()
       .describe('Null when the release has no title of its own.'),
     author: z.string().nullable(),
+    authorAvatarUrl: authorAvatarUrlSchema,
     prerelease: z.boolean(),
     publishedAt: z.coerce.date(),
   });
@@ -235,6 +244,7 @@ export const githubFeedIssueSchema = feedItemSchema.extend({
   number: z.number().int(),
   title: z.string(),
   author: z.string().nullable(),
+  authorAvatarUrl: authorAvatarUrlSchema,
   assignees: z.array(z.string()),
 });
 

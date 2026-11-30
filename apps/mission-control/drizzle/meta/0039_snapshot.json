@@ -1,5 +1,5 @@
 {
-  "id": "5053368e-c533-4d0a-a740-21f39af85920",
+  "id": "8950f709-016d-4d29-bb03-3f4769eb2a59",
   "prevId": "dfce1c99-c4d5-4216-a9fe-d1007e65d12b",
   "version": "7",
   "dialect": "postgresql",
@@ -356,13 +356,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "hue": {
-          "name": "hue",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'neutral'"
         },
         "status": {
           "name": "status",
@@ -3355,6 +3348,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "author_avatar_url": {
+          "name": "author_avatar_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -3470,6 +3469,12 @@
         },
         "author": {
           "name": "author",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_avatar_url": {
+          "name": "author_avatar_url",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3590,6 +3595,12 @@
         },
         "author": {
           "name": "author",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_avatar_url": {
+          "name": "author_avatar_url",
           "type": "text",
           "primaryKey": false,
           "notNull": false

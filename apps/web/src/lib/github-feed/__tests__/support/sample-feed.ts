@@ -12,6 +12,11 @@ import type {
 
 /** Feed items as Mission Control sends them, with only what a test cares about spelled out. */
 export class SampleFeed {
+  /** Where GitHub serves a login's photo at the size the feed asks for. */
+  static avatarOf(login: string): string {
+    return `https://avatars.githubusercontent.com/${login}?s=40`;
+  }
+
   static connection(
     overrides: Partial<GithubFeedConnection> = {},
   ): GithubFeedConnection {
@@ -44,6 +49,7 @@ export class SampleFeed {
       number: 42,
       title: 'Add rate limits',
       author: 'grace',
+      authorAvatarUrl: SampleFeed.avatarOf('grace'),
       state: 'open',
       draft: false,
       mergeable: 'mergeable',
@@ -118,6 +124,7 @@ export class SampleFeed {
       tagName: 'v1.2.0',
       name: 'API 1.2.0',
       author: 'grace',
+      authorAvatarUrl: SampleFeed.avatarOf('grace'),
       prerelease: false,
       publishedAt: new Date('2026-11-27T09:00:00Z'),
       ...overrides,
@@ -158,6 +165,7 @@ export class SampleFeed {
       number: 7,
       title: 'Dark mode flickers',
       author: 'linus',
+      authorAvatarUrl: SampleFeed.avatarOf('linus'),
       assignees: ['ada'],
       ...overrides,
     };

@@ -128,6 +128,7 @@ export class BriefingFixtures {
       provider: 'github',
       repositoryId: 'R_app',
       author: null,
+      authorAvatarUrl: null,
       assignees: ['ada'],
       externalId: `I_${props.number}`,
       number: props.number,

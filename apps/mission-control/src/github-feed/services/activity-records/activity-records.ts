@@ -193,6 +193,7 @@ export class ActivityRecords {
         title: issue.title,
         url: issue.url,
         author: issue.author,
+        authorAvatarUrl: issue.authorAvatarUrl,
         updatedAt: new Date(issue.updatedAt).toISOString(),
       })),
       (issue) => issue.nodeId,
@@ -214,6 +215,7 @@ export class ActivityRecords {
       mergeState: pullRequest.mergeState,
       reviewDecision: pullRequest.reviewDecision,
       author: pullRequest.author,
+      authorAvatarUrl: pullRequest.authorAvatarUrl,
       headRef: pullRequest.headRef,
       headSha: pullRequest.headSha,
       closingIssues: pullRequest.closingIssues,
@@ -234,6 +236,7 @@ export class ActivityRecords {
       name: release.name,
       url: release.url,
       author: release.author,
+      authorAvatarUrl: release.authorAvatarUrl,
       prerelease: release.prerelease,
       createdAt:
         release.createdAt === null

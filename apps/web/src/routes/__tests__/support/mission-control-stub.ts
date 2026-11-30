@@ -30,9 +30,9 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * Stands in for Mission Control's `/api/auth` in the web e2e tests, which run without Postgres.
  * It speaks the same paths and error codes but trusts every WebAuthn response: the real checks
  * are Mission Control's own tests. `POST /__stub/reset` forgets everyone,
- * `POST /__stub/sign-in` signs a person straight in, and `POST /__stub/age-session` makes
+ * `POST /__stub/sign-in` signs a person straight in, `POST /__stub/age-session` makes
  * service account changes and new recovery codes answer `SESSION_NOT_FRESH` until the next
- * passkey sign-in.
+ * passkey sign-in, and `POST /__stub/viewer-photo?mode=` sets the viewer's photo (`ViewerPhotoStub`).
  * `POST /__stub/recovery-codes {codes}`, `POST /__stub/break-glass` and
  * `POST /__stub/expire-enrolments` drive recovery (see `RecoveryStub`), and
  * `/recovery-codes` answers as `RecoveryCodesStub` describes. `/integrations/github` and `/api/connections/:id/projects-token` are `GithubStub`,
@@ -94,6 +94,7 @@ export class MissionControlStub {
 
     const url = new URL(request.url ?? '/', 'http://localhost');
     const signedIn = this.sessions.of(request) !== null;
+    if (this.appearance.servePhoto({ request, response, url })) return;
     if (GithubStub.serves(url.pathname)) {
       const body = await StubRequest.body(request);
       this.github.serve({ request, response, url, body, signedIn });
@@ -239,13 +240,12 @@ export class MissionControlStub {
     if (session === null || this.person === null) {
       return { status: 200, body: null };
     }
-    const user = this.timeZone.withTimeZone(
-      this.appearance.withAppearance(this.person),
-    );
-    return {
-      status: 200,
-      body: { session: { token: session }, user },
+    const user = this.appearance.withAppearance(this.person);
+    const body = {
+      session: { token: session },
+      user: this.timeZone.withTimeZone(user),
     };
+    return { status: 200, body };
   }
 
   /** Without a session, `context` names a setup or recovery enrolment, which registration then spends. */

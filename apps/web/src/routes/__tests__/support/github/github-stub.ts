@@ -145,7 +145,7 @@ export class GithubStub {
       return GithubCiJobStub.report();
     }
     if (page === '/feed') {
-      return this.feed.feed({ signedIn });
+      return this.feed.feed({ signedIn, origin });
     }
     if (page.startsWith('/watched-checks')) {
       return this.watched.serve({
