@@ -6,6 +6,7 @@ import {
 } from 'node:http';
 import { AppearanceStub } from './appearance-stub.ts';
 import { GithubStub } from './github/github-stub.ts';
+import { JiraSitesStub } from './jira/jira-sites-stub.ts';
 import { LiveStubs } from './live/live-stubs.ts';
 import { ObjectivesStub } from './objectives/objectives-stub.ts';
 import { OnboardingStub } from './onboarding-stub.ts';
@@ -38,7 +39,7 @@ import { WebAuthnOptions } from './webauthn-options.ts';
  * `/onboarding/checklist` is `OnboardingStub`, `/objectives` is `ObjectivesStub`, `/briefings`,
  * `/briefing/regenerate`, `/api/needs-you` and `/events` are `LiveStubs`, and
  * `/api/people/me/time-zone` is `TimeZoneStub`, with `GET /api/people/me/time-zone/__stub/saves`
- * counting what browsers sent. `/api/push` is `PushStub`.
+ * counting what browsers sent. `/api/push` is `PushStub`. `/api/jira/sites` is `JiraSitesStub`.
  */
 export class MissionControlStub {
   private readonly webOrigin: string;
@@ -51,6 +52,7 @@ export class MissionControlStub {
   private readonly push = new PushStub();
   private readonly serviceAccounts = new ServiceAccountsStub();
   private readonly setup = new SetupStub();
+  private readonly jira = new JiraSitesStub();
   private readonly github = new GithubStub({ webOrigin: () => this.webOrigin });
   private readonly objectives = new ObjectivesStub({
     githubConnected: () => this.github.connected(),
@@ -97,6 +99,7 @@ export class MissionControlStub {
       this.github.serve({ request, response, url, body, signedIn });
       return;
     }
+    if (await this.jira.serve({ request, response, url, signedIn })) return;
     if (url.pathname.startsWith('/objectives')) {
       const body = await StubRequest.body(request);
       this.objectives.serve({ body, response, url, signedIn });
@@ -109,7 +112,7 @@ export class MissionControlStub {
       return;
     }
     if (url.pathname.startsWith('/api/push/')) {
-      return this.servePush({ request, response, url, signedIn });
+      return this.push.answer({ request, response, signedIn });
     }
     if (url.pathname.startsWith('/api/people/me/time-zone')) {
       const reply = url.pathname.endsWith('/__stub/saves')
@@ -138,21 +141,6 @@ export class MissionControlStub {
       'content-type': 'application/json',
     });
     response.end(JSON.stringify(reply.body));
-  }
-
-  private async servePush(props: {
-    request: IncomingMessage;
-    response: ServerResponse;
-    url: URL;
-    signedIn: boolean;
-  }): Promise<void> {
-    const answer = this.push.serve({
-      method: props.request.method ?? 'GET',
-      pathname: props.url.pathname,
-      body: await StubRequest.body(props.request),
-      signedIn: props.signedIn,
-    });
-    StubRequest.respond({ response: props.response, answer });
   }
 
   private route(props: {
@@ -230,6 +218,7 @@ export class MissionControlStub {
     this.recovery.reset();
     this.recoveryCodes.reset();
     this.github.reset();
+    this.jira.reset();
     this.objectives.reset();
     this.live.reset();
     return { status: 200, body: { status: true } };

@@ -63,6 +63,7 @@ const settingsSections = [
   { href: '/settings/recovery-codes', label: 'Recovery codes' },
   { href: '/settings/github', label: 'Connections' },
   { href: '/settings/watched-checks', label: 'Watched checks' },
+  { href: '/settings/jira', label: 'Sites' },
   { href: '/settings/service-accounts', label: 'Service accounts' },
   { href: '/settings/briefings', label: 'Spend' },
 ] as const;
@@ -71,7 +72,7 @@ test('the settings sidebar groups the sections and marks the current one', async
   await page.goto('/settings');
   await expect(page).toHaveURL('/settings/profile');
   const sidebar = page.getByRole('navigation', { name: 'Settings sections' });
-  for (const group of ['Account', 'GitHub', 'Agents', 'Briefings']) {
+  for (const group of ['Account', 'GitHub', 'Jira', 'Agents', 'Briefings']) {
     await expect(sidebar.getByText(group, { exact: true })).toBeVisible();
   }
 

@@ -1,4 +1,7 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+
+import { StubRequest } from '#support/stub-request.ts';
 
 const stubPublicKey =
   'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
@@ -41,6 +44,24 @@ export class PushStub {
     if (props.method === 'POST') return this.register(props.body);
     if (props.method === 'DELETE') return this.unregister(props.body);
     return { status: 405, body: { code: 'METHOD_NOT_ALLOWED' } };
+  }
+
+  /** Answers the request for a `/api/push/` path over HTTP. */
+  async answer(props: {
+    request: IncomingMessage;
+    response: ServerResponse;
+    signedIn: boolean;
+  }): Promise<void> {
+    const { request } = props;
+    StubRequest.respond({
+      response: props.response,
+      answer: this.serve({
+        method: request.method ?? 'GET',
+        pathname: new URL(request.url ?? '/', 'http://localhost').pathname,
+        body: await StubRequest.body(request),
+        signedIn: props.signedIn,
+      }),
+    });
   }
 
   private register(body: string): PushStubAnswer {

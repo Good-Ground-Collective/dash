@@ -38,6 +38,7 @@
     "vitest": "catalog:"
   },
   "imports": {
-    "#lib/*": "./src/lib/*"
+    "#lib/*": "./src/lib/*",
+    "#support/*": "./src/routes/__tests__/support/*"
   }
 }
