@@ -12,6 +12,7 @@ import type {
   ObjectiveReconcile,
   ObjectiveSyncOutcome,
 } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
+import { FollowUpObjectiveRefreshRun } from '#src/objectives/services/objective-refresh-run/objective-refresh-run.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const queueName = 'objective-reconcile';
@@ -60,10 +61,10 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
  *
  * A requested refresh waits in a debounce first: each further request for the connection
  * pushes the start back by the delay, up to a ceiling, and the whole burst becomes one
- * refresh. The refresh then enqueues the read. If that read was already running when the
- * refresh fired, it may have fetched before the change, so the refresh waits for it to finish
- * and enqueues exactly one further read. A read that stored new objectives tells every open
- * browser.
+ * refresh. The refresh then enqueues the read. If it finds an earlier read that has already
+ * started, running or just finished, that read may have fetched before the change, so the
+ * refresh waits for it to end and enqueues exactly one further read. A read that stored new
+ * objectives tells every open browser.
  *
  * A daily sweep of orphaned overlays runs beside the reads as a single step. It is not per
  * connection, because an orphan belongs to a person and a node, not to a connection.
@@ -73,6 +74,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
   private readonly orphans: ObjectiveOrphans;
   private readonly liveEvents: LiveEvents;
   private readonly refreshDelaySeconds: number;
+  private readonly refreshRun = new FollowUpObjectiveRefreshRun();
   private registered: {
     connection: ConnectionWorkflow;
     scheduled: ScheduledWorkflow;
@@ -126,9 +128,9 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
 
   /**
    * Requests a read of the connection after a short delay. Requests for one connection within
-   * the delay are one refresh, durable across a restart. If a read is already running when the
-   * refresh fires, one further read follows it; otherwise the refresh attaches to the queued
-   * read.
+   * the delay are one refresh, durable across a restart. If an earlier read has already started
+   * when the refresh fires, one further read follows it; otherwise the refresh attaches to the
+   * queued read.
    */
   async requestRefresh(props: { connectionId: string }): Promise<void> {
     if (this.registered === null) {
@@ -202,34 +204,29 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     };
   }
 
-  /**
-   * The refresh starts the read, and when it finds one already running from before it fired,
-   * waits for that read to end, whether or not it failed, and starts one more.
-   */
+  /** The refresh workflow: `FollowUpObjectiveRefreshRun` over durable reads of the connection. */
   private registerRefresh(connection: ConnectionWorkflow) {
     return DBOS.registerWorkflow(
       async (connectionId: string) => {
-        const refreshId = DBOS.workflowID ?? connectionId;
-        const first = await this.startRead({
-          connection,
-          connectionId,
-          workflowID: `${refreshId}-read-1`,
-        });
-        if (first.workflowID === `${refreshId}-read-1`) {
-          return;
-        }
-        const status = await DBOS.runStep(
-          async () => (await first.getStatus())?.status,
-          { name: 'objectiveReadStatus' },
-        );
-        if (status !== 'PENDING') {
-          return;
-        }
-        await first.getResult().catch(() => undefined);
-        await this.startRead({
-          connection,
-          connectionId,
-          workflowID: `${refreshId}-read-2`,
+        await this.refreshRun.run({
+          refreshId: DBOS.workflowID ?? connectionId,
+          reads: {
+            start: async ({ workflowID }) => {
+              const read = await this.startRead({
+                connection,
+                connectionId,
+                workflowID,
+              });
+              return {
+                workflowID: read.workflowID,
+                status: () =>
+                  DBOS.runStep(async () => (await read.getStatus())?.status, {
+                    name: 'objectiveReadStatus',
+                  }),
+                settled: () => read.getResult().catch(() => undefined),
+              };
+            },
+          },
         });
       },
       { name: 'objectiveRefreshConnection' },
@@ -248,7 +245,10 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     });
   }
 
-  /** Enqueues the read under the connection's deduplication key, or returns the read already holding it. */
+  /**
+   * Enqueues the read under the connection's deduplication key, or returns the read already
+   * holding it.
+   */
   private startRead(props: {
     connection: ConnectionWorkflow;
     connectionId: string;
