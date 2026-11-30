@@ -3,6 +3,7 @@
   import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
   import { AgentSpriteState } from '#lib/agents/agent-sprite-state.ts';
   import { AgentWording } from '#lib/agents/agent-wording.ts';
+  import { AgentUsageWording } from '#lib/agents/agent-usage-wording.ts';
   import { SubagentRollup } from '#lib/agents/subagent-rollup.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import AgentActivityText from '#lib/agents-ui/AgentActivityText.svelte';
@@ -82,6 +83,11 @@
         <p class="kind">{kind}</p>
         {#if hasSubagents}
           <p class="rollup">{SubagentRollup.phrase(session.subagents)}</p>
+        {/if}
+        {#if session.usage !== null}
+          <p class="usage" title={AgentUsageWording.description(session.usage)}>
+            {AgentUsageWording.line(session.usage)}
+          </p>
         {/if}
       </div>
     </div>
@@ -172,9 +178,15 @@
   }
 
   .kind,
-  .rollup {
+  .rollup,
+  .usage {
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
+  }
+
+  .usage {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
   }
 
   .where {

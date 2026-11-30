@@ -1,4 +1,10 @@
-import { AgentSessionRows, type StubAgentRow } from './agent-session-rows.ts';
+import {
+  AgentSessionRows,
+  type StubAgentRow,
+  type StubUsage,
+  type StubUsageTotals,
+  stubReportedBy,
+} from './agent-session-rows.ts';
 
 const orchestrator = 'session-outbox-1';
 
@@ -14,6 +20,62 @@ export class AgentScenarios {
     'session-live-again',
     'new-session',
   ] as const;
+
+  static readonly USAGE_CHANGES = ['usage-first', 'usage-more'] as const;
+
+  /** What the usage totals were when `several` was set: only the orchestrator had reported any. */
+  static usages(): Map<string, StubUsage> {
+    return new Map([
+      [
+        AgentSessionRows.sessionKey({
+          reportedBy: stubReportedBy,
+          sessionId: orchestrator,
+        }),
+        {
+          inputTokens: 1_200,
+          outputTokens: 340,
+          cacheReadTokens: 5_000,
+          cacheCreationTokens: 100,
+          costUsd: 0.42,
+          models: ['claude-sonnet-4-5'],
+        },
+      ],
+    ]);
+  }
+
+  /** The session and totals a named change sends as `agent.session.usage.updated`. */
+  static usageChange(
+    name: (typeof AgentScenarios.USAGE_CHANGES)[number],
+  ): StubUsageTotals {
+    switch (name) {
+      case 'usage-first':
+        return {
+          reportedBy: stubReportedBy,
+          sessionId: 'session-cloud-live',
+          usage: {
+            inputTokens: 950,
+            outputTokens: 80,
+            cacheReadTokens: 0,
+            cacheCreationTokens: 0,
+            costUsd: 0.005,
+            models: ['gpt-5'],
+          },
+        };
+      case 'usage-more':
+        return {
+          reportedBy: stubReportedBy,
+          sessionId: orchestrator,
+          usage: {
+            inputTokens: 2_500_000,
+            outputTokens: 12_400,
+            cacheReadTokens: 7_000,
+            cacheCreationTokens: 600,
+            costUsd: 7.5,
+            models: ['claude-sonnet-4-5'],
+          },
+        };
+    }
+  }
 
   /** The row a named change sends as `agent.session.updated`. */
   static change(name: (typeof AgentScenarios.CHANGES)[number]): StubAgentRow {

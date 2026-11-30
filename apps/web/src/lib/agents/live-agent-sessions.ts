@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type {
   AgentSession,
   AgentSessionState,
+  AgentSessionUsageTotals,
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentSessionLiveEvents } from '#lib/agents/agent-session-live-events.ts';
 import { AgentSessions } from '#lib/agents/agent-sessions.ts';
@@ -39,7 +40,7 @@ export interface AgentSessionFeed {
   start(): () => void;
 }
 
-/** Keeps the sessions current from `agent.session.updated`, and reads them again whenever the connection opens so rows missed in between don't leave it stale. */
+/** Keeps the sessions current from `agent.session.updated` and `agent.session.usage.updated`, and reads them again whenever the connection opens so rows missed in between don't leave it stale. */
 export class LiveAgentSessions implements AgentSessionFeed {
   private readonly stream: LiveEventStream;
   private readonly reads: AgentSessionReads;
@@ -53,6 +54,7 @@ export class LiveAgentSessions implements AgentSessionFeed {
   private held: AgentSessions;
   private read: boolean;
   private readonly collectors = new Set<AgentSessionState[]>();
+  private readonly usageCollectors = new Set<AgentSessionUsageTotals[]>();
   private latestResync = 0;
   private adoptedResync = 0;
 
@@ -82,7 +84,7 @@ export class LiveAgentSessions implements AgentSessionFeed {
   }
 
   start(): () => void {
-    return this.stream.subscribe({
+    const endUpdates = this.stream.subscribe({
       definition: AgentSessionLiveEvents.UPDATED,
       onEvent: (state) => {
         for (const collector of this.collectors) collector.push(state);
@@ -91,6 +93,18 @@ export class LiveAgentSessions implements AgentSessionFeed {
       },
       onOpen: () => void this.resync(),
     });
+    const endUsage = this.stream.subscribe({
+      definition: AgentSessionLiveEvents.USAGE_UPDATED,
+      onEvent: (totals) => {
+        for (const collector of this.usageCollectors) collector.push(totals);
+        this.held = this.held.applyUsage(totals);
+        this.notify();
+      },
+    });
+    return () => {
+      endUpdates();
+      endUsage();
+    };
   }
 
   private notify(): void {
@@ -102,18 +116,25 @@ export class LiveAgentSessions implements AgentSessionFeed {
     this.latestResync += 1;
     const generation = this.latestResync;
     const arrived: AgentSessionState[] = [];
+    const arrivedUsage: AgentSessionUsageTotals[] = [];
     this.collectors.add(arrived);
+    this.usageCollectors.add(arrivedUsage);
     try {
       for (let attempt = 0; attempt < maxResyncAttempts; attempt += 1) {
         arrived.length = 0;
+        arrivedUsage.length = 0;
         const sessions = await this.reads.list();
         const interrupted = arrived.length > 0;
         if (generation < this.adoptedResync) return;
         if (interrupted && attempt < maxResyncAttempts - 1) continue;
 
-        this.held = arrived.reduce(
+        const replayed = arrived.reduce(
           (held, state) => held.applyUpdate(state),
           AgentSessions.of(sessions),
+        );
+        this.held = arrivedUsage.reduce(
+          (held, totals) => held.applyUsage(totals),
+          replayed,
         );
         this.adoptedResync = generation;
         this.read = true;
@@ -124,6 +145,7 @@ export class LiveAgentSessions implements AgentSessionFeed {
       return;
     } finally {
       this.collectors.delete(arrived);
+      this.usageCollectors.delete(arrivedUsage);
     }
   }
 }

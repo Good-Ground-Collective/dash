@@ -109,6 +109,23 @@ export const subagentSchema = agentActivitySchema.extend({
   agentId: z.string(),
 });
 
+/** A session's usage as Mission Control totals it across the session and its subagents. */
+export const agentSessionUsageSchema = z.object({
+  inputTokens: z.number().nonnegative(),
+  outputTokens: z.number().nonnegative(),
+  cacheReadTokens: z.number().nonnegative(),
+  cacheCreationTokens: z.number().nonnegative(),
+  costUsd: z.number().nonnegative(),
+  models: z.array(z.string()),
+});
+
+/** A session's usage totals, published as `agent.session.usage.updated`. */
+export const agentSessionUsageTotalsSchema = z.object({
+  reportedBy: reportedBySchema,
+  sessionId: z.string(),
+  usage: agentSessionUsageSchema,
+});
+
 export const agentSessionSchema = z.object({
   reportedBy: reportedBySchema,
   sessionId: z.string(),
@@ -122,6 +139,12 @@ export const agentSessionSchema = z.object({
       'The session’s own state. `null` while only its subagents have reported.',
     ),
   subagents: z.array(subagentSchema).describe('Oldest first.'),
+  usage: agentSessionUsageSchema
+    .nullable()
+    .default(null)
+    .describe(
+      'Totalled across the whole session and its subagents. `null` until any usage arrives.',
+    ),
 });
 
 /** `GET /api/agents/sessions` on Mission Control. */
@@ -137,5 +160,9 @@ export type AgentStatus = z.infer<typeof agentStatusSchema>;
 export type AgentLiveness = z.infer<typeof agentLivenessSchema>;
 export type AgentActivity = z.infer<typeof agentActivitySchema>;
 export type AgentSessionState = z.infer<typeof agentSessionStateSchema>;
+export type AgentSessionUsage = z.infer<typeof agentSessionUsageSchema>;
+export type AgentSessionUsageTotals = z.infer<
+  typeof agentSessionUsageTotalsSchema
+>;
 export type Subagent = z.infer<typeof subagentSchema>;
 export type AgentSession = z.infer<typeof agentSessionSchema>;
