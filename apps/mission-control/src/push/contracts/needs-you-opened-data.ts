@@ -13,6 +13,12 @@ export const needsYouOpenedDataSchema = z.object({
     .describe(
       'The item id, which stays the same each time the item is announced',
     ),
+  reportedBy: z
+    .string()
+    .nullish()
+    .catch(null)
+    .describe('The account the session reports as'),
+  sessionId: z.string().nullish().catch(null),
   kind: z.string().nullish().catch(null),
   agentId: z.string().nullish().catch(null),
   question: z

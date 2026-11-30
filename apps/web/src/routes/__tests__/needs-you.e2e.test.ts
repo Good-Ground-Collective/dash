@@ -187,6 +187,20 @@ test('the count is right on first paint and matches the list', async () => {
   await page.keyboard.press('Escape');
 });
 
+test('a link with needsYou=open opens the panel with its items, and a plain page leaves it closed', async () => {
+  await Bubble.scenario('several');
+
+  await page.goto('/?needsYou=open');
+
+  await expect(Bubble.panel()).toBeVisible();
+  await expect(Bubble.rows()).toHaveCount(4);
+
+  await page.goto('/');
+
+  await expect(Bubble.button(4)).toBeVisible();
+  await expect(Bubble.panel()).toBeHidden();
+});
+
 test('agent-provided text shows as plain text', async () => {
   await page.goto('/');
   await Bubble.open();
