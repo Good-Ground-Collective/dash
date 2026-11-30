@@ -1,5 +1,10 @@
+import { z } from 'zod';
+
 import type { GithubJson } from '#src/__tests__/support/fake-github.ts';
-import { FakeGithubGraphql } from '#src/__tests__/support/fake-github-graphql.ts';
+import {
+  FakeGithubGraphql,
+  type GraphqlVariables,
+} from '#src/__tests__/support/fake-github-graphql.ts';
 import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 
 const { project, projects, epicItem, epics, ticket } = TrackerNodes;
@@ -8,7 +13,32 @@ const { project, projects, epicItem, epics, ticket } = TrackerNodes;
 export class TrackerGithub {
   /** One open Project, `PVT_1`, holding `items`. */
   static withEpics(items: GithubJson[]): FakeGithubGraphql {
-    return new FakeGithubGraphql()
+    return TrackerGithub.servingTickets({
+      github: new FakeGithubGraphql()
+        .on({
+          operation: 'DashProjects',
+          reply: () => projects({ nodes: [project({ number: 1 })] }),
+        })
+        .on({
+          operation: 'DashProjectEpics',
+          reply: () => epics({ nodes: items }),
+        }),
+      items: () => items,
+    });
+  }
+
+  /**
+   * One epic with one ticket, answered the way GitHub answers `assignees(first: N)`: the ticket
+   * lists at most as many of `assignees` as the details query asked for, none when it doesn't ask.
+   */
+  static withTicketAssignees(assignees: string[]): FakeGithubGraphql {
+    const items = [
+      epicItem({
+        number: 10,
+        tickets: [ticket({ number: 11, assignees })],
+      }),
+    ];
+    const github = new FakeGithubGraphql()
       .on({
         operation: 'DashProjects',
         reply: () => projects({ nodes: [project({ number: 1 })] }),
@@ -17,35 +47,16 @@ export class TrackerGithub {
         operation: 'DashProjectEpics',
         reply: () => epics({ nodes: items }),
       });
-  }
-
-  /**
-   * One epic with one ticket, answered the way GitHub answers `assignees(first: N)`: the ticket
-   * lists at most as many of `assignees` as the query asked for, none when it doesn't ask.
-   */
-  static withTicketAssignees(assignees: string[]): FakeGithubGraphql {
-    const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
-      reply: () => projects({ nodes: [project({ number: 1 })] }),
-    });
     return github.on({
-      operation: 'DashProjectEpics',
-      reply: () => {
+      operation: 'DashTicketDetails',
+      reply: ({ variables }) => {
         const asked = /assignees\(first: (?<limit>\d+)\)/u.exec(
-          github.documents.get('DashProjectEpics') ?? '',
+          github.documents.get('DashTicketDetails') ?? '',
         )?.groups?.['limit'];
-        return epics({
-          nodes: [
-            epicItem({
-              number: 10,
-              tickets: [
-                ticket({
-                  number: 11,
-                  assignees: assignees.slice(0, Number(asked ?? 0)),
-                }),
-              ],
-            }),
-          ],
+        return TrackerNodes.ticketDetails({
+          items,
+          ids: TrackerGithub.idsOf(variables),
+          assigneeLimit: Number(asked ?? 0),
         });
       },
     });
@@ -53,21 +64,24 @@ export class TrackerGithub {
 
   /** One Project whose epics come one a page, for as many pages as GitHub is asked for. */
   static endlessEpics(): FakeGithubGraphql {
-    return new FakeGithubGraphql()
-      .on({
-        operation: 'DashProjects',
-        reply: () => projects({ nodes: [project({ number: 1 })] }),
-      })
-      .on({
-        operation: 'DashProjectEpics',
-        reply: ({ variables }) => {
-          const page = Number(variables['after'] ?? 0) + 1;
-          return epics({
-            nodes: [epicItem({ number: page })],
-            endCursor: String(page),
-          });
-        },
-      });
+    return TrackerGithub.servingTickets({
+      github: new FakeGithubGraphql()
+        .on({
+          operation: 'DashProjects',
+          reply: () => projects({ nodes: [project({ number: 1 })] }),
+        })
+        .on({
+          operation: 'DashProjectEpics',
+          reply: ({ variables }) => {
+            const page = Number(variables['after'] ?? 0) + 1;
+            return epics({
+              nodes: [epicItem({ number: page })],
+              endCursor: String(page),
+            });
+          },
+        }),
+      items: () => [],
+    });
   }
 
   /**
@@ -82,30 +96,53 @@ export class TrackerGithub {
       project({ number: 1, targetDate: '2026-12-31' }),
       project({ number: 2, closed: true }),
     ];
-    return new FakeGithubGraphql()
-      .on({
-        operation: 'DashProjects',
-        reply: () =>
-          projects({
-            nodes: props.reversed === true ? nodes.toReversed() : nodes,
-          }),
-      })
-      .on({
-        operation: 'DashProjectEpics',
-        reply: ({ variables }) =>
-          epics({
-            nodes:
-              variables['projectId'] === 'PVT_1'
-                ? TrackerGithub.firstProjectItems()
-                : [
-                    epicItem({
-                      number: 20,
-                      priority: 'P1',
-                      targetDate: '2026-12-20',
-                    }),
-                  ],
-          }),
-      });
+    return TrackerGithub.servingTickets({
+      github: new FakeGithubGraphql()
+        .on({
+          operation: 'DashProjects',
+          reply: () =>
+            projects({
+              nodes: props.reversed === true ? nodes.toReversed() : nodes,
+            }),
+        })
+        .on({
+          operation: 'DashProjectEpics',
+          reply: ({ variables }) =>
+            epics({
+              nodes:
+                variables['projectId'] === 'PVT_1'
+                  ? TrackerGithub.firstProjectItems()
+                  : TrackerGithub.secondProjectItems(),
+            }),
+        }),
+      items: () => [
+        ...TrackerGithub.firstProjectItems(),
+        ...TrackerGithub.secondProjectItems(),
+      ],
+    });
+  }
+
+  /** `github` with a details query that answers for the tickets of `items`. */
+  static servingTickets(props: {
+    github: FakeGithubGraphql;
+    items: () => GithubJson[];
+  }): FakeGithubGraphql {
+    return props.github.on({
+      operation: 'DashTicketDetails',
+      reply: ({ variables }) =>
+        TrackerNodes.ticketDetails({
+          items: props.items(),
+          ids: TrackerGithub.idsOf(variables),
+        }),
+    });
+  }
+
+  private static idsOf(variables: GraphqlVariables): string[] {
+    return z.array(z.string()).catch([]).parse(variables['ids']);
+  }
+
+  private static secondProjectItems(): GithubJson[] {
+    return [epicItem({ number: 20, priority: 'P1', targetDate: '2026-12-20' })];
   }
 
   private static firstProjectItems(): GithubJson[] {

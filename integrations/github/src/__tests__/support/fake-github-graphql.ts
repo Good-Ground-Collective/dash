@@ -12,7 +12,10 @@ import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubTaskTracker } from '#src/services/github-task-tracker/github-task-tracker.ts';
 
-export type GraphqlVariables = Record<string, string | number | boolean | null>;
+export type GraphqlVariables = Record<
+  string,
+  string | number | boolean | null | string[]
+>;
 
 export interface GraphqlCall {
   operation: string;
@@ -20,7 +23,24 @@ export interface GraphqlCall {
   authorization: string | null;
 }
 
-type GraphqlReply = (call: GraphqlCall) => GithubJson;
+/** An answer with its own status and headers, such as a 403 with `x-ratelimit-reset`. */
+export class GraphqlHttpReply {
+  readonly status: number;
+  readonly headers: Record<string, string>;
+  readonly body: GithubJson;
+
+  constructor(props: {
+    status: number;
+    headers: Record<string, string>;
+    body: GithubJson;
+  }) {
+    this.status = props.status;
+    this.headers = props.headers;
+    this.body = props.body;
+  }
+}
+
+type GraphqlReply = (call: GraphqlCall) => GithubJson | GraphqlHttpReply;
 
 export interface InstalledRepository {
   fullName: string;
@@ -41,7 +61,13 @@ const graphqlBodySchema = z.object({
   query: z.string(),
   variables: z.record(
     z.string(),
-    z.union([z.string(), z.number(), z.boolean(), z.null()]),
+    z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.null(),
+      z.array(z.string()),
+    ]),
   ),
 });
 
@@ -203,11 +229,16 @@ export class FakeGithubGraphql {
     this.documents.set(operation, body.query);
 
     const reply = this.operations.get(operation);
-    return Response.json(
+    const answer =
       reply === undefined
         ? { data: null, errors: [{ message: `No route for ${operation}` }] }
-        : reply(call),
-    );
+        : reply(call);
+    return answer instanceof GraphqlHttpReply
+      ? Response.json(answer.body, {
+          status: answer.status,
+          headers: answer.headers,
+        })
+      : Response.json(answer);
   }
 
   /** A repository as the list endpoint answers it, with the fields the tests do not care about filled in. */

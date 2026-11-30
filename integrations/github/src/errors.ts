@@ -9,6 +9,20 @@ export class GithubGraphqlError extends Error {
   }
 }
 
+/** GitHub says the installation's hourly budget is spent, and gives the time it is full again. */
+export class GithubRateLimitedError extends Error {
+  override name = 'GithubRateLimitedError';
+  readonly resetAt: Date;
+
+  constructor(props: { resetAt: Date; cause?: unknown }) {
+    super(
+      `GitHub’s rate limit for the installation is used up until ${props.resetAt.toISOString()}`,
+      { cause: props.cause },
+    );
+    this.resetAt = props.resetAt;
+  }
+}
+
 /** GitHub refused to exchange or refresh a user token. `code` is GitHub's own, such as `bad_verification_code`. */
 export class GithubOAuthError extends Error {
   override name = 'GithubOAuthError';

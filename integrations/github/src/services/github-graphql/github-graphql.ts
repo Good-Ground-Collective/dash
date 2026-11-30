@@ -8,7 +8,8 @@ import {
 } from '#src/contracts/github-activity-response.ts';
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { GithubGraphqlError } from '#src/errors.ts';
+import { GithubGraphqlError, GithubRateLimitedError } from '#src/errors.ts';
+import { GithubRateLimitSignal } from '#src/services/github-graphql/github-rate-limit-signal.ts';
 
 /** One GraphQL request. Errors whose `type` is in `tolerate`, such as a missing repository, leave the rest of the data usable. */
 export type GraphqlCall = (call: {
@@ -54,12 +55,33 @@ export class AppGithubGraphql implements GithubGraphql {
     variables: GithubGraphqlVariables;
     tolerate?: ReadonlySet<string>;
   }): Promise<GithubGraphqlData> {
-    const { data } = await this.request('POST /graphql', {
-      headers: { authorization: `token ${props.token}` },
-      query: props.query,
-      variables: props.variables,
+    let response;
+    try {
+      response = await this.request('POST /graphql', {
+        headers: { authorization: `token ${props.token}` },
+        query: props.query,
+        variables: props.variables,
+      });
+    } catch (thrown) {
+      const resetAt = GithubRateLimitSignal.fromHttpError({
+        thrown,
+        now: new Date(),
+      });
+      if (resetAt !== null) {
+        throw new GithubRateLimitedError({ resetAt, cause: thrown });
+      }
+      throw thrown;
+    }
+
+    const envelope = githubGraphqlEnvelopeSchema.parse(response.data);
+    const resetAt = GithubRateLimitSignal.fromEnvelope({
+      errors: envelope.errors ?? [],
+      headers: response.headers,
+      now: new Date(),
     });
-    const envelope = githubGraphqlEnvelopeSchema.parse(data);
+    if (resetAt !== null) {
+      throw new GithubRateLimitedError({ resetAt });
+    }
     const fatal = (envelope.errors ?? []).filter(
       ({ type }) => type === undefined || !props.tolerate?.has(type),
     );

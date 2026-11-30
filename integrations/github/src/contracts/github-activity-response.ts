@@ -306,5 +306,5 @@ export type GithubReleasesNode = z.infer<typeof githubReleasesNodeSchema>;
 export type GithubSearchData = z.infer<typeof githubSearchDataSchema>;
 export type GithubGraphqlData = z.infer<typeof githubGraphqlDataSchema>;
 export type GithubGraphqlVariables = Readonly<
-  Record<string, string | number | boolean | null>
+  Record<string, string | number | boolean | null | readonly string[]>
 >;

@@ -9,8 +9,12 @@ import type {
   GithubEpicIssue,
   GithubEpicItem,
   GithubProject,
+  GithubTicketDetail,
   GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
+
+/** A ticket's labels, assignees, latest comment and closing pull requests, from the details query. */
+export type GithubTicketDetailFields = Omit<GithubTicketDetail, 'id'>;
 
 /** GraphQL nodes read as provider-neutral initiatives, epics, tickets and ticket activity. */
 export class GithubTrackerRecords {
@@ -61,10 +65,11 @@ export class GithubTrackerRecords {
 
   static ticket(props: {
     node: GithubTicketNode;
+    detail: GithubTicketDetailFields;
     epicId: string;
     position: number;
   }): Ticket {
-    const { node } = props;
+    const { node, detail } = props;
     return {
       provider: 'github',
       externalId: node.id,
@@ -72,17 +77,21 @@ export class GithubTrackerRecords {
       level: 'ticket',
       title: node.title,
       state: node.state,
-      priority: node.labels.priority,
+      priority: detail.labels.priority,
       dueDate: null,
       lastActivityAt: node.updatedAt,
       epicId: props.epicId,
       position: props.position,
-      assignees: node.assignees,
+      assignees: detail.assignees,
     };
   }
 
   /** The newest closing, merged pull request and comment on a ticket. */
-  static activity(node: GithubTicketNode): TicketActivity[] {
+  static activity(props: {
+    node: GithubTicketNode;
+    detail: GithubTicketDetailFields;
+  }): TicketActivity[] {
+    const { node, detail } = props;
     const activity: TicketActivity[] = [];
     if (node.state === 'closed' && node.closedAt !== null) {
       activity.push({
@@ -94,7 +103,7 @@ export class GithubTrackerRecords {
       });
     }
 
-    const merged = (node.closedByPullRequestsReferences?.nodes ?? [])
+    const merged = (detail.closedByPullRequestsReferences?.nodes ?? [])
       .flatMap(({ mergedAt, ...pull }) =>
         mergedAt === null ? [] : [{ ...pull, mergedAt }],
       )
@@ -112,7 +121,7 @@ export class GithubTrackerRecords {
       });
     }
 
-    const comment = node.comments.nodes.at(-1);
+    const comment = detail.comments.nodes.at(-1);
     if (comment !== undefined) {
       activity.push({
         ticketId: node.id,

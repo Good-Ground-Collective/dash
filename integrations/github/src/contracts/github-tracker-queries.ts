@@ -1,14 +1,10 @@
-const issueFields =
-  'id number title url state closedAt updatedAt labels(first: 20) { nodes { name } }';
+const rateLimitFields = 'rateLimit { cost remaining resetAt }';
 
-const ticketFields = `
-  ${issueFields}
-  assignees(first: 10) { nodes { login } }
-  comments(last: 1) { nodes { url createdAt author { login } } }
-  closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }`;
+const ticketScalars = 'id number title url state closedAt updatedAt';
 
 const projectsDocument = `
 query DashProjects($login: String!, $first: Int!) {
+  ${rateLimitFields}
   organization(login: $login) {
     projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage }
@@ -22,6 +18,7 @@ query DashProjects($login: String!, $first: Int!) {
 
 const epicsDocument = `
 query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: String!, $tickets: Int!) {
+  ${rateLimitFields}
   node(id: $projectId) {
     ... on ProjectV2 {
       items(first: $first, after: $after, query: $filter) {
@@ -36,8 +33,9 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
           content {
             __typename
             ... on Issue {
-              ${issueFields}
-              subIssues(first: $tickets) { totalCount nodes { ${ticketFields} } }
+              ${ticketScalars}
+              labels(first: 20) { nodes { name } }
+              subIssues(first: $tickets) { totalCount nodes { ${ticketScalars} } }
             }
           }
         }
@@ -46,12 +44,34 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
   }
 }`;
 
+const ticketDetailsDocument = `
+query DashTicketDetails($ids: [ID!]!) {
+  ${rateLimitFields}
+  nodes(ids: $ids) {
+    ... on Issue {
+      id
+      labels(first: 20) { nodes { name } }
+      assignees(first: 10) { nodes { login } }
+      comments(last: 1) { nodes { url createdAt author { login } } }
+      closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }
+    }
+  }
+}`;
+
 /**
  * The GraphQL documents the task tracker sends: an organisation's Projects, then each
  * Project's `epic`-labelled issues with their Priority and Target date fields and their
- * sub-issues in order. Logins and ids travel as variables, never in the text.
+ * sub-issues in order, then the labels, assignees, latest comment and closing pull requests of
+ * the sub-issues actually found. GitHub prices a nested connection by how many parents could
+ * fill it, so those four are asked for once per ticket found, `ticketDetailsBatchSize` at a
+ * time, instead of under every possible sub-issue of every epic page. Logins and ids travel as
+ * variables, never in the text.
  */
 export const githubTrackerQueries = {
   projects: projectsDocument,
   epics: epicsDocument,
+  ticketDetails: ticketDetailsDocument,
 };
+
+/** The most node ids GitHub's `nodes` field answers for in one query. */
+export const ticketDetailsBatchSize = 100;
