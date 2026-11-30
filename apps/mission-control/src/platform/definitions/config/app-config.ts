@@ -250,7 +250,7 @@ export class AppConfig {
   readonly authSecret: string;
   /** The release tag and commit `bin/image` bakes in. Unset, the version is `dev` and the commit null. */
   readonly build: { version: string; commit: string | null };
-  /** The AI briefing's OpenAI settings, or null when `OPENAI_API_KEY` is unset and the briefing is off. */
+  /** The AI briefing's OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and the briefing is off. */
   readonly briefing: BriefingSettings | null;
   readonly corsOrigins: readonly string[];
   readonly databaseUrl: string;
