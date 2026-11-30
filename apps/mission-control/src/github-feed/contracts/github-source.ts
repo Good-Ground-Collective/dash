@@ -4,7 +4,7 @@ import type {
   GithubReleaseRead,
 } from '#src/github-feed/contracts/github-records.ts';
 
-/** A GitHub connection as a source reads it. `owned` ones carry their installation; `guest` ones will carry a personal token instead. */
+/** A GitHub connection as a source reads it. `owned` ones carry their installation; `guest` ones will carry a personal token instead. `failingRepositories` are the unarchived repositories, as `owner/name`, whose default branch was failing at the connection's last read. */
 export interface GithubSyncTarget {
   connectionId: string;
   kind: ConnectionKind;
@@ -12,6 +12,7 @@ export interface GithubSyncTarget {
   account: { login: string; kind: 'organization' | 'user' };
   connectedBy: string | null;
   suspended: boolean;
+  failingRepositories: string[];
 }
 
 /** One read of a connection, for the person it was read for. */

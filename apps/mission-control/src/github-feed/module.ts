@@ -73,6 +73,7 @@ export class GithubFeedModule
           new OwnedGithubSource({
             feed: implementation,
             linkedAccounts: props.linkedAccounts,
+            watchedChecks: props.watchedChecks,
           }),
       );
     this.reconcile = new SourcedGithubReconcile({

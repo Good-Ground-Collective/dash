@@ -112,7 +112,86 @@ describe.skipIf(databaseUrl === null)(
         connectedBy: adaId,
       });
     });
+  },
+);
 
+class StoredRepositories {
+  static records(
+    repositories: readonly {
+      nodeId: string;
+      fullName: string;
+      state: 'failure' | 'success';
+      archived?: boolean;
+    }[],
+  ) {
+    return {
+      ...ActivityRecords.from({
+        activity: {
+          ...GithubFeedFixtures.activity(),
+          failedRuns: [],
+          checks: [],
+          reviewRequests: [],
+          authoredPullRequests: [],
+          mergedPullRequests: [],
+          releases: [],
+          assignedIssues: [],
+        },
+        viewerLogin: 'ada',
+      }),
+      repositories: repositories.map(
+        ({ nodeId, fullName, state, archived }) => ({
+          ...records.repositories[0]!,
+          nodeId,
+          fullName,
+          defaultBranchState: state,
+          archived: archived ?? false,
+        }),
+      ),
+    };
+  }
+}
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader failing repositories',
+  () => {
+    it('carries the unarchived repositories whose default branch was failing at the last read', async () => {
+      await GithubRecordsDatabase.required(store).writer.replace({
+        connectionId: ownedId,
+        viewerLogin: 'ada',
+        records: StoredRepositories.records([
+          { nodeId: 'R_a', fullName: 'acme/nightly', state: 'failure' },
+          { nodeId: 'R_b', fullName: 'acme/green', state: 'success' },
+          {
+            nodeId: 'R_c',
+            fullName: 'acme/retired',
+            state: 'failure',
+            archived: true,
+          },
+        ]),
+        releaseReads: [],
+        truncated: false,
+        syncedAt: fixedNow,
+      });
+
+      const targets = await GithubRecordsDatabase.required(
+        store,
+      ).reader.syncTargets({ kinds: ['owned', 'guest'], limit: 10 });
+
+      expect(
+        Object.fromEntries(
+          targets.map((target) => [
+            target.connectionId,
+            target.failingRepositories,
+          ]),
+        ),
+      ).toEqual({ [ownedId]: ['acme/nightly'], [guestId]: [] });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader sync targets narrowing',
+  () => {
     it('narrows sync targets to one person or one connection', async () => {
       expect(
         await GithubRecordsDatabase.required(store).reader.syncTargets({

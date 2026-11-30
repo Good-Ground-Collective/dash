@@ -36,7 +36,7 @@ export interface ConnectionRecords {
 }
 
 export interface GithubRecordReader {
-  /** GitHub connections to read, least recently tried first, so a capped run still reaches every one in turn. */
+  /** GitHub connections to read, least recently tried first, so a capped run still reaches every one in turn. Each carries the repositories whose default branch its last read found failing. */
   syncTargets(props: {
     connectionId?: string;
     connectedBy?: string;
@@ -76,6 +76,9 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       .where(and(...DrizzleGithubRecordReader.connectionFilter(props)))
       .orderBy(sql`${githubSyncTable.lastAttemptedAt} asc nulls first`)
       .limit(props.limit);
+    const failing = await this.failingRepositories(
+      rows.map(({ connection }) => connection.id),
+    );
     return rows.map(({ connection }) => ({
       connectionId: connection.id,
       kind: connection.kind,
@@ -83,6 +86,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       account: { login: connection.accountLogin, kind: connection.accountKind },
       connectedBy: connection.connectedBy,
       suspended: connection.suspended,
+      failingRepositories: failing.get(connection.id) ?? [],
     }));
   }
 
@@ -148,6 +152,36 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       records:
         records.get(connection.id) ?? DrizzleGithubRecordReader.noRecords(),
     }));
+  }
+
+  private async failingRepositories(
+    ids: readonly string[],
+  ): Promise<Map<string, string[]>> {
+    const failing = new Map<string, string[]>();
+    if (ids.length === 0) {
+      return failing;
+    }
+    const rows = await this.database.orm
+      .select({
+        connectionId: githubRepoTable.connectionId,
+        fullName: githubRepoTable.fullName,
+      })
+      .from(githubRepoTable)
+      .where(
+        and(
+          inArray(githubRepoTable.connectionId, [...ids]),
+          eq(githubRepoTable.defaultBranchState, 'failure'),
+          eq(githubRepoTable.archived, false),
+        ),
+      )
+      .orderBy(asc(githubRepoTable.fullName));
+    for (const { connectionId, fullName } of rows) {
+      failing.set(connectionId, [
+        ...(failing.get(connectionId) ?? []),
+        fullName,
+      ]);
+    }
+    return failing;
   }
 
   private async recordsByConnection(
