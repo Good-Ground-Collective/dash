@@ -77,11 +77,11 @@ Everything lives under `$XDG_STATE_HOME/dash/`, falling back to `~/.local/state/
 | `sessions/<sessionId>.json` | The session's next `seq`, its agents' last statuses, the background subagents each agent launched that haven't finished, its model and whether it has ended |
 | `hooks.log`                 | Anything that went wrong, moved to `hooks.log.1` once it passes 1 MB                                                                                        |
 
-A parent agent and its subagents run hooks as separate processes at the same moment, and they share one `seq` counter. Each heartbeat takes a per-session lock file, reads the counter, appends its line and writes the counter back before releasing it, so no two heartbeats share a `seq` and lines land in `seq` order. A resumed session keeps its session ID and continues from its counter. If the counter file is lost, the next heartbeat continues after the highest `seq` in the outbox file.
+A parent agent and its subagents run hooks as separate processes at the same moment, and they share one `seq` counter. Each heartbeat takes a per-session lock file, reads the counter, appends its line and writes the counter back before releasing it, so no two heartbeats share a `seq` and lines land in `seq` order. A resumed session keeps its session ID and continues from its counter. If the counter file is lost, or lags behind the outbox because a hook was killed after appending its line, the next heartbeat continues after the highest `seq` in the outbox file.
 
-A heartbeat that would pass 4 KB once encoded loses detail step by step until it fits: option descriptions first, then shorter text. Text is trimmed by `String.length`, keeping the start and ending with `…`.
+A heartbeat that would pass 4 KB once encoded loses detail step by step until it fits: text is shortened, option descriptions are dropped and labels shortened (keeping the first 5 options), text is shortened further, then options and the workspace are dropped, and finally text is cut to its shortest. Text is trimmed by `String.length`, keeping the start and ending with `…`.
 
-On `SessionStart` the hooks delete outbox files nobody has written to for 7 days (`DASH_OUTBOX_RETENTION_DAYS` changes it) and counter files after 180 days.
+On `SessionStart` the hooks delete outbox files nobody has written to for 7 days (`DASH_OUTBOX_RETENTION_DAYS` changes it) and counter files after 180 days, along with any lock, claim, pending or temporary files a killed hook left beside them.
 
 ## Sending the outbox to Mission Control
 

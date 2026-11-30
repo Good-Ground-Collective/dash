@@ -19,13 +19,21 @@ export class OutboxRetention {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
 
   /**
+   * A counter file and what a hook killed mid-write leaves beside it: the lock, a lock being taken over
+   * or created, and a counter's temporary file. Only the age cutoff decides, so a live lock is never touched.
+   */
+  private static readonly SESSION_FILE =
+    /\.json(\.lock(\..+\.(claimed|pending))?|\.\d+\.tmp)?$/;
+
+  /**
    * Runs on SessionStart, which fires once per session, so the cost isn't paid on every tool call.
    * An entry that can't be deleted doesn't stop the rest; failures are thrown together at the end.
    */
   static async prune(config: HooksConfig, now: Date): Promise<string[]> {
     const outbox = await OutboxRetention.pruneDirectory({
       directory: config.outboxDirectory,
-      extension: '.jsonl',
+      stemOf: (name) =>
+        name.endsWith('.jsonl') ? name.slice(0, -'.jsonl'.length) : undefined,
       cutoffMs:
         now.getTime() - config.outboxRetentionDays * OutboxRetention.DAY_MS,
       beforeRemove: (stem) =>
@@ -35,7 +43,10 @@ export class OutboxRetention {
     });
     const sessions = await OutboxRetention.pruneDirectory({
       directory: config.sessionsDirectory,
-      extension: '.json',
+      stemOf: (name) => {
+        const match = OutboxRetention.SESSION_FILE.exec(name);
+        return match === null ? undefined : name.slice(0, match.index);
+      },
       cutoffMs:
         now.getTime() - config.sessionRetentionDays * OutboxRetention.DAY_MS,
     });
@@ -50,18 +61,21 @@ export class OutboxRetention {
 
   private static async pruneDirectory(props: {
     directory: string;
-    extension: string;
+    stemOf: (name: string) => string | undefined;
     cutoffMs: number;
     beforeRemove?: (stem: string) => Promise<void>;
     lockPathFor?: (stem: string) => string;
   }): Promise<PruneResult> {
-    const { directory, extension, cutoffMs, beforeRemove, lockPathFor } = props;
+    const { directory, stemOf, cutoffMs, beforeRemove, lockPathFor } = props;
     const names = await readdir(directory).catch(() => []);
     const result: PruneResult = { removed: [], failures: [] };
 
-    for (const name of names.filter((entry) => entry.endsWith(extension))) {
+    for (const name of names) {
+      const stem = stemOf(name);
+      if (stem === undefined) {
+        continue;
+      }
       const file = path.join(directory, name);
-      const stem = name.slice(0, -extension.length);
       const isExpired = async (): Promise<boolean> => {
         const modified = await stat(file).then(
           (stats) => stats.mtimeMs,
