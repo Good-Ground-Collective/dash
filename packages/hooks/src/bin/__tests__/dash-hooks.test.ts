@@ -1,11 +1,13 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { FakeCollector } from '#src/__tests__/support/fake-collector.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
@@ -209,4 +211,125 @@ describe('dash-hooks relay', () => {
       await ingest.stop();
     }
   }, 15_000);
+});
+
+/** A hooks.json with a tee section, a fake Dash and a fake extra upstream, and what it takes to find the detached tee afterwards. */
+class TeeSetup {
+  readonly metrics = Buffer.from([0x0a, 0x00, 0xff, 0x01]);
+  readonly dash: FakeCollector;
+  readonly other: FakeCollector;
+  readonly port: number;
+
+  private constructor(props: {
+    dash: FakeCollector;
+    other: FakeCollector;
+    port: number;
+  }) {
+    this.dash = props.dash;
+    this.other = props.other;
+    this.port = props.port;
+  }
+
+  env() {
+    return {
+      DASH_API_URL: this.dash.url,
+      DASH_API_KEY: FakeIngest.API_KEY,
+      DASH_REPORTER_NAME: FakeIngest.REPORTER,
+    };
+  }
+
+  /** Exports until the tee a hook started is listening, and returns its answer. */
+  async exportWhenListening(): Promise<Response | undefined> {
+    for (let waited = 0; waited < 10_000; waited += 100) {
+      await sleep(100);
+      const answer = await fetch(`http://127.0.0.1:${this.port}/v1/metrics`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-protobuf' },
+        body: new Uint8Array(this.metrics),
+      }).catch(() => undefined);
+      if (answer !== undefined) {
+        return answer;
+      }
+    }
+    return undefined;
+  }
+
+  async untilDelivered(): Promise<void> {
+    for (let waited = 0; waited < 5_000 && !this.delivered(); waited += 50) {
+      await sleep(50);
+    }
+  }
+
+  delivered(): boolean {
+    return (
+      this.other.requests.length > 0 &&
+      this.dashBody()?.equals(this.metrics) === true
+    );
+  }
+
+  dashBody(): Buffer | undefined {
+    return this.dash.requests.find((request) =>
+      request.path.endsWith('/otlp/v1/metrics'),
+    )?.body;
+  }
+
+  async stop(teePidPath: string): Promise<void> {
+    const pid = Number(await readFile(teePidPath, 'utf8').catch(() => 0));
+    if (pid > 0) {
+      process.kill(pid, 'SIGKILL');
+    }
+    await Promise.all([this.dash.stop(), this.other.stop()]);
+  }
+
+  static async create(directory: string): Promise<TeeSetup> {
+    const dash = await FakeCollector.start();
+    const other = await FakeCollector.start();
+    const free = await FakeCollector.start();
+    await free.stop();
+    await mkdir(path.join(directory, 'dash'));
+    await writeFile(
+      path.join(directory, 'dash', 'hooks.json'),
+      JSON.stringify({
+        tee: {
+          port: free.port,
+          upstreams: [
+            {
+              url: `${other.url}/v1/metrics`,
+              headers: { authorization: 'Bearer other-collector-token' },
+            },
+          ],
+        },
+      }),
+      { mode: 0o600 },
+    );
+    return new TeeSetup({ dash, other, port: free.port });
+  }
+}
+
+describe('dash-hooks tee', () => {
+  it('starts from a hook and forwards Claude Code metrics to Dash and the other upstream', async () => {
+    const setup = await TeeSetup.create(state.directory);
+    try {
+      await HookProcess.run({
+        stateDirectory: state.directory,
+        command: 'stop',
+        stdin: JSON.stringify(
+          RecordedPayloads.for('stop', {
+            cwd: state.directory,
+            transcriptPath: 'unused',
+          }),
+        ),
+        env: setup.env(),
+      });
+
+      const answer = await setup.exportWhenListening();
+      await setup.untilDelivered();
+
+      expect(answer?.status).toBe(200);
+      expect(setup.other.requests[0]?.body.equals(setup.metrics)).toBe(true);
+      expect(setup.dashBody()?.equals(setup.metrics)).toBe(true);
+    } finally {
+      await setup.stop(state.config.teePidPath);
+    }
+  }, 20_000);
 });

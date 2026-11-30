@@ -109,7 +109,7 @@ export class AgentsHarness {
 
   /** Posts OTLP metrics to `otlp/v1/metrics` as the bench key, or with `headers` when given. */
   async sendMetrics(props: {
-    payload: string;
+    payload: string | Buffer;
     headers?: Record<string, string>;
     contentType?: string;
   }): Promise<AgentsResponse> {

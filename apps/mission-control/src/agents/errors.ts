@@ -60,6 +60,19 @@ export class AgentSessionUsageRetentionNotRegisteredError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. */
+export class OtlpProtobufInvalidError extends Error {
+  override name = 'OtlpProtobufInvalidError';
+  readonly statusCode = 400;
+  readonly code = 'OTLP_PROTOBUF_INVALID';
+
+  constructor(props: { cause: unknown }) {
+    super('The body is not a valid OTLP ExportMetricsServiceRequest.', {
+      cause: props.cause,
+    });
+  }
+}
+
 export class AgentSessionWatchdogNotRegisteredError extends Error {
   override name = 'AgentSessionWatchdogNotRegisteredError';
 

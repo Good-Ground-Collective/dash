@@ -2,7 +2,7 @@
 
 Claude Code and Codex hooks that turn session events into [`agent.heartbeat`](../standards/README.md#agent-heartbeats) messages and append them to a local outbox. A relay sends the outbox to Mission Control later, so a heartbeat survives Mission Control restarting or the laptop going offline.
 
-The package has two commands. `dash-hooks <event>` reads the hook payload Claude Code writes to stdin. It never fails the session: whatever goes wrong, it prints nothing, exits 0 and writes the error to a log file. `dash-hooks relay` sends the outbox to Mission Control; the hooks start it in the background (see [Sending the outbox to Mission Control](#sending-the-outbox-to-mission-control)).
+The package has three commands. `dash-hooks <event>` reads the hook payload Claude Code writes to stdin. It never fails the session: whatever goes wrong, it prints nothing, exits 0 and writes the error to a log file. `dash-hooks relay` sends the outbox to Mission Control; the hooks start it in the background (see [Sending the outbox to Mission Control](#sending-the-outbox-to-mission-control)). `dash-hooks tee` forwards Claude Code's OpenTelemetry metrics to Dash and any other collector (see [Sending token and cost usage](#sending-token-and-cost-usage-to-mission-control)).
 
 ## Install
 
@@ -125,17 +125,56 @@ How it behaves:
 
 ## Sending token and cost usage to Mission Control
 
-Heartbeats carry status only. Claude Code reports tokens and cost itself, as OpenTelemetry metrics, and Mission Control keeps them per session and shows them with the session the heartbeats describe. Point Claude Code's exporter at Mission Control with the same key the relay uses:
+Heartbeats carry status only. Claude Code reports tokens and cost itself, as OpenTelemetry metrics, and Mission Control keeps them per session and shows them with the session the heartbeats describe. Claude Code exports metrics to one endpoint, and a laptop often already sends them to another collector, so `dash-hooks` runs a small local receiver, the tee, that takes each export and forwards it unchanged to Dash and to every other collector you list. Neither has to give way to the other.
+
+Add a `tee` section to the same `~/.config/dash/hooks.json` the relay reads. Dash is always an upstream, reached with the relay's `apiUrl` and `apiKey`, so `upstreams` lists only the others:
+
+```json
+{
+  "apiUrl": "https://dash.example.com",
+  "apiKey": "dash_live_…",
+  "reporterName": "seth-laptop",
+  "tee": {
+    "port": 4318,
+    "upstreams": [
+      {
+        "url": "https://otel.example.com/v1/metrics",
+        "headers": { "Authorization": "Bearer …" }
+      }
+    ]
+  }
+}
+```
+
+Each upstream's `url` is its metrics endpoint exactly as you would give it to an exporter, and its `headers` go with every export to that upstream and nowhere else. `port` is optional and defaults to 4318, the OTLP/HTTP port. An empty `"tee": {}` forwards to Dash alone, and a file with no `tee` section starts no tee. The file must stay readable only by you, since it now holds upstream credentials too. The key needs `telemetry:write` as well as `heartbeat:write`.
+
+Then point Claude Code's metrics at the local tee, keeping whatever protocol it already uses, since the tee forwards the bytes as they come and Mission Control reads both `http/protobuf` and `http/json`:
 
 ```sh
 export CLAUDE_CODE_ENABLE_TELEMETRY=1
 export OTEL_METRICS_EXPORTER=otlp
-export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
-export OTEL_EXPORTER_OTLP_ENDPOINT=https://dash.example.com/api/agents/otlp
-export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer dash_live_…"
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://127.0.0.1:4318/v1/metrics
 ```
 
-The exporter adds `/v1/metrics` to the endpoint, so metrics arrive at `POST /api/agents/otlp/v1/metrics`. The key needs `telemetry:write` as well as `heartbeat:write`. Mission Control takes OTLP over HTTP as JSON only and answers 415 to protobuf, so `OTEL_EXPORTER_OTLP_PROTOCOL` has to be `http/json`.
+Only `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` changes. Logs and events keep their existing endpoint and `OTEL_EXPORTER_OTLP_HEADERS`, which still authenticate them to an existing collector. The tee ignores headers on incoming requests and builds outgoing headers only from each upstream's `headers` entry in `hooks.json`, so a metrics collector's credentials must also be listed on its `upstreams` entry. The tee starts the way the relay does: after a hook writes a heartbeat, it starts a detached `dash-hooks tee` if none is running. It listens on `127.0.0.1` only and accepts `POST /v1/metrics`, as `application/json` or `application/x-protobuf`. It exits once nothing has been exported for 15 minutes and Dash has everything, and the next hook starts another.
+
+How it behaves:
+
+- **Dash is delivered, not just attempted.** The tee answers Claude Code once an export is saved under `tee/` in the state directory, then sends it to Dash from there, in order, and deletes it when Dash accepts it. While Mission Control is unreachable, or answering 5xx, 429 or 401/403, the exports stay on disk and are retried, waiting twice as long after each failure up to 5 minutes. They survive the tee, Mission Control or the laptop restarting. An export Dash answers with any other 4xx will never be accepted, so it is logged and dropped. The buffer holds 64 MB; past that the oldest exports are dropped.
+- **Other upstreams are best-effort.** Each gets the export straight away, in parallel, with a 30 second limit. One that is down, slow or refusing costs the others nothing and delays nothing, and an export it misses is not retried.
+- **Nothing secret is logged.** Failures go to `tee.log` in the state directory, moved to `tee.log.1` past 1 MB, naming the upstream by host and the HTTP status or error code, never a header value or a URL's query.
+- **One at a time.** `tee.pid` holds the running tee's process ID, as `relay.pid` does for the relay. If another program already uses the port, the tee logs that and exits; choose another `port` and update the endpoint to match.
+
+| Path      | What it holds                                                    |
+| --------- | ---------------------------------------------------------------- |
+| `tee/`    | One file per export Dash hasn't accepted yet                     |
+| `tee.pid` | The running tee's process ID                                     |
+| `tee.log` | What went wrong while forwarding, moved to `tee.log.1` past 1 MB |
+
+The tee forwards a compressed export with its `Content-Encoding` as sent, but Mission Control reads uncompressed bodies only, so leave `OTEL_EXPORTER_OTLP_COMPRESSION` unset (its default is none).
+
+Mission Control receives metrics at `POST /api/agents/otlp/v1/metrics`. When Dash is the only place metrics go, Claude Code can export to it directly with `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=https://dash.example.com/api/agents/otlp/v1/metrics` and `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer dash_live_…"`.
 
 Mission Control keeps `claude_code.token.usage` by type (input, output, cache read, cache creation) and model, and `claude_code.cost.usage` in US dollars, matched to a session by the `session.id` attribute. It ignores every other metric, and logs and events. Claude Code reports deltas by default, which Mission Control adds up; cumulative reports work too, with the later reading replacing the earlier. Usage that arrives before a session's first heartbeat is kept and joins when the session appears. The totals are `usage` on each session of `GET /api/agents/sessions`, and Mission Control publishes `agent.session.usage.updated` when they change.
 

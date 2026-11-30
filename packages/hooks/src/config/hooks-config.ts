@@ -109,6 +109,20 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'relay.log');
   }
 
+  /** One file per metrics export Dash hasn't acknowledged, kept by the tee. */
+  get teeBufferDirectory(): string {
+    return path.join(this.stateDirectory, 'tee');
+  }
+
+  /** Holds the running tee's process ID, so hooks start one only when none is running. */
+  get teePidPath(): string {
+    return path.join(this.stateDirectory, 'tee.pid');
+  }
+
+  get teeLogPath(): string {
+    return path.join(this.stateDirectory, 'tee.log');
+  }
+
   /** Reads the process environment; a value that doesn't parse falls back to its default rather than failing the hook. */
   static fromEnvironment(
     environment: NodeJS.ProcessEnv = process.env,
