@@ -1,4 +1,5 @@
 import {
+  ProjectsTokenRejectedError,
   TrackerAccountUnsupportedError,
   type TrackerQuery,
 } from '@dash/integrations-core';
@@ -61,6 +62,114 @@ describe('GithubTaskTracker initiatives', () => {
         .read({ ...query, account: { login: 'ada', kind: 'user' } }),
     ).rejects.toThrow(TrackerAccountUnsupportedError);
     expect(github.tokenRequests).toEqual([]);
+  });
+});
+
+const personalQuery: TrackerQuery = {
+  installationId: '42',
+  account: { login: 'ada', kind: 'user' },
+  projectsToken: 'ghp_fake_projects_token',
+};
+
+describe('GithubTaskTracker personal account with a Projects token', () => {
+  it('lists the Projects and their items with the token and reads the issues with the installation', async () => {
+    const github = TrackerGithub.personal();
+
+    await github.tracker().read(personalQuery);
+
+    expect(
+      github.calls.map(({ operation, authorization }) => [
+        operation,
+        authorization,
+      ]),
+    ).toEqual([
+      ['DashUserProjects', 'token ghp_fake_projects_token'],
+      ['DashUserProjectItems', 'token ghp_fake_projects_token'],
+      ['DashProjectIssues', 'token ghs_installation'],
+    ]);
+    expect(github.callsTo('DashProjectIssues')[0]?.variables).toEqual({
+      ids: ['I_10', 'I_20', 'I_30', 'I_40'],
+      tickets: 50,
+    });
+  });
+
+  it('maps initiatives, epics and tickets exactly like an organisation’s', async () => {
+    const snapshot = await TrackerGithub.personal()
+      .tracker()
+      .read(personalQuery);
+
+    expect(snapshot.initiatives.map(({ externalId }) => externalId)).toEqual([
+      'PVT_1',
+    ]);
+    expect(snapshot.epics).toEqual([
+      expect.objectContaining({
+        externalId: 'I_10',
+        priority: 'P2',
+        dueDate: '2026-12-15',
+        initiativeIds: ['PVT_1'],
+      }),
+      expect.objectContaining({
+        externalId: 'I_20',
+        priority: 'P3',
+        dueDate: '2027-01-31',
+      }),
+    ]);
+    expect(snapshot.tickets.map(({ externalId }) => externalId)).toEqual([
+      'I_12',
+      'I_11',
+    ]);
+    expect(snapshot.truncated).toBe(false);
+  });
+});
+
+describe('GithubTaskTracker personal account items the token or App can’t use', () => {
+  it('skips redacted items, pull requests and issues the installation can’t see without failing', async () => {
+    const snapshot = await TrackerGithub.personal()
+      .tracker()
+      .read(personalQuery);
+
+    expect(snapshot.epics.map(({ externalId }) => externalId)).toEqual([
+      'I_10',
+      'I_20',
+    ]);
+  });
+
+  it('skips the issue lookup for a page with nothing the token can see', async () => {
+    const github = TrackerGithub.personal().on({
+      operation: 'DashUserProjectItems',
+      reply: () =>
+        TrackerNodes.userItems({
+          nodes: [TrackerNodes.itemReference({ type: 'REDACTED' })],
+        }),
+    });
+
+    const snapshot = await github.tracker().read(personalQuery);
+
+    expect(snapshot.epics).toEqual([]);
+    expect(github.callsTo('DashProjectIssues')).toEqual([]);
+  });
+
+  it('rejects with ProjectsTokenRejectedError when GitHub answers 401 to the token', async () => {
+    const github = TrackerGithub.personal().rejectToken(
+      'ghp_fake_projects_token',
+    );
+
+    await expect(github.tracker().read(personalQuery)).rejects.toThrow(
+      ProjectsTokenRejectedError,
+    );
+    expect(github.callsTo('DashProjectIssues')).toEqual([]);
+  });
+
+  it('ignores a token on an organisation and reads it with the installation alone', async () => {
+    const github = TrackerGithub.organisation();
+
+    await github.tracker().read({ ...query, projectsToken: 'ghp_unused' });
+
+    expect(
+      github.calls.every(
+        ({ authorization }) => authorization === 'token ghs_installation',
+      ),
+    ).toBe(true);
   });
 });
 

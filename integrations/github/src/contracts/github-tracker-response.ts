@@ -94,19 +94,23 @@ const epicContentSchema = z
     return issue;
   });
 
+const itemPrioritySchema = z
+  .object({ name: z.string().nullish() })
+  .nullable()
+  .transform((value) =>
+    value?.name === undefined || value.name === null
+      ? null
+      : priorityNameSchema.parse(value.name),
+  );
+
+const itemTargetDateSchema = z
+  .object({ date: z.iso.date().nullish() })
+  .nullable()
+  .transform((value) => value?.date ?? null);
+
 export const githubEpicItemSchema = z.object({
-  priority: z
-    .object({ name: z.string().nullish() })
-    .nullable()
-    .transform((value) =>
-      value?.name === undefined || value.name === null
-        ? null
-        : priorityNameSchema.parse(value.name),
-    ),
-  targetDate: z
-    .object({ date: z.iso.date().nullish() })
-    .nullable()
-    .transform((value) => value?.date ?? null),
+  priority: itemPrioritySchema,
+  targetDate: itemTargetDateSchema,
   content: epicContentSchema
     .nullable()
     .describe(
@@ -114,34 +118,57 @@ export const githubEpicItemSchema = z.object({
     ),
 });
 
+export const githubItemReferenceSchema = z
+  .object({
+    type: z.string(),
+    priority: itemPrioritySchema,
+    targetDate: itemTargetDateSchema,
+    content: z
+      .object({ __typename: z.string(), id: z.string().min(1).optional() })
+      .nullable(),
+  })
+  .transform(({ type, priority, targetDate, content }) => ({
+    priority,
+    targetDate,
+    issueId:
+      type === 'ISSUE' && content?.__typename === 'Issue'
+        ? (content.id ?? null)
+        : null,
+  }))
+  .describe(
+    'A Project item as a personal token sees it. The issue id is null for a draft, a pull request, or an item GitHub redacts because the token can’t see its repository.',
+  );
+
+const projectsConnectionSchema = z.object({
+  projectsV2: z.object({
+    pageInfo: z.object({ hasNextPage: z.boolean() }),
+    nodes: z.array(
+      z
+        .object({
+          id: z.string().min(1),
+          number: z.int().positive(),
+          title: z.string().min(1),
+          url: z.url(),
+          closed: z.boolean(),
+          updatedAt: timestampSchema,
+          statusUpdates: z.object({
+            nodes: z.array(z.object({ targetDate: z.iso.date().nullable() })),
+          }),
+        })
+        .transform(({ statusUpdates, ...project }) => ({
+          ...project,
+          targetDate: statusUpdates.nodes[0]?.targetDate ?? null,
+        })),
+    ),
+  }),
+});
+
 export const githubProjectsDataSchema = z.object({
-  organization: z
-    .object({
-      projectsV2: z.object({
-        pageInfo: z.object({ hasNextPage: z.boolean() }),
-        nodes: z.array(
-          z
-            .object({
-              id: z.string().min(1),
-              number: z.int().positive(),
-              title: z.string().min(1),
-              url: z.url(),
-              closed: z.boolean(),
-              updatedAt: timestampSchema,
-              statusUpdates: z.object({
-                nodes: z.array(
-                  z.object({ targetDate: z.iso.date().nullable() }),
-                ),
-              }),
-            })
-            .transform(({ statusUpdates, ...project }) => ({
-              ...project,
-              targetDate: statusUpdates.nodes[0]?.targetDate ?? null,
-            })),
-        ),
-      }),
-    })
-    .nullable(),
+  organization: projectsConnectionSchema.nullable(),
+});
+
+export const githubUserProjectsDataSchema = z.object({
+  user: projectsConnectionSchema.nullable(),
 });
 
 export const githubEpicsDataSchema = z.object({
@@ -158,6 +185,29 @@ export const githubEpicsDataSchema = z.object({
     .nullable(),
 });
 
+export const githubUserProjectItemsDataSchema = z.object({
+  node: z
+    .object({
+      items: z.object({
+        pageInfo: z.object({
+          hasNextPage: z.boolean(),
+          endCursor: z.string().nullable(),
+        }),
+        nodes: z.array(githubItemReferenceSchema),
+      }),
+    })
+    .nullable(),
+});
+
+export const githubProjectIssuesDataSchema = z.object({
+  nodes: z
+    .array(epicContentSchema.nullable())
+    .describe(
+      'In the order asked, each null for an issue the App can’t see, a pull request or anything else.',
+    ),
+});
+
+export type GithubItemReference = z.infer<typeof githubItemReferenceSchema>;
 export type GithubTicketNode = z.infer<typeof githubTicketNodeSchema>;
 export type GithubEpicItem = z.infer<typeof githubEpicItemSchema>;
 export type GithubEpicIssue = NonNullable<GithubEpicItem['content']>;
