@@ -201,6 +201,7 @@ describe('GithubActivityFeed requests', () => {
     const [search] = github.callsTo('DashActivity');
     expect(github.tokenRequests).toEqual([
       '/app/installations/42/access_tokens',
+      '/app/installations/42/access_tokens',
     ]);
     expect(search?.authorization).toBe('token ghs_installation');
     expect(search?.variables).toMatchObject({

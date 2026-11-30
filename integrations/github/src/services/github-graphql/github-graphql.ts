@@ -6,10 +6,6 @@ import {
   githubGraphqlEnvelopeSchema,
   type GithubGraphqlVariables,
 } from '#src/contracts/github-activity-response.ts';
-import {
-  type GithubInstallationRepositoryPage,
-  githubInstallationRepositoryPageSchema,
-} from '#src/contracts/github-installation-repository-page/github-installation-repository-page.ts';
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubGraphqlError } from '#src/errors.ts';
@@ -21,20 +17,10 @@ export type GraphqlCall = (call: {
   tolerate?: ReadonlySet<string>;
 }) => Promise<GithubGraphqlData>;
 
-/** One page, counted from 1, of the repositories an installation covers, as GitHub answered it. */
-export type ReadRepositoryPage = (
-  page: number,
-) => Promise<GithubInstallationRepositoryPage>;
-
 export interface GithubGraphql {
   /** Mints an installation token and answers with a call that sends GraphQL under it. */
   forInstallation(installationId: string): Promise<GraphqlCall>;
-
-  /** Answers with a call that reads the installation's repository list, under the same cached installation token. */
-  repositoryPagesFor(installationId: string): Promise<ReadRepositoryPage>;
 }
-
-export const repositoryPageSize = 100;
 
 const appGithubGraphqlPropsSchema = githubAppConfigSchema
   .pick({ appId: true, privateKey: true })
@@ -60,23 +46,6 @@ export class AppGithubGraphql implements GithubGraphql {
       installationId,
     });
     return async (call) => this.send({ token, ...call });
-  }
-
-  async repositoryPagesFor(
-    installationId: string,
-  ): Promise<ReadRepositoryPage> {
-    const { token } = await this.auth({
-      type: 'installation',
-      installationId,
-    });
-    return async (page) => {
-      const { data } = await this.request('GET /installation/repositories', {
-        headers: { authorization: `token ${token}` },
-        per_page: repositoryPageSize,
-        page,
-      });
-      return githubInstallationRepositoryPageSchema.parse(data);
-    };
   }
 
   private async send(props: {

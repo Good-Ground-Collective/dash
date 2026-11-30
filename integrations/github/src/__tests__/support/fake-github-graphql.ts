@@ -7,8 +7,8 @@ import {
   type GithubJson,
 } from '#src/__tests__/support/fake-github.ts';
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
+import { githubInstallationRepositoryPageSize } from '#src/contracts/github-installation-repository-page/github-installation-repository-page.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { repositoryPageSize } from '#src/services/github-graphql/github-graphql.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubTaskTracker } from '#src/services/github-task-tracker/github-task-tracker.ts';
 
@@ -76,7 +76,7 @@ export class FakeGithubGraphql {
     return this;
   }
 
-  /** The installation's repository list, served 100 to a page. */
+  /** The installation's repository list, served a full page at a time. */
   withInstalledRepositories(
     repositories: readonly InstalledRepository[],
   ): this {
@@ -84,13 +84,18 @@ export class FakeGithubGraphql {
       body: {
         total_count: repositories.length,
         repositories: repositories
-          .slice((page - 1) * repositoryPageSize, page * repositoryPageSize)
-          .map((repository, index) => ({
-            id: page * 1000 + index,
-            full_name: repository.fullName,
-            archived: repository.archived ?? false,
-            pushed_at: repository.pushedAt,
-          })),
+          .slice(
+            (page - 1) * githubInstallationRepositoryPageSize,
+            page * githubInstallationRepositoryPageSize,
+          )
+          .map((repository, index) =>
+            FakeGithubGraphql.listed({
+              id: page * 1000 + index,
+              fullName: repository.fullName,
+              archived: repository.archived ?? false,
+              pushedAt: repository.pushedAt,
+            }),
+          ),
       },
     }));
   }
@@ -203,6 +208,23 @@ export class FakeGithubGraphql {
         ? { data: null, errors: [{ message: `No route for ${operation}` }] }
         : reply(call),
     );
+  }
+
+  /** A repository as the list endpoint answers it, with the fields the tests do not care about filled in. */
+  static listed(props: {
+    id: number;
+    fullName: string;
+    archived: boolean;
+    pushedAt: string | null;
+  }): GithubJson {
+    return {
+      id: props.id,
+      full_name: props.fullName,
+      html_url: `https://github.com/${props.fullName}`,
+      default_branch: 'main',
+      archived: props.archived,
+      pushed_at: props.pushedAt,
+    };
   }
 
   private static aliased(

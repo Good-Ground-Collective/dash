@@ -86,6 +86,7 @@ export const acmeRepository = {
   html_url: 'https://github.com/acme/app',
   default_branch: 'main',
   archived: false,
+  pushed_at: '2026-11-20T00:00:00Z',
 };
 
 /** Stands in for github.com and api.github.com behind `@octokit/request`'s `fetch`. Unrouted calls answer 404. */

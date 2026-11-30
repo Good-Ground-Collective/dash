@@ -1,4 +1,4 @@
-import type { ReadRepositoryPage } from '#src/services/github-graphql/github-graphql.ts';
+import type { ReadRepositoryPage } from '#src/services/github-installation-repositories/github-installation-repositories.ts';
 
 export const maxRepositoryPages = 10;
 
@@ -35,20 +35,31 @@ export class GithubActiveRepositories {
       const parsed = await this.readPage(page);
       listed += parsed.repositories.length;
       totalCount = parsed.totalCount;
+
       for (const { fullName, archived, pushedAt } of parsed.repositories) {
         if (
-          !archived &&
           pushedAt !== null &&
-          new Date(pushedAt).getTime() >= activeSince
+          GithubActiveRepositories.isActive({ archived, pushedAt, activeSince })
         ) {
           repositories.push({ fullName, pushedAt });
         }
       }
+
       if (parsed.repositories.length === 0 || listed >= totalCount) {
         return { repositories, truncated: false };
       }
     }
 
     return { repositories, truncated: listed < totalCount };
+  }
+
+  private static isActive(props: {
+    archived: boolean;
+    pushedAt: string;
+    activeSince: number;
+  }): boolean {
+    return (
+      !props.archived && new Date(props.pushedAt).getTime() >= props.activeSince
+    );
   }
 }

@@ -27,6 +27,10 @@ import {
 } from '#src/services/github-activity-feed/github-activity-search.ts';
 import { GithubBranchCandidates } from '#src/services/github-activity-feed/github-branch-candidates.ts';
 import {
+  AppGithubInstallationRepositories,
+  type GithubInstallationRepositories,
+} from '#src/services/github-installation-repositories/github-installation-repositories.ts';
+import {
   AppGithubGraphql,
   type GithubGraphql,
   type GraphqlCall,
@@ -64,7 +68,8 @@ const githubActivityQuerySchema = activityQuerySchema.extend({
  * searches share each GraphQL request, the installation's repository list says which
  * repositories were pushed to recently, and default branches and recent releases are read
  * in separate batches of ten repository aliases. Every request is sequential. Pages and
- * repositories are capped, so one read costs at most one installation token request and
+ * repositories are capped, so one read costs at most two installation token requests, one
+ * for GraphQL and one for the repository list, each cached by `@octokit/auth-app`, and
  * 33 GitHub requests: three search pages, ten repository list pages, ten default branch
  * batches and ten release batches. Reads of repositories beyond the 100 most recently
  * active, or of an unfinished search or repository list, make the activity `truncated`;
@@ -72,17 +77,20 @@ const githubActivityQuerySchema = activityQuerySchema.extend({
  */
 export class GithubActivityFeed implements ActivityFeed {
   private readonly graphql: GithubGraphql;
+  private readonly installationRepositories: GithubInstallationRepositories;
 
   constructor(props: z.input<typeof githubActivityFeedPropsSchema>) {
-    this.graphql = new AppGithubGraphql(
-      githubActivityFeedPropsSchema.parse(props),
+    const parsed = githubActivityFeedPropsSchema.parse(props);
+    this.graphql = new AppGithubGraphql(parsed);
+    this.installationRepositories = new AppGithubInstallationRepositories(
+      parsed,
     );
   }
 
   async read(query: ActivityQuery): Promise<Activity> {
     const parsed = githubActivityQuerySchema.parse(query);
     const graphql = await this.graphql.forInstallation(parsed.installationId);
-    const readPage = await this.graphql.repositoryPagesFor(
+    const readPage = await this.installationRepositories.pagesFor(
       parsed.installationId,
     );
 

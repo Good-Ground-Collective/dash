@@ -116,7 +116,7 @@ describe('GithubActiveRepositories the window', () => {
 });
 
 describe('GithubActiveRepositories ordering and the cap', () => {
-  it('orders repositories by their latest push or work, and leaves archived ones out', async () => {
+  it('orders repositories by their latest push, and leaves archived and never pushed ones out', async () => {
     const github = new FakeGithubGraphql()
       .withEmptyActivity()
       .withInstalledRepositories([
@@ -148,12 +148,14 @@ describe('GithubActiveRepositories the repository list itself', () => {
       .onRepositories((pageNumber) => ({
         body: {
           total_count: 5000,
-          repositories: Array.from({ length: 100 }, (_, index) => ({
-            id: pageNumber * 1000 + index,
-            full_name: `acme/dormant-${pageNumber}-${index}`,
-            archived: false,
-            pushed_at: '2026-09-01T00:00:00Z',
-          })),
+          repositories: Array.from({ length: 100 }, (_, index) =>
+            FakeGithubGraphql.listed({
+              id: pageNumber * 1000 + index,
+              fullName: `acme/dormant-${pageNumber}-${index}`,
+              archived: false,
+              pushedAt: '2026-09-01T00:00:00Z',
+            }),
+          ),
         },
       }));
 
@@ -175,12 +177,14 @@ describe('GithubActiveRepositories the repository list itself', () => {
           total_count: repositories.length,
           repositories: repositories
             .slice((pageNumber - 1) * 30, pageNumber * 30)
-            .map((repository, index) => ({
-              id: pageNumber * 1000 + index,
-              full_name: repository.fullName,
-              archived: false,
-              pushed_at: repository.pushedAt,
-            })),
+            .map((repository, index) =>
+              FakeGithubGraphql.listed({
+                id: pageNumber * 1000 + index,
+                fullName: repository.fullName,
+                archived: false,
+                pushedAt: repository.pushedAt,
+              }),
+            ),
         },
       }));
 
