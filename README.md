@@ -64,12 +64,14 @@ The theme comes from the `dash-theme` and `dash-mode` cookies (`characters`; `li
 
 `pnpm turbo run test:e2e --filter @dash/web` builds the app and runs the Playwright smoke test. Run `pnpm --filter @dash/web exec playwright install chromium` once first.
 
+Every e2e web server and Mission Control stub listens on a fixed port in the 4319 to 4453 range. So that several worktrees can run Playwright on one machine at once, all of those ports move together by one offset. `DASH_E2E_PORT_OFFSET` sets it explicitly, for example `DASH_E2E_PORT_OFFSET=600` puts the shell on 4919. Left unset, the offset is derived from the path of `apps/web`, in steps of 200 chosen to stay off 3000, 5173, 5432, 8080 and the ephemeral range from 49152, so each worktree keeps its own stable block of ports. `DASH_E2E_PORT_OFFSET=0` gives the original ports. When `CI` is set the offset is always 0 and the variable is ignored.
+
 The service accounts e2e (`service-accounts.e2e.test.ts`) runs against its own Mission Control stub and signs in through the stub's `/__stub/sign-in`.
 
-The passkey e2e (`passkeys.e2e.test.ts`) drives setup, passkey settings, sign-out and autofill sign-in with Chromium's virtual authenticator. By default it runs against a small Mission Control stub, because CI has no Postgres. To run it against the real thing, start Mission Control on a fresh database with `DEV_WEB_ORIGIN=http://localhost:4320`, copy the setup token it logs, then run:
+The passkey e2e (`passkeys.e2e.test.ts`) drives setup, passkey settings, sign-out and autofill sign-in with Chromium's virtual authenticator. By default it runs against a small Mission Control stub, because CI has no Postgres. To run it against the real thing, start Mission Control on a fresh database with `DEV_WEB_ORIGIN=http://localhost:4320`, copy the setup token it logs, then run with `DASH_E2E_PORT_OFFSET=0` so the passkey web server stays on 4320:
 
 ```sh
-DASH_E2E_API_BASE_URL=http://localhost:3000 DASH_E2E_SETUP_TOKEN=<token> \
+DASH_E2E_PORT_OFFSET=0 DASH_E2E_API_BASE_URL=http://localhost:3000 DASH_E2E_SETUP_TOKEN=<token> \
   pnpm --filter @dash/web exec playwright test --project passkeys
 ```
 
