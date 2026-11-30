@@ -27,16 +27,19 @@ const pushDeliveryWorkflowsPropsSchema = z.object({
   sender: z.custom<PushSender>(),
 });
 
+type StartOptions = NonNullable<Parameters<typeof DBOS.startWorkflow>[1]>;
+
 type DeliverWorkflow = (
   userId: string,
   notification: PushNotification,
 ) => Promise<void>;
 
 export interface PushDeliveryWorkflows extends WorkflowModule {
-  /** Queues a notification to every browser the person subscribed. */
+  /** Queues a notification to every browser the person subscribed. A push for the same non-null `itemId` is queued once, however often it is asked for. */
   deliver(props: {
     userId: string;
     notification: PushNotification;
+    itemId: string | null;
   }): Promise<void>;
 }
 
@@ -77,11 +80,16 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
   async deliver(props: {
     userId: string;
     notification: PushNotification;
+    itemId: string | null;
   }): Promise<void> {
     if (this.registered === null) {
       throw new PushDeliveryNotRegisteredError();
     }
-    await DBOS.startWorkflow(this.registered, { queueName })(
+    const options: StartOptions = { queueName };
+    if (props.itemId !== null) {
+      options.workflowID = `push:${props.itemId}`;
+    }
+    await DBOS.startWorkflow(this.registered, options)(
       props.userId,
       props.notification,
     );

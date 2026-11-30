@@ -2,13 +2,21 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
 
+import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
   ReporterOwners,
   reporterOwnerId,
 } from '#src/agents/__tests__/support/reporter-owners.ts';
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import { PublishingAgentSessionWatchdog } from '#src/agents/services/agent-session-watchdog/agent-session-watchdog.ts';
+import {
+  AgentSessionWatchdogWorkflows,
+  agentSessionWatchdogScheduleName,
+} from '#src/agents/services/agent-session-watchdog-workflows/agent-session-watchdog-workflows.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { FakePushSender } from '#src/push/__tests__/support/fake-push-sender.ts';
@@ -26,10 +34,18 @@ export class PushDeliveryFixture {
   readonly items = new InMemoryNeedsYouItems();
   /** The person who owns the reporting service account the fixture's items come from. */
   readonly owner = reporterOwnerId;
+  private readonly records = new InMemoryAgentRecords();
   private triage: RulesNeedsYouTriage | undefined;
+  private publisher: ((event: LiveEvent) => Promise<void>) | undefined;
+  private watchdogWorkflows: AgentSessionWatchdogWorkflows | undefined;
   private runtime: DbosWorkflowRuntime | undefined;
 
-  async launch(props: { databaseUrl: string; database: string }) {
+  /** `whileStarting` runs once DBOS has launched and the push queue does not exist yet. */
+  async launch(props: {
+    databaseUrl: string;
+    database: string;
+    whileStarting?: () => void;
+  }) {
     const url = new URL(props.databaseUrl);
     const server = new pg.Client({ connectionString: url.toString() });
     await server.connect();
@@ -42,11 +58,24 @@ export class PushDeliveryFixture {
     }
     url.pathname = `/${props.database}`;
 
+    const principals = await ReporterOwners.of([reporterId]);
     this.triage = new RulesNeedsYouTriage({
       repository: this.items,
       liveEvents: this.liveEvents,
-      principals: await ReporterOwners.of([reporterId]),
+      principals,
     });
+    this.registerWatchdog(principals);
+    this.publisher = DBOS.registerWorkflow(
+      async (event: LiveEvent) => {
+        await DBOS.runStep(
+          async () => {
+            this.liveEvents.publish(event);
+          },
+          { name: 'publishNeedsYou' },
+        );
+      },
+      { name: 'publishNeedsYouInStep' },
+    );
     const module = new PushModule({
       subscriptions: this.subscriptions,
       liveEvents: this.liveEvents,
@@ -60,7 +89,10 @@ export class PushDeliveryFixture {
       logLevel: 'error',
     });
     await this.runtime.launch();
+    props.whileStarting?.();
     await module.activate();
+    await this.watchdogWorkflows?.activate();
+    await DBOS.pauseSchedule(agentSessionWatchdogScheduleName);
   }
 
   begin(): void {
@@ -115,6 +147,34 @@ export class PushDeliveryFixture {
     });
   }
 
+  /** Publishes `event` from inside a DBOS step, as the watchdog and the objective sweeps publish theirs. */
+  async publishInStep(event: LiveEvent): Promise<void> {
+    if (this.publisher === undefined) {
+      throw new TypeError('Launch the push fixture first');
+    }
+    await (await DBOS.startWorkflow(this.publisher)(event)).getResult();
+  }
+
+  /** Has a working session go quiet, then runs the real watchdog's tick at the first schedule minute 31 minutes after the heartbeat was received. */
+  async loseSession(): Promise<void> {
+    await this.records.record({
+      reporterName: 'seth-laptop',
+      benchId: 'studio-mac',
+      reportedBy: reporterId,
+      message: AgentHeartbeatFixtures.message({
+        seq: 1,
+        sessionId: 'quiet-session',
+      }),
+    });
+    const at = Math.ceil((Date.now() + 31 * 60_000) / 60_000) * 60_000;
+    const handles = await DBOS.backfillSchedule(
+      agentSessionWatchdogScheduleName,
+      new Date(at - 1000),
+      new Date(at + 1000),
+    );
+    await Promise.all(handles.map(async (handle) => handle.getResult()));
+  }
+
   async untilPushed(count: number): Promise<void> {
     await vi.waitFor(() => {
       expect(this.sender.sent).toHaveLength(count);
@@ -136,5 +196,25 @@ export class PushDeliveryFixture {
       workflowName: 'pushDeliver',
       status: ['ENQUEUED', 'PENDING'],
     });
+  }
+
+  private registerWatchdog(
+    principals: ConstructorParameters<
+      typeof RulesNeedsYouTriage
+    >[0]['principals'],
+  ): void {
+    const workflows = new AgentSessionWatchdogWorkflows({
+      watchdog: new PublishingAgentSessionWatchdog({
+        repository: this.records,
+        liveEvents: this.liveEvents,
+        triage: new RulesNeedsYouTriage({
+          repository: this.items,
+          liveEvents: this.liveEvents,
+          principals,
+        }),
+      }),
+    });
+    workflows.registerWorkflows();
+    this.watchdogWorkflows = workflows;
   }
 }

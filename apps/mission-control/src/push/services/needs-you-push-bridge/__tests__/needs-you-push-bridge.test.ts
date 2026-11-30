@@ -11,11 +11,16 @@ import { LiveNeedsYouPushBridge } from '#src/push/services/needs-you-push-bridge
 import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
 
 class RecordedDeliveries implements Pick<PushDeliveryWorkflows, 'deliver'> {
-  readonly requests: { userId: string; notification: PushNotification }[] = [];
+  readonly requests: {
+    userId: string;
+    notification: PushNotification;
+    itemId: string | null;
+  }[] = [];
 
   async deliver(props: {
     userId: string;
     notification: PushNotification;
+    itemId: string | null;
   }): Promise<void> {
     this.requests.push(props);
   }
@@ -25,12 +30,17 @@ class Bridged {
   readonly liveEvents = new InProcessLiveEvents();
   readonly deliveries = new RecordedDeliveries();
 
-  constructor() {
-    new LiveNeedsYouPushBridge({
-      liveEvents: this.liveEvents,
-      workflows: this.deliveries,
-      webOrigin: 'https://dash.example.com',
-    }).start();
+  readonly bridge = new LiveNeedsYouPushBridge({
+    liveEvents: this.liveEvents,
+    workflows: this.deliveries,
+    webOrigin: 'https://dash.example.com',
+  });
+
+  constructor(props: { released?: boolean } = {}) {
+    this.bridge.start();
+    if (props.released !== false) {
+      this.bridge.release();
+    }
   }
 }
 
@@ -38,22 +48,22 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
   it('queues one push for the owner of each opened item', () => {
     const bridged = new Bridged();
 
+    const first = NeedsYouEvents.needsInput({ id: 'item-1' });
+    const second = NeedsYouEvents.needsInput({
+      id: 'item-2',
+      agentId: 'code-reviewer',
+    });
     bridged.liveEvents.publish(
-      NeedsYouEvents.opened({
-        userId: adaId,
-        data: NeedsYouEvents.needsInput(),
-      }),
+      NeedsYouEvents.opened({ userId: adaId, data: first }),
     );
     bridged.liveEvents.publish(
-      NeedsYouEvents.opened({
-        userId: graceId,
-        data: NeedsYouEvents.needsInput({ agentId: 'code-reviewer' }),
-      }),
+      NeedsYouEvents.opened({ userId: graceId, data: second }),
     );
 
     expect(bridged.deliveries.requests).toEqual([
       {
         userId: adaId,
+        itemId: 'item-1',
         notification: {
           title: 'Studio Mac',
           body: 'Which database should the migration target?',
@@ -62,6 +72,7 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
       },
       {
         userId: graceId,
+        itemId: 'item-2',
         notification: expect.objectContaining({ title: 'code-reviewer' }),
       },
     ]);
@@ -84,8 +95,30 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
     expect(bridged.deliveries.requests).toEqual([
       {
         userId: adaId,
+        itemId: expect.any(String),
         notification: expect.objectContaining({ body: 'Launch the beta' }),
       },
+    ]);
+  });
+});
+
+describe('LiveNeedsYouPushBridge before its queue exists', () => {
+  it('holds an item opened before release and queues it once on release, in order', () => {
+    const bridged = new Bridged({ released: false });
+
+    for (const userId of [adaId, graceId]) {
+      bridged.liveEvents.publish(
+        NeedsYouEvents.opened({ userId, data: NeedsYouEvents.needsInput() }),
+      );
+    }
+    expect(bridged.deliveries.requests).toEqual([]);
+
+    bridged.bridge.release();
+    bridged.bridge.release();
+
+    expect(bridged.deliveries.requests.map(({ userId }) => userId)).toEqual([
+      adaId,
+      graceId,
     ]);
   });
 });
@@ -124,7 +157,7 @@ describe('LiveNeedsYouPushBridge for everything else', () => {
   it('keeps listening after queueing a push fails', async () => {
     const liveEvents = new InProcessLiveEvents();
     const attempts: string[] = [];
-    new LiveNeedsYouPushBridge({
+    const bridge = new LiveNeedsYouPushBridge({
       liveEvents,
       workflows: {
         deliver: async (props) => {
@@ -133,7 +166,9 @@ describe('LiveNeedsYouPushBridge for everything else', () => {
         },
       },
       webOrigin: 'https://dash.example.com',
-    }).start();
+    });
+    bridge.start();
+    bridge.release();
 
     for (const userId of [adaId, graceId]) {
       liveEvents.publish(

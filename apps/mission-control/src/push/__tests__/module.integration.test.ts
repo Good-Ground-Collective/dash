@@ -9,21 +9,36 @@ import {
   it,
 } from 'vitest';
 
+import { NeedsYouEvents } from '#src/push/__tests__/support/needs-you-events.ts';
 import { PushDeliveryFixture } from '#src/push/__tests__/support/push-delivery-fixture.ts';
 import { graceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 const databaseUrl = inject('databaseUrl');
 const fixture = new PushDeliveryFixture();
-const laptop = 'https://push.example.com/send/laptop';
-const phone = 'https://push.example.com/send/phone';
-const graceLaptop = 'https://push.example.com/send/grace';
+const laptop = 'https://fcm.googleapis.com/fcm/send/send/laptop';
+const phone = 'https://fcm.googleapis.com/fcm/send/send/phone';
+const graceLaptop = 'https://fcm.googleapis.com/fcm/send/send/grace';
+
+let pushedWhileStarting: string[] = [];
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
+    await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
     await fixture.launch({
       databaseUrl,
       database: 'dash_test_push_delivery',
+      whileStarting: () => {
+        fixture.liveEvents.publish(
+          NeedsYouEvents.opened({
+            userId: fixture.owner,
+            data: NeedsYouEvents.needsInput(),
+          }),
+        );
+      },
     });
+    await fixture.untilPushed(1);
+    await fixture.untilSettled();
+    pushedWhileStarting = fixture.sender.endpointsPushed();
   }
 });
 
@@ -84,6 +99,66 @@ describe.skipIf(databaseUrl === null)(
 
       expect(fixture.sender.endpointsPushed()).toEqual([phone]);
       expect(fixture.subscriptions.endpointsOf(fixture.owner)).toEqual([phone]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'Push delivery of items other modules open',
+  () => {
+    it('pushes an item opened after the workflows are registered and before the queue is', () => {
+      expect(pushedWhileStarting).toEqual([laptop]);
+    });
+
+    it('pushes an item opened inside a DBOS step', async () => {
+      await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+
+      await fixture.publishInStep(
+        NeedsYouEvents.opened({
+          userId: fixture.owner,
+          data: {
+            id: crypto.randomUUID(),
+            kind: 'orphaned_objective',
+            objective: { nodeId: 'node-1', title: 'Launch the beta' },
+          },
+        }),
+      );
+      await fixture.untilPushed(1);
+      await fixture.untilSettled();
+
+      expect(fixture.sender.sent).toMatchObject([
+        { endpoint: laptop, notification: { body: 'Launch the beta' } },
+      ]);
+    });
+
+    it('pushes the stopped_responding item the real session watchdog opens', async () => {
+      await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+
+      await fixture.loseSession();
+      await fixture.untilPushed(1);
+      await fixture.untilSettled();
+
+      expect(fixture.sender.sent).toMatchObject([
+        { endpoint: laptop, notification: { body: 'Stopped responding' } },
+      ]);
+    }, 30_000);
+
+    it('pushes an item announced twice only once', async () => {
+      await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+      const event = NeedsYouEvents.opened({
+        userId: fixture.owner,
+        data: NeedsYouEvents.needsInput(),
+      });
+
+      const startedBefore = (await fixture.started()).length;
+
+      fixture.liveEvents.publish(event);
+      fixture.liveEvents.publish(event);
+      await fixture.untilPushed(1);
+      await fixture.untilSettled();
+
+      expect(fixture.sender.sent).toHaveLength(1);
+      expect((await fixture.started()).length - startedBefore).toBe(1);
     });
   },
 );

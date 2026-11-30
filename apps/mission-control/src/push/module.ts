@@ -70,10 +70,11 @@ export class PushModule implements HttpModule, WorkflowModule {
 
   async activate(): Promise<void> {
     await this.delivery?.activate();
-    this.bridge?.start();
+    this.bridge?.release();
   }
 
   registerWorkflows(): void {
     this.delivery?.registerWorkflows();
+    this.bridge?.start();
   }
 }

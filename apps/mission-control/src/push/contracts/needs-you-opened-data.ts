@@ -6,6 +6,13 @@ import { z } from 'zod';
  * never seen still produces a notification instead of being dropped.
  */
 export const needsYouOpenedDataSchema = z.object({
+  id: z
+    .string()
+    .nullish()
+    .catch(null)
+    .describe(
+      'The item id, which stays the same each time the item is announced',
+    ),
   kind: z.string().nullish().catch(null),
   agentId: z.string().nullish().catch(null),
   question: z
