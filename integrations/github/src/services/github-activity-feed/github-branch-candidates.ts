@@ -1,7 +1,7 @@
 import type { SearchedActivity } from '#src/services/github-activity-feed/github-activity-search.ts';
 import type { ActiveRepository } from '#src/services/github-activity-feed/github-active-repositories.ts';
 
-export const maxActiveRepositories = 100;
+const maxActiveRepositories = 100;
 
 export interface BranchCandidates {
   fullNames: string[];

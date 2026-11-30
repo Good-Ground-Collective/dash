@@ -1,6 +1,6 @@
 import type { ReadRepositoryPage } from '#src/services/github-installation-repositories/github-installation-repositories.ts';
 
-export const maxRepositoryPages = 10;
+const maxRepositoryPages = 10;
 
 export interface ActiveRepository {
   fullName: string;
