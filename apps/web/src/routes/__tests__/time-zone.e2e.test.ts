@@ -60,7 +60,7 @@ test.describe('a browser in London', () => {
 
     await expect(TimeZone.panel(page)).toContainText('Eastern Time');
     await expect(
-      page.getByRole('heading', { name: 'Profile and time zone', level: 1 }),
+      page.getByRole('heading', { name: 'Profile', level: 1 }),
     ).toBeVisible();
   });
 });

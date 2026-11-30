@@ -13,16 +13,7 @@ describe('settingsGroups', () => {
         group.sections.map((section) => section.label),
       ]),
     ).toEqual([
-      [
-        'Account',
-        [
-          'Profile and time zone',
-          'Appearance',
-          'Notifications',
-          'Passkeys',
-          'Recovery codes',
-        ],
-      ],
+      ['Account', ['Profile', 'Security']],
       ['GitHub', ['Connections', 'Watched checks']],
       ['Jira', ['Sites']],
       ['Agents', ['Service accounts', 'Benches', 'Session summaries']],
@@ -67,13 +58,13 @@ describe('SettingsSections', () => {
   it('recognises a section by its URL, trailing slash aside', () => {
     expect(
       SettingsSections.isCurrent({
-        pathname: '/settings/passkeys/',
-        href: '/settings/passkeys',
+        pathname: '/settings/security/',
+        href: '/settings/security',
       }),
     ).toBe(true);
     expect(
       SettingsSections.isCurrent({
-        pathname: '/settings/passkeys',
+        pathname: '/settings/security',
         href: '/settings/profile',
       }),
     ).toBe(false);

@@ -6,12 +6,10 @@
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
   import { PasskeyAuthError } from '#lib/auth/passkey-auth-error.ts';
   import { passkeyWording } from '#lib/auth/passkey-wording.ts';
-  import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
   import PasskeyNameForm from '#lib/auth-ui/PasskeyNameForm.svelte';
   import RemovePasskeyDialog from '#lib/auth-ui/RemovePasskeyDialog.svelte';
-  import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { passkeys: listed }: { passkeys: Passkey[] | null } = $props();
 
   const auth = HttpPasskeyAuth.inBrowser({ baseUrl: API_BASE_URL });
 
@@ -22,7 +20,7 @@
   let renameTo = $state('');
   let pending = $state<(() => Promise<void>) | null>(null);
 
-  let passkeys: Passkey[] = $derived(data.passkeys ?? []);
+  let passkeys: Passkey[] = $derived(listed ?? []);
   let onlyOne = $derived(passkeys.length <= 1);
 
   const change = async (action: () => Promise<void>): Promise<void> => {
@@ -72,9 +70,7 @@
   };
 </script>
 
-<SettingsPageTitle title="Passkeys" />
-
-<section class="panel" aria-labelledby="passkeys-title">
+<section class="panel" id="passkeys" aria-labelledby="passkeys-title">
   <header>
     <h2 id="passkeys-title">Passkeys</h2>
     <p class="muted">
@@ -98,7 +94,7 @@
     <p class="auth-error" role="alert">{error}</p>
   {/if}
 
-  {#if data.passkeys === null}
+  {#if listed === null}
     <p class="muted">
       Mission Control didn’t list your passkeys. Reload to try again.
     </p>

@@ -40,7 +40,7 @@
   });
 </script>
 
-<section class="panel" aria-labelledby="notifications-title">
+<section class="panel" id="notifications" aria-labelledby="notifications-title">
   <header>
     <h2 id="notifications-title">Notifications</h2>
     <p class="muted">

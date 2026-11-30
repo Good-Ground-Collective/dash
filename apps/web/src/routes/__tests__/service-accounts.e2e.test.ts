@@ -122,7 +122,7 @@ test('revoking a key and removing an account', async () => {
 });
 
 test('a stale session confirms with a passkey, then issues the key with the account’s scopes', async () => {
-  await page.goto('/settings/passkeys');
+  await page.goto('/settings/security');
   await page.getByLabel('Add a passkey').fill('Desk');
   await page.getByRole('button', { name: 'Add passkey' }).click();
   await expect(
