@@ -23,7 +23,7 @@ export const activityQuerySchema = z.object({
     'The person the activity is for: whose reviews are requested, who authored, who is assigned.',
   ),
   activeSince: timestampSchema.describe(
-    'The oldest activity that makes a repository worth reading. Providers read the default branch and releases of every repository with work or pushes since then, up to their cap, most recent first.',
+    'The oldest push that makes a repository worth reading. Providers read the default branch and releases of every repository pushed to since then, plus any repository the viewer currently has open work in, whenever it was last pushed to, up to their cap, most recently active first.',
   ),
   since: timestampSchema.describe(
     'The oldest merge or release worth reading. Pull requests merged and releases published before it are left out.',
