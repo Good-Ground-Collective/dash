@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type PushWorkerClickEvent,
+  type PushWorkerEvents,
+  type PushWorkerOpenWindow,
+  type PushWorkerPushEvent,
+  type PushWorkerScope,
+  ServicePushNotificationWorker,
+} from '#lib/push/push-notification-worker.ts';
+
+type FakeEvent = PushWorkerPushEvent & PushWorkerClickEvent;
+type Listener = (event: never) => void;
+
+class FakeScope implements PushWorkerScope {
+  readonly shown: { title: string; body: string; url: string }[] = [];
+  readonly opened: string[] = [];
+  readonly navigated: string[] = [];
+  focused = 0;
+  windows: PushWorkerOpenWindow[] = [];
+  readonly location = { origin: 'https://dash.example.test' };
+  readonly registration: PushWorkerScope['registration'] = {
+    showNotification: async (title, options) => {
+      this.shown.push({ title, body: options.body, url: options.data.url });
+    },
+  };
+
+  readonly clients: PushWorkerScope['clients'] = {
+    claim: async () => undefined,
+    matchAll: async () => this.windows,
+    openWindow: async (url) => {
+      this.opened.push(url);
+      return { url };
+    },
+  };
+
+  private readonly listeners = new Map<string, Listener>();
+
+  openWindowAt(url: string, navigation: 'works' | 'refused'): void {
+    this.windows.push({
+      url,
+      focus: async () => {
+        this.focused += 1;
+        return { url };
+      },
+      navigate: async (to) => {
+        if (navigation === 'refused') throw new TypeError('not controlled');
+        this.navigated.push(to);
+        return { url: to };
+      },
+    });
+  }
+
+  async skipWaiting(): Promise<void> {}
+
+  addEventListener<K extends keyof PushWorkerEvents>(
+    type: K,
+    listener: (event: PushWorkerEvents[K]) => void,
+  ): void {
+    this.listeners.set(type, listener);
+  }
+
+  async receive(payload: string | null): Promise<void> {
+    await this.fire('push', {
+      data: payload === null ? null : { text: () => payload },
+      notification: { close: () => undefined, data: null },
+    });
+  }
+
+  async click(data: { url: string } | null): Promise<void> {
+    await this.fire('notificationclick', {
+      data: null,
+      notification: { close: () => undefined, data },
+    });
+  }
+
+  private async fire(
+    type: string,
+    event: Omit<FakeEvent, 'waitUntil'>,
+  ): Promise<void> {
+    const waits: Promise<unknown>[] = [];
+    // SAFETY: the listener under `type` was registered with an event type FakeEvent satisfies.
+    const listener = this.listeners.get(type) as (event: FakeEvent) => void;
+    listener({ ...event, waitUntil: (work) => waits.push(work) });
+    await Promise.all(waits);
+  }
+}
+
+const dashUrl = 'https://dash.example.test/';
+
+describe('ServicePushNotificationWorker', () => {
+  it('shows a notification for each push', async () => {
+    const scope = new FakeScope();
+    new ServicePushNotificationWorker({ scope }).listen();
+
+    await scope.receive(
+      JSON.stringify({ title: 'Ada', body: 'Which branch?', url: dashUrl }),
+    );
+
+    expect(scope.shown).toEqual([
+      { title: 'Ada', body: 'Which branch?', url: dashUrl },
+    ]);
+  });
+
+  it('shows nothing for a push that is not a notification', async () => {
+    const scope = new FakeScope();
+    new ServicePushNotificationWorker({ scope }).listen();
+
+    await scope.receive('not json');
+    await scope.receive(null);
+
+    expect(scope.shown).toEqual([]);
+  });
+
+  it('focuses an open Dash window already on the item’s URL', async () => {
+    const scope = new FakeScope();
+    scope.openWindowAt(dashUrl, 'works');
+    new ServicePushNotificationWorker({ scope }).listen();
+
+    await scope.click({ url: dashUrl });
+
+    expect(scope.focused).toBe(1);
+    expect(scope.navigated).toEqual([]);
+    expect(scope.opened).toEqual([]);
+  });
+
+  it('focuses an open Dash window and moves it to the item’s URL', async () => {
+    const scope = new FakeScope();
+    scope.openWindowAt('https://dash.example.test/settings', 'works');
+    new ServicePushNotificationWorker({ scope }).listen();
+
+    await scope.click({ url: dashUrl });
+
+    expect(scope.focused).toBe(1);
+    expect(scope.navigated).toEqual([dashUrl]);
+    expect(scope.opened).toEqual([]);
+  });
+
+  it('opens the item’s URL when the open window refuses to move', async () => {
+    const scope = new FakeScope();
+    scope.openWindowAt('https://dash.example.test/settings', 'refused');
+    new ServicePushNotificationWorker({ scope }).listen();
+
+    await scope.click({ url: dashUrl });
+
+    expect(scope.opened).toEqual([dashUrl]);
+  });
+
+  it('opens the item’s URL when no Dash window is open', async () => {
+    const scope = new FakeScope();
+    new ServicePushNotificationWorker({ scope }).listen();
+
+    await scope.click({ url: dashUrl });
+
+    expect(scope.opened).toEqual([dashUrl]);
+  });
+
+  it('opens Dash itself when the notification carries no URL', async () => {
+    const scope = new FakeScope();
+    new ServicePushNotificationWorker({ scope }).listen();
+
+    await scope.click(null);
+
+    expect(scope.opened).toEqual(['https://dash.example.test']);
+  });
+});

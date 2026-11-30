@@ -15,7 +15,13 @@ describe('settingsGroups', () => {
     ).toEqual([
       [
         'Account',
-        ['Profile and time zone', 'Appearance', 'Passkeys', 'Recovery codes'],
+        [
+          'Profile and time zone',
+          'Appearance',
+          'Notifications',
+          'Passkeys',
+          'Recovery codes',
+        ],
       ],
       ['GitHub', ['Connections', 'Watched checks']],
       ['Agents', ['Service accounts']],
