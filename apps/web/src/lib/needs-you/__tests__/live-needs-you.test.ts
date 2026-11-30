@@ -302,6 +302,7 @@ describe('LiveNeedsYou where', () => {
         machine: 'event-machine',
         benchId: 'event-bench',
         reporterName: 'event-reporter',
+        hue: 'rose' as const,
       },
     };
     feed.start();

@@ -23,6 +23,11 @@ export class StubProjects {
     };
   }
 
+  /** Each port with its stub on the port a hundred above it, the pairing the named projects use. */
+  static paired(ports: number[]): { port: number; stubPort: number }[] {
+    return ports.map((port) => ({ port, stubPort: port + 100 }));
+  }
+
   /** The web server and the Mission Control stub each project in `ports` runs against. */
   static servers(ports: { port: number; stubPort: number }[]): WebServer[] {
     return ports.flatMap(({ port, stubPort }) => [
