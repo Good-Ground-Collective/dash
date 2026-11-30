@@ -9,7 +9,8 @@ const dayMs = 24 * hourMs;
 export const recentActivityRetentionMs = 48 * hourMs;
 
 /**
- * How far back a push or a piece of the viewer's work makes a repository worth reading
- * default branch status and releases for. Repositories quiet for longer are left alone.
+ * How far back a push makes a repository worth reading default branch status and releases
+ * for. Repositories pushed to since then are read, and so is any repository the viewer
+ * currently has open work in, whenever it was last pushed to. All others are left alone.
  */
 export const activeRepositoryWindowMs = 30 * dayMs;
