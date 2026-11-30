@@ -12,6 +12,17 @@ export class BenchMismatchError extends Error {
 }
 
 /** Fastify answers with `statusCode` and `code`. */
+export class BenchConfigForbiddenError extends Error {
+  override name = 'BenchConfigForbiddenError';
+  readonly statusCode = 403;
+  readonly code = 'BENCH_CONFIG_FORBIDDEN';
+
+  constructor(props: { named: string }) {
+    super(`This key can't read the config of bench “${props.named}”.`);
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
 export class BenchesSignInRequiredError extends Error {
   override name = 'BenchesSignInRequiredError';
   readonly statusCode = 401;
@@ -22,7 +33,7 @@ export class BenchesSignInRequiredError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. */
+/** The bench is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
 export class BenchNotFoundError extends Error {
   override name = 'BenchNotFoundError';
   readonly statusCode = 404;

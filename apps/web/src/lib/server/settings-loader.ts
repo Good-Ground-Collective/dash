@@ -5,6 +5,7 @@ import {
   type Passkey,
   type Viewer,
 } from '#lib/api/mission-control.ts';
+import type { BenchSettingsState } from '#lib/benches/bench-settings-view.ts';
 import type { BriefingState } from '#lib/briefing/briefing-view.ts';
 import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
 import {
@@ -13,6 +14,10 @@ import {
   MissionControlAuthPageLoader,
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
+import {
+  type BenchSettingsLoader,
+  MissionControlBenchSettingsLoader,
+} from '#lib/server/benches/bench-settings-loader.ts';
 import {
   type BriefingLoader,
   MissionControlBriefingLoader,
@@ -55,6 +60,10 @@ export interface SettingsLoader {
   readonly watchedChecks: (
     event: AuthPageLoadEvent,
   ) => Promise<{ watched: WatchedChecksState }>;
+  /** The person's benches and what each watches, `{ status: 'failed' }` when they couldn't be read. */
+  readonly benches: (
+    event: AuthPageLoadEvent,
+  ) => Promise<{ benches: BenchSettingsState }>;
   /** What Mission Control stored for the briefing, whose budget Settings reads out. */
   readonly briefing: (
     event: AuthPageLoadEvent,
@@ -66,6 +75,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   private readonly feeds: GithubFeedLoader;
   private readonly briefings: BriefingLoader;
   private readonly watchedChecksLoader: WatchedChecksLoader;
+  private readonly benchSettings: BenchSettingsLoader;
 
   constructor(props: SettingsLoaderProps) {
     const { apiBaseUrl } = settingsLoaderPropsSchema.parse(props);
@@ -75,6 +85,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
     this.watchedChecksLoader = new MissionControlWatchedChecksLoader({
       apiBaseUrl,
     });
+    this.benchSettings = new MissionControlBenchSettingsLoader({ apiBaseUrl });
   }
 
   readonly viewer = async (
@@ -109,6 +120,13 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   ): Promise<{ watched: WatchedChecksState }> => {
     await this.viewer(event);
     return { watched: await this.watchedChecksLoader.read(event) };
+  };
+
+  readonly benches = async (
+    event: AuthPageLoadEvent,
+  ): Promise<{ benches: BenchSettingsState }> => {
+    await this.viewer(event);
+    return { benches: await this.benchSettings.read(event) };
   };
 
   readonly briefing = async (

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import { ProjectsTokenRateLimitedError } from '#src/connections/errors.ts';
+import {
+  FixedWindowPersonThrottle,
+  type PersonThrottle,
+} from '#src/connections/services/person-throttle/person-throttle.ts';
 
 const projectsTokenThrottleSettingsSchema = z.object({
   windowSeconds: z.number().int().positive(),
@@ -25,56 +29,18 @@ export interface ProjectsTokenThrottle {
   attempt(props: { userId: string }): void;
 }
 
-interface Window {
-  startedAt: number;
-  count: number;
-}
-
-/**
- * A fixed window in memory for each person. Mission Control runs as one process, and a
- * restart resetting the count is fine: an attacker can't cause one.
- */
+/** A fixed window in memory for each person, answering a full window with `ProjectsTokenRateLimitedError`. */
 export class WindowProjectsTokenThrottle implements ProjectsTokenThrottle {
-  private readonly settings: z.infer<
-    typeof projectsTokenThrottleSettingsSchema
-  >;
-  private readonly windows = new Map<string, Window>();
+  private readonly window: PersonThrottle;
 
   constructor(props: ProjectsTokenThrottleSettings) {
-    this.settings = projectsTokenThrottleSettingsSchema.parse(props);
+    this.window = new FixedWindowPersonThrottle({
+      ...projectsTokenThrottleSettingsSchema.parse(props),
+      rejection: (rejection) => new ProjectsTokenRateLimitedError(rejection),
+    });
   }
 
   attempt(props: { userId: string }): void {
-    const now = Date.now();
-    this.prune(now);
-
-    const window = this.windows.get(props.userId);
-    if (window === undefined) {
-      this.windows.set(props.userId, { startedAt: now, count: 1 });
-      return;
-    }
-    if (window.count >= this.settings.perPerson) {
-      throw new ProjectsTokenRateLimitedError({
-        retryAfterSeconds: Math.max(
-          1,
-          Math.ceil(
-            (window.startedAt + this.windowMilliseconds() - now) / 1000,
-          ),
-        ),
-      });
-    }
-    window.count += 1;
-  }
-
-  private prune(now: number): void {
-    for (const [userId, window] of this.windows) {
-      if (now - window.startedAt >= this.windowMilliseconds()) {
-        this.windows.delete(userId);
-      }
-    }
-  }
-
-  private windowMilliseconds(): number {
-    return this.settings.windowSeconds * 1000;
+    this.window.attempt(props);
   }
 }

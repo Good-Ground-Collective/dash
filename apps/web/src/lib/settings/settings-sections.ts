@@ -50,9 +50,14 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     ],
   },
   {
+    label: 'Jira',
+    sections: [{ label: 'Sites', href: '/settings/jira' }],
+  },
+  {
     label: 'Agents',
     sections: [
       serviceAccountsSection,
+      { label: 'Benches', href: '/settings/benches' },
       { label: 'Session summaries', href: '/settings/summaries' },
     ],
   },
