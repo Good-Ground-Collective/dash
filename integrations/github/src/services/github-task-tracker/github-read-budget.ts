@@ -1,14 +1,14 @@
 import {
-  type TrackerSnapshot,
+  type ReadBudgetReport,
   TrackerRateLimitedError,
 } from '@dash/integrations-core';
 
 import type { GithubRateLimit } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
-/** Below this many points left in the hour, the tracker stops reading so the activity feed, which shares the installation's budget, still has room. */
+/** Below this many points left in the hour, a read stops so the other reads that share the installation's budget, the tracker's and the activity feed's, still have room. */
 const lowBudgetPoints = 500;
 
-/** The points one tracker read has spent and what GitHub said was left after its latest query. */
+/** The points one read has spent and what GitHub said was left after its latest query. */
 export class GithubReadBudget {
   private spent = 0;
   private latest: GithubRateLimit | null = null;
@@ -29,8 +29,8 @@ export class GithubReadBudget {
   }
 
   /** What the finished read tells the reconcile about the budget: its cost, and when to read again if it left too little. */
-  report(): Pick<TrackerSnapshot, 'cost' | 'readAgainAfter'> {
-    const report: Pick<TrackerSnapshot, 'cost' | 'readAgainAfter'> = {};
+  report(): ReadBudgetReport {
+    const report: ReadBudgetReport = {};
     if (this.latest !== null) {
       report.cost = {
         points: this.spent,

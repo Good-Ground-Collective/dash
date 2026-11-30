@@ -7,15 +7,19 @@ import {
   activityQuerySchema,
   type ActivityRepository,
   type ActivityRun,
+  type ReadBudgetReport,
+  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { githubActivityQueries } from '#src/contracts/github-activity-queries.ts';
 import { GithubActivityRecords } from '#src/contracts/github-activity-records.ts';
 import { githubDefaultBranchNodeSchema } from '#src/contracts/github-activity-response.ts';
+import { githubRateLimitDataSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import { GithubRepositoryBatches } from '#src/contracts/github-repository-batches.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
+import { GithubRateLimitedError } from '#src/errors.ts';
 import { GithubActiveRepositories } from '#src/services/github-activity-feed/github-active-repositories.ts';
 import {
   GithubActivityReleases,
@@ -26,6 +30,7 @@ import {
   type SearchedActivity,
 } from '#src/services/github-activity-feed/github-activity-search.ts';
 import { GithubBranchCandidates } from '#src/services/github-activity-feed/github-branch-candidates.ts';
+import { GithubReadBudget } from '#src/services/github-task-tracker/github-read-budget.ts';
 import {
   AppGithubInstallationRepositories,
   type GithubInstallationRepositories,
@@ -74,6 +79,11 @@ const githubActivityQuerySchema = activityQuerySchema.extend({
  * batches and ten release batches. Reads of repositories beyond the 100 most recently
  * active, or of an unfinished search or repository list, make the activity `truncated`;
  * dormant repositories never do.
+ *
+ * Every GraphQL answer carries GitHub's `rateLimit`, which the installation shares with the
+ * task tracker. A read stops with `TrackerRateLimitedError` when GitHub refuses it or leaves
+ * too little of the installation's hour to send another query, and a finished read reports
+ * what it spent and, when it left too little, when to read again.
  */
 export class GithubActivityFeed implements ActivityFeed {
   private readonly graphql: GithubGraphql;
@@ -88,8 +98,30 @@ export class GithubActivityFeed implements ActivityFeed {
   }
 
   async read(query: ActivityQuery): Promise<Activity> {
-    const parsed = githubActivityQuerySchema.parse(query);
-    const graphql = await this.graphql.forInstallation(parsed.installationId);
+    try {
+      return await this.readInstallation(
+        githubActivityQuerySchema.parse(query),
+      );
+    } catch (thrown) {
+      if (thrown instanceof GithubRateLimitedError) {
+        throw new TrackerRateLimitedError({
+          provider: 'github',
+          resetAt: thrown.resetAt,
+          cause: thrown,
+        });
+      }
+      throw thrown;
+    }
+  }
+
+  private async readInstallation(
+    parsed: z.output<typeof githubActivityQuerySchema>,
+  ): Promise<Activity> {
+    const budget = new GithubReadBudget();
+    const graphql = GithubActivityFeed.metered({
+      graphql: await this.graphql.forInstallation(parsed.installationId),
+      budget,
+    });
     const readPage = await this.installationRepositories.pagesFor(
       parsed.installationId,
     );
@@ -120,6 +152,7 @@ export class GithubActivityFeed implements ActivityFeed {
       branches,
       releases,
       truncated: searched.truncated || pushed.truncated || candidates.truncated,
+      report: budget.report(),
     });
   }
 
@@ -155,6 +188,19 @@ export class GithubActivityFeed implements ActivityFeed {
     return { repositories, runs, branches, checks };
   }
 
+  /** Counts each query's points, and refuses to send one when the last answer left too little of the hour. */
+  private static metered(props: {
+    graphql: GraphqlCall;
+    budget: GithubReadBudget;
+  }): GraphqlCall {
+    return async (call) => {
+      props.budget.assertRoom();
+      const data = await props.graphql(call);
+      props.budget.record(githubRateLimitDataSchema.parse(data).rateLimit);
+      return data;
+    };
+  }
+
   /** GitHub's search takes whole seconds in UTC. */
   private static searchDate(since: string): string {
     return new Date(since).toISOString().replace(/\.\d{3}Z$/u, 'Z');
@@ -165,6 +211,7 @@ export class GithubActivityFeed implements ActivityFeed {
     branches: DefaultBranches;
     releases: ReadReleases;
     truncated: boolean;
+    report: ReadBudgetReport;
   }): Activity {
     const { review, authored, assigned, merged } = props.searched;
     const repositories = new Map<string, ActivityRepository>();
@@ -209,6 +256,7 @@ export class GithubActivityFeed implements ActivityFeed {
       ],
       assignedIssues: assigned.map((node) => GithubActivityRecords.issue(node)),
       truncated: props.truncated,
+      ...props.report,
     };
   }
 }

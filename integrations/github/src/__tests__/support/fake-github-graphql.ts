@@ -57,6 +57,22 @@ interface RepositoryReplies {
   repositories: RepositoriesReply;
 }
 
+const feedOperations = new Set([
+  'DashActivity',
+  'DashDefaultBranches',
+  'DashReleases',
+]);
+
+const roomyRateLimit = {
+  cost: 1,
+  remaining: 4_000,
+  resetAt: '2099-01-01T00:00:00Z',
+};
+
+const plainDataSchema = z.looseObject({
+  data: z.record(z.string(), z.json()),
+});
+
 const graphqlBodySchema = z.object({
   query: z.string(),
   variables: z.record(
@@ -232,7 +248,7 @@ export class FakeGithubGraphql {
     const answer =
       reply === undefined
         ? { data: null, errors: [{ message: `No route for ${operation}` }] }
-        : reply(call);
+        : FakeGithubGraphql.withRateLimit({ operation, answer: reply(call) });
     return answer instanceof GraphqlHttpReply
       ? Response.json(answer.body, {
           status: answer.status,
@@ -255,6 +271,25 @@ export class FakeGithubGraphql {
       default_branch: 'main',
       archived: props.archived,
       pushed_at: props.pushedAt,
+    };
+  }
+
+  /** The activity feed's operations always answer with `rateLimit`, so a reply that leaves it out gets a roomy one. */
+  private static withRateLimit(props: {
+    operation: string;
+    answer: GithubJson | GraphqlHttpReply;
+  }): GithubJson | GraphqlHttpReply {
+    const parsed = plainDataSchema.safeParse(props.answer);
+    if (
+      !feedOperations.has(props.operation) ||
+      !parsed.success ||
+      'rateLimit' in parsed.data.data
+    ) {
+      return props.answer;
+    }
+    return {
+      ...parsed.data,
+      data: { ...parsed.data.data, rateLimit: roomyRateLimit },
     };
   }
 

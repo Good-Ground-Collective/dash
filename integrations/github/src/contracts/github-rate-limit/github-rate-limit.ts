@@ -10,3 +10,8 @@ export const githubRateLimitSchema = z.object({
 });
 
 export type GithubRateLimit = z.infer<typeof githubRateLimitSchema>;
+
+/** The `rateLimit` every query of the activity feed selects, beside whatever else it reads. */
+export const githubRateLimitDataSchema = z.object({
+  rateLimit: githubRateLimitSchema,
+});
