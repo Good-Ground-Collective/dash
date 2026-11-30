@@ -19,7 +19,7 @@ export interface KeyedServicePrincipals {
   }): Promise<{ principal: ServicePrincipal; apiKey: IssuedApiKey }>;
 }
 
-export class FirstKeyedServicePrincipals implements KeyedServicePrincipals {
+export class StoredKeyedServicePrincipals implements KeyedServicePrincipals {
   private readonly servicePrincipals: ServicePrincipals;
   private readonly apiKeys: ApiKeys;
 

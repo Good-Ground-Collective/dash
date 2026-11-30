@@ -7,16 +7,19 @@ import {
   benchApprovalSchema,
   displayedUserCodeSchema,
   type PairedBench,
+  type PairedBenchAccount,
   type PairingLookup,
   type PairingRequest,
   userCodeSchema,
 } from '#src/auth/contracts/bench-pairing.ts';
 import { agentIdentifierSchema } from '#src/auth/contracts/service-account.ts';
+import { ServiceAccountTakenError } from '#src/auth/errors.ts';
 import {
   BenchPairingAlreadyDecidedError,
   BenchPairingClientRejectedError,
   BenchPairingCodeExpiredError,
   BenchPairingCodeUnknownError,
+  BenchPairingIdTakenError,
   BenchPairingNotApprovedError,
 } from '#src/auth/services/bench-pairing/bench-pairing-errors.ts';
 import type { BenchPairingRepository } from '#src/auth/repositories/bench-pairings/bench-pairing-repository.ts';
@@ -142,9 +145,13 @@ export class OwnedBenchPairing implements BenchPairing {
     const { claimedDeviceCode } = await redeemDeviceCode({
       ctx: props.endpoint,
       deviceCode: props.deviceCode,
-      authorizeRedemption: (record) => {
+      authorizeRedemption: async (record) => {
         if (record.clientId !== props.clientId) {
           throw new BenchPairingClientRejectedError();
+        }
+        const approvedRecord = approvedDeviceCodeSchema.safeParse(record);
+        if (approvedRecord.success) {
+          await this.assertBenchPairable(approvedRecord.data);
         }
         return {
           ownershipWhere: { field: 'clientId', value: props.clientId },
@@ -158,18 +165,42 @@ export class OwnedBenchPairing implements BenchPairing {
     if (!approved.success) {
       throw new BenchPairingNotApprovedError();
     }
-    const paired = await this.pairedBenches.pair({
-      context: props.endpoint.context,
-      ownerUserId: approved.data.userId,
-      benchId: approved.data.benchId,
-      harnessUpdate: approved.data.harnessUpdate,
-    });
+    let paired: PairedBenchAccount;
+    try {
+      paired = await this.pairedBenches.pair({
+        context: props.endpoint.context,
+        ownerUserId: approved.data.userId,
+        benchId: approved.data.benchId,
+        harnessUpdate: approved.data.harnessUpdate,
+      });
+    } catch (error) {
+      throw error instanceof ServiceAccountTakenError
+        ? new BenchPairingIdTakenError()
+        : error;
+    }
     return {
       apiKey: paired.apiKey.secret,
       benchId: approved.data.benchId,
       scopes: paired.scopes,
       rotated: paired.rotated,
     };
+  }
+
+  /** Refuses in the device flow's shape, before the code is spent, when another person's account holds the bench id. */
+  private async assertBenchPairable(props: {
+    userId: string;
+    benchId: string;
+  }): Promise<void> {
+    try {
+      await this.pairedBenches.assertPairable({
+        ownerUserId: props.userId,
+        benchId: props.benchId,
+      });
+    } catch (error) {
+      throw error instanceof ServiceAccountTakenError
+        ? new BenchPairingIdTakenError()
+        : error;
+    }
   }
 
   /** The request for a typed code that is still open: it exists and hasn't expired. */

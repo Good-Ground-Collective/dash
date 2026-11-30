@@ -7,7 +7,7 @@ import { keyLifetimeSeconds } from '#src/auth/definitions/key-lifetimes/key-life
 import { ServiceAccountTakenError } from '#src/auth/errors.ts';
 import type { ApiKeys } from '#src/auth/services/api-keys/api-keys.ts';
 import {
-  FirstKeyedServicePrincipals,
+  StoredKeyedServicePrincipals,
   type KeyedServicePrincipals,
 } from '#src/auth/services/keyed-service-principals/keyed-service-principals.ts';
 import type { ServicePrincipals } from '#src/auth/services/service-principals/service-principals.ts';
@@ -29,7 +29,7 @@ export interface PairedBenches {
 }
 
 /** The old keys go before the new one is issued, so a failure part-way leaves the bench unable to authenticate until it pairs again, never with two keys. */
-export class AccountPairedBenches implements PairedBenches {
+export class ServiceAccountPairedBenches implements PairedBenches {
   private readonly servicePrincipals: ServicePrincipals;
   private readonly apiKeys: ApiKeys;
   private readonly keyedPrincipals: KeyedServicePrincipals;
@@ -40,7 +40,7 @@ export class AccountPairedBenches implements PairedBenches {
   }) {
     this.servicePrincipals = props.servicePrincipals;
     this.apiKeys = props.apiKeys;
-    this.keyedPrincipals = new FirstKeyedServicePrincipals(props);
+    this.keyedPrincipals = new StoredKeyedServicePrincipals(props);
   }
 
   async assertPairable(props: {

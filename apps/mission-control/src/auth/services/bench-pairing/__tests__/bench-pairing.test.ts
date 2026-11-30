@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
-import { benchDaemonClientId } from '#src/auth/contracts/bench-pairing.ts';
-
-const codeGrant = {
-  grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
-  client_id: benchDaemonClientId,
-};
+import {
+  codeRequestWireSchema,
+  deviceFlowRefusalSchema,
+  keyRequestWireSchema,
+} from '#src/auth/contracts/bench-pairing.ts';
 
 describe('OwnedBenchPairing claiming', () => {
   it('lets only the first person to look a code up decide it', async () => {
@@ -154,7 +153,7 @@ describe('OwnedBenchPairing redeeming', () => {
     const response = await harness.post({
       path: '/bench-pairing/key',
       cookie,
-      body: { ...codeGrant, device_code: deviceCode },
+      body: keyRequestWireSchema.parse({ deviceCode }),
     });
 
     expect(response.status).toBe(400);
@@ -174,7 +173,7 @@ describe('OwnedBenchPairing redeeming', () => {
     });
 
     const exchange = harness.exchangeDeviceCode({
-      body: { ...codeGrant, device_code: deviceCode },
+      body: keyRequestWireSchema.parse({ deviceCode }),
     });
 
     await expect(exchange).rejects.toMatchObject({
@@ -193,7 +192,7 @@ describe('OwnedBenchPairing code requests', () => {
     const response = await harness.post({
       path: '/device/code',
       cookie,
-      body: { client_id: 'some-other-client' },
+      body: codeRequestWireSchema.parse({ clientId: 'some-other-client' }),
     });
 
     expect(response.status).toBe(400);
@@ -207,18 +206,18 @@ describe('OwnedBenchPairing code requests', () => {
     const response = await harness.post({
       path: '/device/code',
       cookie,
-      body: { client_id: benchDaemonClientId, user_id: crypto.randomUUID() },
+      body: codeRequestWireSchema.parse({ userId: crypto.randomUUID() }),
     });
     const unbound = await harness.post({
       path: '/device/code',
       cookie,
-      body: { client_id: benchDaemonClientId },
+      body: codeRequestWireSchema.parse({}),
     });
 
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
+    expect(deviceFlowRefusalSchema.parse(await response.json())).toMatchObject({
       error: 'invalid_request',
-      error_description: expect.any(String),
+      errorDescription: expect.any(String),
     });
     expect(unbound.status).toBe(200);
     expect(harness.tables.deviceCode).toHaveLength(1);
@@ -240,5 +239,40 @@ describe('OwnedBenchPairing code requests', () => {
       { userCode: fresh.userCode },
     ]);
     expect(fresh.userCode).not.toBe(stale.userCode);
+  });
+});
+
+describe('OwnedBenchPairing a bench id taken after approval', () => {
+  it('answers access_denied and issues no key when another person took the bench id after approval', async () => {
+    const harness = new ServiceAccountHarness();
+    const ada = await harness.signIn();
+    const grace = await harness.signIn({ email: 'grace@example.com' });
+    const { userCode, deviceCode } = await harness.requestBenchCode();
+    await harness.post({
+      path: '/bench-pairing/approve',
+      cookie: ada,
+      body: { userCode, benchId: 'mac-studio' },
+    });
+    await harness.createAccount({
+      cookie: grace,
+      account: {
+        kind: 'bench',
+        name: 'Mac Studio',
+        benchId: 'mac-studio',
+        description: 'Grace’s bench',
+        scopes: ['heartbeat:write'],
+      },
+    });
+
+    const response = await harness.post({
+      path: '/bench-pairing/key',
+      cookie: ada,
+      body: keyRequestWireSchema.parse({ deviceCode }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'access_denied' });
+    expect(harness.tables.deviceCode).toHaveLength(1);
+    expect(harness.tables.apikey).toHaveLength(1);
   });
 });

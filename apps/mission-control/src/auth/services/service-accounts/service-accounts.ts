@@ -24,7 +24,7 @@ import {
 } from '#src/auth/errors.ts';
 import type { ApiKeys } from '#src/auth/services/api-keys/api-keys.ts';
 import {
-  FirstKeyedServicePrincipals,
+  StoredKeyedServicePrincipals,
   type KeyedServicePrincipals,
 } from '#src/auth/services/keyed-service-principals/keyed-service-principals.ts';
 import type { ServicePrincipals } from '#src/auth/services/service-principals/service-principals.ts';
@@ -80,7 +80,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
   }) {
     this.servicePrincipals = props.servicePrincipals;
     this.apiKeys = props.apiKeys;
-    this.keyedPrincipals = new FirstKeyedServicePrincipals(props);
+    this.keyedPrincipals = new StoredKeyedServicePrincipals(props);
   }
 
   async authenticate(props: {

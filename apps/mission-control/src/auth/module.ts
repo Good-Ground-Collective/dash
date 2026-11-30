@@ -27,7 +27,7 @@ import {
   type IdentitySettings,
 } from '#src/auth/services/identity/identity.ts';
 import { BetterAuthPersonTimeZones } from '#src/auth/services/person-time-zones/person-time-zones.ts';
-import { AccountPairedBenches } from '#src/auth/services/paired-benches/paired-benches.ts';
+import { ServiceAccountPairedBenches } from '#src/auth/services/paired-benches/paired-benches.ts';
 import { FreshSessionOwner } from '#src/auth/services/session-owner/session-owner.ts';
 import {
   OwnedServiceAccounts,
@@ -76,7 +76,7 @@ export class AuthModule implements HttpModule {
     const benchPairing = new BenchPairingEndpoints({
       pairing: new OwnedBenchPairing({
         repository: new BetterAuthBenchPairingRepository(),
-        pairedBenches: new AccountPairedBenches({
+        pairedBenches: new ServiceAccountPairedBenches({
           servicePrincipals: this.servicePrincipals,
           apiKeys,
         }),

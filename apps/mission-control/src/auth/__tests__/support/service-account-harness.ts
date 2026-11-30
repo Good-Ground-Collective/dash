@@ -6,7 +6,7 @@ import {
   InMemoryServicePrincipalRepository,
   type MemoryUserRow,
 } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
-import { benchDaemonClientId } from '#src/auth/contracts/bench-pairing.ts';
+import { codeRequestWireSchema } from '#src/auth/contracts/bench-pairing.ts';
 import {
   type CreatedServiceAccount,
   createdServiceAccountSchema,
@@ -166,7 +166,7 @@ export class ServiceAccountHarness {
     const response = await this.post({
       path: '/device/code',
       cookie: props.cookie ?? '',
-      body: { client_id: benchDaemonClientId },
+      body: codeRequestWireSchema.parse({}),
     });
     const issued = issuedCodeSchema.parse(await response.json());
     return issued;

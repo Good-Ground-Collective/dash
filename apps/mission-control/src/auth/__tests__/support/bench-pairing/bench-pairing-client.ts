@@ -7,9 +7,10 @@ import {
   BenchPairingRefusedError,
 } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-client-errors.ts';
 import {
-  benchDaemonClientId,
-  deviceGrantType,
+  codeRequestWireSchema,
+  deviceFlowRefusalSchema,
   displayedUserCodeSchema,
+  keyRequestWireSchema,
   type PairedBench,
   pairedBenchSchema,
 } from '#src/auth/contracts/bench-pairing.ts';
@@ -30,16 +31,6 @@ const codeGrantSchema = z
     verificationUriComplete: wire.verification_uri_complete,
     expiresIn: wire.expires_in,
     interval: wire.interval,
-  }));
-
-const refusalSchema = z
-  .object({
-    error: z.string(),
-    error_description: z.string(),
-  })
-  .transform((wire) => ({
-    error: wire.error,
-    errorDescription: wire.error_description,
   }));
 
 const clientPropsSchema = z.object({
@@ -78,7 +69,7 @@ export class BenchPairingClient {
   async requestCode(): Promise<z.output<typeof codeGrantSchema>> {
     const response = await this.post({
       path: '/api/auth/device/code',
-      body: { client_id: benchDaemonClientId },
+      body: codeRequestWireSchema.parse({}),
     });
     return this.answer({
       path: '/api/auth/device/code',
@@ -98,11 +89,7 @@ export class BenchPairingClient {
       await sleep(waitSeconds * 1000);
       const response = await this.post({
         path,
-        body: {
-          grant_type: deviceGrantType,
-          device_code: grant.deviceCode,
-          client_id: benchDaemonClientId,
-        },
+        body: keyRequestWireSchema.parse({ deviceCode: grant.deviceCode }),
       });
       if (response.ok) {
         return this.answer({ path, response, schema: pairedBenchSchema });
@@ -111,7 +98,7 @@ export class BenchPairingClient {
       const refusal = await this.answer({
         path,
         response,
-        schema: refusalSchema,
+        schema: deviceFlowRefusalSchema,
       });
       if (refusal.error === 'slow_down') {
         waitSeconds += slowDownSeconds;

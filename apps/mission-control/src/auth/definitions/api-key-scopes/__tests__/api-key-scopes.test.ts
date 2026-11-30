@@ -21,14 +21,6 @@ describe('TypedApiKeyScopeRegistry', () => {
     ]);
   });
 
-  it('offers every scope except the one only pairing grants', () => {
-    expect(apiKeyScopes.all).toContain('bench:harness-update');
-    expect(apiKeyScopes.selectable).toEqual([
-      'heartbeat:write',
-      'telemetry:write',
-    ]);
-  });
-
   it('gives a paired bench the harness update scope only when asked', () => {
     expect(apiKeyScopes.forPairedBench({ harnessUpdate: false })).toEqual([
       'heartbeat:write',

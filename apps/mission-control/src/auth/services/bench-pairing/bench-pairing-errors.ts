@@ -1,4 +1,31 @@
 import { APIError } from 'better-auth/api';
+import { z } from 'zod';
+
+const deviceFlowErrorBodySchema = z
+  .object({ error: z.string(), errorDescription: z.string() })
+  .transform((body) => ({
+    error: body.error,
+    error_description: body.errorDescription,
+  }));
+
+/** An answer in the OAuth device flow's error shape, which the bench's daemon reads. */
+class DeviceFlowError extends APIError {
+  override name = 'DeviceFlowError';
+
+  constructor(props: {
+    status: 'BAD_REQUEST';
+    error: string;
+    errorDescription: string;
+  }) {
+    super(
+      props.status,
+      deviceFlowErrorBodySchema.parse({
+        error: props.error,
+        errorDescription: props.errorDescription,
+      }),
+    );
+  }
+}
 
 /** The same answer for a code nobody asked for and one another person claimed, so it never says whose it is. */
 export class BenchPairingCodeUnknownError extends APIError {
@@ -36,51 +63,69 @@ export class BenchPairingAlreadyDecidedError extends APIError {
 }
 
 /** Answers in the OAuth device flow's error shape, which the bench's daemon reads. */
-export class BenchPairingClientRejectedError extends APIError {
+export class BenchPairingClientRejectedError extends DeviceFlowError {
   override name = 'BenchPairingClientRejectedError';
 
   constructor() {
-    super('BAD_REQUEST', {
+    super({
+      status: 'BAD_REQUEST',
       error: 'invalid_client',
-      error_description: 'Only the Dash bench daemon pairs with a code.',
+      errorDescription: 'Only the Dash bench daemon pairs with a code.',
     });
   }
 }
 
 /** Answers in the OAuth device flow's error shape: a bench asks for a code for itself, and a person claims it later, so a request that names a person is refused. */
-export class BenchPairingUserBindingError extends APIError {
+export class BenchPairingUserBindingError extends DeviceFlowError {
   override name = 'BenchPairingUserBindingError';
 
   constructor() {
-    super('BAD_REQUEST', {
+    super({
+      status: 'BAD_REQUEST',
       error: 'invalid_request',
-      error_description:
+      errorDescription:
         'A bench asks for a code without naming a person. A person claims it at /pair.',
     });
   }
 }
 
 /** Answers in the OAuth device flow's error shape: a bench code never becomes a web session. */
-export class BenchPairingSessionRedemptionError extends APIError {
+export class BenchPairingSessionRedemptionError extends DeviceFlowError {
   override name = 'BenchPairingSessionRedemptionError';
 
   constructor() {
-    super('BAD_REQUEST', {
+    super({
+      status: 'BAD_REQUEST',
       error: 'invalid_request',
-      error_description:
+      errorDescription:
         'A bench code is redeemed for a key at /bench-pairing/key, never for a session.',
     });
   }
 }
 
 /** The code was approved without naming a bench, so it didn't come through Dash's approval. */
-export class BenchPairingNotApprovedError extends APIError {
+export class BenchPairingNotApprovedError extends DeviceFlowError {
   override name = 'BenchPairingNotApprovedError';
 
   constructor() {
-    super('BAD_REQUEST', {
+    super({
+      status: 'BAD_REQUEST',
       error: 'invalid_grant',
-      error_description: 'That device code was not approved for a bench.',
+      errorDescription: 'That device code was not approved for a bench.',
+    });
+  }
+}
+
+/** Another person's bench account took the bench id after approval, so the code can't pair it. */
+export class BenchPairingIdTakenError extends DeviceFlowError {
+  override name = 'BenchPairingIdTakenError';
+
+  constructor() {
+    super({
+      status: 'BAD_REQUEST',
+      error: 'access_denied',
+      errorDescription:
+        'Another person already has a bench with that name. Run pair again and approve it under a different name.',
     });
   }
 }

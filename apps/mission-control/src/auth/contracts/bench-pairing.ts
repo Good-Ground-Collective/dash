@@ -107,6 +107,46 @@ export const keyRequestSchema = z
     clientId: body.client_id,
   }));
 
+/** What a bench asks for a code with: its client id, and a person only when something wrongly names one. */
+export const deviceCodeRequestSchema = z
+  .object({ client_id: z.string().optional(), user_id: z.string().optional() })
+  .transform((wire) => ({ clientId: wire.client_id, userId: wire.user_id }));
+
+/** The body a bench posts to ask for a code, in RFC 8628's field names. */
+export const codeRequestWireSchema = z
+  .object({
+    clientId: z.string().default(benchDaemonClientId),
+    userId: z.string().optional(),
+  })
+  .transform((request) => ({
+    client_id: request.clientId,
+    user_id: request.userId,
+  }));
+
+/** The body a bench posts to collect its key, in RFC 8628's field names. */
+export const keyRequestWireSchema = z
+  .object({
+    grantType: z.string().default(deviceGrantType),
+    deviceCode: z.string().optional(),
+    clientId: z.string().default(benchDaemonClientId),
+  })
+  .transform((request) => ({
+    grant_type: request.grantType,
+    device_code: request.deviceCode,
+    client_id: request.clientId,
+  }));
+
+/** An error answer in the OAuth device flow's shape, as the daemon reads it. */
+export const deviceFlowRefusalSchema = z
+  .object({
+    error: z.string(),
+    error_description: z.string(),
+  })
+  .transform((wire) => ({
+    error: wire.error,
+    errorDescription: wire.error_description,
+  }));
+
 export const pairedBenchSchema = z.object({
   apiKey: z
     .string()

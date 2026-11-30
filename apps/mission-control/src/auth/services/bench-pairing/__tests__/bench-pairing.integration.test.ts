@@ -12,10 +12,7 @@ import {
 import { BenchPairingRefusedError } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-client-errors.ts';
 import { BenchPairingPerson } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-person.ts';
 import { BenchPairingWorld } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-world.ts';
-import {
-  benchDaemonClientId,
-  deviceGrantType,
-} from '#src/auth/contracts/bench-pairing.ts';
+import { keyRequestWireSchema } from '#src/auth/contracts/bench-pairing.ts';
 import { ApiKeyScopeError } from '#src/auth/errors.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -250,11 +247,9 @@ describe.skipIf(databaseUrl === null)(
       );
       const token = await person.browser.post(
         '/device/token',
-        JSON.stringify({
-          grant_type: deviceGrantType,
-          device_code: issued.deviceCode,
-          client_id: benchDaemonClientId,
-        }),
+        JSON.stringify(
+          keyRequestWireSchema.parse({ deviceCode: issued.deviceCode }),
+        ),
       );
       await person.signInAgain();
       await person.deny(pairing.userCode);
