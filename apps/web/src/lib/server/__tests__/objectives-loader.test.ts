@@ -7,6 +7,7 @@ import {
 const initiative = {
   id: 'PVT_1',
   connectionId: 'c-acme',
+  provider: 'github',
   title: 'Launch',
   url: 'https://github.com/orgs/acme/projects/1',
   status: 'parked',
@@ -22,6 +23,7 @@ const initiative = {
 
 const connection = {
   id: 'c-acme',
+  provider: 'github',
   accountLogin: 'acme',
   lastSyncedAt: '2026-11-27T11:55:00.000Z',
   lastError: null,

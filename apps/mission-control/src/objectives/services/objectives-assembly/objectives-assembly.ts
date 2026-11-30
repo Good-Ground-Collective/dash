@@ -48,6 +48,7 @@ export class ObjectivesAssembly {
     return {
       connections: props.connections.map((connection) => ({
         id: connection.connectionId,
+        provider: connection.provider,
         accountLogin: connection.accountLogin,
         lastSyncedAt: connection.lastSyncedAt,
         lastError: connection.lastError,

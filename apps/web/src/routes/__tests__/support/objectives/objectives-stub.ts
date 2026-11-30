@@ -152,6 +152,7 @@ export class ObjectivesStub {
     }
     const connection = {
       id: acmeConnectionId,
+      provider: 'github',
       accountLogin: 'acme-labs',
       lastSyncedAt: scenario === 'first-sync' ? null : ObjectivesItems.ago(6),
       lastError: null,

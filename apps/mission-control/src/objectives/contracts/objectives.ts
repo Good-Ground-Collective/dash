@@ -1,5 +1,6 @@
 import {
   prioritySchema,
+  providerIdSchema,
   ticketActivityKindSchema,
   workItemStateSchema,
 } from '@dash/integrations-core';
@@ -89,6 +90,7 @@ export const epicTasksSchema = z
 const objectiveSchema = z.object({
   id: nodeIdSchema.describe('The tracker’s id. Overlays are keyed on it.'),
   connectionId: z.uuid(),
+  provider: providerIdSchema,
   title: z.string().min(1),
   url: z.url(),
   status: objectiveStatusSchema,
@@ -124,6 +126,7 @@ export const initiativeObjectiveSchema = objectiveSchema.extend({
 
 export const objectivesConnectionSchema = z.object({
   id: z.uuid(),
+  provider: providerIdSchema,
   accountLogin: z.string().min(1),
   lastSyncedAt: timestampSchema.nullable(),
   lastError: z.string().nullable(),

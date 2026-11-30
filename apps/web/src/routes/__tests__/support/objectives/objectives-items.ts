@@ -93,6 +93,7 @@ export class ObjectivesItems {
     return {
       id: item.id,
       connectionId: acmeConnectionId,
+      provider: 'github',
       title: item.title,
       url: item.url,
       status: item.closed ? 'done' : parked ? 'parked' : 'active',

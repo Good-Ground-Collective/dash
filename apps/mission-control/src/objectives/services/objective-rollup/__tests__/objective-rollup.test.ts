@@ -12,6 +12,7 @@ import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker
 
 const connection: ConnectionObjectives = {
   connectionId: ownedId,
+  provider: 'github',
   accountLogin: 'acme',
   lastSyncedAt: fixedNow.toISOString(),
   lastError: null,
