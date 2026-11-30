@@ -30,6 +30,10 @@
   let problem = $state<string | null>(null);
   let warning = $state<string | null>(null);
   let saved = $state(false);
+  let replacing = $state(false);
+
+  let holdsToken = $derived(status?.set === true);
+  let showInput = $derived(!holdsToken || replacing);
 
   let titleId = $derived(`projects-token-title-${connectionId}`);
   let fieldId = $derived(`projects-token-${connectionId}`);
@@ -41,6 +45,7 @@
       warning = outcome.warning;
       saved = props.saved;
       pasted = '';
+      replacing = false;
     } else if (outcome.kind === 'problem') {
       problem = outcome.message;
     } else {
@@ -91,63 +96,100 @@
     Create a token on GitHub<span class="visually-hidden"> (opens GitHub)</span>
   </a>
 
-  <p class="state" role="status">
-    {#if status === null}
-      Checking for a token…
-    {:else if status.set}
-      Token ending {status.lastFour} is set{status.scopes.length > 0
-        ? `, with ${status.scopes.join(', ')}`
-        : ''}.
-    {:else}
-      No token yet, so {login}’s Projects aren’t read.
-    {/if}
-  </p>
-
-  <form
-    class="form"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void run(async () => flow.save(pasted), { saved: true });
-    }}
-  >
-    <div class="auth-field">
-      <label for={fieldId}>
-        {status?.set === true ? 'New classic token' : 'Classic token'}
-      </label>
-      <input
-        id={fieldId}
-        type="password"
-        class="mono"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
-        placeholder="ghp_…"
-        aria-invalid={problem !== null}
-        aria-describedby={hintId}
-        bind:value={pasted}
-      />
-      <span class="hint" id={hintId}>
-        Paste it here once. Dash checks it with GitHub before keeping it.
-      </span>
-    </div>
-    <div class="actions">
-      <button class="auth-button" type="submit" disabled={busy || !mounted}>
-        {status?.set === true ? 'Replace token' : 'Save token'}
-      </button>
-      {#if status?.set === true}
-        <button
-          class="auth-button quiet"
-          type="button"
-          disabled={busy}
-          onclick={() => {
-            void run(async () => flow.remove(), { saved: false });
-          }}
-        >
-          Remove token
-        </button>
+  {#if status === null}
+    <p class="state" role="status">Checking for a token…</p>
+  {:else if status.set}
+    <div class="set-row" role="status">
+      <div class="set-text">
+        <p class="set-title">Classic token set</p>
+        <p class="state">
+          Ending {status.lastFour}{status.scopes.length > 0
+            ? `, with ${status.scopes.join(', ')}`
+            : ''}.
+        </p>
+      </div>
+      {#if !replacing}
+        <div class="actions">
+          <button
+            class="auth-button"
+            type="button"
+            disabled={busy}
+            onclick={() => {
+              problem = null;
+              saved = false;
+              replacing = true;
+            }}
+          >
+            Replace token
+          </button>
+          <button
+            class="auth-button quiet"
+            type="button"
+            disabled={busy}
+            onclick={() => {
+              void run(async () => flow.remove(), { saved: false });
+            }}
+          >
+            Remove token
+          </button>
+        </div>
       {/if}
     </div>
-  </form>
+  {:else}
+    <p class="state" role="status">
+      No token yet, so {login}’s Projects aren’t read.
+    </p>
+  {/if}
+
+  {#if showInput}
+    <form
+      class="form"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void run(async () => flow.save(pasted), { saved: true });
+      }}
+    >
+      <div class="auth-field">
+        <label for={fieldId}>
+          {holdsToken ? 'New classic token' : 'Classic token'}
+        </label>
+        <input
+          id={fieldId}
+          type="password"
+          class="mono"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="ghp_…"
+          aria-invalid={problem !== null}
+          aria-describedby={hintId}
+          bind:value={pasted}
+        />
+        <span class="hint" id={hintId}>
+          Paste it here once. Dash checks it with GitHub before keeping it.
+        </span>
+      </div>
+      <div class="actions">
+        <button class="auth-button" type="submit" disabled={busy || !mounted}>
+          Save token
+        </button>
+        {#if replacing}
+          <button
+            class="auth-button quiet"
+            type="button"
+            disabled={busy}
+            onclick={() => {
+              pasted = '';
+              problem = null;
+              replacing = false;
+            }}
+          >
+            Cancel
+          </button>
+        {/if}
+      </div>
+    </form>
+  {/if}
 
   <div role="alert" class="region">
     {#if problem !== null}
@@ -209,6 +251,16 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
+  }
+
+  .set-row {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .set-title {
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
   }
 
   .region:empty {

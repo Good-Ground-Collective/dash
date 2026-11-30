@@ -90,6 +90,13 @@ class Settings {
     return Settings.section().getByLabel(/classic token/iu);
   }
 
+  static async replace(token: string): Promise<void> {
+    await Settings.section()
+      .getByRole('button', { name: 'Replace token' })
+      .click();
+    await Settings.paste(token, 'Save token');
+  }
+
   static async paste(token: string, button: string | RegExp): Promise<void> {
     await Settings.field().fill(token);
     await Settings.section().getByRole('button', { name: button }).click();
@@ -149,25 +156,26 @@ test('saving a token shows only its last four characters, never the token', asyn
 
   await Settings.paste(goodToken, 'Save token');
 
-  await expect(Settings.section()).toContainText('Token ending 6789 is set');
+  await expect(Settings.section()).toContainText('Classic token set');
+  await expect(Settings.section()).toContainText('Ending 6789');
   await expect(Settings.section()).toContainText('read:project');
   await expect(
     Settings.section().getByRole('status').filter({ hasText: 'Token saved' }),
   ).toBeVisible();
-  await expect(Settings.field()).toHaveValue('');
+  await expect(Settings.field()).toHaveCount(0);
   expect(await page.content()).not.toContain(goodToken);
 
   await page.reload();
-  await expect(Settings.section()).toContainText('Token ending 6789 is set');
+  await expect(Settings.section()).toContainText('Ending 6789');
   expect(await page.content()).not.toContain(goodToken);
 });
 
 test('a token with broader scopes is kept with a warning that suggests read:project alone', async () => {
   await Settings.open();
 
-  await Settings.paste('ghp_broadScopesToken0000001111', 'Replace token');
+  await Settings.replace('ghp_broadScopesToken0000001111');
 
-  await expect(Settings.section()).toContainText('Token ending 1111 is set');
+  await expect(Settings.section()).toContainText('Ending 1111');
   await expect(Settings.section()).toContainText('repo, read:project');
   await expect(Settings.section()).toContainText(
     'a token with just read:project is safer',
@@ -177,16 +185,15 @@ test('a token with broader scopes is kept with a warning that suggests read:proj
 test('a refused token is announced as an alert and replaces nothing', async () => {
   await Settings.open();
 
-  await Settings.paste('ghp_fineGrainedToken0123456789', 'Replace token');
+  await Settings.replace('ghp_fineGrainedToken0123456789');
 
   await expect(
     Settings.section()
       .getByRole('alert')
       .filter({ hasText: 'That is a fine-grained token' }),
   ).toBeVisible();
-  await expect(Settings.section()).toContainText('Token ending 1111 is set');
 
-  await Settings.paste('ghp_otherAccountToken0123456789', 'Replace token');
+  await Settings.paste('ghp_otherAccountToken0123456789', 'Save token');
 
   await expect(Settings.section().getByRole('alert')).toContainText(
     'belongs to grace, not ada',
@@ -194,6 +201,24 @@ test('a refused token is announced as an alert and replaces nothing', async () =
   expect(await Settings.sentTokens()).toContain(
     'ghp_fineGrainedToken0123456789',
   );
+});
+
+test('Replace opens the input and Cancel returns to the set state untouched', async () => {
+  await Settings.open();
+  await expect(Settings.field()).toHaveCount(0);
+
+  await Settings.section()
+    .getByRole('button', { name: 'Replace token' })
+    .click();
+
+  await expect(Settings.field()).toBeVisible();
+  await Settings.field().fill('ghp_neverSaved');
+  await Settings.section().getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(Settings.field()).toHaveCount(0);
+  await expect(Settings.section()).toContainText('Classic token set');
+  await expect(Settings.section()).toContainText('Ending 1111');
+  expect(await Settings.sentTokens()).not.toContain('ghp_neverSaved');
 });
 
 test('removing the token puts the section back to no token', async () => {
@@ -204,6 +229,7 @@ test('removing the token puts the section back to no token', async () => {
     .click();
 
   await expect(Settings.section()).toContainText('No token yet');
+  await expect(Settings.field()).toBeVisible();
   await expect(
     Settings.section().getByRole('button', { name: 'Remove token' }),
   ).toHaveCount(0);
@@ -265,20 +291,24 @@ for (const mode of ['light', 'dark'] as const) {
 
     await Settings.open();
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
-    await Settings.paste(
-      'ghp_broadScopesToken0000001111',
-      /^(?:Save|Replace) token$/u,
-    );
+    await Settings.paste('ghp_broadScopesToken0000001111', 'Save token');
     await expect(
       Settings.section().getByRole('status').filter({ hasText: 'Token saved' }),
     ).toBeVisible();
-    await Settings.paste('ghp_fineGrainedToken0123456789', 'Replace token');
+    await Settings.assertTapTargets();
+    await Settings.replace('ghp_fineGrainedToken0123456789');
     await expect(Settings.section().getByRole('alert')).toContainText(
       'fine-grained',
     );
 
     expect(await Settings.overflow()).toBeLessThanOrEqual(0);
     await Settings.assertTapTargets();
+    await Settings.section().getByRole('button', { name: 'Cancel' }).click();
+    await Settings.assertTapTargets();
+    await Settings.section()
+      .getByRole('button', { name: 'Remove token' })
+      .click();
+    await expect(Settings.field()).toBeVisible();
 
     page = original;
     await context.close();
