@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  check,
   jsonb,
   pgTable,
   text,
@@ -11,19 +12,25 @@ import {
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import { needsYouKinds } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import { parentAgentId } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
-/** One row per thing waiting on a person: a question an agent raised, or a session that stopped responding. A session or subagent has at most one open row; resolved rows stay. `reported_by` has no foreign key, like `agent_session`. */
+/** One row per thing waiting on a person: a question an agent raised, a session that stopped responding, or an objective setting that lost its node. A session or subagent has at most one open row, and so does an objective of a person; resolved rows stay. `reported_by` has no foreign key, like `agent_session`. Agent rows carry `reported_by` and `session_id`; `orphaned_objective` rows carry `owner_user_id` and `node_id` instead. */
 export const needsYouItemTable = pgTable(
   'needs_you_item',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    reportedBy: uuid('reported_by').notNull(),
-    sessionId: text('session_id').notNull(),
+    reportedBy: uuid('reported_by'),
+    sessionId: text('session_id'),
     agentId: text('agent_id').notNull().default(parentAgentId),
     kind: text('kind', { enum: needsYouKinds })
       .notNull()
       .default('needs_input'),
     question: jsonb('question').$type<AgentHeartbeatQuestion>(),
+    ownerUserId: uuid('owner_user_id').references(() => userTable.id, {
+      onDelete: 'cascade',
+    }),
+    nodeId: text('node_id'),
+    objectiveTitle: text('objective_title'),
     openedAt: timestamp('opened_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -32,6 +39,23 @@ export const needsYouItemTable = pgTable(
   (table) => [
     uniqueIndex('needs_you_item_open_idx')
       .on(table.reportedBy, table.sessionId, table.agentId)
-      .where(sql`${table.resolvedAt} is null`),
+      .where(
+        sql`${table.resolvedAt} is null and ${table.kind} <> 'orphaned_objective'`,
+      ),
+    uniqueIndex('needs_you_item_open_objective_idx')
+      .on(table.ownerUserId, table.nodeId)
+      .where(
+        sql`${table.resolvedAt} is null and ${table.kind} = 'orphaned_objective'`,
+      ),
+    check(
+      'needs_you_item_subject_check',
+      sql`(${table.kind} = 'orphaned_objective' and ${table.ownerUserId} is not null and ${table.nodeId} is not null and ${table.reportedBy} is null and ${table.sessionId} is null) or (${table.kind} <> 'orphaned_objective' and ${table.reportedBy} is not null and ${table.sessionId} is not null and ${table.ownerUserId} is null and ${table.nodeId} is null and ${table.objectiveTitle} is null)`,
+    ),
   ],
 );
+
+/** Matches the agent rows that hold an open slot, as `needs_you_item_open_idx` does. */
+export const openAgentItem = sql`${needsYouItemTable.resolvedAt} is null and ${needsYouItemTable.kind} <> 'orphaned_objective'`;
+
+/** Matches the objective rows that hold an open slot, as `needs_you_item_open_objective_idx` does. */
+export const openObjectiveItem = sql`${needsYouItemTable.resolvedAt} is null and ${needsYouItemTable.kind} = 'orphaned_objective'`;

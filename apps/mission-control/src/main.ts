@@ -3,6 +3,7 @@ import OpenAI from 'openai';
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
+import { NeedsYouObjectiveAttention } from '#src/agents/services/needs-you-objective-attention/needs-you-objective-attention.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
@@ -36,7 +37,6 @@ import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { DrizzleStoredInitiatives } from '#src/objectives/repositories/objective-records/stored-initiatives.ts';
-import { NoopObjectiveAttention } from '#src/objectives/services/objective-attention/noop-objective-attention.ts';
 import { OnboardingModule } from '#src/onboarding/module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { PlatformModule } from '#src/platform/module.ts';
@@ -88,6 +88,8 @@ const githubFeed = new GithubFeedModule({
   watchedChecks: new DrizzleWatchedChecksRepository({ database }),
   webhookEvents,
 });
+const liveEvents = new InProcessLiveEvents();
+const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });
 const objectives = new ObjectivesModule({
@@ -97,8 +99,15 @@ const objectives = new ObjectivesModule({
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
   orphans: new DrizzleObjectiveOrphanRepository({ database }),
-  attention: new NoopObjectiveAttention(),
+  attention: new NeedsYouObjectiveAttention({
+    items: needsYouItems,
+    liveEvents,
+  }),
+  liveEvents,
 });
+for (const handler of objectives.webhookHandlers) {
+  webhookEvents.register(handler);
+}
 const connections = new ConnectionsModule({
   registry: integrations.registry,
   identity: auth.identity,
@@ -112,13 +121,12 @@ const connections = new ConnectionsModule({
   webOrigin: config.webOrigin,
   listeners: [githubFeed, objectives],
 });
-const liveEvents = new InProcessLiveEvents();
 const agents = new AgentsModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
   heartbeatRepository: new DrizzleAgentHeartbeatRepository({ database }),
   sessionRepository: agentSessions,
-  needsYouRepository: new DrizzleNeedsYouItemRepository({ database }),
+  needsYouRepository: needsYouItems,
   liveEvents,
   principals: servicePrincipals,
 });

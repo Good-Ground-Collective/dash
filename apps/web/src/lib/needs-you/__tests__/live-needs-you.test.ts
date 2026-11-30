@@ -311,7 +311,7 @@ describe('LiveNeedsYou where', () => {
       data: Wire.frame(eventItem),
     });
 
-    expect(feed.items[0]?.where).toEqual(eventItem.where);
+    expect(feed.items[0]).toMatchObject({ where: eventItem.where });
     expect(feed.where(feed.items[0]!)).toBe('codex on event-machine');
   });
 });

@@ -2,7 +2,8 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
-  NeedsYouItem,
+  AgentNeedsYouItem,
+  ObjectiveNeedsYouItem,
   NeedsYouWhere,
 } from '#src/agents/contracts/needs-you-item.ts';
 import {
@@ -10,6 +11,8 @@ import {
   parentAgentId,
 } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import type { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
+
+import { NeedsYouItemRowMismatchError } from '#src/agents/repositories/needs-you-items/needs-you-item-row-errors.ts';
 
 type NeedsYouItemRow = InferSelectModel<typeof needsYouItemTable>;
 type SessionRow = InferSelectModel<typeof agentSessionTable>;
@@ -45,11 +48,38 @@ export class NeedsYouItemRows {
     };
   }
 
-  static item(row: NeedsYouItemRow, sessions: SessionRow[]): NeedsYouItem {
+  static reportedBy(row: NeedsYouItemRow): string {
+    if (row.reportedBy === null) throw new NeedsYouItemRowMismatchError(row);
+    return row.reportedBy;
+  }
+
+  static sessionId(row: NeedsYouItemRow): string {
+    if (row.sessionId === null) throw new NeedsYouItemRowMismatchError(row);
+    return row.sessionId;
+  }
+
+  static objectiveItem(row: NeedsYouItemRow): ObjectiveNeedsYouItem {
+    if (row.nodeId === null) throw new NeedsYouItemRowMismatchError(row);
     return {
       id: row.id,
-      reportedBy: row.reportedBy,
-      sessionId: row.sessionId,
+      kind: 'orphaned_objective',
+      objective: { nodeId: row.nodeId, title: row.objectiveTitle },
+      openedAt: row.openedAt.toISOString(),
+      resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    };
+  }
+
+  static agentItem(
+    row: NeedsYouItemRow,
+    sessions: SessionRow[],
+  ): AgentNeedsYouItem {
+    if (row.kind === 'orphaned_objective') {
+      throw new NeedsYouItemRowMismatchError(row);
+    }
+    return {
+      id: row.id,
+      reportedBy: NeedsYouItemRows.reportedBy(row),
+      sessionId: NeedsYouItemRows.sessionId(row),
       agentId: storedAgentIdSchema.parse(row.agentId),
       kind: row.kind,
       question: row.question,

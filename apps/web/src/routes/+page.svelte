@@ -1,8 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { invalidateAll } from '$app/navigation';
   import { ClockRefresh } from '#lib/home/clock-refresh.ts';
   import { HomeFeed } from '#lib/home/home-feed.ts';
   import { HomeGreeting } from '#lib/home/home-greeting.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveObjectivesRefresh } from '#lib/objectives/live-objectives-refresh.ts';
   import { SetupChecklist } from '#lib/onboarding/setup-checklist.ts';
   import SetupChecklistCard from '#lib/onboarding-ui/SetupChecklistCard.svelte';
   import BriefingCard from '#lib/briefing-ui/BriefingCard.svelte';
@@ -13,6 +16,8 @@
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+
+  const liveEvents = getLiveEventStream();
 
   let now = $state(new Date());
 
@@ -26,6 +31,13 @@
       refresh: () => {
         now = new Date();
       },
+    }).start(),
+  );
+
+  $effect(() =>
+    new LiveObjectivesRefresh({
+      stream: liveEvents,
+      refresh: () => invalidateAll(),
     }).start(),
   );
 
