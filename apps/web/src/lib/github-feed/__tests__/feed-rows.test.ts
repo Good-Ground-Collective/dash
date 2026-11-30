@@ -50,7 +50,7 @@ describe('FeedRows.reviewRequestWithChecks', () => {
 describe('FeedRows.myPullRequest', () => {
   it('shows review state, conflicts and checks in that order', () => {
     const row = FeedRows.myPullRequest(
-      SampleFeed.pull({
+      SampleFeed.myPull({
         draft: true,
         reviewDecision: 'changes_requested',
         mergeable: 'conflicting',
@@ -58,16 +58,15 @@ describe('FeedRows.myPullRequest', () => {
       }),
     );
 
-    expect(row.badges).toEqual([
+    expect(row.badges.map(({ label, tone }) => ({ label, tone }))).toEqual([
       { label: 'Draft', tone: 'neutral' },
       { label: 'Changes requested', tone: 'bad' },
       { label: 'Conflicts', tone: 'bad' },
       { label: '2 checks failing', tone: 'bad' },
     ]);
   });
-
   it('shows nothing extra for a pull request without review rules or checks', () => {
-    expect(FeedRows.myPullRequest(SampleFeed.pull()).badges).toEqual([]);
+    expect(FeedRows.myPullRequest(SampleFeed.myPull()).badges).toEqual([]);
   });
 
   it.each([
@@ -75,7 +74,7 @@ describe('FeedRows.myPullRequest', () => {
     ['review_required', 'Review required', 'warn'],
   ] as const)('reads %s as “%s”', (decision, label, tone) => {
     const row = FeedRows.myPullRequest(
-      SampleFeed.pull({ reviewDecision: decision }),
+      SampleFeed.myPull({ reviewDecision: decision }),
     );
 
     expect(row.badges).toEqual([{ label, tone }]);

@@ -10,13 +10,16 @@ import {
   type CiPanelGroup,
   type CiRow,
   type CiTileKey,
-  type FailingCheck,
   ciTileKeys,
 } from '#lib/github-feed/ci-types.ts';
 import { CiWording } from '#lib/github-feed/ci-wording.ts';
+import {
+  FailingChecks,
+  repoPanelPrefix,
+} from '#lib/github-feed/failing-checks.ts';
 
+export { repoPanelPrefix };
 export const tilePanelPrefix = 'tile:';
-export const repoPanelPrefix = 'repo:';
 export const pullPanelPrefix = 'pull:';
 
 export const ciPanelsPropsSchema = z.object({
@@ -181,15 +184,12 @@ export class CiPanels {
         detail: null,
         href: check.url ?? `${pull.url}/checks`,
         badges: [{ label: 'Failing', tone: 'bad' } satisfies FeedBadge],
-        failingCheck: {
+        failingCheck: FailingChecks.pullCheck({
+          pull,
+          headRef: pull.headRef,
           name: check.name,
-          repository: pull.repository.fullName,
-          branch: pull.headRef,
-          headSha: pull.headSha,
-          href: check.url ?? `${pull.url}/checks`,
-          jobId: check.jobId,
-          description: check.description,
-        },
+          check,
+        }),
       })),
       {
         id: `${pull.id}/all-checks`,
@@ -227,27 +227,12 @@ export class CiPanels {
         check.state === 'failure'
           ? CiWording.failingFor({ since: check.failingSince, now: this.now })
           : null,
-      href: CiPanels.checkHref({ check, branch }),
+      href: FailingChecks.checkHref({ check, branch }),
       badges: [outcomeBadges[check.state]],
     };
     if (check.state === 'failure')
-      row.failingCheck = CiPanels.failingCheck({ branch, check });
+      row.failingCheck = FailingChecks.branchCheck({ branch, check });
     return row;
-  }
-
-  static failingCheck(props: {
-    branch: GithubFeedDefaultBranch;
-    check: GithubFeedCheck;
-  }): FailingCheck {
-    return {
-      name: props.check.name,
-      repository: props.branch.repository.fullName,
-      branch: props.branch.branch,
-      headSha: props.branch.headSha,
-      href: CiPanels.checkHref(props),
-      jobId: props.check.jobId,
-      description: props.check.description,
-    };
   }
 
   /** “2 of 9 failing”, or “2 failing” when the head's check total is unknown. */
@@ -261,17 +246,6 @@ export class CiPanels {
       : `${failing} failing`;
   }
 
-  /** Where GitHub shows a check: its own page, else the commit's checks. */
-  static checkHref(props: {
-    check: GithubFeedCheck;
-    branch: GithubFeedDefaultBranch;
-  }): string {
-    return (
-      props.check.url ??
-      `${props.branch.repository.url}/commit/${props.branch.headSha}/checks`
-    );
-  }
-
   private static pullRow(pull: GithubFeedMyPullRequest): CiRow {
     const names = pull.failingChecks.map((check) => check.name).join(', ');
     const summary = CiPanels.pullFailureSummary(pull);
@@ -282,6 +256,7 @@ export class CiPanels {
       detail: names === '' ? summary : `${names} · ${summary}`,
       href: `${pull.url}/checks`,
       badges: [],
+      failingChecks: FailingChecks.forPull(pull),
     };
   }
 

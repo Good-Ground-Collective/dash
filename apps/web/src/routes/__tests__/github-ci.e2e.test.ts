@@ -136,9 +136,9 @@ test('the tiles open their lists, with how long unwatched checks have failed', a
   await Ci.group('Needs a look')
     .getByRole('button', { name: /acme-labs\/web#90/u })
     .click();
-  await expect(
-    page.getByRole('dialog', { name: 'Show sync freshness on the dashboard' }),
-  ).toContainText('2 of 6 failing');
+  await expect(page.getByRole('dialog', { name: 'build' })).toContainText(
+    '1 of 2',
+  );
 });
 
 test('shows permission failures and other checks without logs', async () => {

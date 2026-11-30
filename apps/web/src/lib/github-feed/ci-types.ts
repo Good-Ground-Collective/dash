@@ -23,7 +23,7 @@ export interface CiSquare {
   state: CiSquareState;
   name: string;
   panel: string;
-  failingCheck?: FailingCheck;
+  failingChecks?: FailingCheckSet;
 }
 
 /** One line in a slide-out. `href` is where GitHub shows it. */
@@ -37,6 +37,13 @@ export interface FailingCheck {
   description: string | null;
 }
 
+/** The failing checks one click opens in the check modal, which moves between them. `repoPanel` is the slide-out listing every check on the repository, when there is one. */
+export interface FailingCheckSet {
+  checks: FailingCheck[];
+  repoPanel: string | null;
+}
+
+/** A slide-out row. `failingCheck` opens that check and `failingChecks` all of a pull request's; either way `href` stays as the GitHub link. */
 export interface CiRow {
   id: string;
   title: string;
@@ -45,6 +52,7 @@ export interface CiRow {
   href: string;
   badges: FeedBadge[];
   failingCheck?: FailingCheck;
+  failingChecks?: FailingCheckSet;
 }
 
 export interface CiPanelGroup {
@@ -62,11 +70,11 @@ export interface CiPanel {
   note: string;
 }
 
-/** A line in “Needs a look”. Choosing it opens `panel`. */
+/** A line in “Needs a look”. Choosing it opens its failing checks in the check modal. */
 export interface CiAttention {
   id: string;
   title: string;
   detail: string;
   panel: string;
-  failingCheck?: FailingCheck;
+  failingChecks: FailingCheckSet;
 }
