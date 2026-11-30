@@ -1,7 +1,7 @@
 /** The OpenTelemetry semantic-conventions-genai release the `gen_ai.*` names below are checked against. */
 export const genAiSemconvVersion = '0.1.0';
 
-/** `gen_ai.*` attribute names from the pinned semantic conventions release. */
+/** `gen_ai.*` attribute names from the pinned semantic-conventions-genai release. */
 export const genAiAttributes = {
   providerName: 'gen_ai.provider.name',
   requestModel: 'gen_ai.request.model',
