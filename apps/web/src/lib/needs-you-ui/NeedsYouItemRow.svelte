@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { AgentSessionLink } from '#lib/agents/agent-session-link.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+  import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
 
   let {
@@ -14,8 +14,9 @@
     void now;
     return RelativeTime.since(item.openedAt);
   });
-  let options = $derived(item.question?.options ?? []);
-  let sessionHref = $derived(AgentSessionLink.href(item));
+  let options = $derived(
+    item.kind === 'orphaned_objective' ? [] : (item.question?.options ?? []),
+  );
 </script>
 
 <li class="item">
@@ -30,13 +31,17 @@
       </ul>
     {/if}
     <p class="meta">
-      <span class="agent">{NeedsYouWording.agent(item)}</span>
-      <span aria-hidden="true">·</span>
-      <span>{NeedsYouWording.place(where)}</span>
-      <span aria-hidden="true">·</span>
+      {#if item.kind !== 'orphaned_objective'}
+        <span class="agent">{NeedsYouWording.agent(item)}</span>
+        <span aria-hidden="true">·</span>
+        <span>{NeedsYouWording.place(where)}</span>
+        <span aria-hidden="true">·</span>
+      {/if}
       <time datetime={item.openedAt.toISOString()}>{waiting}</time>
     </p>
-    <a class="session-link" href={sessionHref}>Go to session</a>
+    <a class="session-link" href={NeedsYouLink.href(item)}>
+      {NeedsYouLink.label(item)}
+    </a>
   </div>
 </li>
 

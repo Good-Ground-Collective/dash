@@ -1,4 +1,8 @@
-import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+import type {
+  AgentNeedsYouItem,
+  NeedsYouItem,
+  ObjectiveNeedsYouItem,
+} from '#lib/needs-you/needs-you-contracts.ts';
 
 /** An open item that asks a question, opened at `openedAt`. */
 export class SampleNeedsYouItems {
@@ -6,7 +10,7 @@ export class SampleNeedsYouItems {
     id: string;
     openedAt: string;
     text?: string;
-  }): NeedsYouItem {
+  }): AgentNeedsYouItem {
     return {
       id: props.id,
       reportedBy: '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099',
@@ -26,12 +30,31 @@ export class SampleNeedsYouItems {
   }
 
   /** An open item for a session that stopped responding. */
-  static stopped(props: { id: string; openedAt: string }): NeedsYouItem {
+  static stopped(props: { id: string; openedAt: string }): AgentNeedsYouItem {
     return {
       ...SampleNeedsYouItems.open(props),
       kind: 'stopped_responding',
       agentId: null,
       question: null,
+    };
+  }
+
+  /** An open item for an objective setting that lost its node, titled `title` when given. */
+  static orphaned(props: {
+    id: string;
+    openedAt: string;
+    nodeId?: string;
+    title?: string | null;
+  }): ObjectiveNeedsYouItem {
+    return {
+      id: props.id,
+      kind: 'orphaned_objective',
+      objective: {
+        nodeId: props.nodeId ?? 'initiative-1',
+        title: props.title === undefined ? 'Ship the relay' : props.title,
+      },
+      openedAt: new Date(props.openedAt),
+      resolvedAt: null,
     };
   }
 

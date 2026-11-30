@@ -34,6 +34,26 @@ describe('NeedsYouWording', () => {
     );
   });
 
+  it('reads an orphaned objective by its last known title, or as an objective', () => {
+    const titled = SampleNeedsYouItems.orphaned({
+      id: 'aaaaaaaa-0000-4000-8000-000000000004',
+      openedAt: '2026-11-27T12:10:00.000Z',
+    });
+    const untitled = SampleNeedsYouItems.orphaned({
+      id: 'aaaaaaaa-0000-4000-8000-000000000005',
+      openedAt: '2026-11-27T12:10:00.000Z',
+      title: null,
+    });
+
+    expect(NeedsYouWording.headline(titled)).toBe(
+      'No longer in your trackers: Ship the relay',
+    );
+    expect(NeedsYouWording.headline(untitled)).toBe(
+      'No longer in your trackers: an objective',
+    );
+    expect(NeedsYouWording.where(titled)).toBeNull();
+  });
+
   it('names the harness and the machine', () => {
     expect(NeedsYouWording.where(asked)).toBe('claude-code on studio-mini');
   });
