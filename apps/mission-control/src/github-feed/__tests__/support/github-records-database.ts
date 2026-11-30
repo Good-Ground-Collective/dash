@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 
@@ -15,6 +13,7 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { DrizzleGithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 /**
@@ -128,9 +127,7 @@ export class GithubRecordsDatabase {
     url.pathname = `/${props.name}`;
     const opened = new GithubRecordsDatabase({ url: url.toString() });
     await opened.database.migrate({
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../drizzle', import.meta.url),
-      ),
+      migrationsFolder: MigrationsFolder.path(),
     });
     return opened;
   }

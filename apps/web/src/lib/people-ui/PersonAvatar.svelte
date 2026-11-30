@@ -6,6 +6,7 @@
     name,
     avatarUrl,
     size = 'sm',
+    decorative = false,
   }: {
     /** The person's name, which is the photo's alt text and, shortened, the fallback. */
     name: string;
@@ -13,6 +14,8 @@
     avatarUrl: string | null;
     /** `sm` is 20px, for rows. `md` is 36px, for the account menu. Both are square. */
     size?: 'sm' | 'md';
+    /** True where the text beside the avatar already names the person, so assistive technology skips it. */
+    decorative?: boolean;
   } = $props();
 
   let failedUrl = $state<string | null>(null);
@@ -24,7 +27,7 @@
   {#if photo !== null}
     <img
       src={photo}
-      alt={name}
+      alt={decorative ? '' : name}
       width={pixels}
       height={pixels}
       loading="lazy"
@@ -33,7 +36,11 @@
       onerror={() => (failedUrl = photo)}
     />
   {:else}
-    <span role="img" aria-label={name}>{Initials.of(name)}</span>
+    {#if decorative}
+      <span aria-hidden="true">{Initials.of(name)}</span>
+    {:else}
+      <span role="img" aria-label={name}>{Initials.of(name)}</span>
+    {/if}
   {/if}
 </span>
 

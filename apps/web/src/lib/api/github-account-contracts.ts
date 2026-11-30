@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { webUrlSchema } from '#lib/api/web-url/web-url-schema.ts';
+
 /** A path in the web app for GitHub to send the person back to, such as `/setup/github`. Never another origin, and no query. */
 export const returnToSchema = z
   .string()
@@ -9,7 +11,7 @@ export const returnToSchema = z
   );
 
 /** A link the page opens. Only http(s), so a `javascript:` URL from a bad answer never becomes an href. */
-export const linkSchema = z.url({ protocol: /^https?$/u });
+export const linkSchema = webUrlSchema;
 
 export const accountRoleSchema = z
   .enum(['personal', 'owner', 'member'])

@@ -1,7 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -71,24 +68,32 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)(
   'DrizzleLinkedAccountRepository photo',
   () => {
-    it('sets the person’s photo from the GitHub account they link, and keeps it current', async () => {
-      const repository = new DrizzleLinkedAccountRepository({
+    it('fills an empty photo from the GitHub account they link', async () => {
+      await new DrizzleLinkedAccountRepository({
         database: Stored.database(),
-      });
+      }).save(Stored.linked({ provider: 'github', externalId: '583231' }));
+
+      expect(await Stored.image()).toBe(
+        'https://avatars.githubusercontent.com/u/583231?v=4&s=72',
+      );
+    });
+
+    it('leaves a photo that is already set alone when the account is saved again', async () => {
+      const database = Stored.database();
+      const repository = new DrizzleLinkedAccountRepository({ database });
+      await database.orm
+        .update(userTable)
+        .set({ image: 'https://example.test/own.png' })
+        .where(eq(userTable.id, adaId));
 
       await repository.save(
         Stored.linked({ provider: 'github', externalId: '583231' }),
       );
-      expect(await Stored.image()).toBe(
-        'https://avatars.githubusercontent.com/u/583231?v=4&s=72',
-      );
-
       await repository.save(
         Stored.linked({ provider: 'github', externalId: '583232' }),
       );
-      expect(await Stored.image()).toBe(
-        'https://avatars.githubusercontent.com/u/583232?v=4&s=72',
-      );
+
+      expect(await Stored.image()).toBe('https://example.test/own.png');
     });
 
     it('leaves the photo alone for a provider with no photo to offer', async () => {
@@ -97,32 +102,6 @@ describe.skipIf(databaseUrl === null)(
       }).save(Stored.linked({ provider: 'gitlab', externalId: '5' }));
 
       expect(await Stored.image()).toBeNull();
-    });
-
-    it('backfills the photo of people who linked GitHub before it was kept', async () => {
-      const database = Stored.database();
-      await new DrizzleLinkedAccountRepository({ database }).save(
-        Stored.linked({ provider: 'github', externalId: '583231' }),
-      );
-      await database.orm
-        .update(userTable)
-        .set({ image: null })
-        .where(eq(userTable.id, adaId));
-      const backfill = await readFile(
-        fileURLToPath(
-          new URL(
-            '../../../../../drizzle/0040_backfill_user_image.sql',
-            import.meta.url,
-          ),
-        ),
-        'utf8',
-      );
-
-      await database.orm.execute(sql.raw(backfill));
-
-      expect(await Stored.image()).toBe(
-        'https://avatars.githubusercontent.com/u/583231?v=4&s=72',
-      );
     });
   },
 );

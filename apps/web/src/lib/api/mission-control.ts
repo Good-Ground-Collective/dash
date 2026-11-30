@@ -7,7 +7,7 @@ import {
   colorModeSchema,
   themeNameSchema,
 } from '#lib/theme/theme-preference-reader.ts';
-import { linkSchema } from '#lib/api/github-account-contracts.ts';
+import { webUrlSchema } from '#lib/api/web-url/web-url-schema.ts';
 import {
   type ServiceAccount,
   serviceAccountListSchema,
@@ -22,7 +22,7 @@ export const viewerSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
-  image: linkSchema
+  image: webUrlSchema
     .nullish()
     .catch(null)
     .describe('The viewer’s photo. `null` when Mission Control has none.'),
