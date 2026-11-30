@@ -161,6 +161,8 @@ Agent-facing routes take `auth.agentAuthentication.require(scope)` as an `onRequ
 
 Each heartbeat moves `agent_session` forward: one row per session and per subagent under it, keyed by `(reported_by, session_id, agent_id)` with `agent_id` empty for the session itself, so a key can only ever move its own sessions. A row keeps the latest `taskId`, `workspace`, `machine` and `agent` reported, and the `error` from its latest heartbeat. A row changes only when the heartbeat's `seq` is higher than any it has seen, in a single conditional upsert, so heartbeats arriving out of order or at the same moment never move it backwards. Each change is published to `/events` as `agent.session.updated`; like the read API, `/events` streams only to a signed-in person and refuses API keys. Signed-in people read the sessions active in the last 24 hours, with subagents nested, from `GET /api/agents/sessions`. Raw `agent_heartbeat` rows are deleted after 30 days by a daily DBOS schedule; `agent_session` rows stay. A DBOS schedule runs every minute and marks a row whose `status` is `working` as `liveness: stale` when its `updated_at`, the database time its last heartbeat was stored, is 10 minutes or more before the scheduled tick time, and as `lost` at 30 minutes or more. The cutoffs come from the tick's scheduled time, not the agent's clock. When the watchdog activates it also deletes the example module's leftover `example-heartbeat-every-30-seconds` schedule, which DBOS would otherwise keep firing. Rows in any other status are never marked, so a session waiting on an answer stays quiet on purpose. `status` stays what the agent reported; the next heartbeat that moves the row forward sets `liveness` back to `live`. Each row the watchdog marks is published as `agent.session.updated`. The thresholds are named constants in `src/agents/definitions/agent-liveness`.
 
+Every Needs you item that opens, whichever module opened it, also goes out as a browser push notification to each browser its owner subscribed from, so an agent waiting on an answer reaches you away from the screen. A signed-in person reads the key a browser subscribes with from `GET /api/push/public-key`, then registers the browser with `POST /api/push/subscriptions` (the browser's `PushSubscription` as JSON; registering the same browser again changes nothing) and removes it with `DELETE /api/push/subscriptions` and the `endpoint`. Each notification is a DBOS workflow queued when the item opens, so a restart does not lose it, and carries the agent's name, the question trimmed to 140 characters, and a link to Dash; an item that resolves sends nothing, and a push already sent is not withdrawn. A subscription its push service answers 404 or 410 for is deleted. Push is on when `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` and `WEB_PUSH_SUBJECT` are all set, which production requires.
+
 ## Deploys
 
 Production is one Linode box, `dash-app`, running both apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio` and Mission Control at `https://api.dash.doublel.studio`. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `dash`.
@@ -247,6 +249,15 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
    ```
 
    The model, prices, monthly budget and output ceiling default sensibly (see `apps/mission-control/.env.example`); override them with `BRIEFING_MODEL`, `BRIEFING_INPUT_USD_PER_MTOK`, `BRIEFING_CACHED_INPUT_USD_PER_MTOK`, `BRIEFING_OUTPUT_USD_PER_MTOK`, `BRIEFING_MONTHLY_BUDGET_USD` and `BRIEFING_MAX_OUTPUT_TOKENS` under `env.clear` in `deploy/mission-control.yml` when needed.
+
+   Browser push notifications need a VAPID key pair, and Mission Control refuses to start in production without one. Generate it once with `npx web-push generate-vapid-keys`. The public key is not secret, so it is a variable; the private key is a secret. The deploy passes them as `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY`, and `deploy/mission-control.yml` sets `WEB_PUSH_SUBJECT`, the contact push services may write to:
+
+   ```sh
+   gh variable set DASH_WEB_PUSH_VAPID_PUBLIC_KEY --env production
+   gh secret set DASH_WEB_PUSH_VAPID_PRIVATE_KEY --env production
+   ```
+
+   Replacing the pair stops pushes to every browser that subscribed with the old key: each one has to subscribe again.
 
 9. Delete the repository-level `DASH_BETTER_AUTH_SECRET` and `DASH_DATABASE_URL` secrets, so only `main` deploys can read them: `gh secret delete DASH_BETTER_AUTH_SECRET` and `gh secret delete DASH_DATABASE_URL`.
 
