@@ -12,7 +12,6 @@ export interface GithubSyncTarget {
   account: { login: string; kind: 'organization' | 'user' };
   connectedBy: string | null;
   suspended: boolean;
-  repositories: readonly string[];
 }
 
 /** One read of a connection, for the person it was read for. */

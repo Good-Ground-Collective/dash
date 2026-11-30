@@ -43,7 +43,6 @@ export class GithubFeedFixtures {
       account: { login: 'acme', kind: 'organization' },
       connectedBy: adaId,
       suspended: false,
-      repositories: ['acme/app'],
       ...overrides,
     };
   }

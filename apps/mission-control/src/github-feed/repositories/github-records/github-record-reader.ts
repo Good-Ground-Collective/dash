@@ -1,9 +1,6 @@
 import { and, asc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
 
-import {
-  connectionRepositoryTable,
-  connectionTable,
-} from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type {
   ConnectionKind,
   GithubAccountKind,
@@ -79,21 +76,6 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       .where(and(...DrizzleGithubRecordReader.connectionFilter(props)))
       .orderBy(sql`${githubSyncTable.lastAttemptedAt} asc nulls first`)
       .limit(props.limit);
-    const ids = rows.map(({ connection }) => connection.id);
-    const repositories =
-      ids.length === 0
-        ? []
-        : await this.database.orm
-            .select()
-            .from(connectionRepositoryTable)
-            .where(
-              and(
-                inArray(connectionRepositoryTable.connectionId, ids),
-                eq(connectionRepositoryTable.archived, false),
-              ),
-            )
-            .orderBy(asc(connectionRepositoryTable.fullName));
-
     return rows.map(({ connection }) => ({
       connectionId: connection.id,
       kind: connection.kind,
@@ -101,9 +83,6 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       account: { login: connection.accountLogin, kind: connection.accountKind },
       connectedBy: connection.connectedBy,
       suspended: connection.suspended,
-      repositories: repositories
-        .filter((repository) => repository.connectionId === connection.id)
-        .map((repository) => repository.fullName),
     }));
   }
 
