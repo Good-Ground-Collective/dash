@@ -145,10 +145,12 @@ describe.skipIf(databaseUrl === null)(
         AgentRecordsDatabase.record({ sessionId: 'moving', seq: 2 }),
       );
       const stillLive = await changedAt();
+      await new Promise((resolve) => setTimeout(resolve, 5));
       const [marked] = await database.sessions.markSilent({
         staleBefore: new Date(Date.now() + 60_000),
         lostBefore: new Date(Date.now() + 60_000),
       });
+      await new Promise((resolve) => setTimeout(resolve, 5));
       await database.heartbeats.record(
         AgentRecordsDatabase.record({ sessionId: 'moving', seq: 3 }),
       );
