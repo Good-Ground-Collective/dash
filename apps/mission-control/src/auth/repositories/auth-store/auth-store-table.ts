@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { IanaTimeZones } from '#src/auth/definitions/time-zones/time-zones.ts';
 
 /** Better Auth's `user` model, which is Dash's principal: a person or a service. */
 export const userTable = pgTable(
@@ -27,7 +28,7 @@ export const userTable = pgTable(
       .notNull()
       .default('characters'),
     colorMode: text('color_mode', { enum: ['light', 'dark'] }),
-    timeZone: text('time_zone').notNull().default('America/New_York'),
+    timeZone: text('time_zone').notNull().default(IanaTimeZones.FALLBACK),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
