@@ -28,7 +28,7 @@
     "//#typecheck:root": {},
     "test:e2e": {
       "dependsOn": ["build"],
-      "passThroughEnv": ["CI"]
+      "passThroughEnv": ["CI", "DASH_E2E_PORT_OFFSET"]
     }
   }
 }
