@@ -1,0 +1,99 @@
+package command_test
+
+import (
+	"bytes"
+	"context"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
+)
+
+const secretKey = "dash_bench_SECRET-KEY-VALUE"
+
+type memoryKeys struct {
+	key         string
+	unavailable error
+}
+
+func (m *memoryKeys) CheckAvailable() error { return m.unavailable }
+
+func (m *memoryKeys) Key() (string, error) {
+	if m.key == "" {
+		return "", keychain.ErrNoKey
+	}
+	return m.key, nil
+}
+
+func (m *memoryKeys) SaveKey(key string) error {
+	m.key = key
+	return nil
+}
+
+func (m *memoryKeys) DeleteKey() error {
+	if m.key == "" {
+		return keychain.ErrNoKey
+	}
+	m.key = ""
+	return nil
+}
+
+type bench struct {
+	daemon *command.Daemon
+	keys   *memoryKeys
+	out    *bytes.Buffer
+	dir    string
+}
+
+func newBench(t *testing.T, server *dashtest.Server) bench {
+	t.Helper()
+
+	dir := t.TempDir()
+	keys := &memoryKeys{}
+	out := &bytes.Buffer{}
+	daemon := &command.Daemon{
+		Keys:             keys,
+		Settings:         settings.NewFile(dir),
+		Out:              out,
+		OS:               "linux",
+		WaitBetweenPolls: func(context.Context, time.Duration) error { return nil },
+	}
+	return bench{daemon: daemon, keys: keys, out: out, dir: dir}
+}
+
+func newServer(t *testing.T, options dashtest.Options) *dashtest.Server {
+	t.Helper()
+	options.APIKey = secretKey
+	options.BenchID = "bench-7"
+	return dashtest.New(t, options)
+}
+
+func filesContaining(t *testing.T, dir, text string) []string {
+	t.Helper()
+
+	var found []string
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(content), text) {
+			found = append(found, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk %s: %v", dir, err)
+	}
+	return found
+}
