@@ -148,7 +148,10 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     if (this.registered === null) {
       throw new ObjectiveReconcileNotRegisteredError();
     }
-    const windowWaitMs = await this.windowWaitMs(props.connectionId);
+    const windowWaitMs = await DBOS.runStep(
+      () => this.windowWaitMs(props.connectionId),
+      { ...workStepRetries, name: 'objectiveRefreshWindowOfRequest' },
+    );
     await this.registered.refresh.debounce(
       `objective-refresh-${props.connectionId}`,
       Math.max(this.refreshDelaySeconds * 1000, windowWaitMs),

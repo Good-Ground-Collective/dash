@@ -324,11 +324,15 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
       return 'Dash can’t read your stored Projects token any more; add a new one in Settings › GitHub';
     }
     if (error instanceof TrackerRateLimitedError) {
-      return `GitHub’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;
+      return `${TrackedObjectiveReconcile.providerName(error.provider)}’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;
     }
     const status = statusSchema.safeParse(error);
     return status.success
       ? `The tracker answered ${status.data.status}. Dash tries again at the next sync.`
       : 'Reading the tracker failed. Dash tries again at the next sync.';
+  }
+
+  private static providerName(provider: string): string {
+    return provider === 'github' ? 'GitHub' : provider;
   }
 }
