@@ -237,9 +237,9 @@ test('settings adds, renames and removes passkeys, keeping the last', async () =
   await page.getByRole('menuitem', { name: 'Settings' }).click();
   await page
     .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link', { name: 'Passkeys' })
+    .getByRole('link', { name: 'Security' })
     .click();
-  await expect(page).toHaveURL('/settings/passkeys');
+  await expect(page).toHaveURL('/settings/security');
   const passkeys = page.getByRole('list', { name: 'Your passkeys' });
 
   await expect(passkeys.getByRole('listitem')).toHaveCount(1);

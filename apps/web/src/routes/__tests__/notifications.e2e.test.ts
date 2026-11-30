@@ -68,7 +68,7 @@ test('turns notifications on for this browser and back off', async ({
 }) => {
   await Notifications.signIn(page);
   await Notifications.fakePushService(page);
-  await page.goto('/settings/notifications');
+  await page.goto('/settings/profile');
   const panel = Notifications.panel(page);
   await expect(panel).toContainText('Notifications are off in this browser.');
 
@@ -85,14 +85,12 @@ test('turns notifications on for this browser and back off', async ({
   expect(await Notifications.registered(page)).toEqual([]);
 });
 
-test('is reachable from the settings sidebar', async ({ page }) => {
+test('is a section on the Profile page', async ({ page }) => {
   await Notifications.signIn(page);
   await page.goto('/settings/profile');
 
-  await page.getByRole('link', { name: 'Notifications' }).click();
-
   await expect(
-    page.getByRole('heading', { name: 'Notifications', level: 1 }),
+    page.getByRole('heading', { name: 'Notifications', level: 2 }),
   ).toBeVisible();
 });
 
@@ -114,7 +112,7 @@ test.describe('on a phone', () => {
   test('fits the screen with a tappable button', async ({ page }) => {
     await Notifications.signIn(page);
     await Notifications.fakePushService(page);
-    await page.goto('/settings/notifications');
+    await page.goto('/settings/profile');
     const button = Notifications.panel(page).getByRole('button', {
       name: 'Turn on notifications',
     });

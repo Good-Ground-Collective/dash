@@ -73,11 +73,8 @@ test('the keyboard reaches settings from the menu', async () => {
 });
 
 const settingsSections = [
-  { href: '/settings/profile', label: 'Profile and time zone' },
-  { href: '/settings/appearance', label: 'Appearance' },
-  { href: '/settings/notifications', label: 'Notifications' },
-  { href: '/settings/passkeys', label: 'Passkeys' },
-  { href: '/settings/recovery-codes', label: 'Recovery codes' },
+  { href: '/settings/profile', label: 'Profile' },
+  { href: '/settings/security', label: 'Security' },
   { href: '/settings/github', label: 'Connections' },
   { href: '/settings/watched-checks', label: 'Watched checks' },
   { href: '/settings/jira', label: 'Sites' },
@@ -101,6 +98,36 @@ test('the settings sidebar groups the sections and marks the current one', async
       sidebar.getByRole('link', { name: section.label, exact: true }),
     ).toHaveAttribute('aria-current', 'page');
     await expect(sidebar.locator('[aria-current="page"]')).toHaveCount(1);
+  }
+});
+
+test.describe('retired settings URLs', () => {
+  const moved = [
+    { from: '/settings/appearance', to: '/settings/profile#appearance' },
+    { from: '/settings/notifications', to: '/settings/profile#notifications' },
+    { from: '/settings/passkeys', to: '/settings/security#passkeys' },
+    {
+      from: '/settings/recovery-codes',
+      to: '/settings/security#recovery-codes',
+    },
+  ] as const;
+
+  for (const { from, to } of moved) {
+    test(`${from} redirects to ${to}`, async () => {
+      const response = await page.request.get(from, { maxRedirects: 0 });
+      expect(response.status()).toBe(308);
+      expect(response.headers()['location']).toBe(to);
+
+      await page.goto(from);
+      const [path, anchor] = to.split('#');
+      await expect(page).toHaveURL(to);
+      await expect(page.locator(`#${anchor}`)).toBeVisible();
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Settings sections' })
+          .locator('[aria-current="page"]'),
+      ).toHaveAttribute('href', path ?? '');
+    });
   }
 });
 
@@ -172,13 +199,13 @@ test('main pages fit a phone without scrolling sideways', async () => {
 
 test('on a phone the settings sidebar stacks above the section', async () => {
   await page.setViewportSize(phone);
-  await page.goto('/settings/passkeys');
+  await page.goto('/settings/security');
 
   const sidebar = await page
     .getByRole('navigation', { name: 'Settings sections' })
     .boundingBox();
   const heading = await page
-    .getByRole('heading', { name: 'Passkeys', level: 1 })
+    .getByRole('heading', { name: 'Security', level: 1 })
     .boundingBox();
 
   expect(sidebar).not.toBeNull();
@@ -190,7 +217,7 @@ test('on a phone the settings sidebar stacks above the section', async () => {
 
 test('on a phone every settings sidebar link is a 44px tap target', async () => {
   await page.setViewportSize(phone);
-  await page.goto('/settings/passkeys');
+  await page.goto('/settings/security');
 
   const links = page
     .getByRole('navigation', { name: 'Settings sections' })

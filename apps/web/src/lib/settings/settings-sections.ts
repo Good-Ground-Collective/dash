@@ -35,11 +35,8 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
   {
     label: 'Account',
     sections: [
-      { label: 'Profile and time zone', href: '/settings/profile' },
-      { label: 'Appearance', href: '/settings/appearance' },
-      { label: 'Notifications', href: '/settings/notifications' },
-      { label: 'Passkeys', href: '/settings/passkeys' },
-      { label: 'Recovery codes', href: '/settings/recovery-codes' },
+      { label: 'Profile', href: '/settings/profile' },
+      { label: 'Security', href: '/settings/security' },
     ],
   },
   {
