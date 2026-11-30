@@ -29,12 +29,10 @@ export class GithubActiveRepositories {
     const activeSince = new Date(props.activeSince).getTime();
     const repositories: ActiveRepository[] = [];
     let listed = 0;
-    let totalCount = 0;
 
     for (let page = 1; page <= maxRepositoryPages; page += 1) {
       const parsed = await this.readPage(page);
       listed += parsed.repositories.length;
-      totalCount = parsed.totalCount;
 
       for (const { fullName, archived, pushedAt } of parsed.repositories) {
         if (
@@ -45,12 +43,12 @@ export class GithubActiveRepositories {
         }
       }
 
-      if (parsed.repositories.length === 0 || listed >= totalCount) {
+      if (parsed.repositories.length === 0 || listed >= parsed.totalCount) {
         return { repositories, truncated: false };
       }
     }
 
-    return { repositories, truncated: listed < totalCount };
+    return { repositories, truncated: true };
   }
 
   private static isActive(props: {
