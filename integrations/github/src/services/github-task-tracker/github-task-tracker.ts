@@ -73,15 +73,16 @@ interface ReadEpics {
  * Reads an organisation's Projects as initiatives, or only the ones a query names by
  * `projectIds`, however long ago they were updated, the `epic`-labelled issues in each as
  * epics and their sub-issues, in order, as tickets, with an installation token. At most
- * `maxProjects` Projects (most recently updated first), `epicPageSize × maxEpicPages` epics
- * a Project and `maxTicketsPerEpic` tickets an epic, so a read sends at most 21 epic queries
- * and one details query for every hundred tickets found: the labels, assignees, latest
+ * `maxProjects` Projects (most recently updated first), or `maxFollowedProjects` when
+ * `projectIds` name them, `epicPageSize × maxEpicPages` epics a Project and
+ * `maxTicketsPerEpic` tickets an epic, so a read sends at most 21 epic queries (101 with
+ * `projectIds`) and one details query for every hundred tickets found: the labels, assignees, latest
  * comment and closing pull requests of a sub-issue are asked for once per ticket found, not
  * under every possible sub-issue of every epic page, which GitHub would price per parent.
  * GitHub gives apps no access to Projects a personal account owns. With the owner's
  * `projectsToken` the Projects of a personal account are listed and their items found with
  * that token, and the issues and sub-issues are still read with the installation token, at
- * most 41 epic queries and the details queries.
+ * most 41 epic queries (201 with `projectIds`) and the details queries.
  *
  * Every answer, the token's included, carries GitHub's `rateLimit`. A read stops with
  * `TrackerRateLimitedError` when GitHub refuses it or leaves too little of the hour of the

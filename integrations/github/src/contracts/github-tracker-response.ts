@@ -213,16 +213,17 @@ export const githubProjectChoicesDataSchema = z.object({
 export const githubProjectsByIdDataSchema = z.object({
   rateLimit: githubRateLimitSchema,
   nodes: z
-    .array(z.unknown())
-    .describe(
-      'In the order asked. An id that is no longer a Project, or one the caller can’t read, is null or an empty object.',
+    .array(
+      z.union([
+        z.null(),
+        z.strictObject({}).transform(() => null),
+        projectSchema,
+      ]),
     )
-    .transform((nodes) =>
-      nodes.flatMap((node) => {
-        const project = projectSchema.safeParse(node);
-        return project.success ? [project.data] : [];
-      }),
-    ),
+    .describe(
+      'In the order asked. An id that is no longer a Project, or one the caller can’t read, is null or an empty object and is left out; any other node must be a Project.',
+    )
+    .transform((nodes) => nodes.filter((node) => node !== null)),
 });
 
 export const githubTicketDetailsDataSchema = z.object({

@@ -86,7 +86,39 @@ describe('GithubTaskTracker followed Projects', () => {
       'PVT_2',
     ]);
   });
+});
 
+describe('GithubTaskTracker followed Projects that answer oddly', () => {
+  it('leaves out a followed id that answers an empty object', async () => {
+    const github = FollowedGithub.organisation().on({
+      operation: 'DashProjectsById',
+      reply: () =>
+        ProjectNodes.byId({ nodes: [{}, TrackerNodes.project({ number: 2 })] }),
+    });
+
+    const snapshot = await github
+      .tracker()
+      .read({ ...query, projectIds: ['PVT_X', 'PVT_2'] });
+
+    expect(snapshot.initiatives.map(({ externalId }) => externalId)).toEqual([
+      'PVT_2',
+    ]);
+  });
+
+  it('rejects the read when a followed Project is malformed', async () => {
+    const github = FollowedGithub.organisation().on({
+      operation: 'DashProjectsById',
+      reply: () =>
+        ProjectNodes.byId({ nodes: [TrackerNodes.project({ number: 0 })] }),
+    });
+
+    await expect(
+      github.tracker().read({ ...query, projectIds: ['PVT_1'] }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('GithubTaskTracker Projects read without followed ids', () => {
   it('reads the most recently updated Projects when no ids are given', async () => {
     const github = FollowedGithub.organisation();
 
