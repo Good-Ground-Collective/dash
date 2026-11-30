@@ -21,6 +21,7 @@ export interface StubObjective {
   title: string;
   url: string;
   closed: boolean;
+  parked?: boolean;
   priority: string | null;
   dueDate: string | null;
   progress: { done: number; total: number } | null;
@@ -88,7 +89,7 @@ export class ObjectivesItems {
         : dash === null || dash === undefined
           ? null
           : { value: dash, source: 'dash' };
-    const parked = overlay?.parked === true;
+    const parked = overlay?.parked ?? item.parked === true;
     const percent = overlay?.manualProgress ?? null;
     return {
       id: item.id,
@@ -213,6 +214,13 @@ export class ObjectivesItems {
 
   private static launchEpics(): StubObjective[] {
     return [
+      ...ObjectivesItems.activeLaunchEpics(),
+      ...ObjectivesItems.finishedLaunchEpics(),
+    ];
+  }
+
+  private static activeLaunchEpics(): StubObjective[] {
+    return [
       {
         ...ObjectivesItems.base('E_passkeys', 'Sign-in with passkeys', 10),
         priority: 'P1',
@@ -252,6 +260,34 @@ export class ObjectivesItems {
         tasks: Array.from({ length: 27 }, (_, index) => ({
           title: `Status check ${String(index + 1)}`,
         })),
+      },
+    ];
+  }
+
+  /** A done epic with a priority, a parked one, and a done one with no priority, so every kind of row has an example. */
+  private static finishedLaunchEpics(): StubObjective[] {
+    return [
+      {
+        ...ObjectivesItems.base('E_retire', 'Retire the legacy login', 13),
+        closed: true,
+        priority: 'P2',
+        progress: { done: 5, total: 5 },
+        tasks: ObjectivesItems.tasksNamed(['Remove the old form'], true),
+      },
+      {
+        ...ObjectivesItems.base('E_partners', 'Partner portal', 14),
+        parked: true,
+        priority: 'P3',
+        progress: { done: 1, total: 8 },
+      },
+      {
+        ...ObjectivesItems.base(
+          'E_standards',
+          'Agentic communication standards package',
+          15,
+        ),
+        closed: true,
+        progress: { done: 7, total: 7 },
       },
     ];
   }

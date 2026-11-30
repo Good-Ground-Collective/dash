@@ -4,6 +4,9 @@ export interface EpicGeometry {
   title: string;
   chipBesideTitle: boolean;
   rowHeight: number;
+  titleX: number;
+  trackX: number | undefined;
+  countX: number | undefined;
 }
 
 /**
@@ -12,8 +15,15 @@ export interface EpicGeometry {
  * count text.
  */
 export class EpicGeometries {
-  static async measure(panel: Locator): Promise<EpicGeometry[]> {
-    return panel.locator('[aria-label^="Epics in"] > li').evaluateAll((items) =>
+  static async measure(
+    panel: Locator,
+    initiative?: string,
+  ): Promise<EpicGeometry[]> {
+    const lists =
+      initiative === undefined
+        ? '[aria-label^="Epics in"]'
+        : `[aria-label="Epics in ${initiative}"]`;
+    return panel.locator(`${lists} > li`).evaluateAll((items) =>
       items.map((item) => {
         const title = item.querySelector('.title');
         const titleBox = title?.getBoundingClientRect();
@@ -32,6 +42,11 @@ export class EpicGeometries {
             titleBox.left >= chipBox.right &&
             titleBox.top < chipBox.bottom,
           rowHeight: Math.round(item.getBoundingClientRect().height),
+          titleX: titleBox?.x ?? Number.NaN,
+          trackX: item.querySelector('.track')?.getBoundingClientRect().x,
+          countX: item
+            .querySelector('.progress .label')
+            ?.getBoundingClientRect().x,
         };
       }),
     );

@@ -17,7 +17,7 @@
   let panelId = $derived(`epic-${row.id}`);
 </script>
 
-<li class="epic" data-objective={row.id}>
+<li class="epic" class:quiet={row.status !== 'active'} data-objective={row.id}>
   <div class="summary">
     <button
       type="button"
@@ -28,19 +28,16 @@
     >
       <span class="lead">
         <span class="chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
-        {#if row.priority !== null}
-          <Chip
-            tone={ChipTones.forPriority(row.priority.label)}
-            dash={row.priority.fromDash}
-          >
-            <DashFieldLabel field={row.priority} />
-          </Chip>
-        {/if}
-        {#if row.status !== 'active'}
-          <Chip tone="neutral">
-            {row.status === 'parked' ? 'Parked' : 'Done'}
-          </Chip>
-        {/if}
+        <span class="priority">
+          {#if row.priority !== null}
+            <Chip
+              tone={ChipTones.forPriority(row.priority.label)}
+              dash={row.priority.fromDash}
+            >
+              <DashFieldLabel field={row.priority} />
+            </Chip>
+          {/if}
+        </span>
         <span class="title">{row.title}</span>
         {#if row.dueAfterInitiative}
           <Chip tone="warn">Due after its initiative</Chip>
@@ -50,6 +47,19 @@
         {/each}
       </span>
       <span class="tail">
+        <span class="status">
+          {#if row.status === 'done'}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m5 12.5 4.5 4.5L19 7.5" />
+            </svg>
+            <span class="visually-hidden">Done</span>
+          {:else if row.status === 'parked'}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 6v12M15 6v12" />
+            </svg>
+            <span class="visually-hidden">Parked</span>
+          {/if}
+        </span>
         <ProgressMeter progress={row.progress} />
         <span class="due" class:empty={row.due === null}>
           {#if row.due !== null}
@@ -130,8 +140,46 @@
     color: var(--ink-muted);
   }
 
+  .status {
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    width: 1rem;
+    color: var(--ink-muted);
+  }
+
+  .status svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .priority {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    width: 2.25rem;
+  }
+
+  .quiet .title {
+    font-weight: var(--font-weight-regular);
+    color: var(--ink-muted);
+  }
+
+  .quiet :global(.fill) {
+    background: var(--ink-muted);
+  }
+
+  .quiet :global(.progress .label) {
+    color: var(--ink-muted);
+  }
+
   .title {
-    flex: 1 1 10rem;
+    flex: 1 1 8rem;
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: var(--font-weight-medium);
