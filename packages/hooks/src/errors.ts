@@ -129,3 +129,78 @@ export class UnreadableOutboxLineError extends Error {
     );
   }
 }
+
+/** An upstream refused the tee's credentials. Exports bound for it stay buffered and are retried, since a key can be fixed while the laptop runs. */
+export class MetricsUpstreamRefusedError extends Error {
+  override name = 'MetricsUpstreamRefusedError';
+  readonly status: number;
+
+  constructor(props: { host: string; status: number }) {
+    super(`${props.host} answered ${props.status} to the tee's credentials`);
+    this.status = props.status;
+  }
+}
+
+/** An upstream couldn't take an export right now: unreachable, failing or slow. The export is worth retrying. */
+export class MetricsUpstreamUnavailableError extends Error {
+  override name = 'MetricsUpstreamUnavailableError';
+
+  constructor(props: { host: string; detail: string }) {
+    super(`${props.host} could not take a metrics export: ${props.detail}`);
+  }
+}
+
+/** An upstream answered that it will never accept this export. The tee drops it so it can't hold up the exports behind it. */
+export class MetricsUpstreamRejectedError extends Error {
+  override name = 'MetricsUpstreamRejectedError';
+  readonly status: number;
+
+  constructor(props: { host: string; status: number }) {
+    super(`${props.host} rejected a metrics export with HTTP ${props.status}`);
+    this.status = props.status;
+  }
+}
+
+/** The tee's settings in hooks.json don't parse. Names the fields, never their values, because headers hold secrets. */
+export class TeeConfigInvalidError extends Error {
+  override name = 'TeeConfigInvalidError';
+
+  constructor(props: { configPath: string; fields: string[] }) {
+    super(
+      `The "tee" section of ${props.configPath} has missing or invalid fields: ${props.fields.join(', ')}`,
+    );
+  }
+}
+
+/** `dash-hooks tee` ran without Dash configured or without a `tee` section in hooks.json. */
+export class TeeNotConfiguredError extends Error {
+  override name = 'TeeNotConfiguredError';
+
+  constructor() {
+    super(
+      'The tee has nothing to run: configure the relay and add a "tee" section to hooks.json',
+    );
+  }
+}
+
+/** Another process already listens on the tee's port, so Claude Code's exports would reach it instead. */
+export class TeePortInUseError extends Error {
+  override name = 'TeePortInUseError';
+
+  constructor(props: { port: number }) {
+    super(
+      `The tee can't listen on 127.0.0.1:${props.port}: the port is in use`,
+    );
+  }
+}
+
+/** A buffered export that can't be read back, such as a file cut short by a full disk. The tee discards it. */
+export class UnreadableMetricsExportError extends Error {
+  override name = 'UnreadableMetricsExportError';
+
+  constructor(props: { exportPath: string }) {
+    super(
+      `Discarded the buffered metrics export ${props.exportPath}: it is not readable`,
+    );
+  }
+}

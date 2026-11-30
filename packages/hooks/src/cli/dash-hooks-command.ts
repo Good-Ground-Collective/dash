@@ -2,15 +2,18 @@ import { text } from 'node:stream/consumers';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
+import { TeeConfig } from '#src/config/tee-config.js';
 import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
  * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
  * always exits 0 and prints nothing. After writing a heartbeat it starts the relay if none is
- * running. `dash-hooks relay` runs the relay itself.
+ * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
+ * `dash-hooks tee` run those themselves.
  */
 export class DashHooksCommand {
   /** A hook that is still running after this long gives up, so a stuck disk can't hold up the agent's turn. */
@@ -20,6 +23,11 @@ export class DashHooksCommand {
     if (args[0] === 'relay') {
       const relay = await import('#src/cli/relay-command.js');
       await relay.RelayCommand.main();
+      return;
+    }
+    if (args[0] === 'tee') {
+      const tee = await import('#src/cli/tee-command.js');
+      await tee.TeeCommand.main();
       return;
     }
 
@@ -40,6 +48,7 @@ export class DashHooksCommand {
       });
       if (heartbeat !== undefined) {
         await DashHooksCommand.startRelay(config);
+        await DashHooksCommand.startTee(config);
       }
     } catch (cause) {
       DashHooksCommand.logFailure(event, cause);
@@ -52,6 +61,15 @@ export class DashHooksCommand {
     RelayLauncher.startIfNeeded({
       config,
       relayConfig: await RelayConfig.load(),
+      executable: process.execPath,
+      args: [...process.execArgv, process.argv[1] ?? ''],
+    });
+  }
+
+  private static async startTee(config: HooksConfig): Promise<void> {
+    MetricsTeeLauncher.startIfNeeded({
+      config,
+      teeConfig: await TeeConfig.load(),
       executable: process.execPath,
       args: [...process.execArgv, process.argv[1] ?? ''],
     });
