@@ -150,3 +150,62 @@ describe.skipIf(databaseUrl === null)(
     }, 45_000);
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'Objective refresh window on DBOS',
+  () => {
+    it('holds a burst of changes until the window since the last read ends, then reads once', async () => {
+      const { connectionId, installationId } = await fixture.owned();
+      fixture.reconcile.attempted.set(connectionId, new Date());
+
+      for (let index = 0; index < 3; index += 1) {
+        await fixture.send({
+          installationId,
+          delivery: `window-burst-${index}`,
+          event: 'issues',
+          action: 'closed',
+        });
+      }
+      await Pause.pastTheDelay();
+      expect(fixture.readsOf(connectionId)).toHaveLength(0);
+
+      await vi.waitFor(() => {
+        expect(fixture.readsOf(connectionId)).toHaveLength(1);
+      }, settle);
+      await Pause.pastTheDelay();
+
+      expect(fixture.readsOf(connectionId)).toHaveLength(1);
+    }, 30_000);
+
+    it('reads again after a running read only once the window since that read began has ended', async () => {
+      const { connectionId, installationId } = await fixture.owned();
+      fixture.reconcile.hold();
+
+      await fixture.send({
+        installationId,
+        delivery: 'window-first',
+        event: 'issues',
+        action: 'edited',
+      });
+      await vi.waitFor(() => {
+        expect(fixture.readsOf(connectionId)).toHaveLength(1);
+      }, settle);
+      await fixture.send({
+        installationId,
+        delivery: 'window-during',
+        event: 'issues',
+        action: 'closed',
+      });
+      await Pause.pastTheDelay();
+
+      fixture.reconcile.attempted.set(connectionId, new Date());
+      fixture.reconcile.release();
+      await Pause.pastTheDelay();
+      expect(fixture.readsOf(connectionId)).toHaveLength(1);
+
+      await vi.waitFor(() => {
+        expect(fixture.readsOf(connectionId)).toHaveLength(2);
+      }, settle);
+    }, 45_000);
+  },
+);

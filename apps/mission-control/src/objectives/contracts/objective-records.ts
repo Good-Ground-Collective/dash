@@ -65,6 +65,8 @@ export interface ObjectiveSyncTarget {
   account: { login: string; kind: 'organization' | 'user' };
   connectedBy: string | null;
   suspended: boolean;
+  lastAttemptedAt: Date | null;
+  rateLimitedUntil: Date | null;
 }
 
 export type InitiativeRecord = z.infer<typeof initiativeRecordSchema>;

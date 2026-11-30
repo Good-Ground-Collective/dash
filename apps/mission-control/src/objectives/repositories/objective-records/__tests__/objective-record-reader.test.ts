@@ -8,6 +8,7 @@ import {
   it,
 } from 'vitest';
 
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
   adaId,
@@ -51,6 +52,8 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordReader', () => {
         account: { login: 'acme', kind: 'organization' },
         connectedBy: adaId,
         suspended: false,
+        lastAttemptedAt: null,
+        rateLimitedUntil: null,
       },
     ]);
     expect(
@@ -64,26 +67,80 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordReader', () => {
       }),
     ).toEqual([]);
   });
-
-  it('lists a connection’s objectives only once it has been read', async () => {
-    const { reader, writer } = ObjectiveRecordsDatabase.required(store);
-    expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([]);
-
-    await writer.recordFailure({
-      connectionId: ownedId,
-      error: 'Reading the tracker failed.',
-      attemptedAt: fixedNow,
-    });
-
-    expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([
-      expect.objectContaining({
-        connectionId: ownedId,
-        lastSyncedAt: null,
-        lastError: 'Reading the tracker failed.',
-      }),
-    ]);
-  });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleObjectiveRecordReader pauses',
+  () => {
+    it('offers the last attempt and the time a spent budget is back, until a later failure or good read clears it', async () => {
+      const { reader, writer } = ObjectiveRecordsDatabase.required(store);
+      const budgetBack = new Date('2026-11-29T13:00:00Z');
+      const targetNow = async () => {
+        const [target] = await reader.syncTargets({
+          providers: ['github'],
+          limit: 1,
+        });
+        return target;
+      };
+
+      await writer.recordFailure({
+        connectionId: ownedId,
+        error: 'Rate limited',
+        attemptedAt: fixedNow,
+        rateLimitedUntil: budgetBack,
+      });
+      expect(await targetNow()).toMatchObject({
+        lastAttemptedAt: fixedNow,
+        rateLimitedUntil: budgetBack,
+      });
+
+      await writer.recordFailure({
+        connectionId: ownedId,
+        error: 'Reading the tracker failed.',
+        attemptedAt: new Date(fixedNow.getTime() + 1000),
+      });
+      expect((await targetNow())?.rateLimitedUntil).toBeNull();
+
+      await writer.recordFailure({
+        connectionId: ownedId,
+        error: 'Rate limited',
+        attemptedAt: new Date(fixedNow.getTime() + 2000),
+        rateLimitedUntil: budgetBack,
+      });
+      await writer.replace({
+        connectionId: ownedId,
+        records: InMemoryObjectiveRecords.empty(),
+        truncated: false,
+        syncedAt: new Date(fixedNow.getTime() + 3000),
+      });
+      expect((await targetNow())?.rateLimitedUntil).toBeNull();
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleObjectiveRecordReader stored records',
+  () => {
+    it('lists a connection’s objectives only once it has been read', async () => {
+      const { reader, writer } = ObjectiveRecordsDatabase.required(store);
+      expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([]);
+
+      await writer.recordFailure({
+        connectionId: ownedId,
+        error: 'Reading the tracker failed.',
+        attemptedAt: fixedNow,
+      });
+
+      expect(await reader.recordsFor({ connectedBy: adaId })).toEqual([
+        expect.objectContaining({
+          connectionId: ownedId,
+          lastSyncedAt: null,
+          lastError: 'Reading the tracker failed.',
+        }),
+      ]);
+    });
+  },
+);
 
 describe.skipIf(databaseUrl === null)(
   'DrizzleObjectiveRecordReader personal accounts',

@@ -50,6 +50,8 @@ export class ObjectivesFixtures {
       account: { login: 'acme', kind: 'organization' },
       connectedBy: adaId,
       suspended: false,
+      lastAttemptedAt: null,
+      rateLimitedUntil: null,
       ...overrides,
     };
   }

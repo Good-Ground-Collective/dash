@@ -53,6 +53,7 @@ export const objectiveSyncTable = pgTable('objective_sync', {
   }).notNull(),
   lastError: text('last_error'),
   truncated: boolean('truncated'),
+  rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
 });
 
 /** A GitHub Project, or another tracker's initiative. */
