@@ -25,6 +25,12 @@ export const serviceAccountsSection: SettingsSection = {
   href: '/settings/service-accounts',
 };
 
+/** Connections, where GitHub's round trip from "Add another account" comes back to. */
+export const githubConnectionsSection: SettingsSection = {
+  label: 'Connections',
+  href: '/settings/github',
+};
+
 export const settingsGroups: NonEmpty<SettingsGroup> = [
   {
     label: 'Account',
@@ -38,7 +44,7 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
   {
     label: 'GitHub',
     sections: [
-      { label: 'Connections', href: '/settings/github' },
+      githubConnectionsSection,
       { label: 'Watched checks', href: '/settings/watched-checks' },
     ],
   },

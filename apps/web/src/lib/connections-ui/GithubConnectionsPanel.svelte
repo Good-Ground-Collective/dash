@@ -5,14 +5,19 @@
   import type { ConnectableAccount } from '#lib/api/github-account-contracts.ts';
   import { HttpGithubAccounts } from '#lib/api/github-accounts.ts';
   import { connectGithubPath } from '#lib/auth/onboarding-route.ts';
+  import type { ConnectResult } from '#lib/connections/connect-results.ts';
   import { ConnectGithubFlow } from '#lib/connections/connect-github-flow.ts';
   import { OwnedConnectionRows } from '#lib/connections/owned-connection-rows.ts';
+  import ConnectResultBanner from '#lib/connections-ui/ConnectResultBanner.svelte';
+  import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
   import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
+  import { githubConnectionsSection } from '#lib/settings/settings-sections.ts';
 
   let { github }: { github: GithubFeedState | null } = $props();
 
   let accounts = $state<ConnectableAccount[]>([]);
   let addAccountUrl = $state<string | null>(null);
+  let result = $state<ConnectResult | null>(null);
 
   let rows = $derived(
     github?.status === 'loaded'
@@ -24,9 +29,12 @@
   );
 
   onMount(() => {
+    ConnectResultFromAddressBar.show((found) => {
+      result = found;
+    });
     const flow = new ConnectGithubFlow({
       accounts: HttpGithubAccounts.inBrowser({ baseUrl: API_BASE_URL }),
-      returnTo: connectGithubPath,
+      returnTo: githubConnectionsSection.href,
     });
     void flow.load().then((loaded) => {
       if (loaded.state !== 'linked') return;
@@ -44,6 +52,8 @@
       read-only.
     </p>
   </header>
+
+  <ConnectResultBanner {result} />
 
   {#if github?.status !== 'loaded'}
     <p class="muted">

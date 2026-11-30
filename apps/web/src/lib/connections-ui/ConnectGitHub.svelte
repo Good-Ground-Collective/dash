@@ -13,6 +13,7 @@
     type OrganizationLookupOutcome,
     OrganizationRequestFlow,
   } from '#lib/connections/organization-request-flow.ts';
+  import ConnectResultBanner from '#lib/connections-ui/ConnectResultBanner.svelte';
   import GithubAccountRow from '#lib/connections-ui/GithubAccountRow.svelte';
   import RequestOrganization from '#lib/connections-ui/RequestOrganization.svelte';
 
@@ -116,16 +117,7 @@
 <svelte:document onvisibilitychange={refreshWhenVisible} />
 
 <div class="connect">
-  <div role="status" class="result-region">
-    {#if result !== null && result.tone !== 'bad'}
-      <p class="banner {result.tone}">{result.message}</p>
-    {/if}
-  </div>
-  <div role="alert" class="result-region">
-    {#if result?.tone === 'bad'}
-      <p class="auth-error">{result.message}</p>
-    {/if}
-  </div>
+  <ConnectResultBanner {result} />
   <p class="visually-hidden" role="status">{summary}</p>
 
   <section
@@ -218,27 +210,6 @@
 
   .accounts:focus {
     outline: none;
-  }
-
-  .result-region:empty {
-    display: none;
-  }
-
-  .banner {
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-control);
-    font-size: var(--font-size-sm);
-  }
-
-  .banner.ok {
-    background: var(--ok-surface);
-    color: var(--ok);
-  }
-
-  .banner.info {
-    border: var(--border-hairline) solid var(--line);
-    background: var(--bg);
-    color: var(--ink);
   }
 
   .list {

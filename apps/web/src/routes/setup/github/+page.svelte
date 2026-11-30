@@ -1,15 +1,11 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import { onMount, tick } from 'svelte';
-  import { replaceState } from '$app/navigation';
-  import { page } from '$app/state';
+  import { onMount } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpGithubAccounts } from '#lib/api/github-accounts.ts';
   import AuthCard from '#lib/auth-ui/AuthCard.svelte';
-  import {
-    type ConnectResult,
-    ConnectResults,
-  } from '#lib/connections/connect-results.ts';
+  import type { ConnectResult } from '#lib/connections/connect-results.ts';
+  import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
   import ConnectGitHub from '#lib/connections-ui/ConnectGitHub.svelte';
 
   const accounts = HttpGithubAccounts.inBrowser({ baseUrl: API_BASE_URL });
@@ -20,11 +16,7 @@
   /** Focuses the title so the step is announced, then shows what the trip to GitHub did. The banner fills its live region after mount so it's read out, and leaves the URL so a reload doesn't show it again. */
   const showResultFromAddressBar = (): void => {
     card?.focusTitle();
-    const url = new URL(page.url.href);
-    const found = ConnectResults.fromUrl(url);
-    const clean = ConnectResults.withoutResult(url);
-    if (clean !== null) replaceState(clean, page.state);
-    void tick().then(() => {
+    ConnectResultFromAddressBar.show((found) => {
       result = found;
     });
   };
