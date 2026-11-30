@@ -123,6 +123,22 @@ How it behaves:
 | `relay-halted.json`      | A fingerprint of the configuration Mission Control refused       |
 | `relay.log`              | What went wrong while relaying, moved to `relay.log.1` past 1 MB |
 
+## Sending token and cost usage to Mission Control
+
+Heartbeats carry status only. Claude Code reports tokens and cost itself, as OpenTelemetry metrics, and Mission Control keeps them per session and shows them with the session the heartbeats describe. Point Claude Code's exporter at Mission Control with the same key the relay uses:
+
+```sh
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://dash.example.com/api/agents/otlp
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer dash_live_…"
+```
+
+The exporter adds `/v1/metrics` to the endpoint, so metrics arrive at `POST /api/agents/otlp/v1/metrics`. The key needs `telemetry:write` as well as `heartbeat:write`. Mission Control takes OTLP over HTTP as JSON only and answers 415 to protobuf, so `OTEL_EXPORTER_OTLP_PROTOCOL` has to be `http/json`.
+
+Mission Control keeps `claude_code.token.usage` by type (input, output, cache read, cache creation) and model, and `claude_code.cost.usage` in US dollars, matched to a session by the `session.id` attribute. It ignores every other metric, and logs and events. Claude Code reports deltas by default, which Mission Control adds up; cumulative reports work too, with the later reading replacing the earlier. Usage that arrives before a session's first heartbeat is kept and joins when the session appears. The totals are `usage` on each session of `GET /api/agents/sessions`, and Mission Control publishes `agent.session.usage.updated` when they change.
+
 ## Using it as a library
 
 The package's job is the `dash-hooks` command. Its only export is `HooksConfig`, for a reader such as the relay that needs the same state directory layout: `HooksConfig.fromEnvironment()` resolves the directory as the hooks do, and `outboxDirectory`, `sessionsDirectory` and `logPath` name what is inside it. Everything else is internal and can change in any release.
