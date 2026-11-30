@@ -1,0 +1,133 @@
+import { fileURLToPath } from 'node:url';
+
+import { inArray } from 'drizzle-orm';
+import pg from 'pg';
+import { z } from 'zod';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { benchMetricRollupTable } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollups-table.ts';
+import { DrizzleBenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
+import { DrizzleBenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
+import { benchMetricSampleTable } from '#src/benches/repositories/bench-metric-samples/bench-metric-samples-table.ts';
+import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import { benchStateTable } from '#src/benches/repositories/bench-states/bench-states-table.ts';
+import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+
+const benchRecordsDatabasePropsSchema = z.object({ url: z.url() });
+
+/** The principals in these tests: the owner, and two benches. */
+export const benchIds = {
+  owner: '00000000-0000-4000-8000-0000000000a0',
+  studioMac: '00000000-0000-4000-8000-0000000000b1',
+  otherMac: '00000000-0000-4000-8000-0000000000b2',
+} as const;
+
+/**
+ * A migrated database of its own on the test Postgres, so test files running side by side never
+ * reset each other's rows. After each reset it holds the owner and two benches, `studio-mac` and
+ * `other-mac`, and no reports.
+ */
+export class BenchRecordsDatabase {
+  readonly database: PostgresDatabase;
+  readonly states: DrizzleBenchStateRepository;
+  readonly samples: DrizzleBenchMetricSampleRepository;
+  readonly rollups: DrizzleBenchMetricRollupRepository;
+
+  private constructor(props: z.input<typeof benchRecordsDatabasePropsSchema>) {
+    const parsed = benchRecordsDatabasePropsSchema.parse(props);
+    this.database = new PostgresDatabase({
+      url: parsed.url,
+      queryTimeoutMilliseconds: 0,
+    });
+    this.states = new DrizzleBenchStateRepository({ database: this.database });
+    this.samples = new DrizzleBenchMetricSampleRepository({
+      database: this.database,
+    });
+    this.rollups = new DrizzleBenchMetricRollupRepository({
+      database: this.database,
+    });
+  }
+
+  async reset(): Promise<void> {
+    const orm = this.database.orm;
+    await orm.delete(benchMetricSampleTable);
+    await orm.delete(benchMetricRollupTable);
+    await orm.delete(benchStateTable);
+    await orm.delete(serviceProfileTable);
+    await orm
+      .delete(userTable)
+      .where(inArray(userTable.id, Object.values(benchIds)));
+    await orm.insert(userTable).values([
+      { id: benchIds.owner, name: 'Ada', email: 'ada@example.com' },
+      {
+        id: benchIds.studioMac,
+        name: 'Studio Mac',
+        email: 'studio-mac@example.com',
+      },
+      {
+        id: benchIds.otherMac,
+        name: 'Other Mac',
+        email: 'other-mac@example.com',
+      },
+    ]);
+    await orm.insert(serviceProfileTable).values([
+      {
+        principalId: benchIds.studioMac,
+        ownerUserId: benchIds.owner,
+        benchId: 'studio-mac',
+        description: 'The desk machine',
+      },
+      {
+        principalId: benchIds.otherMac,
+        ownerUserId: benchIds.owner,
+        benchId: 'other-mac',
+        description: 'Another desk',
+      },
+    ]);
+  }
+
+  async close(): Promise<void> {
+    await this.database.close();
+  }
+
+  /** The test database once the suite has opened it. */
+  static required(
+    store: BenchRecordsDatabase | undefined,
+  ): BenchRecordsDatabase {
+    if (store === undefined) {
+      throw new TypeError('Set DASH_TEST_DATABASE_URL to run repository tests');
+    }
+    return store;
+  }
+
+  /** Creates `name` on the server at `serverUrl` when it is missing, and migrates it. */
+  static async open(props: {
+    serverUrl: string;
+    name: string;
+  }): Promise<BenchRecordsDatabase> {
+    const server = new pg.Client({ connectionString: props.serverUrl });
+    await server.connect();
+    try {
+      const existing = await server.query(
+        'select 1 from pg_database where datname = $1',
+        [props.name],
+      );
+      if (existing.rowCount === 0) {
+        await server.query(`create database "${props.name}"`);
+      }
+    } finally {
+      await server.end();
+    }
+
+    const url = new URL(props.serverUrl);
+    url.pathname = `/${props.name}`;
+    const opened = new BenchRecordsDatabase({ url: url.toString() });
+    await opened.database.migrate({
+      migrationsFolder: fileURLToPath(
+        new URL('../../../../drizzle', import.meta.url),
+      ),
+    });
+    return opened;
+  }
+}
