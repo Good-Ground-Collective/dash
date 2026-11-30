@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { stubReportedBy } from './support/live/agents/agent-session-rows.ts';
 import { AgentsPalette } from './support/live/agents/agents-palette.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 
@@ -246,7 +247,6 @@ test('a phone gets stacked rows without sideways scrolling', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-const minimumContrast = 4.5;
 const backgrounds = new Map<string, number[]>();
 
 for (const mode of ['light', 'dark'] as const) {
@@ -265,32 +265,7 @@ for (const mode of ['light', 'dark'] as const) {
 
       const palette = await AgentsPalette.read(page);
 
-      expect(palette.panel.background).toEqual(palette.surface);
-      expect(palette.name.color).toEqual(palette.ink);
-      expect(palette.where.color).toEqual(palette.inkMuted);
-      expect(palette.working).toEqual({
-        color: palette.ok,
-        background: palette.okSurface,
-      });
-      expect(palette.stale).toEqual({
-        color: palette.warn,
-        background: palette.warnSurface,
-      });
-      expect(palette.lost).toEqual({
-        color: palette.bad,
-        background: palette.badSurface,
-      });
-      for (const [text, behind] of [
-        [palette.working.color, palette.working.background],
-        [palette.stale.color, palette.stale.background],
-        [palette.lost.color, palette.lost.background],
-        [palette.name.color, palette.panel.background],
-        [palette.where.color, palette.panel.background],
-      ] as const) {
-        expect(AgentsPalette.contrast(text, behind)).toBeGreaterThanOrEqual(
-          minimumContrast,
-        );
-      }
+      AgentsPalette.expectTokensAndContrast(palette);
       expect(await Sessions.overflow()).toBeLessThanOrEqual(0);
       backgrounds.set(`${mode}-${viewport.name}`, palette.panel.background);
     });
@@ -341,4 +316,26 @@ test('a link to a session that has not reported lately says so', async () => {
 
   await expect(Sessions.missingNote()).toBeVisible();
   await expect(page.locator('li.session')).toHaveCount(6);
+});
+
+test('a push link opens the Agents page on its session with the Needs you panel showing', async () => {
+  await page.request.post(
+    `${missionControl}/api/needs-you/__stub/open?item=outbox`,
+  );
+
+  await page.goto(
+    `/agents?reportedBy=${stubReportedBy}&session=session-outbox-1&needsYou=open`,
+  );
+  await briefing.listening();
+
+  const panel = page.getByRole('dialog', { name: 'Needs you' });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('Which outbox path should be the default?');
+  await expect(Sessions.session('studio-hooks')).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await page.request.post(
+    `${missionControl}/api/needs-you/__stub/resolve?item=outbox`,
+  );
 });

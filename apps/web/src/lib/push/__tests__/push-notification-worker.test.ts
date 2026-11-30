@@ -118,7 +118,7 @@ describe('ServicePushNotificationWorker', () => {
 });
 
 describe('ServicePushNotificationWorker clicks', () => {
-  it('focuses an open Dash window already on the item’s URL', async () => {
+  it('focuses an open Dash window already on the item’s URL and navigates it again', async () => {
     const scope = new FakeScope();
     scope.openWindowAt(dashUrl, 'works');
     new ServicePushNotificationWorker({ scope }).listen();
@@ -126,7 +126,7 @@ describe('ServicePushNotificationWorker clicks', () => {
     await scope.click({ url: dashUrl });
 
     expect(scope.focused).toBe(1);
-    expect(scope.navigated).toEqual([]);
+    expect(scope.navigated).toEqual([dashUrl]);
     expect(scope.opened).toEqual([]);
   });
 

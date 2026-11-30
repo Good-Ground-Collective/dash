@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** The colours the Agents page resolves to, read from the page, next to what the design tokens resolve to. */
 export class AgentsPalette {
@@ -43,6 +43,39 @@ export class AgentsPalette {
         lost: paint(`${lost} .pill[data-tone="bad"]`),
       };
     });
+  }
+
+  /** Asserts the rows use the design tokens and every text/background pair clears the minimum contrast. */
+  static expectTokensAndContrast(
+    palette: Awaited<ReturnType<typeof AgentsPalette.read>>,
+  ): void {
+    const minimumContrast = 4.5;
+    expect(palette.panel.background).toEqual(palette.surface);
+    expect(palette.name.color).toEqual(palette.ink);
+    expect(palette.where.color).toEqual(palette.inkMuted);
+    expect(palette.working).toEqual({
+      color: palette.ok,
+      background: palette.okSurface,
+    });
+    expect(palette.stale).toEqual({
+      color: palette.warn,
+      background: palette.warnSurface,
+    });
+    expect(palette.lost).toEqual({
+      color: palette.bad,
+      background: palette.badSurface,
+    });
+    for (const [text, behind] of [
+      [palette.working.color, palette.working.background],
+      [palette.stale.color, palette.stale.background],
+      [palette.lost.color, palette.lost.background],
+      [palette.name.color, palette.panel.background],
+      [palette.where.color, palette.panel.background],
+    ] as const) {
+      expect(AgentsPalette.contrast(text, behind)).toBeGreaterThanOrEqual(
+        minimumContrast,
+      );
+    }
   }
 
   /** WCAG relative-luminance contrast ratio. */

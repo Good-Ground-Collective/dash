@@ -15,7 +15,7 @@ export type PushNotificationWorkerProps = z.input<
 
 const clickedNotificationSchema = z.object({ url: z.string() });
 
-/** Shows a notification for each push Mission Control sends (a generic one when the push carries nothing readable, since the browser requires every push to be shown) and takes a click on one to the item's page (a generic one to the Needs you panel): an open Dash window is focused and moved there, otherwise a new one opens. Pages are never cached. */
+/** Shows a notification for each push Mission Control sends (a generic one when the push carries nothing readable, since the browser requires every push to be shown) and takes a click on one to the item's page (a generic one to the Needs you panel): an open Dash window is focused and always navigated there (even when already on that URL, so the page reads the link afresh), otherwise a new one opens. Pages are never cached. */
 export interface PushNotificationWorker {
   listen(): void;
 }
@@ -80,9 +80,7 @@ export class ServicePushNotificationWorker implements PushNotificationWorker {
       return;
     }
     await open.focus();
-    if (open.url !== url) {
-      await open.navigate(url).catch(() => this.scope.clients.openWindow(url));
-    }
+    await open.navigate(url).catch(() => this.scope.clients.openWindow(url));
   }
 
   private homeUrl(): string {
