@@ -12,7 +12,7 @@ import type {
   ObjectiveRecordReader,
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
-interface Found {
+export interface Found {
   priority: string | null;
   dueDate: string | null;
   linked: number;
@@ -71,7 +71,7 @@ export class TrackedObjectiveOverlays implements ObjectiveOverlays {
   }
 
   /** The initiative or epic, its tracker fields and how many epics or tickets are linked to it. */
-  private static find(props: {
+  static find(props: {
     connections: readonly ConnectionObjectives[];
     id: string;
   }): Found | null {

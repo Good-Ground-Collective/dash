@@ -52,6 +52,30 @@ export class TrackerOwnsFieldError extends Error {
   }
 }
 
+/** The node id names no orphan of the signed-in person's. */
+export class OrphanNotFoundError extends Error {
+  override name = 'OrphanNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'ORPHAN_NOT_FOUND';
+
+  constructor(props: { nodeId: string }) {
+    super(`No orphaned objective ${props.nodeId} of yours`);
+  }
+}
+
+/** Moving onto an objective that has its own overlay would overwrite what the person set there. */
+export class OverlayAlreadyOnTargetError extends Error {
+  override name = 'OverlayAlreadyOnTargetError';
+  readonly statusCode = 409;
+  readonly code = 'TARGET_HAS_OVERLAY';
+
+  constructor(props: { targetNodeId: string }) {
+    super(
+      `${props.targetNodeId} already has settings of its own in Dash. Pick another objective.`,
+    );
+  }
+}
+
 export class ObjectiveReconcileNotRegisteredError extends Error {
   override name = 'ObjectiveReconcileNotRegisteredError';
 
