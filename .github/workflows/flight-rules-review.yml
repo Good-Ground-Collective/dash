@@ -23,7 +23,7 @@ jobs:
           echo "::error::dash does not accept pull requests from forks"
           exit 1
 
-      - uses: Good-Ground-Collective/flight-rules-review@91fa4127c5fd84fb25e462c2f8bf642a2d8ba669 # v1.1.0
+      - uses: Good-Ground-Collective/flight-rules-review@v1
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           app-id: ${{ vars.FLIGHT_RULES_REVIEW_APP_ID }}
