@@ -21,8 +21,15 @@ describe('PushServiceAnswers', () => {
     expect(PushServiceAnswers.ofFailure(Refused.with(code))).toBe('gone');
   });
 
-  it.each([400, 401, 403, 413, 429, 500, 503])(
-    'reads %i as a failure that leaves the subscription alone',
+  it.each([400, 401, 403, 413])(
+    'reads %i as a refusal that a retry cannot change',
+    (code) => {
+      expect(PushServiceAnswers.ofFailure(Refused.with(code))).toBe('refused');
+    },
+  );
+
+  it.each([408, 429, 500, 503])(
+    'reads %i as a failure to try again',
     (code) => {
       const answer = PushServiceAnswers.ofFailure(Refused.with(code));
 

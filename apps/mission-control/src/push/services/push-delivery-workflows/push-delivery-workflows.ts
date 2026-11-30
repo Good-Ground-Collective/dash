@@ -44,8 +44,9 @@ export interface PushDeliveryWorkflows extends WorkflowModule {
  * Durable push delivery. A notification is queued as a workflow, so a Mission Control restart
  * resumes it at the browser it had reached instead of losing it. The workflow reads the person's
  * subscriptions once, then sends to each in a step of its own: a browser whose push service keeps
- * failing is logged and skipped after three attempts and never holds up the others, and a
- * subscription the push service reports gone is deleted.
+ * failing is logged and skipped after three attempts and never holds up the others, a push
+ * service that refuses the notification for good is logged and not retried, and a subscription
+ * the push service reports gone is deleted.
  */
 export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
   private readonly subscriptions: PushSubscriptionRepository;
@@ -100,6 +101,11 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
         target,
         notification: props.notification,
       });
+      if (outcome === 'refused') {
+        DBOS.logger.warn(
+          `Push to subscription ${target.id} was refused by its push service and will not be retried`,
+        );
+      }
       if (outcome === 'gone') {
         await DBOS.runStep(
           () => this.subscriptions.deleteById({ id: target.id }),

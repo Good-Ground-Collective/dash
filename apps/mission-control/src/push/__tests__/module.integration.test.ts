@@ -110,6 +110,25 @@ describe.skipIf(databaseUrl === null)(
       ]);
     }, 30_000);
 
+    it('sends a refused notification once, keeps its subscription and still pushes to the rest', async () => {
+      await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+      await fixture.subscribe({ userId: fixture.owner, endpoint: phone });
+      fixture.sender.answerRefused(laptop);
+
+      await fixture.openQuestion('Ship it?');
+      await fixture.untilPushed(1);
+      await fixture.untilSettled();
+
+      expect(fixture.sender.endpointsPushed()).toEqual([phone]);
+      expect(
+        fixture.sender.attempts.filter((url) => url === laptop),
+      ).toHaveLength(1);
+      expect(fixture.subscriptions.endpointsOf(fixture.owner)).toEqual([
+        laptop,
+        phone,
+      ]);
+    });
+
     it('sends nothing when the item is resolved', async () => {
       await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
       await fixture.openQuestion('Ship it?');

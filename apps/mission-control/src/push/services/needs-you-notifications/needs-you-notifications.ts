@@ -3,7 +3,10 @@ import {
   needsYouOpenedDataSchema,
 } from '#src/push/contracts/needs-you-opened-data.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
-import { notificationBodyLimit } from '#src/push/definitions/push-limits/push-limits.ts';
+import {
+  notificationBodyLimit,
+  notificationTitleLimit,
+} from '#src/push/definitions/push-limits/push-limits.ts';
 
 const ellipsis = '…';
 
@@ -24,8 +27,10 @@ export class NeedsYouNotifications {
       return {
         title: NeedsYouNotifications.agentName(item),
         body:
-          NeedsYouNotifications.trimmed(item.question?.text ?? '') ||
-          'Waiting for your input',
+          NeedsYouNotifications.trimmed({
+            text: item.question?.text ?? '',
+            limit: notificationBodyLimit,
+          }) || 'Waiting for your input',
         url,
       };
     }
@@ -40,30 +45,40 @@ export class NeedsYouNotifications {
       return {
         title: 'Objective needs a decision',
         body:
-          NeedsYouNotifications.trimmed(item.objective?.title ?? '') ||
-          'An objective needs your attention',
+          NeedsYouNotifications.trimmed({
+            text: item.objective?.title ?? '',
+            limit: notificationBodyLimit,
+          }) || 'An objective needs your attention',
         url,
       };
     }
     return { title: 'Dash', body: 'Something needs you', url };
   }
 
-  /** The subagent that asked, else the name the session reports as. */
+  /** The subagent that asked, else the name the session reports as, cut to `notificationTitleLimit` characters. */
   private static agentName(item: NeedsYouOpenedData): string {
     return (
-      item.agentId?.trim() || item.where?.reporterName.trim() || 'An agent'
+      NeedsYouNotifications.trimmed({
+        text: item.agentId ?? '',
+        limit: notificationTitleLimit,
+      }) ||
+      NeedsYouNotifications.trimmed({
+        text: item.where?.reporterName ?? '',
+        limit: notificationTitleLimit,
+      }) ||
+      'An agent'
     );
   }
 
-  /** Collapses whitespace and cuts to `notificationBodyLimit` characters on a character boundary. */
-  private static trimmed(text: string): string {
-    const collapsed = text.replaceAll(/\s+/gu, ' ').trim();
+  /** Collapses whitespace and cuts to `limit` characters on a character boundary. */
+  private static trimmed(props: { text: string; limit: number }): string {
+    const collapsed = props.text.replaceAll(/\s+/gu, ' ').trim();
     const characters = Array.from(collapsed);
-    if (characters.length <= notificationBodyLimit) {
+    if (characters.length <= props.limit) {
       return collapsed;
     }
     return `${characters
-      .slice(0, notificationBodyLimit - ellipsis.length)
+      .slice(0, props.limit - ellipsis.length)
       .join('')
       .trimEnd()}${ellipsis}`;
   }

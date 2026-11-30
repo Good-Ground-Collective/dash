@@ -13,13 +13,14 @@ export interface SentPush {
 
 /**
  * A push service the test scripts: every endpoint takes the notification unless the test made
- * it answer `gone` (404 or 410) or fail (a 503).
+ * it answer `gone` (404 or 410), refuse it (a 403) or fail (a 503).
  */
 export class FakePushSender implements PushSender {
   readonly sent: SentPush[] = [];
   readonly attempts: string[] = [];
   private readonly goneEndpoints = new Set<string>();
   private readonly failingEndpoints = new Set<string>();
+  private readonly refusingEndpoints = new Set<string>();
 
   async send(props: {
     target: { endpoint: string };
@@ -29,6 +30,9 @@ export class FakePushSender implements PushSender {
     this.attempts.push(endpoint);
     if (this.goneEndpoints.has(endpoint)) {
       return 'gone';
+    }
+    if (this.refusingEndpoints.has(endpoint)) {
+      return 'refused';
     }
     if (this.failingEndpoints.has(endpoint)) {
       throw new PushDeliveryFailedError({
@@ -44,6 +48,10 @@ export class FakePushSender implements PushSender {
     this.goneEndpoints.add(endpoint);
   }
 
+  answerRefused(endpoint: string): void {
+    this.refusingEndpoints.add(endpoint);
+  }
+
   answerFailure(endpoint: string): void {
     this.failingEndpoints.add(endpoint);
   }
@@ -53,6 +61,7 @@ export class FakePushSender implements PushSender {
     this.attempts.length = 0;
     this.goneEndpoints.clear();
     this.failingEndpoints.clear();
+    this.refusingEndpoints.clear();
   }
 
   endpointsPushed(): string[] {

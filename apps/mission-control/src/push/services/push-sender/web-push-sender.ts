@@ -51,7 +51,7 @@ export class WebPushSender implements PushSender {
       const answer = PushServiceAnswers.ofFailure(
         cause instanceof Error ? cause : new Error(String(cause)),
       );
-      if (answer === 'gone') {
+      if (answer === 'gone' || answer === 'refused') {
         return answer;
       }
       throw answer;

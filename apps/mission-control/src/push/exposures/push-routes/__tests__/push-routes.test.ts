@@ -10,10 +10,20 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 const endpoint = 'https://push.example.com/send/abc123';
-const keys = {
-  p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA',
-  auth: 'tBHItJI5svbpez7KI4CCXg',
-};
+
+class Key {
+  static bytes(props: { length: number; first?: number }): string {
+    return Buffer.concat([
+      Buffer.from([props.first ?? 1]),
+      Buffer.alloc(props.length - 1, 7),
+    ]).toString('base64url');
+  }
+}
+
+const p256dh = Key.bytes({ length: 65, first: 0x04 });
+const auth = Key.bytes({ length: 16 });
+const keys = { p256dh, auth };
+const rotatedAuth = Key.bytes({ length: 16, first: 9 });
 
 const running: PushHarness[] = [];
 
@@ -133,13 +143,32 @@ describe('POST /api/push/subscriptions when it stores', () => {
     const response = await Served.subscribe({
       harness,
       userId: adaId,
-      body: { endpoint, keys: { ...keys, auth: 'rotatedAuthSecret' } },
+      body: { endpoint, keys: { ...keys, auth: rotatedAuth } },
     });
 
     expect(response.statusCode).toBe(204);
     expect(harness.subscriptions.rows).toEqual([
-      expect.objectContaining({ endpoint, auth: 'rotatedAuthSecret' }),
+      expect.objectContaining({ endpoint, auth: rotatedAuth }),
     ]);
+  });
+
+  it.each([
+    ['an FCM endpoint', 'https://fcm.googleapis.com/fcm/send/abc123'],
+    [
+      'a Mozilla endpoint',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc123',
+    ],
+  ])('stores %s', async (_label, pushEndpoint) => {
+    const harness = Served.harness();
+
+    const response = await Served.subscribe({
+      harness,
+      userId: adaId,
+      body: { endpoint: pushEndpoint, keys },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(harness.subscriptions.endpointsOf(adaId)).toEqual([pushEndpoint]);
   });
 
   it('needs a signed-in person', async () => {
@@ -162,6 +191,22 @@ describe('POST /api/push/subscriptions when it refuses', () => {
     ['a missing key', { endpoint, keys: { p256dh: keys.p256dh } }],
     ['no endpoint', { keys }],
     ['an endpoint that is not a URL', { endpoint: 'not a url', keys }],
+    ['an IPv4 endpoint', { endpoint: 'https://127.0.0.1/x', keys }],
+    ['an IPv6 endpoint', { endpoint: 'https://[::1]/x', keys }],
+    ['a localhost endpoint', { endpoint: 'https://localhost/x', keys }],
+    ['a single-label endpoint', { endpoint: 'https://intranet/x', keys }],
+    [
+      'a 64-byte p256dh',
+      { endpoint, keys: { auth, p256dh: Key.bytes({ length: 64, first: 4 }) } },
+    ],
+    [
+      'a p256dh without the 0x04 prefix',
+      { endpoint, keys: { auth, p256dh: Key.bytes({ length: 65, first: 2 }) } },
+    ],
+    [
+      'a 15-byte auth',
+      { endpoint, keys: { p256dh, auth: Key.bytes({ length: 15 }) } },
+    ],
   ])('rejects %s', async (_label, body) => {
     const harness = Served.harness();
 

@@ -4,7 +4,10 @@ import {
   type EventData,
   NeedsYouEvents,
 } from '#src/push/__tests__/support/needs-you-events.ts';
-import { notificationBodyLimit } from '#src/push/definitions/push-limits/push-limits.ts';
+import {
+  notificationBodyLimit,
+  notificationTitleLimit,
+} from '#src/push/definitions/push-limits/push-limits.ts';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
 
 const webOrigin = 'https://dash.example.com';
@@ -12,6 +15,15 @@ const webOrigin = 'https://dash.example.com';
 class Worded {
   static of(data: EventData) {
     return NeedsYouNotifications.from({ data, webOrigin });
+  }
+
+  static reporter(reporterName: string) {
+    return {
+      harness: 'claude-code',
+      machine: 'studio-mac',
+      benchId: 'studio-mac',
+      reporterName,
+    };
   }
 }
 
@@ -78,6 +90,63 @@ describe('NeedsYouNotifications for a question', () => {
     expect(notification.body).toBe(
       `${'🙂'.repeat(notificationBodyLimit - 1)}…`,
     );
+  });
+});
+
+describe('NeedsYouNotifications titles', () => {
+  const pushMessageLimitBytes = 4096;
+
+  it.each([
+    ['a subagent id', { agentId: 'a'.repeat(5000) }],
+    [
+      'a reporter name',
+      { agentId: null, where: Worded.reporter('r'.repeat(5000)) },
+    ],
+    ['emoji', { agentId: '🙂'.repeat(5000) }],
+  ])('cuts a very long %s to the limit with an ellipsis', (_label, item) => {
+    const notification = Worded.of(NeedsYouEvents.needsInput(item));
+
+    expect(Array.from(notification.title)).toHaveLength(notificationTitleLimit);
+    expect(notification.title.endsWith('…')).toBe(true);
+  });
+
+  it('keeps the whole payload far under a push message even with the longest body', () => {
+    const notification = Worded.of(
+      NeedsYouEvents.needsInput({
+        agentId: '🙂'.repeat(5000),
+        where: Worded.reporter('🙂'.repeat(5000)),
+        question: { text: '🙂'.repeat(5000) },
+      }),
+    );
+
+    expect(Array.from(notification.body)).toHaveLength(notificationBodyLimit);
+    expect(Buffer.byteLength(JSON.stringify(notification))).toBeLessThan(
+      pushMessageLimitBytes,
+    );
+  });
+
+  it('names a session that stopped responding by a very long reporter name within the limit', () => {
+    const notification = Worded.of(
+      NeedsYouEvents.needsInput({
+        kind: 'stopped_responding',
+        question: null,
+        agentId: null,
+        where: Worded.reporter('  long   name '.repeat(500)),
+      }),
+    );
+
+    expect(Array.from(notification.title).length).toBeLessThanOrEqual(
+      notificationTitleLimit,
+    );
+    expect(notification.title.endsWith('…')).toBe(true);
+  });
+
+  it('collapses whitespace in a title', () => {
+    const notification = Worded.of(
+      NeedsYouEvents.needsInput({ agentId: '  code \n reviewer ' }),
+    );
+
+    expect(notification.title).toBe('code reviewer');
   });
 });
 
