@@ -62,15 +62,17 @@ describe('SourcedBriefingSnapshot assembly', () => {
       5,
     ]);
     expect(
-      digest.connections.map(({ source, accountLogin, truncated }) => ({
+      digest.connections.map(({ source, accountLogin }) => ({
         source,
         accountLogin,
-        truncated,
       })),
     ).toEqual([
-      { source: 'objectives', accountLogin: 'acme', truncated: false },
-      { source: 'github', accountLogin: 'acme', truncated: false },
+      { source: 'objectives', accountLogin: 'acme' },
+      { source: 'github', accountLogin: 'acme' },
     ]);
+    for (const connection of digest.connections) {
+      expect(connection).not.toHaveProperty('truncated');
+    }
     expect(digest.counts).toEqual({
       objectives: 6,
       reviewRequests: 1,

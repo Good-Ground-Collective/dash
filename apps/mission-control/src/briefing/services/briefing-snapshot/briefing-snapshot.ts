@@ -152,7 +152,6 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
       source: 'objectives' | 'github';
       accountLogin: string;
       lastSyncedAt: string | null;
-      truncated: boolean | null;
       lastError: string | null;
     }[],
   ): BriefingConnectionDraft[] {
@@ -165,7 +164,6 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
           briefingLimits.nameLength,
         ),
         lastSyncedAt: connection.lastSyncedAt,
-        truncated: connection.truncated,
         lastError: BriefingText.capped(
           connection.lastError,
           briefingLimits.textLength,

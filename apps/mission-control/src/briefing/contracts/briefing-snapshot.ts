@@ -169,7 +169,6 @@ const connectionDraftSchema = z.object({
   source: z.enum(['objectives', 'github']),
   accountLogin: nameSchema,
   lastSyncedAt: timestampSchema.nullable(),
-  truncated: z.boolean().nullable(),
   lastError: textSchema.nullable(),
 });
 

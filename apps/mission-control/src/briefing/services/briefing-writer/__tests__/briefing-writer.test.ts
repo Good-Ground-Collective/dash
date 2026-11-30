@@ -341,7 +341,8 @@ describe('briefing instructions', () => {
     'Never state or invent a due date',
     'Work continues on X, Y and Z',
     'only items that are in the snapshot',
-    'stale, truncated or erroring',
+    'only when a source is stale or erroring',
+    'more than three hours before `takenAt`',
   ])('say %s', (phrase) => {
     expect(briefingInstructions).toContain(phrase);
   });
