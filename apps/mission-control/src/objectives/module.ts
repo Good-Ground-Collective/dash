@@ -8,8 +8,10 @@ import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
+import type { GithubProjectFollowListener } from '#src/connections/contracts/github-project-follow-listener.ts';
 import type { JiraFollowListener } from '#src/connections/contracts/jira-follow-listener.ts';
 import type { WebhookEventHandler } from '#src/connections/contracts/webhook-events.ts';
+import type { GithubProjectFollowReader } from '#src/connections/repositories/github-project-follows/github-project-follow-repository.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
@@ -46,6 +48,13 @@ const objectivesModulePropsSchema = z.object({
     .describe(
       'Opens the Projects token of a personal-account connection. Null leaves personal accounts unreadable.',
     ),
+  githubProjectFollows: z
+    .custom<GithubProjectFollowReader>()
+    .nullable()
+    .default(null)
+    .describe(
+      'The GitHub Projects followed on each connection. A connection that follows none reads its most recently updated Projects; null reads those for every connection.',
+    ),
   liveEvents: z.custom<LiveEvents>(),
 });
 
@@ -55,7 +64,12 @@ const objectivesModulePropsSchema = z.object({
  * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, and the resolve route for orphaned overlays.
  */
 export class ObjectivesModule
-  implements HttpModule, WorkflowModule, ConnectListener, JiraFollowListener
+  implements
+    HttpModule,
+    WorkflowModule,
+    ConnectListener,
+    JiraFollowListener,
+    GithubProjectFollowListener
 {
   readonly plugin: FastifyPluginAsyncZod;
   readonly reconcile: ObjectiveReconcile;
@@ -76,6 +90,7 @@ export class ObjectivesModule
       writer: props.writer,
       attention: props.attention,
       projectsTokens: props.projectsTokens,
+      projectFollows: props.githubProjectFollows,
     });
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,
@@ -119,7 +134,7 @@ export class ObjectivesModule
     await this.workflows.syncPerson({ userId: props.userId });
   }
 
-  /** Asks for a fresh read of the site, through the same throttled refresh a changed ticket causes on GitHub: at most one read every five minutes. */
+  /** Asks for a fresh read of the site or connection after its follows changed, through the same throttled refresh a changed ticket causes on GitHub: at most one read every five minutes. */
   async followsChanged(props: { connectionId: string }): Promise<void> {
     await this.workflows.requestRefresh({ connectionId: props.connectionId });
   }
