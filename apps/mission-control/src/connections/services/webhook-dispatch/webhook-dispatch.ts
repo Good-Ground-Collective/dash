@@ -52,8 +52,6 @@ export interface WebhookDispatch {
  * installation run one at a time, so a suspension and the unsuspension that lifts it can't read
  * the provider and then write their results in the opposite order; deliveries for different
  * installations, and those that change nothing, still run side by side.
- *
- * Attempts are enqueued on a partitioned queue, `webhook-dispatch-by-installation`.
  */
 export class DbosWebhookDispatch implements WebhookDispatch, WorkflowModule {
   private readonly registry: WebhookEventRegistry;
