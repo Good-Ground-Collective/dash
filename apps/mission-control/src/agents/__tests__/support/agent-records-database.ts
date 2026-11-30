@@ -5,12 +5,15 @@ import pg from 'pg';
 import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import type { AgentUsageSample } from '#src/agents/contracts/agent-session-usage.ts';
 import type { AgentHeartbeatRecord } from '#src/agents/contracts/agent-heartbeat.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { agentHeartbeatTable } from '#src/agents/repositories/agent-heartbeats/agent-heartbeats-table.ts';
 import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
+import { agentSessionUsageTable } from '#src/agents/repositories/agent-session-usage/agent-session-usage-table.ts';
+import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
 import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
@@ -32,6 +35,7 @@ export class AgentRecordsDatabase {
   readonly database: PostgresDatabase;
   readonly heartbeats: DrizzleAgentHeartbeatRepository;
   readonly sessions: DrizzleAgentSessionRepository;
+  readonly usage: DrizzleAgentSessionUsageRepository;
   readonly needsYou: DrizzleNeedsYouItemRepository;
 
   private constructor(props: z.input<typeof agentRecordsDatabasePropsSchema>) {
@@ -46,6 +50,9 @@ export class AgentRecordsDatabase {
     this.sessions = new DrizzleAgentSessionRepository({
       database: this.database,
     });
+    this.usage = new DrizzleAgentSessionUsageRepository({
+      database: this.database,
+    });
     this.needsYou = new DrizzleNeedsYouItemRepository({
       database: this.database,
     });
@@ -55,6 +62,7 @@ export class AgentRecordsDatabase {
     const orm = this.database.orm;
     await orm.delete(agentHeartbeatTable);
     await orm.delete(agentSessionTable);
+    await orm.delete(agentSessionUsageTable);
     await orm.delete(needsYouItemTable);
     await orm
       .delete(userTable)
@@ -80,6 +88,21 @@ export class AgentRecordsDatabase {
     );
   }
 
+  /** Sets when usage for `sessionId` last changed, on every row it has, or only on its `measure` rows when given. */
+  async usageChangedAt(props: {
+    sessionId: string;
+    at: Date;
+    measure?: string;
+  }): Promise<void> {
+    const measure =
+      props.measure === undefined
+        ? sql``
+        : sql` and measure = ${props.measure}`;
+    await this.database.orm.execute(
+      sql`update agent_session_usage set updated_at = ${props.at} where session_id = ${props.sessionId}${measure}`,
+    );
+  }
+
   async close(): Promise<void> {
     await this.database.close();
   }
@@ -95,6 +118,22 @@ export class AgentRecordsDatabase {
       reportedBy: reporterIds.bench,
       ...reporter,
       message: AgentHeartbeatFixtures.message(payload),
+    };
+  }
+
+  /** A usage sample for `session-a`: 100 input tokens of Claude Opus over the first ten seconds, with `overrides` laid over it. */
+  static usageSample(
+    overrides: Partial<AgentUsageSample> = {},
+  ): AgentUsageSample {
+    return {
+      sessionId: 'session-a',
+      measure: 'input_tokens',
+      model: 'claude-opus-4-5',
+      series: 'series-1',
+      startTimeUnixNano: 1_764_500_000_000_000_000n,
+      timeUnixNano: 1_764_500_010_000_000_000n,
+      value: 100,
+      ...overrides,
     };
   }
 

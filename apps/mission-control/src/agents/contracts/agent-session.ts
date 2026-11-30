@@ -8,6 +8,7 @@ import {
   agentHeartbeatWorkspaceSchema,
   reporterNameSchema,
 } from '#src/agents/contracts/agent-heartbeat.ts';
+import { agentSessionUsageSchema } from '#src/agents/contracts/agent-session-usage.ts';
 import { agentLivenessSchema } from '#src/agents/definitions/agent-liveness/agent-liveness.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -101,6 +102,11 @@ export const agentSessionSchema = z.object({
       'The session’s own state. `null` while only its subagents have reported.',
     ),
   subagents: z.array(subagentSchema).describe('Oldest first.'),
+  usage: agentSessionUsageSchema
+    .nullable()
+    .describe(
+      'Tokens and cost the session reported over OpenTelemetry, totalled across the whole session and its subagents. `null` until any arrives.',
+    ),
 });
 
 export type AgentSession = z.infer<typeof agentSessionSchema>;
