@@ -4,19 +4,14 @@ import {
   otlpMetricsRequestSchema,
   otlpMetricsResponseSchema,
 } from '#src/agents/contracts/otlp-metrics-request.ts';
-import { OtlpProtobufInvalidError } from '#src/agents/errors.ts';
 import type { AgentUsageIntake } from '#src/agents/services/agent-usage-intake/agent-usage-intake.ts';
-import {
-  type OtlpMetricsDecoder,
-  otlpMetricsDecoder,
-} from '#src/agents/services/otlp-metrics-decoder/otlp-metrics-decoder.ts';
+import { otlpMetricsDecoder } from '#src/agents/services/otlp-metrics-decoder/otlp-metrics-decoder.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 const otlpMetricsRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   usage: z.custom<AgentUsageIntake>(),
-  decoder: z.custom<OtlpMetricsDecoder>().default(otlpMetricsDecoder),
 });
 
 /**
@@ -28,13 +23,11 @@ const otlpMetricsRoutesPropsSchema = z.object({
 export class OtlpMetricsRoutes {
   private readonly authentication: AgentAuthentication;
   private readonly usage: AgentUsageIntake;
-  private readonly decoder: OtlpMetricsDecoder;
 
   constructor(props: z.input<typeof otlpMetricsRoutesPropsSchema>) {
     const parsed = otlpMetricsRoutesPropsSchema.parse(props);
     this.authentication = parsed.authentication;
     this.usage = parsed.usage;
-    this.decoder = parsed.decoder;
   }
 
   /** Registers the route in its own scope, so the protobuf body parser applies to it alone. */
@@ -45,13 +38,10 @@ export class OtlpMetricsRoutes {
         { parseAs: 'buffer' },
         (_request, body, done) => {
           try {
-            done(null, this.decoder.decode(Buffer.from(body)));
-          } catch (cause) {
-            done(
-              cause instanceof Error
-                ? cause
-                : new OtlpProtobufInvalidError({ cause }),
-            );
+            done(null, otlpMetricsDecoder.decode(Buffer.from(body)));
+          } catch (error) {
+            // SAFETY: the decoder throws only `OtlpProtobufInvalidError`, an `Error`.
+            done(error as Error);
           }
         },
       );

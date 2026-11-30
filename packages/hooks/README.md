@@ -157,7 +157,7 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://127.0.0.1:4318/v1/metrics
 ```
 
-Remove any `OTEL_EXPORTER_OTLP_HEADERS` that carried a collector's credentials; they now belong on that collector's entry in `upstreams`. The tee starts the way the relay does: after a hook writes a heartbeat, it starts a detached `dash-hooks tee` if none is running. It listens on `127.0.0.1` only and accepts `POST /v1/metrics`, as `application/json` or `application/x-protobuf`. It exits once nothing has been exported for 15 minutes and Dash has everything, and the next hook starts another.
+Only `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` changes. Logs and events keep their existing endpoint and `OTEL_EXPORTER_OTLP_HEADERS`, which still authenticate them to an existing collector. The tee ignores headers on incoming requests and builds outgoing headers only from each upstream's `headers` entry in `hooks.json`, so a metrics collector's credentials must also be listed on its `upstreams` entry. The tee starts the way the relay does: after a hook writes a heartbeat, it starts a detached `dash-hooks tee` if none is running. It listens on `127.0.0.1` only and accepts `POST /v1/metrics`, as `application/json` or `application/x-protobuf`. It exits once nothing has been exported for 15 minutes and Dash has everything, and the next hook starts another.
 
 How it behaves:
 
