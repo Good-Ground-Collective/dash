@@ -1,18 +1,29 @@
 import type { AgentSessionUsage } from '#lib/agents/agent-session-contracts.ts';
 
-const thresholds = [
-  { from: 1_000_000, divisor: 1_000_000, suffix: 'M' },
-  { from: 1_000, divisor: 1_000, suffix: 'k' },
+const units = [
+  { divisor: 1, suffix: '', decimals: 0 },
+  { divisor: 1_000, suffix: 'k', decimals: 1 },
+  { divisor: 1_000_000, suffix: 'M', decimals: 1 },
 ] as const;
 
 /** The words the Agents page uses for a session's tokens and cost. */
 export class AgentUsageWording {
   /** A token count short enough for a row: `950`, `1.2k`, `3.4M`. */
   static tokens(count: number): string {
-    const unit = thresholds.find((candidate) => count >= candidate.from);
-    if (unit === undefined) return String(Math.round(count));
-    const scaled = Math.round((count / unit.divisor) * 10) / 10;
-    return `${scaled}${unit.suffix}`;
+    let index = units.findLastIndex((unit) => count >= unit.divisor);
+    if (index < 0) index = 0;
+    for (;;) {
+      const unit = units[index];
+      const next = units[index + 1];
+      if (unit === undefined) return String(Math.round(count));
+      const factor = 10 ** unit.decimals;
+      const scaled = Math.round((count / unit.divisor) * factor) / factor;
+      if (next !== undefined && scaled >= next.divisor / unit.divisor) {
+        index += 1;
+        continue;
+      }
+      return `${scaled}${unit.suffix}`;
+    }
   }
 
   /** US dollars to the cent, with anything under a cent said as such. */

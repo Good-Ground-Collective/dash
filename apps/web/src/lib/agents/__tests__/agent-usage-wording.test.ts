@@ -11,6 +11,14 @@ describe('AgentUsageWording', () => {
     ).toEqual(['0', '950', '1k', '1.2k', '12.4k', '2.5M']);
   });
 
+  it('moves to the larger unit when rounding reaches it', () => {
+    expect(
+      [999, 999.5, 999_499, 999_950, 999_999].map((count) =>
+        AgentUsageWording.tokens(count),
+      ),
+    ).toEqual(['999', '1k', '999.5k', '1M', '1M']);
+  });
+
   it('says a cost in dollars and anything under a cent as such', () => {
     expect(AgentUsageWording.cost(0.42)).toBe('$0.42');
     expect(AgentUsageWording.cost(0.004)).toBe('<$0.01');
