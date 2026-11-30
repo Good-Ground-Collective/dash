@@ -175,12 +175,18 @@ export class PluginLauncherSandbox {
 
   /** Waits until the stub `npm` has been called `count` times. */
   async waitForNpmCalls(count: number): Promise<void> {
-    await this.waitUntil(async () => (await this.npmCalls()).length >= count);
+    await this.waitUntil(
+      `npm call count >= ${count}`,
+      async () => (await this.npmCalls()).length >= count,
+    );
   }
 
   /** Waits for a background refresh to release the install lock. */
   async settle(): Promise<void> {
-    await this.waitUntil(async () => !(await this.exists(this.lock)));
+    await this.waitUntil(
+      'install lock released',
+      async () => !(await this.exists(this.lock)),
+    );
   }
 
   /** Backdates the install lock, as if the process holding it died `minutes` ago. */
@@ -254,11 +260,15 @@ export class PluginLauncherSandbox {
     await rm(this.directory, { recursive: true, force: true });
   }
 
-  private async waitUntil(done: () => Promise<boolean>): Promise<void> {
+  private async waitUntil(
+    description: string,
+    done: () => Promise<boolean>,
+  ): Promise<void> {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       if (await done()) return;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    throw new Error(`Timed out after 5s waiting for ${description}`);
   }
 
   private async writeExecutable(file: string, contents: string): Promise<void> {
