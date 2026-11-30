@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -40,30 +41,36 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("find the user config directory: %w", err)
 	}
 
+	installer, serviceErr := newServiceInstaller(configDir)
 	daemon := &command.Daemon{
 		Keys:     keychain.Keychain{},
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
-		Service:  newServiceInstaller(configDir),
+		Service:  installer,
+
+		ServiceErr: serviceErr,
 
 		HTTPClient: &http.Client{Timeout: requestTimeout},
 	}
 	return daemon.Execute(ctx, os.Args[1:])
 }
 
-func newServiceInstaller(configDir string) *service.Installer {
+// newServiceInstaller returns a nil installer and a nil error when the
+// operating system has no supported service manager, and a nil installer with
+// the cause when it could not work out what to install.
+func newServiceInstaller(configDir string) (*service.Installer, error) {
 	executable, err := os.Executable()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("find the bench-daemon executable: %w", err)
 	}
 	executable, err = filepath.EvalSymlinks(executable)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("resolve the bench-daemon executable path: %w", err)
 	}
 	current, err := user.Current()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("resolve the current user: %w", err)
 	}
 
 	definition, err := service.For(runtime.GOOS, service.Environment{
@@ -73,8 +80,11 @@ func newServiceInstaller(configDir string) *service.Installer {
 		Username:   current.Username,
 		UID:        current.Uid,
 	})
-	if err != nil {
-		return nil
+	if errors.Is(err, service.ErrUnsupportedOS) {
+		return nil, nil
 	}
-	return &service.Installer{Definition: definition, Runner: service.ExecRunner{}, Out: os.Stdout}
+	if err != nil {
+		return nil, fmt.Errorf("define the %s service: %w", runtime.GOOS, err)
+	}
+	return &service.Installer{Definition: definition, Runner: service.ExecRunner{}, Out: os.Stdout}, nil
 }

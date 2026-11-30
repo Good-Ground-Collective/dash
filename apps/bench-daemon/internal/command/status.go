@@ -51,6 +51,9 @@ func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (standards.
 
 func (d *Daemon) reportService() {
 	if d.Service == nil {
+		if d.ServiceErr != nil {
+			d.say("Service unavailable: %v.", d.ServiceErr)
+		}
 		return
 	}
 	if !d.Service.Installed() {

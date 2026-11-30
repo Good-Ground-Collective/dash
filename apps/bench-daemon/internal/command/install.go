@@ -20,7 +20,7 @@ func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
 		return err
 	}
 	if d.Service == nil {
-		return ErrNoServiceManager
+		return d.serviceUnavailable()
 	}
 	return d.Service.Install(ctx, dryRun)
 }
@@ -30,7 +30,7 @@ func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
 // run and remove and changes nothing.
 func (d *Daemon) Uninstall(ctx context.Context, dryRun bool) error {
 	if d.Service == nil {
-		return ErrNoServiceManager
+		return d.serviceUnavailable()
 	}
 	return d.Service.Uninstall(ctx, dryRun)
 }

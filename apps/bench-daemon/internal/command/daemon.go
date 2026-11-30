@@ -47,6 +47,11 @@ type Daemon struct {
 	// A nil Service means this operating system has none the daemon supports.
 	Service *service.Installer
 
+	// ServiceErr is why Service could not be built, when that was not because
+	// the operating system has no supported service manager. It is ignored when
+	// Service is set.
+	ServiceErr error
+
 	// WaitBetweenPolls pauses while pairing waits for approval. A nil func
 	// means a real timer.
 	WaitBetweenPolls pairing.WaitFunc
@@ -78,4 +83,14 @@ func (d *Daemon) loadPairedBench() (pairedBench, error) {
 
 func (d *Daemon) say(format string, args ...any) {
 	_, _ = fmt.Fprintf(d.Out, format+"\n", args...)
+}
+
+// serviceUnavailable says why there is no Service to install into: the cause
+// when building it failed, or ErrNoServiceManager when the operating system has
+// none the daemon supports.
+func (d *Daemon) serviceUnavailable() error {
+	if d.ServiceErr != nil {
+		return d.ServiceErr
+	}
+	return ErrNoServiceManager
 }
