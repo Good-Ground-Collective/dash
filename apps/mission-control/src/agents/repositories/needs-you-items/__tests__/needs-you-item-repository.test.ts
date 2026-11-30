@@ -8,6 +8,7 @@ import {
   it,
 } from 'vitest';
 
+import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import {
   AgentRecordsDatabase,
   reporterIds,
@@ -71,7 +72,7 @@ describe.skipIf(databaseUrl === null)('DrizzleNeedsYouItemRepository', () => {
     expect(repeat).toBeNull();
     expect(subagent).toMatchObject({ agentId: 'plan-1', question: null });
     expect(reopened?.id).not.toBe(first?.id);
-    expect(await needsYou.listOpen()).toHaveLength(2);
+    expect(await needsYou.listOpen(viewer)).toHaveLength(2);
   });
 
   it('resolves one row without touching its subagents, or the whole session', async () => {
@@ -94,7 +95,7 @@ describe.skipIf(databaseUrl === null)('DrizzleNeedsYouItemRepository', () => {
     expect(one[0]?.resolvedAt).not.toBeNull();
     expect(rest).toMatchObject([{ agentId: 'plan-1' }]);
     expect(again).toEqual([]);
-    expect(await needsYou.listOpen()).toMatchObject([
+    expect(await needsYou.listOpen(viewer)).toMatchObject([
       { reportedBy: reporterIds.other },
     ]);
   });
@@ -127,7 +128,9 @@ describe.skipIf(databaseUrl === null)(
         question: null,
       });
       expect(resolved).toMatchObject([{ id: stopped?.id }]);
-      expect(await needsYou.listOpen()).toMatchObject([{ id: asked?.id }]);
+      expect(await needsYou.listOpen(viewer)).toMatchObject([
+        { id: asked?.id },
+      ]);
     });
 
     it('lists open items newest first', async () => {
@@ -135,9 +138,9 @@ describe.skipIf(databaseUrl === null)(
       await needsYou.open({ ...session, agentId: 'a', question, kind });
       await needsYou.open({ ...session, agentId: 'b', question, kind });
 
-      const items = await needsYou.listOpen();
+      const items = await needsYou.listOpen(viewer);
 
-      expect(items.map((item) => item.agentId)).toEqual(['b', 'a']);
+      expect(items).toMatchObject([{ agentId: 'b' }, { agentId: 'a' }]);
     });
 
     it('lists at most the 100 newest open items', async () => {
@@ -151,11 +154,11 @@ describe.skipIf(databaseUrl === null)(
         });
       }
 
-      const items = await needsYou.listOpen();
+      const items = await needsYou.listOpen(viewer);
 
       expect(items).toHaveLength(100);
-      expect(items[0]?.agentId).toBe('agent-100');
-      expect(items.at(-1)?.agentId).toBe('agent-1');
+      expect(items[0]).toMatchObject({ agentId: 'agent-100' });
+      expect(items.at(-1)).toMatchObject({ agentId: 'agent-1' });
     });
   },
 );
@@ -183,7 +186,7 @@ describe.skipIf(databaseUrl === null)(
       );
 
       const opened = await needsYou.open(subagentItem);
-      const listed = await needsYou.listOpen();
+      const listed = await needsYou.listOpen(viewer);
       const resolved = await needsYou.resolveSession(session);
 
       expect(opened).toMatchObject({ where });
@@ -205,7 +208,7 @@ describe.skipIf(databaseUrl === null)(
       const opened = await needsYou.open(subagentItem);
 
       expect(opened?.where).toEqual({ ...where, machine: null });
-      expect(await needsYou.listOpen()).toMatchObject([
+      expect(await needsYou.listOpen(viewer)).toMatchObject([
         { where: { ...where, machine: null } },
       ]);
     });
@@ -250,7 +253,7 @@ describe.skipIf(databaseUrl === null)(
       const noRows = await needsYou.open(subagentItem);
 
       expect(noRows?.where).toBeNull();
-      expect(await needsYou.listOpen()).toMatchObject([
+      expect(await needsYou.listOpen(viewer)).toMatchObject([
         { id: noRows?.id, where: null },
       ]);
       const other = await needsYou.open({

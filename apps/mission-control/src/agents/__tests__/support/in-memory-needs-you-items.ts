@@ -1,6 +1,10 @@
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
-import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
-import type { NeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
+import type {
+  AgentNeedsYouItem,
+  NeedsYouItem,
+  ObjectiveNeedsYouItem,
+} from '#src/agents/contracts/needs-you-item.ts';
+import type { AgentNeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
 import type {
   InMemoryAgentRecords,
@@ -13,6 +17,7 @@ export class InMemoryNeedsYouItems
   implements NeedsYouItemRepository, InMemoryRollbackParticipant
 {
   readonly items: NeedsYouItem[] = [];
+  private readonly owners = new Map<string, string>();
   private readonly records: InMemoryAgentRecords | undefined;
 
   /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. */
@@ -34,8 +39,8 @@ export class InMemoryNeedsYouItems
     sessionId: string;
     agentId: string | null;
     question: AgentHeartbeatQuestion | null;
-    kind: NeedsYouKind;
-  }): Promise<NeedsYouItem | null> {
+    kind: AgentNeedsYouKind;
+  }): Promise<AgentNeedsYouItem | null> {
     const parentStatus =
       props.agentId === null
         ? null
@@ -46,6 +51,7 @@ export class InMemoryNeedsYouItems
 
     const alreadyOpen = this.items.some(
       (item) =>
+        item.kind !== 'orphaned_objective' &&
         item.resolvedAt === null &&
         item.reportedBy === props.reportedBy &&
         item.sessionId === props.sessionId &&
@@ -55,7 +61,7 @@ export class InMemoryNeedsYouItems
       return null;
     }
 
-    const item: NeedsYouItem = {
+    const item: AgentNeedsYouItem = {
       id: crypto.randomUUID(),
       reportedBy: props.reportedBy,
       sessionId: props.sessionId,
@@ -70,11 +76,60 @@ export class InMemoryNeedsYouItems
     return this.withCurrentWhere(item);
   }
 
+  async openForObjective(props: {
+    userId: string;
+    nodeId: string;
+    title: string | null;
+  }): Promise<ObjectiveNeedsYouItem | null> {
+    const alreadyOpen = this.items.some(
+      (item) =>
+        item.kind === 'orphaned_objective' &&
+        item.resolvedAt === null &&
+        this.owners.get(item.id) === props.userId &&
+        item.objective.nodeId === props.nodeId,
+    );
+    if (alreadyOpen) {
+      return null;
+    }
+
+    const item: ObjectiveNeedsYouItem = {
+      id: crypto.randomUUID(),
+      kind: 'orphaned_objective',
+      objective: { nodeId: props.nodeId, title: props.title },
+      openedAt: new Date().toISOString(),
+      resolvedAt: null,
+    };
+    this.items.push(item);
+    this.owners.set(item.id, props.userId);
+    return item;
+  }
+
+  async resolveForObjective(props: {
+    userId: string;
+    nodeId: string;
+    transaction?: unknown;
+  }): Promise<ObjectiveNeedsYouItem[]> {
+    const resolved: ObjectiveNeedsYouItem[] = [];
+    for (const [index, item] of this.items.entries()) {
+      if (
+        item.kind === 'orphaned_objective' &&
+        item.resolvedAt === null &&
+        this.owners.get(item.id) === props.userId &&
+        item.objective.nodeId === props.nodeId
+      ) {
+        const closed = { ...item, resolvedAt: new Date().toISOString() };
+        this.items[index] = closed;
+        resolved.push(closed);
+      }
+    }
+    return resolved;
+  }
+
   async resolveOne(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
-  }): Promise<NeedsYouItem[]> {
+  }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
@@ -86,7 +141,7 @@ export class InMemoryNeedsYouItems
   async resolveSession(props: {
     reportedBy: string;
     sessionId: string;
-  }): Promise<NeedsYouItem[]> {
+  }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
@@ -97,7 +152,7 @@ export class InMemoryNeedsYouItems
   async resolveStopped(props: {
     reportedBy: string;
     sessionId: string;
-  }): Promise<NeedsYouItem[]> {
+  }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
@@ -106,22 +161,29 @@ export class InMemoryNeedsYouItems
     );
   }
 
-  async listOpen(): Promise<NeedsYouItem[]> {
+  async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
     return this.items
-      .filter((item) => item.resolvedAt === null)
+      .filter(
+        (item) =>
+          item.resolvedAt === null &&
+          (item.kind !== 'orphaned_objective' ||
+            this.owners.get(item.id) === props.userId),
+      )
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
-      .map((item) => this.withCurrentWhere(item));
+      .map((item) =>
+        item.kind === 'orphaned_objective' ? item : this.withCurrentWhere(item),
+      );
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */
-  private withCurrentWhere(item: NeedsYouItem): NeedsYouItem {
+  private withCurrentWhere(item: AgentNeedsYouItem): AgentNeedsYouItem {
     return { ...item, where: this.whereOf(item) };
   }
 
   private whereOf(props: {
     reportedBy: string;
     sessionId: string;
-  }): NeedsYouItem['where'] {
+  }): AgentNeedsYouItem['where'] {
     const states = this.records?.sessionStates(props) ?? [];
     const own = states.find((state) => state.agentId === null);
     const source =
@@ -143,11 +205,15 @@ export class InMemoryNeedsYouItems
   }
 
   private resolveWhere(
-    matches: (item: NeedsYouItem) => boolean,
-  ): NeedsYouItem[] {
-    const resolved: NeedsYouItem[] = [];
+    matches: (item: AgentNeedsYouItem) => boolean,
+  ): AgentNeedsYouItem[] {
+    const resolved: AgentNeedsYouItem[] = [];
     for (const [index, item] of this.items.entries()) {
-      if (item.resolvedAt === null && matches(item)) {
+      if (
+        item.kind !== 'orphaned_objective' &&
+        item.resolvedAt === null &&
+        matches(item)
+      ) {
         const closed = { ...item, resolvedAt: new Date().toISOString() };
         this.items[index] = closed;
         resolved.push(this.withCurrentWhere(closed));

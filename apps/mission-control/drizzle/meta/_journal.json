@@ -211,6 +211,13 @@
       "when": 1795985781896,
       "tag": "0029_objective_overlay_orphans",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795998571986,
+      "tag": "0030_needs_you_objective_items",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   it,
 } from 'vitest';
 
+import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import {
   AgentRecordsDatabase,
   reporterIds,
@@ -77,7 +78,7 @@ describe.skipIf(databaseUrl === null)(
 
       await fixture.tick(31);
 
-      const open = await fixture.records.needsYou.listOpen();
+      const open = await fixture.records.needsYou.listOpen(viewer);
       expect(open).toMatchObject([
         { sessionId: 'quiet', agentId: null, kind: 'stopped_responding' },
       ]);
@@ -100,7 +101,9 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
       resolveOne: (props) => real.resolveOne(props),
       resolveSession: (props) => real.resolveSession(props),
       resolveStopped: (props) => real.resolveStopped(props),
-      listOpen: () => real.listOpen(),
+      openForObjective: (props) => real.openForObjective(props),
+      resolveForObjective: (props) => real.resolveForObjective(props),
+      listOpen: (props) => real.listOpen(props),
     };
 
     const thrown = await fixture.sweepWith({
@@ -110,13 +113,13 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
 
     expect(thrown).toBeInstanceOf(AggregateError);
     expect(await fixture.liveness()).toEqual({ quiet: 'live' });
-    expect(await real.listOpen()).toEqual([]);
+    expect(await real.listOpen(viewer)).toEqual([]);
     expect(fixture.published).toEqual([]);
 
     await fixture.tick(32);
 
     expect(await fixture.liveness()).toEqual({ quiet: 'lost' });
-    expect(await real.listOpen()).toMatchObject([
+    expect(await real.listOpen(viewer)).toMatchObject([
       { sessionId: 'quiet', kind: 'stopped_responding' },
     ]);
   }, 30_000);
