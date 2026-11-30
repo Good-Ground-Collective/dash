@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { agentHeartbeatQuestionSchema } from '#src/agents/contracts/agent-heartbeat.ts';
-import { needsYouKindSchema } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
+import { agentNeedsYouKindSchema } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -18,8 +18,8 @@ export const needsYouWhereSchema = z.object({
 
 export type NeedsYouWhere = z.infer<typeof needsYouWhereSchema>;
 
-/** Something waiting on a person. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
-export const needsYouItemSchema = z.object({
+/** An agent waiting on a person. */
+export const agentNeedsYouItemSchema = z.object({
   id: z.uuid(),
   reportedBy: z
     .uuid()
@@ -29,7 +29,7 @@ export const needsYouItemSchema = z.object({
     .string()
     .nullable()
     .describe('The subagent that asked. `null` for the session itself.'),
-  kind: needsYouKindSchema,
+  kind: agentNeedsYouKindSchema,
   question: agentHeartbeatQuestionSchema
     .nullable()
     .describe(
@@ -48,6 +48,33 @@ export const needsYouItemSchema = z.object({
     ),
 });
 
+/** An objective setting whose initiative or epic is gone from the trackers, waiting on its owner. Only the owner is ever sent it. */
+export const objectiveNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('orphaned_objective'),
+  objective: z.object({
+    nodeId: z.string(),
+    title: z
+      .string()
+      .nullable()
+      .describe('The last title the trackers reported. `null` when unknown.'),
+  }),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When the owner decided, the orphan expired or the node came back. `null` while it is open.',
+    ),
+});
+
+/** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
+export const needsYouItemSchema = z.discriminatedUnion('kind', [
+  agentNeedsYouItemSchema,
+  objectiveNeedsYouItemSchema,
+]);
+
+export type AgentNeedsYouItem = z.infer<typeof agentNeedsYouItemSchema>;
+export type ObjectiveNeedsYouItem = z.infer<typeof objectiveNeedsYouItemSchema>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
 
 export const needsYouItemsSchema = z.object({

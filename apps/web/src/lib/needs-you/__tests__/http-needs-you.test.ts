@@ -56,7 +56,9 @@ describe('HttpNeedsYou', () => {
       'https://api.example.test/mc/api/needs-you',
     );
     expect(recording.calls[0]?.init?.credentials).toBe('include');
-    expect(items[0]?.question?.text).toBe('<b>Which</b> path?');
+    expect(items[0]).toMatchObject({
+      question: { text: '<b>Which</b> path?' },
+    });
     expect(items[0]?.openedAt).toEqual(new Date('2026-11-27T12:00:00.000Z'));
   });
 

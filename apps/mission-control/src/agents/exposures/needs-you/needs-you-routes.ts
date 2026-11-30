@@ -12,7 +12,7 @@ const needsYouRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** `GET /api/needs-you`, for a signed-in person: the 100 newest open items, newest first. */
+/** `GET /api/needs-you`, for a signed-in person: the 100 newest open items, newest first: every agent item and the person's own orphaned objectives. */
 export class NeedsYouRoutes {
   private readonly items: NeedsYouItemRepository;
   private readonly person: SignedInPerson;
@@ -28,10 +28,11 @@ export class NeedsYouRoutes {
       '/api/needs-you',
       { schema: { response: { 200: needsYouItemsSchema } } },
       async (request) => {
-        if ((await this.person.of(request)) === null) {
+        const userId = await this.person.of(request);
+        if (userId === null) {
           throw new NeedsYouSignInRequiredError();
         }
-        return { items: await this.items.listOpen() };
+        return { items: await this.items.listOpen({ userId }) };
       },
     );
   }
