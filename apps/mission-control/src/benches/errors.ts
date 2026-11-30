@@ -41,11 +41,11 @@ export class BenchReportRetentionNotRegisteredError extends Error {
   }
 }
 
-/** A bench's state was read for an account that has no bench id, straight after the report that wrote it. */
-export class BenchStateNotRecordedError extends Error {
-  override name = 'BenchStateNotRecordedError';
+/** A bench state was asked of a service account that has no bench id, so it is not a bench account. */
+export class NotABenchAccountError extends Error {
+  override name = 'NotABenchAccountError';
 
   constructor() {
-    super('No bench state is held for the account that just reported');
+    super('This service account is not a bench account');
   }
 }

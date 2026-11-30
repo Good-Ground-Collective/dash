@@ -12,13 +12,11 @@ import type {
   BenchState,
   BenchStateChange,
 } from '#src/benches/contracts/bench-state.ts';
-import { benchSampleRetentionHours } from '#src/benches/definitions/bench-retention/bench-retention.ts';
+import { BenchRollupBuckets } from '#src/benches/definitions/bench-rollup-buckets/bench-rollup-buckets.ts';
 import { BenchMismatchError } from '#src/benches/errors.ts';
 import type { BenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-
-const hourMilliseconds = 60 * 60 * 1000;
 
 const callerCheckedBenchReportsPropsSchema = z.object({
   states: z.custom<BenchStateRepository>(),
@@ -33,7 +31,7 @@ export interface BenchReports {
     benchId: string;
     message: BenchInfoMessage;
   }): Promise<BenchState>;
-  /** Stores a sample once per `sampledAt`, so a daemon can resend after an outage. A sample older than raw samples are kept is dropped. Reporting at all counts as the bench being heard from. */
+  /** Stores a sample once per `sampledAt`, so a daemon can resend after an outage. A sample before the raw samples cutoff (`BenchRollupBuckets.rawSamplesCutoff`, shared with pruning and history) is dropped as `expired`. Only a newly stored sample at least as new as the newest already stored counts as the bench being heard from: it sets `lastReportedAt` and publishes `bench.updated`. A `duplicate`, an `expired` sample and an older backlog sample that is stored but not the newest leave the bench state untouched and publish nothing. */
   reportMetrics(props: {
     caller: AgentCaller;
     benchId: string;
@@ -53,7 +51,7 @@ export interface BenchReports {
   }): Promise<BenchState>;
 }
 
-/** Accepts reports only from the key of the bench they name, and publishes `bench.updated` to the workspace each time a report is stored. */
+/** Accepts reports only from the key of the bench they name, and publishes `bench.updated` to the workspace each time a report that counts is stored. */
 export class CallerCheckedBenchReports implements BenchReports {
   private readonly states: BenchStateRepository;
   private readonly samples: BenchMetricSampleRepository;
@@ -85,17 +83,21 @@ export class CallerCheckedBenchReports implements BenchReports {
   }): Promise<BenchMetricsReceipt> {
     CallerCheckedBenchReports.checkCaller(props);
     const { payload } = props.message;
-    const oldestKept =
-      Date.now() - benchSampleRetentionHours * hourMilliseconds;
-    if (Date.parse(payload.sampledAt) < oldestKept) {
+    const sampledAt = new Date(payload.sampledAt);
+    if (sampledAt < BenchRollupBuckets.rawSamplesCutoff(new Date())) {
       return { outcome: 'expired' };
     }
 
+    const newest = await this.samples.latestSampledAt({
+      principalId: props.caller.principalId,
+    });
     const outcome = await this.samples.record({
       principalId: props.caller.principalId,
       sample: payload,
     });
-    await this.store({ caller: props.caller, change: {} });
+    if (outcome === 'created' && (newest === null || sampledAt >= newest)) {
+      await this.store({ caller: props.caller, change: {} });
+    }
     return { outcome };
   }
 

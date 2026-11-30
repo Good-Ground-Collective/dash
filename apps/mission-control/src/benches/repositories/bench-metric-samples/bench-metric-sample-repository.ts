@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, lte } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -17,6 +17,8 @@ export interface BenchMetricSampleRepository {
     principalId: string;
     sample: BenchMetricSample;
   }): Promise<'created' | 'duplicate'>;
+  /** When the newest sample stored for the bench account was taken, or `null` when it has none. */
+  latestSampledAt(props: { principalId: string }): Promise<Date | null>;
   /** The samples of the bench with this id taken from `from` to `until`, both included, oldest first. */
   listBetween(props: {
     benchId: string;
@@ -52,6 +54,16 @@ export class DrizzleBenchMetricSampleRepository implements BenchMetricSampleRepo
       })
       .returning({ sampledAt: benchMetricSampleTable.sampledAt });
     return inserted.length === 0 ? 'duplicate' : 'created';
+  }
+
+  async latestSampledAt(props: { principalId: string }): Promise<Date | null> {
+    const [row] = await this.database.orm
+      .select({ sampledAt: benchMetricSampleTable.sampledAt })
+      .from(benchMetricSampleTable)
+      .where(eq(benchMetricSampleTable.serviceProfileId, props.principalId))
+      .orderBy(desc(benchMetricSampleTable.sampledAt))
+      .limit(1);
+    return row?.sampledAt ?? null;
   }
 
   async listBetween(props: {

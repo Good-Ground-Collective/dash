@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 describe('GET /api/benches', () => {
-  it('lists every bench with what it last reported, including one that has not reported', async () => {
+  it('lists every bench by bench id, with what it last reported, including one that has not reported', async () => {
     await served.authorizationFor({
       kind: 'bench',
       name: 'Quiet Mac',
@@ -40,8 +40,8 @@ describe('GET /api/benches', () => {
     const response = await served.get({ url: '/api/benches' });
 
     expect(response.body['benches']).toMatchObject([
-      { benchId: 'studio-mac', info: { hostname: 'studio-mac.local' } },
       { benchId: 'quiet-mac', info: null, lastReportedAt: null },
+      { benchId: 'studio-mac', info: { hostname: 'studio-mac.local' } },
     ]);
   });
 

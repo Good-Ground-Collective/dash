@@ -122,7 +122,7 @@ describe('POST /api/benches/:benchId/metrics', () => {
     ]);
   });
 
-  it('drops a sample older than raw samples are kept', async () => {
+  it('drops a sample older than raw samples are kept, without counting as the bench being heard from', async () => {
     const response = await served.report({
       benchId: 'studio-mac',
       report: 'metrics',
@@ -132,9 +132,96 @@ describe('POST /api/benches/:benchId/metrics', () => {
 
     expect(response).toEqual({ statusCode: 200, body: { outcome: 'expired' } });
     expect(served.records.samples).toEqual([]);
+    expect(served.published).toEqual([]);
+    expect(
+      (await served.records.find({ benchId: 'studio-mac' }))?.lastReportedAt,
+    ).toBeNull();
+  });
+});
+
+describe('POST /api/benches/:benchId/metrics expiry', () => {
+  it('accepts a sample in the first window kept and drops one in the window before it, when the clock is not on a window boundary', async () => {
+    vi.setSystemTime(new Date('2026-11-30T12:02:00.000Z'));
+
+    const boundaryWindow = await served.report({
+      benchId: 'studio-mac',
+      report: 'metrics',
+      authorization,
+      message: BenchFixtures.metrics('2026-11-28T12:03:00.000Z'),
+    });
+    const keptWindow = await served.report({
+      benchId: 'studio-mac',
+      report: 'metrics',
+      authorization,
+      message: BenchFixtures.metrics('2026-11-28T12:05:00.000Z'),
+    });
+
+    expect(boundaryWindow.body).toEqual({ outcome: 'expired' });
+    expect(keptWindow.body).toEqual({ outcome: 'created' });
+    expect(served.records.samples).toMatchObject([
+      { sample: { sampledAt: '2026-11-28T12:05:00.000Z' } },
+    ]);
+  });
+});
+
+describe('POST /api/benches/:benchId/metrics publishing', () => {
+  it('does not publish again for a duplicate sample', async () => {
+    const message = BenchFixtures.metrics('2026-11-30T11:59:30.000Z');
+    await served.report({
+      benchId: 'studio-mac',
+      report: 'metrics',
+      authorization,
+      message,
+    });
+    vi.setSystemTime(new Date('2026-11-30T12:00:30.000Z'));
+
+    await served.report({
+      benchId: 'studio-mac',
+      report: 'metrics',
+      authorization,
+      message: { ...message, id: crypto.randomUUID() },
+    });
+
+    expect(served.published).toHaveLength(1);
+    expect(
+      (await served.records.find({ benchId: 'studio-mac' }))?.lastReportedAt,
+    ).toBe('2026-11-30T12:00:00.000Z');
   });
 
-  it('counts a sample as the bench being heard from, and publishes it', async () => {
+  it('stores a backlog flush without publishing for samples older than the newest, and still publishes a fresh sample', async () => {
+    for (const sampledAt of [
+      '2026-11-30T11:59:00.000Z',
+      '2026-11-30T11:30:00.000Z',
+      '2026-11-30T11:40:00.000Z',
+    ]) {
+      await served.report({
+        benchId: 'studio-mac',
+        report: 'metrics',
+        authorization,
+        message: BenchFixtures.metrics(sampledAt),
+      });
+    }
+
+    expect(served.records.samples).toHaveLength(3);
+    expect(served.published).toHaveLength(1);
+
+    vi.setSystemTime(new Date('2026-11-30T12:01:00.000Z'));
+    await served.report({
+      benchId: 'studio-mac',
+      report: 'metrics',
+      authorization,
+      message: BenchFixtures.metrics('2026-11-30T12:00:30.000Z'),
+    });
+
+    expect(served.published).toHaveLength(2);
+    expect(served.published[1]).toMatchObject({
+      data: { lastReportedAt: '2026-11-30T12:01:00.000Z' },
+    });
+  });
+});
+
+describe('POST /api/benches/:benchId/metrics fresh samples', () => {
+  it('counts a fresh sample as the bench being heard from, and publishes it', async () => {
     await served.report({
       benchId: 'studio-mac',
       report: 'metrics',

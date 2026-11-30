@@ -1,14 +1,11 @@
 import { z } from 'zod';
 
 import type { BenchMetricSeries } from '#src/benches/contracts/bench-metrics.ts';
-import { benchSampleRetentionHours } from '#src/benches/definitions/bench-retention/bench-retention.ts';
 import { BenchRollupBuckets } from '#src/benches/definitions/bench-rollup-buckets/bench-rollup-buckets.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import type { BenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
 import type { BenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
-
-const hourMilliseconds = 60 * 60 * 1000;
 
 const rollupBoundaryBenchMetricHistoryPropsSchema = z.object({
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
@@ -17,7 +14,7 @@ const rollupBoundaryBenchMetricHistoryPropsSchema = z.object({
 });
 
 export interface BenchMetricHistory {
-  /** What a bench measured from `from` to `to`. The last 48 hours come as full-detail samples and anything earlier as 5-minute rollups, so the two never overlap: rollups stop at the first window boundary at or after the oldest raw sample kept. */
+  /** What a bench measured from `from` to `to`. The last 48 hours come as full-detail samples and anything earlier as 5-minute rollups, so the two never overlap: rollups stop at the raw samples cutoff, the first window boundary at or after 48 hours ago. */
   between(props: {
     benchId: string;
     from: Date;
@@ -51,9 +48,7 @@ export class RollupBoundaryBenchMetricHistory implements BenchMetricHistory {
       throw new BenchNotFoundError({ benchId: props.benchId });
     }
 
-    const boundary = BenchRollupBuckets.firstStartAtOrAfter(
-      new Date(Date.now() - benchSampleRetentionHours * hourMilliseconds),
-    );
+    const boundary = BenchRollupBuckets.rawSamplesCutoff(new Date());
     const rawFrom = new Date(
       Math.max(props.from.getTime(), boundary.getTime()),
     );

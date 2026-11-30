@@ -13,7 +13,6 @@ import {
   benchIds,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
-import { BenchReportRetentionWorkflows } from '#src/benches/services/bench-report-retention-workflows/bench-report-retention-workflows.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: BenchRecordsDatabase | undefined;
@@ -35,7 +34,7 @@ afterAll(async () => {
   await store?.close();
 });
 
-const wholeDay = {
+const wholeYear = {
   from: new Date('2026-01-01T00:00:00.000Z'),
   until: new Date('2027-01-01T00:00:00.000Z'),
 };
@@ -73,8 +72,8 @@ withDatabase('DrizzleBenchMetricRollupRepository', () => {
     expect(
       await rollups.listStartingBetween({
         benchId: 'studio-mac',
-        from: wholeDay.from,
-        before: wholeDay.until,
+        from: wholeYear.from,
+        before: wholeYear.until,
       }),
     ).toEqual([
       {
@@ -113,8 +112,8 @@ withDatabase('DrizzleBenchMetricRollupRepository benches', () => {
 
     const other = await rollups.listStartingBetween({
       benchId: 'other-mac',
-      from: wholeDay.from,
-      before: wholeDay.until,
+      from: wholeYear.from,
+      before: wholeYear.until,
     });
     expect(other).toMatchObject([
       { sampleCount: 1, cpuPercent: { average: 90 } },
@@ -156,8 +155,8 @@ withDatabase('DrizzleBenchMetricRollupRepository late samples', () => {
     expect(
       await rollups.listStartingBetween({
         benchId: 'studio-mac',
-        from: wholeDay.from,
-        before: wholeDay.until,
+        from: wholeYear.from,
+        before: wholeYear.until,
       }),
     ).toMatchObject([
       { sampleCount: 2, cpuPercent: { average: 50, maximum: 80 } },
@@ -165,42 +164,36 @@ withDatabase('DrizzleBenchMetricRollupRepository late samples', () => {
   });
 });
 
-withDatabase('DrizzleBenchMetricRollupRepository retention', () => {
-  it('keeps samples at full detail for 48 hours and rollups for 90 days, and nothing older', async () => {
+withDatabase('DrizzleBenchMetricRollupRepository pruning', () => {
+  it('deletes rollups of windows that started before the cutoff, keeping one that starts at it', async () => {
     const { samples, rollups } = BenchRecordsDatabase.required(store);
-    const workflows = new BenchReportRetentionWorkflows({ samples, rollups });
-    const taken = [
-      '2026-08-30T12:01:00.000Z',
-      '2026-09-01T12:01:00.000Z',
-      '2026-11-28T11:59:00.000Z',
-      '2026-11-28T12:01:00.000Z',
-    ];
-    for (const sampledAt of taken) {
+    for (const sampledAt of [
+      '2026-09-01T11:59:00.000Z',
+      '2026-09-01T12:00:00.000Z',
+    ]) {
       await samples.record({
         principalId: benchIds.studioMac,
         sample: BenchFixtures.sample(sampledAt),
       });
     }
+    await rollups.rollUpFinished({
+      before: new Date('2026-09-02T00:00:00.000Z'),
+      rolledUpAt: new Date('2026-09-02T00:00:00.000Z'),
+    });
 
-    await workflows.run({ now: new Date('2026-11-30T12:00:00.000Z') });
+    const deleted = await rollups.deleteStartingBefore({
+      cutoff: new Date('2026-09-01T12:00:00.000Z'),
+    });
 
-    expect(
-      (await samples.listBetween({ benchId: 'studio-mac', ...wholeDay })).map(
-        (sample) => sample.sampledAt,
-      ),
-    ).toEqual(['2026-11-28T12:01:00.000Z']);
+    expect(deleted).toBe(1);
     expect(
       (
         await rollups.listStartingBetween({
           benchId: 'studio-mac',
-          from: wholeDay.from,
-          before: wholeDay.until,
+          from: wholeYear.from,
+          before: wholeYear.until,
         })
       ).map((rollup) => rollup.bucketStart),
-    ).toEqual([
-      '2026-09-01T12:00:00.000Z',
-      '2026-11-28T11:55:00.000Z',
-      '2026-11-28T12:00:00.000Z',
-    ]);
+    ).toEqual(['2026-09-01T12:00:00.000Z']);
   });
 });

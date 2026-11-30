@@ -1,10 +1,7 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
-import {
-  benchRollupRetentionDays,
-  benchSampleRetentionHours,
-} from '#src/benches/definitions/bench-retention/bench-retention.ts';
+import { benchRollupRetentionDays } from '#src/benches/definitions/bench-retention/bench-retention.ts';
 import { BenchRollupBuckets } from '#src/benches/definitions/bench-rollup-buckets/bench-rollup-buckets.ts';
 import { BenchReportRetentionNotRegisteredError } from '#src/benches/errors.ts';
 import type { BenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
@@ -12,8 +9,7 @@ import type { BenchMetricSampleRepository } from '#src/benches/repositories/benc
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const scheduleName = 'bench-report-retention-five-minutes';
-const hourMilliseconds = 60 * 60 * 1000;
-const dayMilliseconds = 24 * hourMilliseconds;
+const dayMilliseconds = 24 * 60 * 60 * 1000;
 
 const benchReportRetentionWorkflowsPropsSchema = z.object({
   samples: z.custom<Pick<BenchMetricSampleRepository, 'deleteSampledBefore'>>(),
@@ -24,20 +20,17 @@ const benchReportRetentionWorkflowsPropsSchema = z.object({
         'rollUpFinished' | 'deleteStartingBefore'
       >
     >(),
-  sampleRetentionHours: z.int().positive().default(benchSampleRetentionHours),
-  rollupRetentionDays: z.int().positive().default(benchRollupRetentionDays),
 });
 
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
-/** What one run did. */
 export interface BenchReportRetentionOutcome {
   windowsRolledUp: number;
   samplesDeleted: number;
   rollupsDeleted: number;
 }
 
-/** Every five minutes, writes the rollup of each 5-minute window that has finished and then deletes raw samples older than 48 hours and rollups older than 90 days. Rolling up comes first, so a sample is always in a rollup before it can be pruned. A window rolled up before a late sample arrived is rewritten on the run after it arrives. */
+/** Every five minutes, writes the rollup of each 5-minute window that has finished and then deletes raw samples before the first window boundary at or after 48 hours ago and rollups older than 90 days. Rolling up comes first, so a sample is always in a rollup before it can be pruned. A window rolled up before a late sample arrived is rewritten on the run after it arrives. */
 export class BenchReportRetentionWorkflows implements WorkflowModule {
   private readonly samples: Pick<
     BenchMetricSampleRepository,
@@ -47,16 +40,12 @@ export class BenchReportRetentionWorkflows implements WorkflowModule {
     BenchMetricRollupRepository,
     'rollUpFinished' | 'deleteStartingBefore'
   >;
-  private readonly sampleRetentionHours: number;
-  private readonly rollupRetentionDays: number;
   private scheduled: ScheduledWorkflow | null = null;
 
   constructor(props: z.input<typeof benchReportRetentionWorkflowsPropsSchema>) {
     const parsed = benchReportRetentionWorkflowsPropsSchema.parse(props);
     this.samples = parsed.samples;
     this.rollups = parsed.rollups;
-    this.sampleRetentionHours = parsed.sampleRetentionHours;
-    this.rollupRetentionDays = parsed.rollupRetentionDays;
   }
 
   /** Rolls up, then prunes, as one run of the schedule does. */
@@ -73,19 +62,17 @@ export class BenchReportRetentionWorkflows implements WorkflowModule {
     });
   }
 
-  /** Deletes samples taken more than the sample retention before `now` and rollups of windows that started more than the rollup retention before it. */
+  /** Deletes samples taken before the raw samples cutoff of `now` (see `BenchRollupBuckets.rawSamplesCutoff`, a window start) and rollups of windows that started more than the rollup retention before it. */
   async prune(props: {
     now: Date;
   }): Promise<Omit<BenchReportRetentionOutcome, 'windowsRolledUp'>> {
     return {
       samplesDeleted: await this.samples.deleteSampledBefore({
-        cutoff: new Date(
-          props.now.getTime() - this.sampleRetentionHours * hourMilliseconds,
-        ),
+        cutoff: BenchRollupBuckets.rawSamplesCutoff(props.now),
       }),
       rollupsDeleted: await this.rollups.deleteStartingBefore({
         cutoff: new Date(
-          props.now.getTime() - this.rollupRetentionDays * dayMilliseconds,
+          props.now.getTime() - benchRollupRetentionDays * dayMilliseconds,
         ),
       }),
     };

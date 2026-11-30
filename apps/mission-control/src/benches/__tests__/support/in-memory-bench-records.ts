@@ -86,7 +86,9 @@ export class InMemoryBenchRecords
   }
 
   async list(): Promise<BenchState[]> {
-    return [...this.states.values()];
+    return [...this.states.values()].sort((a, b) =>
+      a.benchId.localeCompare(b.benchId),
+    );
   }
 
   async record(props: {
@@ -102,6 +104,13 @@ export class InMemoryBenchRecords
       this.samples.push({ ...props, rolledUp: false });
     }
     return repeated ? 'duplicate' : 'created';
+  }
+
+  async latestSampledAt(props: { principalId: string }): Promise<Date | null> {
+    const taken = this.samples
+      .filter((stored) => stored.principalId === props.principalId)
+      .map((stored) => Date.parse(stored.sample.sampledAt));
+    return taken.length === 0 ? null : new Date(Math.max(...taken));
   }
 
   async listBetween(props: {

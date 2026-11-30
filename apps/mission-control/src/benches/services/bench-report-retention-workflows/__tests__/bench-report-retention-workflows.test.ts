@@ -128,7 +128,40 @@ describe('BenchReportRetentionWorkflows pruning', () => {
       '2026-09-01T12:00:00.000Z',
     ]);
   });
+});
 
+describe('BenchReportRetentionWorkflows pruning between windows', () => {
+  it('prunes on a window boundary when it runs between boundaries, so no window is left partly pruned', async () => {
+    for (const sampledAt of [
+      '2026-11-28T12:03:00.000Z',
+      '2026-11-28T12:05:00.000Z',
+    ]) {
+      await records.record({
+        principalId,
+        sample: BenchFixtures.sample(sampledAt),
+      });
+    }
+
+    const outcome = await workflows.run({
+      now: new Date('2026-11-30T12:02:00.000Z'),
+    });
+
+    expect(outcome).toEqual({
+      windowsRolledUp: 2,
+      samplesDeleted: 1,
+      rollupsDeleted: 0,
+    });
+    expect(records.samples.map((stored) => stored.sample.sampledAt)).toEqual([
+      '2026-11-28T12:05:00.000Z',
+    ]);
+    expect(records.rollups.map((stored) => stored.rollup)).toMatchObject([
+      { bucketStart: '2026-11-28T12:00:00.000Z', sampleCount: 1 },
+      { bucketStart: '2026-11-28T12:05:00.000Z', sampleCount: 1 },
+    ]);
+  });
+});
+
+describe('BenchReportRetentionWorkflows activation', () => {
   it('refuses to activate before its workflow is registered', async () => {
     await expect(workflows.activate()).rejects.toThrow(
       BenchReportRetentionNotRegisteredError,

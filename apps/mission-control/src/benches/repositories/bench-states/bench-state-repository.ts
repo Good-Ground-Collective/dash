@@ -7,7 +7,7 @@ import type {
   BenchState,
   BenchStateChange,
 } from '#src/benches/contracts/bench-state.ts';
-import { BenchStateNotRecordedError } from '#src/benches/errors.ts';
+import { NotABenchAccountError } from '#src/benches/errors.ts';
 import { BenchStateRows } from '#src/benches/repositories/bench-states/bench-state-rows.ts';
 import { benchStateTable } from '#src/benches/repositories/bench-states/bench-states-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -58,7 +58,7 @@ export class DrizzleBenchStateRepository implements BenchStateRepository {
       eq(serviceProfileTable.principalId, props.principalId),
     );
     if (row === undefined) {
-      throw new BenchStateNotRecordedError();
+      throw new NotABenchAccountError();
     }
     return BenchStateRows.state(row);
   }

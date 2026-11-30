@@ -25,7 +25,6 @@ const benchesHarnessPropsSchema = z.object({
   cookie: z.string().min(1),
 });
 
-/** A JSON answer from Mission Control. */
 export interface BenchesResponse {
   statusCode: number;
   body: z.infer<typeof responseBodySchema>;

@@ -5,7 +5,7 @@ import type {
   BenchProcessesPayload,
   BenchState,
 } from '#src/benches/contracts/bench-state.ts';
-import { BenchStateNotRecordedError } from '#src/benches/errors.ts';
+import { NotABenchAccountError } from '#src/benches/errors.ts';
 
 /** A service account joined with the state it reported, as `select` answers it. */
 export interface BenchStateRow {
@@ -22,7 +22,7 @@ export interface BenchStateRow {
 export class BenchStateRows {
   static state(row: BenchStateRow): BenchState {
     if (row.benchId === null) {
-      throw new BenchStateNotRecordedError();
+      throw new NotABenchAccountError();
     }
     return {
       benchId: row.benchId,
