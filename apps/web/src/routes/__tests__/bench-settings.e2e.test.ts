@@ -14,6 +14,7 @@ class Section {
     await page.request.post(`${missionControl}/api/auth/__stub/reset`);
     await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
     await page.goto('/settings/benches');
+    await page.waitForLoadState('networkidle');
   }
 
   static bench(name: string) {
