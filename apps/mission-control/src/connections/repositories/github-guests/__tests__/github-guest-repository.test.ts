@@ -1,0 +1,205 @@
+import { eq } from 'drizzle-orm';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { DrizzleGithubGuestRepository } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
+import { connectionGithubGuestCredentialTable } from '#src/connections/repositories/github-guests/github-guests-table.ts';
+import {
+  adaId,
+  graceId,
+  ownedId,
+} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+
+const databaseUrl = inject('databaseUrl');
+let store: GithubRecordsDatabase | undefined;
+
+const firstId = '00000000-0000-4000-8000-0000000000e1';
+const secondId = '00000000-0000-4000-8000-0000000000e2';
+
+class Stored {
+  static guests() {
+    return new DrizzleGithubGuestRepository({
+      database: GithubRecordsDatabase.required(store).database,
+    });
+  }
+
+  static async save(
+    props: Partial<Parameters<DrizzleGithubGuestRepository['save']>[0]> = {},
+  ) {
+    return Stored.guests().save({
+      connectionId: firstId,
+      connectedBy: adaId,
+      organization: 'acme-widgets',
+      organizationId: '4242',
+      organizationUrl: 'https://github.com/acme-widgets',
+      viewerLogin: 'ada-example',
+      sealedToken: 'v1.first',
+      lastFour: 'wxyz',
+      expiresAt: new Date('2026-12-31T00:00:00Z'),
+      ...props,
+    });
+  }
+}
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    store = await GithubRecordsDatabase.open({
+      serverUrl: databaseUrl,
+      name: 'dash_test_github_guests',
+    });
+  }
+});
+
+beforeEach(async () => {
+  const database = GithubRecordsDatabase.required(store).database;
+  await store?.reset();
+  await database.orm.delete(userTable).where(eq(userTable.id, graceId));
+  await database.orm
+    .insert(userTable)
+    .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
+});
+
+afterAll(async () => {
+  await store?.close();
+});
+
+describe.skipIf(databaseUrl === null)('DrizzleGithubGuestRepository', () => {
+  it('stores an organization as a guest connection of the github provider with its credential', async () => {
+    const saved = await Stored.save();
+
+    expect(saved).toEqual({
+      connectionId: firstId,
+      organization: 'acme-widgets',
+      viewerLogin: 'ada-example',
+      sealedToken: 'v1.first',
+      lastFour: 'wxyz',
+      expiresAt: '2026-12-31T00:00:00.000Z',
+      checkedAt: expect.any(String),
+      connectedAt: expect.any(String),
+    });
+    const [connection] = await GithubRecordsDatabase.required(store)
+      .database.orm.select()
+      .from(connectionTable)
+      .where(eq(connectionTable.id, firstId));
+    expect(connection).toMatchObject({
+      provider: 'github',
+      kind: 'guest',
+      accountExternalId: '4242',
+      accountLogin: 'acme-widgets',
+      accountKind: 'organization',
+      accountUrl: 'https://github.com/acme-widgets',
+      installationId: null,
+      connectedBy: adaId,
+    });
+  });
+
+  it('stores a token that never expires', async () => {
+    expect(await Stored.save({ expiresAt: null })).toMatchObject({
+      expiresAt: null,
+    });
+  });
+});
+
+describe('DrizzleGithubGuestRepository one per person', () => {
+  it('stores an organization once for a person, and another organization beside it', async () => {
+    await Stored.save();
+
+    expect(await Stored.save({ connectionId: secondId })).toBeNull();
+    expect(
+      await Stored.save({
+        connectionId: secondId,
+        organization: 'acme-gadgets',
+      }),
+    ).not.toBeNull();
+    expect(
+      (await Stored.guests().list({ userId: adaId })).map(
+        ({ organization }) => organization,
+      ),
+    ).toEqual(['acme-gadgets', 'acme-widgets']);
+  });
+
+  it('lets two people store the same organization, each seeing only their own', async () => {
+    await Stored.save();
+
+    const graces = await Stored.save({
+      connectionId: secondId,
+      connectedBy: graceId,
+    });
+
+    expect(graces).not.toBeNull();
+    expect(await Stored.guests().list({ userId: adaId })).toHaveLength(1);
+    expect(await Stored.guests().list({ userId: graceId })).toHaveLength(1);
+  });
+
+  it('answers a duplicate to one of two saves racing for the same person and organization, without throwing', async () => {
+    const results = await Promise.all([
+      Stored.save({ connectionId: firstId }),
+      Stored.save({ connectionId: secondId }),
+    ]);
+
+    expect(results.filter((saved) => saved !== null)).toHaveLength(1);
+    expect(await Stored.guests().list({ userId: adaId })).toHaveLength(1);
+  });
+});
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubGuestRepository reading and removing',
+  () => {
+    it('finds one by its connection and leaves the app installations out of its reads', async () => {
+      await Stored.save();
+
+      expect(
+        (await Stored.guests().find({ connectionId: firstId }))?.sealedToken,
+      ).toBe('v1.first');
+      expect(await Stored.guests().find({ connectionId: ownedId })).toBeNull();
+      expect(await Stored.guests().list({ userId: graceId })).toEqual([]);
+    });
+
+    it('removes a guest connection only for the person who connected it', async () => {
+      await Stored.save();
+
+      expect(
+        await Stored.guests().remove({
+          connectionId: firstId,
+          userId: graceId,
+        }),
+      ).toBe(false);
+      expect(
+        await Stored.guests().remove({ connectionId: firstId, userId: adaId }),
+      ).toBe(true);
+      expect(await Stored.guests().find({ connectionId: firstId })).toBeNull();
+    });
+
+    it('deletes the credential with its connection', async () => {
+      await Stored.save();
+      const { orm } = GithubRecordsDatabase.required(store).database;
+
+      await Stored.guests().remove({ connectionId: firstId, userId: adaId });
+
+      expect(
+        await orm
+          .select()
+          .from(connectionGithubGuestCredentialTable)
+          .where(
+            eq(connectionGithubGuestCredentialTable.connectionId, firstId),
+          ),
+      ).toEqual([]);
+    });
+
+    it('never removes an owned GitHub connection', async () => {
+      expect(
+        await Stored.guests().remove({ connectionId: ownedId, userId: adaId }),
+      ).toBe(false);
+    });
+  },
+);

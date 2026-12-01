@@ -7,6 +7,8 @@ import {
   connectFlowCapability,
   customFieldsCapability,
   followableProjectsCapability,
+  guestActivityFeedCapability,
+  guestTokenCapability,
   type Integration,
   projectsTokenCapability,
   sourceControlCapability,
@@ -19,6 +21,9 @@ import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubCheckJobLogs } from '#src/services/github-check-job-logs/github-check-job-logs.ts';
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
+import { EtagGithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
+import { GithubGuestActivityFeed } from '#src/services/github-guest/github-guest-activity-feed.ts';
+import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import { GithubFollowableProjects } from '#src/services/github-followable-projects/github-followable-projects.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
@@ -30,9 +35,10 @@ export const githubIntegrationPropsSchema = z.object({
 });
 
 /**
- * One GitHub connection. Offers source control and Project custom fields, and the App's
- * connect flow, activity feed, task tracking, the list of Projects to follow and check job
- * logs when the App is configured.
+ * One GitHub connection. Offers source control, Project custom fields, and the guest token
+ * check and activity feed, which need no App; and the App's connect flow, activity feed,
+ * task tracking, the list of Projects to follow and check job logs when the App is
+ * configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;
@@ -46,9 +52,22 @@ export class GithubIntegration implements Integration {
     },
   ) {
     this.id = githubIntegrationPropsSchema.parse(props).id;
+    const guestRequest = octokitRequest.defaults({
+      headers: { 'user-agent': 'dash-mission-control' },
+    });
     const capabilities = CapabilitySet.empty()
       .with(sourceControlCapability, new GithubSourceControl())
-      .with(customFieldsCapability, new GithubProjectFields());
+      .with(customFieldsCapability, new GithubProjectFields())
+      .with(
+        guestTokenCapability,
+        new GithubGuestTokenInspector({ request: guestRequest }),
+      )
+      .with(
+        guestActivityFeedCapability,
+        new GithubGuestActivityFeed({
+          reads: new EtagGithubConditionalReads({ request: guestRequest }),
+        }),
+      );
     if (props.app === undefined) {
       this.capabilities = capabilities;
       return;

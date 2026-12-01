@@ -1,0 +1,53 @@
+import {
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+
+/**
+ * The fine-grained token a person gave to read one GitHub organization as a guest. One per
+ * `guest` connection of the `github` provider, sealed with the GitHub guest token secret,
+ * and deleted with the connection.
+ *
+ * A person stores an organization once; `connectedBy` repeats the connection's owner so the
+ * database can enforce that. `lastFour` is what the web may show of the token; the token
+ * itself never leaves Mission Control. `expiresAt` is when GitHub stops accepting it, null
+ * for a token that never expires.
+ */
+export const connectionGithubGuestCredentialTable = pgTable(
+  'connection_github_guest_credential',
+  {
+    connectionId: uuid('connection_id')
+      .primaryKey()
+      .references(() => connectionTable.id, { onDelete: 'cascade' }),
+    connectedBy: uuid('connected_by')
+      .notNull()
+      .references(() => userTable.id, { onDelete: 'cascade' }),
+    organization: text('organization').notNull(),
+    viewerLogin: text('viewer_login').notNull(),
+    sealedToken: text('sealed_token').notNull(),
+    lastFour: text('last_four').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    checkedAt: timestamp('checked_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex('connection_github_guest_credential_person_org_idx').on(
+      table.connectedBy,
+      table.organization,
+    ),
+  ],
+);

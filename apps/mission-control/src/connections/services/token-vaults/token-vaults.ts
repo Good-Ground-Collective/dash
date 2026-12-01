@@ -1,21 +1,29 @@
 import { DrizzleJiraSiteRepository } from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
+import { DrizzleGithubGuestRepository } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 import { DrizzleProjectsTokenRepository } from '#src/connections/repositories/projects-tokens/projects-token-repository.ts';
+import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import type { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 /** The connection vaults that seal tokens at rest. Each is null when its secret is unset, which turns that kind of token off. */
 export class TokenVaults {
   readonly projectsTokens: SealedProjectsTokenVault | null;
   readonly jiraSites: SealedJiraSiteVault | null;
+  readonly githubGuests: SealedGithubGuestVault | null;
 
   constructor(props: {
     database: Database;
-    projectsTokenSecret: string | null;
-    jiraTokenSecret: string | null;
+    secrets: Pick<
+      AppConfig,
+      'projectsTokenSecret' | 'jiraTokenSecret' | 'githubGuestTokenSecret'
+    >;
   }) {
-    const { database, projectsTokenSecret, jiraTokenSecret } = props;
+    const { database, secrets } = props;
+    const { projectsTokenSecret, jiraTokenSecret, githubGuestTokenSecret } =
+      secrets;
     this.projectsTokens =
       projectsTokenSecret === null
         ? null
@@ -29,6 +37,13 @@ export class TokenVaults {
         : new SealedJiraSiteVault({
             sites: new DrizzleJiraSiteRepository({ database }),
             cipher: new AesGcmTokenCipher({ secret: jiraTokenSecret }),
+          });
+    this.githubGuests =
+      githubGuestTokenSecret === null
+        ? null
+        : new SealedGithubGuestVault({
+            guests: new DrizzleGithubGuestRepository({ database }),
+            cipher: new AesGcmTokenCipher({ secret: githubGuestTokenSecret }),
           });
   }
 }

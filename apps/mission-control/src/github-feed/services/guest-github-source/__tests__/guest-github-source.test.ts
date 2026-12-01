@@ -1,0 +1,171 @@
+import { GuestTokenRejectedError } from '@dash/integrations-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  adaId,
+  fixedNow,
+  GithubFeedFixtures,
+  guestId,
+} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
+import {
+  FakeGuestActivityFeed,
+  FakeGuestTokens,
+  guestFixtureToken,
+} from '#src/github-feed/__tests__/support/guest-github-support.ts';
+import {
+  ConnectorUnknownError,
+  GuestTokenUnreadableError,
+} from '#src/github-feed/errors.ts';
+import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
+
+class Source {
+  readonly feed = new FakeGuestActivityFeed();
+  readonly tokens = new FakeGuestTokens();
+  readonly source = new GuestGithubSource({
+    feed: this.feed,
+    tokens: this.tokens,
+  });
+
+  constructor() {
+    this.tokens.tokens.set(guestId, {
+      organization: 'acme',
+      token: guestFixtureToken,
+    });
+  }
+
+  static target() {
+    return GithubFeedFixtures.target({
+      connectionId: guestId,
+      kind: 'guest',
+      installationId: null,
+      connectedBy: adaId,
+    });
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('GuestGithubSource', () => {
+  it('reads the organization with the token the connecting person gave, as the account it acts as', async () => {
+    const { source, feed } = new Source();
+
+    const snapshot = await source.read(Source.target());
+
+    expect(feed.queries).toEqual([
+      {
+        connectionId: guestId,
+        organization: 'acme',
+        token: guestFixtureToken,
+      },
+    ]);
+    expect(snapshot.viewerLogin).toBe('ada');
+    expect(snapshot.records.pullRequests).toHaveLength(2);
+    expect(snapshot.records.issues.map(({ nodeId }) => nodeId)).toEqual([
+      'I_5',
+    ]);
+    expect(snapshot.truncated).toBe(false);
+  });
+});
+
+describe('GuestGithubSource tokens', () => {
+  it('keeps the token out of what it stores', async () => {
+    const { source } = new Source();
+
+    const snapshot = await source.read(Source.target());
+
+    expect(JSON.stringify(snapshot)).not.toContain(guestFixtureToken);
+  });
+
+  it('says a connection with no connecting person, or a token that no longer opens, cannot be read', async () => {
+    const { source, tokens } = new Source();
+    tokens.tokens.clear();
+
+    await expect(source.read(Source.target())).rejects.toBeInstanceOf(
+      GuestTokenUnreadableError,
+    );
+    await expect(
+      source.read({ ...Source.target(), connectedBy: null }),
+    ).rejects.toBeInstanceOf(ConnectorUnknownError);
+  });
+});
+
+describe('GuestGithubSource in the reconcile', () => {
+  it('stores what the guest read found, so the feed shows it beside the installation’s', async () => {
+    const harness = new GithubFeedHarness({ guests: true });
+    harness.records.add(Source.target());
+    harness.guestTokens.tokens.set(guestId, {
+      organization: 'acme',
+      token: guestFixtureToken,
+    });
+
+    const outcome = await harness.module.reconcile.syncConnection({
+      connectionId: guestId,
+    });
+
+    expect(outcome).toMatchObject({ status: 'synced' });
+    expect(harness.records.syncs.get(guestId)).toMatchObject({
+      viewerLogin: 'ada',
+      lastError: null,
+    });
+    expect(harness.guestFeed.queries).toHaveLength(1);
+    expect(harness.feed.queries).toEqual([]);
+  });
+
+  it('records that GitHub no longer accepts the token, without saying anything of it', async () => {
+    const harness = new GithubFeedHarness({ guests: true });
+    harness.records.add(Source.target());
+    harness.guestTokens.tokens.set(guestId, {
+      organization: 'acme',
+      token: guestFixtureToken,
+    });
+    harness.guestFeed.failure = new GuestTokenRejectedError({
+      provider: 'github',
+      cause: new Error(`Bad credentials ${guestFixtureToken}`),
+    });
+
+    const outcome = await harness.module.reconcile.syncConnection({
+      connectionId: guestId,
+    });
+
+    expect(outcome).toMatchObject({ status: 'failed' });
+    expect(harness.records.syncs.get(guestId)?.lastError).toBe(
+      'GitHub no longer accepts your token for this organization. Add a new one in Settings › GitHub.',
+    );
+    expect(JSON.stringify([...harness.records.syncs.values()])).not.toContain(
+      guestFixtureToken,
+    );
+  });
+});
+
+describe('GuestGithubSource connections by kind', () => {
+  it('reads guest connections only on the guest schedule, and owned ones only on the owned one', async () => {
+    const harness = new GithubFeedHarness({ guests: true });
+    harness.records.add(GithubFeedFixtures.target());
+    harness.records.add(Source.target());
+
+    expect(
+      await harness.module.reconcile.dueConnectionIds({ kinds: ['guest'] }),
+    ).toEqual([guestId]);
+    expect(
+      await harness.module.reconcile.dueConnectionIds({ kinds: ['owned'] }),
+    ).toHaveLength(1);
+    expect(await harness.module.reconcile.dueConnectionIds()).toHaveLength(2);
+  });
+
+  it('leaves guest connections unread without the guest token secret', async () => {
+    const harness = new GithubFeedHarness();
+    harness.records.add(Source.target());
+
+    expect(
+      await harness.module.reconcile.syncConnection({ connectionId: guestId }),
+    ).toEqual({ status: 'skipped' });
+    expect(harness.guestFeed.queries).toEqual([]);
+  });
+});

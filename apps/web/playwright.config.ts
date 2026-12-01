@@ -22,6 +22,7 @@ const basePairedUiProjects = [
 const baseStubProjects = [
   { name: 'connect-github-settings', port: 4341 },
   { name: 'jira-settings', port: 4347 },
+  { name: 'github-guests', port: 4380 },
   { name: 'jira-follows', port: 4358 },
   { name: 'github-follows', port: 4364 },
   { name: 'home', port: 4329 },
@@ -114,6 +115,7 @@ export default defineConfig({
         '**/connect-github.e2e.test.ts',
         '**/connect-github-settings.e2e.test.ts',
         '**/jira-settings.e2e.test.ts',
+        '**/github-guests.e2e.test.ts',
         '**/jira-follows.e2e.test.ts',
         '**/github-follows.e2e.test.ts',
         '**/second-passkey.e2e.test.ts',

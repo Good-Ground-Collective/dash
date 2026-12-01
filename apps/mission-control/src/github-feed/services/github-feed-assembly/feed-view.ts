@@ -215,6 +215,7 @@ export class FeedView {
     return {
       id: record.nodeId,
       connectionId: this.connectionId,
+      connectionIds: [this.connectionId],
       repository: {
         fullName: repository?.fullName ?? `${owner}/${name}`,
         url: repository?.url ?? `https://github.com/${owner}/${name}`,

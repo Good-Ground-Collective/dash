@@ -50,7 +50,17 @@ export const githubFeedConnectionSchema = z.object({
 
 const feedItemSchema = z.object({
   id: z.string().min(1).describe('GitHub’s node id.'),
-  connectionId: z.uuid().describe('The connection the item was read through.'),
+  connectionId: z
+    .uuid()
+    .describe(
+      'Deprecated: the first of connectionIds, kept for one release so a web build that predates connectionIds keeps parsing during deploy skew. Remove once no such build is served.',
+    ),
+  connectionIds: z
+    .array(z.uuid())
+    .min(1)
+    .describe(
+      'Every connection that read the item, sorted. An item two connections both see, such as one an installation and a guest token both read, appears once and names both.',
+    ),
   repository: z.object({ fullName: z.string().min(1), url: z.url() }),
   url: z.url().describe('Opens the item on GitHub.'),
   updatedAt: timestampSchema,

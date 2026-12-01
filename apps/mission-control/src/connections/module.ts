@@ -26,6 +26,12 @@ import {
   type JiraSiteThrottle,
   WindowJiraSiteThrottle,
 } from '#src/connections/services/jira-site-throttle/jira-site-throttle.ts';
+import {
+  defaultGithubGuestThrottleSettings,
+  type GithubGuestThrottle,
+  WindowGithubGuestThrottle,
+} from '#src/connections/services/github-guest-throttle/github-guest-throttle.ts';
+import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import { ConnectPaths } from '#src/connections/services/connect-paths/connect-paths.ts';
 import { ConnectableAccounts } from '#src/connections/services/connectable-accounts/connectable-accounts.ts';
@@ -88,6 +94,21 @@ const connectionsModulePropsSchema = z.object({
         new WindowProjectsTokenThrottle(defaultProjectsTokenThrottleSettings),
     )
     .describe('Limits how often one person may save or remove a token.'),
+  githubGuestVault: z
+    .custom<GithubGuestVault>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Where GitHub guest tokens are kept sealed. Null leaves the guest routes off.',
+    ),
+  githubGuestThrottle: z
+    .custom<GithubGuestThrottle>()
+    .default(
+      () => new WindowGithubGuestThrottle(defaultGithubGuestThrottleSettings),
+    )
+    .describe(
+      'Limits how often one person may add or remove GitHub guest connections.',
+    ),
   jiraSiteVault: z
     .custom<JiraSiteVault>()
     .nullable()
@@ -135,7 +156,9 @@ type ProviderRoutes =
  * install requests, and the webhook endpoint under
  * `/integrations/<provider>`, the workflows that process and prune stored deliveries, and the
  * one that lifts a suspension the provider no longer reports, and, when a vault is given, the
- * routes for the personal Projects token of a personal-account connection. When a Jira vault
+ * routes for the personal Projects token of a personal-account connection. When a GitHub guest
+ * vault is given and a provider checks guest tokens, the routes for a person's guest
+ * connections, which are `guest` connections of their own. When a Jira vault
  * is given and a provider checks site credentials, the routes for a person's Jira sites. When
  * Project follows are given and a provider lists an account's Projects, the routes to choose
  * which of a connection's Projects Dash reads.

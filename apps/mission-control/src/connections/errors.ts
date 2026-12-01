@@ -231,3 +231,64 @@ export class GithubProjectFollowLimitError extends Error {
     );
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. The connection is not a GitHub guest connection of the signed-in person, or doesn't exist: the same answer for both, so ids can't be probed. */
+export class GithubGuestNotFoundError extends Error {
+  override name = 'GithubGuestNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'GITHUB_GUEST_NOT_FOUND';
+
+  constructor(props: { connectionId: string }) {
+    super(`You have no GitHub guest connection ${props.connectionId}`);
+  }
+}
+
+/** Why a GitHub guest token was refused. */
+export type GithubGuestRefusal =
+  | 'bad-token'
+  | 'not-fine-grained'
+  | 'wrong-organization'
+  | 'writable'
+  | 'already-connected';
+
+/** Fastify answers with `statusCode` and `code`. The message is shown to the person and never contains the token. */
+export class GithubGuestRefusedError extends Error {
+  override name = 'GithubGuestRefusedError';
+  readonly statusCode = 422;
+  readonly code = 'GITHUB_GUEST_REFUSED';
+  readonly reason: GithubGuestRefusal;
+
+  constructor(props: { reason: GithubGuestRefusal; message: string }) {
+    super(props.message);
+    this.reason = props.reason;
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. GitHub gave no usable answer, so the token is neither accepted nor refused. */
+export class GithubGuestUnavailableError extends Error {
+  override name = 'GithubGuestUnavailableError';
+  readonly statusCode = 502;
+  readonly code = 'GITHUB_GUEST_UNAVAILABLE';
+
+  constructor(props: { cause: unknown; retryAt?: Date }) {
+    super(
+      props.retryAt === undefined
+        ? 'GitHub didn’t answer. Nothing was saved; try again in a moment.'
+        : `GitHub’s rate limit for this token is used up. Nothing was saved; try again after ${props.retryAt.toISOString().slice(11, 16)} UTC.`,
+      { cause: props.cause },
+    );
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. Adding or removing a guest connection is limited so a stolen session can't use Dash to test guessed tokens. */
+export class GithubGuestRateLimitedError extends Error {
+  override name = 'GithubGuestRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'GITHUB_GUEST_RATE_LIMITED';
+
+  constructor(props: { retryAfterSeconds: number }) {
+    super(
+      `Too many token changes. Try again in ${props.retryAfterSeconds} seconds.`,
+    );
+  }
+}

@@ -35,6 +35,7 @@ export class JiraTokenEnvironment {
       NODE_ENV: string;
       BETTER_AUTH_SECRET: string;
       PROJECTS_TOKEN_SECRET?: string | undefined;
+      GITHUB_GUEST_TOKEN_SECRET?: string | undefined;
     };
     context: z.RefinementCtx;
   }): void {
@@ -63,6 +64,17 @@ export class JiraTokenEnvironment {
         code: 'custom',
         message:
           'JIRA_TOKEN_SECRET must differ from PROJECTS_TOKEN_SECRET: they key different data',
+        path: ['JIRA_TOKEN_SECRET'],
+      });
+    }
+    if (
+      env.JIRA_TOKEN_SECRET !== undefined &&
+      env.JIRA_TOKEN_SECRET === env.GITHUB_GUEST_TOKEN_SECRET
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'JIRA_TOKEN_SECRET must differ from GITHUB_GUEST_TOKEN_SECRET: they key different data',
         path: ['JIRA_TOKEN_SECRET'],
       });
     }

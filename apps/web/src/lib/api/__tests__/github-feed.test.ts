@@ -32,7 +32,7 @@ const wire = {
   myPullRequests: [
     {
       id: 'PR_1',
-      connectionId: '5b0e4d1c-0000-4000-8000-000000000001',
+      connectionIds: ['5b0e4d1c-0000-4000-8000-000000000001'],
       repository: { fullName: 'acme/web', url: 'https://github.com/acme/web' },
       url: 'https://github.com/acme/web/pull/1',
       updatedAt: '2026-11-27T08:00:00.000Z',
@@ -89,7 +89,7 @@ const wire = {
   assignedIssues: [
     {
       id: 'I_1',
-      connectionId: '5b0e4d1c-0000-4000-8000-000000000001',
+      connectionIds: ['5b0e4d1c-0000-4000-8000-000000000001'],
       repository: { fullName: 'acme/web', url: 'https://github.com/acme/web' },
       url: 'https://github.com/acme/web/issues/7',
       updatedAt: '2026-11-27T08:00:00.000Z',

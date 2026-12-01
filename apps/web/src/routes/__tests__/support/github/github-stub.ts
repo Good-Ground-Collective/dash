@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
+import { GithubGuestsStub } from './guests/github-guests-stub.ts';
 import { ProjectsTokenStub } from './projects-token-stub.ts';
 import {
   type StubAccount,
@@ -39,6 +40,7 @@ export class GithubStub {
   private lookups = 0;
   private readonly watched = new GithubWatchedChecksStub();
   private readonly projectsTokens = new ProjectsTokenStub();
+  private readonly guests = new GithubGuestsStub();
   private readonly feed = new GithubFeedStub({ watched: this.watched });
 
   constructor(props: {
@@ -55,6 +57,7 @@ export class GithubStub {
     this.feed.reset();
     this.watched.reset();
     this.projectsTokens.reset();
+    this.guests.reset();
   }
 
   /** Whether Dash would hold a GitHub connection: authorized, with an installation that isn't suspended. */
@@ -139,6 +142,15 @@ export class GithubStub {
     });
     if (token !== null) {
       return token;
+    }
+    const guest = this.guests.reply({
+      method: props.request.method ?? 'GET',
+      pathname: url.pathname,
+      body: props.body,
+      signedIn,
+    });
+    if (guest !== null) {
+      return guest;
     }
 
     if (page === '/check-jobs/123') {
@@ -287,11 +299,12 @@ export class GithubStub {
     );
   }
 
-  /** Whether `pathname` is one the stub answers: GitHub's, and a connection's Projects token. */
+  /** Whether `pathname` is one the stub answers: GitHub's, a connection's Projects token, and the guest tokens. */
   static serves(pathname: string): boolean {
     return (
       pathname.startsWith('/integrations/github/') ||
-      ProjectsTokenStub.handles(pathname)
+      ProjectsTokenStub.handles(pathname) ||
+      GithubGuestsStub.handles(pathname)
     );
   }
 

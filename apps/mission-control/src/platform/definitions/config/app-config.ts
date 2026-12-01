@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { GithubGuestTokenEnvironment } from '#src/platform/definitions/config/github-guest-token-environment.ts';
 import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
 import {
   BriefingEnvironment,
@@ -98,6 +99,7 @@ export const appConfigSchema = z
     APP_COMMIT: z.string().optional(),
     ...projectsTokenVariableSchemas,
     ...JiraTokenEnvironment.variableSchemas(),
+    ...GithubGuestTokenEnvironment.variableSchemas(),
     GITHUB_APP_ID: optionalSecretSchema,
     GITHUB_APP_SLUG: optionalSecretSchema,
     GITHUB_APP_CLIENT_ID: optionalSecretSchema,
@@ -137,6 +139,7 @@ export const appConfigSchema = z
     WebPushEnvironment.report({ env, context });
     ProjectsTokenEnvironment.report({ env, context });
     JiraTokenEnvironment.report({ env, context });
+    GithubGuestTokenEnvironment.report({ env, context });
   })
   .refine(
     (env) =>
@@ -181,6 +184,7 @@ export const appConfigSchema = z
     authSecret: env.BETTER_AUTH_SECRET,
     projectsTokenSecret: env.PROJECTS_TOKEN_SECRET ?? null,
     jiraTokenSecret: env.JIRA_TOKEN_SECRET ?? null,
+    githubGuestTokenSecret: env.GITHUB_GUEST_TOKEN_SECRET ?? null,
     authBaseUrl: env.BETTER_AUTH_URL,
     build: {
       version: env.APP_VERSION?.trim() || 'dev',
@@ -235,6 +239,8 @@ export class AppConfig {
   /** The GitHub App, or null outside production when it isn't configured. */
   readonly githubApp: GithubAppSettings | null;
   readonly host: string;
+  /** Keys the encrypted GitHub guest tokens, or null outside production when unset and the guest connections are off. */
+  readonly githubGuestTokenSecret: string | null;
   /** Keys the encrypted Jira API tokens, or null outside production when unset and the Jira sites are off. */
   readonly jiraTokenSecret: string | null;
   readonly logLevel: LogLevel;
@@ -266,6 +272,7 @@ export class AppConfig {
     this.authBaseUrl = config.authBaseUrl;
     this.projectsTokenSecret = config.projectsTokenSecret;
     this.jiraTokenSecret = config.jiraTokenSecret;
+    this.githubGuestTokenSecret = config.githubGuestTokenSecret;
     this.build = config.build;
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;

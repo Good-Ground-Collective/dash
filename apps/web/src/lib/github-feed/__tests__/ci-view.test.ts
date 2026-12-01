@@ -129,7 +129,7 @@ describe('CiView tab count', () => {
         ],
         myPullRequests: [
           CiSamples.failingPull(),
-          CiSamples.failingPull({ id: 'PR_NIGHT', connectionId: 'c-night' }),
+          CiSamples.failingPull({ id: 'PR_NIGHT', connectionIds: ['c-night'] }),
         ],
       }),
       account: 'night-shift',

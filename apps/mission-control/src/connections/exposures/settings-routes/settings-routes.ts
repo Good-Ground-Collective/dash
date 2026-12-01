@@ -6,19 +6,24 @@ import {
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { GithubProjectFollowing } from '#src/connections/contracts/github-project-following.ts';
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
+import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
+import { GithubGuestRoutes } from '#src/connections/exposures/github-guest-routes/github-guest-routes.ts';
 import { GithubProjectFollowRoutes } from '#src/connections/exposures/github-project-follow-routes/github-project-follow-routes.ts';
 import { JiraFollowRoutes } from '#src/connections/exposures/jira-follow-routes/jira-follow-routes.ts';
 import { JiraSiteRoutes } from '#src/connections/exposures/jira-site-routes/jira-site-routes.ts';
 import { ProjectsTokenRoutes } from '#src/connections/exposures/projects-token-routes/projects-token-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import type { GithubGuestThrottle } from '#src/connections/services/github-guest-throttle/github-guest-throttle.ts';
+import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { JiraSiteThrottle } from '#src/connections/services/jira-site-throttle/jira-site-throttle.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import type { ProjectsTokenThrottle } from '#src/connections/services/projects-token-throttle/projects-token-throttle.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { VaultedProjectsTokens } from '#src/connections/services/projects-tokens/projects-tokens.ts';
 
-/** The routes a person uses to set up how Dash reads their connections: a personal Projects token, Jira sites and what is followed on them, and the GitHub Projects followed. */
+/** The routes a person uses to set up how Dash reads their connections: a personal Projects token, GitHub guest tokens, Jira sites and what is followed on them, and the GitHub Projects followed. */
 export type SettingsRoute =
+  | GithubGuestRoutes
   | GithubProjectFollowRoutes
   | JiraFollowRoutes
   | JiraSiteRoutes
@@ -34,6 +39,9 @@ export interface SettingsRoutesProps {
   jiraSiteThrottle: JiraSiteThrottle;
   jiraFollowing: JiraFollowing | null;
   githubProjectFollowing: GithubProjectFollowing | null;
+  githubGuestVault: GithubGuestVault | null;
+  githubGuestThrottle: GithubGuestThrottle;
+  listeners: readonly ConnectListener[];
 }
 
 /** Builds the settings routes whose storage, vault or provider is available; the others stay off. */
@@ -53,6 +61,13 @@ export class SettingsRoutes {
         vault: props.jiraSiteVault,
         throttle: props.jiraSiteThrottle,
         identity: props.identity,
+      }),
+      GithubGuestRoutes.offered({
+        registry: props.registry,
+        vault: props.githubGuestVault,
+        throttle: props.githubGuestThrottle,
+        identity: props.identity,
+        listeners: props.listeners,
       }),
       JiraFollowRoutes.offered({
         registry: props.registry,

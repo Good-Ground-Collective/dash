@@ -90,11 +90,7 @@ const integrations = new IntegrationsModule({ githubApp: config.githubApp });
 const connectionRepository = new DrizzleConnectionRepository({ database });
 const linkedAccounts = new DrizzleLinkedAccountRepository({ database });
 const webhookEvents = new InMemoryWebhookEventRegistry();
-const vaults = new TokenVaults({
-  database,
-  projectsTokenSecret: config.projectsTokenSecret,
-  jiraTokenSecret: config.jiraTokenSecret,
-});
+const vaults = new TokenVaults({ database, secrets: config });
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const liveEvents = new InProcessLiveEvents();
 const githubFeed = new GithubFeedModule({
@@ -109,6 +105,7 @@ const githubFeed = new GithubFeedModule({
   watchedChecks: new DrizzleWatchedChecksRepository({ database }),
   webhookEvents,
   liveEvents,
+  guestTokens: vaults.githubGuests,
 });
 const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
@@ -140,6 +137,7 @@ const connections = new ConnectionsModule({
   secret: config.authSecret,
   projectsTokenVault: vaults.projectsTokens,
   jiraSiteVault: vaults.jiraSites,
+  githubGuestVault: vaults.githubGuests,
   ...new StoredFollows({ database }).listenedBy([objectives]),
   baseUrl: config.authBaseUrl,
   webOrigin: config.webOrigin,

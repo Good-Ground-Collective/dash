@@ -6,6 +6,8 @@ import type { DueWorkReader } from '#src/contracts/due-work/due-work.ts';
 import type { FollowableProjects } from '#src/contracts/followable-projects/followable-projects.ts';
 import type { FollowableWorkSearch } from '#src/contracts/followable-work/followable-work.ts';
 import type { FollowedWorkTracker } from '#src/contracts/followed-work/followed-work-tracker.ts';
+import type { GuestActivityFeed } from '#src/contracts/guest-activity-feed/guest-activity-feed.ts';
+import type { GuestTokenInspector } from '#src/contracts/guest-token/guest-token.ts';
 import type { ProjectsTokenInspector } from '#src/contracts/projects-token/projects-token.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
@@ -68,3 +70,13 @@ export const followableWorkCapability = new Capability<FollowableWorkSearch>({
 /** Initiatives, epics and tickets a person follows on one of the provider's sites, read with the email and API token they gave for it, for `guest` connections. */
 export const followedWorkTrackerCapability =
   new Capability<FollowedWorkTracker>({ name: 'followed-work-tracker' });
+
+/** Checking a person's own token for reading one organization as a guest, for `guest` connections. */
+export const guestTokenCapability = new Capability<GuestTokenInspector>({
+  name: 'guest-token',
+});
+
+/** A person's open work in one organization, read with a token they gave, for `guest` connections. */
+export const guestActivityFeedCapability = new Capability<GuestActivityFeed>({
+  name: 'guest-activity-feed',
+});

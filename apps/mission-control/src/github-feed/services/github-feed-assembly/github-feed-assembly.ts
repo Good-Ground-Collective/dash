@@ -8,12 +8,15 @@ import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/wat
 
 interface Item {
   id: string;
+  connectionId: string;
+  connectionIds: string[];
 }
 
 /**
  * The feed's groups, built from stored rows. It reads every connection the same way,
  * whatever its kind, and filters by the login each connection was read for. An item two
- * connections both see appears once. The policy says which default-branch checks count; with
+ * connections both see appears once and names every connection that saw it, so filtering by
+ * either connection finds it. The policy says which default-branch checks count; with
  * none given, nothing is watched.
  */
 export class GithubFeedAssembly {
@@ -160,15 +163,26 @@ export class GithubFeedAssembly {
       );
   }
 
+  /** One copy of each item, from the first connection that saw it, naming every connection that did. Newest first. */
   private static newest<T extends Item>(props: {
     items: readonly T[];
     timeOf: (item: T) => string;
   }): T[] {
     const unique = new Map<string, T>();
     for (const item of props.items) {
-      if (!unique.has(item.id)) {
+      const kept = unique.get(item.id);
+      if (kept === undefined) {
         unique.set(item.id, item);
+        continue;
       }
+      const connectionIds = [
+        ...new Set([...kept.connectionIds, ...item.connectionIds]),
+      ].toSorted();
+      unique.set(item.id, {
+        ...kept,
+        connectionId: connectionIds[0] ?? kept.connectionId,
+        connectionIds,
+      });
     }
     return [...unique.values()].toSorted((left, right) =>
       props.timeOf(right).localeCompare(props.timeOf(left)),
