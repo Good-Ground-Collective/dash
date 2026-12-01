@@ -36,6 +36,15 @@ func (d DeviceCode) DisplayCode() string {
 	return code[:4] + "-" + code[4:]
 }
 
+// Link is the address to open to approve this code: the complete one with the
+// code in it when Dash sent one, otherwise the plain one, where the code is typed.
+func (d DeviceCode) Link() string {
+	if d.VerificationURIComplete != "" {
+		return d.VerificationURIComplete
+	}
+	return d.VerificationURI
+}
+
 // Paired is the bench account Dash created or reset for this bench, and the
 // key the bench keeps from then on.
 type Paired struct {
