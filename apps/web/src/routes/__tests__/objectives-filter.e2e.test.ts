@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Route, test } from '@playwright/test';
 import { z } from 'zod';
 import { HomeLayout } from './support/objectives/home-layout.ts';
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
@@ -49,7 +49,7 @@ test('a connection’s last error stays visible beside the sync line and is in i
 
   await expect(objectives.syncLine()).toContainText('synced 6 minutes ago');
   await expect(objectives.main().getByRole('status')).toHaveText(
-    'GitHub rate-limited the read.',
+    'acme-labs: GitHub rate-limited the read.',
   );
   await expect(page.getByText('GitHub rate-limited the read.')).toHaveCount(1);
   await expect(objectives.initiativeTitles()).toHaveCount(2);
@@ -107,6 +107,20 @@ test('Escape and an outside click close the popover and return focus to the butt
   await expect(objectives.filterButton()).toBeFocused();
 });
 
+test('two quick toggles during a slow load both reach the URL', async () => {
+  await objectives.open();
+  const slow = async (route: Route): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  };
+  await page.route('**/objectives/__data.json*', slow);
+  await objectives.toggle('Priority', 'P1');
+  await objectives.toggle('Priority', 'P2');
+  await expect(page).toHaveURL(/\/objectives\?priority=P1(?:,|%2C)P2$/u);
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.keyboard.press('Escape');
+});
+
 test('priority and due facets combine, narrow the epics and survive a reload', async () => {
   await objectives.open();
   await objectives.toggle('Priority', 'No priority');
@@ -158,6 +172,7 @@ test('each active choice is a token that removes itself, and Clear removes them 
     .click();
   await expect(page).toHaveURL(/\/objectives\?show=done&priority=&due=none$/u);
   await expect(objectives.removeButtons()).toHaveCount(2);
+  await expect(objectives.removeButtons().nth(1)).toBeFocused();
 
   await objectives
     .main()
@@ -165,6 +180,7 @@ test('each active choice is a token that removes itself, and Clear removes them 
     .click();
   await expect(page).toHaveURL(/\/objectives\?show=$/u);
   await expect(objectives.removeButtons()).toHaveCount(0);
+  await expect(objectives.filterButton()).toBeFocused();
   await expect(objectives.main()).not.toContainText('Private beta');
 });
 

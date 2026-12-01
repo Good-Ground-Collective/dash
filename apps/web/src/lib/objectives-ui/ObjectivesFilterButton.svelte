@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Dialog, Popover } from 'bits-ui';
   import { MediaQuery } from 'svelte/reactivity';
+  import { tick } from 'svelte';
   import { goto } from '$app/navigation';
+  import { navigating } from '$app/state';
   import type { ObjectiveFilterTokens } from '#lib/objectives/facets/objective-filter-tokens.ts';
 
   let {
@@ -16,12 +18,23 @@
   const phone = new MediaQuery('(width < 40rem)');
   let open = $state(false);
 
+  let row = $state<HTMLElement>();
+  let busy = $derived(navigating.to !== null);
+
   const go = (href: string): Promise<void> =>
     goto(href, { replace: true, reset: false });
+
+  const goThenFocus = async (href: string, index: number): Promise<void> => {
+    if (busy) return;
+    await go(href);
+    await tick();
+    const next = row?.querySelectorAll<HTMLElement>('.token')[index];
+    (next ?? row?.querySelector<HTMLElement>('[data-filter-trigger]'))?.focus();
+  };
 </script>
 
 {#snippet trigger(props: Record<string, unknown>)}
-  <button {...props} class="button" type="button">
+  <button {...props} class="button" type="button" data-filter-trigger>
     Filter
     {#if tokens.count > 0}
       <span class="badge" aria-hidden="true">{tokens.count}</span>
@@ -40,6 +53,10 @@
             <input
               type="checkbox"
               checked={option.shown}
+              aria-disabled={busy}
+              onclick={(event) => {
+                if (busy) event.preventDefault();
+              }}
               onchange={() => go(option.href)}
             />
             {option.label}
@@ -50,7 +67,7 @@
   {/each}
 {/snippet}
 
-<div class="row">
+<div class="row" bind:this={row}>
   {#if phone.current}
     <Dialog.Root bind:open>
       <Dialog.Trigger>
@@ -122,19 +139,23 @@
       </Popover.Portal>
     </Popover.Root>
   {/if}
-  {#each tokens.tokens as token (token.key)}
+  {#each tokens.tokens as token, index (token.key)}
     <button
       class="token"
       type="button"
       aria-label={token.removeLabel}
-      onclick={() => go(token.href)}
+      onclick={() => goThenFocus(token.href, index)}
     >
       {token.text}
       <span aria-hidden="true">×</span>
     </button>
   {/each}
   {#if tokens.count > 0}
-    <button class="clear" type="button" onclick={() => go(tokens.clearHref)}>
+    <button
+      class="clear"
+      type="button"
+      onclick={() => goThenFocus(tokens.clearHref, -1)}
+    >
       Clear
     </button>
   {/if}

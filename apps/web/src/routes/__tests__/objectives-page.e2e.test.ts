@@ -176,7 +176,7 @@ test('the page reloads on the objectives synced event, without a reload', async 
   await page.request.post(`${missionControl}/objectives/__stub/synced`);
 
   await expect(objectives.main().getByRole('status')).toHaveText(
-    'GitHub rate-limited the read.',
+    'acme-labs: GitHub rate-limited the read.',
   );
   expect(
     await page.evaluate(() => 'stayedOnThisPage' in window),
