@@ -135,6 +135,43 @@ describe('ObjectivesView.notices of Jira sites', () => {
   });
 });
 
+describe('ObjectivesView.initiatives standalone', () => {
+  it('passes on whether an epic is listed as an initiative', () => {
+    const view = View.of({
+      objectives: SampleObjectives.objectives({
+        initiatives: [
+          SampleObjectives.initiative({ id: 'i-1' }),
+          SampleObjectives.initiative({
+            id: 'e-1',
+            epics: [],
+            standalone: true,
+          }),
+        ],
+      }),
+    });
+
+    expect(view.initiatives.map(({ standalone }) => standalone)).toEqual([
+      false,
+      true,
+    ]);
+  });
+});
+
+describe('ObjectivesView.noticeFor', () => {
+  it.each([
+    ['github', 'GitHub'],
+    ['jira', 'Jira'],
+  ])('names the %s tracker as %s when keys were dropped', (provider, name) => {
+    expect(
+      ObjectivesView.noticeFor(
+        SampleObjectives.connection({ provider, droppedKeys: ['DL-9'] }),
+      ),
+    ).toBe(
+      `${name} no longer shows DL-9. It was deleted or hidden from you; unfollow it in Track new.`,
+    );
+  });
+});
+
 describe('ObjectivesView.notices', () => {
   it('names each connection whose last read failed or was cut short', () => {
     const view = View.of({

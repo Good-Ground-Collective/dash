@@ -61,6 +61,7 @@ export class SampleObjectives {
       hints: [],
       epics: [SampleObjectives.epic()],
       tasks: { items: [], total: 0, urls: [] },
+      standalone: false,
       ...overrides,
     };
   }

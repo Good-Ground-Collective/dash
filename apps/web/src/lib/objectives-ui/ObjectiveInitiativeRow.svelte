@@ -35,7 +35,12 @@
         <ObjectiveBadges {row} />
       </div>
     </div>
-    <OverlayMenu id={row.id} title={row.title} actions={initiative.actions} />
+    <OverlayMenu
+      id={row.id}
+      title={row.title}
+      actions={initiative.actions}
+      source={row.sourceLabel}
+    />
   </div>
   {#if initiative.epics.length > 0}
     <ul class="epics" aria-label={`Epics in ${row.title}`}>
@@ -51,12 +56,14 @@
     <div class="standalone">
       <EpicTasks {row} />
     </div>
+  {:else if initiative.standalone}
+    <p class="no-epics">No tasks yet.</p>
   {:else if row.sourceChip === null}
     <p class="no-epics">
       No epics yet. Label an issue in this Project <code>epic</code> to add one.
     </p>
   {:else}
-    <p class="no-epics">No epics or tasks yet.</p>
+    <p class="no-epics">No epics yet.</p>
   {/if}
 </li>
 

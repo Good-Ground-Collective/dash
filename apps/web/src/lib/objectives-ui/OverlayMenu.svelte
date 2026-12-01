@@ -12,7 +12,13 @@
     id,
     title,
     actions,
-  }: { id: string; title: string; actions: OverlayActionSet } = $props();
+    source,
+  }: {
+    id: string;
+    title: string;
+    actions: OverlayActionSet;
+    source: string;
+  } = $props();
 
   let open = $state(false);
   /** The action result already showing when the menu last opened; its error belongs to an earlier visit. */
@@ -131,10 +137,10 @@
                 </OverlayFieldForm>
               {/if}
               {#if editable}
-                <p class="note">GitHub’s own values always win over these.</p>
+                <p class="note">{source}’s own values always win over these.</p>
               {:else}
                 <p class="note">
-                  GitHub sets priority, due date and progress here.
+                  {source} sets priority, due date and progress here.
                 </p>
               {/if}
               {#if failure !== null}

@@ -188,6 +188,7 @@ export class ObjectivesStub {
       .map((item) => ({
         ...this.wire(item),
         tasks: ObjectivesItems.tasks(item),
+        standalone: item.provider === 'jira' && (item.epics ?? []).length === 0,
         epics: (item.epics ?? [])
           .map((epic) => ({
             ...this.wire(epic),

@@ -86,6 +86,7 @@ export const epicObjectiveSchema = objectiveSchema.extend({
 export const initiativeObjectiveSchema = objectiveSchema.extend({
   epics: z.array(epicObjectiveSchema),
   tasks: epicTasksSchema.default({ items: [], total: 0, urls: [] }),
+  standalone: z.boolean().default(false),
 });
 
 export const objectivesConnectionSchema = z.object({

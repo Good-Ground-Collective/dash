@@ -77,7 +77,12 @@
         </span>
       </span>
     </button>
-    <OverlayMenu id={row.id} title={row.title} actions={epic.actions} />
+    <OverlayMenu
+      id={row.id}
+      title={row.title}
+      actions={epic.actions}
+      source={row.sourceLabel}
+    />
   </div>
   {#if open}
     <div class="details" id={panelId}>
