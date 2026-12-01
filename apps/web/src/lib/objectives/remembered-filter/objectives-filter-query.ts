@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { ObjectivesFilter } from '#lib/api/objectives-contracts.ts';
+import {
+  type ObjectivesFilter,
+  showValues,
+} from '#lib/api/objectives-contracts.ts';
 import { dueBuckets } from '#lib/objectives/facets/due-buckets.ts';
 import {
   dueParam,
@@ -8,8 +11,6 @@ import {
   sourceParam,
 } from '#lib/objectives/facets/objective-facets.ts';
 import { showParam } from '#lib/objectives/objective-filter.ts';
-
-const closedStatuses = ['parked', 'done'] as const;
 
 export const objectivesFilterQueryPropsSchema = z.object({
   searchParams: z.custom<Pick<URLSearchParams, 'get' | 'has'>>(),
@@ -40,7 +41,7 @@ export class ObjectivesFilterQuery {
   /** What the URL asks for, with values the page doesn't know dropped. */
   get filter(): ObjectivesFilter {
     return {
-      show: this.known(showParam, closedStatuses),
+      show: this.known(showParam, showValues),
       priority: this.known(priorityParam, priorityFacetValues),
       due: this.known(dueParam, dueBuckets),
       source: [...new Set(this.listOf(sourceParam).filter(Boolean))].sort(),

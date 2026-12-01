@@ -1,9 +1,12 @@
 import { z } from 'zod';
-import type { ObjectiveStatus } from '#lib/api/objectives-contracts.ts';
+import {
+  type ObjectiveStatus,
+  showValues,
+} from '#lib/api/objectives-contracts.ts';
 
 export const showParam = 'show';
 
-const hiddenByDefault = ['parked', 'done'] as const;
+const hiddenByDefault = showValues;
 
 type HiddenStatus = (typeof hiddenByDefault)[number];
 

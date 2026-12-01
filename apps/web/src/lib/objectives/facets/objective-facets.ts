@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import type {
-  EpicObjective,
-  InitiativeObjective,
+import {
+  type EpicObjective,
+  type InitiativeObjective,
+  priorityFacetValues,
 } from '#lib/api/objectives-contracts.ts';
 import {
   type DueBucket,
@@ -14,7 +15,7 @@ export const sourceParam = 'source';
 export const priorityParam = 'priority';
 export const dueParam = 'due';
 
-export const priorityFacetValues = ['P1', 'P2', 'P3', 'none'] as const;
+export { priorityFacetValues };
 
 type PriorityFacetValue = (typeof priorityFacetValues)[number];
 
