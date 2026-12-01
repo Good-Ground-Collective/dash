@@ -89,6 +89,38 @@ test('opens a full-screen sheet of sections with 44px targets and goes to the on
   await expect(picker).toContainText('Session summaries');
 });
 
+test('closes the sheet after history back', async ({ page }) => {
+  await page.goto('/settings/profile');
+  await page.getByRole('button', { name: /Section/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Settings sections' });
+  await sheet.getByRole('link', { name: 'Session summaries' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Session summaries', level: 1 }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /Section/ }).click();
+  await expect(sheet).toBeVisible();
+
+  await page.goBack();
+
+  await expect(
+    page.getByRole('heading', { name: 'Profile', level: 1 }),
+  ).toBeVisible();
+  await expect(sheet).toBeHidden();
+});
+
+test('hides an open sheet when the viewport widens to desktop', async ({
+  page,
+}) => {
+  await page.goto('/settings/profile');
+  await page.getByRole('button', { name: /Section/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Settings sections' });
+  await expect(sheet).toBeVisible();
+
+  await page.setViewportSize({ width: 1024, height: 800 });
+
+  await expect(sheet).toBeHidden();
+});
+
 test('keeps the sidebar on a desktop width', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/settings/profile');

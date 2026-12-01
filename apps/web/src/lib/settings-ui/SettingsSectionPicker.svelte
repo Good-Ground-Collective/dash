@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { Dialog } from 'bits-ui';
   import {
@@ -8,6 +9,19 @@
   } from '#lib/settings/settings-sections.ts';
 
   let open = $state(false);
+
+  afterNavigate(() => {
+    open = false;
+  });
+
+  $effect(() => {
+    const desktop = window.matchMedia('(width >= 45rem)');
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) open = false;
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  });
   const current = $derived(
     SettingsSections.current(page.url.pathname) ?? settingsSection,
   );
@@ -52,7 +66,6 @@
                     aria-current={section.href === current.href
                       ? 'page'
                       : undefined}
-                    onclick={() => (open = false)}
                   >
                     {section.label}
                   </a>
