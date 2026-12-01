@@ -29,6 +29,8 @@ export const pluginRoot = fileURLToPath(
 );
 
 const launcherScript = path.join(pluginRoot, 'scripts', 'dash-hooks.sh');
+/** The launcher refreshes an install whose stamp is older than this many minutes (one day). */
+const dueAfterMinutes = 24 * 60;
 const hooksPackage = '@good-ground-collective/dash-hooks';
 const dashHooksStub = `#!/bin/sh
 printf '%s\\n' "$*" >> "$STUB_RECORD"
@@ -78,6 +80,8 @@ export class PluginLauncherSandbox {
   readonly installs = path.join(this.pluginData, 'installs');
   readonly hooksTemplate = path.join(this.directory, 'dash-hooks-template');
   readonly release = path.join(this.directory, 'release');
+  /** Name of the install directory under `installs/` that `installDashHooks` seeds in the staged layout. */
+  readonly seedInstall = 'seed-0';
 
   private get lock(): string {
     return path.join(this.pluginData, 'install.lock');
@@ -102,7 +106,7 @@ export class PluginLauncherSandbox {
     const installDirectory =
       layout === 'flat'
         ? this.pluginData
-        : path.join(this.pluginData, 'installs', 'seed-0');
+        : path.join(this.installs, this.seedInstall);
     const installedBin = path.join(installDirectory, 'node_modules', '.bin');
     const packageDirectory = path.join(
       installDirectory,
@@ -122,8 +126,19 @@ export class PluginLauncherSandbox {
       path.join(installDirectory, 'package.json'),
     );
     if (layout === 'staged') {
-      await symlink(path.join('installs', 'seed-0'), this.current);
+      await symlink(path.join('installs', this.seedInstall), this.current);
     }
+  }
+
+  /** Seeds an install at the plugin's pinned version whose refresh stamp is older than the one-day refresh interval, so the next launch refreshes it. */
+  async installDue(layout: InstallLayout = 'staged'): Promise<void> {
+    await this.installDashHooks(await this.pinnedVersion(), layout);
+    await this.stampDue();
+  }
+
+  /** Writes a refresh stamp older than the one-day refresh interval, so the next launch refreshes the install. */
+  async stampDue(): Promise<void> {
+    await this.stampAged(dueAfterMinutes + 60);
   }
 
   /** The newest dash-hooks version the plugin's pin allows. */
