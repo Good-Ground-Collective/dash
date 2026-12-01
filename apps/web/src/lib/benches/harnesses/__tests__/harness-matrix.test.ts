@@ -68,6 +68,26 @@ describe('HarnessMatrix against the latest versions', () => {
     expect(matrix.rows[1]?.cells[0]?.latestVersion).toBe('2.1.0');
   });
 
+  it.each([
+    ['2.3.0', '2.2.0', 'current'],
+    ['0.46', '0.46.0', 'current'],
+    ['2.2.0', '2.10.0', 'behind'],
+    ['2.1.0', '2.2.0', 'behind'],
+    ['nightly', '2.2.0', 'unknown'],
+  ] as const)(
+    'reads %s installed against %s latest as %s',
+    (version, latest, status) => {
+      const matrix = new HarnessMatrix({
+        benches: [
+          SampleBenches.withHarnesses('mac', [{ id: 'codex', version }]),
+        ],
+        latestVersions: { codex: latest },
+      });
+
+      expect(matrix.rows[0]?.cells[0]?.status).toBe(status);
+    },
+  );
+
   it('adds a column for a harness only the latest versions know, shown as missing everywhere', () => {
     const matrix = new HarnessMatrix({
       benches: [SampleBenches.withHarnesses('mac', [])],

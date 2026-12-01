@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { HarnessVersions } from '#lib/benches/harnesses/harness-versions.ts';
 import type { BenchState } from '#lib/api/benches/bench-state-contracts.ts';
 
-/** `current` is the latest version, `behind` is any other when the latest is known, `unknown` is installed with no latest to compare to, and `missing` is not installed. */
+/** `current` is the latest version or newer, `behind` is older than the latest, `unknown` is installed with no latest to compare to or a version that can't be ordered, and `missing` is not installed. */
 export type HarnessCellStatus = 'current' | 'behind' | 'unknown' | 'missing';
 
 /** One harness on one bench. */
@@ -102,8 +103,15 @@ export class HarnessMatrix {
   }): HarnessCellStatus {
     if (props.installedVersion === null) return 'missing';
     if (props.latestVersion === null) return 'unknown';
-    return props.installedVersion === props.latestVersion
-      ? 'current'
-      : 'behind';
+    const behind = HarnessVersions.isBehind({
+      installed: props.installedVersion,
+      latest: props.latestVersion,
+    });
+    if (behind === null) {
+      return props.installedVersion === props.latestVersion
+        ? 'current'
+        : 'unknown';
+    }
+    return behind ? 'behind' : 'current';
   }
 }

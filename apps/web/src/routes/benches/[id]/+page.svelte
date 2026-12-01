@@ -168,6 +168,10 @@
               harnessId: cell.harnessId,
               status: cell.status,
             })}
+            message={form?.harnessUpdate?.benchId === cell.benchId &&
+            form?.harnessUpdate?.harnessId === cell.harnessId
+              ? updateMessage
+              : null}
           />
         {/snippet}
       </HarnessMatrixTable>
@@ -178,7 +182,7 @@
           that.
         </p>
       {/if}
-      {#if updateMessage !== null}
+      {#if updateMessage !== null && form?.harnessUpdate?.benchId === null}
         <p class="auth-error" role="alert">{updateMessage}</p>
       {/if}
     </HomeSection>

@@ -21,7 +21,7 @@ export interface HarnessUpdateStatus {
 
 /** What the harness version matrix offers beside one harness on one bench. */
 export interface HarnessUpdateControl {
-  /** Whether to offer the Update button: the bench may be updated, Dash can update this harness, it is not known to be current, and no update of it is unfinished. */
+  /** Whether to offer the Update button: the bench may be updated, Dash can update this harness, Mission Control doesn't find it current and neither does the live version, and no update of it is unfinished. */
   canRequest: boolean;
   /** How the latest update went, or `null` when none was asked for. */
   update: HarnessUpdateStatus | null;
@@ -91,7 +91,9 @@ export class BenchHarnessView {
       canRequest:
         matrix.canUpdate &&
         harness.updatable &&
+        harness.behind !== false &&
         props.status !== 'current' &&
+        props.status !== 'missing' &&
         !this.unfinished(command),
       update:
         command === null

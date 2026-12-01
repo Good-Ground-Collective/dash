@@ -7,7 +7,13 @@
   let {
     cell,
     control,
-  }: { cell: HarnessCell; control: HarnessUpdateControl | null } = $props();
+    message = null,
+  }: {
+    cell: HarnessCell;
+    control: HarnessUpdateControl | null;
+    /** Why Mission Control didn't take an update asked for on this cell. */
+    message?: string | null;
+  } = $props();
 </script>
 
 {#if control !== null}
@@ -29,9 +35,20 @@
       <pre class="detail">{control.update.detail}</pre>
     {/if}
   {/if}
+
+  {#if message !== null}
+    <p class="refusal auth-error" role="alert">{message}</p>
+  {/if}
 {/if}
 
 <style>
+  .refusal {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: var(--font-size-xs);
+    text-align: left;
+  }
+
   .action {
     min-height: var(--touch-target);
   }

@@ -118,6 +118,25 @@ describe('BenchHarnessView offering Update', () => {
   );
 });
 
+describe('BenchHarnessView offering Update by Mission Control behind', () => {
+  it('offers no Update when Mission Control says the bench is not behind, whatever the latest version reads', () => {
+    const row = Matrices.firstRow(
+      Matrices.of({ canUpdate: true, latestVersion: '2.2.0', behind: false }),
+    );
+
+    expect(row.canRequest).toBe(false);
+  });
+
+  it.each([true, null] as const)(
+    'offers Update when Mission Control says behind is %s and the cell is behind',
+    (behind) => {
+      const row = Matrices.firstRow(Matrices.of({ canUpdate: true, behind }));
+
+      expect(row.canRequest).toBe(true);
+    },
+  );
+});
+
 describe('BenchHarnessView offering Update by how current the harness is', () => {
   it.each([
     ['behind', true],

@@ -56,7 +56,7 @@ const overridesSchema = z.object({
  * was not. Claude Code is behind on the benches that have it, and Codex is current. Asking for an
  * update records a pending one, which stays pending until `POST /api/benches/__stub/complete-update`
  * finishes every pending update and installs the latest version.
- * `POST /api/benches/__stub/refuse` makes changes answer 503 until the next reset.
+ * `POST /api/benches/__stub/refuse` makes changes, and update requests, answer 503 until the next reset.
  */
 export class BenchesStub {
   private benches = BenchesStub.seed();
@@ -133,6 +133,23 @@ export class BenchesStub {
     return { status: 404, body: { code: 'NOT_FOUND' } };
   }
 
+  private requested(benchId: string, harnessId: string) {
+    const update = this.updates.get(benchId);
+    return update?.harnessId === harnessId
+      ? {
+          commandId: update.commandId,
+          harnessId,
+          status: update.status,
+          requestedAt: new Date().toISOString(),
+          completedAt:
+            update.status === 'pending' ? null : new Date().toISOString(),
+          exitStatus: update.status === 'pending' ? null : 0,
+          outputTail: null,
+          versionAfter: update.versionAfter,
+        }
+      : null;
+  }
+
   private harnessUpdates(props: {
     benchId: string;
     method: string;
@@ -142,23 +159,6 @@ export class BenchesStub {
     if (bench === undefined) {
       return { status: 404, body: { code: 'BENCH_NOT_FOUND' } };
     }
-
-    const requested = (harnessId: string) => {
-      const update = this.updates.get(props.benchId);
-      return update?.harnessId === harnessId
-        ? {
-            commandId: update.commandId,
-            harnessId,
-            status: update.status,
-            requestedAt: new Date().toISOString(),
-            completedAt:
-              update.status === 'pending' ? null : new Date().toISOString(),
-            exitStatus: update.status === 'pending' ? null : 0,
-            outputTail: null,
-            versionAfter: update.versionAfter,
-          }
-        : null;
-    };
 
     if (props.method === 'POST') {
       if (!bench.canUpdate) {
@@ -171,13 +171,19 @@ export class BenchesStub {
       if (!parsed.success) {
         return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
       }
+      if (this.refusing) {
+        return { status: 503, body: { code: 'UNAVAILABLE' } };
+      }
       this.updates.set(props.benchId, {
         harnessId: parsed.data.harnessId,
         commandId: '4d2f3f9e-0000-4000-8000-000000000000',
         status: 'pending',
         versionAfter: null,
       });
-      return { status: 201, body: requested(parsed.data.harnessId) };
+      return {
+        status: 201,
+        body: this.requested(props.benchId, parsed.data.harnessId),
+      };
     }
 
     return {
@@ -191,7 +197,7 @@ export class BenchesStub {
           latestVersion: harness.latestVersion,
           behind: harness.installedVersion !== harness.latestVersion,
           updatable: true,
-          latestCommand: requested(harness.id),
+          latestCommand: this.requested(props.benchId, harness.id),
         })),
       },
     };
