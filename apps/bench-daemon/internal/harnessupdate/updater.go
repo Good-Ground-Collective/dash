@@ -75,6 +75,10 @@ type Updater struct {
 	// Now is the current time. A nil Now means time.Now.
 	Now func() time.Time
 
+	// OnWait, when set, is called with the harness's id each time an update
+	// finds an agent using the harness working and waits.
+	OnWait func(harnessID string)
+
 	unreported *standards.BenchCommandResultV2
 }
 
@@ -208,6 +212,9 @@ func (u *Updater) handle(ctx context.Context, command dash.Command) standards.Be
 func (u *Updater) waitUntilIdle(ctx context.Context, harnessID string) bool {
 	deadline := u.now().Add(u.idleTimeout())
 	for u.Activity != nil && u.Activity.Busy(harnessID) {
+		if u.OnWait != nil {
+			u.OnWait(harnessID)
+		}
 		if !u.now().Before(deadline) || !sleep(ctx, u.idleCheck()) {
 			return false
 		}

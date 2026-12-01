@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -149,16 +152,73 @@ func TestServeAsksForNoUpdatesOnceDashSaysTheBenchWasNotPairedForThem(t *testing
 	}
 }
 
-func TestServeWaitsForAWorkingAgentOfTheHarnessBeforeUpdating(t *testing.T) {
+// waitingBench is an updating bench whose updater closes the returned channel
+// the first time it finds an agent working and waits, so a test can tell the
+// update was held back without waiting for a fixed time.
+func waitingBench(t *testing.T) (servedBench, string, <-chan struct{}) {
+	t.Helper()
+
 	s, ranFile := updatingBench(t, dashtest.Options{HarnessUpdates: true})
+	waiting := make(chan struct{})
+	var once sync.Once
+	s.daemon.HarnessUpdater.OnWait = func(string) { once.Do(func() { close(waiting) }) }
+	return s, ranFile, waiting
+}
+
+func awaitSignal(t *testing.T, signal <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-signal:
+	case <-time.After(20 * time.Second):
+		t.Fatalf("timed out waiting for %s", what)
+	}
+}
+
+func (s servedBench) assertNothingRan(t *testing.T, ranFile string) {
+	t.Helper()
+	if _, err := os.Stat(ranFile); err == nil {
+		t.Error("claude ran while an agent using it was working")
+	}
+	if got := len(s.server.CommandResults()); got != 0 {
+		t.Errorf("Dash took %d results, want none while the update waits", got)
+	}
+}
+
+func TestServeWaitsForAWorkingAgentOfTheHarnessBeforeUpdating(t *testing.T) {
+	s, ranFile, waiting := waitingBench(t)
 	s.appendHeartbeatAt(t, "session-a", 1, "working", time.Now())
 	s.server.QueueUpdate("claude-code")
 
 	s.start(t)
-	s.waitForHeartbeats(t, 1)
-	time.Sleep(150 * time.Millisecond)
-	if _, err := os.Stat(ranFile); err == nil {
-		t.Fatal("claude ran while an agent using it was working")
+	awaitSignal(t, waiting, "the update to wait for the working agent")
+	s.assertNothingRan(t, ranFile)
+
+	s.appendHeartbeatAt(t, "session-a", 2, "complete", time.Now())
+	results := s.waitForCommandResults(t, 1)
+	s.stop()
+
+	if got := results[0].Payload.Outcome; got != "updated" {
+		t.Errorf("outcome = %q, want updated once the agent finished", got)
+	}
+}
+
+func TestServeWaitsForAnAgentWhoseHeartbeatsAPreviousRunAlreadyDelivered(t *testing.T) {
+	s, ranFile, waiting := waitingBench(t)
+	s.appendHeartbeatAt(t, "session-a", 1, "working", time.Now())
+	if err := os.MkdirAll(s.state.Cursors(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	acknowledged := `{"inode":0,"offset":0,"ackedSeq":1}`
+	if err := os.WriteFile(filepath.Join(s.state.Cursors(), "session-a.json"), []byte(acknowledged), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.server.QueueUpdate("claude-code")
+
+	s.start(t)
+	awaitSignal(t, waiting, "the update to wait for the agent the cursor is past")
+	s.assertNothingRan(t, ranFile)
+	if got := s.server.Deliveries(); got != 0 {
+		t.Errorf("Dash received %d heartbeats, want none: the working one was acknowledged before the restart", got)
 	}
 
 	s.appendHeartbeatAt(t, "session-a", 2, "complete", time.Now())
@@ -168,6 +228,31 @@ func TestServeWaitsForAWorkingAgentOfTheHarnessBeforeUpdating(t *testing.T) {
 	if got := results[0].Payload.Outcome; got != "updated" {
 		t.Errorf("outcome = %q, want updated once the agent finished", got)
 	}
+}
+
+func TestServeWaitsForAWorkingAgentWhileTheForwarderIsHeldBack(t *testing.T) {
+	s, ranFile, waiting := waitingBench(t)
+	relay := exec.CommandContext(t.Context(), "sleep", "60")
+	if err := relay.Start(); err != nil {
+		t.Fatalf("start a stand-in relay: %v", err)
+	}
+	t.Cleanup(func() { _ = relay.Process.Kill(); _ = relay.Wait() })
+	if err := os.MkdirAll(s.state.Root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.state.RelayPID(), []byte(strconv.Itoa(relay.Process.Pid)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.appendHeartbeatAt(t, "session-a", 1, "working", time.Now())
+	s.server.QueueUpdate("claude-code")
+
+	s.start(t)
+	awaitSignal(t, waiting, "the update to wait while no heartbeat is forwarded")
+	s.assertNothingRan(t, ranFile)
+	if got := s.server.Deliveries(); got != 0 {
+		t.Errorf("Dash received %d heartbeats, want the forwarder held back by the running relay", got)
+	}
+	s.stop()
 }
 
 func (s *servedBench) appendHeartbeatAt(t *testing.T, session string, seq int, status string, at time.Time) {

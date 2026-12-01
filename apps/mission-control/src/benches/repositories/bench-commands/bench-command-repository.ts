@@ -19,11 +19,12 @@ export type BenchCommandEnding = Extract<
 >;
 
 export interface BenchCommandRepository {
-  /** Records that a person asked the bench to update the harness, and answers the record. A bench has one unfinished update per harness, so asking again while one is pending or running answers that one, unless it was requested before `abandonedBefore`: that one is ended as failed, unanswered, and the new request is recorded in its place. */
+  /** Records that a person asked the bench to update the harness at `requestedAt`, and answers the record. A bench has one unfinished update per harness, so asking again while one is pending or running answers that one, unless it was requested before `abandonedBefore`: that one is ended as failed, unanswered, at `requestedAt`, and the new request is recorded in its place. `requestedAt` and `abandonedBefore` come from the same clock, so the cutoff compares times that clock wrote. */
   request(props: {
     principalId: string;
     harnessId: string;
     requestedByUserId: string;
+    requestedAt: Date;
     abandonedBefore: Date;
   }): Promise<BenchCommandRecord>;
   /** Marks every pending update of the bench as running, and answers all its unfinished ones, oldest first. */
@@ -59,6 +60,7 @@ export class DrizzleBenchCommandRepository implements BenchCommandRepository {
     principalId: string;
     harnessId: string;
     requestedByUserId: string;
+    requestedAt: Date;
     abandonedBefore: Date;
   }): Promise<BenchCommandRecord> {
     return this.database.orm.transaction(async (transaction) => {
@@ -67,7 +69,7 @@ export class DrizzleBenchCommandRepository implements BenchCommandRepository {
         .set({
           status: 'failed',
           outputTail: 'The bench never answered this update.',
-          completedAt: new Date(),
+          completedAt: props.requestedAt,
         })
         .where(
           and(
@@ -84,6 +86,7 @@ export class DrizzleBenchCommandRepository implements BenchCommandRepository {
           serviceProfileId: props.principalId,
           harnessId: props.harnessId,
           requestedByUserId: props.requestedByUserId,
+          requestedAt: props.requestedAt,
         })
         .onConflictDoNothing()
         .returning();

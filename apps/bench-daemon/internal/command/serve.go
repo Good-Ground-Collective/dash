@@ -47,6 +47,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 
 	out := shared(d.Out)
 	tracker := &activity.Tracker{}
+	d.seedActivity(tracker, out)
 	updater := d.harnessUpdater(bench, tracker, out)
 	return runBeside(ctx, updater, func(running context.Context) error {
 		if !d.reportsBench() {
@@ -59,6 +60,22 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		}
 		return d.serveAll(running, bench, sampler, out, tracker)
 	})
+}
+
+// seedActivity tells the tracker what the agents were doing before the daemon
+// started, from the whole outbox and not only the part the forwarder has yet to
+// send, so a session whose heartbeats an earlier run already delivered still
+// counts as working. It runs before the harness updater starts, and it reads
+// without moving any cursor or sending anything.
+func (d *Daemon) seedActivity(tracker *activity.Tracker, out io.Writer) {
+	if d.HooksState.Root == "" {
+		return
+	}
+	history, err := d.HooksState.History()
+	if err != nil {
+		_, _ = fmt.Fprintf(out, "could not read all of the outbox to see what the agents are doing: %v\n", err)
+	}
+	tracker.Observe(history)
 }
 
 // runBeside runs the harness updater, when there is one, until serve returns.
@@ -146,11 +163,11 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 		Dir: d.HooksState,
 		Out: out,
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.HeartbeatResult, error) {
+			tracker.Observe(batch)
 			current, err := d.loadPairedBench()
 			if err != nil {
 				return nil, err
 			}
-			tracker.Observe(batch)
 			return client.SendHeartbeats(ctx, reporter, current.key, batch)
 		},
 	}

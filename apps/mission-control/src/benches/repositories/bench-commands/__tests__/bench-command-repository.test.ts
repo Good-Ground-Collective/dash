@@ -35,18 +35,27 @@ afterAll(async () => {
 
 /** Calls to the repository as the tests make them. */
 class Commands {
-  /** A request that nothing counts as abandoned, unless `abandonedBefore` says when. */
+  /** When the tests' requests are made, unless a test says otherwise. */
+  static readonly REQUESTED_AT = new Date('2026-11-30T12:00:00.000Z');
+
+  /** A request at `REQUESTED_AT` that nothing counts as abandoned, unless `abandonedBefore` says when. */
   static ask(
     harnessId: string,
     principalId: string = benchIds.studioMac,
-    abandonedBefore: Date = new Date(0),
+    times: { requestedAt?: Date; abandonedBefore?: Date } = {},
   ) {
     return {
       principalId,
       harnessId,
       requestedByUserId: benchIds.owner,
-      abandonedBefore,
+      requestedAt: times.requestedAt ?? Commands.REQUESTED_AT,
+      abandonedBefore: times.abandonedBefore ?? new Date(0),
     };
+  }
+
+  /** `minutes` after the tests' requests are made. */
+  static later(minutes: number): Date {
+    return new Date(Commands.REQUESTED_AT.getTime() + minutes * 60 * 1000);
   }
 
   static ending(commandId: string, harnessId: string) {
@@ -91,7 +100,11 @@ withDatabase('DrizzleBenchCommandRepository requests', () => {
       ...Commands.ending(old.commandId, 'claude-code'),
       ending: 'failed',
     });
-    const latest = await commands.request(Commands.ask('claude-code'));
+    const latest = await commands.request(
+      Commands.ask('claude-code', benchIds.studioMac, {
+        requestedAt: Commands.later(10),
+      }),
+    );
     const codex = await commands.request(Commands.ask('codex'));
 
     const found = await commands.latestPerHarness({
@@ -105,10 +118,8 @@ withDatabase('DrizzleBenchCommandRepository requests', () => {
 });
 
 withDatabase('DrizzleBenchCommandRepository abandoned requests', () => {
-  const anHourFromNow = () => new Date(Date.now() + 60 * 60 * 1000);
-
   it.each(['pending', 'running'] as const)(
-    'ends a %s update older than the cutoff and records the new request in its place',
+    'ends a %s update requested before the cutoff and records the new request in its place',
     async (status) => {
       const { commands } = BenchRecordsDatabase.required(store);
       const stale = await commands.request(Commands.ask('claude-code'));
@@ -117,14 +128,20 @@ withDatabase('DrizzleBenchCommandRepository abandoned requests', () => {
       }
 
       const fresh = await commands.request(
-        Commands.ask('claude-code', benchIds.studioMac, anHourFromNow()),
+        Commands.ask('claude-code', benchIds.studioMac, {
+          requestedAt: Commands.later(180),
+          abandonedBefore: Commands.later(60),
+        }),
       );
       const latest = await commands.latestPerHarness({
         principalId: benchIds.studioMac,
       });
 
       expect(fresh.commandId).not.toBe(stale.commandId);
-      expect(fresh.status).toBe('pending');
+      expect(fresh).toMatchObject({
+        status: 'pending',
+        requestedAt: Commands.later(180).toISOString(),
+      });
       expect(latest.map((command) => command.commandId)).toEqual([
         fresh.commandId,
       ]);
@@ -134,16 +151,31 @@ withDatabase('DrizzleBenchCommandRepository abandoned requests', () => {
     },
   );
 
-  it('refuses a new request over an update still inside the cutoff, answering the one in progress', async () => {
+  it('refuses a new request over an update requested at or after the cutoff, answering the one in progress', async () => {
     const { commands } = BenchRecordsDatabase.required(store);
     const inProgress = await commands.request(Commands.ask('claude-code'));
 
-    const again = await commands.request(
-      Commands.ask('claude-code', benchIds.studioMac, new Date(Date.now() - 1)),
+    const atCutoff = await commands.request(
+      Commands.ask('claude-code', benchIds.studioMac, {
+        requestedAt: Commands.later(120),
+        abandonedBefore: Commands.REQUESTED_AT,
+      }),
+    );
+    const insideCutoff = await commands.request(
+      Commands.ask('claude-code', benchIds.studioMac, {
+        requestedAt: Commands.later(119),
+        abandonedBefore: Commands.later(-1),
+      }),
     );
 
-    expect(again.commandId).toBe(inProgress.commandId);
-    expect(again.status).toBe('pending');
+    expect([atCutoff.commandId, insideCutoff.commandId]).toEqual([
+      inProgress.commandId,
+      inProgress.commandId,
+    ]);
+    expect(atCutoff).toMatchObject({
+      status: 'pending',
+      requestedAt: Commands.REQUESTED_AT.toISOString(),
+    });
   });
 });
 

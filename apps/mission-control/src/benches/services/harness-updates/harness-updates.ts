@@ -26,7 +26,9 @@ const ownedHarnessUpdatesPropsSchema = z.object({
   now: z
     .custom<() => Date>((value) => value instanceof Function)
     .default(() => () => new Date())
-    .describe('The clock, set by tests.'),
+    .describe(
+      'The clock requests are stamped with and the abandoned-update cutoff is measured on, set by tests.',
+    ),
 });
 
 export interface HarnessUpdates {
@@ -117,12 +119,14 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
       });
     }
 
+    const requestedAt = this.now();
     return this.commands.request({
       principalId: bench.id,
       harnessId: props.harnessId,
       requestedByUserId: props.ownerUserId,
+      requestedAt,
       abandonedBefore: new Date(
-        this.now().getTime() - benchCommandAbandonedAfterMilliseconds,
+        requestedAt.getTime() - benchCommandAbandonedAfterMilliseconds,
       ),
     });
   }

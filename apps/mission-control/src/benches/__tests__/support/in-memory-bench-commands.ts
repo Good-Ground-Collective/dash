@@ -19,6 +19,7 @@ export class InMemoryBenchCommands implements BenchCommandRepository {
     principalId: string;
     harnessId: string;
     requestedByUserId: string;
+    requestedAt: Date;
     abandonedBefore: Date;
   }): Promise<BenchCommandRecord> {
     for (const command of this.stored) {
@@ -32,7 +33,7 @@ export class InMemoryBenchCommands implements BenchCommandRepository {
           ...command.record,
           status: 'failed',
           outputTail: 'The bench never answered this update.',
-          completedAt: new Date().toISOString(),
+          completedAt: props.requestedAt.toISOString(),
         };
       }
     }
@@ -51,7 +52,7 @@ export class InMemoryBenchCommands implements BenchCommandRepository {
       commandId: randomUUID(),
       harnessId: props.harnessId,
       status: 'pending',
-      requestedAt: new Date().toISOString(),
+      requestedAt: props.requestedAt.toISOString(),
       completedAt: null,
       exitStatus: null,
       outputTail: null,
