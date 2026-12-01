@@ -22,8 +22,22 @@ const (
 	asset     = "bench-daemon-linux-amd64"
 )
 
+var signer = mustSigner()
+
+func mustSigner() *releasetest.Signer {
+	generated, err := releasetest.NewSigner()
+	if err != nil {
+		panic(err)
+	}
+	return generated
+}
+
 func release(tag, content string) releasetest.Release {
-	return releasetest.Release{Tag: tag, Binaries: map[string]string{asset: content, "bench-daemon-darwin-arm64": "other"}}
+	return releasetest.Release{
+		Tag:      tag,
+		Binaries: map[string]string{asset: content, "bench-daemon-darwin-arm64": "other"},
+		SignWith: signer,
+	}
 }
 
 type setup struct {
@@ -50,6 +64,7 @@ func newSetup(t *testing.T, current string, server *releasetest.Server) setup {
 			Arch:       "amd64",
 			Repo:       releasetest.Repo,
 			APIURL:     server.URL,
+			SigningKey: signer.PublicKeyLine(),
 			Executable: binary,
 			StatePath:  state,
 			Out:        out,

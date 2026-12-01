@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -66,7 +68,7 @@ func New(options Options) (*Client, error) {
 
 // RequestCode asks Dash for a device code to show the person.
 func (c *Client) RequestCode(ctx context.Context) (DeviceCode, error) {
-	status, body, err := c.post(ctx, c.codeURL, codeRequest{ClientID: benchDaemonClientID})
+	status, body, _, err := c.post(ctx, c.codeURL, codeRequest{ClientID: benchDaemonClientID})
 	if err != nil {
 		return DeviceCode{}, err
 	}
@@ -87,7 +89,9 @@ func (c *Client) RequestCode(ctx context.Context) (DeviceCode, error) {
 // CollectKey polls Dash until the person approves the code, and returns the
 // key. It gives up with ErrDenied, ErrExpired or ErrInvalidGrant when Dash says
 // the code is no use, and with ErrExpired when the code's lifetime passes.
-// Transport errors and 5xx answers without a flow error are retried with a
+// A 429, whatever its body, slows polling: the next wait lasts at least the
+// seconds the answer's Retry-After asks for, and without one polling slows by
+// the same step as for slow_down. Transport errors and 5xx answers without a flow error are retried with a
 // growing wait until then.
 func (c *Client) CollectKey(ctx context.Context, code DeviceCode) (Paired, error) {
 	lifetime := time.Duration(code.ExpiresIn) * time.Second
@@ -103,8 +107,9 @@ func (c *Client) CollectKey(ctx context.Context, code DeviceCode) (Paired, error
 	}
 
 	failures := 0
+	var pause time.Duration
 	for {
-		if err := c.wait(pollCtx, backoff(interval, failures)); err != nil {
+		if err := c.wait(pollCtx, max(backoff(interval, failures), pause)); err != nil {
 			return Paired{}, c.stopped(ctx, err)
 		}
 
@@ -121,6 +126,7 @@ func (c *Client) CollectKey(ctx context.Context, code DeviceCode) (Paired, error
 		}
 		failures = 0
 		interval += poll.slowDown
+		pause = poll.pause
 	}
 }
 
@@ -150,6 +156,10 @@ type pollResult struct {
 	paired   Paired
 	slowDown time.Duration
 
+	// pause is the least the next wait should be, when Dash throttled the poll
+	// and said how long to stay away.
+	pause time.Duration
+
 	// retry means Dash could not be reached or failed without a flow answer, so
 	// the same poll should be tried again after a longer wait.
 	retry bool
@@ -157,7 +167,7 @@ type pollResult struct {
 
 func (c *Client) pollOnce(ctx context.Context, deviceCode string) (pollResult, error) {
 	request := keyRequest{GrantType: deviceGrantType, DeviceCode: deviceCode, ClientID: benchDaemonClientID}
-	status, body, err := c.post(ctx, c.keyURL, request)
+	status, body, header, err := c.post(ctx, c.keyURL, request)
 	if err != nil {
 		if ctx.Err() != nil {
 			return pollResult{}, err
@@ -167,6 +177,9 @@ func (c *Client) pollOnce(ctx context.Context, deviceCode string) (pollResult, e
 	if status == http.StatusOK {
 		paired, err := readPaired(body)
 		return pollResult{approved: true, paired: paired}, err
+	}
+	if status == http.StatusTooManyRequests {
+		return throttled(header), nil
 	}
 
 	var refused refusal
@@ -196,6 +209,19 @@ func (c *Client) pollOnce(ctx context.Context, deviceCode string) (pollResult, e
 	}
 }
 
+// throttled is how to carry on after a 429: stay away for the seconds Retry-After
+// names, up to maxRetryWait, or poll slower by slowDownStep without one. Dash's
+// own limiter names its wait in X-Retry-After.
+func throttled(header http.Header) pollResult {
+	for _, name := range []string{"Retry-After", "X-Retry-After"} {
+		seconds, err := strconv.Atoi(strings.TrimSpace(header.Get(name)))
+		if err == nil && seconds >= 0 {
+			return pollResult{pause: min(time.Duration(seconds)*time.Second, maxRetryWait)}
+		}
+	}
+	return pollResult{slowDown: slowDownStep}
+}
+
 func readPaired(body []byte) (Paired, error) {
 	var paired Paired
 	if err := json.Unmarshal(body, &paired); err != nil {
@@ -207,30 +233,30 @@ func readPaired(body []byte) (Paired, error) {
 	return paired, nil
 }
 
-func (c *Client) post(ctx context.Context, target string, payload any) (int, []byte, error) {
+func (c *Client) post(ctx context.Context, target string, payload any) (int, []byte, http.Header, error) {
 	encoded, err := json.Marshal(payload)
 	if err != nil {
-		return 0, nil, fmt.Errorf("encode request: %w", err)
+		return 0, nil, nil, fmt.Errorf("encode request: %w", err)
 	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(encoded))
 	if err != nil {
-		return 0, nil, fmt.Errorf("build request: %w", err)
+		return 0, nil, nil, fmt.Errorf("build request: %w", err)
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 
 	response, err := c.http.Do(request)
 	if err != nil {
-		return 0, nil, fmt.Errorf("reach Dash: %w", err)
+		return 0, nil, nil, fmt.Errorf("reach Dash: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes))
 	if err != nil {
-		return 0, nil, fmt.Errorf("read the answer from Dash: %w", err)
+		return 0, nil, nil, fmt.Errorf("read the answer from Dash: %w", err)
 	}
-	return response.StatusCode, body, nil
+	return response.StatusCode, body, response.Header, nil
 }
 
 func waitWithTimer(ctx context.Context, d time.Duration) error {

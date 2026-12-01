@@ -33,6 +33,7 @@ func newUpdater(home string) *selfupdate.Updater {
 		Repo:       selfupdate.DefaultRepo,
 		APIURL:     selfupdate.DefaultAPIURL,
 		HTTPClient: &http.Client{Timeout: updateTimeout},
+		SigningKey: selfupdate.PinnedKey(),
 		Executable: executable,
 		StatePath:  filepath.Join(filepath.Dir(backlog.DefaultPath(os.Getenv, home)), "update-check.json"),
 	}

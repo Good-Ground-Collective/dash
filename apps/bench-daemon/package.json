@@ -32,6 +32,7 @@
           "assets": [
             "dist/bench-daemon-*",
             "dist/checksums.txt",
+            "dist/checksums.txt.sig",
             "dist/install.sh"
           ],
           "successComment": false,
