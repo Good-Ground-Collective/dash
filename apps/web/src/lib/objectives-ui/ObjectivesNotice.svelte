@@ -5,7 +5,14 @@
     type ObjectivesStatus,
   } from '#lib/objectives/objectives-view.ts';
 
-  let { kind }: { kind: Exclude<ObjectivesStatus, 'ready'> } = $props();
+  let {
+    kind,
+    filters = [],
+  }: {
+    kind: Exclude<ObjectivesStatus, 'ready'>;
+    /** The facets in use, so a filtered-out list can name what hid everything. */
+    filters?: readonly string[];
+  } = $props();
 </script>
 
 {#if kind === 'failed'}
@@ -35,10 +42,18 @@
   </div>
 {:else if kind === 'filtered-out'}
   <div class="notice">
-    <p class="title">No active initiatives</p>
-    <p class="body">
-      Everything is parked or done. Use the filters above to show them.
-    </p>
+    {#if filters.length > 0}
+      <p class="title">Nothing matches these filters</p>
+      <p class="body">
+        Filtered by {filters.join(' · ')}. Change or clear them above to see
+        more.
+      </p>
+    {:else}
+      <p class="title">No active initiatives</p>
+      <p class="body">
+        Everything is parked or done. Use the filters above to show them.
+      </p>
+    {/if}
   </div>
 {:else}
   <div class="notice">

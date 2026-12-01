@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import { ClockRefresh } from '#lib/home/clock-refresh.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
   import { ObjectiveFilter } from '#lib/objectives/objective-filter.ts';
   import { ObjectiveSyncStatus } from '#lib/objectives/sync/objective-sync-status.ts';
   import { ObjectivesView } from '#lib/objectives/objectives-view.ts';
@@ -40,7 +41,20 @@
   );
 
   let filter = $derived(new ObjectiveFilter({ url: page.url }));
-  let status = $derived(new ObjectivesView({ state: data.objectives }).status);
+  let providers = $derived(
+    new ObjectivesView({ state: data.objectives }).providers,
+  );
+  let facets = $derived(
+    new ObjectiveFacets({
+      url: page.url,
+      providers,
+      timeZone: data.viewer?.timeZone ?? 'UTC',
+      now,
+    }),
+  );
+  let status = $derived(
+    new ObjectivesView({ state: data.objectives, facets }).status,
+  );
   let filterable = $derived(status === 'ready' || status === 'filtered-out');
   let sources = $derived(
     data.objectives.status === 'loaded'
@@ -72,7 +86,7 @@
   <div class="panel">
     {#if filterable}
       <div class="controls">
-        <ObjectivesFilter options={filter.options} />
+        <ObjectivesFilter options={filter.options} groups={facets.groups} />
       </div>
     {/if}
     <ObjectivesList
@@ -80,6 +94,7 @@
       orphans={data.orphans}
       targets={data.everyObjective}
       connectionNotices={false}
+      {facets}
     />
   </div>
 </section>
