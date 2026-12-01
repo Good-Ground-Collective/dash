@@ -85,3 +85,26 @@ describe('ObjectiveFilterTokens', () => {
     expect(Tokens.at('/objectives?priority=P9&show=nope').count).toBe(0);
   });
 });
+
+describe('ObjectiveFilterTokens on a page that remembers its filter', () => {
+  it('keeps an empty param in the last token’s remove link and in Clear, so clearing stays cleared', () => {
+    const url = new URL('/objectives?priority=P1&q=x', 'http://localhost');
+    const tokens = new ObjectiveFilterTokens({
+      url,
+      filter: new ObjectiveFilter({ url, remembers: true }),
+      facets: new ObjectiveFacets({
+        url,
+        remembers: true,
+        providers: ['github'],
+        timeZone: 'UTC',
+        now: new Date('2026-12-02T12:00:00Z'),
+      }),
+      remembers: true,
+    });
+
+    expect(tokens.tokens.map(({ href }) => href)).toEqual([
+      '/objectives?priority=&q=x',
+    ]);
+    expect(tokens.clearHref).toBe('/objectives?q=x&show=');
+  });
+});

@@ -69,7 +69,12 @@
     new ObjectivesView({ state: data.objectives, facets }).status,
   );
   let tokens = $derived(
-    new ObjectiveFilterTokens({ url: page.url, filter, facets }),
+    new ObjectiveFilterTokens({
+      url: page.url,
+      filter,
+      facets,
+      remembers: true,
+    }),
   );
   let visible = $derived(
     new ObjectivesView({ state: data.objectives, facets }).initiatives.length,
