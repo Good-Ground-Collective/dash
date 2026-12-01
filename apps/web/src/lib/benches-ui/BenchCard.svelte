@@ -20,6 +20,7 @@
 >
   <header>
     <h2 id={titleId}>
+      <span class="dot" aria-hidden="true"></span>
       <a href={`/benches/${encodeURIComponent(state.benchId)}`}>{state.name}</a>
     </h2>
     <BenchPresencePill kind={view.presence} />
@@ -66,7 +67,6 @@
     padding: var(--density-panel);
     background: var(--surface);
     border: var(--border-hairline) solid var(--line);
-    border-left: var(--space-1) solid var(--bench-hue, var(--line));
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-panel);
   }
@@ -101,6 +101,15 @@
 
   .card[data-hue='violet'] {
     --bench-hue: var(--char-violet-fg);
+  }
+
+  .dot {
+    display: inline-block;
+    width: var(--space-2);
+    height: var(--space-2);
+    margin-right: var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--bench-hue, var(--line));
   }
 
   header {

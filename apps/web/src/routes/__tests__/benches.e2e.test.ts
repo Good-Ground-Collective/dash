@@ -113,6 +113,13 @@ test('the list has a card for each bench with whether it is up and how busy it i
   await expect(fresh).toContainText('Operating system not reported yet');
 });
 
+test('a bench card has a plain edge, not a coloured left border', async () => {
+  await Benches.openList();
+  const card = Benches.card('Studio Mac');
+  const top = await card.evaluate((el) => getComputedStyle(el).borderTopColor);
+  await expect(card).toHaveCSS('border-left-color', top);
+});
+
 test('the matrix lists each harness’s installed version on each bench', async () => {
   await Benches.openList();
 
