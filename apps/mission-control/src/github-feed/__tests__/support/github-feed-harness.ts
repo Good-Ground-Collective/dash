@@ -23,6 +23,8 @@ import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-mem
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
 import { InMemoryWatchedChecks } from '#src/github-feed/__tests__/support/in-memory-watched-checks.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
@@ -56,10 +58,13 @@ export class GithubFeedHarness {
   readonly connections = new InMemoryConnectionRepository();
   readonly syncRequests = new InMemorySyncRequestRepository();
   readonly watchedChecks = new InMemoryWatchedChecks();
+  readonly liveEvents = new InProcessLiveEvents();
+  readonly published: LiveEvent[] = [];
   readonly module: GithubFeedModule;
   private app: ZodFastifyInstance | undefined;
 
   constructor() {
+    this.liveEvents.subscribe((event) => this.published.push(event));
     this.module = new GithubFeedModule({
       registry: new InMemoryIntegrationRegistry({
         integrations: [
@@ -84,6 +89,7 @@ export class GithubFeedHarness {
       syncRequests: this.syncRequests,
       watchedChecks: this.watchedChecks,
       webhookEvents: this.webhookEvents,
+      liveEvents: this.liveEvents,
     });
   }
 

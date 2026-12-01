@@ -8,6 +8,10 @@ import { InMemoryConnectionRepository } from '#src/connections/__tests__/support
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
 import { HeldReconcile } from '#src/github-feed/__tests__/support/held-reconcile.ts';
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
+import { githubFeedSyncedEventType } from '#src/github-feed/contracts/github-feed-live-events.ts';
+import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ReconcileNotRegisteredError } from '#src/github-feed/errors.ts';
 import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
 import { SourcedGithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
@@ -33,6 +37,9 @@ describe('GithubReconcileWorkflows', () => {
       writer: records,
     }),
     syncRequests: new InMemorySyncRequestRepository(),
+    announcement: new LiveGithubFeedAnnouncement({
+      liveEvents: new InProcessLiveEvents(),
+    }),
   });
 
   it('refuses to activate before its workflows are registered', async () => {
@@ -60,7 +67,14 @@ const syncRequests = new RecordedGithubSyncRequests({
   connections,
   requests: new InMemorySyncRequestRepository(),
 });
-const workflows = new GithubReconcileWorkflows({ reconcile, syncRequests });
+const liveEvents = new InProcessLiveEvents();
+const announced: LiveEvent[] = [];
+liveEvents.subscribe((event) => announced.push(event));
+const workflows = new GithubReconcileWorkflows({
+  reconcile,
+  syncRequests,
+  announcement: new LiveGithubFeedAnnouncement({ liveEvents }),
+});
 const pullRequests = new GithubFeedEventHandler({
   event: 'pull_request',
   actions: ['opened'],
@@ -177,6 +191,34 @@ describe.skipIf(databaseUrl === null)(
         expect(Reads.of('acme')).toHaveLength(2);
       }, settle);
       reconcile.release();
+    }, 60_000);
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'GithubReconcileWorkflows announcements',
+  () => {
+    it('tells the connecting person their feed was read once a read stores it', async () => {
+      const id = await Reads.connection('88');
+      reconcile.connectedBy = adaId;
+
+      await workflows.syncConnection({ connectionId: id });
+      await vi.waitFor(() => {
+        expect(Reads.of(id)).toHaveLength(1);
+      }, settle);
+      expect(announced).toEqual([]);
+      reconcile.release();
+
+      await vi.waitFor(() => {
+        expect(announced).toEqual([
+          {
+            type: githubFeedSyncedEventType,
+            audience: { kind: 'person', userId: adaId },
+            data: { connectionId: id },
+          },
+        ]);
+      }, settle);
+      reconcile.connectedBy = null;
     }, 60_000);
   },
 );

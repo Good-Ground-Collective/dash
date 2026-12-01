@@ -10,7 +10,8 @@
   import { ObjectiveFilterTokens } from '#lib/objectives/facets/objective-filter-tokens.ts';
   import { ObjectiveSyncStatus } from '#lib/objectives/sync/objective-sync-status.ts';
   import { ObjectivesView } from '#lib/objectives/objectives-view.ts';
-  import { LiveObjectivesRefresh } from '#lib/objectives/live-objectives-refresh.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+  import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import ObjectiveSyncList from '#lib/objectives-ui/ObjectiveSyncList.svelte';
   import ObjectivesFilterButton from '#lib/objectives-ui/ObjectivesFilterButton.svelte';
   import ObjectivesList from '#lib/objectives-ui/ObjectivesList.svelte';
@@ -37,8 +38,9 @@
   );
 
   $effect(() =>
-    new LiveObjectivesRefresh({
+    new LiveFeedRefresh({
       stream: liveEvents,
+      definitions: [ObjectivesLiveEvents.SYNCED],
       refresh: () => invalidateAll(),
     }).start(),
   );

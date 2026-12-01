@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import {
     accountParam,
@@ -7,6 +8,9 @@
     tabParam,
   } from '#lib/github-feed/feed-view.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
+  import { GithubFeedLiveEvents } from '#lib/github-feed/github-feed-live-events.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import AccountFilter from '#lib/github-feed-ui/AccountFilter.svelte';
   import CiDashboard from '#lib/github-feed-ui/CiDashboard.svelte';
   import ConnectionStatusList from '#lib/github-feed-ui/ConnectionStatusList.svelte';
@@ -16,6 +20,8 @@
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+
+  const liveEvents = getLiveEventStream();
 
   let now = $state(new Date());
 
@@ -42,6 +48,14 @@
       refresh: () => {
         now = new Date();
       },
+    }).start(),
+  );
+
+  $effect(() =>
+    new LiveFeedRefresh({
+      stream: liveEvents,
+      definitions: [GithubFeedLiveEvents.SYNCED],
+      refresh: () => invalidateAll(),
     }).start(),
   );
 </script>

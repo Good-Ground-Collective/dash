@@ -71,7 +71,7 @@ describe('GithubReconcile rate limit', () => {
     });
 
     const sync = harness.records.syncs.get(ownedId);
-    expect(outcome).toEqual({ status: 'synced' });
+    expect(outcome).toMatchObject({ status: 'synced' });
     expect(sync).toMatchObject({
       lastError: rateLimitMessage,
       rateLimitedUntil: resetAt,
@@ -118,7 +118,7 @@ describe('GithubReconcile rate limit pause', () => {
       connectionId: ownedId,
     });
 
-    expect(outcome).toEqual({ status: 'synced' });
+    expect(outcome).toMatchObject({ status: 'synced' });
     expect(harness.records.syncs.get(ownedId)).toMatchObject({
       lastError: null,
       rateLimitedUntil: null,

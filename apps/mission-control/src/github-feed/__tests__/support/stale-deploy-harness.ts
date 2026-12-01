@@ -1,3 +1,5 @@
+import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
@@ -166,7 +168,13 @@ export class StaleDeployHarness {
     const reconcile = new HeldReconcile();
     const workflowProps: ConstructorParameters<
       typeof GithubReconcileWorkflows
-    >[0] = { reconcile, syncRequests: new InMemorySyncRequestRepository() };
+    >[0] = {
+      reconcile,
+      syncRequests: new InMemorySyncRequestRepository(),
+      announcement: new LiveGithubFeedAnnouncement({
+        liveEvents: new InProcessLiveEvents(),
+      }),
+    };
     if (props.readTimeoutMs !== undefined) {
       workflowProps.readTimeoutMs = props.readTimeoutMs;
     }

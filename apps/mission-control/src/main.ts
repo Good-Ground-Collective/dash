@@ -96,6 +96,7 @@ const vaults = new TokenVaults({
   jiraTokenSecret: config.jiraTokenSecret,
 });
 const githubRecords = new DrizzleGithubRecordReader({ database });
+const liveEvents = new InProcessLiveEvents();
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
   identity: auth.identity,
@@ -107,8 +108,8 @@ const githubFeed = new GithubFeedModule({
   syncRequests: new DrizzleSyncRequestRepository({ database }),
   watchedChecks: new DrizzleWatchedChecksRepository({ database }),
   webhookEvents,
+  liveEvents,
 });
-const liveEvents = new InProcessLiveEvents();
 const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });

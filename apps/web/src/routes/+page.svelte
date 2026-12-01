@@ -5,7 +5,9 @@
   import { HomeFeed } from '#lib/home/home-feed.ts';
   import { HomeGreeting } from '#lib/home/home-greeting.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
-  import { LiveObjectivesRefresh } from '#lib/objectives/live-objectives-refresh.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+  import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
+  import { GithubFeedLiveEvents } from '#lib/github-feed/github-feed-live-events.ts';
   import { SetupChecklist } from '#lib/onboarding/setup-checklist.ts';
   import SetupChecklistCard from '#lib/onboarding-ui/SetupChecklistCard.svelte';
   import BriefingCard from '#lib/briefing-ui/BriefingCard.svelte';
@@ -35,8 +37,9 @@
   );
 
   $effect(() =>
-    new LiveObjectivesRefresh({
+    new LiveFeedRefresh({
       stream: liveEvents,
+      definitions: [ObjectivesLiveEvents.SYNCED, GithubFeedLiveEvents.SYNCED],
       refresh: () => invalidateAll(),
     }).start(),
   );

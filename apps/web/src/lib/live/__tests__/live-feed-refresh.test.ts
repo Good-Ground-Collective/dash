@@ -1,26 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
-import { LiveObjectivesRefresh } from '#lib/objectives/live-objectives-refresh.ts';
+import { GithubFeedLiveEvents } from '#lib/github-feed/github-feed-live-events.ts';
+import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
 
 class Following {
   static async flush(): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
   }
 
-  static synced(): void {
+  static synced(type = 'objectives.synced'): void {
     FakeEventSource.latest().send({
-      type: 'objectives.synced',
+      type,
       data: JSON.stringify({ connectionId: 'acme' }),
     });
   }
 
   static start(refresh: () => Promise<void>): () => void {
-    const stop = new LiveObjectivesRefresh({
+    const stop = new LiveFeedRefresh({
       stream: new BrowserLiveEventStream({
         baseUrl: 'https://api.example.test',
         reconnectDelayMs: 1000,
       }),
+      definitions: [ObjectivesLiveEvents.SYNCED, GithubFeedLiveEvents.SYNCED],
       refresh,
     }).start();
     FakeEventSource.latest().open();
@@ -39,12 +42,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('LiveObjectivesRefresh', () => {
+describe('LiveFeedRefresh', () => {
   it('loads the page again when objectives are stored', async () => {
     const refresh = vi.fn(async () => undefined);
     Following.start(refresh);
 
     Following.synced();
+    await Following.flush();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the page again when a GitHub read is stored', async () => {
+    const refresh = vi.fn(async () => undefined);
+    Following.start(refresh);
+
+    Following.synced('github.feed.synced');
     await Following.flush();
 
     expect(refresh).toHaveBeenCalledTimes(1);
