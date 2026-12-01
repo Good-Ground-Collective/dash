@@ -58,10 +58,4 @@
   .source:hover :global(.chip) {
     text-decoration: underline;
   }
-
-  @media (width < 40rem) {
-    .source {
-      min-height: var(--touch-target);
-    }
-  }
 </style>

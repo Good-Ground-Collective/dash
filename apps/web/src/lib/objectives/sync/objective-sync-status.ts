@@ -9,7 +9,7 @@ type Connection = Objectives['connections'][number];
 /** One connection's last read as the page words it. */
 export interface ConnectionSync {
   id: string;
-  login: string;
+  name: string;
   /** “Synced 6 minutes ago”, or “Not synced yet” before its first read finishes. */
   synced: string;
   /** What its last read said that needs attention, or null. */
@@ -76,7 +76,7 @@ export class ObjectiveSyncStatus {
   private sync(connection: Connection): ConnectionSync {
     return {
       id: connection.id,
-      login: ObjectiveSources.connectionName(connection),
+      name: ObjectiveSources.connectionName(connection),
       synced:
         connection.lastSyncedAt === null
           ? 'Not synced yet'

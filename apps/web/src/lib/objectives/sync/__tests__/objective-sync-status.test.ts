@@ -19,7 +19,7 @@ describe('ObjectiveSyncStatus', () => {
         connections: [
           {
             id: 'c-acme',
-            login: 'acme-labs',
+            name: 'acme-labs',
             synced: 'Synced 5 minutes ago',
             notice: null,
           },
@@ -69,7 +69,7 @@ describe('ObjectiveSyncStatus, edge cases', () => {
     expect(status.sources[1]?.connections[0]?.notice).toBe(
       'Jira rejected the token.',
     );
-    expect(status.sources[1]?.connections[0]?.login).toBe('acme.atlassian.net');
+    expect(status.sources[1]?.connections[0]?.name).toBe('acme.atlassian.net');
   });
 
   it('is empty with no connections', () => {

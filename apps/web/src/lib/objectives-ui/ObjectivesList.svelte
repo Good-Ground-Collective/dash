@@ -41,7 +41,7 @@
 {#if connectionNotices}
   {#each view.notices as notice (notice.id)}
     <p class="connection-notice" role="status">
-      <span class="login">{notice.login}</span>
+      <span class="login">{notice.name}</span>
       {notice.message}
     </p>
   {/each}

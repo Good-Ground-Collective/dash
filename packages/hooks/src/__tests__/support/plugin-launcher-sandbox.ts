@@ -130,6 +130,16 @@ export class PluginLauncherSandbox {
     }
   }
 
+  /** Adds a complete install named `name` under `installs/` that no longer is `current` and was last touched `minutes` ago. */
+  async installRetired(name: string, minutes: number): Promise<void> {
+    const directory = path.join(this.installs, name);
+    const installedBin = path.join(directory, 'node_modules', '.bin');
+    await mkdir(installedBin, { recursive: true });
+    await copyFile(this.hooksTemplate, path.join(installedBin, 'dash-hooks'));
+    await chmod(path.join(installedBin, 'dash-hooks'), 0o755);
+    await this.backdate(directory, minutes);
+  }
+
   /** Seeds an install at the plugin's pinned version whose refresh stamp is older than the one-day refresh interval, so the next launch refreshes it. */
   async installDue(layout: InstallLayout = 'staged'): Promise<void> {
     await this.installDashHooks(await this.pinnedVersion(), layout);

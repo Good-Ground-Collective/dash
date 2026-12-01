@@ -12,7 +12,7 @@
           : [
               {
                 id: connection.id,
-                message: `${connection.login}: ${connection.notice}`,
+                message: `${connection.name}: ${connection.notice}`,
               },
             ],
       ),
@@ -55,7 +55,7 @@
                       <ul class="connections">
                         {#each source.connections as connection (connection.id)}
                           <li class="connection">
-                            <span class="login">{connection.login}</span>
+                            <span class="login">{connection.name}</span>
                             <span class="synced">{connection.synced}</span>
                             {#if connection.notice !== null}
                               <span class="notice">{connection.notice}</span>
