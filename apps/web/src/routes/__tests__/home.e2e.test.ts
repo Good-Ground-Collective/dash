@@ -137,11 +137,12 @@ test('wide screens split home into two columns, with placeholders for what isnâ€
   expect(needsYou?.x ?? 0).toBeLessThan(agents?.x ?? 0);
   expect(agents?.y ?? 0).toBeLessThan(benches?.y ?? 0);
   expect(benches?.y ?? 0).toBeLessThan(since?.y ?? 0);
-  for (const name of ['Agents now', 'Benches']) {
-    await expect(page.getByRole('region', { name, exact: true })).toContainText(
-      'Coming soon',
-    );
-  }
+  await expect(
+    page.getByRole('region', { name: 'Benches', exact: true }),
+  ).toContainText('Coming soon');
+  await expect(
+    page.getByRole('region', { name: 'Agents now', exact: true }),
+  ).not.toContainText('Coming soon');
 });
 
 test('the briefing shows its opening, actions and closing, how fresh it is, its sources, and leaves the spend to Settings', async () => {

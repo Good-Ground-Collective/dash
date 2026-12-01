@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { API_BASE_URL } from '$app/env/public';
   import { invalidateAll } from '$app/navigation';
+  import { HttpAgentSessions } from '#lib/agents/http-agent-sessions.ts';
+  import { LiveAgentSessions } from '#lib/agents/live-agent-sessions.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { HomeFeed } from '#lib/home/home-feed.ts';
   import { HomeGreeting } from '#lib/home/home-greeting.ts';
@@ -11,6 +14,7 @@
   import { SetupChecklist } from '#lib/onboarding/setup-checklist.ts';
   import SetupChecklistCard from '#lib/onboarding-ui/SetupChecklistCard.svelte';
   import BriefingCard from '#lib/briefing-ui/BriefingCard.svelte';
+  import AgentsNowSection from '#lib/home-ui/AgentsNowSection.svelte';
   import ComingSoon from '#lib/home-ui/ComingSoon.svelte';
   import NeedsYouSection from '#lib/home-ui/NeedsYouSection.svelte';
   import SinceYesterdaySection from '#lib/home-ui/SinceYesterdaySection.svelte';
@@ -21,12 +25,23 @@
 
   const liveEvents = getLiveEventStream();
 
+  const agents = new LiveAgentSessions({
+    initial: untrack(() =>
+      data.agents?.status === 'loaded' ? data.agents.sessions : [],
+    ),
+    loaded: untrack(() => data.agents?.status === 'loaded'),
+    stream: liveEvents,
+    reads: HttpAgentSessions.inBrowser({ baseUrl: API_BASE_URL }),
+  });
+
   let now = $state(new Date());
 
   $effect(() => {
     void data;
     now = new Date();
   });
+
+  onMount(() => agents.start());
 
   onMount(() =>
     new ClockRefresh({
@@ -87,11 +102,7 @@
         {/if}
       </div>
       <div class="column side">
-        <ComingSoon
-          id="agents-title"
-          title="Agents now"
-          message="Coming soon: agents at work and what they’re doing."
-        />
+        <AgentsNowSection feed={agents} />
         <ComingSoon
           id="benches-title"
           title="Benches"

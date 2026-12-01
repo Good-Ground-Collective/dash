@@ -27,6 +27,8 @@ export interface AgentsPageData {
 export interface AgentSessionsLoader {
   /** `/agents`, for a signed-in person. */
   readonly page: (event: AuthPageLoadEvent) => Promise<AgentsPageData>;
+  /** The sessions for a page that already knows the person is signed in, such as Home. */
+  readonly read: (event: AuthPageLoadEvent) => Promise<AgentSessionsState>;
 }
 
 export class MissionControlAgentSessionsLoader implements AgentSessionsLoader {
@@ -39,12 +41,12 @@ export class MissionControlAgentSessionsLoader implements AgentSessionsLoader {
   readonly page = async (event: AuthPageLoadEvent): Promise<AgentsPageData> => {
     const shell = shellDataSchema.parse(await event.parent());
     if (shell.viewer === null) redirect(303, '/sign-in');
-    return { agents: await this.fetchSessions(event) };
+    return { agents: await this.read(event) };
   };
 
-  private async fetchSessions(
+  readonly read = async (
     event: AuthPageLoadEvent,
-  ): Promise<AgentSessionsState> {
+  ): Promise<AgentSessionsState> => {
     const reads = new HttpAgentSessions({
       baseUrl: this.apiBaseUrl,
       fetch: event.fetch,
@@ -57,5 +59,5 @@ export class MissionControlAgentSessionsLoader implements AgentSessionsLoader {
       );
       return { status: 'failed' };
     }
-  }
+  };
 }
