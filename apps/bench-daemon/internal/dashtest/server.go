@@ -18,6 +18,9 @@ import (
 type Answer struct {
 	Status int
 	Body   string
+
+	// RetryAfter is the Retry-After header's value, when not empty.
+	RetryAfter string
 }
 
 // Pending is the answer while nobody has approved the code.
@@ -28,6 +31,12 @@ func Pending() Answer {
 // SlowDown asks the bench to poll less often.
 func SlowDown() Answer {
 	return Answer{Status: http.StatusBadRequest, Body: `{"error":"slow_down","error_description":"slow down"}`}
+}
+
+// TooManyRequests is Mission Control's rate limiter refusing a poll: a bare 429
+// with no flow error. A non-empty retryAfter is sent as the Retry-After header.
+func TooManyRequests(retryAfter string) Answer {
+	return Answer{Status: http.StatusTooManyRequests, Body: `{"message":"Too many requests. Please try again later."}`, RetryAfter: retryAfter}
 }
 
 // Denied is the answer after the person refuses the code.
@@ -161,6 +170,9 @@ func (s *Server) handleKey(w http.ResponseWriter, r *http.Request) {
 	if answer.Status == http.StatusOK {
 		s.writeApproval(w)
 		return
+	}
+	if answer.RetryAfter != "" {
+		w.Header().Set("Retry-After", answer.RetryAfter)
 	}
 	w.WriteHeader(answer.Status)
 	_, _ = w.Write([]byte(answer.Body))

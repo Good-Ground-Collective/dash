@@ -1,12 +1,14 @@
 import { sql } from 'drizzle-orm';
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
   expect,
   inject,
   it,
+  vi,
 } from 'vitest';
 
 import { BenchPairingRefusedError } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-client-errors.ts';
@@ -309,5 +311,32 @@ describe.skipIf(databaseUrl === null)('Approving a code', () => {
     });
 
     expect(response.status).toBe(400);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('Polling for the key', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is never refused as too many requests while the code is open, whatever else the address asks', async () => {
+    const world = BenchPairingWorld.required(started);
+    const { deviceCode } = await world.requestCode();
+    const pollEveryMilliseconds = 5000;
+    const polls = 150;
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+
+    const keyStatuses: number[] = [];
+    const sessionStatuses: number[] = [];
+    for (let poll = 0; poll < polls; poll += 1) {
+      vi.advanceTimersByTime(pollEveryMilliseconds);
+      keyStatuses.push(await world.pollKey({ deviceCode }));
+      if (poll % 12 === 0) {
+        sessionStatuses.push(await world.readSession());
+      }
+    }
+
+    expect(new Set(keyStatuses)).toEqual(new Set([400]));
+    expect(new Set(sessionStatuses)).toEqual(new Set([200]));
   });
 });

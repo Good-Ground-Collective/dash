@@ -13,7 +13,10 @@ import { BenchPairingClient } from '#src/auth/__tests__/support/bench-pairing/be
 import { BenchPairingPerson } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-person.ts';
 import { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
 import { passkeyWebOrigin } from '#src/auth/__tests__/support/passkey-identity.ts';
-import type { PairedBench } from '#src/auth/contracts/bench-pairing.ts';
+import {
+  keyRequestWireSchema,
+  type PairedBench,
+} from '#src/auth/contracts/bench-pairing.ts';
 import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
@@ -101,6 +104,29 @@ export class BenchPairingWorld {
     });
     const { deviceCode, userCode } = await client.requestCode();
     return { deviceCode, userCode };
+  }
+
+  /** One poll of the key endpoint for `deviceCode`, answering the status. */
+  async pollKey(props: { deviceCode: string }): Promise<number> {
+    const response = await fetch(
+      new URL('/api/auth/bench-pairing/key', this.baseUrl),
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          keyRequestWireSchema.parse({ deviceCode: props.deviceCode }),
+        ),
+      },
+    );
+    return response.status;
+  }
+
+  /** A request to an auth endpoint other than the key poll, from the same address, answering the status. */
+  async readSession(): Promise<number> {
+    const response = await fetch(
+      new URL('/api/auth/get-session', this.baseUrl),
+    );
+    return response.status;
   }
 
   /** A bench pairs, approved by `person` as `benchId`, and answers what it printed and the key it received. */

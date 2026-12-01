@@ -93,11 +93,12 @@ export interface Identity {
   session(props: { headers: Headers }): Promise<PrincipalSession | null>;
 }
 
-/** Endpoints limited by their own process-wide throttle rather than Better Auth's per-address one. */
+/** Endpoints limited by their own throttle rather than Better Auth's per-address one: a process-wide one for setup and recovery, and the device flow's `slow_down` for a bench's key poll. */
 const globallyThrottledPaths = [
   '/setup/check',
   '/setup/begin',
   '/recovery/redeem',
+  '/bench-pairing/key',
 ];
 
 /**
@@ -106,7 +107,9 @@ const globallyThrottledPaths = [
  * NODE_ENV is `test`, which would let tests pass that production would fail. The rate limiter is
  * pinned on for the same reason: Better Auth otherwise enables it only when NODE_ENV is `production`.
  * It keys on the client address, which isn't trusted behind the proxy, so it skips the setup and
- * recovery endpoints: each has its own process-wide throttle instead.
+ * recovery endpoints, each with its own process-wide throttle, and a bench's key poll, which the
+ * device flow slows with `slow_down`. The limiter counts every allowed request as fresh activity,
+ * so a poll every few seconds never lets its window lapse and would be refused after 100 polls.
  */
 export class BetterAuthIdentity implements Identity {
   readonly auth: Auth;
