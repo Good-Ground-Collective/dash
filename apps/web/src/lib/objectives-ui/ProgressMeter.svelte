@@ -34,6 +34,7 @@
     grid-template-columns: 4rem 15ch;
     align-items: center;
     gap: var(--space-2);
+    min-height: 2.4em;
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
   }
@@ -68,6 +69,7 @@
     font-variant-numeric: tabular-nums;
     text-align: right;
     line-height: 1.2;
+    text-wrap: balance;
   }
 
   .progress.quiet .segment {
