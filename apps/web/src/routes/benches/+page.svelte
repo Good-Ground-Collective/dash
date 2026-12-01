@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
+  import { HttpBenchSettings } from '#lib/api/benches/bench-settings.ts';
   import { HttpBenches } from '#lib/api/benches/http-benches.ts';
   import { BenchHarnessView } from '#lib/benches/harnesses/bench-harness-view.ts';
   import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
@@ -23,6 +24,7 @@
     loaded: untrack(() => data.benches.status === 'loaded'),
     stream: getLiveEventStream(),
     reads: HttpBenches.inBrowser({ baseUrl: API_BASE_URL }),
+    settings: HttpBenchSettings.inBrowser({ baseUrl: API_BASE_URL }),
   });
 
   let now = $state(new Date());

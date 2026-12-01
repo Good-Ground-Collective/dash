@@ -8,6 +8,8 @@ export interface BenchOverview {
   state: BenchState;
   /** `null` when the bench sent no sample lately. */
   latest: BenchMetricSample | null;
+  /** Seconds between the bench's samples. `null` when Mission Control didn't send it, which is judged as the default. */
+  samplingIntervalSeconds: number | null;
 }
 
 /** What the page got from Mission Control: the benches, or `failed` when they couldn't be read. */

@@ -11,6 +11,7 @@ describe('BenchOverviewView gauges', () => {
       overview: {
         state: SampleBenches.state('mac'),
         latest: SampleBenches.sample(),
+        samplingIntervalSeconds: null,
       },
       now,
     });
@@ -29,6 +30,7 @@ describe('BenchOverviewView gauges', () => {
       overview: {
         state: SampleBenches.state('mac'),
         latest: SampleBenches.sample(),
+        samplingIntervalSeconds: null,
       },
       now,
     });
@@ -44,6 +46,7 @@ describe('BenchOverviewView gauges', () => {
       overview: {
         state: SampleBenches.state('new', { info: null, lastReportedAt: null }),
         latest: null,
+        samplingIntervalSeconds: null,
       },
       now,
     });
@@ -86,6 +89,7 @@ describe('BenchOverviewView processes', () => {
           },
         }),
         latest: null,
+        samplingIntervalSeconds: null,
       },
       now,
     });
@@ -115,6 +119,7 @@ describe('BenchOverviewView disagreeing process payloads', () => {
           },
         }),
         latest: null,
+        samplingIntervalSeconds: null,
       },
       now,
     });
@@ -138,6 +143,7 @@ describe('BenchOverviewView stale samples', () => {
             now.getTime() - minutesAgo * 60_000,
           ).toISOString(),
         }),
+        samplingIntervalSeconds: null,
       },
       now,
     });
@@ -156,5 +162,33 @@ describe('BenchOverviewView stale samples', () => {
     expect(fresh.cpu).not.toBeNull();
     expect(fresh.memory).not.toBeNull();
     expect(fresh.disk).not.toBeNull();
+  });
+});
+
+describe('BenchOverviewView on a slow sampling interval', () => {
+  const slowBench = (minutesAgo: number) => {
+    const at = new Date(now.getTime() - minutesAgo * 60_000).toISOString();
+    return new BenchOverviewView({
+      overview: {
+        state: SampleBenches.state('mac', { lastReportedAt: at }),
+        latest: SampleBenches.sample({ sampledAt: at }),
+        samplingIntervalSeconds: 3600,
+      },
+      now,
+    });
+  };
+
+  it('reads Online with its last sample shown fifty minutes after its report', () => {
+    const view = slowBench(50);
+
+    expect(view.presence).toBe('online');
+    expect(view.cpu).not.toBeNull();
+  });
+
+  it('reads Offline with no sample one minute past two and a half intervals', () => {
+    const view = slowBench(151);
+
+    expect(view.presence).toBe('offline');
+    expect(view.cpu).toBeNull();
   });
 });

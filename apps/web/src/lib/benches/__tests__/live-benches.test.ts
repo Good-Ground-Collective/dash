@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
 import type {
   BenchMetricSample,
   BenchMetricSeries,
@@ -13,6 +14,7 @@ import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 class Reads {
   listings: (BenchState[] | Error)[] = [];
   samples = new Map<string, BenchMetricSample[]>();
+  windows: number[] = [];
   /** When set, each metrics read waits here until the test answers it. */
   deferred: ((samples: BenchMetricSample[]) => void)[] | null = null;
 
@@ -22,7 +24,12 @@ class Reads {
     return answer;
   };
 
-  metrics = async (props: { benchId: string }): Promise<BenchMetricSeries> => {
+  metrics = async (props: {
+    benchId: string;
+    from: Date;
+    to: Date;
+  }): Promise<BenchMetricSeries> => {
+    this.windows.push(props.to.getTime() - props.from.getTime());
     const samples =
       this.deferred === null
         ? (this.samples.get(props.benchId) ?? [])
@@ -44,7 +51,11 @@ class Following {
     await vi.advanceTimersByTimeAsync(0);
   }
 
-  static of(props: { initial: BenchOverview[]; benchId?: string }) {
+  static of(props: {
+    initial: BenchOverview[];
+    benchId?: string;
+    intervals?: Record<string, number>;
+  }) {
     const reads = new Reads();
     const feed = new LiveBenches({
       initial: props.initial,
@@ -53,9 +64,24 @@ class Following {
         baseUrl: 'https://api.example.test',
       }),
       reads,
+      settings:
+        props.intervals === undefined
+          ? undefined
+          : { list: async () => Following.settings(props.intervals ?? {}) },
       benchId: props.benchId,
     });
     return { feed, reads };
+  }
+
+  static settings(intervals: Record<string, number>): BenchSettings[] {
+    return Object.entries(intervals).map(([benchId, seconds]) => ({
+      benchId,
+      name: benchId,
+      os: 'darwin',
+      defaults: { watchList: null, samplingIntervalSeconds: 30 },
+      overrides: { added: [], removed: [], samplingIntervalSeconds: seconds },
+      effective: { watchList: null, samplingIntervalSeconds: seconds },
+    }));
   }
 
   static send(state: BenchState): void {
@@ -129,6 +155,63 @@ describe('LiveBenches events', () => {
     expect(feed.benches[0]?.state.lastReportedAt).toBe(
       '2026-11-30T12:00:00.000Z',
     );
+  });
+});
+
+describe('LiveBenches sampling intervals', () => {
+  it('keeps a bench’s interval and reads its sample over the matching window when it reports', async () => {
+    const { feed, reads } = Following.of({
+      initial: [overview('mac', null, 3600)],
+    });
+    feed.start();
+
+    Following.send(SampleBenches.state('mac'));
+    await Following.flush();
+
+    expect(feed.benches[0]?.samplingIntervalSeconds).toBe(3600);
+    expect(reads.windows).toEqual([150 * 60 * 1000]);
+  });
+
+  it('learns the interval of a bench it has not seen before reading its sample', async () => {
+    const { feed, reads } = Following.of({
+      initial: [overview('mac')],
+      intervals: { linux: 3600 },
+    });
+    feed.start();
+
+    Following.send(SampleBenches.state('linux'));
+    await Following.flush();
+
+    const linux = feed.benches.find((bench) => bench.state.benchId === 'linux');
+    expect(linux?.samplingIntervalSeconds).toBe(3600);
+    expect(reads.windows).toEqual([150 * 60 * 1000]);
+  });
+
+  it('refreshes the intervals when the connection opens', async () => {
+    const { feed, reads } = Following.of({
+      initial: [overview('mac')],
+      intervals: { mac: 900 },
+    });
+    reads.listings = [[SampleBenches.state('mac')]];
+    feed.start();
+
+    FakeEventSource.latest().open();
+    await Following.flush();
+
+    expect(feed.benches[0]?.samplingIntervalSeconds).toBe(900);
+  });
+
+  it('keeps the held interval when the settings can not be read', async () => {
+    const { feed } = Following.of({
+      initial: [overview('mac', null, 900)],
+      intervals: {},
+    });
+    feed.start();
+
+    FakeEventSource.latest().open();
+    await Following.flush();
+
+    expect(feed.benches[0]?.samplingIntervalSeconds).toBe(900);
   });
 });
 

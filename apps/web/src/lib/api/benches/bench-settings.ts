@@ -84,4 +84,12 @@ export class HttpBenchSettings implements BenchSettingsClient {
     });
     return this.endpoint.read({ path, response, schema: benchSettingsSchema });
   }
+
+  /** For the page: global `fetch`, which sends the Mission Control session cookie. */
+  static inBrowser(props: { baseUrl: string }): HttpBenchSettings {
+    return new HttpBenchSettings({
+      baseUrl: props.baseUrl,
+      fetch: (input, init) => fetch(input, init),
+    });
+  }
 }

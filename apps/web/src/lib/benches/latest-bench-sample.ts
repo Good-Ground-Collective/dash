@@ -1,14 +1,18 @@
 import type { BenchMetricSample } from '#lib/api/benches/bench-state-contracts.ts';
 import type { BenchReads } from '#lib/api/benches/http-benches.ts';
+import { BenchFreshness } from '#lib/benches/freshness/bench-freshness.ts';
 
-const lookbackMs = 10 * 60 * 1000;
-
-/** A bench's current CPU, memory and disk use: the newest sample it sent in the last ten minutes. */
+/** A bench's current CPU, memory and disk use: the newest sample it sent while samples are still current for its sampling interval. */
 export class LatestBenchSample {
   /** Whether a sample is recent enough to show as the bench's current use. */
-  static isRecent(props: { sample: BenchMetricSample; now: Date }): boolean {
+  static isRecent(props: {
+    sample: BenchMetricSample;
+    samplingIntervalSeconds: number | null;
+    now: Date;
+  }): boolean {
     return (
-      props.now.getTime() - Date.parse(props.sample.sampledAt) <= lookbackMs
+      props.now.getTime() - Date.parse(props.sample.sampledAt) <=
+      BenchFreshness.sampleWindowMs(props.samplingIntervalSeconds)
     );
   }
 
@@ -16,13 +20,17 @@ export class LatestBenchSample {
   static async read(props: {
     reads: Pick<BenchReads, 'metrics'>;
     benchId: string;
+    samplingIntervalSeconds: number | null;
     now?: Date;
   }): Promise<BenchMetricSample | null> {
     const to = props.now ?? new Date();
+    const windowMs = BenchFreshness.sampleWindowMs(
+      props.samplingIntervalSeconds,
+    );
     try {
       const series = await props.reads.metrics({
         benchId: props.benchId,
-        from: new Date(to.getTime() - lookbackMs),
+        from: new Date(to.getTime() - windowMs),
         to,
       });
       return series.samples.at(-1) ?? null;
