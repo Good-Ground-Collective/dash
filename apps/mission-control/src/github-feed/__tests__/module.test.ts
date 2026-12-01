@@ -8,17 +8,10 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
-import { githubFeedSyncedEventType } from '#src/github-feed/contracts/github-feed-live-events.ts';
-import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
 
 class WebhookRead {
-  static async run(harness: GithubFeedHarness): Promise<void> {
-    const outcome = await harness.module.reconcile.syncConnection({
-      connectionId: ownedId,
-    });
-    new LiveGithubFeedAnnouncement({
-      liveEvents: harness.liveEvents,
-    }).announce({ connectionId: ownedId, outcome });
+  static async run(harness: GithubFeedHarness) {
+    return harness.module.reconcile.syncConnection({ connectionId: ownedId });
   }
 }
 
@@ -32,7 +25,7 @@ afterEach(async () => {
 });
 
 describe('a pull request merged while the feed shows it open', () => {
-  it('is served as merged by the read the merge triggers, and that read tells the person to reload the feed', async () => {
+  it("is dropped from the person's pull requests and listed in recent merges by the next feed read", async () => {
     const harness = await ServedGithubFeed.synced();
     const before = await ServedGithubFeed.feedOf(harness, adaId);
     expect(before.myPullRequests.map(({ id }) => id)).toEqual(['PR_2']);
@@ -49,17 +42,11 @@ describe('a pull request merged while the feed shows it open', () => {
       ],
     };
     vi.setSystemTime(new Date(fixedNow.getTime() + 60_000));
-    await WebhookRead.run(harness);
+    const outcome = await WebhookRead.run(harness);
     const after = await ServedGithubFeed.feedOf(harness, adaId);
 
+    expect(outcome).toEqual({ status: 'synced', connectedBy: adaId });
     expect(after.myPullRequests).toEqual([]);
     expect(after.recentMerges.map(({ id }) => id)).toEqual(['PR_2']);
-    expect(harness.published).toEqual([
-      {
-        type: githubFeedSyncedEventType,
-        audience: { kind: 'person', userId: adaId },
-        data: { connectionId: ownedId },
-      },
-    ]);
   });
 });

@@ -22,6 +22,8 @@ export type LiveFeedRefreshProps = z.input<typeof liveFeedRefreshPropsSchema>;
  * ticket closed or a pull request merged on GitHub changes the page without a reload, and
  * when the connection reopens after a drop, because an event may have been missed. Events
  * that land while a load is under way ask for one more load afterwards, not one each.
+ * Every subscription shares the stream's one connection and so hears the same reopen; only
+ * the first reacts to it, so a drop costs one load however many definitions there are.
  */
 export class LiveFeedRefresh {
   private readonly stream: LiveEventStream;
@@ -39,15 +41,16 @@ export class LiveFeedRefresh {
 
   /** Follows Mission Control's live events until the returned function is called. */
   start(): () => void {
-    const stops = this.definitions.map((definition, index) =>
-      this.stream.subscribe({
+    const stops = this.definitions.map((definition, index) => {
+      const reportsReconnect = index === 0;
+      return this.stream.subscribe({
         definition,
         onEvent: () => void this.load(),
         onOpen: ({ reconnected }) => {
-          if (index === 0 && reconnected) void this.load();
+          if (reportsReconnect && reconnected) void this.load();
         },
-      }),
-    );
+      });
+    });
     return () => {
       for (const stop of stops) stop();
     };
