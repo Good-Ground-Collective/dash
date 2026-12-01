@@ -30,6 +30,7 @@ class ObjectivesPage {
   }
 
   static async open(query = ''): Promise<void> {
+    await page.request.post(`${missionControl}/objectives/__stub/clear-filter`);
     await page.goto(`/objectives${query}`);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Objectives' }),
@@ -193,7 +194,7 @@ test('the filter shows done and parked initiatives and keeps the choice in the U
   await expect(ObjectivesPage.main()).toContainText('Private beta');
 
   await page.getByRole('link', { name: /^Show done/u }).click();
-  await expect(page).toHaveURL(/\/objectives$/u);
+  await expect(page).toHaveURL(/\/objectives\?show=$/u);
   await expect(ObjectivesPage.main()).not.toContainText('Private beta');
 });
 

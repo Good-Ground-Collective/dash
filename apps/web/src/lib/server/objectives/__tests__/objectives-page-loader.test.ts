@@ -21,18 +21,21 @@ class ObjectivesVisit {
   readonly objectiveQueries: string[] = [];
   private readonly viewer: Viewer | null;
   private readonly answers: Record<string, () => Response>;
+  private readonly search: string;
 
   constructor(props: {
     viewer: Viewer | null;
     answers?: Record<string, () => Response>;
+    search?: string;
   }) {
     this.viewer = props.viewer;
     this.answers = props.answers ?? {};
+    this.search = props.search ?? '';
   }
 
   get event(): ObjectivesPageLoadEvent {
     return {
-      url: new URL('http://localhost/objectives'),
+      url: new URL(`http://localhost/objectives${this.search}`),
       parent: async () => ({ viewer: this.viewer, recoveryCodes: null }),
       fetch: async (input) => {
         const url = new URL(String(input));
@@ -111,5 +114,57 @@ describe('MissionControlObjectivesPageLoader', () => {
       location: '/sign-in',
     });
     expect(visit.requested).toEqual([]);
+  });
+});
+
+describe('MissionControlObjectivesPageLoader remembered filter', () => {
+  it('sends a bare visit to the filter the person last chose', async () => {
+    const visit = new ObjectivesVisit({
+      viewer: ada,
+      answers: {
+        '/objectives/settings': () =>
+          Response.json({
+            show: ['parked'],
+            priority: ['P1'],
+            due: [],
+            source: [],
+          }),
+      },
+    });
+
+    await expect(loader.load(visit.event)).rejects.toMatchObject({
+      status: 303,
+      location: '/objectives?show=parked&priority=P1',
+    });
+  });
+
+  it('opens a bare visit unfiltered when nothing was saved or Mission Control cannot say', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const empty = new ObjectivesVisit({
+      viewer: ada,
+      answers: {
+        '/objectives/settings': () =>
+          Response.json({ show: [], priority: [], due: [], source: [] }),
+        '/objectives': () => Response.json(objectives),
+      },
+    });
+    const down = new ObjectivesVisit({ viewer: ada });
+
+    await expect(loader.load(empty.event)).resolves.toBeDefined();
+    await expect(loader.load(down.event)).resolves.toBeDefined();
+  });
+
+  it('shows the URL’s filter over the saved one, without reading the saved one', async () => {
+    const visit = new ObjectivesVisit({
+      viewer: ada,
+      search: '?due=week',
+      answers: { '/objectives': () => Response.json(objectives) },
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await loader.load(visit.event);
+
+    expect(visit.requested).not.toContain('/objectives/settings');
+    expect(visit.objectiveQueries).toContain('?status=active');
   });
 });

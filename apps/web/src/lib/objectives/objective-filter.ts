@@ -24,6 +24,12 @@ interface FilterUrl {
 
 export const objectiveFilterPropsSchema = z.object({
   url: z.custom<FilterUrl>(),
+  remembers: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether the page opens on the filter last chosen. Turning the last option off then keeps an empty param in the link, so the empty choice is remembered too.',
+    ),
 });
 
 export type ObjectiveFilterProps = z.input<typeof objectiveFilterPropsSchema>;
@@ -45,9 +51,12 @@ const labels = {
 export class ObjectiveFilter {
   readonly shown: readonly HiddenStatus[];
   private readonly url: FilterUrl;
+  private readonly remembers: boolean;
 
   constructor(props: ObjectiveFilterProps) {
-    this.url = objectiveFilterPropsSchema.parse(props).url;
+    const parsed = objectiveFilterPropsSchema.parse(props);
+    this.url = parsed.url;
+    this.remembers = parsed.remembers;
     this.shown = shownSchema.parse(this.url.searchParams.get(showParam));
   }
 
@@ -73,7 +82,8 @@ export class ObjectiveFilter {
 
   private hrefFor(shown: readonly HiddenStatus[]): string {
     const query = new URLSearchParams(this.url.searchParams.toString());
-    if (shown.length === 0) query.delete(showParam);
+    if (shown.length === 0 && !this.remembers) query.delete(showParam);
+    else if (shown.length === 0) query.set(showParam, '');
     else query.set(showParam, shown.join(','));
     const search = query.toString();
     return search === '' ? this.url.pathname : `${this.url.pathname}?${search}`;

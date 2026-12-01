@@ -99,8 +99,7 @@ export class MissionControlStub {
     }
     if (await this.jira.serve({ request, response, url, signedIn })) return;
     if (url.pathname.startsWith('/objectives')) {
-      const body = await StubRequest.body(request);
-      this.objectives.serve({ body, response, url, signedIn });
+      await this.objectives.serve({ request, response, url, signedIn });
       return;
     }
     if (this.live.serve({ request, response, url, signedIn })) return;

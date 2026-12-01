@@ -160,6 +160,15 @@ export const orphanResolvedSchema = z.object({
   droppedFields: z.array(z.enum(['priority', 'dueDate', 'manualProgress'])),
 });
 
+/** The filter Mission Control keeps for the signed-in person: what `/objectives` last showed. */
+export const objectivesFilterSchema = z.object({
+  show: z.array(z.enum(['parked', 'done'])),
+  priority: z.array(z.enum(['P1', 'P2', 'P3', 'none'])),
+  due: z.array(z.enum(['overdue', 'week', 'later', 'none'])),
+  source: z.array(z.string()),
+});
+
+export type ObjectivesFilter = z.infer<typeof objectivesFilterSchema>;
 export type OrphanedObjective = z.infer<typeof orphanedObjectiveSchema>;
 export type OrphanResolution = z.infer<typeof orphanResolutionSchema>;
 export type OrphanResolved = z.infer<typeof orphanResolvedSchema>;

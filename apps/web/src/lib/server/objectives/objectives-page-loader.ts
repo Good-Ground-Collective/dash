@@ -15,6 +15,10 @@ import {
   MissionControlObjectivePageReads,
   type ObjectivePageReads,
 } from '#lib/server/objectives/objective-page-reads.ts';
+import {
+  MissionControlRememberedObjectivesFilter,
+  type RememberedObjectivesFilter,
+} from '#lib/server/objectives/remembered-objectives-filter.ts';
 import type { ObjectivesLoadEvent } from '#lib/server/objectives-loader.ts';
 
 export const objectivesPageLoaderPropsSchema = z.object({
@@ -35,7 +39,7 @@ export interface ObjectivesPageData {
   orphans: OrphanedObjective[];
 }
 
-/** `/objectives`' data for a signed-in person. A failed read never fails the page. */
+/** `/objectives`' data for a signed-in person, who lands on the filter they last chose when the URL names none. A failed read never fails the page. */
 export interface ObjectivesPageLoader {
   readonly load: (
     event: ObjectivesPageLoadEvent,
@@ -45,11 +49,15 @@ export interface ObjectivesPageLoader {
 export class MissionControlObjectivesPageLoader implements ObjectivesPageLoader {
   private readonly github: GithubFeedLoader;
   private readonly reads: ObjectivePageReads;
+  private readonly remembered: RememberedObjectivesFilter;
 
   constructor(props: ObjectivesPageLoaderProps) {
     const { apiBaseUrl } = objectivesPageLoaderPropsSchema.parse(props);
     this.github = new MissionControlGithubFeedLoader({ apiBaseUrl });
     this.reads = new MissionControlObjectivePageReads({ apiBaseUrl });
+    this.remembered = new MissionControlRememberedObjectivesFilter({
+      apiBaseUrl,
+    });
   }
 
   readonly load = async (
@@ -57,6 +65,8 @@ export class MissionControlObjectivesPageLoader implements ObjectivesPageLoader 
   ): Promise<ObjectivesPageData> => {
     const shell = shellDataSchema.parse(await event.parent());
     if (shell.viewer === null) redirect(303, '/sign-in');
+
+    await this.remembered.applyTo(event);
 
     const [checklist, github, objectives, everyObjective, orphans] =
       await Promise.all([
