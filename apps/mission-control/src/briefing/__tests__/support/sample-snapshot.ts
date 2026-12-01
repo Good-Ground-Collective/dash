@@ -27,6 +27,7 @@ export class SampleSnapshot {
           {
             ref: 'ch1',
             kind: 'epic',
+            provider: 'github',
             change: 'closed',
             title: 'Wire the card',
             url: changeUrl,
@@ -47,16 +48,7 @@ export class SampleSnapshot {
       },
       agents: [],
       benches: [],
-      connections: [
-        {
-          ref: 'cn1',
-          source: 'github',
-          accountLogin: 'acme',
-          lastSyncedAt: '2026-11-26T08:00:00.000Z',
-          stale: false,
-          lastError: null,
-        },
-      ],
+      connections: [SampleSnapshot.connection()],
       counts: {
         objectives: 1,
         reviewRequests: 0,
@@ -69,10 +61,23 @@ export class SampleSnapshot {
     });
   }
 
+  private static connection() {
+    return {
+      ref: 'cn1',
+      source: 'github',
+      provider: 'github',
+      accountLogin: 'acme',
+      lastSyncedAt: '2026-11-26T08:00:00.000Z',
+      stale: false,
+      lastError: null,
+    };
+  }
+
   private static objective() {
     return {
       ref: 'o1',
       kind: 'initiative',
+      provider: 'github',
       title: 'Ship the briefing',
       url: objectiveUrl,
       status: 'active',

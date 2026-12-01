@@ -24,6 +24,7 @@ export class StoredRecords {
       connectionId,
       records: read,
       truncated: false,
+      droppedKeys: [],
       syncedAt,
     });
   }

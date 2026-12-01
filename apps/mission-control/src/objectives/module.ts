@@ -1,7 +1,3 @@
-import {
-  type IntegrationRegistry,
-  taskTrackerCapability,
-} from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -11,8 +7,6 @@ import type { ConnectListener } from '#src/connections/contracts/connect-listene
 import type { GithubProjectFollowListener } from '#src/connections/contracts/github-project-follow-listener.ts';
 import type { JiraFollowListener } from '#src/connections/contracts/jira-follow-listener.ts';
 import type { WebhookEventHandler } from '#src/connections/contracts/webhook-events.ts';
-import type { GithubProjectFollowReader } from '#src/connections/repositories/github-project-follows/github-project-follow-repository.ts';
-import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
@@ -25,6 +19,7 @@ import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
+import type { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { TrackedObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
@@ -39,7 +34,6 @@ import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts'
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const objectivesModulePropsSchema = z.object({
-  registry: z.custom<IntegrationRegistry>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   reader: z.custom<ObjectiveRecordReader>(),
   writer: z.custom<ObjectiveRecordWriter>(),
@@ -47,26 +41,17 @@ const objectivesModulePropsSchema = z.object({
   orphans: z.custom<ObjectiveOrphanRepository>(),
   settings: z.custom<ObjectivesSettingsRepository>(),
   attention: z.custom<ObjectiveAttention>(),
-  projectsTokens: z
-    .custom<Pick<ProjectsTokenVault, 'open'>>()
-    .nullable()
-    .default(null)
+  tracking: z
+    .custom<ObjectiveTracking>()
     .describe(
-      'Opens the Projects token of a personal-account connection. Null leaves personal accounts unreadable.',
-    ),
-  githubProjectFollows: z
-    .custom<GithubProjectFollowReader>()
-    .nullable()
-    .default(null)
-    .describe(
-      'The GitHub Projects followed on each connection. A connection that follows none reads its most recently updated Projects; null reads those for every connection.',
+      'How each provider’s connections are read, and the pause a rate limit puts on one.',
     ),
   liveEvents: z.custom<LiveEvents>(),
 });
 
 /**
- * Objectives: initiatives, epics and tickets read from each owned connection's tracker
- * through `taskTrackerCapability`, a reconcile that keeps them fresh, Dash's overlay beside
+ * Objectives: initiatives, epics and tickets read from each GitHub installation and each followed Jira site
+ * through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay beside
  * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose.
  */
 export class ObjectivesModule
@@ -86,17 +71,11 @@ export class ObjectivesModule
   constructor(input: z.input<typeof objectivesModulePropsSchema>) {
     const props = objectivesModulePropsSchema.parse(input);
     this.reconcile = new TrackedObjectiveReconcile({
-      trackers: props.registry
-        .offering(taskTrackerCapability)
-        .map(({ integration, implementation }) => ({
-          provider: integration.provider,
-          tracker: implementation,
-        })),
+      trackers: props.tracking.trackers,
+      pauses: props.tracking.pauses,
       reader: props.reader,
       writer: props.writer,
       attention: props.attention,
-      projectsTokens: props.projectsTokens,
-      projectFollows: props.githubProjectFollows,
     });
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,

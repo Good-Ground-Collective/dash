@@ -59,17 +59,30 @@ export class ObjectiveRollup {
     };
     const epics = new Map(records.epics.map((epic) => [epic.nodeId, epic]));
 
-    return records.initiatives.map((initiative) => {
-      const placed = records.placements.flatMap(
-        ({ initiativeNodeId, epicNodeId }) => {
-          const epic = epics.get(epicNodeId);
-          return initiativeNodeId === initiative.nodeId && epic !== undefined
-            ? [epic]
-            : [];
-        },
-      );
-      return ObjectiveRollup.initiative({ rollup, initiative, epics: placed });
-    });
+    const inInitiative = new Set(
+      records.placements.map(({ epicNodeId }) => epicNodeId),
+    );
+
+    return [
+      ...records.initiatives.map((initiative) => {
+        const placed = records.placements.flatMap(
+          ({ initiativeNodeId, epicNodeId }) => {
+            const epic = epics.get(epicNodeId);
+            return initiativeNodeId === initiative.nodeId && epic !== undefined
+              ? [epic]
+              : [];
+          },
+        );
+        return ObjectiveRollup.initiative({
+          rollup,
+          initiative,
+          epics: placed,
+        });
+      }),
+      ...records.epics
+        .filter(({ nodeId }) => !inInitiative.has(nodeId))
+        .map((epic) => ObjectiveRollup.standaloneEpic({ rollup, epic })),
+    ];
   }
 
   /** P1 first, no priority last. */
@@ -111,7 +124,21 @@ export class ObjectiveRollup {
             : null,
       }),
       epics,
+      tasks: { items: [], total: 0, urls: [] },
+      standalone: false,
     };
+  }
+
+  /** An epic that sits in no initiative, listed on its own with its progress and tasks, so work followed without an initiative still shows. */
+  private static standaloneEpic(props: {
+    rollup: Rollup;
+    epic: EpicRecord;
+  }): InitiativeObjective {
+    const { dueAfterInitiative, ...epic } = ObjectiveRollup.epic({
+      ...props,
+      initiativeDue: null,
+    });
+    return { ...epic, epics: [], standalone: true };
   }
 
   private static epic(props: {

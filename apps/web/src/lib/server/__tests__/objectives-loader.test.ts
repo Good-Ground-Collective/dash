@@ -19,6 +19,7 @@ const initiative = {
   nextTicket: null,
   hints: [],
   epics: [],
+  standalone: false,
 };
 
 const connection = {

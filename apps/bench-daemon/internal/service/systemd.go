@@ -69,6 +69,9 @@ func (s Systemd) StartCommands() []Command {
 	}
 }
 
+// LoadCheck is false: systemctl finishes stopping a unit before it returns.
+func (s Systemd) LoadCheck() (LoadCheck, bool) { return LoadCheck{}, false }
+
 // StopCommands stop the unit and disable it.
 func (s Systemd) StopCommands() []Command {
 	return []Command{{Name: "systemctl", Args: []string{"--user", "disable", "--now", systemdUnitName}}}

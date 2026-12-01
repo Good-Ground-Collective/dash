@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
-  import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
   import { FetchObjectivesFilterMemory } from '#lib/objectives/remembered-filter/objectives-filter-memory.ts';
@@ -65,9 +65,8 @@
       now,
     }),
   );
-  let status = $derived(
-    new ObjectivesView({ state: data.objectives, facets }).status,
-  );
+  let view = $derived(new ObjectivesView({ state: data.objectives, facets }));
+  let status = $derived(view.status);
   let tokens = $derived(
     new ObjectiveFilterTokens({
       url: page.url,
@@ -76,9 +75,7 @@
       remembers: true,
     }),
   );
-  let visible = $derived(
-    new ObjectivesView({ state: data.objectives, facets }).initiatives.length,
-  );
+  let visible = $derived(view.initiatives.length);
   let filterable = $derived(status === 'ready' || status === 'filtered-out');
   let sources = $derived(
     data.objectives.status === 'loaded'

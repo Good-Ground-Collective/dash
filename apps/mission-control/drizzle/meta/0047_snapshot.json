@@ -1,5 +1,5 @@
 {
-  "id": "05702bd8-c1f2-420a-898e-cb5e150db3c2",
+  "id": "eac74567-e84d-4370-b1a0-85427507ec7e",
   "prevId": "63e5056f-4607-4c8e-aa17-7637d1f7c7da",
   "version": "7",
   "dialect": "postgresql",
@@ -1922,164 +1922,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.bench_command": {
-      "name": "bench_command",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "service_profile_id": {
-          "name": "service_profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "harness_id": {
-          "name": "harness_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requested_by_user_id": {
-          "name": "requested_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "requested_at": {
-          "name": "requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "claimed_at": {
-          "name": "claimed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "exit_status": {
-          "name": "exit_status",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "output_tail": {
-          "name": "output_tail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_after": {
-          "name": "version_after",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "bench_command_unfinished_idx": {
-          "name": "bench_command_unfinished_idx",
-          "columns": [
-            {
-              "expression": "service_profile_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "harness_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"bench_command\".\"status\" in ('pending', 'running')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "bench_command_requested_idx": {
-          "name": "bench_command_requested_idx",
-          "columns": [
-            {
-              "expression": "service_profile_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "requested_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "bench_command_service_profile_id_service_profile_principal_id_fk": {
-          "name": "bench_command_service_profile_id_service_profile_principal_id_fk",
-          "tableFrom": "bench_command",
-          "tableTo": "service_profile",
-          "columnsFrom": [
-            "service_profile_id"
-          ],
-          "columnsTo": [
-            "principal_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "bench_command_requested_by_user_id_user_id_fk": {
-          "name": "bench_command_requested_by_user_id_user_id_fk",
-          "tableFrom": "bench_command",
-          "tableTo": "user",
-          "columnsFrom": [
-            "requested_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bench_command_status_check": {
-          "name": "bench_command_status_check",
-          "value": "\"bench_command\".\"status\" in ('pending', 'running', 'succeeded', 'failed', 'deferred')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.bench_config": {
       "name": "bench_config",
       "schema": "",
@@ -3422,6 +3264,45 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.connection_rate_limit_pause": {
+      "name": "connection_rate_limit_pause",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "paused_until": {
+          "name": "paused_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connection_rate_limit_pause_connection_id_connection_id_fk": {
+          "name": "connection_rate_limit_pause_connection_id_connection_id_fk",
+          "tableFrom": "connection_rate_limit_pause",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.webhook_delivery": {
       "name": "webhook_delivery",
       "schema": "",
@@ -4725,12 +4606,6 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": false
-        },
-        "rate_limited_until": {
-          "name": "rate_limited_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -5275,6 +5150,13 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": false
+        },
+        "dropped_keys": {
+          "name": "dropped_keys",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "rate_limited_until": {
           "name": "rate_limited_until",

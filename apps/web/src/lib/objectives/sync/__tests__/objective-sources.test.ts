@@ -9,4 +9,11 @@ describe('ObjectiveSources.label', () => {
   ])('names %s as %s', (provider, label) => {
     expect(ObjectiveSources.label(provider)).toBe(label);
   });
+
+  describe('ObjectiveSources.chip', () => {
+    it('marks every provider but GitHub', () => {
+      expect(ObjectiveSources.chip('github')).toBeNull();
+      expect(ObjectiveSources.chip('jira')).toBe('Jira');
+    });
+  });
 });

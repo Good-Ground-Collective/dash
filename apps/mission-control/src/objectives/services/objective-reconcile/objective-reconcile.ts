@@ -1,16 +1,13 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
   ProjectsTokenRejectedError,
-  type TaskTracker,
   TrackerAccountUnsupportedError,
   TrackerRateLimitedError,
   type TrackerSnapshot,
-  type TrackerQuery,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import type { GithubProjectFollowReader } from '#src/connections/repositories/github-project-follows/github-project-follow-repository.ts';
-import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
+import type { RateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import type {
   OrphanedOverlay,
@@ -19,10 +16,12 @@ import type {
 import {
   ObjectiveConnectionUnreadableError,
   ObjectiveInstallationSuspendedError,
+  ObjectiveJiraCredentialsUnreadableError,
   ObjectiveProjectsTokenUnreadableError,
 } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import type { ConnectionTracker } from '#src/objectives/services/connection-tracker/connection-tracker.ts';
 import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
@@ -32,10 +31,10 @@ const maxConnectionsPerPerson = 20;
 
 const statusSchema = z.object({ status: z.int() });
 
-/** A provider's task tracker, offered by its integration. */
+/** How a provider's connections are read for objectives. */
 export interface ProviderTracker {
   provider: string;
-  tracker: TaskTracker;
+  tracker: ConnectionTracker;
 }
 
 export type ObjectiveSyncOutcome =
@@ -59,37 +58,32 @@ export interface ObjectiveReconcile {
 }
 
 /**
- * Keeps the stored objectives in step with each owned connection's tracker: reads it through
- * its provider's task tracker and replaces what the last read stored. A personal account's
- * tracker is read with the Projects token its owner added. A connection that follows
- * Projects reads exactly those, and one that follows none reads its most recently updated. A failed read is
+ * Keeps the stored objectives in step with each connection's tracker: reads it through its
+ * provider's connection tracker and replaces what the last read stored. A failed read is
  * recorded on the connection and keeps the previous rows, so home shows them as stale
- * instead of empty. Dash's overlays are never part of a read.
+ * instead of empty. A rate limit pauses the connection for every read made with its
+ * credential, not just this one. Dash's overlays are never part of a read.
  */
 export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly trackers: readonly ProviderTracker[];
   private readonly reader: ObjectiveRecordReader;
   private readonly writer: ObjectiveRecordWriter;
   private readonly attention: ObjectiveAttention;
-  private readonly projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
-  private readonly projectFollows: GithubProjectFollowReader | null;
+  private readonly pauses: RateLimitPauseRepository;
 
   constructor(props: {
     trackers: readonly ProviderTracker[];
     reader: ObjectiveRecordReader;
     writer: ObjectiveRecordWriter;
     attention: ObjectiveAttention;
-    /** Opens a personal account's Projects token. Null when tokens are off, so a personal account can't be read. */
-    projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
-    /** The Projects followed on each connection. Null reads every connection's most recently updated Projects. */
-    projectFollows: GithubProjectFollowReader | null;
+    /** The pause a rate limit puts on a connection, shared with the other reads made with its credential. */
+    pauses: RateLimitPauseRepository;
   }) {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
     this.attention = props.attention;
-    this.projectsTokens = props.projectsTokens;
-    this.projectFollows = props.projectFollows;
+    this.pauses = props.pauses;
   }
 
   async dueConnectionIds(): Promise<string[]> {
@@ -148,19 +142,17 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
 
     const attemptedAt = new Date();
-    if (
-      target.rateLimitedUntil !== null &&
-      target.rateLimitedUntil > attemptedAt
-    ) {
+    if (await this.isPaused({ target, now: attemptedAt })) {
       return { status: 'skipped' };
     }
 
     try {
-      const snapshot = await this.readTracker({ target, tracker });
+      const snapshot = await tracker.read(target);
       const { applied, orphaned, restored } = await this.writer.replace({
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
         truncated: snapshot.truncated,
+        droppedKeys: snapshot.droppedKeys ?? [],
         syncedAt: attemptedAt,
       });
       await this.notify({ orphaned, restored });
@@ -174,6 +166,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     } catch (thrown) {
       return this.recordFailed({
         connectionId: target.connectionId,
+        provider: target.provider,
         error:
           thrown instanceof Error
             ? thrown
@@ -183,47 +176,40 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
   }
 
-  /** Reads the connection's tracker, refusing a suspended or unreadable connection. A personal account is read with its owner's Projects token. */
-  private async readTracker(props: {
+  /** Whether the connection's own pause or the one shared with its other reads is still running. */
+  private async isPaused(props: {
     target: ObjectiveSyncTarget;
-    tracker: TaskTracker;
-  }): Promise<TrackerSnapshot> {
-    const { target, tracker } = props;
-    if (target.suspended) {
-      throw new ObjectiveInstallationSuspendedError();
+    now: Date;
+  }): Promise<boolean> {
+    const { target, now } = props;
+    if (target.rateLimitedUntil !== null && target.rateLimitedUntil > now) {
+      return true;
     }
-    if (target.installationId === null || target.connectedBy === null) {
-      throw new ObjectiveConnectionUnreadableError({
-        connectionId: target.connectionId,
-      });
-    }
-    const query: TrackerQuery = {
-      installationId: target.installationId,
-      account: target.account,
-    };
-    const projectsToken = await this.projectsTokenOf(target);
-    if (projectsToken !== null) {
-      query.projectsToken = projectsToken;
-    }
-    const projectIds = await this.projectFollows?.idsOf(target);
-    if (projectIds !== undefined && projectIds.length > 0) {
-      query.projectIds = projectIds;
-    }
-    return tracker.read(query);
+    const sharedUntil = await this.pauses.pausedUntil({
+      connectionId: target.connectionId,
+    });
+    return sharedUntil !== null && sharedUntil > now;
   }
 
   /** Notes why a read failed, with the reset time when the provider's budget is spent. */
   private async recordFailed(props: {
     connectionId: string;
+    provider: string;
     error: Error;
     attemptedAt: Date;
   }): Promise<ObjectiveSyncOutcome> {
     const { error } = props;
     const failure = {
       connectionId: props.connectionId,
-      error: TrackedObjectiveReconcile.describe(error),
+      error: TrackedObjectiveReconcile.describe(error, props.provider),
       attemptedAt: props.attemptedAt,
     };
+    if (error instanceof TrackerRateLimitedError) {
+      await this.pauses.pause({
+        connectionId: props.connectionId,
+        until: error.resetAt,
+      });
+    }
     await this.writer.recordFailure(
       error instanceof TrackerRateLimitedError
         ? { ...failure, rateLimitedUntil: error.resetAt }
@@ -254,9 +240,13 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         provider: props.provider,
         resetAt: new Date(snapshot.readAgainAfter),
       });
+      await this.pauses.pause({
+        connectionId: props.connectionId,
+        until: error.resetAt,
+      });
       await this.writer.recordFailure({
         connectionId: props.connectionId,
-        error: TrackedObjectiveReconcile.describe(error),
+        error: TrackedObjectiveReconcile.describe(error, props.provider),
         attemptedAt: props.attemptedAt,
         rateLimitedUntil: error.resetAt,
       });
@@ -293,31 +283,12 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     }
   }
 
-  /** Null for an organisation, which the app reads alone, and for a personal account the tracker then refuses. Throws when a stored token no longer opens. */
-  private async projectsTokenOf(target: {
-    connectionId: string;
-    account: { kind: string };
-  }): Promise<string | null> {
-    if (target.account.kind !== 'user' || this.projectsTokens === null) {
-      return null;
-    }
-    const token = await this.projectsTokens.open({
-      connectionId: target.connectionId,
-    });
-    if (token === null) {
-      throw new ObjectiveProjectsTokenUnreadableError({
-        connectionId: target.connectionId,
-      });
-    }
-    return token;
-  }
-
   private providers(): string[] {
     return this.trackers.map(({ provider }) => provider);
   }
 
   /** What home shows. Only Dash's own messages pass through; a provider's error could carry request details. The wording of the token messages assumes the GitHub tracker, the only one that raises them. */
-  private static describe(error: Error): string {
+  private static describe(error: Error, provider: string): string {
     if (error instanceof ObjectiveInstallationSuspendedError) {
       return error.message;
     }
@@ -336,13 +307,34 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     if (error instanceof TrackerRateLimitedError) {
       return `${TrackedObjectiveReconcile.providerName(error.provider)}’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;
     }
+    if (error instanceof ObjectiveJiraCredentialsUnreadableError) {
+      return 'Dash can’t read this Jira site’s stored token any more; add the site again in Settings.';
+    }
     const status = statusSchema.safeParse(error);
+    if (provider === 'jira') {
+      return TrackedObjectiveReconcile.describeJira(
+        status.success ? status.data.status : null,
+      );
+    }
     return status.success
       ? `The tracker answered ${status.data.status}. Dash tries again at the next sync.`
       : 'Reading the tracker failed. Dash tries again at the next sync.';
   }
 
+  /** What home shows for a Jira site's failed read, given the status Jira answered with when it answered. */
+  private static describeJira(status: number | null): string {
+    if (status === 401 || status === 403) {
+      return 'Jira refused the stored credentials; add the site again in Settings.';
+    }
+    return status === null
+      ? 'Reading Jira failed. Dash tries again at the next sync.'
+      : `Jira answered ${String(status)}. Dash tries again at the next sync.`;
+  }
+
   private static providerName(provider: string): string {
-    return provider === 'github' ? 'GitHub' : provider;
+    if (provider === 'github') {
+      return 'GitHub';
+    }
+    return provider === 'jira' ? 'Jira' : provider;
   }
 }

@@ -38,6 +38,15 @@ type Environment struct {
 	UID string
 }
 
+// LoadCheck asks a service manager whether a service is loaded.
+type LoadCheck struct {
+	// Name is what the manager calls the service.
+	Name string
+
+	// Command succeeds while the service is loaded and fails once it is gone.
+	Command Command
+}
+
 // Definition is one service manager's way of running `bench-daemon run` for
 // the current user: the file it reads and the commands that drive it.
 type Definition interface {
@@ -59,6 +68,12 @@ type Definition interface {
 	// StartCommands make the manager load the service file and start the
 	// service.
 	StartCommands() []Command
+
+	// LoadCheck is how to ask the manager whether the service is still
+	// loaded, for a manager that unloads a service asynchronously and so
+	// must be waited on before the service is loaded again. It is false for
+	// a manager whose stop commands finish the job.
+	LoadCheck() (LoadCheck, bool)
 
 	// StopCommands stop the service and stop the manager from starting it
 	// again.

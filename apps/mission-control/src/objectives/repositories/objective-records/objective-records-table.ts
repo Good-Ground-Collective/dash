@@ -42,7 +42,7 @@ class ObjectiveColumns {
   }
 }
 
-/** How the latest reads of a connection's tracker went. */
+/** How the latest reads of a connection's tracker went. `droppedKeys` are the followed keys the last good read could not find, which a Jira site reports. */
 export const objectiveSyncTable = pgTable('objective_sync', {
   connectionId: uuid('connection_id')
     .primaryKey()
@@ -53,6 +53,7 @@ export const objectiveSyncTable = pgTable('objective_sync', {
   }).notNull(),
   lastError: text('last_error'),
   truncated: boolean('truncated'),
+  droppedKeys: text('dropped_keys').array().notNull().default([]),
   rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
 });
 

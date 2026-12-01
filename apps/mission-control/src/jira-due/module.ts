@@ -4,6 +4,10 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import {
+  DrizzleRateLimitPauseRepository,
+  type RateLimitPauseRepository,
+} from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import {
   DrizzleJiraDueTargetRepository,
@@ -22,6 +26,7 @@ const jiraDueModulePropsSchema = z.object({
     .nullable()
     .describe('Null when Jira tokens are off, which leaves every site unread.'),
   targets: z.custom<JiraDueTargetRepository>(),
+  pauses: z.custom<RateLimitPauseRepository>(),
   attention: z.custom<JiraDueAttention>(),
 });
 
@@ -44,6 +49,7 @@ export class JiraDueModule implements WorkflowModule {
           ?.implementation ?? null,
       vault: props.vault,
       targets: props.targets,
+      pauses: props.pauses,
       attention: props.attention,
     });
     this.workflows = new JiraDueWorkflows({ sync: this.sync });
@@ -68,6 +74,7 @@ export class JiraDueModule implements WorkflowModule {
       registry: props.integrations.registry,
       vault: props.vaults.jiraSites,
       targets: new DrizzleJiraDueTargetRepository({ database: props.database }),
+      pauses: new DrizzleRateLimitPauseRepository({ database: props.database }),
       attention: props.agents.jiraDueAttention,
     });
   }
