@@ -8,10 +8,12 @@
   let {
     feed,
     sessions,
+    sessionsLoaded,
     now,
   }: {
     feed: BenchFeed;
     sessions: readonly AgentSession[];
+    sessionsLoaded: boolean;
     now: Date;
   } = $props();
 
@@ -46,7 +48,11 @@
               <span>Memory {row.memory ?? '–'}</span>
               <span>Disk {row.disk ?? '–'}</span>
             </span>
-            <span class="agents">{BenchesNow.agentsLabel(row.agents)}</span>
+            {#if sessionsLoaded}
+              <span class="agents">{BenchesNow.agentsLabel(row.agents)}</span>
+            {:else}
+              <span class="agents" title="Agent sessions didn’t load">–</span>
+            {/if}
           </a>
         </li>
       {/each}

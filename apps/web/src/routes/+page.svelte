@@ -128,6 +128,7 @@
         <BenchesNowSection
           feed={benches}
           sessions={agents.sessions.list}
+          sessionsLoaded={agents.loaded}
           {now}
         />
         <SinceYesterdaySection {feed} />

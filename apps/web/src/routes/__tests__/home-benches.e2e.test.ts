@@ -35,7 +35,7 @@ class BenchesCard {
     );
   }
 
-  static async agents(name: 'empty' | 'on-benches'): Promise<void> {
+  static async agents(name: 'empty' | 'on-benches' | 'unreadable'): Promise<void> {
     await page.request.post(
       `${missionControl}/api/agents/__stub/scenario?name=${name}`,
     );
@@ -118,6 +118,20 @@ test('a live report changes a bench’s use on the card without a reload', async
   await BenchesCard.report('busy');
   await expect(BenchesCard.row('studio-mac')).toContainText('CPU 91%');
   expect(await page.evaluate(() => 'stayedOnHome' in window)).toBe(true);
+});
+
+test('when the agent sessions cannot be read no bench row claims an agent count', async () => {
+  await BenchesCard.scenario('seeded');
+  await BenchesCard.agents('unreadable');
+  await page.goto('/');
+
+  await expect(BenchesCard.row('studio-mac')).toContainText('Studio Mac');
+  await expect(BenchesCard.region().getByRole('listitem')).toHaveCount(3);
+  await expect(BenchesCard.region()).not.toContainText('No agents');
+  await expect(BenchesCard.region()).not.toContainText(/\d+ agents?/u);
+  await expect(
+    page.getByRole('region', { name: 'Agents now', exact: true }),
+  ).toContainText('didn’t load');
 });
 
 test('with no benches paired the card links to the pairing instructions', async () => {
