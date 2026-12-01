@@ -21,14 +21,21 @@ describe('AgentSpriteState.ofSession', () => {
     expect(AgentSpriteState.ofSession(lost)).toBe('lost');
   });
 
-  it.each(['question', 'blocked'] as const)(
-    'shows a session whose status is %s as needing you',
-    (status) => {
-      expect(
-        AgentSpriteState.ofSession(session('a', { parent: { status } })),
-      ).toBe('needs-you');
-    },
-  );
+  it('shows a session whose status is question as needing you', () => {
+    expect(
+      AgentSpriteState.ofSession(
+        session('a', { parent: { status: 'question' } }),
+      ),
+    ).toBe('needs-you');
+  });
+
+  it('does not show a blocked session as needing you', () => {
+    expect(
+      AgentSpriteState.ofSession(
+        session('a', { parent: { status: 'blocked' } }),
+      ),
+    ).toBe('idle');
+  });
 
   it('shows a session that holds an open question as needing you', () => {
     const asking = session('a', {
