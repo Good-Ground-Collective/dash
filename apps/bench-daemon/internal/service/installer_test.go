@@ -2,18 +2,24 @@ package service_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/servicetest"
 )
+
+var errNotLoaded = errors.New("exit status 113")
 
 type installation struct {
 	installer service.Installer
@@ -38,6 +44,9 @@ func newInstallation(t *testing.T, goos string) installation {
 	}
 
 	runner := &servicetest.Runner{}
+	if goos == "darwin" {
+		runner.Failures = map[string]error{"launchctl print": errNotLoaded}
+	}
 	out := &bytes.Buffer{}
 	return installation{
 		installer: service.Installer{Definition: definition, Runner: runner, Out: out},
@@ -71,6 +80,7 @@ func TestInstallWritesTheUnitAndStartsTheService(t *testing.T) {
 		{
 			goos: "darwin",
 			wantCommands: []string{
+				"launchctl print gui/501/com.good-ground-collective.dash.bench-daemon",
 				"launchctl bootstrap gui/501 {unit}",
 			},
 		},
@@ -163,7 +173,7 @@ func TestInstallOnLinuxPrintsTheLingerCommandWhenItCannotRunIt(t *testing.T) {
 func TestInstallFailsWhenTheServiceDoesNotStart(t *testing.T) {
 	b := newInstallation(t, "darwin")
 	boom := errors.New("bootstrap failed")
-	b.runner.Failures = map[string]error{"bootstrap": boom}
+	b.runner.Failures["bootstrap"] = boom
 
 	err := b.installer.Install(t.Context(), false)
 
@@ -282,5 +292,155 @@ func TestUninstallDryRunPrintsAndChangesNothing(t *testing.T) {
 	}
 	if !strings.Contains(b.out.String(), "Would run: launchctl bootout") || !strings.Contains(b.out.String(), "Would remove "+b.installer.Definition.UnitPath()) {
 		t.Errorf("dry run output = %q, want the planned commands and removals", b.out.String())
+	}
+}
+
+type exitError int
+
+func (e exitError) Error() string { return fmt.Sprintf("exit status %d", int(e)) }
+
+func (e exitError) ExitCode() int { return int(e) }
+
+// scriptedRunner answers each command by the first fragment of its text found
+// in script, one answer per call and the last answer for every call after.
+type scriptedRunner struct {
+	mu       sync.Mutex
+	script   map[string][]error
+	commands []string
+}
+
+func (r *scriptedRunner) Run(_ context.Context, command service.Command) ([]byte, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	text := command.String()
+	r.commands = append(r.commands, text)
+	for fragment, answers := range r.script {
+		if !strings.Contains(text, fragment) {
+			continue
+		}
+		answer := answers[0]
+		if len(answers) > 1 {
+			r.script[fragment] = answers[1:]
+		}
+		return []byte("simulated output"), answer
+	}
+	return nil, nil
+}
+
+func (r *scriptedRunner) Commands() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.commands...)
+}
+
+func newLaunchdInstallation(t *testing.T, script map[string][]error) (service.Installer, *scriptedRunner) {
+	t.Helper()
+
+	b := newInstallation(t, "darwin")
+	runner := &scriptedRunner{script: script}
+	b.installer.Runner = runner
+	b.installer.UnloadTimeout = 50 * time.Millisecond
+	b.installer.PollInterval = time.Millisecond
+	return b.installer, runner
+}
+
+func TestInstallOnLaunchdWaitsForTheServiceToUnloadBeforeBootstrapping(t *testing.T) {
+	const (
+		print     = "launchctl print gui/501/com.good-ground-collective.dash.bench-daemon"
+		bootout   = "launchctl bootout gui/501/com.good-ground-collective.dash.bench-daemon"
+		bootstrap = "launchctl bootstrap gui/501 {unit}"
+	)
+	tests := []struct {
+		name         string
+		script       map[string][]error
+		wantCommands []string
+		wantErr      []string
+	}{
+		{
+			name:         "not loaded",
+			script:       map[string][]error{"launchctl print": {errNotLoaded}},
+			wantCommands: []string{print, bootstrap},
+		},
+		{
+			name:         "loaded then unloads",
+			script:       map[string][]error{"launchctl print": {nil, nil, nil, errNotLoaded}},
+			wantCommands: []string{print, bootout, print, print, print, bootstrap},
+		},
+		{
+			name: "bootstrap exit 5 then success",
+			script: map[string][]error{
+				"launchctl print":     {nil, errNotLoaded},
+				"launchctl bootstrap": {exitError(5), nil},
+			},
+			wantCommands: []string{print, bootout, print, bootstrap, bootstrap},
+		},
+		{
+			name: "bootstrap exit 5 twice",
+			script: map[string][]error{
+				"launchctl print":     {errNotLoaded},
+				"launchctl bootstrap": {exitError(5)},
+			},
+			wantCommands: []string{print, bootstrap, bootstrap},
+			wantErr:      []string{"exit status 5", "the service is not loaded", bootstrap},
+		},
+		{
+			name: "bootstrap fails for another reason",
+			script: map[string][]error{
+				"launchctl print":     {errNotLoaded},
+				"launchctl bootstrap": {exitError(1)},
+			},
+			wantCommands: []string{print, bootstrap},
+			wantErr:      []string{"exit status 1"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			installer, runner := newLaunchdInstallation(t, test.script)
+			unitPath := installer.Definition.UnitPath()
+
+			err := installer.Install(t.Context(), false)
+
+			var want []string
+			for _, command := range test.wantCommands {
+				want = append(want, strings.ReplaceAll(command, "{unit}", unitPath))
+			}
+			if diff := cmp.Diff(want, runner.Commands()); diff != "" {
+				t.Errorf("commands run differ (-want +got):\n%s", diff)
+			}
+			if len(test.wantErr) == 0 {
+				if err != nil {
+					t.Errorf("Install() failed: %v", err)
+				}
+				return
+			}
+			for _, wantErr := range test.wantErr {
+				wantErr = strings.ReplaceAll(wantErr, "{unit}", unitPath)
+				if err == nil || !strings.Contains(err.Error(), wantErr) {
+					t.Errorf("Install() error = %v, want it to contain %q", err, wantErr)
+				}
+			}
+		})
+	}
+}
+
+func TestInstallOnLaunchdFailsNamingTheLabelWhenTheServiceNeverUnloads(t *testing.T) {
+	installer, runner := newLaunchdInstallation(t, map[string][]error{"launchctl print": {nil}})
+
+	err := installer.Install(t.Context(), false)
+
+	wantManual := "launchctl bootstrap gui/501 " + installer.Definition.UnitPath()
+	for _, want := range []string{"com.good-ground-collective.dash.bench-daemon is still loaded", wantManual} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Install() error = %v, want it to contain %q", err, want)
+		}
+	}
+	for _, command := range runner.Commands() {
+		if strings.Contains(command, "launchctl bootstrap") {
+			t.Errorf("ran %q although the service never unloaded", command)
+		}
+	}
+	if got := runner.Commands(); len(got) < 3 || !strings.Contains(got[1], "bootout") {
+		t.Errorf("commands = %q, want a bootout then repeated prints", got)
 	}
 }
