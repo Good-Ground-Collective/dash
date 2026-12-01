@@ -55,6 +55,8 @@ class Following {
     initial: BenchOverview[];
     benchId?: string;
     intervals?: Record<string, number>;
+    /** Makes the settings read reject. */
+    settingsFailure?: Error;
   }) {
     const reads = new Reads();
     const feed = new LiveBenches({
@@ -65,9 +67,11 @@ class Following {
       }),
       reads,
       settings:
-        props.intervals === undefined
-          ? undefined
-          : { list: async () => Following.settings(props.intervals ?? {}) },
+        props.settingsFailure !== undefined
+          ? { list: () => Promise.reject(props.settingsFailure) }
+          : props.intervals === undefined
+            ? undefined
+            : { list: async () => Following.settings(props.intervals ?? {}) },
       benchId: props.benchId,
     });
     return { feed, reads };
@@ -201,7 +205,7 @@ describe('LiveBenches sampling intervals', () => {
     expect(feed.benches[0]?.samplingIntervalSeconds).toBe(900);
   });
 
-  it('keeps the held interval when the settings can not be read', async () => {
+  it('keeps the held interval when the settings list has no entry for the bench', async () => {
     const { feed } = Following.of({
       initial: [overview('mac', null, 900)],
       intervals: {},
@@ -212,6 +216,59 @@ describe('LiveBenches sampling intervals', () => {
     await Following.flush();
 
     expect(feed.benches[0]?.samplingIntervalSeconds).toBe(900);
+  });
+});
+
+describe('LiveBenches changed intervals', () => {
+  it('keeps the held interval when the settings read rejects', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const { feed, reads } = Following.of({
+        initial: [overview('mac', null, 900)],
+        settingsFailure: new Error('settings down'),
+      });
+      reads.listings = [[SampleBenches.state('mac')]];
+      feed.start();
+
+      FakeEventSource.latest().open();
+      await Following.flush();
+      await Following.flush();
+
+      expect(feed.benches[0]?.samplingIntervalSeconds).toBe(900);
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it('adopts a changed interval and reads the sample over the new window', async () => {
+    const { feed, reads } = Following.of({
+      initial: [overview('mac', null, 900)],
+    });
+    const listener = vi.fn();
+    feed.onChange(listener);
+    feed.followInterval('mac', 3600);
+    await Following.flush();
+
+    expect(listener).toHaveBeenCalled();
+    expect(feed.benches[0]?.samplingIntervalSeconds).toBe(3600);
+    expect(reads.windows).toEqual([150 * 60 * 1000]);
+  });
+
+  it('does nothing when the interval is unchanged or the bench is not held', async () => {
+    const { feed, reads } = Following.of({
+      initial: [overview('mac', null, 900)],
+    });
+
+    const listener = vi.fn();
+    feed.onChange(listener);
+    feed.followInterval('mac', 900);
+    feed.followInterval('other', 3600);
+    await Following.flush();
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(reads.windows).toEqual([]);
   });
 });
 

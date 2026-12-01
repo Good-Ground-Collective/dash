@@ -89,10 +89,12 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     if (benchId === undefined) error(404, notYours);
 
     const reads = this.reads(event);
-    const settings = await this.settings(event);
+    const [listed, settings] = await Promise.all([
+      this.list(reads),
+      this.settings(event),
+    ]);
     const samplingIntervalSeconds =
       BenchSamplingIntervals.of(settings).get(benchId) ?? null;
-    const listed = await this.list(reads);
     let benches: BenchOverviewsState = { status: 'failed' };
     if (listed !== null) {
       const state = listed.find((candidate) => candidate.benchId === benchId);
@@ -160,11 +162,12 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     event: AuthPageLoadEvent,
   ): Promise<BenchOverviewsState> {
     const reads = this.reads(event);
-    const states = await this.list(reads);
+    const [states, settings] = await Promise.all([
+      this.list(reads),
+      this.settings(event),
+    ]);
     if (states === null) return { status: 'failed' };
-    const samplingIntervals = BenchSamplingIntervals.of(
-      await this.settings(event),
-    );
+    const samplingIntervals = BenchSamplingIntervals.of(settings);
     const benches: BenchOverview[] = await Promise.all(
       states.map(async (state) => {
         const samplingIntervalSeconds =

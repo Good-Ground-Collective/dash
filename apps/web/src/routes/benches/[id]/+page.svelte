@@ -59,6 +59,12 @@
   const settingsMessage = $derived(form?.benches?.message ?? null);
   const updateMessage = $derived(form?.harnessUpdate?.message ?? null);
 
+  $effect(() => {
+    const seconds = data.settings?.effective.samplingIntervalSeconds;
+    if (seconds !== undefined)
+      untrack(() => feed.followInterval(benchId, seconds));
+  });
+
   onMount(() => {
     const stopFollowing = feed.start();
     const stopClock = new ClockRefresh({

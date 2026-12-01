@@ -54,12 +54,7 @@ export class LiveBenches implements BenchFeed {
   private readonly settings: Pick<BenchSettingsClient, 'list'> | undefined;
   private readonly benchId: string | undefined;
   private readonly changed = new Set<() => void>();
-  private readonly track = createSubscriber((update) => {
-    this.changed.add(update);
-    return () => {
-      this.changed.delete(update);
-    };
-  });
+  private readonly track = createSubscriber((update) => this.onChange(update));
   private held: BenchOverview[];
   private read: boolean;
 
@@ -83,6 +78,14 @@ export class LiveBenches implements BenchFeed {
     return this.read;
   }
 
+  /** Calls `listener` whenever the benches or `loaded` change, until the returned function is called. */
+  onChange(listener: () => void): () => void {
+    this.changed.add(listener);
+    return () => {
+      this.changed.delete(listener);
+    };
+  }
+
   start(): () => void {
     return this.stream.subscribe({
       definition: BenchLiveEvents.UPDATED,
@@ -96,6 +99,18 @@ export class LiveBenches implements BenchFeed {
       },
       onOpen: () => void this.resync(),
     });
+  }
+
+  /** Adopts a bench's changed sampling interval and reads its sample again over the matching window. */
+  followInterval(benchId: string, seconds: number): void {
+    const held = this.held.find((bench) => bench.state.benchId === benchId);
+    if (held === undefined || held.samplingIntervalSeconds === seconds) return;
+
+    this.held = this.held.map((bench) =>
+      bench === held ? { ...bench, samplingIntervalSeconds: seconds } : bench,
+    );
+    this.notify();
+    void this.refreshSample(benchId);
   }
 
   private follows(state: BenchState): boolean {
