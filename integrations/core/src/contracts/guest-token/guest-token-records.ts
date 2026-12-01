@@ -30,11 +30,6 @@ export const inspectedGuestTokenSchema = z.object({
     .describe(
       'Whether the token’s resource owner is the organization, which a provider shows by letting it reach the organization’s private repositories.',
     ),
-  canWrite: z
-    .boolean()
-    .describe(
-      'Whether the provider would let the token change anything in the organization’s repositories. Dash only ever reads.',
-    ),
   expiresAt: z.iso
     .datetime({ offset: true })
     .nullable()

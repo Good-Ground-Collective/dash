@@ -33,7 +33,7 @@ export interface GithubGuests {
   /**
    * Checks the token with GitHub and keeps it as a new guest connection. Throws
    * `GithubGuestRefusedError` when GitHub rejects the token, it isn't a fine-grained token
-   * of the organization, it can write, or the organization is already added, and
+   * of the organization, or the organization is already added, and
    * `GithubGuestUnavailableError` when GitHub gives no usable answer.
    */
   add(props: {
@@ -143,7 +143,7 @@ export class VaultedGithubGuests implements GithubGuests {
     }
   }
 
-  /** Refuses a token that isn't a fine-grained one made for the organization, or that could write. */
+  /** Refuses a token that isn't a fine-grained one made for the organization. */
   private static require(props: { inspected: InspectedGuestToken }): void {
     const { inspected } = props;
     const { login } = inspected.organization;
@@ -158,13 +158,6 @@ export class VaultedGithubGuests implements GithubGuests {
       throw new GithubGuestRefusedError({
         reason: 'wrong-organization',
         message: `That token doesn’t reach private repositories of ${login}. Create it with ${login} as the resource owner and give it access to the repositories you work in.`,
-      });
-    }
-    if (inspected.canWrite) {
-      throw new GithubGuestRefusedError({
-        reason: 'writable',
-        message:
-          'That token can write issues, pull requests or code. Dash only reads, so create it with read-only permissions only. Dash can’t check other permissions, such as Actions, Administration, Workflows or Secrets, so leave them unset.',
       });
     }
   }

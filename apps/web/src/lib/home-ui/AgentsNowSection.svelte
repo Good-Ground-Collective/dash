@@ -5,6 +5,8 @@
   import { AgentWording } from '#lib/agents/agent-wording.ts';
   import { AgentsNow } from '#lib/home/agents-now.ts';
   import type { AgentSessionFeed } from '#lib/agents/live-agent-sessions.ts';
+  import { onMount } from 'svelte';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import AgentStatePills from '#lib/agents-ui/AgentStatePills.svelte';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
@@ -12,6 +14,15 @@
   let { feed }: { feed: AgentSessionFeed } = $props();
 
   let list = $derived(AgentsNow.of(feed.sessions.list));
+  let now = $state(new Date());
+
+  onMount(() =>
+    new ClockRefresh({
+      refresh: () => {
+        now = new Date();
+      },
+    }).start(),
+  );
 </script>
 
 <HomeSection id="agents-title" title="Agents now">
@@ -49,6 +60,9 @@
               <span class="name">{session.reporterName}</span>
               <span class="kind">
                 {AgentWording.harnessLabel(session.harness)}
+              </span>
+              <span class="detail">
+                {AgentsNow.detail({ session, now })}
               </span>
             </span>
             <AgentStatePills
@@ -107,7 +121,9 @@
     color: var(--ink);
   }
 
-  .kind {
+  .kind,
+  .detail {
+    overflow-wrap: anywhere;
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
   }

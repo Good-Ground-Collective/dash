@@ -84,3 +84,36 @@ describe('AgentsNow ended sessions', () => {
     expect(list.hidden).toBe(1);
   });
 });
+
+describe('AgentsNow detail', () => {
+  const now = SampleAgentSessions.at(0);
+
+  it('names where the session works and when it started', () => {
+    const detail = AgentsNow.detail({
+      session: session('a', {
+        parent: {
+          minutes: 2,
+          workspace: { repository: 'dash', branch: 'main' },
+        },
+      }),
+      now,
+    });
+
+    expect(detail).toBe('dash · main · started 32 minutes ago');
+  });
+
+  it('leaves out the place when none was reported and uses the earliest start', () => {
+    const detail = AgentsNow.detail({
+      session: session('b', {
+        parent: null,
+        subagents: [
+          SampleAgentSessions.subagent('late', { minutes: 5 }),
+          SampleAgentSessions.subagent('early', { minutes: 100 }),
+        ],
+      }),
+      now,
+    });
+
+    expect(detail).toBe('started 2 hours ago');
+  });
+});

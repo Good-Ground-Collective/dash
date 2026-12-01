@@ -24,6 +24,7 @@ import { GithubConnectFlow } from '#src/services/github-connect-flow/github-conn
 import { EtagGithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestActivityFeed } from '#src/services/github-guest/github-guest-activity-feed.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
+import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
 import { GithubFollowableProjects } from '#src/services/github-followable-projects/github-followable-projects.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
@@ -52,20 +53,22 @@ export class GithubIntegration implements Integration {
     },
   ) {
     this.id = githubIntegrationPropsSchema.parse(props).id;
-    const guestRequest = octokitRequest.defaults({
-      headers: { 'user-agent': 'dash-mission-control' },
+    const guestTransport = new OctokitGithubGuestTransport({
+      request: octokitRequest.defaults({
+        headers: { 'user-agent': 'dash-mission-control' },
+      }),
     });
     const capabilities = CapabilitySet.empty()
       .with(sourceControlCapability, new GithubSourceControl())
       .with(customFieldsCapability, new GithubProjectFields())
       .with(
         guestTokenCapability,
-        new GithubGuestTokenInspector({ request: guestRequest }),
+        new GithubGuestTokenInspector({ transport: guestTransport }),
       )
       .with(
         guestActivityFeedCapability,
         new GithubGuestActivityFeed({
-          reads: new EtagGithubConditionalReads({ request: guestRequest }),
+          reads: new EtagGithubConditionalReads({ transport: guestTransport }),
         }),
       );
     if (props.app === undefined) {

@@ -24,7 +24,6 @@ export const fakeGuestInspection: InspectedGuestToken = {
   },
   fineGrained: true,
   ownedByOrganization: true,
-  canWrite: false,
   expiresAt: '2026-12-31T00:00:00.000Z',
 };
 

@@ -28,7 +28,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 /**
  * Mission Control's `/api/github/guests` for the e2e tests, in memory. A token containing
  * `revoked` is refused as rejected by GitHub, `classic` as not fine-grained, `elsewhere` as
- * made for another owner, `writer` as able to write, and `down` as GitHub not answering. A
+ * made for another owner, and `down` as GitHub not answering. A
  * token containing `soon` is kept with 9 days left and `lapsed` with none; any other is kept
  * with 120 days left, on the synthetic account `ada-example`. `GET /__stub/github-guests`
  * lists the tokens browsers sent, so a test can prove what reached Mission Control.
@@ -125,11 +125,6 @@ export class GithubGuestsStub {
     if (token.includes('elsewhere')) {
       return GithubGuestsStub.refused(
         'That token doesn’t reach private repositories of acme-widgets. Create it with acme-widgets as the resource owner and give it access to the repositories you work in.',
-      );
-    }
-    if (token.includes('writer')) {
-      return GithubGuestsStub.refused(
-        'That token can write issues, pull requests or code. Dash only reads, so create it with read-only permissions only. Dash can’t check other permissions, such as Actions, Administration, Workflows or Secrets, so leave them unset.',
       );
     }
     if (token.includes('down')) {
