@@ -18,9 +18,7 @@ test.describe('app shell', () => {
       'href',
       '/objectives',
     );
-    await expect(nav.locator('li', { hasText: 'Benches' })).toHaveText(
-      'Benches (not built yet)',
-    );
+    await expect(nav.getByRole('link', { name: 'Benches' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',

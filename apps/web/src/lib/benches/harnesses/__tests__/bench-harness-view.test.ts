@@ -3,7 +3,8 @@ import type {
   BenchCommandRecord,
   BenchHarnessMatrix,
 } from '#lib/api/benches/harness-updates-contracts.ts';
-import { BenchHarnessView } from '#lib/benches/bench-harness-view.ts';
+import { BenchHarnessView } from '#lib/benches/harnesses/bench-harness-view.ts';
+import type { HarnessCellStatus } from '#lib/benches/harnesses/harness-matrix.ts';
 
 /** Harness matrices as Mission Control sends them, and the first row the view makes of one. */
 class Matrices {
@@ -54,22 +55,34 @@ class Matrices {
     };
   }
 
-  static firstRow(source: BenchHarnessMatrix, now: Date = Matrices.NOW) {
-    const [row] = new BenchHarnessView({ matrix: source, now }).rows;
-    if (row === undefined) {
-      throw new TypeError('The matrix has no harnesses');
+  static view(source: BenchHarnessMatrix, now: Date = Matrices.NOW) {
+    return new BenchHarnessView({
+      matrices: { [source.benchId]: source },
+      now,
+    });
+  }
+
+  /** The control beside Claude Code on Studio Mac, for an installed version that is `status`. */
+  static firstRow(
+    source: BenchHarnessMatrix,
+    now: Date = Matrices.NOW,
+    status: HarnessCellStatus = 'behind',
+  ) {
+    const control = Matrices.view(source, now).control({
+      benchId: 'studio-mac',
+      harnessId: 'claude-code',
+      status,
+    });
+    if (control === null) {
+      throw new TypeError('The matrix has no such harness');
     }
-    return row;
+    return control;
   }
 }
 
 describe('BenchHarnessView offering Update', () => {
   it('shows a harness that is behind and offers Update on a bench paired for updates', () => {
-    expect(Matrices.firstRow(Matrices.of({ canUpdate: true }))).toMatchObject({
-      name: 'Claude Code',
-      installedVersion: '2.1.0',
-      versionSummary: '2.2.0 available',
-      behind: true,
+    expect(Matrices.firstRow(Matrices.of({ canUpdate: true }))).toEqual({
       canRequest: true,
       update: null,
     });
@@ -105,17 +118,82 @@ describe('BenchHarnessView offering Update', () => {
   );
 });
 
+describe('BenchHarnessView offering Update by Mission Control behind', () => {
+  it('offers no Update when Mission Control says the bench is not behind, whatever the latest version reads', () => {
+    const row = Matrices.firstRow(
+      Matrices.of({ canUpdate: true, latestVersion: '2.2.0', behind: false }),
+    );
+
+    expect(row.canRequest).toBe(false);
+  });
+
+  it.each([true, null] as const)(
+    'offers Update when Mission Control says behind is %s and the cell is behind',
+    (behind) => {
+      const row = Matrices.firstRow(Matrices.of({ canUpdate: true, behind }));
+
+      expect(row.canRequest).toBe(true);
+    },
+  );
+});
+
 describe('BenchHarnessView offering Update by how current the harness is', () => {
   it.each([
-    [true, true],
-    [false, false],
-    [null, true],
-  ])('with behind %s, canRequest is %s', (behind, canRequest) => {
+    ['behind', true],
+    ['current', false],
+    ['unknown', true],
+  ] as const)('on a %s cell, canRequest is %s', (status, canRequest) => {
     const row = Matrices.firstRow(
-      Matrices.of({ canUpdate: true, behind, latestVersion: '2.2.0' }),
+      Matrices.of({ canUpdate: true }),
+      Matrices.NOW,
+      status,
     );
 
     expect(row.canRequest).toBe(canRequest);
+  });
+});
+
+describe('BenchHarnessView without a bench’s harnesses', () => {
+  it('has no control for a harness or bench Mission Control sent nothing for', () => {
+    const view = Matrices.view(Matrices.of({ canUpdate: true }));
+
+    expect(
+      view.control({
+        benchId: 'studio-mac',
+        harnessId: 'codex',
+        status: 'behind',
+      }),
+    ).toBeNull();
+    expect(
+      view.control({
+        benchId: 'linux-box',
+        harnessId: 'claude-code',
+        status: 'behind',
+      }),
+    ).toBeNull();
+    expect(view.canUpdate('linux-box')).toBeNull();
+  });
+
+  it('says whether a bench may be updated', () => {
+    expect(
+      Matrices.view(Matrices.of({ canUpdate: false })).canUpdate('studio-mac'),
+    ).toBe(false);
+    expect(
+      Matrices.view(Matrices.of({ canUpdate: true })).canUpdate('studio-mac'),
+    ).toBe(true);
+  });
+});
+
+describe('BenchHarnessView latest versions', () => {
+  it('gathers the latest version of each harness across benches and skips unknown ones', () => {
+    const view = new BenchHarnessView({
+      matrices: {
+        'studio-mac': Matrices.of({ canUpdate: true }),
+        'linux-box': Matrices.of({ canUpdate: false, latestVersion: null }),
+      },
+    });
+
+    expect(view.latestVersions).toEqual({ 'claude-code': '2.2.0' });
   });
 });
 
@@ -154,10 +232,9 @@ describe('BenchHarnessView abandoned updates', () => {
         label: 'The bench never answered the earlier update request',
         unfinished: false,
       });
-      expect(
-        new BenchHarnessView({ matrix: source, now: hoursLater(3) })
-          .hasUnfinishedUpdate,
-      ).toBe(false);
+      expect(Matrices.view(source, hoursLater(3)).hasUnfinishedUpdate).toBe(
+        false,
+      );
     },
   );
 
@@ -215,26 +292,12 @@ describe('BenchHarnessView finished updates', () => {
 
     expect(row.update?.detail).toBe('<img src=x onerror=alert(1)>');
   });
-
-  it('says so when the latest version is unknown', () => {
-    const row = Matrices.firstRow(
-      Matrices.of({ canUpdate: true, latestVersion: null }),
-    );
-
-    expect(row).toMatchObject({
-      versionSummary: 'Latest version unknown',
-      behind: false,
-    });
-  });
 });
 
 describe('BenchHarnessView hasUnfinishedUpdate', () => {
   it('is true only while an update is pending or running', () => {
     const view = (latestCommand: BenchCommandRecord | null) =>
-      new BenchHarnessView({
-        matrix: Matrices.of({ canUpdate: true, latestCommand }),
-        now: Matrices.NOW,
-      });
+      Matrices.view(Matrices.of({ canUpdate: true, latestCommand }));
 
     expect(
       view(Matrices.command({ status: 'running' })).hasUnfinishedUpdate,

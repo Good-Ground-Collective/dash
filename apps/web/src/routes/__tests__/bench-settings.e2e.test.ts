@@ -50,10 +50,11 @@ test.beforeEach(async () => {
 });
 
 test('the sidebar marks Benches current and each bench lists what it watches', async () => {
-  await expect(page.getByRole('link', { name: 'Benches' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('link', { name: 'Benches' }),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(Section.bench('Studio Mac')).toContainText('macOS');
   await expect(Section.watching('Studio Mac')).toContainText('herdr');
   await expect(Section.watching('Studio Mac')).toContainText('docker');
@@ -130,32 +131,19 @@ test('an interval Mission Control refuses shows its error on that bench only', a
   await expect(Section.bench('New bench').getByRole('alert')).toHaveCount(0);
 });
 
-test('a harness that is behind offers Update on a bench paired for updates, a current one does not, and asking shows it pending', async () => {
-  const harnesses = Section.bench('Studio Mac').getByRole('list', {
-    name: 'Harnesses on Studio Mac',
-  });
-  const claude = harnesses
-    .getByRole('listitem')
-    .filter({ hasText: 'Claude Code' });
-  await expect(claude).toContainText('2.1.0');
-  await expect(claude).toContainText('2.2.0 available');
-  await expect(claude.getByRole('button', { name: /^Update/u })).toBeVisible();
-  const codex = harnesses.getByRole('listitem').filter({ hasText: 'Codex' });
-  await expect(codex).toContainText('Up to date');
-  await expect(codex.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+test('each panel points to its bench on the Benches page for harness versions and updates, and offers no Update itself', async () => {
+  const studio = Section.bench('Studio Mac');
 
-  await claude.getByRole('button', { name: /^Update/u }).click();
-
-  await expect(claude).toContainText('Update requested');
-  await expect(claude.getByRole('button', { name: /^Update/u })).toHaveCount(0);
-});
-
-test('a bench paired without the update permission shows versions and no Update button', async () => {
-  const bench = Section.bench('New bench');
-
-  await expect(bench).toContainText('2.2.0 available');
-  await expect(bench).toContainText('wasn’t paired with permission to update');
-  await expect(bench.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+  await expect(studio.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+  await expect(
+    studio.getByRole('list', { name: /^Harnesses on/u }),
+  ).toHaveCount(0);
+  await expect(
+    studio.getByRole('link', { name: /Benches page/u }),
+  ).toHaveAttribute('href', '/benches/studio-mac');
+  await expect(
+    Section.bench('New bench').getByRole('link', { name: /Benches page/u }),
+  ).toHaveAttribute('href', '/benches/new-bench');
 });
 
 test('at 390 px the panels reflow without sideways scroll and every control is 44 px', async () => {
@@ -169,7 +157,6 @@ test('at 390 px the panels reflow without sideways scroll and every control is 4
     bench.getByRole('button', { name: 'Add process' }),
     bench.getByRole('button', { name: 'Save interval' }),
     bench.getByRole('button', { name: /^Remove/u }).first(),
-    bench.getByRole('button', { name: /^Update/u }).first(),
   ];
   for (const control of controls) {
     const box = await control.boundingBox();

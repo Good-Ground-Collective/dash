@@ -47,6 +47,8 @@ const baseStubProjects = [
   { name: 'agent-sprites', port: 4348 },
   { name: 'pair', port: 4351 },
   { name: 'agent-usage', port: 4353 },
+  { name: 'benches', port: 4354 },
+  { name: 'bench-updates', port: 4355 },
 ];
 const basePorts = [
   ...Object.values(baseSingles),
@@ -134,6 +136,8 @@ export default defineConfig({
         '**/agent-sprites.e2e.test.ts',
         '**/pair.e2e.test.ts',
         '**/agent-usage.e2e.test.ts',
+        '**/benches.e2e.test.ts',
+        '**/bench-updates.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

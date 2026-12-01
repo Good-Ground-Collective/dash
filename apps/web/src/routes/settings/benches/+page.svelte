@@ -15,8 +15,8 @@
   Each bench’s daemon pulls its list of processes to watch and its sampling
   interval from here, so a change takes effect within a minute without touching
   the bench. A bench starts from the defaults for its operating system, and only
-  what you change is kept. A bench you approved for updates when you paired it
-  can also update its agent harnesses from here.
+  what you change is kept. Harness versions, and updating them, are on the
+  <a href="/benches">Benches page</a>.
 </p>
 
 {#if data.benches.status !== 'loaded'}
@@ -37,7 +37,7 @@
   {#each data.benches.benches as bench (bench.benchId)}
     <BenchSettingsPanel
       {bench}
-      harnesses={data.benches.harnessUpdates[bench.benchId] ?? null}
+      linkToBench
       message={messageBench === bench.benchId ? message : null}
     />
   {/each}

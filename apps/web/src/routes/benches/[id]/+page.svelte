@@ -1,0 +1,293 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { API_BASE_URL } from '$app/env/public';
+  import { HttpBenches } from '#lib/api/benches/http-benches.ts';
+  import { BenchFormat } from '#lib/benches/bench-format.ts';
+  import { BenchOverviewView } from '#lib/benches/bench-overview-view.ts';
+  import { BenchHarnessView } from '#lib/benches/harnesses/bench-harness-view.ts';
+  import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
+  import { LiveBenches } from '#lib/benches/live-benches.ts';
+  import BenchChartsSection from '#lib/benches-ui/BenchChartsSection.svelte';
+  import BenchPresencePill from '#lib/benches-ui/BenchPresencePill.svelte';
+  import BenchProcessList from '#lib/benches-ui/BenchProcessList.svelte';
+  import BenchSettingsPanel from '#lib/benches-ui/BenchSettingsPanel.svelte';
+  import GaugeBar from '#lib/benches-ui/GaugeBar.svelte';
+  import HarnessMatrixTable from '#lib/benches-ui/HarnessMatrixTable.svelte';
+  import HarnessUpdateControl from '#lib/benches-ui/HarnessUpdateControl.svelte';
+  import HarnessUpdateRefresh from '#lib/benches-ui/HarnessUpdateRefresh.svelte';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
+  import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+  import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import type { PageProps } from './$types';
+
+  let { data, form }: PageProps = $props();
+
+  const reads = HttpBenches.inBrowser({ baseUrl: API_BASE_URL });
+  const benchId = untrack(() => data.benchId);
+  const feed = new LiveBenches({
+    initial: untrack(() =>
+      data.benches.status === 'loaded' ? data.benches.benches : [],
+    ),
+    loaded: untrack(() => data.benches.status === 'loaded'),
+    stream: getLiveEventStream(),
+    reads,
+    benchId,
+  });
+
+  let now = $state(new Date());
+  const overview = $derived(feed.benches[0] ?? null);
+  const view = $derived(
+    overview === null ? null : new BenchOverviewView({ overview, now }),
+  );
+  const bench = $derived(overview?.state ?? null);
+  const updates = $derived(
+    new BenchHarnessView({ matrices: data.harnessUpdates, now }),
+  );
+  const matrix = $derived(
+    new HarnessMatrix({
+      benches: bench === null ? [] : [bench],
+      latestVersions: updates.latestVersions,
+    }),
+  );
+  const diskTotalBytes = $derived(
+    overview?.latest?.disks.reduce((sum, disk) => sum + disk.totalBytes, 0) ??
+      null,
+  );
+  const settingsMessage = $derived(form?.benches?.message ?? null);
+  const updateMessage = $derived(form?.harnessUpdate?.message ?? null);
+
+  onMount(() => {
+    const stopFollowing = feed.start();
+    const stopClock = new ClockRefresh({
+      refresh: () => {
+        now = new Date();
+      },
+      intervalMs: 30_000,
+    }).start();
+    return () => {
+      stopFollowing();
+      stopClock();
+    };
+  });
+</script>
+
+<svelte:head>
+  <title>{bench?.name ?? 'Bench'} · Benches · Dash</title>
+</svelte:head>
+
+<section class="bench" aria-labelledby="bench-title">
+  <a class="back" href="/benches">← All benches</a>
+
+  {#if !feed.loaded || bench === null || view === null}
+    <div class="notice" role="status">
+      <p class="title">This bench didn’t load</p>
+      <p class="body">
+        Mission Control didn’t send it. Reload to try again; the rest of Dash
+        still works.
+      </p>
+    </div>
+  {:else}
+    <header class="intro">
+      <div class="heading">
+        <h1 id="bench-title">{bench.name}</h1>
+        <BenchPresencePill kind={view.presence} />
+      </div>
+      <p class="muted">
+        <code>{bench.benchId}</code>
+        · {bench.lastReportedAt === null
+          ? 'never reported'
+          : `reported ${RelativeTime.since(new Date(bench.lastReportedAt), now)}`}
+      </p>
+    </header>
+
+    <HomeSection id="now-title" title="Right now">
+      <div class="gauges">
+        <GaugeBar name="CPU" gauge={view.cpu} />
+        <GaugeBar name="Memory" gauge={view.memory} />
+        <GaugeBar name="Disk" gauge={view.disk} />
+      </div>
+    </HomeSection>
+
+    <HomeSection id="system-title" title="System">
+      {#if bench.info === null}
+        <p class="empty">This bench hasn’t reported what it is yet.</p>
+      {:else}
+        <dl class="facts">
+          <div>
+            <dt>Hostname</dt>
+            <dd>{bench.info.hostname}</dd>
+          </div>
+          <div>
+            <dt>Operating system</dt>
+            <dd>{BenchFormat.operatingSystem(bench.info.os)}</dd>
+          </div>
+          <div>
+            <dt>Architecture</dt>
+            <dd>{bench.info.architecture}</dd>
+          </div>
+          <div>
+            <dt>Processor</dt>
+            <dd>{bench.info.cpu.model}, {bench.info.cpu.cores} cores</dd>
+          </div>
+          <div>
+            <dt>Memory</dt>
+            <dd>{BenchFormat.bytes(bench.info.memoryTotalBytes)}</dd>
+          </div>
+          <div>
+            <dt>Daemon</dt>
+            <dd>{bench.info.daemonVersion}</dd>
+          </div>
+        </dl>
+      {/if}
+    </HomeSection>
+
+    <BenchChartsSection
+      {benchId}
+      {reads}
+      refreshKey={bench.lastReportedAt}
+      memoryTotalBytes={bench.info?.memoryTotalBytes ?? null}
+      {diskTotalBytes}
+    />
+
+    <HomeSection id="processes-title" title="Watched processes">
+      <BenchProcessList
+        benchName={bench.name}
+        processes={bench.processes?.processes ?? null}
+      />
+    </HomeSection>
+
+    <HomeSection id="harnesses-title" title="Harness versions">
+      {#snippet aside()}Installed on this bench{/snippet}
+      <HarnessMatrixTable {matrix} label={`Harness versions on ${bench.name}`}>
+        {#snippet update(cell)}
+          <HarnessUpdateControl
+            {cell}
+            control={updates.control({
+              benchId: cell.benchId,
+              harnessId: cell.harnessId,
+              status: cell.status,
+            })}
+            message={form?.harnessUpdate?.benchId === cell.benchId &&
+            form?.harnessUpdate?.harnessId === cell.harnessId
+              ? updateMessage
+              : null}
+          />
+        {/snippet}
+      </HarnessMatrixTable>
+      {#if updates.canUpdate(bench.benchId) === false}
+        <p class="empty">
+          This bench wasn’t paired with permission to update harnesses, so Dash
+          only shows their versions. Pair it again and approve updates to change
+          that.
+        </p>
+      {/if}
+      {#if updateMessage !== null && form?.harnessUpdate?.benchId === null}
+        <p class="auth-error" role="alert">{updateMessage}</p>
+      {/if}
+    </HomeSection>
+    <HarnessUpdateRefresh
+      unfinished={updates.hasUnfinishedUpdate}
+      installedVersions={matrix.installedVersions}
+    />
+
+    {#if data.settings !== null}
+      <BenchSettingsPanel
+        bench={data.settings}
+        message={form?.benches?.benchId === bench.benchId
+          ? settingsMessage
+          : null}
+      />
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .bench {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    width: fit-content;
+    color: var(--ink-muted);
+  }
+
+  .intro {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.015em;
+    line-height: var(--line-height-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .muted,
+  .empty {
+    color: var(--ink-muted);
+  }
+
+  .empty {
+    padding: var(--density-row-block) var(--density-row-inline);
+    font-size: var(--font-size-sm);
+  }
+
+  .gauges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-4);
+    padding: var(--density-panel);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--density-panel);
+  }
+
+  dt {
+    font-size: var(--font-size-xs);
+    color: var(--ink-muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .notice {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--warn-surface);
+  }
+
+  .title {
+    font-weight: var(--font-weight-medium);
+    color: var(--warn);
+  }
+
+  .body {
+    font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+  }
+</style>

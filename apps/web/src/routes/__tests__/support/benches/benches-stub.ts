@@ -5,36 +5,43 @@ export interface BenchesStubAnswer {
   body: object | null;
 }
 
+interface StubHarness {
+  id: string;
+  installedVersion: string;
+  latestVersion: string;
+}
+
+interface StubUpdate {
+  harnessId: string;
+  commandId: string;
+  status: 'pending' | 'succeeded';
+  versionAfter: string | null;
+}
+
+/** An update the stub finished: the bench's harness now has `version`. */
+export interface StubCompletedUpdate {
+  benchId: string;
+  harnessId: string;
+  version: string;
+}
+
 interface StubBench {
   benchId: string;
   name: string;
   canUpdate: boolean;
-  os: 'darwin' | null;
+  harnesses: StubHarness[];
+  os: 'darwin' | 'linux' | null;
   added: string[];
   removed: string[];
   samplingIntervalSeconds: number | null;
 }
 
-const darwinDefaults = ['herdr', 'claude', 'codex', 'docker'];
+const defaultWatchLists = {
+  darwin: ['herdr', 'claude', 'codex', 'docker'],
+  linux: ['claude', 'codex'],
+};
 
 const updateRequestSchema = z.object({ harnessId: z.string().min(1) });
-
-const stubHarnesses = [
-  {
-    id: 'claude-code',
-    installedVersion: '2.1.0',
-    latestVersion: '2.2.0',
-    behind: true,
-    updatable: true,
-  },
-  {
-    id: 'codex',
-    installedVersion: '0.40.0',
-    latestVersion: '0.40.0',
-    behind: false,
-    updatable: true,
-  },
-];
 
 const overridesSchema = z.object({
   added: z.array(z.string().min(1).max(256)),
@@ -44,20 +51,43 @@ const overridesSchema = z.object({
 
 /**
  * Mission Control's `/api/benches` settings routes for the e2e tests' one person, in memory. It
- * starts with `studio-mac`, which has reported macOS and was paired for harness updates, and
- * `new-bench`, which has not reported and was not. Both report Claude Code 2.1.0, which is behind,
- * and Codex 0.40.0. Asking for an update records a pending one, which stays pending.
- * `POST /api/benches/__stub/refuse` makes changes answer 503 until the next reset.
+ * starts with `studio-mac`, which has reported macOS and was paired for harness updates,
+ * `linux-box`, which has reported Linux and was not, and `new-bench`, which has not reported and
+ * was not. Claude Code is behind on the benches that have it, and Codex is current. Asking for an
+ * update records a pending one, which stays pending until `POST /api/benches/__stub/complete-update`
+ * finishes every pending update and installs the latest version.
+ * `POST /api/benches/__stub/refuse` makes changes, and update requests, answer 503 until the next reset.
  */
 export class BenchesStub {
   private benches = BenchesStub.seed();
   private refusing = false;
-  private updates = new Map<string, { harnessId: string; commandId: string }>();
+  private updates = new Map<string, StubUpdate>();
 
   reset(): void {
     this.benches = BenchesStub.seed();
     this.refusing = false;
     this.updates = new Map();
+  }
+
+  /** Finishes each pending update as succeeded with the harness at its latest version, and answers what changed. */
+  completeUpdates(): StubCompletedUpdate[] {
+    const completed: StubCompletedUpdate[] = [];
+    for (const [benchId, update] of this.updates) {
+      const harness = this.benches
+        .find((bench) => bench.benchId === benchId)
+        ?.harnesses.find(({ id }) => id === update.harnessId);
+      if (update.status !== 'pending' || harness === undefined) continue;
+
+      harness.installedVersion = harness.latestVersion;
+      update.status = 'succeeded';
+      update.versionAfter = harness.latestVersion;
+      completed.push({
+        benchId,
+        harnessId: harness.id,
+        version: harness.latestVersion,
+      });
+    }
+    return completed;
   }
 
   serve(props: {
@@ -103,6 +133,23 @@ export class BenchesStub {
     return { status: 404, body: { code: 'NOT_FOUND' } };
   }
 
+  private requested(benchId: string, harnessId: string) {
+    const update = this.updates.get(benchId);
+    return update?.harnessId === harnessId
+      ? {
+          commandId: update.commandId,
+          harnessId,
+          status: update.status,
+          requestedAt: new Date().toISOString(),
+          completedAt:
+            update.status === 'pending' ? null : new Date().toISOString(),
+          exitStatus: update.status === 'pending' ? null : 0,
+          outputTail: null,
+          versionAfter: update.versionAfter,
+        }
+      : null;
+  }
+
   private harnessUpdates(props: {
     benchId: string;
     method: string;
@@ -112,22 +159,6 @@ export class BenchesStub {
     if (bench === undefined) {
       return { status: 404, body: { code: 'BENCH_NOT_FOUND' } };
     }
-
-    const requested = (harnessId: string) => {
-      const update = this.updates.get(props.benchId);
-      return update?.harnessId === harnessId
-        ? {
-            commandId: update.commandId,
-            harnessId,
-            status: 'pending',
-            requestedAt: new Date().toISOString(),
-            completedAt: null,
-            exitStatus: null,
-            outputTail: null,
-            versionAfter: null,
-          }
-        : null;
-    };
 
     if (props.method === 'POST') {
       if (!bench.canUpdate) {
@@ -140,11 +171,19 @@ export class BenchesStub {
       if (!parsed.success) {
         return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
       }
+      if (this.refusing) {
+        return { status: 503, body: { code: 'UNAVAILABLE' } };
+      }
       this.updates.set(props.benchId, {
         harnessId: parsed.data.harnessId,
         commandId: '4d2f3f9e-0000-4000-8000-000000000000',
+        status: 'pending',
+        versionAfter: null,
       });
-      return { status: 201, body: requested(parsed.data.harnessId) };
+      return {
+        status: 201,
+        body: this.requested(props.benchId, parsed.data.harnessId),
+      };
     }
 
     return {
@@ -152,9 +191,13 @@ export class BenchesStub {
       body: {
         benchId: bench.benchId,
         canUpdate: bench.canUpdate,
-        harnesses: stubHarnesses.map((harness) => ({
-          ...harness,
-          latestCommand: requested(harness.id),
+        harnesses: bench.harnesses.map((harness) => ({
+          id: harness.id,
+          installedVersion: harness.installedVersion,
+          latestVersion: harness.latestVersion,
+          behind: harness.installedVersion !== harness.latestVersion,
+          updatable: true,
+          latestCommand: this.requested(props.benchId, harness.id),
         })),
       },
     };
@@ -177,7 +220,7 @@ export class BenchesStub {
   }
 
   private settings(bench: StubBench) {
-    const defaults = bench.os === null ? null : darwinDefaults;
+    const defaults = bench.os === null ? null : defaultWatchLists[bench.os];
     return {
       benchId: bench.benchId,
       name: bench.name,
@@ -209,7 +252,31 @@ export class BenchesStub {
         benchId: 'studio-mac',
         name: 'Studio Mac',
         canUpdate: true,
+        harnesses: [
+          {
+            id: 'claude-code',
+            installedVersion: '2.1.0',
+            latestVersion: '2.2.0',
+          },
+          { id: 'codex', installedVersion: '0.9.1', latestVersion: '0.9.1' },
+        ],
         os: 'darwin',
+        added: [],
+        removed: [],
+        samplingIntervalSeconds: null,
+      },
+      {
+        benchId: 'linux-box',
+        name: 'Linux box',
+        canUpdate: false,
+        harnesses: [
+          {
+            id: 'claude-code',
+            installedVersion: '2.0.5',
+            latestVersion: '2.2.0',
+          },
+        ],
+        os: 'linux',
         added: [],
         removed: [],
         samplingIntervalSeconds: null,
@@ -218,6 +285,7 @@ export class BenchesStub {
         benchId: 'new-bench',
         name: 'New bench',
         canUpdate: false,
+        harnesses: [],
         os: null,
         added: [],
         removed: [],
