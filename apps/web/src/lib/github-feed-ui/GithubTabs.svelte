@@ -3,27 +3,32 @@
 
   let { tabs }: { tabs: GithubTab[] } = $props();
 
+  const edgeRoom = 8;
+
   let strip = $state<HTMLUListElement>();
+  let stripWidth = $state(0);
   let activeKey = $derived(tabs.find((tab) => tab.current)?.key);
 
   $effect(() => {
-    if (strip === undefined || activeKey === undefined) return;
+    if (strip === undefined || activeKey === undefined || stripWidth === 0) {
+      return;
+    }
 
     const active = strip.querySelector<HTMLElement>('[aria-current="page"]');
     if (active === null) return;
 
-    const left = active.offsetLeft;
-    const right = left + active.offsetWidth;
+    const left = active.offsetLeft - edgeRoom;
+    const right = active.offsetLeft + active.offsetWidth + edgeRoom;
     if (left < strip.scrollLeft) {
-      strip.scrollLeft = left;
-    } else if (right > strip.scrollLeft + strip.clientWidth) {
-      strip.scrollLeft = right - strip.clientWidth;
+      strip.scrollLeft = Math.floor(left);
+    } else if (right > strip.scrollLeft + stripWidth) {
+      strip.scrollLeft = Math.ceil(right - stripWidth);
     }
   });
 </script>
 
 <nav class="tabs" aria-label="GitHub views">
-  <ul bind:this={strip}>
+  <ul bind:this={strip} bind:clientWidth={stripWidth}>
     {#each tabs as tab (tab.key)}
       <li>
         <a

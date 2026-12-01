@@ -45,15 +45,13 @@
 
 <style>
   .badges {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
+    display: contents;
   }
 
   .source {
     display: inline-flex;
     align-items: center;
+    min-height: var(--touch-target);
     text-decoration: none;
   }
 

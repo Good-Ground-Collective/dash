@@ -76,7 +76,7 @@ export class ObjectiveSyncStatus {
   private sync(connection: Connection): ConnectionSync {
     return {
       id: connection.id,
-      login: connection.accountLogin,
+      login: ObjectiveSources.connectionName(connection),
       synced:
         connection.lastSyncedAt === null
           ? 'Not synced yet'

@@ -5,6 +5,7 @@ import type {
   RestoredOverlay,
 } from '#src/objectives/contracts/objective-orphans.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
+import { JiraSiteCheckRecorder } from '#src/objectives/repositories/objective-records/jira-site-check-recorder.ts';
 import { ObjectiveOrphanRecorder } from '#src/objectives/repositories/objective-records/objective-orphan-recorder.ts';
 import {
   objectiveActivityTable,
@@ -124,6 +125,11 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
           );
       }
       await DrizzleObjectiveRecordWriter.recordSync({ transaction, ...props });
+      await JiraSiteCheckRecorder.record({
+        transaction,
+        connectionId,
+        syncedAt,
+      });
       return { applied: true, orphaned, restored };
     });
   }

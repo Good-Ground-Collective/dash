@@ -22,6 +22,7 @@ import {
 import { BriefingCost } from '#src/briefing/services/briefing-cost/briefing-cost.ts';
 import { BriefingRefLinks } from '#src/briefing/services/briefing-ref-links/briefing-ref-links.ts';
 import { BriefingLengthTrim } from '#src/briefing/services/briefing-length-trim/briefing-length-trim.ts';
+import { BriefingRepeatTrim } from '#src/briefing/services/briefing-repeat-trim/briefing-repeat-trim.ts';
 import {
   type OpenAiBriefingWriterProps,
   openAiBriefingWriterPropsSchema,
@@ -76,7 +77,9 @@ export class OpenAiBriefingWriter implements BriefingWriter {
     if (!parsed.success) throw fail('unreadable', parsed.error);
 
     const linked = BriefingLengthTrim.of(
-      BriefingRefLinks.attach({ composition: parsed.data, snapshot }),
+      BriefingRepeatTrim.of(
+        BriefingRefLinks.attach({ composition: parsed.data, snapshot }),
+      ),
     );
     if (OpenAiBriefingWriter.hasNothingReadable(linked)) {
       throw fail('unreadable');

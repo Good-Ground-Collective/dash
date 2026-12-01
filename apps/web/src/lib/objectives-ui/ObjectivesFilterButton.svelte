@@ -260,7 +260,7 @@
   .panel {
     display: grid;
     gap: var(--space-3);
-    width: min(20rem, calc(100vw - var(--space-6)));
+    width: min(26rem, calc(100vw - var(--space-6)));
     max-height: 70dvh;
     overflow-y: auto;
     padding: var(--space-4);
@@ -293,12 +293,20 @@
     gap: var(--space-1) var(--space-3);
   }
 
+  @media (width < 24rem) {
+    .options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   .check {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
     min-height: var(--touch-target);
     font-size: var(--font-size-sm);
+    white-space: nowrap;
     cursor: pointer;
   }
 

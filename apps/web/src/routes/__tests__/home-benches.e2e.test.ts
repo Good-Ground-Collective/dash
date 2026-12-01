@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { ProgressDriver } from './support/home/progress-driver.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
+import { LinkStyle } from './support/layout/link-style.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -88,6 +89,10 @@ test('the Benches card lists each bench with its status, use and running agents,
   await expect(
     BenchesCard.region().getByRole('link', { name: 'See all' }),
   ).toHaveAttribute('href', '/benches');
+  await LinkStyle.expectAppInk({
+    page,
+    link: BenchesCard.region().getByRole('link', { name: 'See all' }),
+  });
 });
 
 test('an offline bench says so, with no use to show, and comes back online from a live report', async () => {

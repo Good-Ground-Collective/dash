@@ -45,6 +45,7 @@ describe('objectivesConnectionSchema', () => {
     id: '5f1d1a4e-9c3b-4a57-8f0e-2b7c61d0a111',
     provider: 'github',
     accountLogin: 'acme',
+    site: null,
     lastSyncedAt: null,
     lastError: null,
     truncated: null,

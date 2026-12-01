@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { phone } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -53,6 +54,44 @@ test('the tabs are links with counts, and the active one survives a reload', asy
     'aria-current',
     'page',
   );
+});
+
+test('at 390 px each selected tab is scrolled fully into view, with no label clipped', async () => {
+  await page.setViewportSize(phone);
+  const tabs = page.getByRole('navigation', { name: 'GitHub views' });
+
+  for (const [key, label] of [
+    ['review', /^Review requests/u],
+    ['mine', /^My PRs/u],
+    ['assigned', /^Assigned/u],
+    ['ci', /^CI/u],
+    ['review', /^Review requests/u],
+  ] as const) {
+    await page.goto(`/github?tab=${key}`);
+    const selected = tabs.getByRole('link', { name: label });
+    await expect(selected).toHaveAttribute('aria-current', 'page');
+
+    await expect
+      .poll(async () => {
+        const [strip, tab] = await Promise.all([
+          tabs.boundingBox(),
+          selected.boundingBox(),
+        ]);
+        if (strip === null || tab === null) return false;
+        return (
+          tab.x >= strip.x - 0.5 &&
+          tab.x + tab.width <= strip.x + strip.width + 0.5
+        );
+      })
+      .toBe(true);
+    const clipped = await tabs
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.filter((link) => link.scrollWidth > link.clientWidth),
+      );
+    expect(clipped).toHaveLength(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('My PRs groups pull requests by what they need and hides empty groups', async () => {

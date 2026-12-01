@@ -48,7 +48,8 @@ describe('ObjectiveSyncStatus, edge cases', () => {
         SampleObjectives.connection({
           id: 'c2',
           provider: 'jira',
-          accountLogin: 'acme.atlassian.net',
+          accountLogin: 'Ada Example',
+          site: 'acme.atlassian.net',
           lastError: 'Jira rejected the token.',
         }),
         SampleObjectives.connection({ id: 'c3', accountLogin: 'grace' }),
@@ -68,6 +69,7 @@ describe('ObjectiveSyncStatus, edge cases', () => {
     expect(status.sources[1]?.connections[0]?.notice).toBe(
       'Jira rejected the token.',
     );
+    expect(status.sources[1]?.connections[0]?.login).toBe('acme.atlassian.net');
   });
 
   it('is empty with no connections', () => {

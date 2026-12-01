@@ -88,6 +88,36 @@ test('the CI tab counts failures and lays out tiles, squares and side panels', a
   await expect(page.getByText('Nightly backup check')).toHaveCount(0);
 });
 
+test('no line of a release row starts with a separator dot, however narrow the screen', async () => {
+  await Ci.scenario('ci-states');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/github?tab=ci');
+
+    const separators = Ci.group('Releases today').locator('.separator');
+    await expect(separators.first()).toBeVisible();
+    const startsLine = await separators.evaluateAll(
+      (dots) =>
+        dots.filter((dot) => {
+          const previous = dot.previousSibling;
+          if (previous === null) return true;
+          const range = document.createRange();
+          range.selectNodeContents(previous);
+          const rects = range.getClientRects();
+          const lastText = rects[rects.length - 1];
+          const dotBox = dot.getBoundingClientRect();
+          return (
+            lastText === undefined ||
+            Math.abs(dotBox.top - lastText.top) > 3 ||
+            dotBox.left < lastText.right - 1
+          );
+        }).length,
+    );
+    expect(startsLine, `at ${width} px`).toBe(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('a failing square opens the job and restores focus when closed', async () => {
   await Ci.scenario('ci-states');
   await page.goto('/github?tab=ci');

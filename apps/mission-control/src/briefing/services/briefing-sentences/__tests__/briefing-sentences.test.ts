@@ -37,6 +37,31 @@ describe('BriefingSentences', () => {
   });
 });
 
+describe('BriefingSentences.filter', () => {
+  it('cuts a refused sentence out of the segments that carry it and tells keep which items it cites', () => {
+    const segments = [
+      { text: 'One ', url: null },
+      { text: 'linked', url: 'https://example.com/a' },
+      { text: ' sentence. Two.', url: null },
+    ];
+    const asked: { text: string; urls: readonly string[] }[] = [];
+
+    const filtered = BriefingSentences.filter({
+      segments,
+      keep: (sentence) => {
+        asked.push(sentence);
+        return sentence.text === 'Two.';
+      },
+    });
+
+    expect(filtered).toEqual([{ text: 'Two.', url: null }]);
+    expect(asked).toEqual([
+      { text: 'One linked sentence.', urls: ['https://example.com/a'] },
+      { text: 'Two.', urls: [] },
+    ]);
+  });
+});
+
 describe('BriefingSentences with segments written without spaces', () => {
   it('counts sentences that meet with no space between them', () => {
     const { segments } = Paragraphs.of(

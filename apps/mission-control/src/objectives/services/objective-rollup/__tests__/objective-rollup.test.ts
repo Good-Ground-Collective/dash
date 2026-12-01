@@ -14,6 +14,7 @@ const connection: ConnectionObjectives = {
   connectionId: ownedId,
   provider: 'github',
   accountLogin: 'acme',
+  site: null,
   lastSyncedAt: fixedNow.toISOString(),
   lastError: null,
   truncated: false,

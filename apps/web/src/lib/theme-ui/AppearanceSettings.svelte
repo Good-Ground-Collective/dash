@@ -161,6 +161,12 @@
     cursor: progress;
   }
 
+  @media (width < 40rem) {
+    .segment {
+      min-height: var(--touch-target);
+    }
+  }
+
   .segment:hover {
     color: var(--ink);
   }

@@ -9,11 +9,14 @@
     bench,
     message,
     linkToBench = false,
+    title = undefined,
   }: {
     bench: BenchSettings;
     message: string | null;
     /** Points to the bench's page, where its harness versions and updates are, for a panel shown away from it. */
     linkToBench?: boolean;
+    /** The panel's heading, for a page that already names the bench. The bench's name otherwise. */
+    title?: string | undefined;
   } = $props();
 
   const view = $derived(new BenchSettingsView({ settings: bench }));
@@ -24,7 +27,7 @@
 
 <section class="panel" aria-labelledby={titleId}>
   <header>
-    <h2 id={titleId}>{bench.name}</h2>
+    <h2 id={titleId}>{title ?? bench.name}</h2>
     <p class="muted">
       <code>{bench.benchId}</code>
       {#if view.osLabel !== null}· {view.osLabel}{/if}

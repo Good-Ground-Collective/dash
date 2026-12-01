@@ -13,6 +13,7 @@ const jiraConnection: ConnectionObjectives = {
   connectionId: ownedId,
   provider: 'jira',
   accountLogin: 'acme',
+  site: null,
   lastSyncedAt: fixedNow.toISOString(),
   lastError: null,
   truncated: false,

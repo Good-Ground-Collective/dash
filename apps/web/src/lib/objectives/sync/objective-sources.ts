@@ -12,6 +12,14 @@ export class ObjectiveSources {
     return provider.charAt(0).toUpperCase() + provider.slice(1);
   }
 
+  /** What a connection is called on the page: the Jira site it reads, otherwise its account login. */
+  static connectionName(connection: {
+    accountLogin: string;
+    site: string | null;
+  }): string {
+    return connection.site ?? connection.accountLogin;
+  }
+
   /** What marks a row as coming from the provider: its name, or null for GitHub, the tracker every row came from before others joined. */
   static chip(provider: string): string | null {
     return provider === 'github' ? null : ObjectiveSources.label(provider);

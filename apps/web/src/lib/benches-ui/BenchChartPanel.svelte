@@ -4,6 +4,7 @@
     type BenchChart,
   } from '#lib/benches/charts/bench-charts.ts';
   import { ChartPath } from '#lib/benches/charts/chart-path.ts';
+  import { ChartTimeAxis } from '#lib/benches/charts/chart-time-axis.ts';
 
   let {
     chart,
@@ -22,6 +23,7 @@
   const drawn = $derived(
     new ChartPath({ chart, from, to, width, height }).drawn,
   );
+  const timeLabels = $derived(new ChartTimeAxis({ from, to }).labels);
   const titleId = $derived(`chart-${chart.id}-title`);
   const summary = $derived(
     drawn.lines
@@ -69,6 +71,11 @@
         {/each}
       </svg>
       <span class="bottom">0</span>
+      <span class="axis" data-axis="time">
+        {#each timeLabels as label, index (index)}
+          <span>{label}</span>
+        {/each}
+      </span>
     </div>
   {/if}
 </figure>
@@ -144,6 +151,14 @@
     grid-row: 1;
     align-self: end;
     text-align: right;
+  }
+
+  .axis {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    justify-content: space-between;
+    padding-top: var(--space-1);
   }
 
   svg {

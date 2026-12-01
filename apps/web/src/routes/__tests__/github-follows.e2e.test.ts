@@ -119,7 +119,9 @@ test('with nothing followed the picker says Dash shows the 10 most recent Projec
   await expect(Picker.sheet()).toContainText(
     'most recently updated Projects. Following any Project narrows this',
   );
-  await expect(Picker.summary()).toContainText('0 followed');
+  await expect(Picker.summary()).toContainText(
+    'Showing your 10 most recently updated Projects',
+  );
   await expect(Picker.available()).toHaveCount(10);
   await expect(
     Picker.sheet().getByRole('heading', { level: 4, name: 'Followed' }),
@@ -156,7 +158,9 @@ test('following a Project marks it, survives a reload, and unfollowing clears it
     .click();
 
   await expect(Picker.followed()).toHaveCount(0);
-  await expect(Picker.summary()).toContainText('0 followed');
+  await expect(Picker.summary()).toContainText(
+    'Showing your 10 most recently updated Projects',
+  );
   await expect(Picker.sheet()).toContainText('You follow nothing on');
 });
 

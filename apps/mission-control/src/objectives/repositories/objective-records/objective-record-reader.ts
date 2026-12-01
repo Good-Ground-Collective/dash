@@ -48,6 +48,8 @@ export interface ConnectionObjectives {
   connectionId: string;
   provider: ProviderId;
   accountLogin: string;
+  /** The Jira site the connection reads, or null for a tracker with no site. */
+  site: string | null;
   lastSyncedAt: string | null;
   lastError: string | null;
   truncated: boolean | null;
@@ -125,11 +127,19 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     connectedBy: string;
   }): Promise<ConnectionObjectives[]> {
     const connections = await this.database.orm
-      .select({ connection: connectionTable, sync: objectiveSyncTable })
+      .select({
+        connection: connectionTable,
+        sync: objectiveSyncTable,
+        site: connectionJiraCredentialTable.site,
+      })
       .from(connectionTable)
       .innerJoin(
         objectiveSyncTable,
         eq(objectiveSyncTable.connectionId, connectionTable.id),
+      )
+      .leftJoin(
+        connectionJiraCredentialTable,
+        eq(connectionJiraCredentialTable.connectionId, connectionTable.id),
       )
       .where(
         and(
@@ -145,13 +155,14 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       connections.map(({ connection }) => connection.id),
     );
 
-    return connections.map(({ connection, sync }) => {
+    return connections.map(({ connection, sync, site }) => {
       const of = <T extends { connectionId: string }>(table: readonly T[]) =>
         table.filter((row) => row.connectionId === connection.id);
       return {
         connectionId: connection.id,
         provider: connection.provider,
         accountLogin: connection.accountLogin,
+        site,
         lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
         lastError: sync.lastError,
         truncated: sync.truncated,

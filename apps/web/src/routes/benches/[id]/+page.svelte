@@ -201,6 +201,7 @@
 
     {#if data.settings !== null}
       <BenchSettingsPanel
+        title="Settings"
         bench={data.settings}
         message={form?.benches?.benchId === bench.benchId
           ? settingsMessage

@@ -81,6 +81,12 @@
   font-size: var(--font-size-sm);
 }
 
+@media (width < 40rem) {
+  .auth-button.small {
+    min-height: var(--touch-target);
+  }
+}
+
 .auth-error {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);

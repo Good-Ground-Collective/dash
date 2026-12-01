@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { LinkStyle } from './support/layout/link-style.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -61,6 +62,19 @@ test('the sidebar marks Benches current and each bench lists what it watches', a
   await expect(Section.bench('Studio Mac')).toContainText(
     'Every 30 seconds (default)',
   );
+});
+
+test('the Benches page links wear the app’s link colour, not the browser’s', async () => {
+  await LinkStyle.expectAppInk({
+    page,
+    link: page.getByRole('link', { name: 'Benches page', exact: true }),
+  });
+  await LinkStyle.expectAppInk({
+    page,
+    link: Section.bench('Studio Mac').getByRole('link', {
+      name: /^Benches page/u,
+    }),
+  });
 });
 
 test('removing a default skips it, and watching it again puts it back', async () => {

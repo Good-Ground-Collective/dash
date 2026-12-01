@@ -253,13 +253,12 @@ test('a bench page has its system, charts, processes, versions and watch list', 
   await expect(system).toContainText('64 GB');
 
   for (const title of ['CPU', 'Memory', 'Disk', 'Network, per sample']) {
-    await expect(
-      page
-        .getByRole('figure')
-        .filter({ hasText: title })
-        .locator('path.line')
-        .first(),
-    ).toHaveAttribute('d', /^M/u);
+    const chart = page.getByRole('figure').filter({ hasText: title });
+    await expect(chart.locator('path.line').first()).toHaveAttribute(
+      'd',
+      /^M/u,
+    );
+    await expect(chart.locator('[data-axis="time"] span')).toHaveCount(3);
   }
 
   const processes = page.getByRole('list', {
@@ -276,7 +275,7 @@ test('a bench page has its system, charts, processes, versions and watch list', 
 
   await expect(
     page
-      .getByRole('region', { name: 'Studio Mac', exact: true })
+      .getByRole('region', { name: 'Settings', exact: true })
       .getByLabel('Process name'),
   ).toBeVisible();
 });

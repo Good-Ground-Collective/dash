@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { TapTargets } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -250,6 +251,9 @@ test('at 390 px the rules and repos reflow, and the modal fills the screen with 
   await expect(page.locator('thead')).not.toBeInViewport();
 
   await page.getByLabel('Search repos').fill('acme-labs/web');
+  await TapTargets.expectTallEnough(
+    page.getByRole('button', { name: /^Edit\s+acme-labs\/web/u }),
+  );
   await Section.edit('acme-labs/web');
   const box = await Section.dialog().boundingBox();
   expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });

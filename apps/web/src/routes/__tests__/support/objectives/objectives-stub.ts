@@ -167,6 +167,7 @@ export class ObjectivesStub {
       id: acmeConnectionId,
       provider: 'github',
       accountLogin: 'acme-labs',
+      site: null,
       lastSyncedAt: scenario === 'first-sync' ? null : ObjectivesItems.ago(6),
       lastError:
         scenario === 'sync-error' ? 'GitHub rate-limited the read.' : null,
@@ -202,6 +203,7 @@ export class ObjectivesStub {
       id: jiraConnectionId,
       provider: 'jira',
       accountLogin: 'Ada Example',
+      site: 'acme.atlassian.net',
       lastSyncedAt: ObjectivesItems.ago(4),
       lastError: null,
       truncated: false,

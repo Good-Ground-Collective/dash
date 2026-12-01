@@ -8,6 +8,7 @@
     type GithubProjectFollowOutcome,
   } from '#lib/connections/github-project-follow-flow.ts';
   import { personalAccountNote } from '#lib/connections/owned-connection-rows.ts';
+  import { GithubFollowCount } from '#lib/objectives/github-follow-count.ts';
 
   let { connectionId, account }: { connectionId: string; account: string } =
     $props();
@@ -76,7 +77,7 @@
   <summary>
     Choose what to follow
     {#if followed !== null}
-      <span class="count">({followed.length} followed)</span>
+      <span class="count">{GithubFollowCount.label(followed.length)}</span>
     {/if}
   </summary>
 
