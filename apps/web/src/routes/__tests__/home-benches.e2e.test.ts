@@ -35,7 +35,9 @@ class BenchesCard {
     );
   }
 
-  static async agents(name: 'empty' | 'on-benches' | 'unreadable'): Promise<void> {
+  static async agents(
+    name: 'empty' | 'on-benches' | 'unreadable',
+  ): Promise<void> {
     await page.request.post(
       `${missionControl}/api/agents/__stub/scenario?name=${name}`,
     );
