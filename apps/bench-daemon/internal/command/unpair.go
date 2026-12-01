@@ -6,7 +6,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 )
 
-// Unpair removes the key from the keychain and the config file, so this
+// Unpair removes the key from whichever store holds it, and the config file, so this
 // machine no longer holds anything that identifies the bench. It does not
 // revoke the key in Dash.
 func (d *Daemon) Unpair() error {

@@ -6,6 +6,7 @@ package keychain
 import (
 	"errors"
 	"fmt"
+	"runtime"
 
 	"github.com/zalando/go-keyring"
 )
@@ -19,11 +20,19 @@ const (
 )
 
 // ErrNoKey means the bench has no key stored, so it is not paired.
-var ErrNoKey = errors.New("no bench key in the keychain")
+var ErrNoKey = errors.New("no bench key is stored")
 
 // Keychain reads and writes the bench key in the operating system's secret
 // store. Its zero value is ready to use.
 type Keychain struct{}
+
+// Location describes where the key is, for status and pairing messages.
+func (Keychain) Location() string {
+	if runtime.GOOS == "linux" {
+		return "in the system keychain (Secret Service)"
+	}
+	return "in the system keychain"
+}
 
 // SaveProbe writes a throwaway test item under the daemon's service. It
 // returns an *UnavailableError when the secret store refuses the write, as a

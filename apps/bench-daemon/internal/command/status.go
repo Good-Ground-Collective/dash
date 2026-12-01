@@ -27,6 +27,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 	}
 
 	d.say("Paired as bench %q with %s.", bench.settings.BenchID, bench.settings.APIURL)
+	d.say("The key is %s.", d.Keys.Location())
 	d.reportHeartbeats(bench)
 	d.reportSampling()
 

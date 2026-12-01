@@ -26,8 +26,10 @@ var ErrNotPaired = errors.New("this bench is not paired with Dash")
 // daemon can install itself into.
 var ErrNoServiceManager = service.ErrUnsupportedOS
 
-// KeyStore is where the daemon keeps the bench key.
+// KeyStore is where the daemon keeps the bench key. Location says where the
+// key is, as the end of the sentence "The key is ...".
 type KeyStore interface {
+	Location() string
 	SaveProbe() error
 	DeleteProbe() error
 	Key() (string, error)

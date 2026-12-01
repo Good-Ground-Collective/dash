@@ -13,12 +13,13 @@ import (
 var ErrNoAPIURL = errors.New("say where Dash is with --api-url")
 
 // Pair runs the device-code flow against the Dash at apiURL, keeps the key it
-// receives in the keychain, and remembers the API URL and bench id in the
+// receives in the key store, and remembers the API URL and bench id in the
 // config file. An empty apiURL reuses the one from an earlier pairing. Pairing
 // a bench that is already paired replaces its key.
 //
-// It writes and deletes a test item in the keychain first, so a person never
-// approves a code whose key would have nowhere to go.
+// It writes and deletes a test item in the key store first, so a person never
+// approves a code whose key would have nowhere to go. The key store is the
+// system keychain, or on a headless Linux machine systemd-creds.
 func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	if err := d.probeKeys(); err != nil {
 		return err
@@ -58,16 +59,16 @@ func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	if paired.Rotated {
 		d.say("This bench was already paired, so its earlier key no longer works.")
 	}
-	d.say("The key is in your system keychain.")
+	d.say("The key is %s.", d.Keys.Location())
 	return nil
 }
 
 func (d *Daemon) probeKeys() error {
 	if err := d.Keys.SaveProbe(); err != nil {
-		return fmt.Errorf("pairing stopped before asking Dash for a code; the keychain refused a test write: %w", err)
+		return fmt.Errorf("pairing stopped before asking Dash for a code; the key store refused a test write: %w", err)
 	}
 	if err := d.Keys.DeleteProbe(); err != nil {
-		return fmt.Errorf("pairing stopped before asking Dash for a code; the keychain refused to delete its test item: %w", err)
+		return fmt.Errorf("pairing stopped before asking Dash for a code; the key store refused to delete its test item: %w", err)
 	}
 	return nil
 }

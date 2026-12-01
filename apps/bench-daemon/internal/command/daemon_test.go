@@ -28,6 +28,8 @@ type memoryKeys struct {
 	deleteProbe error
 }
 
+func (m *memoryKeys) Location() string { return "in the memory keychain" }
+
 func (m *memoryKeys) SaveProbe() error {
 	if m.writeProbe != nil {
 		return m.writeProbe
