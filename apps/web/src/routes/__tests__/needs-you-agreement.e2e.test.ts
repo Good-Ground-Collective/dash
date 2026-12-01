@@ -88,6 +88,10 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await Surfaces.open('stopped');
 });
 
+test.afterEach(async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('Home and the bubble list the same items for one dataset', async () => {
   await page.goto('/');
   await briefing.listening();
@@ -217,6 +221,5 @@ for (const viewport of [
       return Number.parseFloat(after.height);
     });
     expect(target).toBeGreaterThanOrEqual(44);
-    await page.setViewportSize({ width: 1280, height: 800 });
   });
 }
