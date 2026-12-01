@@ -155,15 +155,15 @@ describe('dash-heartbeats launcher swaps installs in atomically', () => {
     await sandbox.waitForNpmCalls(1);
     await sandbox.run(['session-end']);
 
-    const seedInstall = path.join(
+    const seedInstallPath = path.join(
       await realpath(sandbox.installs),
       sandbox.seedInstall,
     );
-    expect(await sandbox.currentInstall()).toBe(seedInstall);
+    expect(await sandbox.currentInstall()).toBe(seedInstallPath);
     expect((await sandbox.stagingEntries()).length).toBe(1);
     expect(await sandbox.invokedPaths()).toEqual([
-      path.join(seedInstall, 'node_modules', '.bin', 'dash-hooks'),
-      path.join(seedInstall, 'node_modules', '.bin', 'dash-hooks'),
+      path.join(seedInstallPath, 'node_modules', '.bin', 'dash-hooks'),
+      path.join(seedInstallPath, 'node_modules', '.bin', 'dash-hooks'),
     ]);
 
     await sandbox.releaseNpm();
@@ -204,7 +204,7 @@ describe('dash-heartbeats launcher retires replaced installs', () => {
     ).toBe(true);
 
     await sandbox.backdate(seedDirectory, oneDay + 60);
-    await sandbox.stampAged(oneDay + 60);
+    await sandbox.stampDue();
     await sandbox.run(['session-start']);
     await sandbox.settle();
 
@@ -261,7 +261,7 @@ describe('dash-heartbeats launcher leaves the previous install in use when a ref
     expect(await sandbox.hookCalls()).toEqual(['session-start', 'session-end']);
 
     await sandbox.lockAged(11);
-    await sandbox.stampAged(oneDay + 60);
+    await sandbox.stampDue();
     await sandbox.run(['session-start'], { DASH_HOOKS_RETIRE_MINUTES: '0' });
     await sandbox.settle();
 
@@ -314,7 +314,7 @@ describe('dash-heartbeats launcher migrates a flat install without a gap in hear
       path.join(sandbox.pluginData, 'node_modules'),
       oneDay + 60,
     );
-    await sandbox.stampAged(oneDay + 60);
+    await sandbox.stampDue();
     await sandbox.run(['session-start']);
     await sandbox.settle();
 

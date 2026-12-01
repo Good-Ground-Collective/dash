@@ -133,6 +133,11 @@ export class PluginLauncherSandbox {
   /** Seeds an install at the plugin's pinned version whose refresh stamp is older than the one-day refresh interval, so the next launch refreshes it. */
   async installDue(layout: InstallLayout = 'staged'): Promise<void> {
     await this.installDashHooks(await this.pinnedVersion(), layout);
+    await this.stampDue();
+  }
+
+  /** Writes a refresh stamp older than the one-day refresh interval, so the next launch refreshes the install. */
+  async stampDue(): Promise<void> {
     await this.stampAged(dueAfterMinutes + 60);
   }
 
