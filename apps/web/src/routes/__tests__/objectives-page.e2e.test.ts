@@ -2,10 +2,9 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 import { HomeLayout } from './support/objectives/home-layout.ts';
+import { TapTargets } from './support/objectives/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
-
-const minimumTapTarget = 44;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -58,25 +57,6 @@ class ObjectivesPage {
   static async openMenu(title: string): Promise<Locator> {
     await page.getByRole('button', { name: `Change ${title}` }).click();
     return page.getByRole('dialog');
-  }
-
-  /** Visible links and buttons shorter than a finger's tap target, named by their text. */
-  static async smallControls(): Promise<string[]> {
-    return page.evaluate((minimum) => {
-      const controls = document.querySelectorAll<HTMLElement>(
-        'main a, main button, main input, main select, header a, header button',
-      );
-      return [...controls].flatMap((control) => {
-        const box = control.getBoundingClientRect();
-        if (box.width === 0 || box.height === 0) return [];
-        if (control.closest('.visually-hidden') !== null) return [];
-        return box.height + 0.5 >= minimum
-          ? []
-          : [
-              `${control.tagName.toLowerCase()} "${(control.textContent ?? '').trim().slice(0, 40)}" ${String(Math.round(box.height))}px`,
-            ];
-      });
-    }, minimumTapTarget);
   }
 }
 
@@ -346,6 +326,6 @@ test('at 390px the page does not scroll sideways and every control is a 44px tap
   ).toBeVisible();
 
   expect(await HomeLayout.sidewaysOverflow(page)).toBeLessThanOrEqual(0);
-  expect(await ObjectivesPage.smallControls()).toEqual([]);
+  expect(await TapTargets.smallControls(page)).toEqual([]);
   await page.setViewportSize({ width: 1280, height: 800 });
 });
