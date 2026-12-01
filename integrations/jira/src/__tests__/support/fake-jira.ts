@@ -14,6 +14,12 @@ import {
 
 const keyList = /\(([^)]*)\)/u;
 
+const stockStatusNames = {
+  new: 'To Do',
+  indeterminate: 'In Progress',
+  done: 'Done',
+} as const;
+
 /** A local HTTP server that answers `POST /rest/api/3/search/jql` for the three JQL shapes Dash sends, paging by `nextPageToken`. Every issue gets a unique id, and a key-in search naming an unknown key is answered with Jira's 400. */
 export class FakeJira {
   readonly requests: FakeJiraRequest[] = [];
@@ -156,6 +162,8 @@ export class FakeJira {
         summary: issue.summary,
         issuetype: { name: issue.issueType },
         status: {
+          name:
+            issue.statusName ?? stockStatusNames[issue.statusCategory ?? 'new'],
           statusCategory: { key: issue.statusCategory ?? 'new' },
         },
         assignee:

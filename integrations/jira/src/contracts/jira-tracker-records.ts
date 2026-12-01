@@ -1,10 +1,12 @@
-import type {
-  Epic,
-  ExternalRecord,
-  Initiative,
-  Priority,
-  Ticket,
-  WorkItemState,
+import {
+  type Epic,
+  type ExternalRecord,
+  type Initiative,
+  type Priority,
+  stageMapping,
+  type Ticket,
+  type WorkItemStage,
+  type WorkItemState,
 } from '@dash/integrations-core';
 
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
@@ -12,6 +14,8 @@ import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 interface SharedFields extends ExternalRecord {
   title: string;
   state: WorkItemState;
+  statusName: string;
+  stage: WorkItemStage;
   priority: Priority | null;
   dueDate: string | null;
 }
@@ -78,6 +82,14 @@ export class JiraTrackerRecords {
       : 'open';
   }
 
+  /** The status goes through the shared stage mapping with Jira's own status category, so a Verification status reads as Review and Cancelled as Won't do. */
+  static stage(issue: JiraIssue): WorkItemStage {
+    return stageMapping.stageOf({
+      name: issue.fields.status.name,
+      category: issue.fields.status.statusCategory.key,
+    });
+  }
+
   /** Highest and High are P1, Medium is P2, Low and Lowest are P3. A site's own priority names map to none. */
   static priority(issue: JiraIssue): Priority | null {
     const name = issue.fields.priority?.name.toLowerCase();
@@ -104,6 +116,8 @@ export class JiraTrackerRecords {
       url: `https://${props.site}/browse/${issue.key}`,
       title: issue.fields.summary,
       state: JiraTrackerRecords.state(issue),
+      statusName: issue.fields.status.name,
+      stage: JiraTrackerRecords.stage(issue),
       priority: JiraTrackerRecords.priority(issue),
       dueDate: issue.fields.dueDate,
     };

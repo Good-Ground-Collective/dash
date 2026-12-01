@@ -5,6 +5,7 @@ import {
   ObjectivesFixtures,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import type { TicketRecord } from '#src/objectives/contracts/objective-records.ts';
 import type { Overlay } from '#src/objectives/contracts/objectives.ts';
 import type { ConnectionObjectives } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { ObjectiveRollup } from '#src/objectives/services/objective-rollup/objective-rollup.ts';
@@ -21,6 +22,9 @@ const connection: ConnectionObjectives = {
   droppedKeys: [],
   records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
 };
+
+const todo = { state: 'open', statusName: 'To do', stage: 'todo' } as const;
+const done = { state: 'closed', statusName: 'Done', stage: 'done' } as const;
 
 class Rolled {
   static initiative(
@@ -40,6 +44,27 @@ class Rolled {
     );
   }
 
+  /** Epic E1 with the named tickets moved to a stage, the others as the fixture has them. */
+  static epicWithStages(stages: Record<string, TicketRecord['stage']>) {
+    const moved: ConnectionObjectives = {
+      ...connection,
+      records: {
+        ...connection.records,
+        tickets: connection.records.tickets.map((ticket) => ({
+          ...ticket,
+          stage: stages[ticket.nodeId] ?? ticket.stage,
+        })),
+      },
+    };
+    return ObjectiveRollup.initiatives({
+      connection: moved,
+      overlays: new Map(),
+      now: new Date(),
+    })
+      .flatMap(({ epics }) => epics)
+      .find(({ id }) => id === 'E1');
+  }
+
   /** Epic E2 with 30 tickets, the last two open. */
   static crowdedEpic() {
     const [template] = connection.records.tickets;
@@ -54,6 +79,8 @@ class Rolled {
           epicNodeId: 'E2',
           position,
           state: position < 28 ? ('closed' as const) : ('open' as const),
+          statusName: position < 28 ? 'Done' : 'To do',
+          stage: position < 28 ? ('done' as const) : ('todo' as const),
         })),
       },
     };
@@ -131,6 +158,8 @@ describe('ObjectiveRollup status and progress', () => {
     expect(Rolled.epic('E1')?.progress).toEqual({
       source: 'tracker',
       done: 1,
+      review: 0,
+      doing: 0,
       total: 3,
     });
     expect(Rolled.epic('E2')?.progress).toEqual({ source: 'none' });
@@ -156,6 +185,19 @@ describe('ObjectiveRollup next ticket and latest update', () => {
     expect(Rolled.epic('E3')?.nextTicket).toBeNull();
   });
 
+  it('skips a ticket in review however urgent, and has none when everything left is in review', () => {
+    expect(Rolled.epicWithStages({ T3: 'review' })?.nextTicket?.id).toBe('T2');
+    expect(
+      Rolled.epicWithStages({ T2: 'review', T3: 'review' })?.nextTicket,
+    ).toBeNull();
+  });
+
+  it('counts tickets in review beside the done ones and drops Won’t do tickets from the total', () => {
+    expect(
+      Rolled.epicWithStages({ T2: 'review', T3: 'wont_do' })?.progress,
+    ).toEqual({ source: 'tracker', done: 1, review: 1, doing: 0, total: 2 });
+  });
+
   it('takes the newest activity across the epic’s tickets', () => {
     expect(Rolled.epic('E1')?.latestUpdate).toEqual({
       kind: 'commented',
@@ -177,21 +219,21 @@ describe('ObjectiveRollup tasks', () => {
           id: 'T2',
           title: 'Ticket T2',
           url: 'https://github.com/acme/app/issues/T2',
-          state: 'open',
+          ...todo,
           assignees: ['grace'],
         },
         {
           id: 'T3',
           title: 'Ticket T3',
           url: 'https://github.com/acme/app/issues/T3',
-          state: 'open',
+          ...todo,
           assignees: [],
         },
         {
           id: 'T1',
           title: 'Ticket T1',
           url: 'https://github.com/acme/app/issues/T1',
-          state: 'closed',
+          ...done,
           assignees: [],
         },
       ],

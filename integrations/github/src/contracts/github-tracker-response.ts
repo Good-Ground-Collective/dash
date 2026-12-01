@@ -44,15 +44,28 @@ const issueSchema = z.object({
   title: z.string().min(1),
   url: z.url(),
   state: issueStateSchema,
+  stateReason: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      'Why GitHub closed the issue, such as COMPLETED or NOT_PLANNED. Null while open.',
+    ),
   closedAt: timestampSchema.nullable(),
   updatedAt: timestampSchema,
 });
+
+const projectStatusNameSchema = z
+  .object({ name: z.string().nullish() })
+  .nullish()
+  .transform((value) => value?.name ?? null);
 
 const noLabels = { epic: false, priority: null };
 
 /** What a sub-issue shows when the details query has no answer for it. */
 export const githubNoTicketDetail = {
   labels: noLabels,
+  projectItems: [],
   assignees: [],
   comments: { nodes: [] },
   closedByPullRequestsReferences: null,
@@ -64,6 +77,26 @@ export const githubTicketNodeSchema = issueSchema;
 export const githubTicketDetailSchema = z.object({
   id: z.string().min(1),
   labels: labelsSchema.nullable().transform((labels) => labels ?? noLabels),
+  projectItems: z
+    .object({
+      nodes: z.array(
+        z.object({
+          project: z.object({ id: z.string().min(1) }).nullable(),
+          status: projectStatusNameSchema,
+        }),
+      ),
+    })
+    .nullish()
+    .transform((items) =>
+      (items?.nodes ?? []).flatMap(({ project, status }) =>
+        project === null || status === null || status === undefined
+          ? []
+          : [{ projectId: project.id, name: status }],
+      ),
+    )
+    .describe(
+      'The Status of the ticket in each Project it sits on. A Project the ticket has no Status in, or one the installation can’t read, is left out.',
+    ),
   assignees: z
     .object({ nodes: z.array(z.object({ login: z.string().min(1) })) })
     .transform(({ nodes }) => nodes.map(({ login }) => login)),
@@ -125,6 +158,9 @@ const itemTargetDateSchema = z
 
 export const githubEpicItemSchema = z.object({
   priority: itemPrioritySchema,
+  status: projectStatusNameSchema.describe(
+    'The Project’s Status option for the item. Null when the Project has no Status field or the item has no value.',
+  ),
   targetDate: itemTargetDateSchema,
   content: epicContentSchema
     .nullable()
@@ -137,13 +173,15 @@ export const githubItemReferenceSchema = z
   .object({
     type: z.string(),
     priority: itemPrioritySchema,
+    status: projectStatusNameSchema,
     targetDate: itemTargetDateSchema,
     content: z
       .object({ __typename: z.string(), id: z.string().min(1).optional() })
       .nullable(),
   })
-  .transform(({ type, priority, targetDate, content }) => ({
+  .transform(({ type, priority, status, targetDate, content }) => ({
     priority,
+    status,
     targetDate,
     issueId:
       type === 'ISSUE' && content?.__typename === 'Issue'

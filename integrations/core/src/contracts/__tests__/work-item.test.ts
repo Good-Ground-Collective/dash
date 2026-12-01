@@ -8,6 +8,8 @@ const base = {
   url: 'https://github.com/acme/app/issues/1',
   title: 'Ship onboarding',
   state: 'open',
+  statusName: 'To Do',
+  stage: 'todo',
   priority: 'P1',
   dueDate: '2026-12-31',
   lastActivityAt: '2026-11-20T09:30:00Z',

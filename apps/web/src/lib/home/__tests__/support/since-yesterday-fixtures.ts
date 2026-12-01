@@ -37,6 +37,8 @@ export class Fixtures {
             title: `Task ${String(props.first + index)}`,
             url: Fixtures.taskUrl(props.first + index),
             state: 'open' as const,
+            statusName: 'To do',
+            stage: 'todo' as const,
             assignees: [],
           }),
         ),

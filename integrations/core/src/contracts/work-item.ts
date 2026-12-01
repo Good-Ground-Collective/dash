@@ -4,11 +4,22 @@ import { externalRecordSchema } from '#src/contracts/external-record.ts';
 
 export const workItemStateSchema = z.enum(['open', 'closed']);
 
+export const workItemStageSchema = z
+  .enum(['todo', 'doing', 'review', 'done', 'wont_do'])
+  .describe(
+    'Where the work stands in Dash’s five stages. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.',
+  );
+
 export const prioritySchema = z.enum(['P1', 'P2', 'P3']);
 
 const trackedItemSchema = externalRecordSchema.extend({
   title: z.string().min(1),
   state: workItemStateSchema,
+  statusName: z
+    .string()
+    .min(1)
+    .describe('The tracker’s own name for the status, such as “In Review”.'),
+  stage: workItemStageSchema,
   priority: prioritySchema
     .nullable()
     .describe('Null when the tracker has no priority for the item.'),
@@ -63,6 +74,7 @@ export const workItemSchema = z.discriminatedUnion('level', [
 ]);
 
 export type WorkItemState = z.infer<typeof workItemStateSchema>;
+export type WorkItemStage = z.infer<typeof workItemStageSchema>;
 export type Priority = z.infer<typeof prioritySchema>;
 export type Initiative = z.infer<typeof initiativeSchema>;
 export type Epic = z.infer<typeof epicSchema>;

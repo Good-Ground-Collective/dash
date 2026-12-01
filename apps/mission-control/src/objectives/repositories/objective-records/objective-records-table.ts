@@ -12,6 +12,9 @@ import {
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
 const stateEnum = { enum: ['open', 'closed'] as const };
+const stageEnum = {
+  enum: ['todo', 'doing', 'review', 'done', 'wont_do'] as const,
+};
 const priorityEnum = { enum: ['P1', 'P2', 'P3'] as const };
 
 /** Columns every objective table repeats. Each call builds fresh columns, as Drizzle needs one per table. */
@@ -33,6 +36,8 @@ class ObjectiveColumns {
       title: text('title').notNull(),
       url: text('url').notNull(),
       state: text('state', stateEnum).notNull(),
+      statusName: text('status_name').notNull(),
+      stage: text('stage', stageEnum).notNull(),
       priority: text('priority', priorityEnum),
       lastActivityAt: timestamp('last_activity_at', {
         withTimezone: true,

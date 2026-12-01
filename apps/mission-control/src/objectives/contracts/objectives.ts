@@ -2,6 +2,7 @@ import {
   prioritySchema,
   providerIdSchema,
   ticketActivityKindSchema,
+  workItemStageSchema,
   workItemStateSchema,
 } from '@dash/integrations-core';
 import { z } from 'zod';
@@ -30,9 +31,26 @@ export const objectiveProgressSchema = z.discriminatedUnion('source', [
     .object({
       source: z.literal('tracker'),
       done: z.int().nonnegative(),
-      total: z.int().positive(),
+      review: z
+        .int()
+        .nonnegative()
+        .default(0)
+        .describe('How many of `total` are in Review, not yet done.'),
+      doing: z
+        .int()
+        .nonnegative()
+        .default(0)
+        .describe('How many of `total` are in Doing.'),
+      total: z
+        .int()
+        .positive()
+        .describe(
+          'Every ticket or epic but the ones in Won’t do, which leave the count.',
+        ),
     })
-    .describe('Closed tickets of an epic, or closed epics of an initiative.'),
+    .describe(
+      'Done tickets of an epic, or done epics of an initiative, with how many are in Review and Doing. The rest of `total` is To do.',
+    ),
   z
     .object({
       source: z.literal('manual'),
@@ -58,7 +76,7 @@ export const nextTicketSchema = z
     priority: prioritySchema.nullable(),
   })
   .describe(
-    'The open ticket with the highest priority, then the lowest sub-issue order.',
+    'The ticket in To do or Doing with the highest priority, then the lowest sub-issue order. Review work is already out of the person’s hands, so it is skipped.',
   );
 
 export const epicTaskSchema = z.object({
@@ -66,6 +84,11 @@ export const epicTaskSchema = z.object({
   title: z.string().min(1),
   url: z.url(),
   state: workItemStateSchema,
+  statusName: z
+    .string()
+    .min(1)
+    .describe('The tracker’s own name for the status, such as “In Review”.'),
+  stage: workItemStageSchema,
   assignees: z
     .array(z.string().min(1))
     .describe('Handles of the people it is assigned to, none when unassigned.'),
@@ -76,7 +99,7 @@ export const epicTasksSchema = z
     items: z
       .array(epicTaskSchema)
       .describe(
-        'Open tasks first, then closed, each in the epic’s order, at most 25. The epic’s URL lists the rest.',
+        'Tasks still to do or in progress first, then the finished ones, each in the epic’s order, at most 25. The epic’s URL lists the rest.',
       ),
     total: z.int().nonnegative().describe('How many tasks the epic has.'),
     urls: z

@@ -95,8 +95,46 @@ test('every followed initiative lists with source, progress, target date and a l
   await expect(tasks).toHaveCount(3);
   await expect(tasks.nth(0)).toContainText('Rate-limit sign-in attempts');
   await expect(tasks.nth(0)).toContainText('ada');
-  await expect(tasks.nth(0)).toContainText('To do');
+  await expect(tasks.nth(0)).toContainText('In Progress');
+  await expect(tasks.nth(1)).toContainText('In Review');
   await expect(tasks.nth(2)).toContainText('Done');
+});
+
+test('an epic’s progress reads done and in review, with a bar segmented by stage', async () => {
+  await objectives.scenario('populated');
+  await objectives.open();
+
+  const passkeys = objectives.main().locator('[data-objective="E_passkeys"]');
+  await expect(passkeys).toContainText('4 of 6 done · 1 in review');
+  const segments = passkeys.locator('.track [data-stage]');
+  await expect(segments).toHaveCount(3);
+  await expect(passkeys.locator('.track [data-stage="done"]')).toHaveCount(1);
+  await expect(passkeys.locator('.track [data-stage="review"]')).toHaveCount(1);
+  await expect(passkeys.locator('.track [data-stage="doing"]')).toHaveCount(1);
+
+  const widths = await segments.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().width),
+  );
+  const [done = 0, review = 0, doing = 0] = widths;
+  expect(done).toBeGreaterThan(review);
+  expect(review).toBeCloseTo(doing, 0);
+  expect(done + review + doing).toBeLessThanOrEqual(64.5);
+});
+
+test('an epic with nothing in review shows no review count, and Won’t do work leaves the total', async () => {
+  await objectives.scenario('populated');
+  await objectives.open();
+
+  const billing = objectives.main().locator('[data-objective="E_billing"]');
+  await expect(billing).toContainText('0 of 3 done');
+  await expect(billing).not.toContainText('in review');
+  await objectives.epicToggle('Billing page').click();
+  const tasks = page
+    .getByRole('list', { name: 'Tasks in Billing page' })
+    .getByRole('listitem');
+  await expect(tasks).toHaveCount(4);
+  await expect(tasks.last()).toContainText('Add a receipt email');
+  await expect(tasks.last()).toContainText('Won’t Do');
 });
 
 test('park, progress and priority overlays work as on Home', async () => {

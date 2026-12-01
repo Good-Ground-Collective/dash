@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   epicTasksSchema,
+  objectiveProgressSchema,
   objectivesSchema,
   overlayChangesSchema,
 } from '#lib/api/objectives-contracts.ts';
@@ -41,6 +42,8 @@ const epic = {
         title: 'Password rules',
         url: 'https://github.com/acme/app/issues/13',
         state: 'open',
+        statusName: 'In Review',
+        stage: 'review',
         assignees: ['grace'],
       },
     ],
@@ -85,6 +88,14 @@ describe('objectivesSchema', () => {
       source: 'manual',
       percent: 40,
     });
+  });
+});
+
+describe('objectiveProgressSchema', () => {
+  it('reads an older Mission Control’s tracker progress, with no review or doing count, as having none', () => {
+    expect(
+      objectiveProgressSchema.parse({ source: 'tracker', done: 1, total: 3 }),
+    ).toEqual({ source: 'tracker', done: 1, review: 0, doing: 0, total: 3 });
   });
 });
 

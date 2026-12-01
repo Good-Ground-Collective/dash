@@ -19,10 +19,20 @@ export const objectiveHintSchema = z.enum([
   'no_recent_activity',
 ]);
 
+export const workItemStageSchema = z.enum([
+  'todo',
+  'doing',
+  'review',
+  'done',
+  'wont_do',
+]);
+
 export const objectiveProgressSchema = z.discriminatedUnion('source', [
   z.object({
     source: z.literal('tracker'),
     done: z.number().int(),
+    review: z.number().int().default(0),
+    doing: z.number().int().default(0),
     total: z.number().int(),
   }),
   z.object({ source: z.literal('manual'), percent: z.number().int() }),
@@ -49,6 +59,8 @@ export const epicTaskSchema = z.object({
   title: z.string(),
   url: linkSchema,
   state: z.enum(['open', 'closed']),
+  statusName: z.string(),
+  stage: workItemStageSchema,
   assignees: z.array(z.string()),
 });
 
@@ -182,6 +194,7 @@ export type OrphanResolution = z.infer<typeof orphanResolutionSchema>;
 export type OrphanResolved = z.infer<typeof orphanResolvedSchema>;
 export type ObjectiveStatus = z.infer<typeof objectiveStatusSchema>;
 export type ObjectiveHint = z.infer<typeof objectiveHintSchema>;
+export type WorkItemStage = z.infer<typeof workItemStageSchema>;
 export type ObjectiveProgress = z.infer<typeof objectiveProgressSchema>;
 export type EpicTask = z.infer<typeof epicTaskSchema>;
 export type EpicObjective = z.infer<typeof epicObjectiveSchema>;

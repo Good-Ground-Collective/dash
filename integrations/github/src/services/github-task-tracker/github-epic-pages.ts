@@ -95,8 +95,9 @@ export class PersonalGithubEpicPages implements EpicPages {
     const issues = await this.issues(ids);
 
     return {
-      items: nodes.map(({ priority, targetDate, issueId }) => ({
+      items: nodes.map(({ priority, status, targetDate, issueId }) => ({
         priority,
+        status,
         targetDate,
         content: issueId === null ? null : (issues.get(issueId) ?? null),
       })),

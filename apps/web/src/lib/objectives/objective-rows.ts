@@ -5,6 +5,7 @@ import type {
   ObjectiveHint,
   ObjectiveProgress,
   ObjectiveStatus,
+  WorkItemStage,
 } from '#lib/api/objectives-contracts.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 import { ObjectiveSources } from '#lib/objectives/sync/objective-sources.ts';
@@ -18,10 +19,19 @@ export interface ObjectiveField {
   fromDash: boolean;
 }
 
-export interface ObjectiveProgressView {
-  /** “3 of 5 done”, or “40%” when set by hand. */
-  label: string;
+/** One stretch of a progress bar, as a share of its whole. */
+export interface ProgressSegment {
+  stage: Extract<WorkItemStage, 'done' | 'review' | 'doing'>;
   percent: number;
+}
+
+export interface ObjectiveProgressView {
+  /** “67 of 80 done · 13 in review”, with the review part only when something is in review, or “40%” when set by hand. */
+  label: string;
+  /** The share that is done. */
+  percent: number;
+  /** Done, then review, then doing, each as a share of the whole bar. Stages with nothing in them are left out. */
+  segments: ProgressSegment[];
   fromDash: boolean;
 }
 
@@ -31,7 +41,8 @@ export interface ObjectiveTaskRow {
   title: string;
   href: string;
   done: boolean;
-  /** “To do” or “Done”. */
+  stage: WorkItemStage;
+  /** The tracker's own name for the task's status, such as “In Review”. */
   stateLabel: string;
   /** The people it is assigned to, or null when nobody has it. */
   assignee: string | null;
@@ -130,15 +141,23 @@ export class ObjectiveRows {
       return {
         label: `${progress.percent}%`,
         percent: progress.percent,
+        segments: [{ stage: 'done', percent: progress.percent }],
         fromDash: true,
       };
     }
+    const share = (count: number) =>
+      progress.total === 0 ? 0 : (count / progress.total) * 100;
+    const segments: ProgressSegment[] = [
+      { stage: 'done', percent: share(progress.done) },
+      { stage: 'review', percent: share(progress.review) },
+      { stage: 'doing', percent: share(progress.doing) },
+    ];
+    const inReview =
+      progress.review > 0 ? ` · ${progress.review} in review` : '';
     return {
-      label: `${progress.done} of ${progress.total} done`,
-      percent:
-        progress.total === 0
-          ? 0
-          : Math.round((progress.done / progress.total) * 100),
+      label: `${progress.done} of ${progress.total} done${inReview}`,
+      percent: Math.round(share(progress.done)),
+      segments: segments.filter(({ percent }) => percent > 0),
       fromDash: false,
     };
   }
@@ -168,13 +187,13 @@ export class ObjectiveRows {
   }
 
   private static task(task: EpicTask): ObjectiveTaskRow {
-    const done = task.state === 'closed';
     return {
       id: task.id,
       title: task.title,
       href: task.url,
-      done,
-      stateLabel: done ? 'Done' : 'To do',
+      done: task.stage === 'done' || task.stage === 'wont_do',
+      stage: task.stage,
+      stateLabel: task.statusName,
       assignee: task.assignees.length === 0 ? null : task.assignees.join(', '),
     };
   }

@@ -29,7 +29,7 @@ class Fixture {
       fields: {
         summary: `Work ${props.key}`,
         issuetype: { name: props.type },
-        status: { statusCategory: { key: 'new' } },
+        status: { name: 'To Do', statusCategory: { key: 'new' } },
         updated: '2026-11-01T08:00:00.000+0000',
       },
     };

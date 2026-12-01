@@ -28,6 +28,8 @@ describe('JiraTaskTracker followed ideas', () => {
         level: 'initiative',
         title: 'Faster onboarding',
         state: 'open',
+        statusName: 'In Progress',
+        stage: 'doing',
         priority: 'P1',
         dueDate: '2026-12-31',
         lastActivityAt: '2026-11-20T10:30:00.000Z',
@@ -48,7 +50,9 @@ describe('JiraTaskTracker followed ideas', () => {
       }),
     ]);
   });
+});
 
+describe('JiraTaskTracker followed tickets', () => {
   it('returns the children of the linked epics as tickets in rank order', async () => {
     jira = await TrackerJira.start(roadmap);
 
@@ -62,6 +66,8 @@ describe('JiraTaskTracker followed ideas', () => {
         level: 'ticket',
         title: 'Setup wizard shell',
         state: 'closed',
+        statusName: 'Done',
+        stage: 'done',
         priority: null,
         dueDate: null,
         lastActivityAt: '2026-11-20T10:30:00.000Z',
@@ -76,6 +82,42 @@ describe('JiraTaskTracker followed ideas', () => {
         assignees: [],
       }),
       expect.objectContaining({ externalId: '10022', epicId: '10011' }),
+    ]);
+  });
+});
+
+describe('JiraTaskTracker stages', () => {
+  it('keeps each ticket’s own status name and maps it into a Dash stage', async () => {
+    jira = await TrackerJira.start([
+      ...roadmap,
+      {
+        key: 'DL-30',
+        summary: 'Verify the wizard',
+        issueType: 'Task',
+        parent: 'DL-10',
+        statusCategory: 'indeterminate',
+        statusName: 'Verification',
+      },
+      {
+        key: 'DL-31',
+        summary: 'Old wizard',
+        issueType: 'Task',
+        parent: 'DL-10',
+        statusCategory: 'done',
+        statusName: 'Won’t Do',
+      },
+    ]);
+
+    const snapshot = await jira.tracker(['IDEA-1']).read();
+
+    expect(
+      snapshot.tickets.map(({ statusName, stage }) => [statusName, stage]),
+    ).toEqual([
+      ['Done', 'done'],
+      ['To Do', 'todo'],
+      ['Verification', 'review'],
+      ['Won’t Do', 'wont_do'],
+      ['To Do', 'todo'],
     ]);
   });
 });

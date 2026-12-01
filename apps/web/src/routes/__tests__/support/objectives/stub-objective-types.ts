@@ -11,6 +11,10 @@ export interface StubTask {
   title: string;
   url?: string;
   closed?: boolean;
+  /** The tracker's own status name. “To do” or “Done” when left out, by `closed`. */
+  status?: string;
+  /** The Dash stage of `status`. To do or Done when left out, by `closed`. */
+  stage?: 'todo' | 'doing' | 'review' | 'done' | 'wont_do';
   assignees?: string[];
 }
 
@@ -22,7 +26,12 @@ export interface StubObjective {
   closed: boolean;
   priority: string | null;
   dueDate: string | null;
-  progress: { done: number; total: number } | null;
+  progress: {
+    done: number;
+    total: number;
+    review?: number;
+    doing?: number;
+  } | null;
   update: {
     kind: string;
     actor: string;
