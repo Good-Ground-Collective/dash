@@ -2,6 +2,7 @@ import type { SyncRequestRepository } from '#src/github-feed/repositories/sync-r
 
 export class InMemorySyncRequestRepository implements SyncRequestRepository {
   readonly requested = new Map<string, Date>();
+  readonly lastRead = new Map<string, Date>();
 
   async request(props: {
     connectionId: string;
@@ -19,5 +20,14 @@ export class InMemorySyncRequestRepository implements SyncRequestRepository {
   }): Promise<boolean> {
     const requested = this.requested.get(props.connectionId);
     return requested !== undefined && requested >= props.since;
+  }
+
+  async connectionIdsAwaitingRead(): Promise<string[]> {
+    return [...this.requested]
+      .filter(([connectionId, requestedAt]) => {
+        const read = this.lastRead.get(connectionId);
+        return read === undefined || requestedAt > read;
+      })
+      .map(([connectionId]) => connectionId);
   }
 }

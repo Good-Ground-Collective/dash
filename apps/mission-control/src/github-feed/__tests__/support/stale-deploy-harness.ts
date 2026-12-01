@@ -7,6 +7,7 @@ import { expect, vi } from 'vitest';
 import { HeldReconcile } from '#src/github-feed/__tests__/support/held-reconcile.ts';
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
 import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
+import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 
 export const previousDeploy = 'previous-deploy';
@@ -20,6 +21,7 @@ export const settle = { timeout: 15_000, interval: 100 };
 export class StaleDeployHarness {
   readonly reconcile: HeldReconcile;
   readonly workflows: GithubReconcileWorkflows;
+  readonly requests: InMemorySyncRequestRepository;
   private readonly runtime: DbosWorkflowRuntime;
   private readonly databaseUrl: string;
   private readonly seeded: string[] = [];
@@ -27,11 +29,13 @@ export class StaleDeployHarness {
   private constructor(props: {
     reconcile: HeldReconcile;
     workflows: GithubReconcileWorkflows;
+    requests: InMemorySyncRequestRepository;
     runtime: DbosWorkflowRuntime;
     databaseUrl: string;
   }) {
     this.reconcile = props.reconcile;
     this.workflows = props.workflows;
+    this.requests = props.requests;
     this.runtime = props.runtime;
     this.databaseUrl = props.databaseUrl;
   }
@@ -43,6 +47,8 @@ export class StaleDeployHarness {
 
   /** Releases every held read and cancels everything this test left queued or running. */
   async clear(): Promise<void> {
+    this.requests.requested.clear();
+    this.requests.lastRead.clear();
     this.reconcile.release();
     const queued = await DBOS.listWorkflows({
       queueName: 'github-reconcile',
@@ -73,6 +79,25 @@ export class StaleDeployHarness {
         appVersion: props.appVersion ?? DBOS.applicationVersion,
       },
       props.connectionId,
+    );
+    this.seeded.push(handle.workflowID);
+    return handle.workflowID;
+  }
+
+  /** Leaves a follow-up of an earlier version waiting, as a deploy would with one that had not run yet. */
+  async seedFollowUp(props: { connectionId: string }): Promise<string> {
+    const handle = await DBOS.enqueueWorkflowWithOptions(
+      {
+        queueName: 'github-reconcile',
+        workflowName: 'githubReconcileFollowUp',
+        delaySeconds: 3600,
+        appVersion: previousDeploy,
+      },
+      {
+        connectionId: props.connectionId,
+        readWorkflowId: `${props.connectionId}-earlier-read`,
+        startedAt: Date.now(),
+      },
     );
     this.seeded.push(handle.workflowID);
     return handle.workflowID;
@@ -166,11 +191,15 @@ export class StaleDeployHarness {
     url.pathname = `/${props.name}`;
 
     const reconcile = new HeldReconcile();
+    const requests = new InMemorySyncRequestRepository();
     const workflowProps: ConstructorParameters<
       typeof GithubReconcileWorkflows
     >[0] = {
       reconcile,
-      syncRequests: new InMemorySyncRequestRepository(),
+      syncRequests: new RecordedGithubSyncRequests({
+        connections: { connectionIdsFor: async () => new Map() },
+        requests,
+      }),
       announcement: new LiveGithubFeedAnnouncement({
         liveEvents: new InProcessLiveEvents(),
       }),
@@ -189,6 +218,7 @@ export class StaleDeployHarness {
     return new StaleDeployHarness({
       reconcile,
       workflows,
+      requests,
       runtime,
       databaseUrl: url.toString(),
     });

@@ -24,7 +24,10 @@ const maxRunningHolderMs = 2 * 15 * 60_000;
 
 const githubReconcileWorkflowsPropsSchema = z.object({
   reconcile: z.custom<GithubReconcile>(),
-  syncRequests: z.custom<Pick<GithubSyncRequests, 'requestedSince'>>(),
+  syncRequests:
+    z.custom<
+      Pick<GithubSyncRequests, 'requestedSince' | 'connectionIdsAwaitingRead'>
+    >(),
   announcement: z.custom<GithubFeedAnnouncement>(),
   readTimeoutMs: z
     .number()
@@ -81,7 +84,10 @@ export class GithubReconcileWorkflows
   implements ConnectionReads, WorkflowModule
 {
   private readonly reconcile: GithubReconcile;
-  private readonly syncRequests: Pick<GithubSyncRequests, 'requestedSince'>;
+  private readonly syncRequests: Pick<
+    GithubSyncRequests,
+    'requestedSince' | 'connectionIdsAwaitingRead'
+  >;
   private readonly announcement: GithubFeedAnnouncement;
   private readonly readTimeoutMs: number;
   private registered: {
@@ -110,6 +116,25 @@ export class GithubReconcileWorkflows
         schedule: '0 */15 * * * *',
       },
     ]);
+    await this.readConnectionsAwaitingRead();
+  }
+
+  /**
+   * After a deploy, reads every connection GitHub reported a change in that no stored read has
+   * covered. A read or follow-up the previous version left waiting belongs to that version, so
+   * nothing here would start it for minutes; the report outlives it, so it is the report that
+   * says what still needs reading. Only the version holding "latest" does this, because a
+   * container that no longer holds it is about to stop. Reads go through the usual queue, so the
+   * rate-limit pause still applies.
+   */
+  async readConnectionsAwaitingRead(): Promise<void> {
+    const latest = await DBOS.getLatestApplicationVersion();
+    if (latest.versionName !== DBOS.applicationVersion) {
+      return;
+    }
+    for (const connectionId of await this.syncRequests.connectionIdsAwaitingRead()) {
+      await this.syncConnection({ connectionId });
+    }
   }
 
   /** Starts reading every GitHub connection `userId` made, without waiting for it. */
