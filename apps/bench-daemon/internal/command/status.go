@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
-	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 // Status says whether this bench is paired and whether Dash accepts its key,
@@ -28,6 +27,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 
 	d.say("Paired as bench %q with %s.", bench.settings.BenchID, bench.settings.APIURL)
 	d.reportHeartbeats(bench)
+	d.reportSampling()
 
 	_, err = d.fetchConfig(ctx, bench)
 	if errors.Is(err, dash.ErrKeyRejected) {
@@ -43,12 +43,19 @@ func (d *Daemon) Status(ctx context.Context) error {
 	return nil
 }
 
-func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (standards.BenchConfigV1, error) {
+func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (dash.ConfigAnswer, error) {
 	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
 	if err != nil {
-		return standards.BenchConfigV1{}, fmt.Errorf("config file: %w", err)
+		return dash.ConfigAnswer{}, fmt.Errorf("config file: %w", err)
 	}
-	return client.FetchBenchConfig(ctx, bench.settings.BenchID, bench.key, d.OS)
+	return client.FetchBenchConfigIfChanged(ctx, bench.settings.BenchID, bench.key, d.OS, "")
+}
+
+func (d *Daemon) reportSampling() {
+	if d.BacklogPath == "" {
+		return
+	}
+	d.say("Metrics wait in %s while Dash is unreachable.", d.BacklogPath)
 }
 
 func (d *Daemon) reportHeartbeats(bench pairedBench) {

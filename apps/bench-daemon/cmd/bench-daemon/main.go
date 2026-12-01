@@ -15,14 +15,22 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backlog"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/machine"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
 
 const requestTimeout = 30 * time.Second
+
+// version is the release the daemon was built from, set by bin/build-release.
+//
+//nolint:gochecknoglobals // the linker sets it at release build time
+var version = "dev"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -54,6 +62,12 @@ func run(ctx context.Context) error {
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
 		Service:  installer,
+
+		Host:        machine.Host{DaemonVersion: version},
+		Meter:       &machine.Meter{},
+		Watcher:     &machine.Watcher{},
+		Finder:      harness.Finder{Runner: harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}},
+		BacklogPath: backlog.DefaultPath(os.Getenv, home),
 
 		HooksState:      heartbeats.ResolveDir(os.Getenv, home),
 		HooksConfigPath: heartbeats.ResolveHooksConfigPath(os.Getenv, home),

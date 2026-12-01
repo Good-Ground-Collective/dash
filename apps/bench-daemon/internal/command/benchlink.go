@@ -1,0 +1,65 @@
+package command
+
+import (
+	"context"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+// benchLink is how the sampler talks to Dash as this bench. It reads the key
+// again for every request, so a bench paired again while the daemon runs is
+// picked up, and a key Dash has revoked is retried rather than remembered.
+type benchLink struct {
+	daemon  *Daemon
+	client  *dash.Client
+	benchID string
+}
+
+func (l benchLink) key() (string, error) {
+	current, err := l.daemon.loadPairedBench()
+	if err != nil {
+		return "", err
+	}
+	return current.key, nil
+}
+
+func (l benchLink) ReportInfo(ctx context.Context, message standards.BenchInfoV1) error {
+	key, err := l.key()
+	if err != nil {
+		return err
+	}
+	return l.client.ReportInfo(ctx, l.benchID, key, message)
+}
+
+func (l benchLink) ReportMetrics(ctx context.Context, message standards.BenchMetricsV1) (dash.MetricsOutcome, error) {
+	key, err := l.key()
+	if err != nil {
+		return "", err
+	}
+	return l.client.ReportMetrics(ctx, l.benchID, key, message)
+}
+
+func (l benchLink) ReportProcesses(ctx context.Context, message standards.BenchProcessesV1) error {
+	key, err := l.key()
+	if err != nil {
+		return err
+	}
+	return l.client.ReportProcesses(ctx, l.benchID, key, message)
+}
+
+func (l benchLink) ReportHarnesses(ctx context.Context, message standards.BenchHarnessesV1) error {
+	key, err := l.key()
+	if err != nil {
+		return err
+	}
+	return l.client.ReportHarnesses(ctx, l.benchID, key, message)
+}
+
+func (l benchLink) FetchConfig(ctx context.Context, etag string) (dash.ConfigAnswer, error) {
+	key, err := l.key()
+	if err != nil {
+		return dash.ConfigAnswer{}, err
+	}
+	return l.client.FetchBenchConfigIfChanged(ctx, l.benchID, key, l.daemon.OS, etag)
+}

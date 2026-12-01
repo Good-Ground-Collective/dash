@@ -1,0 +1,215 @@
+package machine
+
+import (
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/shirou/gopsutil/v4/disk"
+)
+
+func TestTotalsGatherInstancesUnderEachWatchedName(t *testing.T) {
+	gathered := newTotals([]string{"claude", "codex", "claude", "", "node"})
+
+	gathered.add("claude", 12.5, 100)
+	gathered.add("claude", 7.5, 50)
+	gathered.add("node", 1, 10)
+
+	got := gathered.payload().Processes
+	want := []watchedEntry{
+		{Name: "claude", Running: true, Instances: 2, CpuPercent: 20, MemoryBytes: 150},
+		{Name: "codex"},
+		{Name: "node", Running: true, Instances: 1, CpuPercent: 1, MemoryBytes: 10},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("payload() entries (-want +got):\n%s", diff)
+	}
+}
+
+func TestTotalsWatchOnlyTheNamesOnTheList(t *testing.T) {
+	gathered := newTotals([]string{"claude"})
+
+	if !gathered.watches("claude") {
+		t.Error(`watches("claude") = false, want true`)
+	}
+	if gathered.watches("Claude") {
+		t.Error(`watches("Claude") = true, want false: names match exactly`)
+	}
+}
+
+func TestTotalsHoldNoMoreThanAMessageDoes(t *testing.T) {
+	names := make([]string, 0, 300)
+	for i := range 300 {
+		names = append(names, "process-"+string(rune('a'+i%26))+string(rune('a'+i/26)))
+	}
+
+	got := len(newTotals(names).payload().Processes)
+
+	if got != maxWatched {
+		t.Errorf("entries for 300 names = %d, want %d", got, maxWatched)
+	}
+}
+
+func TestEmptyWatchListAnswersAnEmptyList(t *testing.T) {
+	got := newTotals(nil).payload()
+
+	if got.Processes == nil || len(got.Processes) != 0 {
+		t.Errorf("payload() for no names = %#v, want an empty non-nil list", got.Processes)
+	}
+}
+
+func TestCounterGrowth(t *testing.T) {
+	tests := []struct {
+		name          string
+		before, after uint64
+		want          int
+	}{
+		{"grew", 100, 250, 150},
+		{"unchanged", 100, 100, 0},
+		{"reset", 500, 20, 0},
+		{"past what a message can count", 0, math.MaxUint64, maxCount},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := counterGrowth(test.before, test.after); got != test.want {
+				t.Errorf("counterGrowth(%d, %d) = %d, want %d", test.before, test.after, got, test.want)
+			}
+		})
+	}
+}
+
+func TestClampPercent(t *testing.T) {
+	tests := []struct{ in, want float64 }{{-3, 0}, {42.5, 42.5}, {140, 100}, {math.NaN(), 0}}
+	for _, test := range tests {
+		if got := clampPercent(test.in); got != test.want {
+			t.Errorf("clampPercent(%v) = %v, want %v", test.in, got, test.want)
+		}
+	}
+}
+
+func TestFitTrimsToTheLimitWithoutSplittingACharacter(t *testing.T) {
+	tests := []struct {
+		name  string
+		in    string
+		limit int
+		want  string
+	}{
+		{"short", "  host  ", 10, "host"},
+		{"empty", "   ", 10, unknown},
+		{"too long", "abcdef", 3, "abc"},
+		{"split character", "aé", 2, "a"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := fit(test.in, test.limit); got != test.want {
+				t.Errorf("fit(%q, %d) = %q, want %q", test.in, test.limit, got, test.want)
+			}
+		})
+	}
+}
+
+func TestIsUserVolume(t *testing.T) {
+	local := []string{"rw", "local"}
+	tests := []struct {
+		name      string
+		goos      string
+		partition disk.PartitionStat
+		want      bool
+	}{
+		{"macOS root", "darwin", disk.PartitionStat{Mountpoint: "/", Fstype: "apfs", Opts: local}, true},
+		{"macOS external volume", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/Backup", Fstype: "apfs", Opts: local}, true},
+		{"macOS system data volume", "darwin", disk.PartitionStat{Mountpoint: "/System/Volumes/Data", Fstype: "apfs", Opts: local}, false},
+		{"macOS devfs", "darwin", disk.PartitionStat{Mountpoint: "/dev", Fstype: "devfs", Opts: local}, false},
+		{"macOS smb mount without local", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/share", Fstype: "smbfs", Opts: []string{"rw"}}, false},
+		{"macOS volume without local", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/odd", Fstype: "apfs", Opts: []string{"rw"}}, false},
+		{"Linux root has no local flag", "linux", disk.PartitionStat{Mountpoint: "/", Fstype: "ext4", Opts: []string{"rw", "relatime"}}, true},
+		{"Linux snap squashfs", "linux", disk.PartitionStat{Mountpoint: "/snap/core22/1234", Fstype: "squashfs", Opts: []string{"ro"}}, false},
+		{"Linux nfs", "linux", disk.PartitionStat{Mountpoint: "/mnt/nfs", Fstype: "nfs4", Opts: []string{"rw"}}, false},
+		{"Linux cifs", "linux", disk.PartitionStat{Mountpoint: "/mnt/cifs", Fstype: "cifs", Opts: []string{"rw"}}, false},
+		{"Linux sshfs", "linux", disk.PartitionStat{Mountpoint: "/mnt/ssh", Fstype: "fuse.sshfs", Opts: []string{"rw"}}, false},
+		{"Linux overlay", "linux", disk.PartitionStat{Mountpoint: "/var/lib/docker/overlay2/x", Fstype: "overlay", Opts: []string{"rw"}}, false},
+		{"Linux tmpfs", "linux", disk.PartitionStat{Mountpoint: "/run", Fstype: "tmpfs", Opts: []string{"rw"}}, false},
+		{"no mountpoint", "linux", disk.PartitionStat{Fstype: "ext4"}, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := isUserVolume(test.partition, test.goos); got != test.want {
+				t.Errorf("isUserVolume(%+v, %q) = %v, want %v", test.partition, test.goos, got, test.want)
+			}
+		})
+	}
+}
+
+func TestHostDescribesThisMachineWithinTheMessageLimits(t *testing.T) {
+	info, err := Host{DaemonVersion: "1.2.3"}.Info(t.Context())
+	if err != nil {
+		t.Fatalf("Info() failed: %v", err)
+	}
+
+	if info.Hostname == "" || info.Os.Name == "" || info.Os.Version == "" || info.Architecture == "" || info.Cpu.Model == "" {
+		t.Errorf("Info() = %+v, want no empty text", info)
+	}
+	if info.Cpu.Cores < 1 || info.MemoryTotalBytes <= 0 {
+		t.Errorf("Info() cores = %d, memory = %d, want both above 0", info.Cpu.Cores, info.MemoryTotalBytes)
+	}
+	if info.DaemonVersion != "1.2.3" {
+		t.Errorf("Info() daemon version = %q, want 1.2.3", info.DaemonVersion)
+	}
+}
+
+func TestMeterSamplesWithinTheMessageLimits(t *testing.T) {
+	meter := &Meter{}
+
+	first, err := meter.Measure(t.Context())
+	if err != nil {
+		t.Fatalf("Measure() failed: %v", err)
+	}
+	second, err := meter.Measure(t.Context())
+	if err != nil {
+		t.Fatalf("Measure() the second time failed: %v", err)
+	}
+
+	if first.Network.BytesIn != 0 || first.Network.BytesOut != 0 {
+		t.Errorf("first sample's network = %+v, want no traffic: there is nothing to compare with", first.Network)
+	}
+	if second.SampledAt.Before(first.SampledAt) {
+		t.Errorf("second sample was taken at %v, before the first at %v", second.SampledAt, first.SampledAt)
+	}
+	if second.CpuPercent < 0 || second.CpuPercent > 100 {
+		t.Errorf("cpuPercent = %v, want 0 to 100", second.CpuPercent)
+	}
+	if second.Memory.TotalBytes <= 0 || second.Memory.UsedBytes > second.Memory.TotalBytes {
+		t.Errorf("memory = %+v, want used within a positive total", second.Memory)
+	}
+	if second.Disks == nil || len(second.Disks) > maxDisks {
+		t.Errorf("disks = %d entries (nil %v), want a non-nil list within the limit", len(second.Disks), second.Disks == nil)
+	}
+}
+
+func TestWatcherFindsATestProcessByItsName(t *testing.T) {
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Base(executable)
+	if len(name) > 15 {
+		t.Skipf("the test binary's name %q is longer than the 15 characters Linux keeps", name)
+	}
+
+	got, err := (&Watcher{}).Watch(t.Context(), []string{name, "no-such-process-name"})
+	if err != nil {
+		t.Fatalf("Watch() failed: %v", err)
+	}
+
+	if len(got.Processes) != 2 {
+		t.Fatalf("Watch() = %+v, want an entry for each of the two names", got.Processes)
+	}
+	if found := got.Processes[0]; !found.Running || found.Instances < 1 || found.MemoryBytes <= 0 {
+		t.Errorf("entry for %q = %+v, want running with memory", name, found)
+	}
+	if missing := got.Processes[1]; missing.Running || missing.Instances != 0 {
+		t.Errorf("entry for a name nothing runs = %+v, want not running", missing)
+	}
+}

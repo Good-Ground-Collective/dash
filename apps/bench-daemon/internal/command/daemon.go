@@ -12,6 +12,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
@@ -52,6 +53,20 @@ type Daemon struct {
 	// Getenv reads the environment the daemon runs in, for the reporter name
 	// the hooks also take from it. A nil Getenv reads nothing.
 	Getenv func(string) string
+
+	// Host, Meter, Watcher and Finder read the bench for `run` to report to
+	// Dash. Without all four `run` reports nothing but heartbeats.
+	Host    sampling.Host
+	Meter   sampling.Meter
+	Watcher sampling.Watcher
+	Finder  sampling.Finder
+
+	// BacklogPath is the file that keeps metrics samples across a restart
+	// while Dash is unreachable. Empty keeps them in memory only.
+	BacklogPath string
+
+	// Timing sets how often `run` reports. The zero value is the defaults.
+	Timing sampling.Timing
 
 	// OS is the bench's operating system, `darwin` or `linux`.
 	OS string

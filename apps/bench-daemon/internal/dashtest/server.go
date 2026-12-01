@@ -1,6 +1,6 @@
 // Package dashtest is a fake Dash for tests: it answers the device-code flow,
-// the bench config request and the heartbeat batch route the way Mission
-// Control does.
+// the bench config request, the bench report routes and the heartbeat batch
+// route the way Mission Control does.
 package dashtest
 
 import (
@@ -67,6 +67,7 @@ type Server struct {
 	mu         sync.Mutex
 	polls      int
 	outage     bool
+	reports    reportStore
 	deliveries []ReceivedHeartbeat
 	stored     map[storedHeartbeat]bool
 	rows       []ReceivedHeartbeat
@@ -95,6 +96,10 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("POST /api/auth/device/code", server.handleCode)
 	mux.HandleFunc("POST /api/auth/bench-pairing/key", server.handleKey)
 	mux.HandleFunc("GET /api/benches/{benchID}/config", server.handleConfig)
+	mux.HandleFunc("POST /api/benches/{benchID}/info", server.handleInfo)
+	mux.HandleFunc("POST /api/benches/{benchID}/metrics", server.handleMetrics)
+	mux.HandleFunc("POST /api/benches/{benchID}/processes", server.handleProcesses)
+	mux.HandleFunc("POST /api/benches/{benchID}/harnesses", server.handleHarnesses)
 	mux.HandleFunc("POST /api/agents/{reporterName}/heartbeats/batch", server.handleHeartbeatBatch)
 
 	server.Server = httptest.NewServer(mux)
@@ -172,6 +177,12 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Query().Get("os") == "" {
 		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	s.noteConfigRequest(r)
+	w.Header().Set("ETag", configETag)
+	if r.Header.Get("If-None-Match") == configETag {
+		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	_, _ = w.Write([]byte(`{"schemaVersion":"1.0","kind":"bench.config","id":"6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f","emittedAt":"2026-11-27T09:30:00Z","payload":{"watchList":["claude","codex"],"samplingIntervalSeconds":30}}`))
