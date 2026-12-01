@@ -36,6 +36,35 @@ func TestPairStoresTheKeyInTheKeychainOnly(t *testing.T) {
 	}
 }
 
+func TestPairPrintsTheLinkWithTheCodeInIt(t *testing.T) {
+	tests := []struct {
+		name     string
+		options  dashtest.Options
+		wantLink string
+	}{
+		{name: "complete link", options: dashtest.Options{}, wantLink: "/pair?user_code=KXQF7HPM"},
+		{name: "falls back to the plain link", options: dashtest.Options{WithoutCompleteLink: true}, wantLink: "/pair"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newServer(t, tc.options)
+			b := newBench(t, server)
+
+			if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+				t.Fatalf("Pair() failed: %v", err)
+			}
+
+			lines := strings.Split(b.out.String(), "\n")
+			if lines[0] != "Open "+server.URL+tc.wantLink {
+				t.Errorf("first line = %q, want it to open %q", lines[0], server.URL+tc.wantLink)
+			}
+			if lines[1] != "Code: KXQF-7HPM" {
+				t.Errorf("second line = %q, want the code on its own line", lines[1])
+			}
+		})
+	}
+}
+
 func TestPairAgainReplacesTheKeyAndSaysSo(t *testing.T) {
 	server := newServer(t, dashtest.Options{Rotated: true})
 	b := newBench(t, server)

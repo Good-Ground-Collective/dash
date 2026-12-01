@@ -49,7 +49,9 @@ describe.skipIf(databaseUrl === null)('Pairing a bench', () => {
     });
 
     expect(shown).toEqual([
-      'Open http://localhost:5173/pair',
+      expect.stringMatching(
+        /^Open http:\/\/localhost:5173\/pair\?user_code=[A-Z2-9]{8}$/iu,
+      ),
       expect.stringMatching(/^Code: [A-Z2-9]{4}-[A-Z2-9]{4}$/u),
       '... approved as bench "mac-studio"',
     ]);

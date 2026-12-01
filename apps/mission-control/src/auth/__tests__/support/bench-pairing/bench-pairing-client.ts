@@ -58,7 +58,7 @@ export class BenchPairingClient {
   /** Requests a code, shows it, and polls until the person approves. Rejects with `BenchPairingRefusedError` when they deny it or it expires. */
   async pair(): Promise<PairedBench> {
     const grant = await this.requestCode();
-    this.print(`Open ${grant.verificationUri}`);
+    this.print(`Open ${grant.verificationUriComplete}`);
     this.print(`Code: ${displayedUserCodeSchema.parse(grant.userCode)}`);
 
     const paired = await this.collectKey(grant);

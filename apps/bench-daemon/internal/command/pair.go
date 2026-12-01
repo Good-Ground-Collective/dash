@@ -38,7 +38,7 @@ func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	if err != nil {
 		return err
 	}
-	d.say("Open %s", code.VerificationURI)
+	d.say("Open %s", code.Link())
 	d.say("Code: %s", code.DisplayCode())
 	d.say("Waiting for you to approve it in Dash...")
 

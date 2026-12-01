@@ -67,6 +67,9 @@ type Options struct {
 	// permission. Without it the command routes answer 403, as Mission Control does.
 	HarnessUpdates bool
 
+	// WithoutCompleteLink makes the code answer leave out verification_uri_complete.
+	WithoutCompleteLink bool
+
 	// ConfigStatus, when set, replaces the bench config answer with that status.
 	ConfigStatus int
 }
@@ -140,8 +143,12 @@ func (s *Server) handleCode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"invalid_client"}`, http.StatusBadRequest)
 		return
 	}
-	_, _ = fmt.Fprintf(w, `{"device_code":"device-secret","user_code":"kxqf7hpm","verification_uri":%q,"verification_uri_complete":%q,"expires_in":900,"interval":5}`,
-		s.URL+"/pair", s.URL+"/pair?user_code=KXQF7HPM")
+	complete := fmt.Sprintf(`,"verification_uri_complete":%q`, s.URL+"/pair?user_code=KXQF7HPM")
+	if s.options.WithoutCompleteLink {
+		complete = ""
+	}
+	_, _ = fmt.Fprintf(w, `{"device_code":"device-secret","user_code":"kxqf7hpm","verification_uri":%q%s,"expires_in":900,"interval":5}`,
+		s.URL+"/pair", complete)
 }
 
 func (s *Server) handleKey(w http.ResponseWriter, r *http.Request) {

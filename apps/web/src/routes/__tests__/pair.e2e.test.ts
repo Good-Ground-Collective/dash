@@ -1,46 +1,15 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { z } from 'zod';
+import type { z } from 'zod';
 
-const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
-const issuedCodeSchema = z
-  .object({
-    device_code: z.string(),
-    user_code: z.string(),
-  })
-  .transform((wire) => ({
-    deviceCode: wire.device_code,
-    userCode: wire.user_code,
-  }));
-const keyRequestWireSchema = z
-  .object({
-    grantType: z.string().optional(),
-    deviceCode: z.string(),
-    clientId: z.string().optional(),
-  })
-  .transform((request) => ({
-    grant_type: request.grantType,
-    device_code: request.deviceCode,
-    client_id: request.clientId,
-  }));
-const codeRequestWireSchema = z
-  .object({ clientId: z.string() })
-  .transform((request) => ({ client_id: request.clientId }));
-const pairedSchema = z.object({
-  apiKey: z.string(),
-  benchId: z.string(),
-  scopes: z.array(z.string()),
-});
-const refusalSchema = z.object({ error: z.string() });
-const recordedSchema = z.object({
-  requests: z.array(
-    z.object({
-      userCode: z.string(),
-      status: z.string(),
-      benchId: z.string().nullable(),
-      harnessUpdate: z.boolean(),
-    }),
-  ),
-});
+import {
+  codeRequestWireSchema,
+  issuedCodeSchema,
+  keyRequestWireSchema,
+  pairedSchema,
+  projectSettingsSchema,
+  recordedSchema,
+  refusalSchema,
+} from './support/bench-pairing/pair-wire.ts';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -225,8 +194,38 @@ test('the code can come in the link the bench shows', async () => {
   await expect(page.getByLabel('Code', { exact: true })).toHaveValue(
     daemon.userCode,
   );
+  expect(await PairPage.recorded(daemon.userCode)).toMatchObject({
+    status: 'pending',
+    benchId: null,
+  });
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText(daemon.shownCode)).toBeVisible();
+  await expect(page.getByLabel('Bench ID')).toBeVisible();
+  expect(await PairPage.recorded(daemon.userCode)).toMatchObject({
+    status: 'pending',
+  });
+});
+
+test('a link carrying a code nobody asked for shows the refusal and approves nothing', async () => {
+  await page.goto('/pair?user_code=AAAAAAAA');
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue(
+    'AAAAAAAA',
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('No bench is waiting');
+  await expect(page.getByLabel('Bench ID')).toHaveCount(0);
+});
+
+test('a link carrying a malformed code shows an error and approves nothing', async () => {
+  await page.goto('/pair?user_code=KX');
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('KX');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('Enter the 8 characters');
+  await expect(page.getByLabel('Bench ID')).toHaveCount(0);
 });
 
 test('a code nobody asked for is refused with a reason', async () => {
