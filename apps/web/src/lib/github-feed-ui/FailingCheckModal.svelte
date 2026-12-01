@@ -219,13 +219,13 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 60;
+    z-index: var(--z-modal-scrim);
     background: var(--scrim);
   }
 
   .modal {
     position: fixed;
-    z-index: 70;
+    z-index: var(--z-modal);
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);

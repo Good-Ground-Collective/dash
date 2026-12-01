@@ -55,7 +55,7 @@
       <Popover.Content side="top" align="start" sideOffset={8}>
         {#snippet child({ wrapperProps, props, open })}
           {#if open}
-            <div {...wrapperProps}>
+            <div {...wrapperProps} style:z-index="var(--z-popover)">
               <div
                 {...props}
                 class="panel"
@@ -130,6 +130,8 @@
   }
 
   .panel {
+    position: relative;
+    z-index: var(--z-popover);
     width: min(26rem, calc(100vw - var(--space-6)));
     max-height: min(32rem, 70dvh);
     overflow-y: auto;

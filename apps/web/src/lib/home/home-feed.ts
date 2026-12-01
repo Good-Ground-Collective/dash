@@ -42,18 +42,19 @@ export class HomeFeed {
     return new GithubFeedView({ feed: this.state.feed }).status;
   }
 
-  /** Open pull requests waiting on the viewer's review, and the viewer's own open pull requests whose checks fail, newest first. */
+  /** Open pull requests waiting on the viewer's review, and the viewer's own open pull requests whose checks fail, newest first. A pull request that merged or closed is never listed, even when a stale read still calls it open. */
   get needsYou(): FeedRow[] {
     if (this.state.status === 'failed') return [];
-    const { reviewRequests, myPullRequests } = this.state.feed;
+    const { reviewRequests, myPullRequests, recentMerges } = this.state.feed;
+    const landed = new Set(recentMerges.map((pull) => pull.id));
+    const waiting = (pull: GithubFeedPullRequest): boolean =>
+      pull.state === 'open' && pull.mergedAt === null && !landed.has(pull.id);
 
     const reviews = reviewRequests
-      .filter((pull) => pull.state === 'open')
+      .filter((pull) => waiting(pull))
       .map((pull) => HomeFeed.reviewWaiting(pull));
     const failing = myPullRequests
-      .filter(
-        (pull) => pull.state === 'open' && pull.checks?.state === 'failure',
-      )
+      .filter((pull) => waiting(pull) && pull.checks?.state === 'failure')
       .map((pull) => HomeFeed.failingChecks(pull));
 
     return HomeFeed.newestFirst([...reviews, ...failing]);
