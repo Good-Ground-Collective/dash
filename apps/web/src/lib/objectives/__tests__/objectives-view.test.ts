@@ -123,13 +123,13 @@ describe('ObjectivesView.notices of Jira sites', () => {
     expect(view.notices).toEqual([
       {
         id: 'c-jira',
-        login: 'acme.atlassian.net',
+        name: 'acme.atlassian.net',
         message:
           'Jira no longer shows DL-9, DL-10. They were deleted or hidden from you; unfollow them in Track new.',
       },
       {
         id: 'c-jira-failed',
-        login: 'Grace Example',
+        name: 'Grace Example',
         message: 'Jira refused the stored credentials.',
       },
     ]);
@@ -196,12 +196,12 @@ describe('ObjectivesView.notices', () => {
     expect(view.notices).toEqual([
       {
         id: 'c-night',
-        login: 'night-shift',
+        name: 'night-shift',
         message: 'GitHub rate-limited the read.',
       },
       {
         id: 'c-big',
-        login: 'big-co',
+        name: 'big-co',
         message:
           'This account has more Projects or epics than Dash reads, so only the most recent show.',
       },

@@ -202,14 +202,19 @@ describe('dash-heartbeats launcher retires replaced installs', () => {
         path.join(seedDirectory, 'node_modules', '.bin', 'dash-hooks'),
       ),
     ).toBe(true);
+  });
 
-    await sandbox.backdate(seedDirectory, oneDay + 60);
-    await sandbox.stampDue();
+  it('removes a replaced install once the retirement period has passed', async () => {
+    await sandbox.installDue();
+    await sandbox.installRetired('replaced-0', oneDay + 60);
+
     await sandbox.run(['session-start']);
     await sandbox.settle();
 
-    expect(await sandbox.installEntries()).not.toContain(sandbox.seedInstall);
-    expect(await sandbox.installEntries()).toHaveLength(2);
+    const entries = await sandbox.installEntries();
+    expect(entries).not.toContain('replaced-0');
+    expect(entries).toContain(sandbox.seedInstall);
+    expect(entries).toHaveLength(2);
   });
 });
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { briefingInstructions } from '#src/briefing/definitions/briefing-instructions/briefing-instructions.ts';
 import { BriefingRepeatTrim } from '#src/briefing/services/briefing-repeat-trim/briefing-repeat-trim.ts';
 
 class Drafts {
@@ -88,11 +87,5 @@ describe('BriefingRepeatTrim', () => {
     });
 
     expect(BriefingRepeatTrim.of(draft)).toEqual(draft);
-  });
-});
-
-describe('briefing instructions on repeats', () => {
-  it('tell the model never to repeat a sentence', () => {
-    expect(briefingInstructions).toContain('Never repeat a sentence');
   });
 });

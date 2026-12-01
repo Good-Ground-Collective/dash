@@ -54,7 +54,7 @@ export interface InitiativeEntry extends ObjectiveEntry {
 
 export interface ConnectionNotice {
   id: string;
-  login: string;
+  name: string;
   message: string;
 }
 
@@ -138,7 +138,7 @@ export class ObjectivesView {
         : [
             {
               id: connection.id,
-              login: ObjectiveSources.connectionName(connection),
+              name: ObjectiveSources.connectionName(connection),
               message,
             },
           ];
