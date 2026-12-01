@@ -6,11 +6,12 @@
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
   import { ObjectiveFilter } from '#lib/objectives/objective-filter.ts';
+  import { ObjectiveFilterTokens } from '#lib/objectives/facets/objective-filter-tokens.ts';
   import { ObjectiveSyncStatus } from '#lib/objectives/sync/objective-sync-status.ts';
   import { ObjectivesView } from '#lib/objectives/objectives-view.ts';
   import { LiveObjectivesRefresh } from '#lib/objectives/live-objectives-refresh.ts';
   import ObjectiveSyncList from '#lib/objectives-ui/ObjectiveSyncList.svelte';
-  import ObjectivesFilter from '#lib/objectives-ui/ObjectivesFilter.svelte';
+  import ObjectivesFilterButton from '#lib/objectives-ui/ObjectivesFilterButton.svelte';
   import ObjectivesList from '#lib/objectives-ui/ObjectivesList.svelte';
   import TrackNew from '#lib/objectives-ui/what-to-follow/TrackNew.svelte';
   import type { PageProps } from './$types';
@@ -56,6 +57,12 @@
   let status = $derived(
     new ObjectivesView({ state: data.objectives, facets }).status,
   );
+  let tokens = $derived(
+    new ObjectiveFilterTokens({ url: page.url, filter, facets }),
+  );
+  let visible = $derived(
+    new ObjectivesView({ state: data.objectives, facets }).initiatives.length,
+  );
   let filterable = $derived(status === 'ready' || status === 'filtered-out');
   let sources = $derived(
     data.objectives.status === 'loaded'
@@ -90,7 +97,7 @@
   <div class="panel" role="region" aria-label="Initiatives">
     {#if filterable}
       <div class="controls">
-        <ObjectivesFilter options={filter.options} groups={facets.groups} />
+        <ObjectivesFilterButton {tokens} {visible} />
       </div>
     {/if}
     <ObjectivesList
