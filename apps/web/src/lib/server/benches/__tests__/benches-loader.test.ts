@@ -1,0 +1,115 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Viewer } from '#lib/api/mission-control.ts';
+import { SampleBenches } from '#lib/benches/__tests__/support/sample-benches.ts';
+import type { BenchPageEvent } from '#lib/server/benches/benches-loader.ts';
+import { MissionControlBenchesLoader } from '#lib/server/benches/benches-loader.ts';
+
+const ada: Viewer = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  theme: 'characters',
+  colorMode: null,
+  timeZone: 'America/New_York',
+};
+
+const settings = {
+  benchId: 'mac',
+  name: 'mac',
+  os: 'darwin',
+  defaults: { watchList: ['claude'], samplingIntervalSeconds: 30 },
+  overrides: { added: [], removed: [], samplingIntervalSeconds: null },
+  effective: { watchList: ['claude'], samplingIntervalSeconds: 30 },
+};
+
+class Visit {
+  static of(props: {
+    viewer: Viewer | null;
+    id?: string;
+    down?: boolean;
+  }): BenchPageEvent & {
+    requested: string[];
+  } {
+    const requested: string[] = [];
+    return {
+      requested,
+      params: { id: props.id ?? 'mac' },
+      parent: async () => ({ viewer: props.viewer, recoveryCodes: null }),
+      fetch: async (input) => {
+        if (props.down === true) return new Response('nope', { status: 502 });
+        const { pathname } = new URL(String(input));
+        requested.push(pathname);
+        if (pathname === '/api/benches') {
+          return Response.json({
+            benches: [SampleBenches.state('mac'), SampleBenches.state('linux')],
+          });
+        }
+        if (pathname === '/api/benches/settings') {
+          return Response.json({ benches: [settings] });
+        }
+        return Response.json({
+          benchId: pathname.split('/')[3],
+          from: '2026-11-30T11:50:00.000Z',
+          to: '2026-11-30T12:00:00.000Z',
+          samples: [SampleBenches.sample()],
+          rollups: [],
+        });
+      },
+    };
+  }
+}
+
+const loader = new MissionControlBenchesLoader({
+  apiBaseUrl: 'https://api.example.test',
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('MissionControlBenchesLoader', () => {
+  it('reads every bench with its newest sample for a signed-in person', async () => {
+    const event = Visit.of({ viewer: ada });
+
+    const { benches } = await loader.page(event);
+
+    expect(benches.status).toBe('loaded');
+    expect(benches.status === 'loaded' && benches.benches).toHaveLength(2);
+    expect(
+      benches.status === 'loaded' && benches.benches[0]?.latest?.cpuPercent,
+    ).toBe(40);
+    expect(event.requested).toContain('/api/benches/mac/metrics');
+  });
+
+  it('sends a signed-out visitor to sign in', async () => {
+    await expect(loader.page(Visit.of({ viewer: null }))).rejects.toMatchObject(
+      { status: 303, location: '/sign-in' },
+    );
+  });
+
+  it('answers failed, not an error, when Mission Control can not list the benches', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const event = Visit.of({ viewer: ada, down: true });
+
+    await expect(loader.page(event)).resolves.toEqual({
+      benches: { status: 'failed' },
+    });
+  });
+
+  it('reads one bench with what it watches', async () => {
+    const data = await loader.bench(Visit.of({ viewer: ada, id: 'mac' }));
+
+    expect(data.benchId).toBe('mac');
+    expect(data.settings?.benchId).toBe('mac');
+    expect(
+      data.benches.status === 'loaded' &&
+        data.benches.benches.map((bench) => bench.state.benchId),
+    ).toEqual(['mac']);
+  });
+
+  it('answers 404 for a bench the person does not have', async () => {
+    await expect(
+      loader.bench(Visit.of({ viewer: ada, id: 'not-mine' })),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});

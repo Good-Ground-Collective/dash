@@ -45,7 +45,7 @@ export class MissionControlStub {
   private sessionStale = false;
   private readonly appearance = new AppearanceStub();
   private readonly timeZone = new TimeZoneStub();
-  private readonly api = new ApiStubs();
+  private readonly api = new ApiStubs({ live: () => this.live });
   private readonly serviceAccounts = new ServiceAccountsStub();
   private readonly setup = new SetupStub();
   private readonly jira = new JiraSitesStub();

@@ -8,13 +8,16 @@ export interface BenchesStubAnswer {
 interface StubBench {
   benchId: string;
   name: string;
-  os: 'darwin' | null;
+  os: 'darwin' | 'linux' | null;
   added: string[];
   removed: string[];
   samplingIntervalSeconds: number | null;
 }
 
-const darwinDefaults = ['herdr', 'claude', 'codex', 'docker'];
+const defaultWatchLists = {
+  darwin: ['herdr', 'claude', 'codex', 'docker'],
+  linux: ['claude', 'codex'],
+};
 
 const overridesSchema = z.object({
   added: z.array(z.string().min(1).max(256)),
@@ -24,7 +27,8 @@ const overridesSchema = z.object({
 
 /**
  * Mission Control's `/api/benches` settings routes for the e2e tests' one person, in memory. It
- * starts with `studio-mac`, which has reported macOS, and `new-bench`, which has not.
+ * starts with `studio-mac`, which has reported macOS, `linux-box`, which has reported Linux, and
+ * `new-bench`, which has not.
  * `POST /api/benches/__stub/refuse` makes changes answer 503 until the next reset.
  */
 export class BenchesStub {
@@ -85,7 +89,7 @@ export class BenchesStub {
   }
 
   private settings(bench: StubBench) {
-    const defaults = bench.os === null ? null : darwinDefaults;
+    const defaults = bench.os === null ? null : defaultWatchLists[bench.os];
     return {
       benchId: bench.benchId,
       name: bench.name,
@@ -117,6 +121,14 @@ export class BenchesStub {
         benchId: 'studio-mac',
         name: 'Studio Mac',
         os: 'darwin',
+        added: [],
+        removed: [],
+        samplingIntervalSeconds: null,
+      },
+      {
+        benchId: 'linux-box',
+        name: 'Linux box',
+        os: 'linux',
         added: [],
         removed: [],
         samplingIntervalSeconds: null,

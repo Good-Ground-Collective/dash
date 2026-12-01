@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { NavItems, navItems } from '#lib/shell/nav-items.ts';
 
 describe('navItems', () => {
-  it('has Objectives built, and only Benches still to come', () => {
+  it('has every destination built, with Objectives and Benches at their own paths', () => {
     expect(
       navItems.filter(({ available }) => !available).map(({ label }) => label),
-    ).toEqual(['Benches']);
+    ).toEqual([]);
+    expect(navItems.find(({ label }) => label === 'Benches')?.href).toBe(
+      '/benches',
+    );
     expect(navItems.find(({ label }) => label === 'Objectives')?.href).toBe(
       '/objectives',
     );

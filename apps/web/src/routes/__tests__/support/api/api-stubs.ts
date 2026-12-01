@@ -1,20 +1,31 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { BenchReportsStub } from '#support/benches/bench-reports-stub.ts';
 import { BenchesStub } from '#support/benches/benches-stub.ts';
 import { GithubProjectFollowsStub } from '#support/github-follows/github-project-follows-stub.ts';
 import { PushStub } from '#support/push/push-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
 
-const servedPaths = /^\/api\/(push|benches)\//u;
+const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** The `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchesStub` and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
+/** The `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
 export class ApiStubs {
   private readonly push = new PushStub();
   private readonly benches = new BenchesStub();
+  private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
+
+  constructor(props: {
+    live: () => { publish: (frame: { type: string; data: object }) => void };
+  }) {
+    this.benchReports = new BenchReportsStub({
+      publish: (frame) => props.live().publish(frame),
+    });
+  }
 
   reset(): void {
     this.push.reset();
     this.benches.reset();
+    this.benchReports.reset();
     this.githubFollows.reset();
   }
 
@@ -43,13 +54,22 @@ export class ApiStubs {
       return false;
     }
 
-    const stub = pathname.startsWith('/api/push/') ? this.push : this.benches;
-    const answer = stub.serve({
-      method: props.request.method ?? 'GET',
+    const method = props.request.method ?? 'GET';
+    const reported = this.benchReports.serve({
+      method,
       pathname,
-      body: await StubRequest.body(props.request),
+      query: props.url.searchParams,
       signedIn: props.signedIn,
     });
+    const stub = pathname.startsWith('/api/push/') ? this.push : this.benches;
+    const answer =
+      reported ??
+      stub.serve({
+        method,
+        pathname,
+        body: await StubRequest.body(props.request),
+        signedIn: props.signedIn,
+      });
     StubRequest.respond({ response: props.response, answer });
     return true;
   }

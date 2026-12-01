@@ -50,10 +50,11 @@ test.beforeEach(async () => {
 });
 
 test('the sidebar marks Benches current and each bench lists what it watches', async () => {
-  await expect(page.getByRole('link', { name: 'Benches' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('link', { name: 'Benches' }),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(Section.bench('Studio Mac')).toContainText('macOS');
   await expect(Section.watching('Studio Mac')).toContainText('herdr');
   await expect(Section.watching('Studio Mac')).toContainText('docker');

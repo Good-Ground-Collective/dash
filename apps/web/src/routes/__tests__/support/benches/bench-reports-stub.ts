@@ -1,0 +1,166 @@
+import {
+  BenchMeasurements,
+  hour,
+  minute,
+} from '#support/benches/bench-measurements.ts';
+import {
+  BenchReportingSeed,
+  type StubReporting,
+} from '#support/benches/bench-reporting-seed.ts';
+import type { BenchesStubAnswer } from '#support/benches/benches-stub.ts';
+
+interface StubFrame {
+  type: string;
+  data: object;
+}
+
+const reportNames = ['busy', 'harness-upgrade', 'refresh'] as const;
+
+/**
+ * What benches report, as Mission Control's `GET /api/benches` and `GET /api/benches/:benchId/metrics`
+ * answer it, for the benches `BenchReportingSeed` starts with. Measurements are waves worth of
+ * five-minute samples for the last 48 hours, and rollups every half hour before that. `POST
+ * /api/benches/__stub/report?name=` makes `studio-mac` busy (`busy`), brings `linux-box` back with
+ * a newer harness (`harness-upgrade`) or sends `studio-mac` again as it was (`refresh`), each as a
+ * `bench.updated` event.
+ */
+export class BenchReportsStub {
+  private benches = BenchReportingSeed.benches();
+  private readonly publish: (frame: StubFrame) => void;
+
+  constructor(props: { publish: (frame: StubFrame) => void }) {
+    this.publish = props.publish;
+  }
+
+  reset(): void {
+    this.benches = BenchReportingSeed.benches();
+  }
+
+  /** `null` when the request is none of this stub's routes. */
+  serve(props: {
+    method: string;
+    pathname: string;
+    query: URLSearchParams;
+    signedIn: boolean;
+  }): BenchesStubAnswer | null {
+    if (
+      props.method === 'POST' &&
+      props.pathname === '/api/benches/__stub/report'
+    ) {
+      return this.report(props.query.get('name'));
+    }
+
+    const metricsOf = /^\/api\/benches\/([^/]+)\/metrics$/u.exec(
+      props.pathname,
+    )?.[1];
+    const isList = props.pathname === '/api/benches';
+    if (props.method !== 'GET' || (!isList && metricsOf === undefined)) {
+      return null;
+    }
+    if (!props.signedIn) {
+      return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
+    }
+    if (isList) {
+      return {
+        status: 200,
+        body: { benches: this.benches.map((bench) => this.state(bench)) },
+      };
+    }
+    return this.metrics({
+      benchId: decodeURIComponent(metricsOf ?? ''),
+      query: props.query,
+    });
+  }
+
+  private report(name: string | null): BenchesStubAnswer {
+    const kind = reportNames.find((candidate) => candidate === name);
+    const studio = this.benches.find(({ benchId }) => benchId === 'studio-mac');
+    const linux = this.benches.find(({ benchId }) => benchId === 'linux-box');
+    if (kind === undefined || studio === undefined || linux === undefined) {
+      return { status: 400, body: { code: 'UNKNOWN_REPORT' } };
+    }
+
+    if (kind === 'busy') {
+      studio.cpuOverride = 91;
+      studio.reportedAgoMs = 1000;
+    } else if (kind === 'harness-upgrade') {
+      linux.harnesses = {
+        harnesses: [{ id: 'claude-code', version: '2.1.0' }],
+      };
+      linux.reportedAgoMs = 1000;
+    } else {
+      studio.reportedAgoMs = 1000;
+    }
+
+    const changed = kind === 'harness-upgrade' ? linux : studio;
+    this.publish({ type: 'bench.updated', data: this.state(changed) });
+    return { status: 200, body: { reported: kind } };
+  }
+
+  private state(bench: StubReporting) {
+    return {
+      benchId: bench.benchId,
+      name: bench.name,
+      hue: bench.hue,
+      info: bench.info,
+      processes: bench.processes,
+      harnesses: bench.harnesses,
+      lastReportedAt:
+        bench.reportedAgoMs === null
+          ? null
+          : new Date(Date.now() - bench.reportedAgoMs).toISOString(),
+    };
+  }
+
+  private metrics(props: {
+    benchId: string;
+    query: URLSearchParams;
+  }): BenchesStubAnswer {
+    const bench = this.benches.find(({ benchId }) => benchId === props.benchId);
+    const from = Date.parse(props.query.get('from') ?? '');
+    const to = Date.parse(props.query.get('to') ?? '');
+    if (bench === undefined) {
+      return { status: 404, body: { code: 'BENCH_NOT_FOUND' } };
+    }
+    if (Number.isNaN(from) || Number.isNaN(to) || from >= to) {
+      return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
+    }
+
+    const reportedAt =
+      bench.reportedAgoMs === null ? null : Date.now() - bench.reportedAgoMs;
+    const rawFrom = Math.max(from, Date.now() - 48 * hour);
+    const samples =
+      reportedAt === null
+        ? []
+        : BenchMeasurements.grid({
+            from: rawFrom,
+            to: Math.min(to, reportedAt),
+            step: 5 * minute,
+          }).map((at) =>
+            BenchMeasurements.sample({
+              at,
+              cpuPercent:
+                at >= reportedAt - 5 * minute ? bench.cpuOverride : null,
+            }),
+          );
+    const rollups =
+      reportedAt === null
+        ? []
+        : BenchMeasurements.grid({
+            from,
+            to: Math.min(rawFrom, reportedAt),
+            step: 30 * minute,
+          }).map((at) => BenchMeasurements.rollup(at));
+
+    return {
+      status: 200,
+      body: {
+        benchId: bench.benchId,
+        from: new Date(from).toISOString(),
+        to: new Date(to).toISOString(),
+        samples,
+        rollups,
+      },
+    };
+  }
+}
