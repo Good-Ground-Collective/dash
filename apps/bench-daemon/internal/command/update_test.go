@@ -23,9 +23,14 @@ const (
 func newUpdatingBench(t *testing.T, current string) (bench, string) {
 	t.Helper()
 
+	signer, err := releasetest.NewSigner()
+	if err != nil {
+		t.Fatalf("create signer: %v", err)
+	}
 	releases := releasetest.New(t, releasetest.Release{
 		Tag:      "bench-daemon-v0.2.0",
 		Binaries: map[string]string{"bench-daemon-linux-amd64": latestBinary},
+		SignWith: signer,
 	})
 	b := newBench(t, newServer(t, dashtest.Options{}))
 	binary := filepath.Join(b.dir, "bin", "bench-daemon")
@@ -41,6 +46,7 @@ func newUpdatingBench(t *testing.T, current string) (bench, string) {
 		Arch:         "amd64",
 		Repo:         releasetest.Repo,
 		APIURL:       releases.URL,
+		SigningKey:   signer.PublicKeyLine(),
 		Executable:   binary,
 		StatePath:    filepath.Join(b.dir, "update-check.json"),
 		InitialDelay: time.Millisecond,

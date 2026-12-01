@@ -434,10 +434,22 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Write the release signing key
+        env:
+          SIGNING_KEY: ${{ secrets.BENCH_DAEMON_RELEASE_SIGNING_KEY }}
+        run: |
+          if [[ -z $SIGNING_KEY ]]; then
+            echo "::error::BENCH_DAEMON_RELEASE_SIGNING_KEY is empty. Add the release signing private key as an Actions secret."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/bench-daemon-signing-key"
+
       - run: pnpm exec semantic-release
         working-directory: apps/bench-daemon
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BENCH_DAEMON_SIGNING_KEY_FILE: ${{ runner.temp }}/bench-daemon-signing-key
 
   images:
     needs: release

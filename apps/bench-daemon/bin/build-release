@@ -17,8 +17,27 @@ done
 cp install.sh dist/install.sh
 
 cd dist
+echo "# bench-daemon-v$version" >checksums.txt
 if command -v sha256sum >/dev/null 2>&1; then
-  sha256sum bench-daemon-* >checksums.txt
+  sha256sum bench-daemon-* >>checksums.txt
 else
-  shasum -a 256 bench-daemon-* >checksums.txt
+  shasum -a 256 bench-daemon-* >>checksums.txt
+fi
+
+if [[ -z ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
+  echo "build-release: BENCH_DAEMON_SIGNING_KEY_FILE is not set, so checksums.txt is not signed" >&2
+  exit 0
+fi
+
+namespace=bench-daemon-release
+pinned_key="$(cd .. && pwd)/internal/selfupdate/release-signing-key.pub"
+rm -f checksums.txt.sig
+ssh-keygen -Y sign -f "$BENCH_DAEMON_SIGNING_KEY_FILE" -n "$namespace" checksums.txt
+
+allowed_signers=$(mktemp)
+trap 'rm -f "$allowed_signers"' EXIT
+printf '%s %s\n' "$namespace" "$(cat "$pinned_key")" >"$allowed_signers"
+if ! ssh-keygen -Y verify -f "$allowed_signers" -I "$namespace" -n "$namespace" -s checksums.txt.sig <checksums.txt >/dev/null; then
+  echo "build-release: checksums.txt.sig does not verify against $pinned_key; the signing secret does not match the pinned public key" >&2
+  exit 1
 fi

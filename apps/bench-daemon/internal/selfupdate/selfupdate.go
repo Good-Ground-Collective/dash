@@ -1,7 +1,8 @@
 // Package selfupdate keeps the bench daemon current from the bench-daemon-v*
 // releases of its GitHub repository. It finds the newest release, downloads
 // the binary for this operating system and architecture, verifies it against
-// the release's checksums.txt and replaces the running binary atomically.
+// the release's checksums.txt, itself verified against the pinned release
+// signing key, and replaces the running binary atomically.
 package selfupdate
 
 import (
@@ -56,6 +57,10 @@ type Updater struct {
 	// HTTPClient fetches the release list and the assets. A nil client means
 	// http.DefaultClient.
 	HTTPClient *http.Client
+
+	// SigningKey is the release signing public key in OpenSSH one-line
+	// format. An empty or unparseable key refuses every update.
+	SigningKey string
 
 	// Executable is the binary that gets replaced.
 	Executable string
@@ -177,8 +182,23 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 		return err
 	}
 
+	signatureURL, err := release.assetURL(signatureAsset)
+	if err != nil {
+		return fmt.Errorf("%w: release has no %s", ErrBadSignature, signatureAsset)
+	}
+
 	checksums, err := u.download(ctx, checksumsURL)
 	if err != nil {
+		return err
+	}
+	signature, err := u.download(ctx, signatureURL)
+	if err != nil {
+		return err
+	}
+	if err := verifySignature(u.SigningKey, checksums, signature); err != nil {
+		return err
+	}
+	if err := checkChecksumsHeader(string(checksums), release.Tag); err != nil {
 		return err
 	}
 	want, err := checksumFor(string(checksums), asset)
