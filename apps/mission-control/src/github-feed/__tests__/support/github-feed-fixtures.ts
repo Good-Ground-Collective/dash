@@ -247,6 +247,7 @@ export class GithubFeedFixtures {
   static comparable(feed: GithubFeed | undefined) {
     const item = <T extends { connectionIds: string[] }>(value: T) => ({
       ...value,
+      connectionId: 'any',
       connectionIds: ['any'],
     });
     return {

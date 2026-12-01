@@ -8,6 +8,7 @@ import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/wat
 
 interface Item {
   id: string;
+  connectionId: string;
   connectionIds: string[];
 }
 
@@ -170,17 +171,18 @@ export class GithubFeedAssembly {
     const unique = new Map<string, T>();
     for (const item of props.items) {
       const kept = unique.get(item.id);
-      unique.set(
-        item.id,
-        kept === undefined
-          ? item
-          : {
-              ...kept,
-              connectionIds: [
-                ...new Set([...kept.connectionIds, ...item.connectionIds]),
-              ].toSorted(),
-            },
-      );
+      if (kept === undefined) {
+        unique.set(item.id, item);
+        continue;
+      }
+      const connectionIds = [
+        ...new Set([...kept.connectionIds, ...item.connectionIds]),
+      ].toSorted();
+      unique.set(item.id, {
+        ...kept,
+        connectionId: connectionIds[0] ?? kept.connectionId,
+        connectionIds,
+      });
     }
     return [...unique.values()].toSorted((left, right) =>
       props.timeOf(right).localeCompare(props.timeOf(left)),

@@ -1,6 +1,7 @@
 import {
   GuestOrganizationNotFoundError,
   GuestTokenUnavailableError,
+  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -186,7 +187,9 @@ describe('github guest routes refusals', () => {
     expect(refused.statusCode).toBe(422);
     expect(refused.json()).toMatchObject({
       code: 'GITHUB_GUEST_REFUSED',
-      message: expect.stringContaining('can change things in GitHub'),
+      message: expect.stringContaining(
+        'can write issues, pull requests or code',
+      ),
     });
     expect(refused.body).not.toContain('github_pat_writer_synthetic');
     expect(harness.githubGuestRows.rows.size).toBe(0);
@@ -255,6 +258,28 @@ describe('github guest routes token refusals', () => {
 
     expect(failed.statusCode).toBe(502);
     expect(failed.json()).toMatchObject({ code: 'GITHUB_GUEST_UNAVAILABLE' });
+    expect(harness.githubGuestRows.rows.size).toBe(0);
+  });
+});
+
+describe('github guest routes rate limits', () => {
+  it('answer 502 naming when to retry when GitHub rate limits the check, and keep nothing', async () => {
+    const { app, harness } = await Guests.started();
+    harness.guestTokenInspector.failures.set(
+      fakeGuestToken,
+      new TrackerRateLimitedError({
+        provider: 'github',
+        resetAt: new Date('2026-12-01T10:45:00.000Z'),
+      }),
+    );
+
+    const failed = await Guests.add({ app });
+
+    expect(failed.statusCode).toBe(502);
+    expect(failed.json()).toMatchObject({
+      code: 'GITHUB_GUEST_UNAVAILABLE',
+      message: expect.stringContaining('try again after 10:45 UTC'),
+    });
     expect(harness.githubGuestRows.rows.size).toBe(0);
   });
 });

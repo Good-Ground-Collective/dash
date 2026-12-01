@@ -28,11 +28,17 @@ export const githubTokenExpirationSchema = z
 
 export const githubGuestUserSchema = loginSchema;
 
-export const githubGuestOrganizationSchema = z.object({
-  id: z.number(),
-  login: z.string().min(1),
-  html_url: webUrlSchema,
-});
+export const githubGuestOrganizationSchema = z
+  .object({
+    id: z.number(),
+    login: z.string().min(1),
+    html_url: webUrlSchema,
+  })
+  .transform((organization) => ({
+    id: organization.id,
+    login: organization.login,
+    url: organization.html_url,
+  }));
 
 /** The repositories of an organization as `GET /orgs/{org}/repos` lists them, with whether they are private or internal. */
 export const githubGuestRepositoryListSchema = z.array(

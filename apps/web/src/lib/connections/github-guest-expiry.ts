@@ -23,7 +23,7 @@ export class GithubGuestExpiry {
       return {
         kind: 'expired',
         message:
-          'This token has expired, so Dash can no longer read the organization. Create a new one and add it again.',
+          'This token has expired, so Dash can no longer read the organization. Create a new token, remove this organization and add it again with the new token.',
       };
     }
     const days = Math.ceil(left / dayMs);
@@ -32,7 +32,7 @@ export class GithubGuestExpiry {
     }
     return {
       kind: 'soon',
-      message: `This token expires in ${days === 1 ? '1 day' : `${String(days)} days`}. Create a new one and add it again before then.`,
+      message: `This token expires in ${days === 1 ? '1 day' : `${String(days)} days`}. Before then, create a new token, remove this organization and add it again with the new token.`,
     };
   }
 }

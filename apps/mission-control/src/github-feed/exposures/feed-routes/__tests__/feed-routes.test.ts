@@ -44,6 +44,7 @@ describe('GET /integrations/github/feed', () => {
 
     expect(feed.reviewRequests[0]).toEqual({
       id: 'PR_1',
+      connectionId: ownedId,
       connectionIds: [ownedId],
       repository: { fullName: 'acme/app', url: 'https://github.com/acme/app' },
       url: 'https://github.com/acme/app/pull/1',

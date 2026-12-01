@@ -106,7 +106,7 @@ test('Settings › GitHub offers guest access instead of saying it is on its way
   );
   await expect(
     Settings.section().locator('#github-guest-token-hint'),
-  ).toContainText('read-only access');
+  ).toContainText('read-only permissions only');
 });
 
 test('adding a token lists the organization with the account and the last four characters, never the token', async () => {
@@ -168,7 +168,7 @@ test('a refused token is announced as an alert with a message for each reason an
     organization: 'acme-widgets',
     token: 'github_pat_writer_0001',
   });
-  await expect(alert).toContainText('can change things in GitHub');
+  await expect(alert).toContainText('can write issues, pull requests or code');
   await expect(
     Settings.section().getByLabel('Token', { exact: true }),
   ).toHaveAttribute('aria-invalid', 'true');
@@ -250,7 +250,7 @@ for (const mode of ['light', 'dark'] as const) {
       token: 'github_pat_writer_mobile',
     });
     await expect(Settings.section().getByRole('alert')).toContainText(
-      'can change things in GitHub',
+      'can write issues, pull requests or code',
     );
     await Settings.guests()
       .last()

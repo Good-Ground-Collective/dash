@@ -270,10 +270,13 @@ export class GithubGuestUnavailableError extends Error {
   readonly statusCode = 502;
   readonly code = 'GITHUB_GUEST_UNAVAILABLE';
 
-  constructor(props: { cause: unknown }) {
-    super('GitHub didn’t answer. Nothing was saved; try again in a moment.', {
-      cause: props.cause,
-    });
+  constructor(props: { cause: unknown; retryAt?: Date }) {
+    super(
+      props.retryAt === undefined
+        ? 'GitHub didn’t answer. Nothing was saved; try again in a moment.'
+        : `GitHub’s rate limit for this token is used up. Nothing was saved; try again after ${props.retryAt.toISOString().slice(11, 16)} UTC.`,
+      { cause: props.cause },
+    );
   }
 }
 

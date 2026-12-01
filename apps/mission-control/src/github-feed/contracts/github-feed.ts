@@ -50,6 +50,11 @@ export const githubFeedConnectionSchema = z.object({
 
 const feedItemSchema = z.object({
   id: z.string().min(1).describe('GitHub’s node id.'),
+  connectionId: z
+    .uuid()
+    .describe(
+      'Deprecated: the first of connectionIds, kept for one release so a web build that predates connectionIds keeps parsing during deploy skew. Remove once no such build is served.',
+    ),
   connectionIds: z
     .array(z.uuid())
     .min(1)

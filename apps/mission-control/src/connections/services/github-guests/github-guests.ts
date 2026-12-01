@@ -4,6 +4,7 @@ import {
   GuestTokenRejectedError,
   GuestTokenUnavailableError,
   type InspectedGuestToken,
+  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 
 import type {
@@ -132,6 +133,12 @@ export class VaultedGithubGuests implements GithubGuests {
       if (error instanceof GuestTokenUnavailableError) {
         throw new GithubGuestUnavailableError({ cause: error });
       }
+      if (error instanceof TrackerRateLimitedError) {
+        throw new GithubGuestUnavailableError({
+          cause: error,
+          retryAt: error.resetAt,
+        });
+      }
       throw error;
     }
   }
@@ -157,7 +164,7 @@ export class VaultedGithubGuests implements GithubGuests {
       throw new GithubGuestRefusedError({
         reason: 'writable',
         message:
-          'That token can change things in GitHub. Dash only reads, so create it with read-only access to Metadata, Pull requests, Issues, Actions and Checks, and no other permission.',
+          'That token can write issues, pull requests or code. Dash only reads, so create it with read-only permissions only. Dash can’t check other permissions, such as Actions, Administration, Workflows or Secrets, so leave them unset.',
       });
     }
   }

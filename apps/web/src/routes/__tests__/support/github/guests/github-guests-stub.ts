@@ -129,7 +129,7 @@ export class GithubGuestsStub {
     }
     if (token.includes('writer')) {
       return GithubGuestsStub.refused(
-        'That token can change things in GitHub. Dash only reads, so create it with read-only access to Metadata, Pull requests, Issues, Actions and Checks, and no other permission.',
+        'That token can write issues, pull requests or code. Dash only reads, so create it with read-only permissions only. Dash can’t check other permissions, such as Actions, Administration, Workflows or Secrets, so leave them unset.',
       );
     }
     if (token.includes('down')) {

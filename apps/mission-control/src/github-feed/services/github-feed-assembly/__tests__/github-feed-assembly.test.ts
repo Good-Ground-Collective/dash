@@ -66,6 +66,9 @@ describe('GithubFeedAssembly one item seen by several connections', () => {
     expect(feed.myPullRequests[0]?.connectionIds).toEqual(
       [ownedId, guestId].toSorted(),
     );
+    expect(feed.myPullRequests[0]?.connectionId).toBe(
+      feed.myPullRequests[0]?.connectionIds[0],
+    );
   });
 
   it('names every connection that saw an item, in every group', () => {

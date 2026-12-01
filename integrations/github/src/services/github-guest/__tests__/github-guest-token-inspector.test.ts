@@ -4,6 +4,7 @@ import {
   GuestTokenUnavailableError,
 } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import {
   FakeGuestGithub,
@@ -21,6 +22,34 @@ const userReply: GuestReply = {
   },
 };
 
+interface ProbeAnswers {
+  issues: GuestReply;
+  contents: GuestReply;
+}
+
+/** What the issues and pulls probes, and the contents probe, answer for a token that may write, may not, or may write only Contents. */
+class ProbeReplies {
+  static of(props: {
+    writes?: boolean;
+    writeStatus?: number;
+    contentsOnly?: boolean;
+  }): ProbeAnswers {
+    const readOnly: GuestReply = {
+      status: props.writeStatus ?? 403,
+      body: { message: 'Resource not accessible by personal access token' },
+    };
+    const validation: GuestReply = {
+      status: 422,
+      body: { message: 'Validation Failed' },
+    };
+    if (props.contentsOnly) {
+      return { issues: readOnly, contents: validation };
+    }
+    const reply = props.writes ? validation : readOnly;
+    return { issues: reply, contents: reply };
+  }
+}
+
 /** An organization `acme-widgets` with one public and one private repository, whose private one lets a token write only when `writes` says so. */
 class AcmeWidgets {
   readonly github = new FakeGuestGithub();
@@ -33,18 +62,14 @@ class AcmeWidgets {
       repositories?: { full_name: string; private: boolean }[];
       writes?: boolean;
       writeStatus?: number;
+      contentsOnly?: boolean;
     } = {},
   ) {
     const repositories = props.repositories ?? [
       { full_name: 'acme-widgets/website', private: false },
       { full_name: storefront, private: true },
     ];
-    const probeReply: GuestReply = props.writes
-      ? { status: 422, body: { message: 'Validation Failed' } }
-      : {
-          status: props.writeStatus ?? 403,
-          body: { message: 'Resource not accessible by personal access token' },
-        };
+    const replies = ProbeReplies.of(props);
     this.github
       .on({ method: 'GET', path: '/user', reply: userReply })
       .on({
@@ -61,17 +86,27 @@ class AcmeWidgets {
       .on({
         method: 'GET',
         path: '/orgs/acme-widgets/repos',
-        reply: { body: repositories },
+        reply: (call) => ({
+          body:
+            call.query.get('type') === 'private'
+              ? repositories.filter(({ private: hidden }) => hidden)
+              : repositories,
+        }),
       })
       .on({
         method: 'POST',
         path: `/repos/${storefront}/issues`,
-        reply: probeReply,
+        reply: replies.issues,
       })
       .on({
         method: 'POST',
         path: `/repos/${storefront}/pulls`,
-        reply: probeReply,
+        reply: replies.issues,
+      })
+      .on({
+        method: 'POST',
+        path: `/repos/${storefront}/git/refs`,
+        reply: replies.contents,
       });
   }
 
@@ -119,6 +154,67 @@ describe('GithubGuestTokenInspector what the token may do', () => {
   });
 });
 
+describe('GithubGuestTokenInspector contents probe', () => {
+  it('reports a token whose only write is Contents as able to write', async () => {
+    const acme = new AcmeWidgets({ contentsOnly: true });
+
+    expect(await acme.inspect()).toMatchObject({ canWrite: true });
+  });
+
+  it('reports a read-only token as unable to write after probing contents too', async () => {
+    const acme = new AcmeWidgets();
+
+    expect(await acme.inspect()).toMatchObject({ canWrite: false });
+    expect(
+      acme.github.callsTo({
+        method: 'POST',
+        path: `/repos/${storefront}/git/refs`,
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('probes with no ref and no sha, so the fake records that no ref was created', async () => {
+    const acme = new AcmeWidgets({ contentsOnly: true });
+    const created: string[] = [];
+    acme.github.on({
+      method: 'POST',
+      path: `/repos/${storefront}/git/refs`,
+      reply: (call) => {
+        const sent = z
+          .object({ ref: z.string().min(1), sha: z.string().min(1) })
+          .safeParse(JSON.parse(call.body ?? '{}'));
+        if (sent.success) {
+          created.push(sent.data.ref);
+        }
+        return { status: 422, body: { message: 'Validation Failed' } };
+      },
+    });
+
+    await acme.inspect();
+
+    expect(
+      acme.github.callsTo({
+        method: 'POST',
+        path: `/repos/${storefront}/git/refs`,
+      }),
+    ).toHaveLength(1);
+    expect(created).toEqual([]);
+  });
+
+  it('says a permission cannot be told when no repository answers the contents probe', async () => {
+    const acme = new AcmeWidgets({ contentsOnly: true });
+    acme.github.on({
+      method: 'POST',
+      path: `/repos/${storefront}/git/refs`,
+      reply: { status: 404, body: { message: 'Not Found' } },
+    });
+
+    await expect(acme.inspect()).rejects.toBeInstanceOf(
+      GuestTokenUnavailableError,
+    );
+  });
+});
+
 describe('GithubGuestTokenInspector probes', () => {
   it('probes with a body that has no title, so no probe can create anything', async () => {
     const acme = new AcmeWidgets({ writes: true });
@@ -163,6 +259,23 @@ describe('GithubGuestTokenInspector probes', () => {
 });
 
 describe('GithubGuestTokenInspector ownership', () => {
+  it('owns the organization when more than 100 public repositories precede its private one', async () => {
+    const publics = Array.from({ length: 120 }, (_, index) => ({
+      full_name: `acme-widgets/public-${String(index)}`,
+      private: false,
+    }));
+    const acme = new AcmeWidgets({
+      repositories: [...publics, { full_name: storefront, private: true }],
+    });
+
+    expect(await acme.inspect()).toMatchObject({ ownedByOrganization: true });
+    expect(
+      acme.github
+        .callsTo({ method: 'GET', path: '/orgs/acme-widgets/repos' })
+        .map(({ query }) => query.get('type')),
+    ).toEqual(['private']);
+  });
+
   it('does not own the organization when the token reaches only its public repositories', async () => {
     const acme = new AcmeWidgets({
       repositories: [{ full_name: 'acme-widgets/website', private: false }],
