@@ -55,6 +55,7 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("find the home directory: %w", err)
 	}
 
+	backlogPath := backlog.DefaultPath(os.Getenv, home)
 	installer, serviceErr := newServiceInstaller(configDir)
 	daemon := &command.Daemon{
 		Keys:     keychain.Keychain{},
@@ -63,11 +64,12 @@ func run(ctx context.Context) error {
 		OS:       runtime.GOOS,
 		Service:  installer,
 
-		Host:        machine.Host{DaemonVersion: version},
-		Meter:       &machine.Meter{},
-		Watcher:     &machine.Watcher{},
-		Finder:      harness.Finder{Runner: harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}},
-		BacklogPath: backlog.DefaultPath(os.Getenv, home),
+		Host:            machine.Host{DaemonVersion: version},
+		Meter:           &machine.Meter{},
+		Watcher:         &machine.Watcher{},
+		Finder:          harness.Finder{Runner: harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}},
+		BacklogPath:     backlogPath,
+		ConfigCachePath: filepath.Join(filepath.Dir(backlogPath), "last-config.json"),
 
 		HooksState:      heartbeats.ResolveDir(os.Getenv, home),
 		HooksConfigPath: heartbeats.ResolveHooksConfigPath(os.Getenv, home),

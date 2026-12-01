@@ -80,6 +80,10 @@ type Options struct {
 	Config standards.BenchConfigV1Payload
 	ETag   string
 
+	// ConfigChanged, when set, is called with each config Dash sends that
+	// replaces the one held, such as to keep it for the next start.
+	ConfigChanged func(dash.ConfigAnswer)
+
 	// Out receives a line when a kind of report starts failing and when it recovers. Nil discards them.
 	Out io.Writer
 
@@ -103,11 +107,12 @@ type Sampler struct {
 	now     func() time.Time
 	timing  Timing
 
-	live     liveConfig
-	etag     string
-	outages  outages
-	wakeSend chan struct{}
-	recheck  chan struct{}
+	live         liveConfig
+	configPoller *ConfigPoller
+	changed      func(dash.ConfigAnswer)
+	outages      outages
+	wakeSend     chan struct{}
+	recheck      chan struct{}
 }
 
 // New returns a Sampler holding the config in options, and sizes the backlog to
@@ -128,9 +133,13 @@ func New(options Options) *Sampler {
 		out:      options.Out,
 		now:      now,
 		timing:   options.Timing.withDefaults(),
-		etag:     options.ETag,
+		changed:  options.ConfigChanged,
 		wakeSend: make(chan struct{}, 1),
 		recheck:  make(chan struct{}, 1),
+	}
+	s.configPoller = &ConfigPoller{
+		Dash: options.Dash, ETag: options.ETag, Poll: s.timing.ConfigPoll,
+		Changed: s.configChanged, Out: options.Out,
 	}
 	s.live.set(options.Config)
 	s.backlog.Resize(backlog.CapacityFor(s.sampleInterval()))

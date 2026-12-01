@@ -1,0 +1,148 @@
+package command_test
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/configcache"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
+)
+
+const (
+	shortBackoff = time.Millisecond
+	longBackoff  = 4 * time.Millisecond
+)
+
+func startupBench(t *testing.T) servedBench {
+	t.Helper()
+
+	s := reportingBench(t, &steadyMeter{})
+	s.daemon.ConfigCachePath = filepath.Join(s.dir, "state", "last-config.json")
+	s.daemon.Timing = sampling.Timing{
+		SampleInterval: 5 * time.Millisecond, ConfigPoll: 20 * time.Millisecond, InfoCheck: time.Minute,
+		MinBackoff: shortBackoff, MaxBackoff: longBackoff,
+	}
+	return s
+}
+
+func TestServeStartsWhileDashIsDownAndWaitsForIt(t *testing.T) {
+	s := startupBench(t)
+	s.server.SetConfigOutage(true)
+	s.appendHeartbeats(t, "session-a", 1, 3)
+	s.start(t)
+
+	waitFor(t, "several refused config requests", func() bool { return s.server.ConfigRefusals() >= 3 })
+	if got := len(s.server.Heartbeats()); got != 0 {
+		t.Fatalf("heartbeats stored before Dash answered the config = %d, want 0", got)
+	}
+
+	s.server.SetConfigOutage(false)
+
+	s.waitForHeartbeats(t, 3)
+	waitFor(t, "metrics", func() bool { return len(s.server.MetricsSampledAt()) >= 1 })
+	s.stop()
+
+	output := s.out.String()
+	if got := strings.Count(output, "Could not reach Dash and there is no earlier config"); got < 3 {
+		t.Errorf("failures logged = %d, want one line per failed attempt, at least 3:\n%s", got, output)
+	}
+	if !strings.Contains(output, "Connected to") {
+		t.Errorf("output has no line for the connection once Dash answered:\n%s", output)
+	}
+}
+
+func TestServeStartsFromTheLastConfigWhileDashIsDown(t *testing.T) {
+	s := startupBench(t)
+	s.start(t)
+	waitFor(t, "the first run's reports", func() bool { return len(s.server.InfoMessages()) >= 1 })
+	s.stop()
+
+	s.server.SetConfigOutage(true)
+	s.appendHeartbeats(t, "session-a", 1, 3)
+	s.out.Reset()
+	s.start(t)
+
+	s.waitForHeartbeats(t, 3)
+	waitFor(t, "a config poll to be refused", func() bool { return s.server.ConfigRefusals() >= 2 })
+	s.server.SetConfigOutage(false)
+	waitFor(t, "a config poll to reach Dash again", func() bool { return len(s.server.ConfigRequests()) >= 3 })
+	s.stop()
+
+	output := s.out.String()
+	if !strings.Contains(output, "starting from the last config") {
+		t.Errorf("output does not say it started from the last config:\n%s", output)
+	}
+	if !strings.Contains(output, "Starting from the last config for") || !strings.Contains(output, "watching 2 processes") {
+		t.Errorf("output does not report the kept config:\n%s", output)
+	}
+	if !strings.Contains(output, "config requests are reaching Dash again") {
+		t.Errorf("output does not say the config was refreshed once Dash answered:\n%s", output)
+	}
+}
+
+func TestServeEndsWhenDashRejectsTheKey(t *testing.T) {
+	s := startupBench(t)
+	if err := s.keys.SaveKey("dash_bench_NOT-THE-KEY"); err != nil {
+		t.Fatalf("SaveKey() failed: %v", err)
+	}
+
+	err := s.daemon.Serve(context.Background())
+
+	if !errors.Is(err, dash.ErrKeyRejected) {
+		t.Errorf("Serve() = %v, want %v", err, dash.ErrKeyRejected)
+	}
+}
+
+func TestServeRefreshesTheKeptConfigWhenOnlyForwardingHeartbeats(t *testing.T) {
+	s := serveBench(t, dashtest.Options{})
+	s.daemon.ConfigCachePath = filepath.Join(s.dir, "state", "last-config.json")
+	s.daemon.Timing = sampling.Timing{ConfigPoll: 20 * time.Millisecond, MinBackoff: shortBackoff, MaxBackoff: longBackoff}
+
+	s.start(t)
+	cache := configcache.New(s.daemon.ConfigCachePath)
+	settings, err := s.daemon.Settings.Load()
+	if err != nil {
+		t.Fatalf("Settings.Load() failed: %v", err)
+	}
+	var fresh dash.ConfigAnswer
+	waitFor(t, "the first run to keep its config", func() bool {
+		kept, found, _ := cache.Load(settings.APIURL, settings.BenchID)
+		fresh = kept
+		return found
+	})
+	s.stop()
+
+	stale := fresh
+	stale.ETag = `"stale"`
+	if err := cache.Save(settings.APIURL, settings.BenchID, stale); err != nil {
+		t.Fatalf("Save() failed: %v", err)
+	}
+
+	s.server.SetConfigOutage(true)
+	s.appendHeartbeats(t, "session-a", 1, 3)
+	s.out.Reset()
+	s.start(t)
+
+	s.waitForHeartbeats(t, 3)
+	kept, _, _ := cache.Load(settings.APIURL, settings.BenchID)
+	if kept.ETag != stale.ETag {
+		t.Fatalf("kept config ETag = %q while Dash was down, want the stale %q", kept.ETag, stale.ETag)
+	}
+
+	s.server.SetConfigOutage(false)
+	waitFor(t, "the kept config to be refreshed", func() bool {
+		kept, _, _ := cache.Load(settings.APIURL, settings.BenchID)
+		return kept.ETag == fresh.ETag
+	})
+	s.stop()
+
+	if !strings.Contains(s.out.String(), "Starting from the last config for") {
+		t.Errorf("output does not say it started from the last config:\n%s", s.out.String())
+	}
+}

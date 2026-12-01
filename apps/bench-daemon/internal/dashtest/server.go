@@ -64,14 +64,16 @@ type Server struct {
 
 	options Options
 
-	mu         sync.Mutex
-	polls      int
-	outage     bool
-	reports    reportStore
-	deliveries []ReceivedHeartbeat
-	stored     map[storedHeartbeat]bool
-	rows       []ReceivedHeartbeat
-	reporters  []string
+	mu             sync.Mutex
+	polls          int
+	outage         bool
+	configOutage   bool
+	configRefusals int
+	reports        reportStore
+	deliveries     []ReceivedHeartbeat
+	stored         map[storedHeartbeat]bool
+	rows           []ReceivedHeartbeat
+	reporters      []string
 }
 
 // ReceivedHeartbeat is a heartbeat's session and seq.
@@ -167,6 +169,10 @@ func (s *Server) writeApproval(w http.ResponseWriter) {
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	if s.refuseConfig() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	if s.options.ConfigStatus != 0 {
 		w.WriteHeader(s.options.ConfigStatus)
 		return
@@ -186,6 +192,32 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write([]byte(`{"schemaVersion":"1.0","kind":"bench.config","id":"6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f","emittedAt":"2026-11-27T09:30:00Z","payload":{"watchList":["claude","codex"],"samplingIntervalSeconds":30}}`))
+}
+
+// SetConfigOutage makes the config route answer 503 while on, as a Dash that
+// cannot be reached does. The other routes are not affected.
+func (s *Server) SetConfigOutage(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.configOutage = on
+}
+
+// refuseConfig reports whether the config route is in an outage, and counts
+// the request if so.
+func (s *Server) refuseConfig() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.configOutage {
+		s.configRefusals++
+	}
+	return s.configOutage
+}
+
+// ConfigRefusals is how many config requests the config outage has refused.
+func (s *Server) ConfigRefusals() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.configRefusals
 }
 
 // SetOutage makes the heartbeat batch route answer 503 while on, as Mission

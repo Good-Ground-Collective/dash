@@ -15,31 +15,36 @@ import (
 // Serve loads the pairing, checks that Dash accepts the bench's key by
 // fetching the bench's config, and then keeps running until ctx is cancelled,
 // so a service manager that restarts an exited daemon does not restart it in a
-// loop. While it runs it forwards the agents' heartbeats from the hooks'
-// outbox to Dash, so the hooks' own relay stands down, and reports the bench's
-// description, metrics, watched processes and harnesses. The two run apart:
-// neither waits on the other's trouble with Dash.
+// loop. When Dash cannot be reached at start, Serve starts from the last config
+// it kept, or without one waits and retries with the backoff the forwarder
+// uses; a key Dash rejects ends it. While it runs it forwards the agents'
+// heartbeats from the hooks' outbox to Dash, so the hooks' own relay stands
+// down, and reports the bench's description, metrics, watched processes and
+// harnesses. The two run apart: neither waits on the other's trouble with Dash.
 func (d *Daemon) Serve(ctx context.Context) error {
 	bench, err := d.loadPairedBench()
 	if err != nil {
 		return err
 	}
 
-	answer, err := d.fetchConfig(ctx, bench)
+	answer, reached, err := d.startingConfig(ctx, bench)
 	if err != nil {
 		return err
+	}
+	if ctx.Err() != nil {
+		return nil
 	}
 	config := answer.Config.Payload
 
 	d.say(
-		"Connected to %s as bench %q: watching %d processes, sampling every %d seconds, forwarding heartbeats from %s.",
-		bench.settings.APIURL, bench.settings.BenchID,
+		"%s %s as bench %q: watching %d processes, sampling every %d seconds, forwarding heartbeats from %s.",
+		startedWith(reached), bench.settings.APIURL, bench.settings.BenchID,
 		len(config.WatchList), config.SamplingIntervalSeconds,
 		d.HooksState.Root,
 	)
 
 	if !d.reportsBench() {
-		return d.forwardHeartbeats(ctx, bench, d.Out)
+		return d.serveHeartbeats(ctx, bench, answer)
 	}
 
 	out := &sharedWriter{w: d.Out}
@@ -48,6 +53,34 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		return err
 	}
 	return d.serveAll(ctx, bench, sampler, out)
+}
+
+// serveHeartbeats forwards heartbeats beside a poll of the bench's config, which
+// replaces the kept config a start without Dash was made from.
+func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer dash.ConfigAnswer) error {
+	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	if err != nil {
+		return err
+	}
+	out := &sharedWriter{w: d.Out}
+	poller := &sampling.ConfigPoller{
+		Dash:    benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
+		ETag:    answer.ETag,
+		Poll:    d.Timing.ConfigPoll,
+		Changed: func(changed dash.ConfigAnswer) { d.cacheConfig(bench, changed) },
+		Out:     out,
+	}
+
+	running, stop := context.WithCancel(ctx)
+	defer stop()
+
+	var polled sync.WaitGroup
+	polled.Go(func() { poller.Run(running) })
+
+	err = d.forwardHeartbeats(running, bench, out)
+	stop()
+	polled.Wait()
+	return err
 }
 
 // serveAll runs the sampler beside the heartbeat forwarder. If either stops
@@ -96,4 +129,11 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 		},
 	}
 	return forwarder.Run(ctx)
+}
+
+func startedWith(reached bool) string {
+	if reached {
+		return "Connected to"
+	}
+	return "Starting from the last config for"
 }

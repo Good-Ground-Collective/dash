@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 )
 
@@ -109,14 +109,9 @@ func refusedAsInvalid(err error) bool {
 	}
 }
 
-// backoff doubles from the shortest wait with each failure in a row, capped at
-// the longest, and is spread by up to half so benches don't retry in step.
+// backoff is the wait after the failures-th failure in a row.
 func (s *Sampler) backoff(failures int) time.Duration {
-	ceiling := s.timing.MinBackoff
-	for range min(failures-1, 30) {
-		ceiling = min(ceiling*2, s.timing.MaxBackoff)
-	}
-	return time.Duration(float64(ceiling) * (0.5 + rand.Float64()/2))
+	return backoff.Delay(failures, s.timing.MinBackoff, s.timing.MaxBackoff)
 }
 
 // sleep waits for d and reports false if ctx ended first.

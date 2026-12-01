@@ -16,7 +16,11 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
 - `bench-daemon run` loads the pairing, checks it by fetching the bench's
   config, and keeps running until it receives SIGINT or SIGTERM. While it
   runs it forwards the agents' heartbeats to Dash (see below) and reports what
-  the bench is and how it is doing (see Reporting the bench).
+  the bench is and how it is doing (see Reporting the bench). If Dash cannot
+  be reached at start it stays up: it starts from the last config it kept in
+  `last-config.json` beside the metrics backlog, or with none waits and retries
+  the fetch, doubling the wait from 1 second up to 5 minutes and logging each
+  failure. A key Dash rejects still ends it.
 - `bench-daemon install` makes the daemon a service of the operating system,
   so the bench reports from boot or login without a terminal open, and then
   starts it. It refuses until the bench is paired. Installing again replaces
@@ -83,7 +87,9 @@ the heartbeats.
   update calls.
 - **The config** is fetched at start and then polled every 60 seconds with its
   `ETag`, so a poll with nothing changed costs no body. A new watch list applies
-  at the next report and a new interval at the next sample.
+  at the next report and a new interval at the next sample. The last config is
+  kept on disk, so a start while Dash is down begins from it and the poll
+  replaces it once Dash answers.
 
 ### While Dash is unreachable
 

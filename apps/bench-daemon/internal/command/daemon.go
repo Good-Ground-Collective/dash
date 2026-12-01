@@ -65,6 +65,11 @@ type Daemon struct {
 	// while Dash is unreachable. Empty keeps them in memory only.
 	BacklogPath string
 
+	// ConfigCachePath is the file that keeps the last config Dash sent, so `run`
+	// can start from it while Dash is unreachable. Empty keeps none, and `run`
+	// then waits for Dash before it starts.
+	ConfigCachePath string
+
 	// Timing sets how often `run` reports. The zero value is the defaults.
 	Timing sampling.Timing
 

@@ -2,11 +2,14 @@ package sampling
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backlog"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -51,29 +54,76 @@ func (s *Sampler) watchList() []string {
 	return slices.Clone(s.live.get().WatchList)
 }
 
-// runConfig asks Dash for the bench's config again every poll, sending the
-// ETag of the one it holds so an unchanged config costs no body, and follows a
-// changed one: the watch list at the next report and the interval at the next
-// sample.
-func (s *Sampler) runConfig(ctx context.Context) {
-	for sleep(ctx, s.timing.ConfigPoll) {
-		answer, err := s.dash.FetchConfig(ctx, s.etag)
+// ConfigFetcher asks Dash for the bench's config, sending the ETag of the one
+// held so an unchanged config costs no body.
+type ConfigFetcher interface {
+	FetchConfig(ctx context.Context, etag string) (dash.ConfigAnswer, error)
+}
+
+// ConfigPoller asks Dash for the bench's config again every Poll and hands each
+// changed one to Changed. It says once when requests start failing and once when
+// they recover. It is how the Sampler follows the config, and how a daemon that
+// only forwards heartbeats refreshes the config it started from.
+type ConfigPoller struct {
+	Dash ConfigFetcher
+
+	// ETag is the ETag of the config already held.
+	ETag string
+
+	// Poll is the time between requests. Default 60 seconds.
+	Poll time.Duration
+
+	// Changed is called with each config Dash sends that replaces the one held.
+	Changed func(dash.ConfigAnswer)
+
+	// Out receives the lines about requests failing and recovering. Nil discards them.
+	Out io.Writer
+}
+
+// Run polls until ctx ends.
+func (p *ConfigPoller) Run(ctx context.Context) {
+	const kind = "config requests"
+	var failing bool
+
+	for sleep(ctx, orDefault(p.Poll, time.Minute)) {
+		answer, err := p.Dash.FetchConfig(ctx, p.ETag)
 		if ctx.Err() != nil {
 			return
 		}
 		if err != nil {
-			s.noteFailure("config requests", err)
+			if !failing && p.Out != nil {
+				fmt.Fprintf(p.Out, "could not send %s, will try again: %v\n", kind, err)
+			}
+			failing = true
 			continue
 		}
-		s.noteSuccess("config requests")
+		if failing && p.Out != nil {
+			fmt.Fprintf(p.Out, "%s are reaching Dash again\n", kind)
+		}
+		failing = false
 
 		if answer.NotModified {
 			continue
 		}
-		s.etag = answer.ETag
-		s.live.set(answer.Config.Payload)
-		s.backlog.Resize(backlog.CapacityFor(s.sampleInterval()))
-		s.say("Dash changed the bench config: watching %d processes, sampling every %d seconds.",
-			len(answer.Config.Payload.WatchList), int(s.sampleInterval()/time.Second))
+		p.ETag = answer.ETag
+		if p.Changed != nil {
+			p.Changed(answer)
+		}
 	}
+}
+
+// runConfig follows the config Dash holds for the bench: the watch list at the
+// next report and the interval at the next sample.
+func (s *Sampler) runConfig(ctx context.Context) {
+	s.configPoller.Run(ctx)
+}
+
+func (s *Sampler) configChanged(answer dash.ConfigAnswer) {
+	s.live.set(answer.Config.Payload)
+	if s.changed != nil {
+		s.changed(answer)
+	}
+	s.backlog.Resize(backlog.CapacityFor(s.sampleInterval()))
+	s.say("Dash changed the bench config: watching %d processes, sampling every %d seconds.",
+		len(answer.Config.Payload.WatchList), int(s.sampleInterval()/time.Second))
 }
