@@ -8,7 +8,8 @@ const wontDoName =
   /won[’']?t\s*(?:do|fix)|cancel{1,2}ed|duplicate|not\s+planned/iu;
 const reviewName = /review|verif|\bqa\b/iu;
 const doneName = /^(?:done|completed?|shipped|released|merged|closed)$/iu;
-const doingName = /progress|doing|started|active|develop/iu;
+const doingName =
+  /\b(?:progress|doing|(?<!not\s+)started|active|develop\w*)\b/iu;
 
 /**
  * The stage a status belongs to when nobody has said otherwise. A name like “Won’t Do”,
