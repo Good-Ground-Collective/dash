@@ -64,10 +64,12 @@ export class HomeFeed {
     return HomeFeed.newestFirst([...reviews, ...failing]);
   }
 
-  /** What happened in the past 24 hours: the viewer's pull requests merged, the releases published and the agent sessions completed, grouped by the epic they moved, with at most six items on top. */
+  /** What happened in the past 24 hours: the viewer's pull requests merged, the releases published and the agent sessions completed, grouped by the epic they moved, with at most six items on top. Finished agent sessions don't depend on GitHub, so when the feed isn't ready they stand alone. */
   get sinceYesterday(): SinceYesterdayGroup[] {
-    if (this.state.status === 'failed') return [];
-    const { recentMerges, releases } = this.state.feed;
+    const { recentMerges, releases } =
+      this.state.status === 'loaded' && this.status === 'ready'
+        ? this.state.feed
+        : { recentMerges: [], releases: [] };
 
     return new SinceYesterdayGroups({
       merges: recentMerges,

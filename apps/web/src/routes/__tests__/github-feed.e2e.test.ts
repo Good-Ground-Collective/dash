@@ -16,6 +16,13 @@ class Feed {
     );
   }
 
+  /** Which agent sessions Mission Control reports, apart from GitHub. */
+  static async sessions(name: 'empty' | 'finished'): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/agents/__stub/scenario?name=${name}`,
+    );
+  }
+
   static needsYou(): ReturnType<Page['getByRole']> {
     return page.getByRole('region', { name: 'Needs you', exact: true });
   }
@@ -45,6 +52,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
 
 test.beforeEach(async () => {
   await Feed.scenario('populated');
+  await Feed.sessions('empty');
 });
 
 test('before any connection, home and the GitHub page point to Connect GitHub', async () => {
@@ -178,7 +186,7 @@ test('Needs you says so when nothing waits on you', async () => {
   await expect(Feed.needsYou()).toContainText('Nothing needs you');
   await expect(
     page.getByRole('region', { name: 'Since yesterday' }),
-  ).toContainText('Nothing merged or released in the last 24 hours');
+  ).toContainText('Nothing merged, released or finished in the last 24 hours');
 });
 
 test('the GitHub page lists review requests oldest first with checks, freshness and the last error', async () => {
@@ -309,9 +317,9 @@ test('when the feed fails, home still renders with an inline error', async () =>
       .filter({ hasText: 'GitHub activity didn’t load' }),
   ).toBeVisible();
   const since = page.getByRole('region', { name: 'Since yesterday' });
-  await expect(since).toContainText('No GitHub activity to show');
+  await expect(since).toContainText('GitHub activity didn’t load');
   await expect(since).not.toContainText('Nothing merged');
-  await expect(since).not.toContainText('GitHub activity didn’t load');
+  await expect(since.locator('[data-group]')).toHaveCount(0);
   await page.goto('/github');
   await expect(
     page.getByRole('status').filter({ hasText: 'GitHub activity didn’t load' }),

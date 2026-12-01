@@ -248,7 +248,7 @@ test('a quiet day keeps the empty state', async () => {
   await page.goto('/');
 
   await expect(Since.region()).toContainText(
-    'Nothing merged or released in the last 24 hours',
+    'Nothing merged, released or finished in the last 24 hours',
   );
   await expect(Since.region().getByRole('button')).toHaveCount(0);
 });
@@ -327,3 +327,24 @@ test('the group holds at 390 px with no sideways scroll and 44 px targets', asyn
   for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
   await page.setViewportSize({ width: 1280, height: 800 });
 });
+
+for (const [scenario, notice] of [
+  ['failing', 'GitHub activity didn’t load'],
+  ['first-sync', 'No GitHub activity to show'],
+] as const) {
+  test(`with the ${scenario} feed, the notice shows with or without finished sessions`, async () => {
+    await Feed.scenario(scenario);
+    await Finished.sessions('finished');
+    await Since.open();
+
+    await expect(Since.region()).toContainText(notice);
+    await expect(Finished.group()).toHaveCount(1);
+
+    await Finished.sessions('empty');
+    await Since.open();
+
+    await expect(Since.region()).toContainText(notice);
+    await expect(Since.region()).not.toContainText('Nothing merged');
+    await expect(Since.region().locator('[data-group]')).toHaveCount(0);
+  });
+}

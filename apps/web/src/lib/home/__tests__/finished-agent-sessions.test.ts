@@ -3,6 +3,8 @@ import { SampleFeed } from '#lib/github-feed/__tests__/support/sample-feed.ts';
 import { Fixtures } from '#lib/home/__tests__/support/since-yesterday-fixtures.ts';
 import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
 import { SampleAgentSessions } from '#lib/agents/__tests__/support/sample-agent-sessions.ts';
+import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
+import { HomeFeed } from '#lib/home/home-feed.ts';
 import {
   FinishedAgentSessions,
   maxFinishedSessionRows,
@@ -116,12 +118,6 @@ const sevenEpics = SampleObjectives.initiative({
 });
 
 describe('SinceYesterdayGroups finished agent sessions', () => {
-  const finished = (id: string, minutes: number, benchId: string) =>
-    SampleAgentSessions.session(id, {
-      benchId,
-      parent: { status: 'complete', minutes },
-    });
-
   it('adds one group counting the sessions that completed in the last day, after Releases', () => {
     const groups = Fixtures.groups({
       merges: [Fixtures.merge({ id: 'm1' })],
@@ -130,9 +126,9 @@ describe('SinceYesterdayGroups finished agent sessions', () => {
       ],
       objectives: null,
       agentSessions: [
-        finished('a', 10, 'studio'),
-        finished('b', 20, 'lab'),
-        finished('stale', 25 * 60, 'lab'),
+        done('a', 10, 'studio'),
+        done('b', 20, 'lab'),
+        done('stale', 25 * 60, 'lab'),
         SampleAgentSessions.session('failed', {
           parent: { status: 'failed', minutes: 5 },
         }),
@@ -160,7 +156,7 @@ describe('SinceYesterdayGroups finished agent sessions', () => {
     const groups = Fixtures.groups({
       merges: [Fixtures.merge({ id: 'm1' })],
       objectives: null,
-      agentSessions: [finished('stale', 25 * 60, 'lab')],
+      agentSessions: [done('stale', 25 * 60, 'lab')],
     });
 
     expect(groups.map(({ kind }) => kind)).toEqual(['other-merges']);
@@ -168,12 +164,6 @@ describe('SinceYesterdayGroups finished agent sessions', () => {
 });
 
 describe('SinceYesterdayGroups finished agent sessions under the cap', () => {
-  const finished = (id: string, minutes: number, benchId: string) =>
-    SampleAgentSessions.session(id, {
-      benchId,
-      parent: { status: 'complete', minutes },
-    });
-
   it('keeps its place among the six items by folding epics first', () => {
     const groups = Fixtures.groups({
       merges: [
@@ -181,7 +171,7 @@ describe('SinceYesterdayGroups finished agent sessions under the cap', () => {
         Fixtures.merge({ id: 'o1' }),
       ],
       objectives: Fixtures.state([sevenEpics]),
-      agentSessions: [finished('a', 10, 'studio')],
+      agentSessions: [done('a', 10, 'studio')],
     });
 
     expect(groups).toHaveLength(6);
@@ -190,5 +180,48 @@ describe('SinceYesterdayGroups finished agent sessions under the cap', () => {
       'agent-sessions',
       'other-merges',
     ]);
+  });
+});
+
+/** Home's Since yesterday for a GitHub state, with or without a session that finished ten minutes ago. */
+class Home {
+  static kinds(state: GithubFeedState, finishedOne: boolean): string[] {
+    const agentSessions = finishedOne ? [done('one', 10, 'studio')] : [];
+    return new HomeFeed({ state, now, agentSessions }).sinceYesterday.map(
+      ({ kind }) => kind,
+    );
+  }
+}
+
+const failed: GithubFeedState = { status: 'failed' };
+const notConnected: GithubFeedState = {
+  status: 'loaded',
+  feed: SampleFeed.feed({ connections: [] }),
+};
+const firstSync: GithubFeedState = {
+  status: 'loaded',
+  feed: SampleFeed.feed({
+    connections: [SampleFeed.connection({ lastSyncedAt: null })],
+    recentMerges: [SampleFeed.pull({ id: 'merged', mergedAt: now })],
+  }),
+};
+
+describe('HomeFeed sinceYesterday finished agent sessions without GitHub', () => {
+  it('returns just the sessions group when the feed failed', () => {
+    expect(Home.kinds(failed, true)).toEqual(['agent-sessions']);
+  });
+
+  it('returns no group when the feed failed and nothing finished', () => {
+    expect(Home.kinds(failed, false)).toEqual([]);
+  });
+
+  it('returns just the sessions group when GitHub is not connected', () => {
+    expect(Home.kinds(notConnected, true)).toEqual(['agent-sessions']);
+    expect(Home.kinds(notConnected, false)).toEqual([]);
+  });
+
+  it('returns just the sessions group during the first sync, whatever merges the feed holds', () => {
+    expect(Home.kinds(firstSync, true)).toEqual(['agent-sessions']);
+    expect(Home.kinds(firstSync, false)).toEqual([]);
   });
 });

@@ -28,11 +28,12 @@
 
 <HomeSection id="since-yesterday-title" title="Since yesterday">
   {#snippet aside()}Last 24 hours{/snippet}
-  {#if status !== 'ready'}
-    <p class="empty">No GitHub activity to show</p>
-  {:else if groups.length === 0}
-    <p class="empty">Nothing merged or released in the last 24 hours</p>
-  {:else}
+  {#if status === 'failed'}
+    <p class="empty" role="status">GitHub activity didn’t load</p>
+  {:else if status !== 'ready'}
+    <p class="empty" role="status">No GitHub activity to show</p>
+  {/if}
+  {#if groups.length > 0}
     <ul class="groups">
       {#each groups as group (group.id)}
         <SinceYesterdayGroupItem
@@ -42,6 +43,10 @@
         />
       {/each}
     </ul>
+  {:else if status === 'ready'}
+    <p class="empty">
+      Nothing merged, released or finished in the last 24 hours
+    </p>
   {/if}
 </HomeSection>
 
