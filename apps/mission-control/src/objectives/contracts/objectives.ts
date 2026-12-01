@@ -125,6 +125,11 @@ export const initiativeObjectiveSchema = objectiveSchema.extend({
   tasks: epicTasksSchema.describe(
     'The tasks of an epic that stands alone because it sits in no initiative, which is then listed as one. Empty for an initiative.',
   ),
+  standalone: z
+    .boolean()
+    .describe(
+      'True for an epic listed as an initiative because it sits in no initiative.',
+    ),
 });
 
 export const objectivesConnectionSchema = z.object({

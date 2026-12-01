@@ -15,7 +15,7 @@ export class BriefingObjectiveSections {
       .slice(0, briefingLimits.initiatives)
       .map((initiative) => ({
         initiative: BriefingObjectiveSections.objective({
-          kind: 'initiative',
+          kind: initiative.standalone ? 'epic' : 'initiative',
           objective: initiative,
         }),
         epics: initiative.epics

@@ -262,11 +262,18 @@ describe('ObjectiveRollup epics in no initiative', () => {
     expect(loose).toMatchObject({
       provider: 'jira',
       epics: [],
+      standalone: true,
       progress: { source: 'tracker', done: 1, total: 3 },
       nextTicket: { id: 'T3' },
     });
     expect(loose?.tasks.items.map(({ id }) => id)).toEqual(['T2', 'T3', 'T1']);
     expect(loose).not.toHaveProperty('dueAfterInitiative');
+  });
+
+  it('marks only an epic listed on its own as standalone', () => {
+    expect(rolled.find(({ id }) => id === 'PVT_launch')?.standalone).toBe(
+      false,
+    );
   });
 
   it('gives a real initiative no tasks of its own', () => {

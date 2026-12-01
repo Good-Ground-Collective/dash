@@ -8,7 +8,7 @@ const drizzleRateLimitPauseRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** The pause a provider's rate limit puts on a connection, shared by every read made with its credential so a limit hit by one holds back all of them. */
+/** The pause a provider's rate limit puts on a connection. Honoured by the objectives read and the Jira due-issues read, so a limit hit by one holds back the other; other reads, such as the GitHub feed reconcile, keep their own pause. */
 export interface RateLimitPauseRepository {
   /** When reads of the connection may start again, or null when it was never paused. A time already past means the pause is over: callers compare it with now. */
   pausedUntil(props: { connectionId: string }): Promise<Date | null>;

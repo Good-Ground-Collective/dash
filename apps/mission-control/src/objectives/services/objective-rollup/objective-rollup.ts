@@ -125,6 +125,7 @@ export class ObjectiveRollup {
       }),
       epics,
       tasks: { items: [], total: 0, urls: [] },
+      standalone: false,
     };
   }
 
@@ -137,7 +138,7 @@ export class ObjectiveRollup {
       ...props,
       initiativeDue: null,
     });
-    return { ...epic, epics: [] };
+    return { ...epic, epics: [], standalone: true };
   }
 
   private static epic(props: {

@@ -54,7 +54,7 @@ describe('BriefingObjectiveSections Jira work', () => {
         url: 'https://acme.atlassian.net/browse/DL-11',
       },
       {
-        kind: 'initiative',
+        kind: 'epic',
         provider: 'jira',
         title: 'Standalone epic',
         url: 'https://acme.atlassian.net/browse/DL-12',
