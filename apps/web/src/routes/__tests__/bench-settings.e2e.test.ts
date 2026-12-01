@@ -130,7 +130,7 @@ test('an interval Mission Control refuses shows its error on that bench only', a
   await expect(Section.bench('New bench').getByRole('alert')).toHaveCount(0);
 });
 
-test('a harness that is behind offers Update on a bench paired for updates, and asking shows it pending', async () => {
+test('a harness that is behind offers Update on a bench paired for updates, a current one does not, and asking shows it pending', async () => {
   const harnesses = Section.bench('Studio Mac').getByRole('list', {
     name: 'Harnesses on Studio Mac',
   });
@@ -139,12 +139,10 @@ test('a harness that is behind offers Update on a bench paired for updates, and 
     .filter({ hasText: 'Claude Code' });
   await expect(claude).toContainText('2.1.0');
   await expect(claude).toContainText('2.2.0 available');
-  await expect(
-    harnesses
-      .getByRole('listitem')
-      .filter({ hasText: 'Codex' })
-      .getByRole('button', { name: /^Update/u }),
-  ).toBeVisible();
+  await expect(claude.getByRole('button', { name: /^Update/u })).toBeVisible();
+  const codex = harnesses.getByRole('listitem').filter({ hasText: 'Codex' });
+  await expect(codex).toContainText('Up to date');
+  await expect(codex.getByRole('button', { name: /^Update/u })).toHaveCount(0);
 
   await claude.getByRole('button', { name: /^Update/u }).click();
 

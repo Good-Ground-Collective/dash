@@ -212,7 +212,7 @@ What gets reported, and when, belongs to the heartbeat and telemetry discussions
 
 ## Bench messages
 
-The bench daemon and Mission Control exchange these messages, all at `1.0`. The daemon is written in Go and builds against the generated structs, so both sides share one definition.
+The bench daemon and Mission Control exchange these messages, `bench.command-result` at `2.0` and the rest at `1.0`. The daemon is written in Go and builds against the generated structs, so both sides share one definition.
 
 | Kind                   | Export               | What it holds                                                                                                                                                                                                                        |
 | ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

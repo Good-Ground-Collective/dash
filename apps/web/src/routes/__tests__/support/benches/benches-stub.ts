@@ -120,7 +120,7 @@ export class BenchesStub {
             commandId: update.commandId,
             harnessId,
             status: 'pending',
-            requestedAt: '2026-11-30T12:00:00.000Z',
+            requestedAt: new Date().toISOString(),
             completedAt: null,
             exitStatus: null,
             outputTail: null,

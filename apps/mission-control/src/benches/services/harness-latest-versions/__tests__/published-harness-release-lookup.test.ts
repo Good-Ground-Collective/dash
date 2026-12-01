@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PublishedHarnessReleaseLookup } from '#src/benches/services/harness-latest-versions/published-harness-release-lookup.ts';
+import {
+  lookupTimeoutMilliseconds,
+  PublishedHarnessReleaseLookup,
+} from '#src/benches/services/harness-latest-versions/published-harness-release-lookup.ts';
 
 /** `fetch` stood in for, so tests never reach npm or GitHub. */
 class StubbedFetch {
@@ -16,12 +19,31 @@ class StubbedFetch {
     return stub;
   }
 
+  /** A publisher that never answers, so the request ends only when its signal aborts. */
+  static hanging(): void {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => {
+              reject(init.signal.reason);
+            });
+          }),
+      ),
+    );
+  }
+
   static failing(): void {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
   }
 }
 
+/** The web client's `timeoutMs` default in `apps/web/src/lib/api/benches/harness-updates.ts`. */
+const webTimeoutMilliseconds = 5000;
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -80,5 +102,18 @@ describe('PublishedHarnessReleaseLookup when the publisher does not help', () =>
     await expect(
       new PublishedHarnessReleaseLookup().latest(publication),
     ).resolves.toBeNull();
+  });
+
+  it('gives up on a slow publisher well inside the web client’s budget, answering null', async () => {
+    vi.useFakeTimers();
+    StubbedFetch.hanging();
+
+    const answer = new PublishedHarnessReleaseLookup().latest(publication);
+    await vi.advanceTimersByTimeAsync(lookupTimeoutMilliseconds);
+
+    await expect(answer).resolves.toBeNull();
+    expect(lookupTimeoutMilliseconds).toBeLessThanOrEqual(
+      webTimeoutMilliseconds - 2000,
+    );
   });
 });

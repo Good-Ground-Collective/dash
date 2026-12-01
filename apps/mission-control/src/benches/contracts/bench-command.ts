@@ -10,7 +10,7 @@ import { benchCommandStatusSchema } from '#src/benches/definitions/bench-command
 /** `bench.command` at any 1.x version. A payload carrying `command`, `commandLine` or `args` is refused. */
 export const benchCommandMessageSchema = benchCommand.schema;
 
-/** `bench.command-result` at any 1.x version. */
+/** `bench.command-result` at any 2.x version. */
 export const benchCommandResultMessageSchema = benchCommandResult.schema;
 
 export type BenchCommandMessage = z.infer<typeof benchCommandMessageSchema>;

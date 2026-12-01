@@ -19,7 +19,24 @@ export class InMemoryBenchCommands implements BenchCommandRepository {
     principalId: string;
     harnessId: string;
     requestedByUserId: string;
+    abandonedBefore: Date;
   }): Promise<BenchCommandRecord> {
+    for (const command of this.stored) {
+      if (
+        command.principalId === props.principalId &&
+        command.record.harnessId === props.harnessId &&
+        InMemoryBenchCommands.isUnfinished(command.record) &&
+        new Date(command.record.requestedAt) < props.abandonedBefore
+      ) {
+        command.record = {
+          ...command.record,
+          status: 'failed',
+          outputTail: 'The bench never answered this update.',
+          completedAt: new Date().toISOString(),
+        };
+      }
+    }
+
     const unfinished = this.stored.find(
       (command) =>
         command.principalId === props.principalId &&

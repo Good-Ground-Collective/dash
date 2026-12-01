@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { BenchCommandRecord } from '#src/benches/contracts/bench-command.ts';
@@ -19,11 +19,12 @@ export type BenchCommandEnding = Extract<
 >;
 
 export interface BenchCommandRepository {
-  /** Records that a person asked the bench to update the harness, and answers the record. A bench has one unfinished update per harness, so asking again while one is pending or running answers that one. */
+  /** Records that a person asked the bench to update the harness, and answers the record. A bench has one unfinished update per harness, so asking again while one is pending or running answers that one, unless it was requested before `abandonedBefore`: that one is ended as failed, unanswered, and the new request is recorded in its place. */
   request(props: {
     principalId: string;
     harnessId: string;
     requestedByUserId: string;
+    abandonedBefore: Date;
   }): Promise<BenchCommandRecord>;
   /** Marks every pending update of the bench as running, and answers all its unfinished ones, oldest first. */
   claimUnfinished(props: {
@@ -58,34 +59,53 @@ export class DrizzleBenchCommandRepository implements BenchCommandRepository {
     principalId: string;
     harnessId: string;
     requestedByUserId: string;
+    abandonedBefore: Date;
   }): Promise<BenchCommandRecord> {
-    const [created] = await this.database.orm
-      .insert(benchCommandTable)
-      .values({
-        serviceProfileId: props.principalId,
-        harnessId: props.harnessId,
-        requestedByUserId: props.requestedByUserId,
-      })
-      .onConflictDoNothing()
-      .returning();
-    if (created !== undefined) {
-      return BenchCommandRows.record(created);
-    }
+    return this.database.orm.transaction(async (transaction) => {
+      await transaction
+        .update(benchCommandTable)
+        .set({
+          status: 'failed',
+          outputTail: 'The bench never answered this update.',
+          completedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(benchCommandTable.serviceProfileId, props.principalId),
+            eq(benchCommandTable.harnessId, props.harnessId),
+            inArray(benchCommandTable.status, ['pending', 'running']),
+            lt(benchCommandTable.requestedAt, props.abandonedBefore),
+          ),
+        );
 
-    const [existing] = await this.database.orm
-      .select()
-      .from(benchCommandTable)
-      .where(
-        and(
-          eq(benchCommandTable.serviceProfileId, props.principalId),
-          eq(benchCommandTable.harnessId, props.harnessId),
-          inArray(benchCommandTable.status, ['pending', 'running']),
-        ),
-      );
-    if (existing === undefined) {
-      throw new BenchCommandRaceError();
-    }
-    return BenchCommandRows.record(existing);
+      const [created] = await transaction
+        .insert(benchCommandTable)
+        .values({
+          serviceProfileId: props.principalId,
+          harnessId: props.harnessId,
+          requestedByUserId: props.requestedByUserId,
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (created !== undefined) {
+        return BenchCommandRows.record(created);
+      }
+
+      const [existing] = await transaction
+        .select()
+        .from(benchCommandTable)
+        .where(
+          and(
+            eq(benchCommandTable.serviceProfileId, props.principalId),
+            eq(benchCommandTable.harnessId, props.harnessId),
+            inArray(benchCommandTable.status, ['pending', 'running']),
+          ),
+        );
+      if (existing === undefined) {
+        throw new BenchCommandRaceError();
+      }
+      return BenchCommandRows.record(existing);
+    });
   }
 
   async claimUnfinished(props: {

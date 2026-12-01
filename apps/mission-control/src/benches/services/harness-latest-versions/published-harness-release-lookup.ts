@@ -4,10 +4,13 @@ import type { HarnessPublication } from '#src/benches/definitions/bench-harness-
 import { HarnessVersions } from '#src/benches/definitions/harness-versions/harness-versions.ts';
 import type { HarnessReleaseLookup } from '#src/benches/services/harness-latest-versions/harness-release-lookup.ts';
 
-const lookupTimeoutMilliseconds = 5000;
+/** Kept well under the web client's 5000 ms budget, so a slow publisher leaves the matrix time to answer with the version unknown. */
+export const lookupTimeoutMilliseconds = 2000;
 
 const npmLatestSchema = z.object({ version: z.string() });
-const githubLatestReleaseSchema = z.object({ tag_name: z.string() });
+const githubLatestReleaseSchema = z
+  .object({ tag_name: z.string() })
+  .transform(({ tag_name: tagName }) => ({ tagName }));
 
 /** Asks the npm registry for a package's `latest` version and GitHub for a repository's latest release, with no credentials. */
 export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
@@ -36,7 +39,7 @@ export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
       url: `https://api.github.com/repos/${repository}/releases/latest`,
       schema: githubLatestReleaseSchema,
     });
-    return answer?.tag_name ?? null;
+    return answer?.tagName ?? null;
   }
 
   private async read<Answer>(props: {

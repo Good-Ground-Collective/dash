@@ -35,8 +35,18 @@ afterAll(async () => {
 
 /** Calls to the repository as the tests make them. */
 class Commands {
-  static ask(harnessId: string, principalId: string = benchIds.studioMac) {
-    return { principalId, harnessId, requestedByUserId: benchIds.owner };
+  /** A request that nothing counts as abandoned, unless `abandonedBefore` says when. */
+  static ask(
+    harnessId: string,
+    principalId: string = benchIds.studioMac,
+    abandonedBefore: Date = new Date(0),
+  ) {
+    return {
+      principalId,
+      harnessId,
+      requestedByUserId: benchIds.owner,
+      abandonedBefore,
+    };
   }
 
   static ending(commandId: string, harnessId: string) {
@@ -91,6 +101,49 @@ withDatabase('DrizzleBenchCommandRepository requests', () => {
     expect(found.map((command) => command.commandId).sort()).toEqual(
       [latest.commandId, codex.commandId].sort(),
     );
+  });
+});
+
+withDatabase('DrizzleBenchCommandRepository abandoned requests', () => {
+  const anHourFromNow = () => new Date(Date.now() + 60 * 60 * 1000);
+
+  it.each(['pending', 'running'] as const)(
+    'ends a %s update older than the cutoff and records the new request in its place',
+    async (status) => {
+      const { commands } = BenchRecordsDatabase.required(store);
+      const stale = await commands.request(Commands.ask('claude-code'));
+      if (status === 'running') {
+        await commands.claimUnfinished({ principalId: benchIds.studioMac });
+      }
+
+      const fresh = await commands.request(
+        Commands.ask('claude-code', benchIds.studioMac, anHourFromNow()),
+      );
+      const latest = await commands.latestPerHarness({
+        principalId: benchIds.studioMac,
+      });
+
+      expect(fresh.commandId).not.toBe(stale.commandId);
+      expect(fresh.status).toBe('pending');
+      expect(latest.map((command) => command.commandId)).toEqual([
+        fresh.commandId,
+      ]);
+      await expect(
+        commands.complete(Commands.ending(stale.commandId, 'claude-code')),
+      ).resolves.toBeNull();
+    },
+  );
+
+  it('refuses a new request over an update still inside the cutoff, answering the one in progress', async () => {
+    const { commands } = BenchRecordsDatabase.required(store);
+    const inProgress = await commands.request(Commands.ask('claude-code'));
+
+    const again = await commands.request(
+      Commands.ask('claude-code', benchIds.studioMac, new Date(Date.now() - 1)),
+    );
+
+    expect(again.commandId).toBe(inProgress.commandId);
+    expect(again.status).toBe('pending');
   });
 });
 

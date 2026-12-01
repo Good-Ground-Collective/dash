@@ -6,6 +6,7 @@ import type {
   BenchCommandRecord,
   BenchHarnessMatrix,
 } from '#src/benches/contracts/bench-command.ts';
+import { benchCommandAbandonedAfterMilliseconds } from '#src/benches/definitions/bench-command-statuses/bench-command-statuses.ts';
 import { benchHarnessReleases } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
 import { HarnessVersions } from '#src/benches/definitions/harness-versions/harness-versions.ts';
 import {
@@ -22,6 +23,10 @@ const ownedHarnessUpdatesPropsSchema = z.object({
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   commands: z.custom<BenchCommandRepository>(),
   versions: z.custom<HarnessLatestVersions>(),
+  now: z
+    .custom<() => Date>((value) => value instanceof Function)
+    .default(() => () => new Date())
+    .describe('The clock, set by tests.'),
 });
 
 export interface HarnessUpdates {
@@ -44,6 +49,7 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
   private readonly states: Pick<BenchStateRepository, 'find'>;
   private readonly commands: BenchCommandRepository;
   private readonly versions: HarnessLatestVersions;
+  private readonly now: () => Date;
 
   constructor(props: z.input<typeof ownedHarnessUpdatesPropsSchema>) {
     const parsed = ownedHarnessUpdatesPropsSchema.parse(props);
@@ -51,6 +57,7 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
     this.states = parsed.states;
     this.commands = parsed.commands;
     this.versions = parsed.versions;
+    this.now = parsed.now;
   }
 
   async matrix(props: {
@@ -114,6 +121,9 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
       principalId: bench.id,
       harnessId: props.harnessId,
       requestedByUserId: props.ownerUserId,
+      abandonedBefore: new Date(
+        this.now().getTime() - benchCommandAbandonedAfterMilliseconds,
+      ),
     });
   }
 
