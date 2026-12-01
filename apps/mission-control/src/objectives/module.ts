@@ -11,7 +11,11 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
+import { ObjectivesSettingsRoutes } from '#src/objectives/exposures/objectives-settings-routes/objectives-settings-routes.ts';
+import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
+import { DrizzleObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
+import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
@@ -27,6 +31,7 @@ import {
 import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
 
 const objectivesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
@@ -34,6 +39,7 @@ const objectivesModulePropsSchema = z.object({
   writer: z.custom<ObjectiveRecordWriter>(),
   overlays: z.custom<ObjectiveOverlayRepository>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
+  settings: z.custom<ObjectivesSettingsRepository>(),
   attention: z.custom<ObjectiveAttention>(),
   tracking: z
     .custom<ObjectiveTracking>()
@@ -46,7 +52,7 @@ const objectivesModulePropsSchema = z.object({
 /**
  * Objectives: initiatives, epics and tickets read from each GitHub installation and each followed Jira site
  * through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay beside
- * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, and the resolve route for orphaned overlays.
+ * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose.
  */
 export class ObjectivesModule
   implements
@@ -104,8 +110,13 @@ export class ObjectivesModule
       }),
       identity: props.identity,
     });
+    const settingsRoutes = new ObjectivesSettingsRoutes({
+      settings: props.settings,
+      identity: props.identity,
+    });
     this.plugin = async (app) => {
       routes.register(app);
+      settingsRoutes.register(app);
     };
   }
 
@@ -138,5 +149,13 @@ export class ObjectivesModule
 
   registerWorkflows(): void {
     this.workflows.registerWorkflows();
+  }
+
+  /** The repositories the module keeps in `database` that nothing else reads: the orphaned overlays and each person's chosen filter. */
+  static storedIn(props: { database: Database }) {
+    return {
+      orphans: new DrizzleObjectiveOrphanRepository(props),
+      settings: new DrizzleObjectivesSettingsRepository(props),
+    };
   }
 }

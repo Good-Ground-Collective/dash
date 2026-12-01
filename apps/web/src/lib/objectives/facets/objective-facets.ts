@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import type {
-  EpicObjective,
-  InitiativeObjective,
+import {
+  type EpicObjective,
+  type InitiativeObjective,
+  priorityFacetValues,
 } from '#lib/api/objectives-contracts.ts';
 import {
   type DueBucket,
@@ -14,7 +15,7 @@ export const sourceParam = 'source';
 export const priorityParam = 'priority';
 export const dueParam = 'due';
 
-export const priorityFacetValues = ['P1', 'P2', 'P3', 'none'] as const;
+export { priorityFacetValues };
 
 type PriorityFacetValue = (typeof priorityFacetValues)[number];
 
@@ -35,6 +36,12 @@ export const objectiveFacetsPropsSchema = z.object({
     .string()
     .describe('The viewer’s IANA zone, which decides what is overdue.'),
   now: z.date(),
+  remembers: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether the page opens on the filter last chosen. Turning a facet’s last value off then keeps its empty param in the link, so the empty choice is remembered too.',
+    ),
 });
 
 export type ObjectiveFacetsProps = z.input<typeof objectiveFacetsPropsSchema>;
@@ -81,10 +88,12 @@ export class ObjectiveFacets {
   private readonly url: FacetUrl;
   private readonly providers: readonly string[];
   private readonly today: string;
+  private readonly remembers: boolean;
 
   constructor(props: ObjectiveFacetsProps) {
     const parsed = objectiveFacetsPropsSchema.parse(props);
     this.url = parsed.url;
+    this.remembers = parsed.remembers;
     this.providers = [...new Set(parsed.providers)].sort();
     this.today = DueBuckets.today({
       now: parsed.now,
@@ -224,7 +233,8 @@ export class ObjectiveFacets {
 
   private hrefFor(param: string, values: readonly string[]): string {
     const query = new URLSearchParams(this.url.searchParams.toString());
-    if (values.length === 0) query.delete(param);
+    if (values.length === 0 && !this.remembers) query.delete(param);
+    else if (values.length === 0) query.set(param, '');
     else query.set(param, values.join(','));
     const search = query.toString();
     return search === '' ? this.url.pathname : `${this.url.pathname}?${search}`;

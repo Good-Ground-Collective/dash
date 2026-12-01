@@ -21,6 +21,12 @@ export const objectiveFilterTokensPropsSchema = z.object({
   url: z.custom<TokenUrl>(),
   filter: z.custom<ObjectiveFilter>(),
   facets: z.custom<ObjectiveFacets>(),
+  remembers: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether the page opens on the filter last chosen. Clear then keeps an empty `show` param, so the cleared choice is remembered instead of the saved filter coming back.',
+    ),
 });
 
 export type ObjectiveFilterTokensProps = z.input<
@@ -53,10 +59,12 @@ const filterParams = [showParam, sourceParam, priorityParam, dueParam];
 export class ObjectiveFilterTokens {
   readonly sections: FilterSection[];
   private readonly url: TokenUrl;
+  private readonly remembers: boolean;
 
   constructor(props: ObjectiveFilterTokensProps) {
     const parsed = objectiveFilterTokensPropsSchema.parse(props);
     this.url = parsed.url;
+    this.remembers = parsed.remembers;
     this.sections = [
       {
         name: 'show',
@@ -97,6 +105,7 @@ export class ObjectiveFilterTokens {
   get clearHref(): string {
     const query = new URLSearchParams(this.url.searchParams.toString());
     for (const param of filterParams) query.delete(param);
+    if (this.remembers) query.set(showParam, '');
     const search = query.toString();
     return search === '' ? this.url.pathname : `${this.url.pathname}?${search}`;
   }

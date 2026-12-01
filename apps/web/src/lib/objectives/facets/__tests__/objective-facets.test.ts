@@ -58,6 +58,24 @@ class Facets {
   }
 }
 
+describe('ObjectiveFacets links', () => {
+  it('keep an empty param when the page remembers its filter, so clearing it is remembered too', () => {
+    const facets = new ObjectiveFacets({
+      url: new URL('/objectives?priority=P1', 'http://localhost'),
+      providers: ['github'],
+      timeZone: 'UTC',
+      now: new Date('2026-12-02T12:00:00Z'),
+      remembers: true,
+    });
+
+    const p1 = facets.groups
+      .find(({ name }) => name === 'priority')
+      ?.options.find(({ value }) => value === 'P1');
+
+    expect(p1?.href).toBe('/objectives?priority=');
+  });
+});
+
 describe('ObjectiveFacets parsing', () => {
   it('reads each facet from its own parameter and ignores unknown values', () => {
     const facets = Facets.at('/?priority=P2,bogus,P1&due=week,never&source=x');
