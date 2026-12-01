@@ -12,6 +12,7 @@ import {
   userTable,
   verificationTable,
 } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { HashedDeviceCodes } from '#src/auth/repositories/auth-store/hashed-device-codes.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 /** The storage Better Auth reads and writes through: Drizzle in Postgres, or Better Auth's memory adapter in tests. */
@@ -22,12 +23,12 @@ export interface AuthStore {
   readonly storage: AuthStorage;
 }
 
-/** Better Auth's models in Mission Control's Postgres through Drizzle. Transactions are on, which the adapter leaves off by default, so multi-step writes such as setup enrolment commit or roll back together. */
+/** Better Auth's models in Mission Control's Postgres through Drizzle. Device codes are stored as hashes (see `HashedDeviceCodes`). Transactions are on, which the adapter leaves off by default, so multi-step writes such as setup enrolment commit or roll back together. */
 export class DrizzleAuthStore implements AuthStore {
   readonly storage: AuthStorage;
 
   constructor(props: { database: Database }) {
-    this.storage = drizzleAdapter(props.database.orm, {
+    const drizzle = drizzleAdapter(props.database.orm, {
       provider: 'pg',
       transaction: true,
       schema: {
@@ -42,5 +43,8 @@ export class DrizzleAuthStore implements AuthStore {
         deviceCode: deviceCodeTable,
       },
     });
+    const deviceCodes = new HashedDeviceCodes();
+    this.storage = (options: BetterAuthOptions) =>
+      deviceCodes.wrap(drizzle(options));
   }
 }
