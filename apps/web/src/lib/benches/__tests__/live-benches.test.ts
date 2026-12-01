@@ -13,6 +13,8 @@ import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 class Reads {
   listings: (BenchState[] | Error)[] = [];
   samples = new Map<string, BenchMetricSample[]>();
+  /** When set, each metrics read waits here until the test answers it. */
+  deferred: ((samples: BenchMetricSample[]) => void)[] | null = null;
 
   list = async (): Promise<BenchState[]> => {
     const answer = this.listings.shift() ?? [];
@@ -20,13 +22,21 @@ class Reads {
     return answer;
   };
 
-  metrics = async (props: { benchId: string }): Promise<BenchMetricSeries> => ({
-    benchId: props.benchId,
-    from: '2026-11-30T11:50:00.000Z',
-    to: '2026-11-30T12:00:00.000Z',
-    samples: this.samples.get(props.benchId) ?? [],
-    rollups: [],
-  });
+  metrics = async (props: { benchId: string }): Promise<BenchMetricSeries> => {
+    const samples =
+      this.deferred === null
+        ? (this.samples.get(props.benchId) ?? [])
+        : await new Promise<BenchMetricSample[]>((resolve) => {
+            this.deferred?.push(resolve);
+          });
+    return {
+      benchId: props.benchId,
+      from: '2026-11-30T11:50:00.000Z',
+      to: '2026-11-30T12:00:00.000Z',
+      samples,
+      rollups: [],
+    };
+  };
 }
 
 class Following {
@@ -119,6 +129,35 @@ describe('LiveBenches events', () => {
     expect(feed.benches[0]?.state.lastReportedAt).toBe(
       '2026-11-30T12:00:00.000Z',
     );
+  });
+});
+
+describe('LiveBenches overlapping sample reads', () => {
+  it('keeps a newer sample when an older read resolves after it', async () => {
+    const { feed, reads } = Following.of({ initial: [overview('mac')] });
+    reads.deferred = [];
+    feed.start();
+
+    Following.send(SampleBenches.state('mac'));
+    Following.send(SampleBenches.state('mac'));
+    await Following.flush();
+    const [first, second] = reads.deferred;
+    second?.([
+      SampleBenches.sample({
+        sampledAt: '2026-11-30T12:00:30.000Z',
+        cpuPercent: 70,
+      }),
+    ]);
+    await Following.flush();
+    first?.([
+      SampleBenches.sample({
+        sampledAt: '2026-11-30T12:00:10.000Z',
+        cpuPercent: 10,
+      }),
+    ]);
+    await Following.flush();
+
+    expect(feed.benches[0]?.latest?.cpuPercent).toBe(70);
   });
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SampleBenches } from '#lib/benches/__tests__/support/sample-benches.ts';
 import { BenchOverviewView } from '#lib/benches/bench-overview-view.ts';
+import { BenchProcessState } from '#lib/benches/bench-process-state.ts';
 
 const now = new Date('2026-11-30T12:01:00.000Z');
 
@@ -93,5 +94,67 @@ describe('BenchOverviewView processes', () => {
       'claude',
       'herdr',
     ]);
+  });
+});
+
+describe('BenchOverviewView disagreeing process payloads', () => {
+  it('counts instances alone: none means not running, some means running', () => {
+    const entry = (props: {
+      name: string;
+      running: boolean;
+      instances: number;
+    }) => ({ cpuPercent: 1, memoryBytes: 1, ...props });
+    const view = new BenchOverviewView({
+      overview: {
+        state: SampleBenches.state('mac', {
+          processes: {
+            processes: [
+              entry({ name: 'stale', running: true, instances: 0 }),
+              entry({ name: 'busy', running: false, instances: 2 }),
+            ],
+          },
+        }),
+        latest: null,
+      },
+      now,
+    });
+
+    expect(view.running.map((process) => process.name)).toEqual(['busy']);
+    expect(BenchProcessState.isRunning({ instances: 0 })).toBe(false);
+    expect(BenchProcessState.label({ instances: 0 })).toBe('Not running');
+    expect(BenchProcessState.isRunning({ instances: 2 })).toBe(true);
+    expect(BenchProcessState.label({ instances: 2 })).toBe('Running ×2');
+    expect(BenchProcessState.label({ instances: 1 })).toBe('Running');
+  });
+});
+
+describe('BenchOverviewView stale samples', () => {
+  const view = (minutesAgo: number) =>
+    new BenchOverviewView({
+      overview: {
+        state: SampleBenches.state('mac'),
+        latest: SampleBenches.sample({
+          sampledAt: new Date(
+            now.getTime() - minutesAgo * 60_000,
+          ).toISOString(),
+        }),
+      },
+      now,
+    });
+
+  it('treats a held sample older than ten minutes as absent', () => {
+    const stale = view(11);
+
+    expect(stale.cpu).toBeNull();
+    expect(stale.memory).toBeNull();
+    expect(stale.disk).toBeNull();
+  });
+
+  it('shows a sample five minutes old', () => {
+    const fresh = view(5);
+
+    expect(fresh.cpu).not.toBeNull();
+    expect(fresh.memory).not.toBeNull();
+    expect(fresh.disk).not.toBeNull();
   });
 });

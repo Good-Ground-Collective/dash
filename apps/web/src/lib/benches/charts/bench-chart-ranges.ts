@@ -33,6 +33,14 @@ export class BenchChartRanges {
     };
   }
 
+  /** Whether the range reaches past the last 48 hours, so it is shown as 5-minute rollups. */
+  static isRollupRange(id: BenchChartRangeId): boolean {
+    const option = BenchChartRanges.OPTIONS.find(
+      (candidate) => candidate.id === id,
+    );
+    return option !== undefined && option.durationMs > 48 * hour;
+  }
+
   static isRangeId(value: string): value is BenchChartRangeId {
     return BenchChartRanges.OPTIONS.some(({ id }) => id === value);
   }

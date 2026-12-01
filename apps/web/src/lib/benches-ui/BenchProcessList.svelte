@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BenchProcess } from '#lib/api/benches/bench-state-contracts.ts';
   import { BenchFormat } from '#lib/benches/bench-format.ts';
+  import { BenchProcessState } from '#lib/benches/bench-process-state.ts';
 
   let {
     benchName,
@@ -16,14 +17,12 @@
 {:else}
   <ul class="list" aria-label={`Watched processes on ${benchName}`}>
     {#each processes as process (process.name)}
-      <li data-running={process.running}>
+      <li data-running={BenchProcessState.isRunning(process)}>
         <code class="name">{process.name}</code>
         <span class="state">
-          {process.running
-            ? `Running${process.instances > 1 ? ` ×${process.instances}` : ''}`
-            : 'Not running'}
+          {BenchProcessState.label(process)}
         </span>
-        {#if process.running}
+        {#if BenchProcessState.isRunning(process)}
           <span class="usage">
             {process.cpuPercent.toFixed(1)}% of a core ·
             {BenchFormat.bytes(process.memoryBytes)}

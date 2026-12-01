@@ -1,7 +1,12 @@
 import { z } from 'zod';
-import type { BenchProcess } from '#lib/api/benches/bench-state-contracts.ts';
+import type {
+  BenchMetricSample,
+  BenchProcess,
+} from '#lib/api/benches/bench-state-contracts.ts';
 import { BenchFormat } from '#lib/benches/bench-format.ts';
 import type { BenchOverview } from '#lib/benches/bench-overview.ts';
+import { BenchProcessState } from '#lib/benches/bench-process-state.ts';
+import { LatestBenchSample } from '#lib/benches/latest-bench-sample.ts';
 import {
   BenchPresence,
   type BenchPresenceKind,
@@ -45,7 +50,7 @@ export class BenchOverviewView {
 
   /** `null` while the bench has no recent sample, such as one that is offline. */
   get cpu(): BenchGauge | null {
-    const { latest } = this.overview;
+    const { latest } = this;
     if (latest === null) return null;
     return {
       percent: latest.cpuPercent,
@@ -55,14 +60,14 @@ export class BenchOverviewView {
   }
 
   get memory(): BenchGauge | null {
-    const { latest } = this.overview;
+    const { latest } = this;
     if (latest === null) return null;
     return BenchOverviewView.gauge(latest.memory);
   }
 
   /** Space in use summed across every volume. */
   get disk(): BenchGauge | null {
-    const { latest } = this.overview;
+    const { latest } = this;
     if (latest === null || latest.disks.length === 0) return null;
     return BenchOverviewView.gauge({
       usedBytes: latest.disks.reduce((sum, disk) => sum + disk.usedBytes, 0),
@@ -74,12 +79,21 @@ export class BenchOverviewView {
   get running(): BenchProcess[] {
     const processes = this.overview.state.processes?.processes ?? [];
     return processes
-      .filter((process) => process.running || process.instances > 0)
+      .filter((process) => BenchProcessState.isRunning(process))
       .toSorted(
         (left, right) =>
           right.cpuPercent - left.cpuPercent ||
           left.name.localeCompare(right.name),
       );
+  }
+
+  /** The held sample while it is recent enough to be current; one older than the lookback is as good as none. */
+  private get latest(): BenchMetricSample | null {
+    const { latest } = this.overview;
+    if (latest === null) return null;
+    return LatestBenchSample.isRecent({ sample: latest, now: this.now })
+      ? latest
+      : null;
   }
 
   private static gauge(props: {

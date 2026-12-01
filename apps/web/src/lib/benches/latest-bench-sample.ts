@@ -5,6 +5,13 @@ const lookbackMs = 10 * 60 * 1000;
 
 /** A bench's current CPU, memory and disk use: the newest sample it sent in the last ten minutes. */
 export class LatestBenchSample {
+  /** Whether a sample is recent enough to show as the bench's current use. */
+  static isRecent(props: { sample: BenchMetricSample; now: Date }): boolean {
+    return (
+      props.now.getTime() - Date.parse(props.sample.sampledAt) <= lookbackMs
+    );
+  }
+
   /** `null` when the bench sent none in that time or Mission Control couldn't be asked. A bench that went quiet longer ago shows no current use. */
   static async read(props: {
     reads: Pick<BenchReads, 'metrics'>;

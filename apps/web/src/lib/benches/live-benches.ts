@@ -106,6 +106,14 @@ export class LiveBenches implements BenchFeed {
     const latest = await LatestBenchSample.read({ reads: this.reads, benchId });
     if (latest === null) return;
 
+    const held = this.held.find((bench) => bench.state.benchId === benchId);
+    if (
+      held?.latest != null &&
+      Date.parse(held.latest.sampledAt) > Date.parse(latest.sampledAt)
+    ) {
+      return;
+    }
+
     this.held = this.held.map((bench) =>
       bench.state.benchId === benchId ? { ...bench, latest } : bench,
     );

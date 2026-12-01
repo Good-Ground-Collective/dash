@@ -41,7 +41,11 @@ class Visit {
         requested.push(pathname);
         if (pathname === '/api/benches') {
           return Response.json({
-            benches: [SampleBenches.state('mac'), SampleBenches.state('linux')],
+            benches: [
+              SampleBenches.state('mac'),
+              SampleBenches.state('linux'),
+              SampleBenches.state('bsd'),
+            ],
           });
         }
         if (pathname === '/api/benches/settings') {
@@ -74,7 +78,7 @@ describe('MissionControlBenchesLoader', () => {
     const { benches } = await loader.page(event);
 
     expect(benches.status).toBe('loaded');
-    expect(benches.status === 'loaded' && benches.benches).toHaveLength(2);
+    expect(benches.status === 'loaded' && benches.benches).toHaveLength(3);
     expect(
       benches.status === 'loaded' && benches.benches[0]?.latest?.cpuPercent,
     ).toBe(40);
@@ -107,9 +111,29 @@ describe('MissionControlBenchesLoader', () => {
     ).toEqual(['mac']);
   });
 
+  it('reads the newest sample for only the bench it shows', async () => {
+    const event = Visit.of({ viewer: ada, id: 'linux' });
+
+    await loader.bench(event);
+
+    expect(
+      event.requested.filter((requested) => requested.endsWith('/metrics')),
+    ).toEqual(['/api/benches/linux/metrics']);
+  });
+
   it('answers 404 for a bench the person does not have', async () => {
     await expect(
       loader.bench(Visit.of({ viewer: ada, id: 'not-mine' })),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('reads no sample for a bench the person does not have', async () => {
+    const event = Visit.of({ viewer: ada, id: 'not-mine' });
+
+    await expect(loader.bench(event)).rejects.toMatchObject({ status: 404 });
+
+    expect(
+      event.requested.filter((requested) => requested.endsWith('/metrics')),
+    ).toEqual([]);
   });
 });

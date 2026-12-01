@@ -1,10 +1,13 @@
 <script lang="ts">
-  import type { BenchMetricSeries } from '#lib/api/benches/bench-state-contracts.ts';
   import type { BenchReads } from '#lib/api/benches/http-benches.ts';
   import {
     type BenchChartRangeId,
     BenchChartRanges,
   } from '#lib/benches/charts/bench-chart-ranges.ts';
+  import {
+    BenchChartReader,
+    type BenchChartReading,
+  } from '#lib/benches/charts/bench-chart-reader.ts';
   import { BenchCharts } from '#lib/benches/charts/bench-charts.ts';
   import BenchChartPanel from '#lib/benches-ui/BenchChartPanel.svelte';
 
@@ -23,17 +26,19 @@
     diskTotalBytes: number | null;
   } = $props();
 
-  type Loaded = {
-    status: 'loaded';
-    series: BenchMetricSeries;
-    from: number;
-    to: number;
-  };
-  type Reading = Loaded | { status: 'loading' } | { status: 'failed' };
-
   let rangeId = $state<BenchChartRangeId>(BenchChartRanges.DEFAULT);
-  let reading = $state<Reading>({ status: 'loading' });
-  let latestRequest = 0;
+  let attempt = $state(0);
+  let reading = $state<BenchChartReading>({ status: 'loading' });
+
+  const reader = $derived(
+    new BenchChartReader({
+      benchId,
+      reads,
+      onChange: (next) => {
+        reading = next;
+      },
+    }),
+  );
 
   const charts = $derived(
     reading.status === 'loaded'
@@ -47,34 +52,13 @@
 
   $effect(() => {
     void refreshKey;
-    const range = BenchChartRanges.window({ id: rangeId, now: new Date() });
-    latestRequest += 1;
-    const request = latestRequest;
-
-    reads
-      .metrics({ benchId, from: range.from, to: range.to })
-      .then((series) => {
-        if (request !== latestRequest) return;
-        reading = {
-          status: 'loaded',
-          series,
-          from: range.from.getTime(),
-          to: range.to.getTime(),
-        };
-      })
-      .catch(() => {
-        if (request !== latestRequest) return;
-        reading = { status: 'failed' };
-      });
+    reader.request({ rangeId, attempt, now: new Date() });
   });
 
   const rangeNote = $derived(
-    rangeId === '1h' ||
-      rangeId === '6h' ||
-      rangeId === '24h' ||
-      rangeId === '48h'
-      ? 'Every sample.'
-      : 'Averages over 5-minute windows beyond the last 48 hours.',
+    BenchChartRanges.isRollupRange(rangeId)
+      ? 'Averages over 5-minute windows beyond the last 48 hours.'
+      : 'Every sample.',
   );
 </script>
 
@@ -89,7 +73,7 @@
           aria-pressed={rangeId === option.id}
           onclick={() => {
             rangeId = option.id;
-            reading = { status: 'loading' };
+            attempt += 1;
           }}
         >
           {option.label}

@@ -1,5 +1,6 @@
 import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
+import type { BenchState } from '#lib/api/benches/bench-state-contracts.ts';
 import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
 import { type BenchReads, HttpBenches } from '#lib/api/benches/http-benches.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
@@ -13,6 +14,8 @@ import {
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
 import { MissionControlBenchSettingsLoader } from '#lib/server/benches/bench-settings-loader.ts';
+
+const notYours = 'That bench isn’t yours, or it’s gone.';
 
 export const benchesLoaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -58,15 +61,24 @@ export class MissionControlBenchesLoader implements BenchesLoader {
 
   readonly bench = async (event: BenchPageEvent): Promise<BenchPageData> => {
     await this.signedIn(event);
-    const benches = await this.overviews(event);
     const benchId = event.params['id'];
-    if (benchId === undefined)
-      error(404, 'That bench isn’t yours, or it’s gone.');
-    if (
-      benches.status === 'loaded' &&
-      !benches.benches.some((bench) => bench.state.benchId === benchId)
-    ) {
-      error(404, 'That bench isn’t yours, or it’s gone.');
+    if (benchId === undefined) error(404, notYours);
+
+    const reads = this.reads(event);
+    const listed = await this.list(reads);
+    let benches: BenchOverviewsState = { status: 'failed' };
+    if (listed !== null) {
+      const state = listed.find((candidate) => candidate.benchId === benchId);
+      if (state === undefined) error(404, notYours);
+      benches = {
+        status: 'loaded',
+        benches: [
+          {
+            state,
+            latest: await LatestBenchSample.read({ reads, benchId }),
+          },
+        ],
+      };
     }
 
     const settings = await new MissionControlBenchSettingsLoader({
@@ -74,15 +86,7 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     }).read(event);
     return {
       benchId,
-      benches:
-        benches.status === 'loaded'
-          ? {
-              status: 'loaded',
-              benches: benches.benches.filter(
-                (bench) => bench.state.benchId === benchId,
-              ),
-            }
-          : benches,
+      benches,
       settings:
         settings.status === 'loaded'
           ? (settings.benches.find((bench) => bench.benchId === benchId) ??
@@ -96,28 +100,32 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     if (shell.viewer === null) redirect(303, '/sign-in');
   }
 
+  private reads(event: AuthPageLoadEvent): BenchReads {
+    return new HttpBenches({ baseUrl: this.apiBaseUrl, fetch: event.fetch });
+  }
+
+  /** `null` when Mission Control could not list the benches. */
+  private async list(reads: BenchReads): Promise<BenchState[] | null> {
+    try {
+      return await reads.list();
+    } catch (failure) {
+      console.warn(`Mission Control did not list benches: ${String(failure)}`);
+      return null;
+    }
+  }
+
   private async overviews(
     event: AuthPageLoadEvent,
   ): Promise<BenchOverviewsState> {
-    const reads: BenchReads = new HttpBenches({
-      baseUrl: this.apiBaseUrl,
-      fetch: event.fetch,
-    });
-    try {
-      const states = await reads.list();
-      const benches: BenchOverview[] = await Promise.all(
-        states.map(async (state) => ({
-          state,
-          latest: await LatestBenchSample.read({
-            reads,
-            benchId: state.benchId,
-          }),
-        })),
-      );
-      return { status: 'loaded', benches };
-    } catch (failure) {
-      console.warn(`Mission Control did not list benches: ${String(failure)}`);
-      return { status: 'failed' };
-    }
+    const reads = this.reads(event);
+    const states = await this.list(reads);
+    if (states === null) return { status: 'failed' };
+    const benches: BenchOverview[] = await Promise.all(
+      states.map(async (state) => ({
+        state,
+        latest: await LatestBenchSample.read({ reads, benchId: state.benchId }),
+      })),
+    );
+    return { status: 'loaded', benches };
   }
 }
