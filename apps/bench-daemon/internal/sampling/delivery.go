@@ -2,13 +2,11 @@ package sampling
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"math/rand/v2"
-	"net/http"
 	"sync"
 	"time"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 )
 
@@ -74,7 +72,7 @@ func (s *Sampler) deliver(ctx context.Context, kind string, send func(context.Co
 			s.noteSuccess(kind)
 			return true
 		}
-		if refusedAsInvalid(err) {
+		if dash.RefusedAsInvalid(err) {
 			if s.outages.begin(refusedKind(kind)) {
 				s.say("Dash refused %s, giving up on them: %v", kind, err)
 			}
@@ -94,29 +92,9 @@ func refusedKind(kind string) string {
 	return kind + " refused"
 }
 
-// refusedAsInvalid is true when Dash answered that the message itself is wrong,
-// as opposed to being busy, down, or refusing the key.
-func refusedAsInvalid(err error) bool {
-	var status *dash.StatusError
-	if !errors.As(err, &status) {
-		return false
-	}
-	switch status.Status {
-	case http.StatusRequestTimeout, http.StatusTooEarly, http.StatusTooManyRequests:
-		return false
-	default:
-		return status.Status >= 400 && status.Status < 500
-	}
-}
-
-// backoff doubles from the shortest wait with each failure in a row, capped at
-// the longest, and is spread by up to half so benches don't retry in step.
+// backoff is the wait after the failures-th failure in a row.
 func (s *Sampler) backoff(failures int) time.Duration {
-	ceiling := s.timing.MinBackoff
-	for range min(failures-1, 30) {
-		ceiling = min(ceiling*2, s.timing.MaxBackoff)
-	}
-	return time.Duration(float64(ceiling) * (0.5 + rand.Float64()/2))
+	return backoff.Delay(failures, s.timing.MinBackoff, s.timing.MaxBackoff)
 }
 
 // sleep waits for d and reports false if ctx ended first.
