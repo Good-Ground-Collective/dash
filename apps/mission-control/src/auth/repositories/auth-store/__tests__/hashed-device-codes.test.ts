@@ -96,6 +96,58 @@ describe('HashedDeviceCodes', () => {
 
     expect(found).not.toBeNull();
   });
+});
+
+describe('HashedDeviceCodes writes and clauses', () => {
+  it('finds the hashed row by an in clause of raw codes', async () => {
+    const fixture = new Fixture();
+    await fixture.createRequest();
+
+    const found = await fixture.hashed.findMany({
+      model: 'deviceCode',
+      where: [{ field: 'deviceCode', operator: 'in', value: [rawCode] }],
+    });
+
+    expect(found).toHaveLength(1);
+  });
+
+  it('hashes a code created inside a transaction', async () => {
+    const fixture = new Fixture();
+
+    await fixture.hashed.transaction(async (trx) =>
+      trx.create({
+        model: 'deviceCode',
+        data: {
+          deviceCode: rawCode,
+          userCode: 'ABCD-EFGH',
+          expiresAt: new Date(Date.now() + 60_000),
+          status: 'pending',
+        },
+      }),
+    );
+
+    const [stored] = fixture.tables['deviceCode'] ?? [];
+    expect(storedSchema.parse(stored).deviceCode).toBe(sha256);
+    expect(JSON.stringify(fixture.tables)).not.toContain(rawCode);
+  });
+
+  it('stores the hash of a code set by an update', async () => {
+    const fixture = new Fixture();
+    await fixture.createRequest();
+    const newCode = 'another-invented-device-code';
+
+    await fixture.hashed.update({
+      model: 'deviceCode',
+      where: [{ field: 'deviceCode', value: rawCode }],
+      update: { deviceCode: newCode },
+    });
+
+    const [stored] = fixture.tables['deviceCode'] ?? [];
+    expect(storedSchema.parse(stored).deviceCode).toBe(
+      createHash('sha256').update(newCode).digest('base64url'),
+    );
+    expect(JSON.stringify(fixture.tables)).not.toContain(newCode);
+  });
 
   it('leaves other models alone', async () => {
     const tables: Tables = { session: [] };

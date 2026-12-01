@@ -99,7 +99,11 @@ export class HashedDeviceCodes {
 
   private hashValue(value: Where['value']): Where['value'] {
     const code = z.string().safeParse(value);
-    return code.success ? this.hash(code.data) : value;
+    if (code.success) {
+      return this.hash(code.data);
+    }
+    const codes = z.array(z.string()).safeParse(value);
+    return codes.success ? codes.data.map((each) => this.hash(each)) : value;
   }
 
   private hash(code: string): string {
