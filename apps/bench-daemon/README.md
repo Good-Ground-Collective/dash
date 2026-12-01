@@ -219,16 +219,18 @@ uninstall` removes the file, and the hooks' relay sends again. This replaces
 ## Installing from a release
 
 Each release of the daemon is a GitHub release tagged `bench-daemon-v<version>`
-with binaries for macOS and Linux on amd64 and arm64, a `checksums.txt`, and
-`install.sh`. The root `v*` releases belong to the web apps, so the script looks
+with binaries for macOS and Linux on amd64 and arm64, a `checksums.txt`, its
+signature `checksums.txt.sig`, and `install.sh`. The root `v*` releases belong to the web apps, so the script looks
 for the newest `bench-daemon-v*` release itself:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Good-Ground-Collective/dash/main/apps/bench-daemon/install.sh | sh
 ```
 
-It checks the download against `checksums.txt` and puts `bench-daemon` in
-`~/.local/bin`. Set `BENCH_DAEMON_INSTALL_DIR` to put it elsewhere and
+It verifies `checksums.txt.sig` with `ssh-keygen` against the release signing
+public key pinned in the script, then checks the download against the now
+trusted `checksums.txt`, and puts `bench-daemon` in `~/.local/bin`. It refuses
+to install when `ssh-keygen` is missing or the signature does not verify. Set `BENCH_DAEMON_INSTALL_DIR` to put it elsewhere and
 `BENCH_DAEMON_VERSION` to a tag such as `bench-daemon-v0.1.0` to pick a
 release. Then pair the bench and install the service:
 
@@ -245,17 +247,30 @@ The service runs the binary at the path it was installed from, so run
 An installed service keeps itself current from the `bench-daemon-v*` releases.
 About a minute after it starts, and then about every hour, it asks GitHub for
 the newest release. When that is newer than its own version, it downloads
-`bench-daemon-<os>-<arch>` and `checksums.txt` from the release, refuses the
-binary unless its SHA-256 matches `checksums.txt`, writes it beside the
+`bench-daemon-<os>-<arch>`, `checksums.txt` and `checksums.txt.sig` from the
+release, refuses the release unless the signature verifies against the pinned
+release signing key, refuses the binary unless its SHA-256 matches
+`checksums.txt`, writes it beside the
 installed binary and renames it into place. A rename is atomic, so a crash
 mid-update leaves the old binary runnable. The daemon then stops the way it
 does on SIGTERM, saving the heartbeat cursors and the metrics backlog, and exits
 cleanly; launchd or systemd restarts it on the new binary, and `bench.info`
-reports the new version to Dash. A mismatched checksum, a release without the
-binary for this operating system and architecture, or a failed swap is logged
+reports the new version to Dash. A missing or bad signature, a mismatched
+checksum, a release without the binary for this operating system and
+architecture, or a failed swap is logged and recorded in `update-check.json`,
 and the running version carries on; the next check tries again, waiting longer
-after each failure. Release binaries are checked against checksums from the
-same release; they are not signed.
+after each failure.
+
+The signature is an OpenSSH SSHSIG signature (ed25519, namespace
+`bench-daemon-release`) over `checksums.txt`. The public key is pinned in
+`internal/selfupdate/release-signing-key.pub`, embedded in the daemon, and
+repeated in `install.sh`; a test fails when the two differ. The release job
+signs with the private key in the `BENCH_DAEMON_RELEASE_SIGNING_KEY` Actions
+secret, and `bin/build-release` verifies the signature against the pinned key
+before anything is published, so a secret that does not match the pinned key
+stops the release. Daemons older than 1.7 do not verify signatures, so the
+first signed release still installs on them; every daemon from then on refuses
+an unsigned release.
 
 - **Only a service updates itself.** The launchd plist and the systemd unit set
   `BENCH_DAEMON_SERVICE=1`, and `run` replaces itself only when it sees it. A

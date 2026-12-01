@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,7 +20,13 @@ const Repo = "owner/repo"
 
 // Release is one release the server lists. Binaries maps an asset name to its
 // content; Checksums overrides the digest listed for an asset, and a release
-// with NoChecksums lists no checksums.txt.
+// with NoChecksums lists no checksums.txt. A release with a SignWith key also
+// lists checksums.txt.sig, a signature of checksums.txt under that key and
+// SignatureNamespace (Namespace when empty); SignedText signs that text
+// instead of checksums.txt, as when the file was altered after signing. A
+// release without SignWith is unsigned. A release with SignatureText lists
+// checksums.txt.sig with exactly that content instead, for a signature made
+// outside the test, such as by ssh-keygen.
 type Release struct {
 	Tag         string
 	Draft       bool
@@ -27,6 +34,11 @@ type Release struct {
 	Binaries    map[string]string
 	Checksums   map[string]string
 	NoChecksums bool
+
+	SignWith           *Signer
+	SignatureNamespace string
+	SignedText         string
+	SignatureText      string
 }
 
 // Server serves a list of releases and their assets.
@@ -80,6 +92,10 @@ func NewPaged(t *testing.T, perPage int, releases ...Release) *Server {
 				continue
 			}
 			name := r.PathValue("name")
+			if name == "checksums.txt.sig" && signed(release) {
+				_, _ = w.Write([]byte(signature(release)))
+				return
+			}
 			if name == "checksums.txt" {
 				_, _ = w.Write([]byte(checksums(release)))
 				return
@@ -105,6 +121,9 @@ func (s *Server) assets(release Release) []map[string]string {
 	if !release.NoChecksums {
 		assets = append(assets, s.asset(release.Tag, "checksums.txt"))
 	}
+	if signed(release) {
+		assets = append(assets, s.asset(release.Tag, "checksums.txt.sig"))
+	}
 	return assets
 }
 
@@ -112,9 +131,21 @@ func (s *Server) asset(tag, name string) map[string]string {
 	return map[string]string{"name": name, "browser_download_url": s.URL + "/download/" + tag + "/" + name}
 }
 
+// ChecksumsText is the checksums.txt the server serves for release, so a test
+// can sign it outside the server.
+func ChecksumsText(release Release) string {
+	return checksums(release)
+}
+
 func checksums(release Release) string {
 	var text strings.Builder
-	for name, content := range release.Binaries {
+	names := make([]string, 0, len(release.Binaries))
+	for name := range release.Binaries {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		content := release.Binaries[name]
 		digest := sha256.Sum256([]byte(content))
 		listed := hex.EncodeToString(digest[:])
 		if override, ok := release.Checksums[name]; ok {
@@ -123,4 +154,23 @@ func checksums(release Release) string {
 		_, _ = fmt.Fprintf(&text, "%s  %s\n", listed, name)
 	}
 	return text.String()
+}
+
+func signed(release Release) bool {
+	return release.SignWith != nil || release.SignatureText != ""
+}
+
+func signature(release Release) string {
+	if release.SignatureText != "" {
+		return release.SignatureText
+	}
+	namespace := release.SignatureNamespace
+	if namespace == "" {
+		namespace = Namespace
+	}
+	text := release.SignedText
+	if text == "" {
+		text = checksums(release)
+	}
+	return release.SignWith.Sign(namespace, []byte(text))
 }

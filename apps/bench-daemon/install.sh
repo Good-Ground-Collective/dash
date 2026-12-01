@@ -3,6 +3,8 @@ set -eu
 
 repo=Good-Ground-Collective/dash
 install_dir=${BENCH_DAEMON_INSTALL_DIR:-$HOME/.local/bin}
+signing_key='ssh-ed25519 PLACEHOLDER-not-a-key-the-release-signing-public-key-replaces-this-line bench-daemon-release'
+signing_namespace=bench-daemon-release
 
 fail() {
   echo "install.sh: $1" >&2
@@ -30,6 +32,15 @@ latest_tag() {
     grep -o '"tag_name": *"bench-daemon-v[^"]*"' |
     head -n 1 |
     sed 's/.*"\(bench-daemon-v[^"]*\)"/\1/'
+}
+
+verify_signature() {
+  dir=$1
+  command -v ssh-keygen >/dev/null 2>&1 || fail "ssh-keygen is required to verify the release signature"
+  printf '%s %s\n' "$signing_namespace" "$signing_key" >"$dir/allowed_signers"
+  ssh-keygen -Y verify -f "$dir/allowed_signers" -I "$signing_namespace" -n "$signing_namespace" \
+    -s "$dir/checksums.txt.sig" <"$dir/checksums.txt" >/dev/null 2>&1 ||
+    fail "the signature on checksums.txt does not verify against the pinned release signing key"
 }
 
 verify_checksum() {
@@ -60,6 +71,9 @@ main() {
   echo "Downloading $asset from $tag"
   curl -fsSL -o "$workdir/$asset" "$base/$asset"
   curl -fsSL -o "$workdir/checksums.txt" "$base/checksums.txt"
+  curl -fsSL -o "$workdir/checksums.txt.sig" "$base/checksums.txt.sig" ||
+    fail "release $tag has no checksums.txt.sig, so it cannot be verified"
+  verify_signature "$workdir"
   verify_checksum "$workdir" "$asset"
 
   mkdir -p "$install_dir"
