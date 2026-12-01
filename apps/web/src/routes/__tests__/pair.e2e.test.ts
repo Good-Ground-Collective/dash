@@ -211,6 +211,7 @@ test('a link carrying a code nobody asked for shows the refusal and approves not
   await expect(page.getByLabel('Code', { exact: true })).toHaveValue(
     'AAAAAAAA',
   );
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('alert')).toContainText('No bench is waiting');
@@ -220,6 +221,7 @@ test('a link carrying a code nobody asked for shows the refusal and approves not
 test('a link carrying a malformed code shows an error and approves nothing', async () => {
   await page.goto('/pair?user_code=KX');
   await expect(page.getByLabel('Code', { exact: true })).toHaveValue('KX');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('alert')).toContainText('Enter the 8 characters');
