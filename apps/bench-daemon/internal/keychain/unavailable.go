@@ -8,8 +8,9 @@ import (
 const headlessLinuxIssue = "https://github.com/Good-Ground-Collective/dash/issues/329"
 
 // UnavailableError means the operating system has no secret store to keep the
-// key in. On Linux that is a machine with no Secret Service running, such as a
-// headless server.
+// key in, or one that refuses to use it. On Linux that is a machine with no
+// Secret Service running, such as a headless server, or one whose keyring is
+// locked.
 type UnavailableError struct {
 	OS    string
 	Cause error
@@ -23,7 +24,7 @@ func newUnavailableError(cause error) *UnavailableError {
 func (e *UnavailableError) Error() string {
 	if e.OS == "linux" {
 		return fmt.Sprintf(
-			"no Secret Service is running, so the bench key has nowhere safe to live (headless Linux servers are not supported yet, see %s): %v",
+			"no Secret Service is running, or its keyring is locked, so the bench key has nowhere safe to live (headless Linux servers are not supported yet, see %s): %v",
 			headlessLinuxIssue, e.Cause,
 		)
 	}
