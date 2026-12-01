@@ -18,6 +18,7 @@ import {
   InMemoryObjectiveOverlays,
   InMemoryObjectiveRecords,
 } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -78,6 +79,7 @@ export class ObjectivesHarness {
       writer: this.records,
       overlays: this.overlays,
       orphans: this.orphans,
+      settings: new InMemoryObjectivesSettings(),
       attention: this.attention,
       liveEvents: this.liveEvents,
     });
