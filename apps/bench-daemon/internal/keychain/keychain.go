@@ -25,10 +25,20 @@ var ErrNoKey = errors.New("no bench key in the keychain")
 // store. Its zero value is ready to use.
 type Keychain struct{}
 
-// CheckAvailable reports whether the secret store can be reached, without
-// reading or writing the key. It returns an *UnavailableError when it cannot.
-func (Keychain) CheckAvailable() error {
-	_, err := keyring.Get(Service, probeAccount)
+// SaveProbe writes a throwaway test item under the daemon's service. It
+// returns an *UnavailableError when the secret store refuses the write, as a
+// locked login keychain does over SSH.
+func (Keychain) SaveProbe() error {
+	if err := keyring.Set(Service, probeAccount, "probe"); err != nil {
+		return newUnavailableError(err)
+	}
+	return nil
+}
+
+// DeleteProbe removes the test item SaveProbe wrote. It returns an
+// *UnavailableError when the secret store refuses the delete.
+func (Keychain) DeleteProbe() error {
+	err := keyring.Delete(Service, probeAccount)
 	if err == nil || errors.Is(err, keyring.ErrNotFound) {
 		return nil
 	}

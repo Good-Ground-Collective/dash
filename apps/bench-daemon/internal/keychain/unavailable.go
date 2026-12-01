@@ -27,7 +27,7 @@ func (e *UnavailableError) Error() string {
 			headlessLinuxIssue, e.Cause,
 		)
 	}
-	return fmt.Sprintf("the system keychain is not available: %v", e.Cause)
+	return fmt.Sprintf("the system keychain refused the bench key a place to live (a locked login keychain, as over SSH, does this): %v", e.Cause)
 }
 
 // Unwrap returns the error the secret store reported.
