@@ -2,6 +2,7 @@ import type { ProviderId } from '@dash/integrations-core';
 import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import { connectionProjectsTokenTable } from '#src/connections/repositories/projects-tokens/projects-tokens-table.ts';
 import type {
   ObjectiveRecords,
@@ -19,15 +20,26 @@ import { ObjectiveRecordRows } from '#src/objectives/repositories/objective-reco
 import type { Database } from '#src/platform/services/database/database.ts';
 
 /**
- * The connections Dash reads objectives from: an organisation's, whose Projects the app can
- * read, and a personal account's that holds a Projects token, because GitHub doesn't let its
- * apps read Projects a personal account owns.
+ * The connections Dash reads objectives from: an installation's of the provider's app, for an
+ * organisation whose Projects the app can read and a personal account that holds a Projects
+ * token (GitHub doesn't let its apps read Projects a personal account owns), and a Jira site a
+ * person stored credentials for.
  */
 const readableConnection = or(
-  eq(connectionTable.accountKind, 'organization'),
   and(
-    eq(connectionTable.accountKind, 'user'),
-    sql`exists (select 1 from ${connectionProjectsTokenTable} where ${connectionProjectsTokenTable.connectionId} = ${connectionTable.id})`,
+    eq(connectionTable.kind, 'owned'),
+    or(
+      eq(connectionTable.accountKind, 'organization'),
+      and(
+        eq(connectionTable.accountKind, 'user'),
+        sql`exists (select 1 from ${connectionProjectsTokenTable} where ${connectionProjectsTokenTable.connectionId} = ${connectionTable.id})`,
+      ),
+    ),
+  ),
+  and(
+    eq(connectionTable.kind, 'guest'),
+    eq(connectionTable.provider, 'jira'),
+    sql`exists (select 1 from ${connectionJiraCredentialTable} where ${connectionJiraCredentialTable.connectionId} = ${connectionTable.id})`,
   ),
 );
 
@@ -39,11 +51,12 @@ export interface ConnectionObjectives {
   lastSyncedAt: string | null;
   lastError: string | null;
   truncated: boolean | null;
+  droppedKeys: string[];
   records: ObjectiveRecords;
 }
 
 export interface ObjectiveRecordReader {
-  /** Owned connections of `providers` Dash can read a tracker for, least recently tried first, so a capped run still reaches every one in turn. */
+  /** Connections of `providers` Dash can read a tracker for, least recently tried first, so a capped run still reaches every one in turn. */
   syncTargets(props: {
     providers: readonly string[];
     connectionId?: string;
@@ -73,7 +86,6 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       return [];
     }
     const filters: (SQL | undefined)[] = [
-      eq(connectionTable.kind, 'owned'),
       readableConnection,
       inArray(connectionTable.provider, [...props.providers]),
     ];
@@ -143,6 +155,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
         lastError: sync.lastError,
         truncated: sync.truncated,
+        droppedKeys: sync.droppedKeys,
         records: {
           initiatives: of(rows.initiatives).map(ObjectiveRecordRows.initiative),
           epics: of(rows.epics).map(ObjectiveRecordRows.epic),

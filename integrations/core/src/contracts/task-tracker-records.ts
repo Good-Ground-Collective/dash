@@ -61,6 +61,12 @@ export const trackerSnapshotSchema = z.object({
   tickets: z.array(ticketSchema).describe('The tickets of the epics read.'),
   activity: z.array(ticketActivitySchema),
   truncated: z.boolean().describe('True when a cap cut a list short.'),
+  droppedKeys: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      'Followed keys the provider says do not exist or cannot be seen, which the read skipped. Only trackers that read followed keys report them.',
+    ),
   ...readBudgetFields,
 });
 

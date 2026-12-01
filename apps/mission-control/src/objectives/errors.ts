@@ -20,6 +20,17 @@ export class ObjectiveProjectsTokenUnreadableError extends Error {
   }
 }
 
+/** A Jira site's stored token no longer opens, as after the Jira token secret changed. Its owner adds the site again. */
+export class ObjectiveJiraCredentialsUnreadableError extends Error {
+  override name = 'ObjectiveJiraCredentialsUnreadableError';
+
+  constructor(props: { connectionId: string }) {
+    super(
+      `Connection ${props.connectionId} holds Jira credentials that no longer open`,
+    );
+  }
+}
+
 export class ObjectiveInstallationSuspendedError extends Error {
   override name = 'ObjectiveInstallationSuspendedError';
 

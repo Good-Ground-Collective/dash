@@ -97,6 +97,81 @@ describe('ObjectivesView.status without initiatives', () => {
   });
 });
 
+describe('ObjectivesView.notices of Jira sites', () => {
+  it('names the followed Jira keys a site no longer shows, and lets a failed read speak first', () => {
+    const view = View.of({
+      objectives: SampleObjectives.objectives({
+        connections: [
+          SampleObjectives.connection({
+            id: 'c-jira',
+            provider: 'jira',
+            accountLogin: 'Ada Example',
+            droppedKeys: ['DL-9', 'DL-10'],
+          }),
+          SampleObjectives.connection({
+            id: 'c-jira-failed',
+            provider: 'jira',
+            accountLogin: 'Grace Example',
+            lastError: 'Jira refused the stored credentials.',
+            droppedKeys: ['DL-9'],
+          }),
+        ],
+      }),
+    });
+
+    expect(view.notices).toEqual([
+      {
+        id: 'c-jira',
+        login: 'Ada Example',
+        message:
+          'Jira no longer shows DL-9, DL-10. They were deleted or hidden from you; unfollow them in Track new.',
+      },
+      {
+        id: 'c-jira-failed',
+        login: 'Grace Example',
+        message: 'Jira refused the stored credentials.',
+      },
+    ]);
+  });
+});
+
+describe('ObjectivesView.initiatives standalone', () => {
+  it('passes on whether an epic is listed as an initiative', () => {
+    const view = View.of({
+      objectives: SampleObjectives.objectives({
+        initiatives: [
+          SampleObjectives.initiative({ id: 'i-1' }),
+          SampleObjectives.initiative({
+            id: 'e-1',
+            epics: [],
+            standalone: true,
+          }),
+        ],
+      }),
+    });
+
+    expect(view.initiatives.map(({ standalone }) => standalone)).toEqual([
+      false,
+      true,
+    ]);
+  });
+});
+
+describe('ObjectivesView.noticeFor', () => {
+  it.each([
+    ['github', 'GitHub'],
+    ['jira', 'Jira'],
+  ])('names the %s tracker as %s when keys were dropped', (provider, name) => {
+    expect(
+      ObjectivesView.noticeFor(
+        SampleObjectives.connection({ provider, droppedKeys: ['DL-9'] }),
+      ),
+    ).toBe(
+      `${name} no longer shows DL-9. It was deleted or hidden from you; unfollow it in Track new.`,
+    );
+  });
+});
+
 describe('ObjectivesView.notices', () => {
   it('names each connection whose last read failed or was cut short', () => {
     const view = View.of({

@@ -1,12 +1,3 @@
-import {
-  type Capabilities,
-  type Capability,
-  CapabilitySet,
-  InMemoryIntegrationRegistry,
-  type Integration,
-  taskTrackerCapability,
-} from '@dash/integrations-core';
-
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import {
   FakeTaskTracker,
@@ -21,28 +12,13 @@ import {
 import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
+import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
+import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
+import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-
-/** Offers the fake task tracker as the `github` provider. */
-class FakeIntegration implements Integration {
-  readonly id = 'github';
-  readonly provider = 'github';
-  private readonly capabilities: Capabilities;
-
-  constructor(props: { tracker: FakeTaskTracker }) {
-    this.capabilities = CapabilitySet.empty().with(
-      taskTrackerCapability,
-      props.tracker,
-    );
-  }
-
-  capability<T extends object>(capability: Capability<T>): T | undefined {
-    return this.capabilities.get(capability);
-  }
-}
 
 /**
  * The objectives module over in-memory rows and overlays and a fake provider tracker, with
@@ -62,8 +38,18 @@ export class ObjectivesHarness {
 
   constructor() {
     this.module = new ObjectivesModule({
-      registry: new InMemoryIntegrationRegistry({
-        integrations: [new FakeIntegration({ tracker: this.tracker })],
+      tracking: new ObjectiveTracking({
+        trackers: [
+          {
+            provider: 'github',
+            tracker: new GithubConnectionTracker({
+              tracker: this.tracker,
+              projectsTokens: null,
+              projectFollows: null,
+            }),
+          },
+        ],
+        pauses: new InMemoryRateLimitPauses(),
       }),
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {

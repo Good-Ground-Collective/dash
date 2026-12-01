@@ -91,6 +91,7 @@ export class Briefed {
       rest;
     const change = (index: number): BriefingChangeDraft => ({
       kind: 'epic',
+      provider: 'github',
       change: 'progressed',
       title: `change-${index}`.padEnd(briefingLimits.titleLength, 'x'),
       url: 'https://github.com/acme/web/issues/12',

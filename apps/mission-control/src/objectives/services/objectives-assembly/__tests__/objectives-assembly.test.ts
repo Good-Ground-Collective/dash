@@ -16,6 +16,7 @@ const jiraConnection: ConnectionObjectives = {
   lastSyncedAt: fixedNow.toISOString(),
   lastError: null,
   truncated: false,
+  droppedKeys: [],
   records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
 };
 

@@ -41,6 +41,7 @@ import { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { DrizzleStoredInitiatives } from '#src/objectives/repositories/objective-records/stored-initiatives.ts';
 import { OnboardingModule } from '#src/onboarding/module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
@@ -112,7 +113,6 @@ const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });
 const objectives = new ObjectivesModule({
-  registry: integrations.registry,
   identity: auth.identity,
   reader: objectiveRecords,
   writer: new DrizzleObjectiveRecordWriter({ database }),
@@ -122,8 +122,7 @@ const objectives = new ObjectivesModule({
     items: needsYouItems,
     liveEvents,
   }),
-  projectsTokens: vaults.projectsTokens,
-  githubProjectFollows: new StoredFollows({ database }).githubProjects,
+  tracking: ObjectiveTracking.on({ database, integrations, vaults }),
   liveEvents,
 });
 for (const handler of objectives.webhookHandlers) {
