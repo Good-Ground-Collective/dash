@@ -1,6 +1,7 @@
 package backoff_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -19,12 +20,14 @@ func TestDelayDoublesWithEachFailureUpToTheMaximum(t *testing.T) {
 		{1000, 5 * time.Minute},
 	}
 	for _, test := range tests {
-		for range 50 {
-			got := backoff.Delay(test.failures, 0, 0)
-			if got < test.ceiling/2 || got > test.ceiling {
-				t.Fatalf("Delay(%d) = %v, want between %v and %v", test.failures, got, test.ceiling/2, test.ceiling)
+		t.Run(fmt.Sprintf("%d failures", test.failures), func(t *testing.T) {
+			for range 50 {
+				got := backoff.Delay(test.failures, 0, 0)
+				if got < test.ceiling/2 || got > test.ceiling {
+					t.Fatalf("Delay(%d) = %v, want between %v and %v", test.failures, got, test.ceiling/2, test.ceiling)
+				}
 			}
-		}
+		})
 	}
 }
 

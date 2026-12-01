@@ -3,6 +3,8 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
@@ -11,7 +13,7 @@ import (
 )
 
 // startingConfig is the config `run` starts from, and whether Dash sent it
-// just now. A key Dash rejects is an error. When Dash cannot be reached it is
+// just now. A key Dash rejects, or a request Dash refuses as invalid, is an error. When Dash cannot be reached it is
 // the last config kept, which the sampler's config poll replaces once Dash
 // answers; with none kept it waits for Dash, retrying with the forwarder's
 // backoff and saying so once for each failed attempt, and returns early with no
@@ -22,10 +24,13 @@ func (d *Daemon) startingConfig(ctx context.Context, bench pairedBench) (dash.Co
 	for failures := 1; ; failures++ {
 		answer, err := d.fetchConfig(ctx, bench)
 		if err == nil {
-			d.cacheConfig(bench, answer)
+			d.cacheConfig(d.Out, bench, answer)
 			return answer, true, nil
 		}
-		if ctx.Err() != nil || errors.Is(err, dash.ErrKeyRejected) {
+		if ctx.Err() != nil {
+			return dash.ConfigAnswer{}, false, nil
+		}
+		if errors.Is(err, dash.ErrKeyRejected) || dash.RefusedAsInvalid(err) {
 			return dash.ConfigAnswer{}, false, err
 		}
 
@@ -46,12 +51,13 @@ func (d *Daemon) startingConfig(ctx context.Context, bench pairedBench) (dash.Co
 	}
 }
 
-// cacheConfig keeps answer for the next start. Not being able to is said, and
-// not fatal.
-func (d *Daemon) cacheConfig(bench pairedBench, answer dash.ConfigAnswer) {
+// cacheConfig keeps answer for the next start. Not being able to is said to
+// out, which is the writer shared by the goroutines once they run, and is not
+// fatal.
+func (d *Daemon) cacheConfig(out io.Writer, bench pairedBench, answer dash.ConfigAnswer) {
 	err := configcache.New(d.ConfigCachePath).Save(bench.settings.APIURL, bench.settings.BenchID, answer)
 	if err != nil {
-		d.say("Could not keep the config for the next start: %v", err)
+		_, _ = fmt.Fprintf(out, "Could not keep the config for the next start: %v\n", err)
 	}
 }
 

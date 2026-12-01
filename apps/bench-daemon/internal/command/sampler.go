@@ -42,7 +42,7 @@ func (d *Daemon) newSampler(bench pairedBench, answer dash.ConfigAnswer, out io.
 		Config:  answer.Config.Payload,
 		ETag:    answer.ETag,
 
-		ConfigChanged: func(changed dash.ConfigAnswer) { d.cacheConfig(bench, changed) },
+		ConfigChanged: func(changed dash.ConfigAnswer) { d.cacheConfig(out, bench, changed) },
 		Out:           out,
 		Timing:        d.Timing,
 	}), nil

@@ -3,8 +3,12 @@ package command_test
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -70,8 +74,11 @@ func TestServeStartsFromTheLastConfigWhileDashIsDown(t *testing.T) {
 
 	s.waitForHeartbeats(t, 3)
 	waitFor(t, "a config poll to be refused", func() bool { return s.server.ConfigRefusals() >= 2 })
+	before := len(s.server.ConfigRequests())
 	s.server.SetConfigOutage(false)
-	waitFor(t, "a config poll to reach Dash again", func() bool { return len(s.server.ConfigRequests()) >= 3 })
+	// The poller says it recovered before it asks again, so a second request
+	// after the outage means the first one's line has been written.
+	waitFor(t, "two config polls to reach Dash after the outage", func() bool { return len(s.server.ConfigRequests()) >= before+2 })
 	s.stop()
 
 	output := s.out.String()
@@ -144,5 +151,95 @@ func TestServeRefreshesTheKeptConfigWhenOnlyForwardingHeartbeats(t *testing.T) {
 
 	if !strings.Contains(s.out.String(), "Starting from the last config for") {
 		t.Errorf("output does not say it started from the last config:\n%s", s.out.String())
+	}
+}
+
+func TestServeEndsWithoutErrorWhenStoppedDuringTheStartupFetch(t *testing.T) {
+	s := startupBench(t)
+	asked := make(chan struct{})
+	var once sync.Once
+	hung := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		once.Do(func() { close(asked) })
+		<-r.Context().Done()
+	}))
+	t.Cleanup(hung.Close)
+	paired, err := s.daemon.Settings.Load()
+	if err != nil {
+		t.Fatalf("Settings.Load() failed: %v", err)
+	}
+	paired.APIURL = hung.URL
+	if err := s.daemon.Settings.Save(paired); err != nil {
+		t.Fatalf("Settings.Save() failed: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- s.daemon.Serve(ctx) }()
+	<-asked
+	cancel()
+
+	select {
+	case err := <-served:
+		if err != nil {
+			t.Errorf("Serve() after stop during the config fetch = %v, want nil", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("Serve() did not return after stop during the config fetch")
+	}
+}
+
+func TestServeEndsWhenDashRefusesTheConfigRequest(t *testing.T) {
+	s := serveBench(t, dashtest.Options{ConfigStatus: http.StatusNotFound})
+	s.daemon.ConfigCachePath = filepath.Join(s.dir, "state", "last-config.json")
+	s.daemon.Timing = sampling.Timing{MinBackoff: shortBackoff, MaxBackoff: longBackoff}
+
+	err := s.daemon.Serve(context.Background())
+
+	var refused *dash.StatusError
+	if !errors.As(err, &refused) || refused.Status != http.StatusNotFound {
+		t.Fatalf("Serve() = %v, want a 404 status error", err)
+	}
+}
+
+func TestServeSaysWhenItCannotKeepAChangedConfig(t *testing.T) {
+	s := startupBench(t)
+	s.start(t)
+	waitFor(t, "the first run's reports", func() bool { return len(s.server.InfoMessages()) >= 1 })
+	s.stop()
+
+	settings, err := s.daemon.Settings.Load()
+	if err != nil {
+		t.Fatalf("Settings.Load() failed: %v", err)
+	}
+	cache := configcache.New(s.daemon.ConfigCachePath)
+	kept, found, _ := cache.Load(settings.APIURL, settings.BenchID)
+	if !found {
+		t.Fatal("the first run kept no config")
+	}
+	kept.ETag = `"stale"`
+	if err := cache.Save(settings.APIURL, settings.BenchID, kept); err != nil {
+		t.Fatalf("Save() failed: %v", err)
+	}
+	state := filepath.Dir(s.daemon.ConfigCachePath)
+	if err := os.Chmod(state, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(state, 0o700) })
+	if err := os.WriteFile(filepath.Join(state, "probe"), nil, 0o600); err == nil {
+		t.Skip("the state directory is writable despite its mode")
+	}
+
+	s.out.Reset()
+	s.server.SetConfigOutage(true)
+	s.appendHeartbeats(t, "session-a", 1, 3)
+	s.start(t)
+	s.waitForHeartbeats(t, 3)
+	before := len(s.server.ConfigRequests())
+	s.server.SetConfigOutage(false)
+	waitFor(t, "two config polls after the outage", func() bool { return len(s.server.ConfigRequests()) >= before+2 })
+	s.stop()
+
+	if !strings.Contains(s.out.String(), "Could not keep the config for the next start") {
+		t.Errorf("output does not say the changed config could not be kept:\n%s", s.out.String())
 	}
 }

@@ -91,14 +91,14 @@ func (p *ConfigPoller) Run(ctx context.Context) {
 			return
 		}
 		if err != nil {
-			if !failing && p.Out != nil {
-				fmt.Fprintf(p.Out, "could not send %s, will try again: %v\n", kind, err)
+			if !failing {
+				p.say("could not send %s, will try again: %v", kind, err)
 			}
 			failing = true
 			continue
 		}
-		if failing && p.Out != nil {
-			fmt.Fprintf(p.Out, "%s are reaching Dash again\n", kind)
+		if failing {
+			p.say("%s are reaching Dash again", kind)
 		}
 		failing = false
 
@@ -109,6 +109,12 @@ func (p *ConfigPoller) Run(ctx context.Context) {
 		if p.Changed != nil {
 			p.Changed(answer)
 		}
+	}
+}
+
+func (p *ConfigPoller) say(format string, args ...any) {
+	if p.Out != nil {
+		_, _ = fmt.Fprintf(p.Out, format+"\n", args...)
 	}
 }
 

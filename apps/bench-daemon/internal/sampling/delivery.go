@@ -2,9 +2,7 @@ package sampling
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 	"sync"
 	"time"
 
@@ -74,7 +72,7 @@ func (s *Sampler) deliver(ctx context.Context, kind string, send func(context.Co
 			s.noteSuccess(kind)
 			return true
 		}
-		if refusedAsInvalid(err) {
+		if dash.RefusedAsInvalid(err) {
 			if s.outages.begin(refusedKind(kind)) {
 				s.say("Dash refused %s, giving up on them: %v", kind, err)
 			}
@@ -92,21 +90,6 @@ func (s *Sampler) deliver(ctx context.Context, kind string, send func(context.Co
 // the failures of kind so each is said once and reset by its own recovery.
 func refusedKind(kind string) string {
 	return kind + " refused"
-}
-
-// refusedAsInvalid is true when Dash answered that the message itself is wrong,
-// as opposed to being busy, down, or refusing the key.
-func refusedAsInvalid(err error) bool {
-	var status *dash.StatusError
-	if !errors.As(err, &status) {
-		return false
-	}
-	switch status.Status {
-	case http.StatusRequestTimeout, http.StatusTooEarly, http.StatusTooManyRequests:
-		return false
-	default:
-		return status.Status >= 400 && status.Status < 500
-	}
 }
 
 // backoff is the wait after the failures-th failure in a row.

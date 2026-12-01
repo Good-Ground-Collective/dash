@@ -67,7 +67,7 @@ func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer 
 		Dash:    benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
 		ETag:    answer.ETag,
 		Poll:    d.Timing.ConfigPoll,
-		Changed: func(changed dash.ConfigAnswer) { d.cacheConfig(bench, changed) },
+		Changed: func(changed dash.ConfigAnswer) { d.cacheConfig(out, bench, changed) },
 		Out:     out,
 	}
 

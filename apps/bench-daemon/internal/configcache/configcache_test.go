@@ -53,9 +53,11 @@ func TestLoadIgnoresAConfigCachedForAnotherBench(t *testing.T) {
 	}
 
 	for _, other := range [][2]string{{"https://dash.test", "bench-8"}, {"https://other.test", "bench-7"}} {
-		if _, found, _ := file.Load(other[0], other[1]); found {
-			t.Errorf("Load(%v) found a config cached for another bench", other)
-		}
+		t.Run(other[0]+" "+other[1], func(t *testing.T) {
+			if _, found, _ := file.Load(other[0], other[1]); found {
+				t.Errorf("Load(%v) found a config cached for another bench", other)
+			}
+		})
 	}
 }
 
