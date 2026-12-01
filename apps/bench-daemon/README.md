@@ -41,7 +41,9 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
 ## Where things live
 
 The key is in the macOS Keychain or the Linux Secret Service under the service
-name `dash-bench-daemon`, and nowhere else: not on screen, not in a file. The
+name `dash-bench-daemon`, or on a headless Linux machine in a systemd
+credential (see Headless Linux). It is never on screen and never in a file in
+readable form. `bench-daemon status` says which store holds it. The
 config file, `bench-daemon/config.json` in the user's config directory, holds
 only Dash's address and the bench id.
 
@@ -50,10 +52,39 @@ Metrics samples that Dash has not yet taken wait in
 absolute path, else under `~/.local/state`, the same state home the hooks use.
 `bench-daemon status` prints the path.
 
-A Linux machine with no Secret Service, such as a headless server, is refused
-at `pair`, before the code is shown, so a key is never issued that has nowhere
-to go. Keeping the key on such machines is tracked in
-[#329](https://github.com/Good-Ground-Collective/dash/issues/329).
+## Headless Linux
+
+`pair` tries the system keychain first, as on a desktop. When a Linux machine
+has no usable Secret Service, it falls back to systemd-creds. When neither is
+available, `pair` refuses before the code is shown, so a key is never issued
+that has nowhere to go, and the refusal lists both options below.
+
+**systemd-creds.** Needs systemd 256 or newer, which can encrypt per-user
+credentials without root (`systemd-creds --version`). `pair` encrypts the key
+with `systemd-creds encrypt --user` to
+`bench-daemon/bench-api-key.cred` in the user's config directory, mode 0600,
+bound to the host key or TPM. The key goes to systemd-creds on stdin and comes
+back on stdout, so it is never in an argument or a plain file. The daemon
+decrypts it with `systemd-creds decrypt --user` when it needs it, so pairing
+again reaches a running service without editing its unit. `unpair` deletes the
+credential file.
+
+**gnome-keyring.** Needs `gnome-keyring` and `dbus-user-session`, with the
+keyring unlocked on the user's systemd bus (`$XDG_RUNTIME_DIR/bus`), the bus
+the installed `systemctl --user` service uses. The service then reads the key
+through the daemon's Secret Service code unchanged. The requirements are:
+
+- Lingering is enabled (`loginctl enable-linger`), so the user's bus stays up
+  without a login session.
+- The keyring is unlocked on that bus.
+- `bench-daemon pair` and `bench-daemon install` run from a shell that can
+  reach that bus.
+
+The keyring must be unlocked again after every reboot; until it is, the service
+cannot read the key.
+
+Pairing through one store removes the key an earlier pairing left in the
+other.
 
 ## Reporting the bench
 
@@ -254,11 +285,12 @@ same release; they are not signed.
 - `internal/heartbeats` forwards the hooks' outbox to Dash, and
   `internal/relaylock` and `internal/filelease` are the claims it shares with
   the hooks.
-- `internal/keychain` and `internal/settings` hold the key and the config.
+- `internal/keychain`, `internal/systemdcreds` and `internal/settings` hold
+  the key and the config, and `internal/keystore` picks between the first two.
 - `internal/service` writes the launchd or systemd service and drives the
   service manager.
 - `internal/selfupdate` finds, verifies and installs newer releases.
 - `internal/dashtest` is a fake Dash for tests, `internal/servicetest` is a
-  fake service manager and `internal/releasetest` is a fake release server.
+  fake service manager, `internal/systemdcredstest` is a fake systemd-creds and `internal/releasetest` is a fake release server.
 - `install.sh` and `bin/build-release` make up a release; `package.json` holds
   its release configuration.
