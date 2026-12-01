@@ -85,6 +85,8 @@ export const epicObjectiveSchema = objectiveSchema.extend({
 
 export const initiativeObjectiveSchema = objectiveSchema.extend({
   epics: z.array(epicObjectiveSchema),
+  tasks: epicTasksSchema.default({ items: [], total: 0, urls: [] }),
+  standalone: z.boolean().default(false),
 });
 
 export const objectivesConnectionSchema = z.object({
@@ -94,6 +96,7 @@ export const objectivesConnectionSchema = z.object({
   lastSyncedAt: z.coerce.date().nullable(),
   lastError: z.string().nullable(),
   truncated: z.boolean().nullable(),
+  droppedKeys: z.array(z.string()).default([]),
 });
 
 /** `GET /objectives` on Mission Control, already in home's order. */

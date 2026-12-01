@@ -53,6 +53,7 @@ export class ObjectivesAssembly {
         lastSyncedAt: connection.lastSyncedAt,
         lastError: connection.lastError,
         truncated: connection.truncated,
+        droppedKeys: connection.droppedKeys,
       })),
       initiatives: ObjectivesAssembly.ordered(initiatives),
     };

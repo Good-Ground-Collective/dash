@@ -212,6 +212,7 @@ export class BriefingChangeSections {
     const { objective } = props;
     return {
       kind: props.kind,
+      provider: objective.provider,
       change: props.change,
       title: BriefingText.cap(objective.title, briefingLimits.titleLength),
       url: objective.url,

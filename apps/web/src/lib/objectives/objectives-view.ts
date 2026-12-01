@@ -12,6 +12,7 @@ import {
   type OverlayActionSet,
   OverlayActions,
 } from '#lib/objectives/overlay-actions.ts';
+import { ObjectiveSources } from '#lib/objectives/sync/objective-sources.ts';
 
 /** GitHub's guide to creating a Project, which is how an initiative starts. */
 export const createProjectHelpUrl =
@@ -46,6 +47,8 @@ export interface ObjectiveEntry {
 }
 
 export interface InitiativeEntry extends ObjectiveEntry {
+  /** An epic listed as an initiative because it sits in no initiative. */
+  standalone: boolean;
   epics: ObjectiveEntry[];
 }
 
@@ -142,11 +145,17 @@ export class ObjectivesView {
       : this.facets.apply(initiatives);
   }
 
-  /** What a connection's last read said that needs attention: its error, or that only the most recent items were read. */
+  /** What a connection's last read said that needs attention: its error, the followed keys its tracker no longer shows, or that only the most recent items were read. */
   static noticeFor(
-    connection: Pick<ObjectivesConnection, 'lastError' | 'truncated'>,
+    connection: Pick<
+      ObjectivesConnection,
+      'provider' | 'lastError' | 'truncated' | 'droppedKeys'
+    >,
   ): string | null {
     if (connection.lastError !== null) return connection.lastError;
+    if (connection.droppedKeys.length > 0) {
+      return `${ObjectiveSources.label(connection.provider)} no longer shows ${connection.droppedKeys.join(', ')}. ${connection.droppedKeys.length === 1 ? 'It was' : 'They were'} deleted or hidden from you; unfollow ${connection.droppedKeys.length === 1 ? 'it' : 'them'} in Track new.`;
+    }
     return connection.truncated === true
       ? 'This account has more Projects or epics than Dash reads, so only the most recent show.'
       : null;
@@ -156,6 +165,7 @@ export class ObjectivesView {
     return {
       row: ObjectiveRows.of(initiative),
       actions: OverlayActions.for(initiative),
+      standalone: initiative.standalone,
       epics: initiative.epics.map((epic) => ({
         row: ObjectiveRows.of(epic),
         actions: OverlayActions.for(epic),

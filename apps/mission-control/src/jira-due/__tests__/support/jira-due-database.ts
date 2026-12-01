@@ -6,6 +6,7 @@ import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/need
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
+import { DrizzleRateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import { DrizzleJiraDueTargetRepository } from '#src/jira-due/repositories/jira-due-targets/jira-due-target-repository.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
@@ -30,6 +31,7 @@ export class JiraDueDatabase {
   readonly database: PostgresDatabase;
   readonly needsYou: DrizzleNeedsYouItemRepository;
   readonly targets: DrizzleJiraDueTargetRepository;
+  readonly pauses: DrizzleRateLimitPauseRepository;
 
   private constructor(props: { url: string }) {
     this.database = new PostgresDatabase({
@@ -40,6 +42,9 @@ export class JiraDueDatabase {
       database: this.database,
     });
     this.targets = new DrizzleJiraDueTargetRepository({
+      database: this.database,
+    });
+    this.pauses = new DrizzleRateLimitPauseRepository({
       database: this.database,
     });
   }

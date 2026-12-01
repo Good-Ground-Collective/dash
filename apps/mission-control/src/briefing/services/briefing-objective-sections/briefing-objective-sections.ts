@@ -15,7 +15,7 @@ export class BriefingObjectiveSections {
       .slice(0, briefingLimits.initiatives)
       .map((initiative) => ({
         initiative: BriefingObjectiveSections.objective({
-          kind: 'initiative',
+          kind: initiative.standalone ? 'epic' : 'initiative',
           objective: initiative,
         }),
         epics: initiative.epics
@@ -45,6 +45,7 @@ export class BriefingObjectiveSections {
     const { latestUpdate, nextTicket } = objective;
     return {
       kind,
+      provider: objective.provider,
       title: BriefingText.cap(objective.title, briefingLimits.titleLength),
       url: objective.url,
       status: objective.status,

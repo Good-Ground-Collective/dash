@@ -17,18 +17,17 @@ export interface JiraDueTargetRepository {
     connectionId?: string;
     limit: number;
   }): Promise<JiraDueTarget[]>;
-  /** Notes a read that worked, and lifts any pause. `truncated` is whether the cap cut the read short. */
+  /** Notes a read that worked. `truncated` is whether the cap cut the read short. */
   recordSuccess(props: {
     connectionId: string;
     attemptedAt: Date;
     truncated: boolean;
   }): Promise<void>;
-  /** Notes why a read failed. With `rateLimitedUntil`, no read of the connection starts before then. */
+  /** Notes why a read failed. */
   recordFailure(props: {
     connectionId: string;
     attemptedAt: Date;
     error: string;
-    rateLimitedUntil?: Date | undefined;
   }): Promise<void>;
 }
 
@@ -51,7 +50,6 @@ export class DrizzleJiraDueTargetRepository implements JiraDueTargetRepository {
         connectionId: connectionTable.id,
         connectedBy: connectionTable.connectedBy,
         lastAttemptedAt: jiraDueSyncTable.lastAttemptedAt,
-        rateLimitedUntil: jiraDueSyncTable.rateLimitedUntil,
       })
       .from(connectionTable)
       .innerJoin(
@@ -90,7 +88,6 @@ export class DrizzleJiraDueTargetRepository implements JiraDueTargetRepository {
       lastSyncedAt: props.attemptedAt,
       lastError: null,
       truncated: props.truncated,
-      rateLimitedUntil: null,
     };
     await this.database.orm
       .insert(jiraDueSyncTable)
@@ -105,12 +102,10 @@ export class DrizzleJiraDueTargetRepository implements JiraDueTargetRepository {
     connectionId: string;
     attemptedAt: Date;
     error: string;
-    rateLimitedUntil?: Date | undefined;
   }): Promise<void> {
     const failed = {
       lastAttemptedAt: props.attemptedAt,
       lastError: props.error,
-      rateLimitedUntil: props.rateLimitedUntil ?? null,
     };
     await this.database.orm
       .insert(jiraDueSyncTable)

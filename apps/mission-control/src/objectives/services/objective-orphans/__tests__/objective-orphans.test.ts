@@ -102,6 +102,7 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans', () => {
       connectionId: ownedId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
+      droppedKeys: [],
       syncedAt: fixedNow,
     });
     await Sweeping.overlay({ userId: adaId, nodeId: 'PVT_launch' });
@@ -195,6 +196,7 @@ describe.skipIf(databaseUrl === null)('TrackedObjectiveOrphans removal', () => {
       connectionId: ownedId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
+      droppedKeys: [],
       syncedAt: fixedNow,
     });
     for (const nodeId of ['PVT_launch', 'E1', 'T1', 'PVT_gone']) {

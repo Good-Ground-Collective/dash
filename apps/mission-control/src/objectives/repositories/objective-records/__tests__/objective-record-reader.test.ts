@@ -111,6 +111,7 @@ describe.skipIf(databaseUrl === null)(
         connectionId: ownedId,
         records: InMemoryObjectiveRecords.empty(),
         truncated: false,
+        droppedKeys: [],
         syncedAt: new Date(fixedNow.getTime() + 3000),
       });
       expect((await targetNow())?.rateLimitedUntil).toBeNull();
@@ -202,6 +203,99 @@ describe.skipIf(databaseUrl === null)(
             'Your Projects token was rejected; add a new one in Settings › GitHub',
         }),
       ]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleObjectiveRecordReader Jira sites',
+  () => {
+    const siteId = '10000000-0000-4000-8000-0000000000a1';
+    const bareSiteId = '10000000-0000-4000-8000-0000000000a2';
+
+    it('offers a Jira site that holds credentials, and not one without', async () => {
+      const database = ObjectiveRecordsDatabase.required(store);
+      await database.addJiraSite({ id: siteId });
+      await database.addJiraSite({ id: bareSiteId, withCredential: false });
+
+      const targets = await database.reader.syncTargets({
+        providers: ['jira'],
+        limit: 10,
+      });
+
+      expect(targets).toEqual([
+        {
+          connectionId: siteId,
+          provider: 'jira',
+          installationId: null,
+          account: { login: 'Ada Example', kind: 'user' },
+          connectedBy: adaId,
+          suspended: false,
+          lastAttemptedAt: null,
+          rateLimitedUntil: null,
+        },
+      ]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleObjectiveRecordReader Jira site records',
+  () => {
+    const siteId = '10000000-0000-4000-8000-0000000000a1';
+
+    it('lists a Jira site’s objectives with the followed keys Jira could not find', async () => {
+      const database = ObjectiveRecordsDatabase.required(store);
+      await database.addJiraSite({ id: siteId });
+      await database.writer.replace({
+        connectionId: siteId,
+        records: InMemoryObjectiveRecords.empty(),
+        truncated: false,
+        droppedKeys: ['DL-99'],
+        syncedAt: fixedNow,
+      });
+
+      expect(await database.reader.recordsFor({ connectedBy: adaId })).toEqual([
+        expect.objectContaining({
+          connectionId: siteId,
+          provider: 'jira',
+          accountLogin: 'Ada Example',
+          droppedKeys: ['DL-99'],
+        }),
+      ]);
+    });
+
+    it('keeps the dropped keys through a failed read and replaces them with the next good one', async () => {
+      const database = ObjectiveRecordsDatabase.required(store);
+      await database.addJiraSite({ id: siteId });
+      const read = async () =>
+        (await database.reader.recordsFor({ connectedBy: adaId }))[0];
+      await database.writer.replace({
+        connectionId: siteId,
+        records: InMemoryObjectiveRecords.empty(),
+        truncated: false,
+        droppedKeys: ['DL-99'],
+        syncedAt: fixedNow,
+      });
+
+      await database.writer.recordFailure({
+        connectionId: siteId,
+        error: 'Jira answered 503. Dash tries again at the next sync.',
+        attemptedAt: new Date(fixedNow.getTime() + 1000),
+      });
+      expect(await read()).toMatchObject({
+        droppedKeys: ['DL-99'],
+        lastError: 'Jira answered 503. Dash tries again at the next sync.',
+      });
+
+      await database.writer.replace({
+        connectionId: siteId,
+        records: InMemoryObjectiveRecords.empty(),
+        truncated: false,
+        droppedKeys: [],
+        syncedAt: new Date(fixedNow.getTime() + 2000),
+      });
+      expect(await read()).toMatchObject({ droppedKeys: [], lastError: null });
     });
   },
 );

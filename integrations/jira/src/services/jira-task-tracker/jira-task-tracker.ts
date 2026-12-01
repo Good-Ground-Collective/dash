@@ -44,7 +44,7 @@ interface EpicGathering {
  * the epics each idea is implemented by as epics, and every epic's children as tickets.
  * A followed key that isn't an idea is read as an epic with no initiative. A followed key
  * Jira says does not exist, or the account cannot see, is skipped and listed in
- * `droppedKeys` instead of failing the read. Records are identified by Jira's issue id,
+ * `droppedKeys`, on the tracker and on the snapshot, instead of failing the read. Records are identified by Jira's issue id,
  * which survives renames and moves; keys only build links and queries. Ideas are
  * found by issue type, so the caller passes one list of keys. The query's installation and
  * account are not used: the site and credentials come from construction. Each search
@@ -79,6 +79,7 @@ export class JiraTaskTracker implements TaskTracker {
         tickets: [],
         activity: [],
         truncated: false,
+        droppedKeys: [],
       };
     }
 
@@ -108,6 +109,7 @@ export class JiraTaskTracker implements TaskTracker {
       tickets,
       activity: [],
       truncated: gathered.truncated,
+      droppedKeys: dropped,
     };
   }
 

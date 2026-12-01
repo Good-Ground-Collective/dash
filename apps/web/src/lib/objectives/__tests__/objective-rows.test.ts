@@ -27,6 +27,7 @@ describe('ObjectiveRows.of', () => {
       hints: [],
       dueAfterInitiative: false,
       sourceLabel: 'GitHub',
+      sourceChip: null,
     });
   });
 
@@ -55,6 +56,25 @@ describe('ObjectiveRows.of source label', () => {
     expect(
       ObjectiveRows.of(SampleObjectives.epic({ provider: 'jira' })).sourceLabel,
     ).toBe('Jira');
+  });
+});
+
+describe('ObjectiveRows.of source chip', () => {
+  it('marks a Jira row with a Jira chip that links where the row does, and leaves GitHub rows bare', () => {
+    const epic = ObjectiveRows.of(
+      SampleObjectives.epic({
+        provider: 'jira',
+        url: 'https://acme.atlassian.net/browse/DL-12',
+      }),
+    );
+
+    expect(epic).toMatchObject({
+      sourceChip: 'Jira',
+      href: 'https://acme.atlassian.net/browse/DL-12',
+    });
+    expect(
+      ObjectiveRows.of(SampleObjectives.initiative()).sourceChip,
+    ).toBeNull();
   });
 });
 

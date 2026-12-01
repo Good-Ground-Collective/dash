@@ -12,6 +12,7 @@ export type * from '#src/contracts/followable-projects/followable-projects.ts';
 export * from '#src/contracts/followable-projects/followable-projects-records.ts';
 export type * from '#src/contracts/followable-work/followable-work.ts';
 export * from '#src/contracts/followable-work/followable-work-records.ts';
+export type * from '#src/contracts/followed-work/followed-work-tracker.ts';
 export * from '#src/contracts/read-budget/read-budget-report.ts';
 export type * from '#src/contracts/integration.ts';
 export type * from '#src/contracts/projects-token/projects-token.ts';

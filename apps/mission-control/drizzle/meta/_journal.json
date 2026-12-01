@@ -330,6 +330,13 @@
       "when": 1796089456724,
       "tag": "0046_objectives_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796093722147,
+      "tag": "0047_jira_objectives_sync",
+      "breakpoints": true
     }
   ]
 }

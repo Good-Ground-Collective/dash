@@ -47,7 +47,7 @@ describe('BriefingFit trimming the lowest priority first', () => {
 
   it('drops pull requests without a problem before those with one, after the issues', async () => {
     const digest = await Briefed.with({
-      tracker: { initiatives: 10, epics: 2 },
+      tracker: { initiatives: 9, epics: 2 },
       activity: {
         reviewRequests: 4,
         quietPullRequests: 6,

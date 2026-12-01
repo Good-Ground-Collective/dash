@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
@@ -18,8 +19,7 @@ describe('ObjectiveReconcileWorkflows', () => {
       reader: records,
       writer: records,
       attention,
-      projectsTokens: null,
-      projectFollows: null,
+      pauses: new InMemoryRateLimitPauses(),
     }),
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),

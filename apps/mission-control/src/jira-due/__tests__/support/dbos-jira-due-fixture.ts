@@ -74,6 +74,7 @@ export class DbosJiraDueFixture {
           }),
         },
         targets: this.store.targets,
+        pauses: this.store.pauses,
         attention: new NeedsYouJiraDueAttention({
           items: this.store.needsYou,
           liveEvents: this.liveEvents,

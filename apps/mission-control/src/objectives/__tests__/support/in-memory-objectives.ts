@@ -25,6 +25,7 @@ interface StoredSync {
   lastAttemptedAt: Date;
   lastError: string | null;
   truncated: boolean | null;
+  droppedKeys: string[];
   rateLimitedUntil: Date | null;
   records: ObjectiveRecords;
 }
@@ -91,6 +92,7 @@ export class InMemoryObjectiveRecords
               lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
               lastError: sync.lastError,
               truncated: sync.truncated,
+              droppedKeys: sync.droppedKeys,
               records: sync.records,
             },
           ];
@@ -101,6 +103,7 @@ export class InMemoryObjectiveRecords
     connectionId: string;
     records: ObjectiveRecords;
     truncated: boolean;
+    droppedKeys: readonly string[];
     syncedAt: Date;
   }): Promise<ObjectiveReplacement> {
     const stored = this.syncs.get(props.connectionId);
@@ -116,6 +119,7 @@ export class InMemoryObjectiveRecords
       lastAttemptedAt: props.syncedAt,
       lastError: null,
       truncated: props.truncated,
+      droppedKeys: [...props.droppedKeys],
       rateLimitedUntil: null,
       records: props.records,
     });
@@ -134,6 +138,7 @@ export class InMemoryObjectiveRecords
       lastAttemptedAt: props.attemptedAt,
       lastError: props.error,
       truncated: stored?.truncated ?? null,
+      droppedKeys: stored?.droppedKeys ?? [],
       rateLimitedUntil: props.rateLimitedUntil ?? null,
       records: stored?.records ?? InMemoryObjectiveRecords.empty(),
     });
