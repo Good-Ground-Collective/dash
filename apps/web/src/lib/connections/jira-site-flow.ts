@@ -26,7 +26,7 @@ const refusalCodes = new Set([
   'JIRA_SITE_RATE_LIMITED',
 ]);
 
-/** The person's Jira sites, as the Settings section changes them. */
+/** The person's Jira sites: Settings adds and removes them, and the Objectives page reads them to offer what to follow. */
 export class JiraSiteFlow {
   private readonly sites: JiraSiteChanges;
 
