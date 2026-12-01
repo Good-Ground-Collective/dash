@@ -15,6 +15,7 @@ Description=Dash bench daemon
 Documentation=https://github.com/Good-Ground-Collective/dash/tree/main/apps/bench-daemon
 
 [Service]
+Environment={{.ManagedVariable}}=1
 ExecStart={{.ExecStart}}
 Restart=always
 RestartSec=10
@@ -40,7 +41,7 @@ func (s Systemd) UnitPath() string {
 // Render is the user unit file.
 func (s Systemd) Render() ([]byte, error) {
 	var unit bytes.Buffer
-	data := struct{ ExecStart string }{`"` + systemdQuoter.Replace(s.Executable) + `" run`}
+	data := struct{ ExecStart, ManagedVariable string }{`"` + systemdQuoter.Replace(s.Executable) + `" run`, ManagedVariable}
 	if err := systemdTemplate.Execute(&unit, data); err != nil {
 		return nil, fmt.Errorf("render systemd unit: %w", err)
 	}

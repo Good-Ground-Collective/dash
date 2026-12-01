@@ -33,6 +33,8 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
 - `bench-daemon uninstall` stops the service and removes what `install` wrote,
   including the logs and `bench-daemon.json`, so the hooks' relay sends again.
   It leaves the pairing alone. It also takes `--dry-run`.
+- `bench-daemon update [--check]` installs the newest release now, or with
+  `--check` only says whether there is one (see Updating).
 - `bench-daemon unpair` removes the key and the config from this machine. It
   does not revoke the key in Dash.
 
@@ -207,6 +209,39 @@ bench-daemon install
 The service runs the binary at the path it was installed from, so run
 `bench-daemon install` again after moving or upgrading it.
 
+## Updating
+
+An installed service keeps itself current from the `bench-daemon-v*` releases.
+About a minute after it starts, and then about every hour, it asks GitHub for
+the newest release. When that is newer than its own version, it downloads
+`bench-daemon-<os>-<arch>` and `checksums.txt` from the release, refuses the
+binary unless its SHA-256 matches `checksums.txt`, writes it beside the
+installed binary and renames it into place. A rename is atomic, so a crash
+mid-update leaves the old binary runnable. The daemon then stops the way it
+does on SIGTERM, saving the heartbeat cursors and the metrics backlog, and exits
+cleanly; launchd or systemd restarts it on the new binary, and `bench.info`
+reports the new version to Dash. A mismatched checksum, a release without the
+binary for this operating system and architecture, or a failed swap is logged
+and the running version carries on; the next check tries again, waiting longer
+after each failure. Release binaries are checked against checksums from the
+same release; they are not signed.
+
+- **Only a service updates itself.** The launchd plist and the systemd unit set
+  `BENCH_DAEMON_SERVICE=1`, and `run` replaces itself only when it sees it. A
+  `bench-daemon run` started in a terminal never does, and neither does a
+  development build, whose version is `dev`.
+- **On demand.** `bench-daemon update` runs the same path now, and
+  `bench-daemon update --check` only says whether a newer release exists. A
+  running service switches to a binary installed this way at its next check.
+- **Turning it off.** Set `"autoUpdate": false` in the daemon's config file,
+  `config.json` in the `bench-daemon` directory of your config directory (the
+  file `bench-daemon pair` writes). It is read each time the service starts, so
+  restart the service after changing it. `bench-daemon pair` and
+  `bench-daemon install` keep it; `bench-daemon unpair` removes the file and
+  with it the setting. `bench-daemon update` still works on demand.
+- **What `status` shows.** The version and the last check, kept in
+  `update-check.json` beside the metrics backlog.
+
 ## Layout
 
 - `cmd/bench-daemon` is the entry point and wires the pieces together.
@@ -222,7 +257,8 @@ The service runs the binary at the path it was installed from, so run
 - `internal/keychain` and `internal/settings` hold the key and the config.
 - `internal/service` writes the launchd or systemd service and drives the
   service manager.
-- `internal/dashtest` is a fake Dash for tests, and `internal/servicetest` is
-  a fake service manager.
+- `internal/selfupdate` finds, verifies and installs newer releases.
+- `internal/dashtest` is a fake Dash for tests, `internal/servicetest` is a
+  fake service manager and `internal/releasetest` is a fake release server.
 - `install.sh` and `bin/build-release` make up a release; `package.json` holds
   its release configuration.
