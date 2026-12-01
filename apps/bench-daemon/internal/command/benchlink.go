@@ -63,3 +63,19 @@ func (l benchLink) FetchConfig(ctx context.Context, etag string) (dash.ConfigAns
 	}
 	return l.client.FetchBenchConfigIfChanged(ctx, l.benchID, key, l.daemon.OS, etag)
 }
+
+func (l benchLink) FetchCommands(ctx context.Context) (dash.CommandBatch, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.CommandBatch{}, err
+	}
+	return l.client.FetchCommands(ctx, l.benchID, key)
+}
+
+func (l benchLink) ReportResult(ctx context.Context, message standards.BenchCommandResultV2) error {
+	key, err := l.key(ctx)
+	if err != nil {
+		return err
+	}
+	return l.client.ReportCommandResult(ctx, l.benchID, key, message)
+}

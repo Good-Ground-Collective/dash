@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { benchMetricRollupTable } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollups-table.ts';
+import { DrizzleBenchCommandRepository } from '#src/benches/repositories/bench-commands/bench-command-repository.ts';
+import { benchCommandTable } from '#src/benches/repositories/bench-commands/bench-commands-table.ts';
 import { DrizzleBenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
 import { DrizzleBenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
 import { benchMetricSampleTable } from '#src/benches/repositories/bench-metric-samples/bench-metric-samples-table.ts';
@@ -32,6 +34,7 @@ export class BenchRecordsDatabase {
   readonly states: DrizzleBenchStateRepository;
   readonly samples: DrizzleBenchMetricSampleRepository;
   readonly rollups: DrizzleBenchMetricRollupRepository;
+  readonly commands: DrizzleBenchCommandRepository;
 
   private constructor(props: z.input<typeof benchRecordsDatabasePropsSchema>) {
     const parsed = benchRecordsDatabasePropsSchema.parse(props);
@@ -46,12 +49,16 @@ export class BenchRecordsDatabase {
     this.rollups = new DrizzleBenchMetricRollupRepository({
       database: this.database,
     });
+    this.commands = new DrizzleBenchCommandRepository({
+      database: this.database,
+    });
   }
 
   async reset(): Promise<void> {
     const orm = this.database.orm;
     await orm.delete(benchMetricSampleTable);
     await orm.delete(benchMetricRollupTable);
+    await orm.delete(benchCommandTable);
     await orm.delete(benchStateTable);
     await orm.delete(serviceProfileTable);
     await orm

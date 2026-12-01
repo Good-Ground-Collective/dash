@@ -1,3 +1,4 @@
+import { DrizzleBenchCommandRepository } from '#src/benches/repositories/bench-commands/bench-command-repository.ts';
 import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
 import { DrizzleBenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
 import { DrizzleBenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
@@ -12,6 +13,7 @@ export class DrizzleBenchRepositories {
       sampleRepository: new DrizzleBenchMetricSampleRepository({ database }),
       rollupRepository: new DrizzleBenchMetricRollupRepository({ database }),
       configRepository: new DrizzleBenchConfigRepository({ database }),
+      commandRepository: new DrizzleBenchCommandRepository({ database }),
     };
   }
 }

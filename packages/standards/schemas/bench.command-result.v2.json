@@ -23,7 +23,7 @@
           "type": "string"
         },
         "exitStatus": {
-          "description": "The update command's exit status.",
+          "description": "The update command's exit status. Absent when no command ran: a `deferred` update, and a refused or unstartable one.",
           "maximum": 9007199254740991,
           "minimum": -9007199254740991,
           "type": "integer"
@@ -34,8 +34,13 @@
           "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
           "type": "string"
         },
+        "outcome": {
+          "description": "`updated` when the update command exited with status 0. `failed` when it exited with another status, could not run, or was refused because the harness is not in the daemon allowlist or has no recognised install. `deferred` when an agent using the harness kept working until the daemon stopped waiting, so nothing ran.",
+          "enum": ["updated", "failed", "deferred"],
+          "type": "string"
+        },
         "outputTail": {
-          "description": "The end of the command output, trimmed to fit. The daemon must redact secrets before sending, and Dash treats the tail as untrusted text.",
+          "description": "The end of the command output, or the reason when no command ran, trimmed to fit. The daemon must redact secrets before sending, and Dash treats the tail as untrusted text.",
           "maxLength": 4000,
           "type": "string"
         },
@@ -46,12 +51,12 @@
           "type": "string"
         }
       },
-      "required": ["commandId", "harnessId", "exitStatus", "outputTail"],
+      "required": ["commandId", "harnessId", "outcome", "outputTail"],
       "type": "object"
     },
     "schemaVersion": {
-      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `2.x`.",
+      "pattern": "^2\\.(0|[1-9]\\d*)$",
       "type": "string"
     }
   },

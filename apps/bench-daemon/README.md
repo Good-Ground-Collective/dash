@@ -273,6 +273,44 @@ same release; they are not signed.
 - **What `status` shows.** The version and the last check, kept in
   `update-check.json` beside the metrics backlog.
 
+## Updating harnesses
+
+Dash can ask the daemon to update an agent harness, such as Claude Code, from
+the bench's page under Settings. This is the one thing Dash can make run on a
+bench, so it is held to a narrow rule: Dash sends a harness id and nothing else,
+and the daemon decides what updating that harness runs from a table compiled
+into the binary (`internal/harnessupdate`). A request is never given a command
+line, arguments, a path or an environment.
+
+- **A separate permission.** Only a bench paired with harness updates approved
+  holds the `bench:harness-update` scope, which a person grants by approving the
+  pairing and can't add to a service account. Without it Dash refuses to record
+  an update for the bench and answers its daemon's `GET
+/api/benches/<bench-id>/commands` with 403, so the daemon asks again only every
+  ten minutes, and Dash shows no Update button.
+- **The allowlist.** An id the table doesn't list is refused and nothing runs.
+  So is a request whose payload carries a `command`, `commandLine` or `args`
+  key, which a `bench.command` never does.
+- **What runs.** The command depends on how the harness was installed, which the
+  daemon reads from where the harness's program really is after following
+  symlinks: under `node_modules` it is the harness's npm package
+  (`npm install --global <package>@latest`), under a Homebrew `Cellar` or
+  `Caskroom` it is `brew upgrade <name>`, and otherwise it is the harness's own
+  updater where it has one (`claude update`, `opencode upgrade`). A harness
+  installed in a way the table has no command for is refused. Commands run
+  directly, never through a shell, with no input and a limit of 15 minutes.
+- **Waiting for agents.** The daemon follows the heartbeats it forwards. It
+  waits until no agent session using that harness is working or waiting on
+  something outside itself, checking every few seconds, and after 30 minutes
+  reports the update as `deferred` without running anything.
+- **One at a time, and the answer.** Updates run one after another. Each ends in
+  a `bench.command-result` with the outcome (`updated`, `failed` or `deferred`),
+  the exit status when a command ran, the end of its output with secrets masked,
+  and the harness's version read again afterwards. A result Dash doesn't take is
+  kept and sent before anything else runs.
+- **Where the latest version comes from.** Mission Control looks it up from npm
+  or GitHub releases and keeps it for an hour. The daemon does not look it up.
+
 ## Layout
 
 - `cmd/bench-daemon` is the entry point and wires the pieces together.
@@ -290,6 +328,8 @@ same release; they are not signed.
 - `internal/service` writes the launchd or systemd service and drives the
   service manager.
 - `internal/selfupdate` finds, verifies and installs newer releases.
+- `internal/harnessupdate` holds the allowlist of harness updates and runs them,
+  and `internal/activity` follows which agents are working so an update can wait.
 - `internal/dashtest` is a fake Dash for tests, `internal/servicetest` is a
   fake service manager, `internal/systemdcredstest` is a fake systemd-creds and `internal/releasetest` is a fake release server.
 - `install.sh` and `bin/build-release` make up a release; `package.json` holds

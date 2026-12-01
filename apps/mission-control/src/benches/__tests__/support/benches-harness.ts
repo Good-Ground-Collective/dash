@@ -6,6 +6,7 @@ import {
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import { InMemoryBenchCommands } from '#src/benches/__tests__/support/in-memory-bench-commands.ts';
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { BenchesModule } from '#src/benches/module.ts';
@@ -132,6 +133,7 @@ export class BenchesHarness {
           rollupRepository: records,
           liveEvents,
           configRepository: new InMemoryBenchConfigs(),
+          commandRepository: new InMemoryBenchCommands(),
           principals: accounts.repository,
         }),
       ],
