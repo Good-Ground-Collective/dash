@@ -3,7 +3,7 @@ set -eu
 
 repo=Good-Ground-Collective/dash
 install_dir=${BENCH_DAEMON_INSTALL_DIR:-$HOME/.local/bin}
-signing_key='ssh-ed25519 PLACEHOLDER-not-a-key-the-release-signing-public-key-replaces-this-line bench-daemon-release'
+signing_key='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM9U1uQ8Sca9pnpa8uMd+E/HSSjeEEAXjvGR6CM2/ao3 bench-daemon-release'
 signing_namespace=bench-daemon-release
 
 fail() {

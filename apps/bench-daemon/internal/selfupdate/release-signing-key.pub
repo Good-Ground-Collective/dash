@@ -1,1 +1,1 @@
-ssh-ed25519 PLACEHOLDER-not-a-key-the-release-signing-public-key-replaces-this-line bench-daemon-release
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM9U1uQ8Sca9pnpa8uMd+E/HSSjeEEAXjvGR6CM2/ao3 bench-daemon-release
