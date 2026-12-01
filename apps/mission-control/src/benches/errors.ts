@@ -60,3 +60,51 @@ export class NotABenchAccountError extends Error {
     super('This service account is not a bench account');
   }
 }
+
+/** A harness update that conflicted with an unfinished one could not be read back, because that one ended in between. Asking again settles it. */
+export class BenchCommandRaceError extends Error {
+  override name = 'BenchCommandRaceError';
+  readonly statusCode = 409;
+  readonly code = 'BENCH_COMMAND_RACE';
+
+  constructor() {
+    super('The update changed while it was being requested. Try again.');
+  }
+}
+
+/** The bench was not paired with the harness update permission. Fastify answers with `statusCode` and `code`. */
+export class BenchHarnessUpdateNotGrantedError extends Error {
+  override name = 'BenchHarnessUpdateNotGrantedError';
+  readonly statusCode = 403;
+  readonly code = 'BENCH_HARNESS_UPDATE_NOT_GRANTED';
+
+  constructor(props: { named: string }) {
+    super(
+      `Bench “${props.named}” was not paired with permission to update harnesses. Pair it again and approve updates.`,
+    );
+  }
+}
+
+/** Dash cannot update this harness on this bench: it publishes no release Dash tracks, or the bench has not reported it. Fastify answers with `statusCode` and `code`. */
+export class BenchHarnessNotUpdatableError extends Error {
+  override name = 'BenchHarnessNotUpdatableError';
+  readonly statusCode = 422;
+  readonly code = 'BENCH_HARNESS_NOT_UPDATABLE';
+
+  constructor(props: { harnessId: string; named: string }) {
+    super(`Dash cannot update “${props.harnessId}” on bench “${props.named}”.`);
+  }
+}
+
+/** The bench reported on an update it has no unfinished request for, or named another harness than the request did. Fastify answers with `statusCode` and `code`. */
+export class BenchCommandNotFoundError extends Error {
+  override name = 'BenchCommandNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'BENCH_COMMAND_NOT_FOUND';
+
+  constructor(props: { commandId: string; harnessId: string }) {
+    super(
+      `This bench has no unfinished update “${props.commandId}” for “${props.harnessId}”.`,
+    );
+  }
+}

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
@@ -89,6 +90,12 @@ type Daemon struct {
 	// Updater replaces the daemon's binary from the bench-daemon releases. A nil
 	// Updater means this daemon does not update itself.
 	Updater *selfupdate.Updater
+
+	// HarnessUpdater updates the agent harnesses on this bench when Dash asks,
+	// from the fixed allowlist in package harnessupdate. `run` connects a copy of
+	// it to Dash and to what the agents are doing. A nil HarnessUpdater means
+	// this daemon updates no harnesses.
+	HarnessUpdater *harnessupdate.Updater
 
 	// WaitBetweenPolls pauses while pairing waits for approval. A nil func
 	// means a real timer.

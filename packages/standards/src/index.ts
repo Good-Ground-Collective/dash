@@ -12,9 +12,11 @@ export {
 } from '#src/messages/bench-command.js';
 export {
   type BenchCommandResult,
+  benchCommandOutcomes,
   benchCommandResult,
 } from '#src/messages/bench-command-result.js';
 export { type BenchConfig, benchConfig } from '#src/messages/bench-config.js';
+export { benchHarnessId } from '#src/messages/bench-harness-id.js';
 export {
   type BenchHarnesses,
   benchHarnesses,

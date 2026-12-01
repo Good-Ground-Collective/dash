@@ -1,0 +1,163 @@
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type { BenchCommandRecord } from '#src/benches/contracts/bench-command.ts';
+import type { BenchCommandStatus } from '#src/benches/definitions/bench-command-statuses/bench-command-statuses.ts';
+import { BenchCommandRaceError } from '#src/benches/errors.ts';
+import { BenchCommandRows } from '#src/benches/repositories/bench-commands/bench-command-rows.ts';
+import { benchCommandTable } from '#src/benches/repositories/bench-commands/bench-commands-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+
+const drizzleBenchCommandRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+/** How a bench's daemon ended an update. */
+export type BenchCommandEnding = Extract<
+  BenchCommandStatus,
+  'succeeded' | 'failed' | 'deferred'
+>;
+
+export interface BenchCommandRepository {
+  /** Records that a person asked the bench to update the harness, and answers the record. A bench has one unfinished update per harness, so asking again while one is pending or running answers that one. */
+  request(props: {
+    principalId: string;
+    harnessId: string;
+    requestedByUserId: string;
+  }): Promise<BenchCommandRecord>;
+  /** Marks every pending update of the bench as running, and answers all its unfinished ones, oldest first. */
+  claimUnfinished(props: {
+    principalId: string;
+  }): Promise<BenchCommandRecord[]>;
+  /** Ends an unfinished update of the bench and answers it, or answers `null` when the bench has no unfinished update with that id for that harness. */
+  complete(props: {
+    principalId: string;
+    commandId: string;
+    harnessId: string;
+    ending: BenchCommandEnding;
+    exitStatus: number | null;
+    outputTail: string;
+    versionAfter: string | null;
+    completedAt: Date;
+  }): Promise<BenchCommandRecord | null>;
+  /** The most recent update of each harness the bench was asked to update. */
+  latestPerHarness(props: {
+    principalId: string;
+  }): Promise<BenchCommandRecord[]>;
+}
+
+export class DrizzleBenchCommandRepository implements BenchCommandRepository {
+  private readonly database: Database;
+
+  constructor(props: z.input<typeof drizzleBenchCommandRepositoryPropsSchema>) {
+    this.database =
+      drizzleBenchCommandRepositoryPropsSchema.parse(props).database;
+  }
+
+  async request(props: {
+    principalId: string;
+    harnessId: string;
+    requestedByUserId: string;
+  }): Promise<BenchCommandRecord> {
+    const [created] = await this.database.orm
+      .insert(benchCommandTable)
+      .values({
+        serviceProfileId: props.principalId,
+        harnessId: props.harnessId,
+        requestedByUserId: props.requestedByUserId,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (created !== undefined) {
+      return BenchCommandRows.record(created);
+    }
+
+    const [existing] = await this.database.orm
+      .select()
+      .from(benchCommandTable)
+      .where(
+        and(
+          eq(benchCommandTable.serviceProfileId, props.principalId),
+          eq(benchCommandTable.harnessId, props.harnessId),
+          inArray(benchCommandTable.status, ['pending', 'running']),
+        ),
+      );
+    if (existing === undefined) {
+      throw new BenchCommandRaceError();
+    }
+    return BenchCommandRows.record(existing);
+  }
+
+  async claimUnfinished(props: {
+    principalId: string;
+  }): Promise<BenchCommandRecord[]> {
+    return this.database.orm.transaction(async (transaction) => {
+      await transaction
+        .update(benchCommandTable)
+        .set({ status: 'running', claimedAt: new Date() })
+        .where(
+          and(
+            eq(benchCommandTable.serviceProfileId, props.principalId),
+            eq(benchCommandTable.status, 'pending'),
+          ),
+        );
+
+      const rows = await transaction
+        .select()
+        .from(benchCommandTable)
+        .where(
+          and(
+            eq(benchCommandTable.serviceProfileId, props.principalId),
+            eq(benchCommandTable.status, 'running'),
+          ),
+        )
+        .orderBy(asc(benchCommandTable.requestedAt));
+      return rows.map((row) => BenchCommandRows.record(row));
+    });
+  }
+
+  async complete(props: {
+    principalId: string;
+    commandId: string;
+    harnessId: string;
+    ending: BenchCommandEnding;
+    exitStatus: number | null;
+    outputTail: string;
+    versionAfter: string | null;
+    completedAt: Date;
+  }): Promise<BenchCommandRecord | null> {
+    const [row] = await this.database.orm
+      .update(benchCommandTable)
+      .set({
+        status: props.ending,
+        exitStatus: props.exitStatus,
+        outputTail: props.outputTail,
+        versionAfter: props.versionAfter,
+        completedAt: props.completedAt,
+      })
+      .where(
+        and(
+          eq(benchCommandTable.id, props.commandId),
+          eq(benchCommandTable.serviceProfileId, props.principalId),
+          eq(benchCommandTable.harnessId, props.harnessId),
+          inArray(benchCommandTable.status, ['pending', 'running']),
+        ),
+      )
+      .returning();
+    return row === undefined ? null : BenchCommandRows.record(row);
+  }
+
+  async latestPerHarness(props: {
+    principalId: string;
+  }): Promise<BenchCommandRecord[]> {
+    const rows = await this.database.orm
+      .selectDistinctOn([benchCommandTable.harnessId])
+      .from(benchCommandTable)
+      .where(eq(benchCommandTable.serviceProfileId, props.principalId))
+      .orderBy(
+        asc(benchCommandTable.harnessId),
+        desc(benchCommandTable.requestedAt),
+      );
+    return rows.map((row) => BenchCommandRows.record(row));
+  }
+}

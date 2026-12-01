@@ -1,6 +1,6 @@
 // Package dashtest is a fake Dash for tests: it answers the device-code flow,
-// the bench config request, the bench report routes and the heartbeat batch
-// route the way Mission Control does.
+// the bench config request, the bench report routes, the harness update routes
+// and the heartbeat batch route the way Mission Control does.
 package dashtest
 
 import (
@@ -54,6 +54,10 @@ type Options struct {
 	// heartbeats of its own the way Mission Control keeps them per key.
 	OtherAPIKeys []string
 
+	// HarnessUpdates says whether the bench key holds the harness update
+	// permission. Without it the command routes answer 403, as Mission Control does.
+	HarnessUpdates bool
+
 	// ConfigStatus, when set, replaces the bench config answer with that status.
 	ConfigStatus int
 }
@@ -70,6 +74,7 @@ type Server struct {
 	configOutage   bool
 	configRefusals int
 	reports        reportStore
+	commands       commandStore
 	deliveries     []ReceivedHeartbeat
 	stored         map[storedHeartbeat]bool
 	rows           []ReceivedHeartbeat
@@ -102,6 +107,8 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("POST /api/benches/{benchID}/metrics", server.handleMetrics)
 	mux.HandleFunc("POST /api/benches/{benchID}/processes", server.handleProcesses)
 	mux.HandleFunc("POST /api/benches/{benchID}/harnesses", server.handleHarnesses)
+	mux.HandleFunc("GET /api/benches/{benchID}/commands", server.handleCommands)
+	mux.HandleFunc("POST /api/benches/{benchID}/commands/results", server.handleCommandResult)
 	mux.HandleFunc("POST /api/agents/{reporterName}/heartbeats/batch", server.handleHeartbeatBatch)
 
 	server.Server = httptest.NewServer(mux)

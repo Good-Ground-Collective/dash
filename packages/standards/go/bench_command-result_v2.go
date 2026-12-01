@@ -4,11 +4,12 @@ package standards
 
 import "encoding/json"
 import "fmt"
+import "reflect"
 import "regexp"
 import "time"
 import "unicode/utf8"
 
-type BenchCommandResultV1 struct {
+type BenchCommandResultV2 struct {
 	// When the sender emitted the message, in UTC.
 	EmittedAt time.Time `json:"emittedAt"`
 
@@ -19,24 +20,33 @@ type BenchCommandResultV1 struct {
 	Kind string `json:"kind"`
 
 	// Payload corresponds to the JSON schema field "payload".
-	Payload BenchCommandResultV1Payload `json:"payload"`
+	Payload BenchCommandResultV2Payload `json:"payload"`
 
-	// The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.
+	// The `<major>.<minor>` version of this message kind. Readers accept any `2.x`.
 	SchemaVersion string `json:"schemaVersion"`
 }
 
-type BenchCommandResultV1Payload struct {
+type BenchCommandResultV2Payload struct {
 	// The `commandId` of the request this answers.
 	CommandID string `json:"commandId"`
 
-	// The update command's exit status.
-	ExitStatus int `json:"exitStatus"`
+	// The update command's exit status. Absent when no command ran: a `deferred`
+	// update, and a refused or unstartable one.
+	ExitStatus *int `json:"exitStatus,omitempty,omitzero"`
 
 	// The harness's id in the daemon's allowlist: a lowercase dotted or dashed name.
 	HarnessID string `json:"harnessId"`
 
-	// The end of the command output, trimmed to fit. The daemon must redact secrets
-	// before sending, and Dash treats the tail as untrusted text.
+	// `updated` when the update command exited with status 0. `failed` when it exited
+	// with another status, could not run, or was refused because the harness is not
+	// in the daemon allowlist or has no recognised install. `deferred` when an agent
+	// using the harness kept working until the daemon stopped waiting, so nothing
+	// ran.
+	Outcome BenchCommandResultV2PayloadOutcome `json:"outcome"`
+
+	// The end of the command output, or the reason when no command ran, trimmed to
+	// fit. The daemon must redact secrets before sending, and Dash treats the tail as
+	// untrusted text.
 	OutputTail string `json:"outputTail"`
 
 	// The harness's installed version after the update, when the daemon could read
@@ -44,25 +54,57 @@ type BenchCommandResultV1Payload struct {
 	VersionAfter *string `json:"versionAfter,omitempty,omitzero"`
 }
 
+type BenchCommandResultV2PayloadOutcome string
+
+const BenchCommandResultV2PayloadOutcomeDeferred BenchCommandResultV2PayloadOutcome = "deferred"
+const BenchCommandResultV2PayloadOutcomeFailed BenchCommandResultV2PayloadOutcome = "failed"
+const BenchCommandResultV2PayloadOutcomeUpdated BenchCommandResultV2PayloadOutcome = "updated"
+
+var enumValues_BenchCommandResultV2PayloadOutcome = []interface{}{
+	"updated",
+	"failed",
+	"deferred",
+}
+
 // UnmarshalJSON implements json.Unmarshaler.
-func (j *BenchCommandResultV1Payload) UnmarshalJSON(value []byte) error {
+func (j *BenchCommandResultV2PayloadOutcome) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_BenchCommandResultV2PayloadOutcome {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_BenchCommandResultV2PayloadOutcome, v)
+	}
+	*j = BenchCommandResultV2PayloadOutcome(v)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchCommandResultV2Payload) UnmarshalJSON(value []byte) error {
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
 	if _, ok := raw["commandId"]; raw != nil && !ok {
-		return fmt.Errorf("field commandId in BenchCommandResultV1Payload: required")
-	}
-	if _, ok := raw["exitStatus"]; raw != nil && !ok {
-		return fmt.Errorf("field exitStatus in BenchCommandResultV1Payload: required")
+		return fmt.Errorf("field commandId in BenchCommandResultV2Payload: required")
 	}
 	if _, ok := raw["harnessId"]; raw != nil && !ok {
-		return fmt.Errorf("field harnessId in BenchCommandResultV1Payload: required")
+		return fmt.Errorf("field harnessId in BenchCommandResultV2Payload: required")
+	}
+	if _, ok := raw["outcome"]; raw != nil && !ok {
+		return fmt.Errorf("field outcome in BenchCommandResultV2Payload: required")
 	}
 	if _, ok := raw["outputTail"]; raw != nil && !ok {
-		return fmt.Errorf("field outputTail in BenchCommandResultV1Payload: required")
+		return fmt.Errorf("field outputTail in BenchCommandResultV2Payload: required")
 	}
-	type Plain BenchCommandResultV1Payload
+	type Plain BenchCommandResultV2Payload
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
@@ -73,10 +115,10 @@ func (j *BenchCommandResultV1Payload) UnmarshalJSON(value []byte) error {
 	if utf8.RuneCountInString(string(plain.CommandID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "commandId", 256)
 	}
-	if 9007199254740991 < plain.ExitStatus {
+	if plain.ExitStatus != nil && 9007199254740991 < *plain.ExitStatus {
 		return fmt.Errorf("field %s: must be <= %v", "exitStatus", 9007199254740991)
 	}
-	if -9007199254740991 > plain.ExitStatus {
+	if plain.ExitStatus != nil && -9007199254740991 > *plain.ExitStatus {
 		return fmt.Errorf("field %s: must be >= %v", "exitStatus", -9007199254740991)
 	}
 	if matched, _ := regexp.MatchString(`^[a-z][a-z0-9]*([.-][a-z0-9]+)*$`, string(plain.HarnessID)); !matched {
@@ -94,32 +136,32 @@ func (j *BenchCommandResultV1Payload) UnmarshalJSON(value []byte) error {
 	if plain.VersionAfter != nil && utf8.RuneCountInString(string(*plain.VersionAfter)) > 100 {
 		return fmt.Errorf("field %s length: must be <= %d", "versionAfter", 100)
 	}
-	*j = BenchCommandResultV1Payload(plain)
+	*j = BenchCommandResultV2Payload(plain)
 	return nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
-func (j *BenchCommandResultV1) UnmarshalJSON(value []byte) error {
+func (j *BenchCommandResultV2) UnmarshalJSON(value []byte) error {
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
 	if _, ok := raw["emittedAt"]; raw != nil && !ok {
-		return fmt.Errorf("field emittedAt in BenchCommandResultV1: required")
+		return fmt.Errorf("field emittedAt in BenchCommandResultV2: required")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
-		return fmt.Errorf("field id in BenchCommandResultV1: required")
+		return fmt.Errorf("field id in BenchCommandResultV2: required")
 	}
 	if _, ok := raw["kind"]; raw != nil && !ok {
-		return fmt.Errorf("field kind in BenchCommandResultV1: required")
+		return fmt.Errorf("field kind in BenchCommandResultV2: required")
 	}
 	if _, ok := raw["payload"]; raw != nil && !ok {
-		return fmt.Errorf("field payload in BenchCommandResultV1: required")
+		return fmt.Errorf("field payload in BenchCommandResultV2: required")
 	}
 	if _, ok := raw["schemaVersion"]; raw != nil && !ok {
-		return fmt.Errorf("field schemaVersion in BenchCommandResultV1: required")
+		return fmt.Errorf("field schemaVersion in BenchCommandResultV2: required")
 	}
-	type Plain BenchCommandResultV1
+	type Plain BenchCommandResultV2
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
@@ -130,9 +172,9 @@ func (j *BenchCommandResultV1) UnmarshalJSON(value []byte) error {
 	if plain.Kind != "bench.command-result" {
 		return fmt.Errorf("field %s: must be equal to %s", "kind", "bench.command-result")
 	}
-	if matched, _ := regexp.MatchString(`^1\.(0|[1-9]\d*)$`, string(plain.SchemaVersion)); !matched {
-		return fmt.Errorf("field %s pattern match: must match %s", "SchemaVersion", `^1\.(0|[1-9]\d*)$`)
+	if matched, _ := regexp.MatchString(`^2\.(0|[1-9]\d*)$`, string(plain.SchemaVersion)); !matched {
+		return fmt.Errorf("field %s pattern match: must match %s", "SchemaVersion", `^2\.(0|[1-9]\d*)$`)
 	}
-	*j = BenchCommandResultV1(plain)
+	*j = BenchCommandResultV2(plain)
 	return nil
 }

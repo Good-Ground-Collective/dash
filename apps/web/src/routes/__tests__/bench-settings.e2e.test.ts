@@ -130,6 +130,36 @@ test('an interval Mission Control refuses shows its error on that bench only', a
   await expect(Section.bench('New bench').getByRole('alert')).toHaveCount(0);
 });
 
+test('a harness that is behind offers Update on a bench paired for updates, and asking shows it pending', async () => {
+  const harnesses = Section.bench('Studio Mac').getByRole('list', {
+    name: 'Harnesses on Studio Mac',
+  });
+  const claude = harnesses
+    .getByRole('listitem')
+    .filter({ hasText: 'Claude Code' });
+  await expect(claude).toContainText('2.1.0');
+  await expect(claude).toContainText('2.2.0 available');
+  await expect(
+    harnesses
+      .getByRole('listitem')
+      .filter({ hasText: 'Codex' })
+      .getByRole('button', { name: /^Update/u }),
+  ).toBeVisible();
+
+  await claude.getByRole('button', { name: /^Update/u }).click();
+
+  await expect(claude).toContainText('Update requested');
+  await expect(claude.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+});
+
+test('a bench paired without the update permission shows versions and no Update button', async () => {
+  const bench = Section.bench('New bench');
+
+  await expect(bench).toContainText('2.2.0 available');
+  await expect(bench).toContainText('wasn’t paired with permission to update');
+  await expect(bench.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+});
+
 test('at 390 px the panels reflow without sideways scroll and every control is 44 px', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await Section.open();
@@ -141,6 +171,7 @@ test('at 390 px the panels reflow without sideways scroll and every control is 4
     bench.getByRole('button', { name: 'Add process' }),
     bench.getByRole('button', { name: 'Save interval' }),
     bench.getByRole('button', { name: /^Remove/u }).first(),
+    bench.getByRole('button', { name: /^Update/u }).first(),
   ];
   for (const control of controls) {
     const box = await control.boundingBox();

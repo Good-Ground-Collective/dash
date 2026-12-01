@@ -1,0 +1,146 @@
+import { z } from 'zod';
+
+import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type {
+  BenchCommandRecord,
+  BenchHarnessMatrix,
+} from '#src/benches/contracts/bench-command.ts';
+import { benchHarnessReleases } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
+import { HarnessVersions } from '#src/benches/definitions/harness-versions/harness-versions.ts';
+import {
+  BenchHarnessNotUpdatableError,
+  BenchHarnessUpdateNotGrantedError,
+  BenchNotFoundError,
+} from '#src/benches/errors.ts';
+import type { BenchCommandRepository } from '#src/benches/repositories/bench-commands/bench-command-repository.ts';
+import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { HarnessLatestVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
+
+const ownedHarnessUpdatesPropsSchema = z.object({
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  states: z.custom<Pick<BenchStateRepository, 'find'>>(),
+  commands: z.custom<BenchCommandRepository>(),
+  versions: z.custom<HarnessLatestVersions>(),
+});
+
+export interface HarnessUpdates {
+  /** Each harness the bench reported, with how it compares to its latest release and how the last update asked for went. Rejects with `BenchNotFoundError` for an unknown bench and for one the person doesn't own. */
+  matrix(props: {
+    ownerUserId: string;
+    benchId: string;
+  }): Promise<BenchHarnessMatrix>;
+  /** Records an update of one harness for the bench's daemon to fetch and answers it. Rejects with `BenchNotFoundError` as `matrix` does, with `BenchHarnessUpdateNotGrantedError` when the bench was not paired with the harness update permission, and with `BenchHarnessNotUpdatableError` for a harness the bench did not report or Dash does not track. */
+  request(props: {
+    ownerUserId: string;
+    benchId: string;
+    harnessId: string;
+  }): Promise<BenchCommandRecord>;
+}
+
+/** Harness updates for the benches a person owns. A bench's permission is the scope its account was paired with, so a bench without it is refused here, before anything is recorded for it. */
+export class OwnedHarnessUpdates implements HarnessUpdates {
+  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly states: Pick<BenchStateRepository, 'find'>;
+  private readonly commands: BenchCommandRepository;
+  private readonly versions: HarnessLatestVersions;
+
+  constructor(props: z.input<typeof ownedHarnessUpdatesPropsSchema>) {
+    const parsed = ownedHarnessUpdatesPropsSchema.parse(props);
+    this.principals = parsed.principals;
+    this.states = parsed.states;
+    this.commands = parsed.commands;
+    this.versions = parsed.versions;
+  }
+
+  async matrix(props: {
+    ownerUserId: string;
+    benchId: string;
+  }): Promise<BenchHarnessMatrix> {
+    const bench = await this.ownedBench(props);
+    const [installed, latest, commands] = await Promise.all([
+      this.installedHarnesses(props.benchId),
+      this.versions.latest(),
+      this.commands.latestPerHarness({ principalId: bench.id }),
+    ]);
+
+    return {
+      benchId: props.benchId,
+      canUpdate: OwnedHarnessUpdates.canUpdate(bench),
+      harnesses: installed.map((harness) => {
+        const latestVersion = latest[harness.id] ?? null;
+        return {
+          id: harness.id,
+          installedVersion: harness.version,
+          latestVersion,
+          behind:
+            latestVersion === null
+              ? null
+              : HarnessVersions.isBehind({
+                  installed: harness.version,
+                  latest: latestVersion,
+                }),
+          updatable: benchHarnessReleases.has(harness.id),
+          latestCommand:
+            commands.find((command) => command.harnessId === harness.id) ??
+            null,
+        };
+      }),
+    };
+  }
+
+  async request(props: {
+    ownerUserId: string;
+    benchId: string;
+    harnessId: string;
+  }): Promise<BenchCommandRecord> {
+    const bench = await this.ownedBench(props);
+    if (!OwnedHarnessUpdates.canUpdate(bench)) {
+      throw new BenchHarnessUpdateNotGrantedError({ named: props.benchId });
+    }
+
+    const installed = await this.installedHarnesses(props.benchId);
+    if (
+      !benchHarnessReleases.has(props.harnessId) ||
+      !installed.some((harness) => harness.id === props.harnessId)
+    ) {
+      throw new BenchHarnessNotUpdatableError({
+        harnessId: props.harnessId,
+        named: props.benchId,
+      });
+    }
+
+    return this.commands.request({
+      principalId: bench.id,
+      harnessId: props.harnessId,
+      requestedByUserId: props.ownerUserId,
+    });
+  }
+
+  private async installedHarnesses(
+    benchId: string,
+  ): Promise<{ id: string; version: string }[]> {
+    const state = await this.states.find({ benchId });
+    return state?.harnesses?.harnesses ?? [];
+  }
+
+  private async ownedBench(props: {
+    ownerUserId: string;
+    benchId: string;
+  }): Promise<ServicePrincipal> {
+    const owned = await this.principals.listOwnedBy({
+      ownerUserId: props.ownerUserId,
+    });
+    const bench = owned.find(
+      (principal) => principal.benchId === props.benchId,
+    );
+    if (bench === undefined) {
+      throw new BenchNotFoundError({ benchId: props.benchId });
+    }
+    return bench;
+  }
+
+  private static canUpdate(bench: ServicePrincipal): boolean {
+    return bench.scopes.includes('bench:harness-update');
+  }
+}

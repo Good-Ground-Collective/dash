@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { PublishedHarnessReleaseLookup } from '#src/benches/services/harness-latest-versions/published-harness-release-lookup.ts';
+
+/** `fetch` stood in for, so tests never reach npm or GitHub. */
+class StubbedFetch {
+  static answering(props: {
+    body: Record<string, string | boolean>;
+    ok?: boolean;
+  }): ReturnType<typeof vi.fn> {
+    const stub = vi.fn(async () => ({
+      ok: props.ok ?? true,
+      json: async () => props.body,
+    }));
+    vi.stubGlobal('fetch', stub);
+    return stub;
+  }
+
+  static failing(): void {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+  }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('PublishedHarnessReleaseLookup', () => {
+  it('reads an npm package’s latest version from the registry', async () => {
+    const stub = StubbedFetch.answering({ body: { version: '2.2.0' } });
+
+    const latest = await new PublishedHarnessReleaseLookup().latest({
+      kind: 'npm',
+      packageName: '@anthropic-ai/claude-code',
+    });
+
+    expect(latest).toBe('2.2.0');
+    expect(stub.mock.calls[0]?.[0]).toBe(
+      'https://registry.npmjs.org/@anthropic-ai/claude-code/latest',
+    );
+  });
+
+  it('reads the version out of a GitHub release tag', async () => {
+    const stub = StubbedFetch.answering({ body: { tag_name: 'v1.4.3' } });
+
+    const latest = await new PublishedHarnessReleaseLookup().latest({
+      kind: 'github',
+      repository: 'sst/opencode',
+    });
+
+    expect(latest).toBe('1.4.3');
+    expect(stub.mock.calls[0]?.[0]).toBe(
+      'https://api.github.com/repos/sst/opencode/releases/latest',
+    );
+  });
+});
+
+describe('PublishedHarnessReleaseLookup when the publisher does not help', () => {
+  const publication = { kind: 'npm', packageName: 'x' } as const;
+
+  it('answers null when the publisher refuses', async () => {
+    StubbedFetch.answering({ body: { message: 'Not found' }, ok: false });
+
+    await expect(
+      new PublishedHarnessReleaseLookup().latest(publication),
+    ).resolves.toBeNull();
+  });
+
+  it('answers null when the publisher answers something else', async () => {
+    StubbedFetch.answering({ body: { unexpected: true } });
+
+    await expect(
+      new PublishedHarnessReleaseLookup().latest(publication),
+    ).resolves.toBeNull();
+  });
+
+  it('answers null when the publisher is unreachable', async () => {
+    StubbedFetch.failing();
+
+    await expect(
+      new PublishedHarnessReleaseLookup().latest(publication),
+    ).resolves.toBeNull();
+  });
+});

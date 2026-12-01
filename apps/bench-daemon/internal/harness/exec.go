@@ -45,6 +45,27 @@ func UserInstallDirs(home string) []string {
 	}
 }
 
+// Locate finds program in the directories Run searches and answers its path,
+// or ErrNotInstalled when no directory has it.
+func (r ExecRunner) Locate(program string) (string, error) {
+	return lookup(program, r.searchDirs())
+}
+
+// Resolve is Locate followed through symlinks to the file an install actually
+// put there, so the path says whether npm, Homebrew or the harness's own
+// installer wrote it.
+func (r ExecRunner) Resolve(program string) (string, error) {
+	found, err := r.Locate(program)
+	if err != nil {
+		return "", err
+	}
+	resolved, err := filepath.EvalSymlinks(found)
+	if err != nil {
+		return "", fmt.Errorf("resolve %s: %w", program, err)
+	}
+	return resolved, nil
+}
+
 // Run runs program with args and returns the first part of what it printed,
 // standard error included, because some harnesses print their version there.
 func (r ExecRunner) Run(ctx context.Context, program string, args ...string) (string, error) {
@@ -56,7 +77,7 @@ func (r ExecRunner) Run(ctx context.Context, program string, args ...string) (st
 	}
 
 	command := exec.CommandContext(ctx, path, args...)
-	command.Env = append(os.Environ(), "PATH="+strings.Join(searched, string(os.PathListSeparator)))
+	command.Env = r.Environ()
 
 	var printed limitedBuffer
 	command.Stdout = &printed
@@ -66,6 +87,12 @@ func (r ExecRunner) Run(ctx context.Context, program string, args ...string) (st
 		return "", fmt.Errorf("run %s: %w", program, err)
 	}
 	return printed.buffer.String(), nil
+}
+
+// Environ is the environment a program runs in: the daemon's own, with PATH
+// widened to every directory the runner searches.
+func (r ExecRunner) Environ() []string {
+	return append(os.Environ(), "PATH="+strings.Join(r.searchDirs(), string(os.PathListSeparator)))
 }
 
 func (r ExecRunner) searchDirs() []string {
