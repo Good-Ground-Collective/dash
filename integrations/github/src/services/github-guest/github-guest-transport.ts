@@ -41,8 +41,12 @@ export class OctokitGithubGuestTransport implements GithubGuestTransport {
     headers: Record<string, string>;
   }): Promise<GithubGuestResponse> {
     z.string().startsWith('GET ').parse(props.route);
+    z.object({ url: z.never(), baseUrl: z.never() })
+      .partial()
+      .parse(props.parameters ?? {});
     const { data, headers } = await this.request(props.route, {
       ...props.parameters,
+      method: 'GET',
       headers: props.headers,
     });
     return { data, headers };

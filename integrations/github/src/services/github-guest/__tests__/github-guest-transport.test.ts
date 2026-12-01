@@ -38,6 +38,39 @@ describe('GithubGuestTransport', () => {
     }
     expect(github.calls).toEqual([]);
   });
+
+  it('sends a GET even when the parameters name another method', async () => {
+    const github = new FakeGuestGithub().on({
+      method: 'GET',
+      path: '/user',
+      reply: { body: { login: 'ada-example' } },
+    });
+
+    await github.transport.get({
+      route: 'GET /user',
+      parameters: { method: 'POST' },
+      headers: {},
+    });
+
+    expect(github.calls.map(({ method }) => method)).toEqual(['GET']);
+  });
+
+  it.each(['url', 'baseUrl'])(
+    'refuses a %s parameter before anything is sent',
+    async (key) => {
+      const github = new FakeGuestGithub();
+
+      await expect(
+        github.transport.get({
+          route: 'GET /user',
+          parameters: { [key]: 'https://evil.example/elsewhere' },
+          headers: {},
+        }),
+      ).rejects.toThrow();
+
+      expect(github.calls).toEqual([]);
+    },
+  );
 });
 
 describe('guest GitHub traffic', () => {
