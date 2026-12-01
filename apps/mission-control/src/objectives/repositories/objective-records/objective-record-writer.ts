@@ -44,6 +44,7 @@ export interface ObjectiveRecordWriter {
    * connection that read didn't report. Dash's overlays live elsewhere and are never pruned;
    * an overlay whose initiative or epic is pruned is recorded as `orphaned` with the title it
    * last had, and one whose node the read reports again is `restored`.
+   * `droppedKeys` are the followed keys the provider said it could not find; each good read replaces them whole.
    * A read that started before the one already stored is dropped, so an overlapping slow
    * read never brings back rows a newer one pruned.
    */
@@ -51,6 +52,7 @@ export interface ObjectiveRecordWriter {
     connectionId: string;
     records: ObjectiveRecords;
     truncated: boolean;
+    droppedKeys: readonly string[];
     syncedAt: Date;
   }): Promise<ObjectiveReplacement>;
   /**
@@ -78,6 +80,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     connectionId: string;
     records: ObjectiveRecords;
     truncated: boolean;
+    droppedKeys: readonly string[];
     syncedAt: Date;
   }): Promise<ObjectiveReplacement> {
     const { connectionId, syncedAt } = props;
@@ -158,11 +161,13 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     transaction: Transaction;
     connectionId: string;
     truncated: boolean;
+    droppedKeys: readonly string[];
     syncedAt: Date;
   }): Promise<void> {
     const sync = {
       lastSyncedAt: props.syncedAt,
       truncated: props.truncated,
+      droppedKeys: [...props.droppedKeys],
       rateLimitedUntil: null,
     };
     await props.transaction

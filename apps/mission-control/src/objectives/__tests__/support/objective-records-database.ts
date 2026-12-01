@@ -1,8 +1,9 @@
-import { eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import pg from 'pg';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import { connectionProjectsTokenTable } from '#src/connections/repositories/projects-tokens/projects-tokens-table.ts';
 import {
   adaId,
@@ -48,7 +49,7 @@ export class ObjectiveRecordsDatabase {
     const orm = this.database.orm;
     await orm
       .delete(connectionTable)
-      .where(eq(connectionTable.provider, 'github'));
+      .where(inArray(connectionTable.provider, ['github', 'jira']));
     await orm.delete(userTable).where(inArray(userTable.id, [adaId, graceId]));
     await orm.insert(userTable).values([
       { id: adaId, name: 'Ada', email: 'ada@example.com' },
@@ -85,6 +86,30 @@ export class ObjectiveRecordsDatabase {
       repositorySelection: 'all',
       connectedBy: adaId,
     });
+  }
+
+  /** Stores Ada's Jira site as the connections module does: a `guest` connection with its credential, unless `withCredential` is false. */
+  async addJiraSite(props: { id: string; withCredential?: boolean }) {
+    await this.database.orm.insert(connectionTable).values({
+      id: props.id,
+      provider: 'jira',
+      kind: 'guest',
+      accountExternalId: `account-${props.id}`,
+      accountLogin: 'Ada Example',
+      accountKind: 'user',
+      accountUrl: 'https://acme.atlassian.net',
+      connectedBy: adaId,
+    });
+    if (props.withCredential !== false) {
+      await this.database.orm.insert(connectionJiraCredentialTable).values({
+        connectionId: props.id,
+        connectedBy: adaId,
+        site: 'acme.atlassian.net',
+        email: 'ada@example.com',
+        sealedToken: 'v1.sealed.for.test',
+        lastFour: '6789',
+      });
+    }
   }
 
   /** Gives Ada's personal connection a stored Projects token. */

@@ -50,6 +50,7 @@ export class BriefingWorld {
       connectionId: ownedId,
       records: TrackerRecords.from(tracker),
       truncated: false,
+      droppedKeys: tracker.droppedKeys ?? [],
       syncedAt,
     });
     return this;

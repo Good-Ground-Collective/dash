@@ -1,0 +1,41 @@
+/** Dash's own values for one initiative or epic, as `PATCH /objectives/:id/overlay` keeps them. */
+export interface StubOverlay {
+  parked: boolean;
+  manualProgress: number | null;
+  priority: string | null;
+  dueDate: string | null;
+}
+
+/** A task of an epic, in the epic's order. */
+export interface StubTask {
+  title: string;
+  url?: string;
+  closed?: boolean;
+  assignees?: string[];
+}
+
+/** An initiative or epic as the tracker has it, before Dash's overlay. */
+export interface StubObjective {
+  id: string;
+  title: string;
+  url: string;
+  closed: boolean;
+  priority: string | null;
+  dueDate: string | null;
+  progress: { done: number; total: number } | null;
+  update: {
+    kind: string;
+    actor: string;
+    minutes: number;
+    ticket: string;
+  } | null;
+  next: string | null;
+  tasks?: StubTask[];
+  /** The issue number of the epic's first task; the next ones follow it. */
+  firstTaskIssue?: number;
+  hints: string[];
+  dueAfterInitiative?: boolean;
+  epics?: StubObjective[];
+  /** The tracker the item comes from; GitHub when left out. */
+  provider?: 'jira';
+}

@@ -11,4 +11,9 @@ export class ObjectiveSources {
     if (known !== undefined) return known;
     return provider.charAt(0).toUpperCase() + provider.slice(1);
   }
+
+  /** What marks a row as coming from the provider: its name, or null for GitHub, the tracker every row came from before others joined. */
+  static chip(provider: string): string | null {
+    return provider === 'github' ? null : ObjectiveSources.label(provider);
+  }
 }

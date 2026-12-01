@@ -151,7 +151,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
 
   private static connections(props: {
     now: Date;
-    objectives: readonly ConnectionRead[];
+    objectives: readonly (ConnectionRead & { provider: string })[];
     feed: readonly ConnectionRead[];
   }): BriefingConnectionDraft[] {
     const { now } = props;
@@ -162,12 +162,14 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
       })),
       ...props.feed.map((connection) => ({
         source: 'github' as const,
+        provider: 'github',
         ...connection,
       })),
     ]
       .slice(0, briefingLimits.connections)
       .map((connection) => ({
         source: connection.source,
+        provider: connection.provider,
         accountLogin: BriefingText.cap(
           connection.accountLogin,
           briefingLimits.nameLength,

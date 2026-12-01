@@ -1,6 +1,7 @@
 import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InMemoryJiraDueTargets } from '#src/jira-due/__tests__/support/in-memory-jira-due-targets.ts';
 import { RecordingJiraDueAttention } from '#src/jira-due/__tests__/support/recording-jira-due-attention.ts';
 import {
@@ -21,6 +22,7 @@ const credentials = {
 let reader: ScriptedDueWorkReader;
 let attention: RecordingJiraDueAttention;
 let targets: InMemoryJiraDueTargets;
+let pauses: InMemoryRateLimitPauses;
 let opened: string[];
 
 class SyncOf {
@@ -34,6 +36,7 @@ class SyncOf {
         },
       },
       targets,
+      pauses,
       attention,
     });
   }
@@ -43,6 +46,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now });
   reader = new ScriptedDueWorkReader();
   attention = new RecordingJiraDueAttention();
+  pauses = new InMemoryRateLimitPauses();
   opened = [];
   targets = new InMemoryJiraDueTargets({
     connections: [
@@ -50,7 +54,6 @@ beforeEach(() => {
         connectionId: siteId,
         connectedBy: adaId,
         lastAttemptedAt: null,
-        rateLimitedUntil: null,
       },
     ],
   });
@@ -115,15 +118,9 @@ describe('TrackedJiraDueSync reads', () => {
 
 describe('TrackedJiraDueSync pauses', () => {
   it('skips a connection paused by a rate limit without opening its token or reading', async () => {
-    targets = new InMemoryJiraDueTargets({
-      connections: [
-        {
-          connectionId: siteId,
-          connectedBy: adaId,
-          lastAttemptedAt: new Date('2026-11-30T11:55:00.000Z'),
-          rateLimitedUntil: new Date('2026-11-30T12:05:00.000Z'),
-        },
-      ],
+    await pauses.pause({
+      connectionId: siteId,
+      until: new Date('2026-11-30T12:05:00.000Z'),
     });
 
     const outcome = await SyncOf.build().syncConnection({
@@ -137,15 +134,9 @@ describe('TrackedJiraDueSync pauses', () => {
   });
 
   it('reads again once the pause has passed', async () => {
-    targets = new InMemoryJiraDueTargets({
-      connections: [
-        {
-          connectionId: siteId,
-          connectedBy: adaId,
-          lastAttemptedAt: new Date('2026-11-30T11:40:00.000Z'),
-          rateLimitedUntil: new Date('2026-11-30T11:50:00.000Z'),
-        },
-      ],
+    await pauses.pause({
+      connectionId: siteId,
+      until: new Date('2026-11-30T11:50:00.000Z'),
     });
 
     const outcome = await SyncOf.build().syncConnection({
@@ -173,10 +164,10 @@ describe('TrackedJiraDueSync pauses', () => {
     expect(targets.attempts).toMatchObject([
       {
         outcome: 'failure',
-        rateLimitedUntil: resetAt,
         error: expect.stringContaining('rate limit'),
       },
     ]);
+    expect(await pauses.pausedUntil({ connectionId: siteId })).toEqual(resetAt);
     expect(reader.reads).toHaveLength(1);
   });
 });
@@ -236,6 +227,7 @@ describe('TrackedJiraDueSync unreadable connections', () => {
       reader,
       vault: null,
       targets,
+      pauses,
       attention,
     });
 

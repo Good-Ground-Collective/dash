@@ -1,0 +1,94 @@
+import type {
+  TaskTracker,
+  TrackerQuery,
+  TrackerSnapshot,
+} from '@dash/integrations-core';
+import { z } from 'zod';
+
+import type { GithubProjectFollowReader } from '#src/connections/repositories/github-project-follows/github-project-follow-repository.ts';
+import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
+import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
+import {
+  ObjectiveConnectionUnreadableError,
+  ObjectiveInstallationSuspendedError,
+  ObjectiveProjectsTokenUnreadableError,
+} from '#src/objectives/errors.ts';
+import type { ConnectionTracker } from '#src/objectives/services/connection-tracker/connection-tracker.ts';
+
+const githubConnectionTrackerPropsSchema = z.object({
+  tracker: z.custom<TaskTracker>(),
+  projectsTokens: z
+    .custom<Pick<ProjectsTokenVault, 'open'>>()
+    .nullable()
+    .describe(
+      'Opens a personal account’s Projects token. Null when tokens are off, so a personal account can’t be read.',
+    ),
+  projectFollows: z
+    .custom<GithubProjectFollowReader>()
+    .nullable()
+    .describe(
+      'The Projects followed on each connection. Null reads every connection’s most recently updated Projects.',
+    ),
+});
+
+/**
+ * Reads a GitHub installation's Projects through the app, refusing a suspended or unreadable
+ * connection. A personal account is read with the Projects token its owner added. A connection
+ * that follows Projects reads exactly those, and one that follows none reads its most recently
+ * updated.
+ */
+export class GithubConnectionTracker implements ConnectionTracker {
+  private readonly tracker: TaskTracker;
+  private readonly projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
+  private readonly projectFollows: GithubProjectFollowReader | null;
+
+  constructor(props: z.input<typeof githubConnectionTrackerPropsSchema>) {
+    const parsed = githubConnectionTrackerPropsSchema.parse(props);
+    this.tracker = parsed.tracker;
+    this.projectsTokens = parsed.projectsTokens;
+    this.projectFollows = parsed.projectFollows;
+  }
+
+  async read(target: ObjectiveSyncTarget): Promise<TrackerSnapshot> {
+    if (target.suspended) {
+      throw new ObjectiveInstallationSuspendedError();
+    }
+    if (target.installationId === null || target.connectedBy === null) {
+      throw new ObjectiveConnectionUnreadableError({
+        connectionId: target.connectionId,
+      });
+    }
+    const query: TrackerQuery = {
+      installationId: target.installationId,
+      account: target.account,
+    };
+    const projectsToken = await this.projectsTokenOf(target);
+    if (projectsToken !== null) {
+      query.projectsToken = projectsToken;
+    }
+    const projectIds = await this.projectFollows?.idsOf(target);
+    if (projectIds !== undefined && projectIds.length > 0) {
+      query.projectIds = projectIds;
+    }
+    return this.tracker.read(query);
+  }
+
+  /** Null for an organisation, which the app reads alone, and for a personal account the tracker then refuses. Throws when a stored token no longer opens. */
+  private async projectsTokenOf(target: {
+    connectionId: string;
+    account: { kind: string };
+  }): Promise<string | null> {
+    if (target.account.kind !== 'user' || this.projectsTokens === null) {
+      return null;
+    }
+    const token = await this.projectsTokens.open({
+      connectionId: target.connectionId,
+    });
+    if (token === null) {
+      throw new ObjectiveProjectsTokenUnreadableError({
+        connectionId: target.connectionId,
+      });
+    }
+    return token;
+  }
+}

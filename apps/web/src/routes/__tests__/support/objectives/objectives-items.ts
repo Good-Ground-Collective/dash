@@ -1,43 +1,17 @@
+import type {
+  StubObjective,
+  StubOverlay,
+  StubTask,
+} from './stub-objective-types.ts';
+
 export const acmeConnectionId = '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0001';
+export const jiraConnectionId = '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0002';
 
-/** Dash's own values for one initiative or epic, as `PATCH /objectives/:id/overlay` keeps them. */
-export interface StubOverlay {
-  parked: boolean;
-  manualProgress: number | null;
-  priority: string | null;
-  dueDate: string | null;
-}
-
-/** A task of an epic, in the epic's order. */
-export interface StubTask {
-  title: string;
-  closed?: boolean;
-  assignees?: string[];
-}
-
-/** An initiative or epic as the tracker has it, before Dash's overlay. */
-export interface StubObjective {
-  id: string;
-  title: string;
-  url: string;
-  closed: boolean;
-  priority: string | null;
-  dueDate: string | null;
-  progress: { done: number; total: number } | null;
-  update: {
-    kind: string;
-    actor: string;
-    minutes: number;
-    ticket: string;
-  } | null;
-  next: string | null;
-  tasks?: StubTask[];
-  /** The issue number of the epic's first task; the next ones follow it. */
-  firstTaskIssue?: number;
-  hints: string[];
-  dueAfterInitiative?: boolean;
-  epics?: StubObjective[];
-}
+export type {
+  StubObjective,
+  StubOverlay,
+  StubTask,
+} from './stub-objective-types.ts';
 
 const repo = 'https://github.com/acme-labs/api';
 
@@ -92,8 +66,9 @@ export class ObjectivesItems {
     const percent = overlay?.manualProgress ?? null;
     return {
       id: item.id,
-      connectionId: acmeConnectionId,
-      provider: 'github',
+      connectionId:
+        item.provider === 'jira' ? jiraConnectionId : acmeConnectionId,
+      provider: item.provider ?? 'github',
       title: item.title,
       url: item.url,
       status: item.closed ? 'done' : parked ? 'parked' : 'active',
@@ -125,7 +100,9 @@ export class ObjectivesItems {
     const tasks = (item.tasks ?? []).map((task, index) => ({
       id: `I_${item.id}_${String(index)}`,
       title: task.title,
-      url: `${repo}/issues/${String((item.firstTaskIssue ?? 100) + index)}`,
+      url:
+        task.url ??
+        `${repo}/issues/${String((item.firstTaskIssue ?? 100) + index)}`,
       state: task.closed === true ? 'closed' : 'open',
       assignees: task.assignees ?? [],
     }));

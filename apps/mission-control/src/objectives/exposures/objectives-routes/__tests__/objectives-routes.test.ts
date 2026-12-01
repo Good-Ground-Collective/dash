@@ -169,6 +169,7 @@ describe('GET /objectives filters', () => {
         lastSyncedAt: fixedNow.toISOString(),
         lastError: null,
         truncated: false,
+        droppedKeys: [],
       },
     ]);
   });

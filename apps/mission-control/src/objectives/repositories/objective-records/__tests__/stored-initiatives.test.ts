@@ -49,6 +49,7 @@ describe.skipIf(databaseUrl === null)('DrizzleStoredInitiatives', () => {
       connectionId: ownedId,
       records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
       truncated: false,
+      droppedKeys: [],
       syncedAt: fixedNow,
     });
 

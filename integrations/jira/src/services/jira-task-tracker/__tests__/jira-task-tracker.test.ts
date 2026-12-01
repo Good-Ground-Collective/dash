@@ -157,6 +157,7 @@ describe('JiraTaskTracker followed epics', () => {
       tickets: [],
       activity: [],
       truncated: false,
+      droppedKeys: [],
     });
     expect(jira.jira.requests).toEqual([]);
   });

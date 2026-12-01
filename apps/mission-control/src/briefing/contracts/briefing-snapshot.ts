@@ -35,6 +35,9 @@ const withRef = { ref: refSchema };
 
 const objectiveDraftSchema = z.object({
   kind: z.enum(['initiative', 'epic']),
+  provider: nameSchema.describe(
+    'The tracker the item comes from, such as github or jira.',
+  ),
   title: titleSchema,
   url: urlSchema,
   status: objectiveStatusSchema,
@@ -69,6 +72,9 @@ const objectiveSchema = objectiveDraftSchema.extend({
 
 const changeDraftSchema = z.object({
   kind: z.enum(['initiative', 'epic']),
+  provider: nameSchema.describe(
+    'The tracker the item comes from, such as github or jira.',
+  ),
   change: z
     .enum(['closed', 'started', 'progressed'])
     .describe(
@@ -167,6 +173,9 @@ const benchDraftSchema = z.object({
 
 const connectionDraftSchema = z.object({
   source: z.enum(['objectives', 'github']),
+  provider: nameSchema.describe(
+    'The tracker the item comes from, such as github or jira.',
+  ),
   accountLogin: nameSchema,
   lastSyncedAt: timestampSchema.nullable(),
   stale: z

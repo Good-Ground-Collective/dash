@@ -8,10 +8,9 @@ export interface RecordedJiraDueAttempt {
   attemptedAt: Date;
   error?: string;
   truncated?: boolean;
-  rateLimitedUntil?: Date | undefined;
 }
 
-/** Jira connections in memory, each read as often as the test asks and paused as the Drizzle repository pauses it. */
+/** Jira connections in memory, each read as often as the test asks. */
 export class InMemoryJiraDueTargets implements JiraDueTargetRepository {
   readonly attempts: RecordedJiraDueAttempt[] = [];
   private readonly connections: JiraDueTarget[];
@@ -41,7 +40,6 @@ export class InMemoryJiraDueTargets implements JiraDueTargetRepository {
     this.attempts.push({ ...props, outcome: 'success' });
     this.update(props.connectionId, {
       lastAttemptedAt: props.attemptedAt,
-      rateLimitedUntil: null,
     });
   }
 
@@ -49,12 +47,10 @@ export class InMemoryJiraDueTargets implements JiraDueTargetRepository {
     connectionId: string;
     attemptedAt: Date;
     error: string;
-    rateLimitedUntil?: Date | undefined;
   }): Promise<void> {
     this.attempts.push({ ...props, outcome: 'failure' });
     this.update(props.connectionId, {
       lastAttemptedAt: props.attemptedAt,
-      rateLimitedUntil: props.rateLimitedUntil ?? null,
     });
   }
 

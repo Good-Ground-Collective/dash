@@ -4,6 +4,7 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type { RateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import { JiraDueCredentialsUnreadableError } from '#src/jira-due/errors.ts';
 import type { JiraDueTargetRepository } from '#src/jira-due/repositories/jira-due-targets/jira-due-target-repository.ts';
@@ -27,6 +28,11 @@ const jiraDueSyncPropsSchema = z.object({
     .nullable()
     .describe('Null when Jira tokens are off, so no site can be read.'),
   targets: z.custom<JiraDueTargetRepository>(),
+  pauses: z
+    .custom<RateLimitPauseRepository>()
+    .describe(
+      'The pause a rate limit puts on a connection, shared with every other read made with its Jira credential.',
+    ),
   attention: z.custom<JiraDueAttention>(),
 });
 
@@ -36,7 +42,7 @@ export type JiraDueSyncOutcome =
 export interface JiraDueSync {
   /** The connections to read now, least recently tried first, at most 50. */
   dueConnectionIds(): Promise<string[]>;
-  /** Reads the connection unless it is paused until Jira's budget is back, in which case the outcome is `skipped`. A failed or rate-limited read changes nothing Dash has raised. */
+  /** Reads the connection unless it is paused until Jira's budget is back, whichever read hit the limit, in which case the outcome is `skipped`. A failed or rate-limited read changes nothing Dash has raised. */
   syncConnection(props: { connectionId: string }): Promise<JiraDueSyncOutcome>;
 }
 
@@ -44,13 +50,14 @@ export interface JiraDueSync {
  * Keeps each Jira connection's issues that are assigned to its owner and due by the end of the
  * week in step with Needs you. It reads with the site's stored credentials, hands the result
  * to `JiraDueAttention` as the whole truth about what is due, and records how the attempt went
- * on the connection. A failed read keeps what is raised; a rate-limited one also pauses the
+ * on the connection. A failed read keeps what is raised; a rate-limited one also pauses every read of the
  * connection until Jira's `Retry-After` has passed.
  */
 export class TrackedJiraDueSync implements JiraDueSync {
   private readonly reader: DueWorkReader | null;
   private readonly vault: Pick<JiraSiteVault, 'open'> | null;
   private readonly targets: JiraDueTargetRepository;
+  private readonly pauses: RateLimitPauseRepository;
   private readonly attention: JiraDueAttention;
 
   constructor(props: z.input<typeof jiraDueSyncPropsSchema>) {
@@ -58,6 +65,7 @@ export class TrackedJiraDueSync implements JiraDueSync {
     this.reader = parsed.reader;
     this.vault = parsed.vault;
     this.targets = parsed.targets;
+    this.pauses = parsed.pauses;
     this.attention = parsed.attention;
   }
 
@@ -84,10 +92,10 @@ export class TrackedJiraDueSync implements JiraDueSync {
     }
 
     const attemptedAt = new Date();
-    if (
-      target.rateLimitedUntil !== null &&
-      target.rateLimitedUntil > attemptedAt
-    ) {
+    const pausedUntil = await this.pauses.pausedUntil({
+      connectionId: target.connectionId,
+    });
+    if (pausedUntil !== null && pausedUntil > attemptedAt) {
       return { status: 'skipped' };
     }
 
@@ -134,12 +142,16 @@ export class TrackedJiraDueSync implements JiraDueSync {
     attemptedAt: Date;
   }): Promise<JiraDueSyncOutcome> {
     const { error } = props;
+    if (error instanceof TrackerRateLimitedError) {
+      await this.pauses.pause({
+        connectionId: props.connectionId,
+        until: error.resetAt,
+      });
+    }
     await this.targets.recordFailure({
       connectionId: props.connectionId,
       attemptedAt: props.attemptedAt,
       error: TrackedJiraDueSync.describe(error),
-      rateLimitedUntil:
-        error instanceof TrackerRateLimitedError ? error.resetAt : undefined,
     });
     return { status: 'failed', error: `${error.name}: ${error.message}` };
   }
