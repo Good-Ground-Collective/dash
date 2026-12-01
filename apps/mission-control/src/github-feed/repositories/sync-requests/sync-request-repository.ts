@@ -1,6 +1,7 @@
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { githubSyncTable } from '#src/github-feed/repositories/github-records/github-records-table.ts';
 import { githubSyncRequestTable } from '#src/github-feed/repositories/sync-requests/sync-requests-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -15,6 +16,8 @@ export interface SyncRequestRepository {
     connectionId: string;
     since: Date;
   }): Promise<boolean>;
+  /** Connections GitHub reported a change in that no stored read has covered: never read successfully, or last read before the change was reported. */
+  connectionIdsAwaitingRead(): Promise<string[]>;
 }
 
 export class DrizzleSyncRequestRepository implements SyncRequestRepository {
@@ -54,5 +57,22 @@ export class DrizzleSyncRequestRepository implements SyncRequestRepository {
       )
       .limit(1);
     return rows.length > 0;
+  }
+
+  async connectionIdsAwaitingRead(): Promise<string[]> {
+    const rows = await this.database.orm
+      .select({ connectionId: githubSyncRequestTable.connectionId })
+      .from(githubSyncRequestTable)
+      .leftJoin(
+        githubSyncTable,
+        eq(githubSyncTable.connectionId, githubSyncRequestTable.connectionId),
+      )
+      .where(
+        or(
+          isNull(githubSyncTable.lastSyncedAt),
+          gt(githubSyncRequestTable.requestedAt, githubSyncTable.lastSyncedAt),
+        ),
+      );
+    return rows.map(({ connectionId }) => connectionId);
   }
 }
