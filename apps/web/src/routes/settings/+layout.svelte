@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsSectionPicker from '#lib/settings-ui/SettingsSectionPicker.svelte';
   import SettingsSidebar from '#lib/settings-ui/SettingsSidebar.svelte';
   import type { LayoutProps } from './$types';
 
@@ -8,6 +9,10 @@
 <div class="settings">
   <div class="sidebar">
     <SettingsSidebar />
+  </div>
+
+  <div class="picker">
+    <SettingsSectionPicker />
   </div>
 
   <div class="section">
@@ -36,8 +41,17 @@
     max-width: 52rem;
   }
 
+  .picker {
+    display: none;
+  }
+
   @media (width < 45rem) {
     .sidebar {
+      display: none;
+    }
+
+    .picker {
+      display: block;
       flex-basis: 100%;
     }
   }

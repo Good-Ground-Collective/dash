@@ -55,6 +55,13 @@ describe('SettingsSections', () => {
     ).toBe(false);
   });
 
+  it('names the section a URL falls in, and none for a path outside them', () => {
+    expect(SettingsSections.current('/settings/watched-checks')?.label).toBe(
+      'Watched checks',
+    );
+    expect(SettingsSections.current('/elsewhere')).toBeUndefined();
+  });
+
   it('recognises a section by its URL, trailing slash aside', () => {
     expect(
       SettingsSections.isCurrent({
