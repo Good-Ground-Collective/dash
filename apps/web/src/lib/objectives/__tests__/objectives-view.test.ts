@@ -157,6 +157,21 @@ describe('ObjectivesView with facets', () => {
     expect(view.activeFilters).toEqual(['Priority: P3']);
   });
 
+  it('names no facets when nothing was loaded for them to hide', () => {
+    const view = new ObjectivesView({
+      state: {
+        status: 'loaded',
+        objectives: SampleObjectives.objectives({ initiatives: [] }),
+        githubConnected: true,
+        anyInitiative: true,
+      },
+      facets: facets('/?priority=P3'),
+    });
+
+    expect(view.status).toBe('filtered-out');
+    expect(view.activeFilters).toEqual([]);
+  });
+
   it('lists only what the facets keep', () => {
     const view = new ObjectivesView({ state, facets: facets('/?priority=P1') });
 

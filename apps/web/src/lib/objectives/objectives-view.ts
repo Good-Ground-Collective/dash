@@ -88,9 +88,14 @@ export class ObjectivesView {
     ];
   }
 
-  /** The facets in use, named for the filtered-out notice. Empty when none narrow the list. */
+  /** The facets in use, named for the filtered-out notice. Empty unless they are what emptied a non-empty list. */
   get activeFilters(): string[] {
-    return this.facets?.activeLabels ?? [];
+    if (this.state.status !== 'loaded' || this.facets === undefined) return [];
+    const { initiatives } = this.state.objectives;
+    if (initiatives.length === 0 || this.matching(initiatives).length > 0) {
+      return [];
+    }
+    return this.facets.activeLabels;
   }
 
   get status(): ObjectivesStatus {
