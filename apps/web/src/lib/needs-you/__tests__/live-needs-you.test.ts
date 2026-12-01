@@ -86,6 +86,45 @@ describe('LiveNeedsYou', () => {
   });
 });
 
+describe('LiveNeedsYou dismiss', () => {
+  const lost = SampleNeedsYouItems.stopped({
+    id: 'aaaaaaaa-0000-4000-8000-000000000003',
+    openedAt: '2026-11-27T12:05:00.000Z',
+  });
+
+  it('asks Mission Control to dismiss, and drops the item at once', async () => {
+    const { feed, dismissals } = Following.of({ initial: [first, lost] });
+
+    await feed.dismiss(lost);
+
+    expect(dismissals.requested).toEqual([lost.id]);
+    expect(feed.items.map((item) => item.id)).toEqual([first.id]);
+    expect(feed.count).toBe(1);
+  });
+
+  it('keeps the item listed and rejects when Mission Control refuses', async () => {
+    const { feed, dismissals } = Following.of({ initial: [first, lost] });
+    dismissals.failure = new Error('Mission Control is down');
+
+    await expect(feed.dismiss(lost)).rejects.toThrow('Mission Control is down');
+
+    expect(feed.items.map((item) => item.id)).toEqual([lost.id, first.id]);
+  });
+
+  it('is not undone by the live event that follows the dismissal', async () => {
+    const { feed } = Following.of({ initial: [lost] });
+    feed.start();
+    await feed.dismiss(lost);
+
+    FakeEventSource.latest().send({
+      type: 'needs-you.resolved',
+      data: Wire.frame(SampleNeedsYouItems.resolved(lost)),
+    });
+
+    expect(feed.items).toEqual([]);
+  });
+});
+
 describe('LiveNeedsYou resync', () => {
   it('re-reads the open items when the connection opens and again when it reconnects', async () => {
     const { feed, reads } = Following.of({ initial: [] });
@@ -161,6 +200,7 @@ describe('LiveNeedsYou resync transport', () => {
       initial: [],
       stream: new BrowserLiveEventStream({ baseUrl }),
       reads: HttpNeedsYou.inBrowser({ baseUrl }),
+      dismissals: HttpNeedsYou.inBrowser({ baseUrl }),
     });
     const stop = feed.start();
 

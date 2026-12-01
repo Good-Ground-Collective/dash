@@ -44,7 +44,7 @@ const agentsModulePropsSchema = z.object({
 /**
  * Agent sessions: `agent.heartbeat` messages that agents send with service account keys, the
  * current state of each session and subagent they keep, and `GET /api/agents/sessions` for
- * signed-in people. Heartbeats that need input open Needs you items, served at `GET /api/needs-you`.
+ * signed-in people. Heartbeats that need input open Needs you items, served at `GET /api/needs-you`, where a lost agent's item can be dismissed.
  * Raw heartbeats are kept for 30 days. Token and cost usage from OTLP metrics posted to
  * `/api/agents/otlp/v1/metrics` is totalled per session and returned with `GET /api/agents/sessions`,
  * and is kept for 30 days after it last changes. A working or waiting agent that goes quiet is marked stale, then lost.
@@ -107,6 +107,8 @@ export class AgentsModule implements HttpModule, WorkflowModule {
     });
     const needsYouRoutes = new NeedsYouRoutes({
       items: props.needsYouRepository,
+      principals: props.principals,
+      liveEvents: props.liveEvents,
       identity: props.identity,
     });
     this.plugin = async (app) => {

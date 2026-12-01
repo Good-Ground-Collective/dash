@@ -1,7 +1,11 @@
 import { and, eq, or } from 'drizzle-orm';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
-import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
+import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
+import {
+  agentSessionTable,
+  parentAgentId,
+} from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import type { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
@@ -42,5 +46,24 @@ export class NeedsYouItemSessions {
         ),
       ),
     );
+  }
+  /** Reads the session's own row `FOR SHARE`, so its ending heartbeat's upsert waits for the caller's transaction. Answers whether that row has ended. */
+  static async parentEnded(props: {
+    executor: DatabaseExecutor;
+    reportedBy: string;
+    sessionId: string;
+  }): Promise<boolean> {
+    const [parent] = await props.executor
+      .select({ status: agentSessionTable.status })
+      .from(agentSessionTable)
+      .where(
+        and(
+          eq(agentSessionTable.reportedBy, props.reportedBy),
+          eq(agentSessionTable.sessionId, props.sessionId),
+          eq(agentSessionTable.agentId, parentAgentId),
+        ),
+      )
+      .for('share');
+    return parent !== undefined && endingStatuses.includes(parent.status);
   }
 }

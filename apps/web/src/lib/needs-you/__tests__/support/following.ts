@@ -1,7 +1,11 @@
 import { vi } from 'vitest';
 import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
-import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+import type {
+  AgentNeedsYouItem,
+  NeedsYouItem,
+} from '#lib/needs-you/needs-you-contracts.ts';
+import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
 class Reads {
   calls = 0;
@@ -13,6 +17,23 @@ class Reads {
   };
 }
 
+class Dismissals {
+  readonly requested: string[] = [];
+  failure: Error | null = null;
+
+  dismiss = async (props: { id: string }): Promise<AgentNeedsYouItem> => {
+    this.requested.push(props.id);
+    if (this.failure !== null) return Promise.reject(this.failure);
+    return {
+      ...SampleNeedsYouItems.stopped({
+        id: props.id,
+        openedAt: '2026-11-27T12:00:00.000Z',
+      }),
+      resolvedAt: new Date('2026-11-27T12:30:00.000Z'),
+    };
+  };
+}
+
 export class Following {
   static async flush(): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
@@ -20,13 +41,15 @@ export class Following {
 
   static of(props: { initial: NeedsYouItem[] }) {
     const reads = new Reads();
+    const dismissals = new Dismissals();
     const feed = new LiveNeedsYou({
       initial: props.initial,
       stream: new BrowserLiveEventStream({
         baseUrl: 'https://api.example.test',
       }),
       reads,
+      dismissals,
     });
-    return { feed, reads };
+    return { feed, reads, dismissals };
   }
 }

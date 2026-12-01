@@ -215,6 +215,38 @@ export class AgentsHarness {
     await this.send(JSON.stringify(AgentHeartbeatFixtures.message(payload)));
   }
 
+  /** Posts the dismissal of item `id`, as the signed-in owner or with `headers` when given. */
+  async dismissNeedsYou(props: {
+    id: string;
+    headers?: Record<string, string>;
+  }): Promise<AgentsResponse> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/api/needs-you/${props.id}/dismiss`,
+      headers: props.headers ?? { cookie: this.cookie },
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
+  /** Opens a `stopped_responding` item for the bench's session, as the watchdog does when it marks the session lost, and answers its id. */
+  async loseSession(props: { sessionId: string }): Promise<string> {
+    const [state] = await this.records.listUpdatedSince({
+      since: new Date(0),
+    });
+    const item = await this.needsYouItems.open({
+      reportedBy: state?.reportedBy ?? '',
+      sessionId: props.sessionId,
+      agentId: null,
+      question: null,
+      kind: 'stopped_responding',
+    });
+    if (item === null) throw new Error('The session already has an open item');
+    return item.id;
+  }
+
   /** The open items `GET /api/needs-you` answers to the signed-in owner, or to the person holding `cookie`. */
   async openNeedsYou(props: { cookie?: string } = {}): Promise<NeedsYouItem[]> {
     const response = await this.needsYou({

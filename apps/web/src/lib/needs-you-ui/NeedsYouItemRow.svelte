@@ -1,6 +1,7 @@
 <script lang="ts">
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+  import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
@@ -20,6 +21,23 @@
   });
   const spriteSize = 32;
   const preference = getSummaryPreference();
+  const feed = getNeedsYouFeed();
+
+  let dismissing = $state(false);
+  let dismissFailed = $state(false);
+
+  async function dismiss(): Promise<void> {
+    if (item.kind !== 'stopped_responding') return;
+    dismissing = true;
+    dismissFailed = false;
+    try {
+      await feed.dismiss(item);
+    } catch {
+      dismissFailed = true;
+    } finally {
+      dismissing = false;
+    }
+  }
 
   let said = $derived(
     !NeedsYouItemKinds.agent(item) || item.sessionSummary === null
@@ -72,14 +90,31 @@
         <time datetime={item.openedAt.toISOString()}>{waiting}</time>
       {/if}
     </p>
-    <a
-      class="session-link"
-      href={NeedsYouLink.href(item)}
-      target={external ? '_blank' : undefined}
-      rel={external ? 'noopener noreferrer' : undefined}
-    >
-      {NeedsYouLink.label(item)}
-    </a>
+    <div class="actions">
+      <a
+        class="session-link"
+        href={NeedsYouLink.href(item)}
+        target={external ? '_blank' : undefined}
+        rel={external ? 'noopener noreferrer' : undefined}
+      >
+        {NeedsYouLink.label(item)}
+      </a>
+      {#if item.kind === 'stopped_responding'}
+        <button
+          type="button"
+          class="dismiss"
+          disabled={dismissing}
+          onclick={dismiss}
+        >
+          Dismiss
+        </button>
+      {/if}
+    </div>
+    {#if dismissFailed}
+      <p class="failure" role="alert">
+        Couldn’t dismiss this. It’s still here, so try again.
+      </p>
+    {/if}
   </div>
 </li>
 
@@ -154,10 +189,48 @@
     color: var(--ink-muted);
   }
 
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    margin-top: var(--space-1);
+  }
+
+  .dismiss {
+    min-height: var(--touch-target);
+    padding: 0 var(--space-3);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+  }
+
+  .dismiss:hover:not(:disabled) {
+    border-color: var(--ink-muted);
+  }
+
+  .dismiss:disabled {
+    color: var(--ink-muted);
+    cursor: progress;
+  }
+
+  .failure {
+    margin-top: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--bad-surface);
+    color: var(--bad);
+    font-size: var(--font-size-sm);
+  }
+
   .session-link {
     position: relative;
     display: inline-block;
-    margin-top: var(--space-1);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--ink);

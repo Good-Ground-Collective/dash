@@ -1,25 +1,42 @@
 import { z } from 'zod';
 
-import { needsYouItemsSchema } from '#src/agents/contracts/needs-you-item.ts';
+import {
+  agentNeedsYouItemSchema,
+  needsYouItemsSchema,
+} from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouSignInRequiredError } from '#src/agents/errors.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import {
+  type NeedsYouDismissal,
+  PublishingNeedsYouDismissal,
+} from '#src/agents/services/needs-you-dismissal/needs-you-dismissal.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 const needsYouRoutesPropsSchema = z.object({
   items: z.custom<NeedsYouItemRepository>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
+  liveEvents: z.custom<LiveEvents>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** `GET /api/needs-you`, for a signed-in person: the 100 newest open items, newest first: every agent item and the person's own orphaned objectives. */
+/** For a signed-in person, `GET /api/needs-you`: the 100 newest open items, newest first: every agent item and the person's own orphaned objectives. `POST /api/needs-you/:id/dismiss` clears one of their lost agents' items for good. */
 export class NeedsYouRoutes {
   private readonly items: NeedsYouItemRepository;
+  private readonly dismissal: NeedsYouDismissal;
   private readonly person: SignedInPerson;
 
   constructor(props: z.input<typeof needsYouRoutesPropsSchema>) {
     const parsed = needsYouRoutesPropsSchema.parse(props);
     this.items = parsed.items;
+    this.dismissal = new PublishingNeedsYouDismissal({
+      items: parsed.items,
+      principals: parsed.principals,
+      liveEvents: parsed.liveEvents,
+    });
     this.person = new SignedInPerson({ identity: parsed.identity });
   }
 
@@ -33,6 +50,23 @@ export class NeedsYouRoutes {
           throw new NeedsYouSignInRequiredError();
         }
         return { items: await this.items.listOpen({ userId }) };
+      },
+    );
+
+    app.post(
+      '/api/needs-you/:id/dismiss',
+      {
+        schema: {
+          params: z.object({ id: z.uuid() }),
+          response: { 200: agentNeedsYouItemSchema },
+        },
+      },
+      async (request) => {
+        const userId = await this.person.of(request);
+        if (userId === null) {
+          throw new NeedsYouSignInRequiredError();
+        }
+        return this.dismissal.dismiss({ id: request.params.id, userId });
       },
     );
   }

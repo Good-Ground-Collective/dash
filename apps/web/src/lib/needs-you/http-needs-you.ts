@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 import {
+  type AgentNeedsYouItem,
+  agentNeedsYouItemSchema,
   type NeedsYouItem,
   needsYouItemsSchema,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -20,8 +22,14 @@ export interface NeedsYouReads {
   listOpen(): Promise<NeedsYouItem[]>;
 }
 
-/** Calls Mission Control's `GET /api/needs-you` with credentials. */
-export class HttpNeedsYou implements NeedsYouReads {
+/** What the signed-in person can do about an item. */
+export interface NeedsYouDismissals {
+  /** Clears a lost agent's item for good, and answers it resolved. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
+  dismiss(props: { id: string }): Promise<AgentNeedsYouItem>;
+}
+
+/** Calls Mission Control's `GET /api/needs-you` and `POST /api/needs-you/:id/dismiss` with credentials. */
+export class HttpNeedsYou implements NeedsYouReads, NeedsYouDismissals {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
   private readonly timeoutMs: number;
@@ -39,6 +47,21 @@ export class HttpNeedsYou implements NeedsYouReads {
       schema: needsYouItemsSchema,
     });
     return list.items;
+  }
+
+  async dismiss(props: { id: string }): Promise<AgentNeedsYouItem> {
+    const path = `api/needs-you/${encodeURIComponent(props.id)}/dismiss`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: agentNeedsYouItemSchema,
+    });
   }
 
   private async getJson<T>(props: {

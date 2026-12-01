@@ -43,10 +43,12 @@
   const checkInspector = new ShellCheckInspectorSvelte();
   setCheckInspector(checkInspector);
 
+  const needsYouServer = HttpNeedsYou.inBrowser({ baseUrl: API_BASE_URL });
   const needsYou = new LiveNeedsYou({
     initial: untrack(() => data.needsYou ?? []),
     stream: liveEvents,
-    reads: HttpNeedsYou.inBrowser({ baseUrl: API_BASE_URL }),
+    reads: needsYouServer,
+    dismissals: needsYouServer,
   });
   setNeedsYouFeed(needsYou);
 

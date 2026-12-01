@@ -33,6 +33,39 @@ export class NeedsYouSignInRequiredError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. */
+export class NeedsYouItemNotFoundError extends Error {
+  override name = 'NeedsYouItemNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'NEEDS_YOU_ITEM_NOT_FOUND';
+
+  constructor() {
+    super('No agent is waiting on you under that item.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class NeedsYouItemNotYoursError extends Error {
+  override name = 'NeedsYouItemNotYoursError';
+  readonly statusCode = 403;
+  readonly code = 'NEEDS_YOU_ITEM_NOT_YOURS';
+
+  constructor() {
+    super('Only the person whose agent this is can dismiss it.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class NeedsYouItemNotDismissableError extends Error {
+  override name = 'NeedsYouItemNotDismissableError';
+  readonly statusCode = 409;
+  readonly code = 'NEEDS_YOU_ITEM_NOT_DISMISSABLE';
+
+  constructor() {
+    super('Only an agent that stopped responding can be dismissed.');
+  }
+}
+
 /** The insert neither stored the heartbeat nor found the one already stored under its `(sessionId, seq)`. */
 export class AgentHeartbeatNotRecordedError extends Error {
   override name = 'AgentHeartbeatNotRecordedError';
