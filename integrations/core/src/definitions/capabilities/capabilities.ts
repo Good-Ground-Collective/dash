@@ -5,6 +5,7 @@ import type { CustomFieldReader } from '#src/contracts/custom-fields.ts';
 import type { DueWorkReader } from '#src/contracts/due-work/due-work.ts';
 import type { FollowableProjects } from '#src/contracts/followable-projects/followable-projects.ts';
 import type { FollowableWorkSearch } from '#src/contracts/followable-work/followable-work.ts';
+import type { FollowedWorkTracker } from '#src/contracts/followed-work/followed-work-tracker.ts';
 import type { ProjectsTokenInspector } from '#src/contracts/projects-token/projects-token.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
@@ -63,3 +64,7 @@ export const followableProjectsCapability = new Capability<FollowableProjects>({
 export const followableWorkCapability = new Capability<FollowableWorkSearch>({
   name: 'followable-work',
 });
+
+/** Initiatives, epics and tickets a person follows on one of the provider's sites, read with the email and API token they gave for it, for `guest` connections. */
+export const followedWorkTrackerCapability =
+  new Capability<FollowedWorkTracker>({ name: 'followed-work-tracker' });
