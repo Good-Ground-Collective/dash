@@ -245,9 +245,9 @@ export class GithubFeedFixtures {
 
   /** The feed's items with their connection blanked, to compare what each kind of connection produced. */
   static comparable(feed: GithubFeed | undefined) {
-    const item = <T extends { connectionId: string }>(value: T) => ({
+    const item = <T extends { connectionIds: string[] }>(value: T) => ({
       ...value,
-      connectionId: 'any',
+      connectionIds: ['any'],
     });
     return {
       reviewRequests: feed?.reviewRequests.map(item),

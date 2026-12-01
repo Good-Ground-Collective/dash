@@ -4,6 +4,7 @@ import {
   CapabilitySet,
   connectFlowCapability,
   followableProjectsCapability,
+  guestTokenCapability,
   InMemoryIntegrationRegistry,
   type Integration,
   projectsTokenCapability,
@@ -19,6 +20,10 @@ import {
   InMemoryGithubProjectFollowRepository,
   RecordingGithubProjectFollowListener,
 } from '#src/connections/__tests__/support/github-project-follow-support.ts';
+import {
+  FakeGuestTokenInspector,
+  InMemoryGithubGuestRepository,
+} from '#src/connections/__tests__/support/github-guest/github-guest-support.ts';
 import {
   FakeFollowableWorkSearch,
   InMemoryJiraFollowRepository,
@@ -40,6 +45,7 @@ import {
   InMemoryProjectsTokenRepository,
 } from '#src/connections/__tests__/support/projects-token-support.ts';
 import { ConnectionsModule } from '#src/connections/module.ts';
+import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
@@ -56,6 +62,8 @@ export const projectsTokenSecret =
   'projects-secret-that-is-at-least-32-characters';
 export const jiraTokenSecret =
   'jira-secret-that-is-at-least-32-characters-long';
+export const githubGuestTokenSecret =
+  'github-guest-secret-that-is-at-least-32-characters';
 export const fixedNow = new Date('2026-11-26T12:00:00Z');
 
 /** Offers the fake connect flow and token inspector as the `github` provider, so routes sit where GitHub's will. */
@@ -68,11 +76,13 @@ class FakeIntegration implements Integration {
     flow: FakeConnectFlow;
     inspector: FakeProjectsTokenInspector;
     projects: FakeFollowableProjects;
+    guestInspector: FakeGuestTokenInspector;
   }) {
     this.capabilities = CapabilitySet.empty()
       .with(connectFlowCapability, props.flow)
       .with(projectsTokenCapability, props.inspector)
-      .with(followableProjectsCapability, props.projects);
+      .with(followableProjectsCapability, props.projects)
+      .with(guestTokenCapability, props.guestInspector);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -95,6 +105,12 @@ export class ConnectionsHarness {
   readonly projectsTokenVault = new SealedProjectsTokenVault({
     tokens: this.projectsTokenRows,
     cipher: new AesGcmTokenCipher({ secret: projectsTokenSecret }),
+  });
+  readonly githubGuestRows = new InMemoryGithubGuestRepository();
+  readonly guestTokenInspector = new FakeGuestTokenInspector();
+  readonly githubGuestVault = new SealedGithubGuestVault({
+    guests: this.githubGuestRows,
+    cipher: new AesGcmTokenCipher({ secret: githubGuestTokenSecret }),
   });
   readonly jiraSiteRows = new InMemoryJiraSiteRepository();
   readonly siteCredentialInspector = new FakeSiteCredentialInspector();
@@ -133,6 +149,7 @@ export class ConnectionsHarness {
                   flow: this.flow,
                   inspector: this.projectsTokenInspector,
                   projects: this.followableProjects,
+                  guestInspector: this.guestTokenInspector,
                 }),
                 new FakeJiraIntegration({
                   inspector: this.siteCredentialInspector,
@@ -158,6 +175,7 @@ export class ConnectionsHarness {
       secret,
       projectsTokenVault: this.projectsTokenVault,
       jiraSiteVault: this.jiraSiteVault,
+      githubGuestVault: this.githubGuestVault,
       jiraFollowing: {
         repository: this.jiraFollowRows,
         listeners: [this.followListener],

@@ -252,7 +252,7 @@ export class GithubFeedItems {
   }) {
     return {
       id: `${props.repo}/${props.path}`,
-      connectionId: props.connection ?? acme,
+      connectionIds: [props.connection ?? acme],
       repository: {
         fullName: props.repo,
         url: `https://github.com/${props.repo}`,

@@ -5,17 +5,20 @@ import {
   ReconcileNotRegisteredError,
   ReconcileOutsideWorkflowError,
 } from '#src/github-feed/errors.ts';
-import type {
-  GithubReconcile,
-  StaleConnection,
-  SyncOutcome,
-} from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import type { GithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { GithubReconcileLog } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-log.ts';
 import type { GithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
 import type { GithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const queueName = 'github-reconcile';
 const scheduleName = 'github-reconcile-every-15-minutes';
+const guestQueueName = 'github-guest-reconcile';
+/** Guest reads each spend the rate limit of a person's own token, with a dozen requests or more per read, so they start at a bounded pace, one at a time, however many guest connections are due. */
+const guestQueueOptions = {
+  workerConcurrency: 1,
+  rateLimit: { limitPerPeriod: 10, periodSec: 60 },
+};
 /** Least time from one read of a connection starting to a follow-up read of it starting, so steady webhook traffic neither spends the installation's GitHub rate limit nor keeps the queue's two slots busy. */
 const minReadGapMs = 60_000;
 
@@ -50,6 +53,12 @@ const readStepRetries = {
   backoffRate: 2,
 };
 
+/** Reads a guest connection on the guest queue, from inside or outside a workflow. */
+export interface GuestConnectionReads {
+  /** Enqueues a read of the guest connection on the queue that starts them at a limited rate, unless one is already waiting, queued or running. */
+  syncGuestConnection(props: { connectionId: string }): Promise<void>;
+}
+
 /** Reads a connection again on request, from inside or outside a workflow. */
 export interface ConnectionReads {
   /** Enqueues a read of the connection unless one is already waiting out the gap, queued or running; the request then attaches to that read, which may start up to a minute later. */
@@ -69,10 +78,12 @@ type PersonWorkflow = (userId: string) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
- * Durable reconcile runs: every 15 minutes, for one person straight after they connect, and
- * for a connection GitHub reports a change in. Each enqueues one workflow per connection on a
- * queue that reads two connections at a time, so a burst never fans out unbounded against
- * GitHub. A connection whose read is still queued or running is not enqueued again; the later
+ * Durable reconcile runs: every 15 minutes for owned connections, for one person straight
+ * after they connect, and for a connection GitHub reports a change in. Guest connections are
+ * read on a schedule of their own, `GithubGuestReconcileWorkflows`, through the same read
+ * workflow. Each enqueues one workflow per connection, owned ones on a queue that reads two
+ * connections at a time and guest ones on a queue that starts reads at a limited rate, one at
+ * a time, so a burst never fans out unbounded against GitHub. A connection whose read is still queued or running is not enqueued again; the later
  * request attaches to the earlier read, but only one of the running deploy: a read an earlier
  * deploy left queued is never started by this one, so it must not hold the connection. A change
  * reported while a read runs may be missed by it, so once each read has finished a follow-up
@@ -81,7 +92,7 @@ type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
  * waits attach to it.
  */
 export class GithubReconcileWorkflows
-  implements ConnectionReads, WorkflowModule
+  implements ConnectionReads, GuestConnectionReads, WorkflowModule
 {
   private readonly reconcile: GithubReconcile;
   private readonly syncRequests: Pick<
@@ -109,6 +120,7 @@ export class GithubReconcileWorkflows
       throw new ReconcileNotRegisteredError();
     }
     await DBOS.registerQueue(queueName, { workerConcurrency: 2 });
+    await DBOS.registerQueue(guestQueueName, guestQueueOptions);
     await DBOS.applySchedules([
       {
         scheduleName,
@@ -151,16 +163,31 @@ export class GithubReconcileWorkflows
     await this.enqueueRead({ connectionId: props.connectionId, delayMs: 0 });
   }
 
+  async syncGuestConnection(props: { connectionId: string }): Promise<void> {
+    await this.enqueueRead({
+      connectionId: props.connectionId,
+      delayMs: 0,
+      queue: guestQueueName,
+    });
+  }
+
   registerWorkflows(): void {
-    const followUp = this.registerFollowUp();
-    const connection: ConnectionWorkflow = DBOS.registerWorkflow(
+    this.registered = {
+      connection: this.registerConnection(this.registerFollowUp()),
+      person: this.registerPerson(),
+      scheduled: this.registerScheduled(),
+    };
+  }
+
+  private registerConnection(followUp: FollowUpWorkflow): ConnectionWorkflow {
+    return DBOS.registerWorkflow(
       async (connectionId: string) => {
         const startedAt = await DBOS.now();
         const outcome = await DBOS.runStep(
           () => this.reconcile.syncConnection({ connectionId }),
           { ...readStepRetries, name: 'githubSyncConnection' },
         );
-        GithubReconcileWorkflows.log({ connectionId, outcome });
+        GithubReconcileLog.read({ connectionId, outcome });
         this.announcement.announce({ connectionId, outcome });
 
         const readWorkflowId = DBOS.workflowID;
@@ -174,44 +201,63 @@ export class GithubReconcileWorkflows
       },
       { name: 'githubReconcileConnection' },
     );
-    const enqueue = async (connectionIds: readonly string[]) => {
-      for (const connectionId of connectionIds) {
-        await this.syncConnection({ connectionId });
-      }
-    };
+  }
 
-    this.registered = {
-      connection,
-      person: DBOS.registerWorkflow(
-        async (userId: string) => {
-          await enqueue(
-            await DBOS.runStep(
-              () => this.reconcile.connectionIdsOf({ userId }),
-              { name: 'githubConnectionsOfPerson' },
-            ),
-          );
-        },
-        { name: 'githubReconcilePerson' },
-      ),
-      scheduled: DBOS.registerWorkflow(
-        async () => {
-          const stale = await DBOS.runStep(
-            () => this.reconcile.staleConnections(),
-            { name: 'githubStaleConnections' },
-          );
-          const now = await DBOS.now();
-          for (const connection of stale) {
-            GithubReconcileWorkflows.logStale({ connection, now });
-          }
-          await enqueue(
-            await DBOS.runStep(() => this.reconcile.dueConnectionIds(), {
-              name: 'githubDueConnections',
-            }),
-          );
-        },
-        { name: 'githubReconcileScheduled' },
-      ),
-    };
+  /** Owned connections are read on the owned queue and guest ones on the guest queue, so a person's guest tokens never wait behind installation reads. */
+  private registerPerson(): PersonWorkflow {
+    return DBOS.registerWorkflow(
+      async (userId: string) => {
+        await this.enqueueEach({
+          connectionIds: await DBOS.runStep(
+            () => this.reconcile.connectionIdsOf({ userId, kinds: ['owned'] }),
+            { name: 'githubConnectionsOfPerson' },
+          ),
+        });
+        await this.enqueueEach({
+          connectionIds: await DBOS.runStep(
+            () => this.reconcile.connectionIdsOf({ userId, kinds: ['guest'] }),
+            { name: 'githubGuestConnectionsOfPerson' },
+          ),
+          queue: guestQueueName,
+        });
+      },
+      { name: 'githubReconcilePerson' },
+    );
+  }
+
+  private registerScheduled(): ScheduledWorkflow {
+    return DBOS.registerWorkflow(
+      async () => {
+        const stale = await DBOS.runStep(
+          () => this.reconcile.staleConnections(),
+          { name: 'githubStaleConnections' },
+        );
+        const now = await DBOS.now();
+        for (const connection of stale) {
+          GithubReconcileLog.stale({ connection, now });
+        }
+        await this.enqueueEach({
+          connectionIds: await DBOS.runStep(
+            () => this.reconcile.dueConnectionIds({ kinds: ['owned'] }),
+            { name: 'githubDueConnections' },
+          ),
+        });
+      },
+      { name: 'githubReconcileScheduled' },
+    );
+  }
+
+  private async enqueueEach(props: {
+    connectionIds: readonly string[];
+    queue?: string;
+  }): Promise<void> {
+    for (const connectionId of props.connectionIds) {
+      await this.enqueueRead({
+        connectionId,
+        delayMs: 0,
+        queue: props.queue,
+      });
+    }
   }
 
   /** Waits for the read to finish, because until it has, enqueueing another read attaches to it. It is started without a deadline, so it does not inherit the read's timeout and is not cancelled while it waits for a slow read. */
@@ -247,6 +293,7 @@ export class GithubReconcileWorkflows
   private async enqueueRead(props: {
     connectionId: string;
     delayMs: number;
+    queue?: string | undefined;
   }): Promise<void> {
     if (this.registered === null) {
       throw new ReconcileNotRegisteredError();
@@ -260,7 +307,7 @@ export class GithubReconcileWorkflows
     }
     const start = () =>
       DBOS.startWorkflow(connection, {
-        queueName,
+        queueName: props.queue ?? queueName,
         enqueueOptions,
         duplicationPolicy: 'return-existing',
         timeoutMS: this.readTimeoutMs,
@@ -292,28 +339,5 @@ export class GithubReconcileWorkflows
       status.status === 'PENDING' &&
       (await DBOS.now()) - startedAt > maxRunningHolderMs
     );
-  }
-
-  private static logStale(props: {
-    connection: StaleConnection;
-    now: number;
-  }): void {
-    const minutes = Math.round(
-      (props.now - new Date(props.connection.lastSyncedAt).getTime()) / 60_000,
-    );
-    DBOS.logger.warn(
-      `GitHub connection ${props.connection.connectionId} has not synced for ${minutes} minutes`,
-    );
-  }
-
-  private static log(props: {
-    connectionId: string;
-    outcome: SyncOutcome;
-  }): void {
-    if (props.outcome.status === 'failed') {
-      DBOS.logger.warn(
-        `GitHub reconcile of connection ${props.connectionId} failed: ${props.outcome.error}`,
-      );
-    }
   }
 }

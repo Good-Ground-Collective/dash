@@ -49,8 +49,10 @@ describe('GithubFeedAssembly', () => {
     expect(feed.myPullRequests).toEqual([]);
     expect(feed.assignedIssues).toEqual([]);
   });
+});
 
-  it('lists an item two connections both see once, newest first', () => {
+describe('GithubFeedAssembly one item seen by several connections', () => {
+  it('lists an item two connections both see once, newest first, naming both', () => {
     const feed = GithubFeedAssembly.assemble([
       Connections.read(),
       Connections.read({ connectionId: guestId, kind: 'guest' }),
@@ -61,9 +63,25 @@ describe('GithubFeedAssembly', () => {
       'guest',
     ]);
     expect(feed.myPullRequests).toHaveLength(1);
-    expect(feed.myPullRequests[0]?.connectionId).toBe(ownedId);
+    expect(feed.myPullRequests[0]?.connectionIds).toEqual(
+      [ownedId, guestId].toSorted(),
+    );
   });
 
+  it('names every connection that saw an item, in every group', () => {
+    const feed = GithubFeedAssembly.assemble([
+      Connections.read(),
+      Connections.read({ connectionId: guestId, kind: 'guest' }),
+    ]);
+    const both = [ownedId, guestId].toSorted();
+
+    expect(feed.reviewRequests[0]?.connectionIds).toEqual(both);
+    expect(feed.assignedIssues[0]?.connectionIds).toEqual(both);
+    expect(feed.failedRuns[0]?.connectionIds).toEqual(both);
+  });
+});
+
+describe('GithubFeedAssembly check rollups', () => {
   it('leaves out a check rollup stored for an older head', () => {
     const read = Connections.read();
     const [rollup] = read.records.checkRollups;

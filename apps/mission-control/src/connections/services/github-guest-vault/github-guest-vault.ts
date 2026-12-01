@@ -1,0 +1,128 @@
+import { SealedTokenError } from '#src/connections/errors.ts';
+import type {
+  GithubGuestRepository,
+  StoredGithubGuest,
+} from '#src/connections/repositories/github-guests/github-guest-repository.ts';
+import type { TokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+
+/** What the vault may say about a stored guest connection without opening its token. */
+export interface HeldGithubGuest {
+  connectionId: string;
+  organization: string;
+  viewerLogin: string;
+  lastFour: string;
+  expiresAt: string | null;
+  checkedAt: string;
+  connectedAt: string;
+}
+
+/** A guest connection's token in the clear, for reading GitHub and for nothing else. */
+export interface OpenedGithubGuest {
+  organization: string;
+  token: string;
+}
+
+/** Keeps each GitHub guest token sealed at rest, and opens it only to read GitHub. */
+export interface GithubGuestVault {
+  /** Seals and stores the token as a new connection of `userId`. Null when that organization is already stored. */
+  hold(props: {
+    userId: string;
+    organization: { externalId: string; login: string; url: string };
+    viewerLogin: string;
+    token: string;
+    expiresAt: Date | null;
+  }): Promise<HeldGithubGuest | null>;
+  list(props: { userId: string }): Promise<HeldGithubGuest[]>;
+  /** The token, or null when there is no such guest connection or its token no longer opens, as after the guest token secret changed: the person adds the organization again. */
+  open(props: { connectionId: string }): Promise<OpenedGithubGuest | null>;
+  /** False when `userId` has no such guest connection. */
+  discard(props: { userId: string; connectionId: string }): Promise<boolean>;
+}
+
+/** Guest tokens sealed with the GitHub guest token secret, bound to their connection so a sealed value can't be moved to another. */
+export class SealedGithubGuestVault implements GithubGuestVault {
+  private readonly guests: GithubGuestRepository;
+  private readonly cipher: TokenCipher;
+
+  constructor(props: { guests: GithubGuestRepository; cipher: TokenCipher }) {
+    this.guests = props.guests;
+    this.cipher = props.cipher;
+  }
+
+  async hold(props: {
+    userId: string;
+    organization: { externalId: string; login: string; url: string };
+    viewerLogin: string;
+    token: string;
+    expiresAt: Date | null;
+  }): Promise<HeldGithubGuest | null> {
+    const connectionId = crypto.randomUUID();
+    const stored = await this.guests.save({
+      connectionId,
+      connectedBy: props.userId,
+      organization: props.organization.login,
+      organizationId: props.organization.externalId,
+      organizationUrl: props.organization.url,
+      viewerLogin: props.viewerLogin,
+      sealedToken: this.cipher.seal({
+        plaintext: props.token,
+        context: SealedGithubGuestVault.context(connectionId),
+      }),
+      lastFour: props.token.slice(-4),
+      expiresAt: props.expiresAt,
+    });
+    return stored === null ? null : SealedGithubGuestVault.held(stored);
+  }
+
+  async list(props: { userId: string }): Promise<HeldGithubGuest[]> {
+    return (await this.guests.list(props)).map((stored) =>
+      SealedGithubGuestVault.held(stored),
+    );
+  }
+
+  async open(props: {
+    connectionId: string;
+  }): Promise<OpenedGithubGuest | null> {
+    const stored = await this.guests.find(props);
+    if (stored === null) {
+      return null;
+    }
+    try {
+      return {
+        organization: stored.organization,
+        token: this.cipher.open({
+          sealed: stored.sealedToken,
+          context: SealedGithubGuestVault.context(stored.connectionId),
+        }),
+      };
+    } catch (error) {
+      if (error instanceof SealedTokenError) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async discard(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<boolean> {
+    return this.guests.remove(props);
+  }
+
+  private static held(stored: StoredGithubGuest): HeldGithubGuest {
+    return {
+      connectionId: stored.connectionId,
+      organization: stored.organization,
+      viewerLogin: stored.viewerLogin,
+      lastFour: stored.lastFour,
+      expiresAt: stored.expiresAt,
+      checkedAt: stored.checkedAt,
+      connectedAt: stored.connectedAt,
+    };
+  }
+
+  private static context(connectionId: string): string {
+    return `${connectionId}:github-guest`;
+  }
+}

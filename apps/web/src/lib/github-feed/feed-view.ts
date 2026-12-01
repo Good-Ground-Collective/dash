@@ -262,12 +262,14 @@ export class GithubFeedView {
     if (tab === 'ci') return [];
 
     const ids = new Set(this.connections.map((connection) => connection.id));
-    const inView = <T extends { connectionId: string; updatedAt: Date }>(
+    const inView = <T extends { connectionIds: string[]; updatedAt: Date }>(
       items: readonly T[],
       order: (a: T, b: T) => number = (a, b) =>
         b.updatedAt.getTime() - a.updatedAt.getTime(),
     ): T[] =>
-      items.filter((item) => ids.has(item.connectionId)).toSorted(order);
+      items
+        .filter((item) => item.connectionIds.some((id) => ids.has(id)))
+        .toSorted(order);
     const group = (key: FeedGroupKey, rows: FeedRow[]): FeedGroup => ({
       key,
       ...groupCopy[key],

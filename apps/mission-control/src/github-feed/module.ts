@@ -2,6 +2,7 @@ import {
   activityFeedCapability,
   type CheckJobLogs,
   checkJobLogsCapability,
+  guestActivityFeedCapability,
   type IntegrationRegistry,
 } from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
@@ -12,6 +13,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
+import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { WebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
 import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-events.ts';
@@ -30,8 +32,10 @@ import {
   type GithubReconcile,
   SourcedGithubReconcile,
 } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { GithubGuestReconcileWorkflows } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
 import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
+import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
@@ -49,13 +53,21 @@ const githubFeedModulePropsSchema = z.object({
   watchedChecks: z.custom<WatchedChecksRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
   liveEvents: z.custom<LiveEvents>(),
+  guestTokens: z
+    .custom<Pick<GithubGuestVault, 'open'>>()
+    .nullable()
+    .default(null)
+    .describe(
+      'Opens the tokens of guest connections to read them. Null leaves guest connections unread.',
+    ),
 });
 
 /**
  * The GitHub feed: tables every kind of connection writes into, a reconcile that keeps
  * them fresh, `GET /integrations/github/feed`, the routes that choose which checks the feed watches, and
  * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked. Owned connections are read through the
- * GitHub integration's activity feed; without the App configured there is nothing to read.
+ * GitHub integration's activity feed, and without the App configured there is nothing to read
+ * there. Guest connections are read through its guest activity feed with the token their owner gave.
  * Webhook events the feed shows read their connection again within seconds.
  */
 export class GithubFeedModule
@@ -64,12 +76,13 @@ export class GithubFeedModule
   readonly plugin: FastifyPluginAsyncZod;
   readonly reconcile: GithubReconcile;
   private readonly workflows: GithubReconcileWorkflows;
+  private readonly guestWorkflows: GithubGuestReconcileWorkflows;
   private readonly syncRequests: RecordedGithubSyncRequests;
 
   constructor(input: z.input<typeof githubFeedModulePropsSchema>) {
     const props = githubFeedModulePropsSchema.parse(input);
     this.reconcile = new SourcedGithubReconcile({
-      sources: GithubFeedModule.ownedSources(props),
+      sources: GithubFeedModule.sources(props),
       reader: props.reader,
       writer: props.writer,
     });
@@ -84,6 +97,10 @@ export class GithubFeedModule
       announcement: new LiveGithubFeedAnnouncement({
         liveEvents: props.liveEvents,
       }),
+    });
+    this.guestWorkflows = new GithubGuestReconcileWorkflows({
+      reconcile: this.reconcile,
+      reads: this.workflows,
     });
     for (const { event, actions } of githubFeedEvents) {
       props.webhookEvents.register(
@@ -147,10 +164,21 @@ export class GithubFeedModule
 
   async activate(): Promise<void> {
     await this.workflows.activate();
+    await this.guestWorkflows.activate();
   }
 
   registerWorkflows(): void {
     this.workflows.registerWorkflows();
+    this.guestWorkflows.registerWorkflows();
+  }
+
+  private static sources(
+    props: z.output<typeof githubFeedModulePropsSchema>,
+  ): GithubSource[] {
+    return [
+      ...GithubFeedModule.ownedSources(props),
+      ...GithubFeedModule.guestSources(props),
+    ];
   }
 
   private static ownedSources(
@@ -166,6 +194,22 @@ export class GithubFeedModule
             linkedAccounts: props.linkedAccounts,
             watchedChecks: props.watchedChecks,
           }),
+      );
+  }
+
+  private static guestSources(
+    props: z.output<typeof githubFeedModulePropsSchema>,
+  ): GithubSource[] {
+    const { guestTokens } = props;
+    if (guestTokens === null) {
+      return [];
+    }
+    return props.registry
+      .offering(guestActivityFeedCapability)
+      .filter(({ integration }) => integration.provider === 'github')
+      .map(
+        ({ implementation }) =>
+          new GuestGithubSource({ feed: implementation, tokens: guestTokens }),
       );
   }
 

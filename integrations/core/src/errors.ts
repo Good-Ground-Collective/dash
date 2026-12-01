@@ -154,3 +154,41 @@ export class GrantRevokedError extends Error {
     });
   }
 }
+
+/** The provider refused a person's own guest token because it was revoked, expired or never valid. The stored token stays until they replace or remove it. */
+export class GuestTokenRejectedError extends Error {
+  override name = 'GuestTokenRejectedError';
+
+  constructor(props: { provider: string; cause?: unknown }) {
+    super(`${props.provider} refused the guest token`, { cause: props.cause });
+  }
+}
+
+/** No organization of the provider with that name is visible to the token: it doesn't exist, or the token can't reach it. */
+export class GuestOrganizationNotFoundError extends Error {
+  override name = 'GuestOrganizationNotFoundError';
+
+  constructor(props: {
+    provider: string;
+    organization: string;
+    cause?: unknown;
+  }) {
+    super(
+      `${props.provider} has no organization ${props.organization} to this token`,
+      {
+        cause: props.cause,
+      },
+    );
+  }
+}
+
+/** The provider gave no usable answer to a guest token check, so the token is neither accepted nor refused. */
+export class GuestTokenUnavailableError extends Error {
+  override name = 'GuestTokenUnavailableError';
+
+  constructor(props: { provider: string; cause?: unknown }) {
+    super(`${props.provider} gave no usable answer about the guest token`, {
+      cause: props.cause,
+    });
+  }
+}

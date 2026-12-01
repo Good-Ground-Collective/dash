@@ -64,7 +64,11 @@ const authorAvatarUrlSchema = linkSchema
 
 const feedItemSchema = z.object({
   id: z.string(),
-  connectionId: z.string(),
+  connectionIds: z
+    .array(z.string())
+    .describe(
+      'Every connection that read the item, sorted. An item an installation and a guest token both see appears once and names both, so filtering by either connection finds it.',
+    ),
   repository: z.object({ fullName: z.string(), url: linkSchema }),
   url: linkSchema,
   updatedAt: z.coerce.date(),

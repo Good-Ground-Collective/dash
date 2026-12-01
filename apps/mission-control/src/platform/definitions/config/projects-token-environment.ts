@@ -29,6 +29,7 @@ export class ProjectsTokenEnvironment {
     env: ProjectsTokenVariables & {
       NODE_ENV: string;
       BETTER_AUTH_SECRET: string;
+      GITHUB_GUEST_TOKEN_SECRET?: string | undefined;
     };
     context: z.RefinementCtx;
   }): void {
@@ -49,6 +50,17 @@ export class ProjectsTokenEnvironment {
         code: 'custom',
         message:
           'PROJECTS_TOKEN_SECRET must differ from BETTER_AUTH_SECRET: they key different data',
+        path: ['PROJECTS_TOKEN_SECRET'],
+      });
+    }
+    if (
+      env.PROJECTS_TOKEN_SECRET !== undefined &&
+      env.PROJECTS_TOKEN_SECRET === env.GITHUB_GUEST_TOKEN_SECRET
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'PROJECTS_TOKEN_SECRET must differ from GITHUB_GUEST_TOKEN_SECRET: they key different data',
         path: ['PROJECTS_TOKEN_SECRET'],
       });
     }

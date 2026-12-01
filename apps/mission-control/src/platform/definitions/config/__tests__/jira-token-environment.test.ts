@@ -9,6 +9,7 @@ const baseEnv = {
   BETTER_AUTH_SECRET: 'production-secret-that-is-long-enough',
   PROJECTS_TOKEN_SECRET: 'projects-token-secret-that-is-long-enough',
   JIRA_TOKEN_SECRET: 'jira-token-secret-that-is-long-enough-here',
+  GITHUB_GUEST_TOKEN_SECRET: 'github-guest-token-secret-long-enough-x',
   GITHUB_APP_ID: '5947367',
   GITHUB_APP_SLUG: 'good-ground-dash',
   GITHUB_APP_CLIENT_ID: 'Iv23-client',

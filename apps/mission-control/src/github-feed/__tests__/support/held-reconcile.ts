@@ -1,3 +1,4 @@
+import type { ConnectionKind } from '#src/github-feed/contracts/github-records.ts';
 import type {
   GithubReconcile,
   StaleConnection,
@@ -8,6 +9,8 @@ import type {
 export class HeldReconcile implements GithubReconcile {
   readonly synced: string[] = [];
   due = ['acme'];
+  guestDue: string[] = [];
+  guestIds: string[] = [];
   connectedBy: string | null = null;
   stale: StaleConnection[] = [];
   private readonly holds: PromiseWithResolvers<undefined>[] = [];
@@ -16,12 +19,25 @@ export class HeldReconcile implements GithubReconcile {
     return this.stale;
   }
 
-  async dueConnectionIds(): Promise<string[]> {
-    return this.due;
+  /** `due` and `acme` are owned connections; `guestDue` and `guestIds` are guest ones. */
+  async dueConnectionIds(
+    props: { kinds?: readonly ConnectionKind[] } = {},
+  ): Promise<string[]> {
+    const { kinds } = props;
+    return [
+      ...(kinds === undefined || kinds.includes('owned') ? this.due : []),
+      ...(kinds === undefined || kinds.includes('guest') ? this.guestDue : []),
+    ];
   }
 
-  async connectionIdsOf(): Promise<string[]> {
-    return ['acme'];
+  async connectionIdsOf(
+    props: { kinds?: readonly ConnectionKind[] } = {},
+  ): Promise<string[]> {
+    const { kinds } = props;
+    return [
+      ...(kinds === undefined || kinds.includes('owned') ? ['acme'] : []),
+      ...(kinds === undefined || kinds.includes('guest') ? this.guestIds : []),
+    ];
   }
 
   async syncConnection(props: { connectionId: string }): Promise<SyncOutcome> {

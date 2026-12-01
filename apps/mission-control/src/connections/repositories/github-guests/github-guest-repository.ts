@@ -1,0 +1,214 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionGithubGuestCredentialTable } from '#src/connections/repositories/github-guests/github-guests-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+
+const provider = 'github';
+
+/** Postgres's unique_violation on the one-organization-per-person index, as node-postgres reports it under Drizzle's query error. */
+const duplicateGuestViolationSchema = z.object({
+  cause: z.object({
+    code: z.literal('23505'),
+    constraint: z.literal('connection_github_guest_credential_person_org_idx'),
+  }),
+});
+
+/** A GitHub guest connection as stored. `sealedToken` opens only with the GitHub guest token secret. */
+export interface StoredGithubGuest {
+  connectionId: string;
+  organization: string;
+  viewerLogin: string;
+  sealedToken: string;
+  lastFour: string;
+  expiresAt: string | null;
+  checkedAt: string;
+  connectedAt: string;
+}
+
+export interface NewGithubGuest {
+  connectionId: string;
+  connectedBy: string;
+  organization: string;
+  organizationId: string;
+  organizationUrl: string;
+  viewerLogin: string;
+  sealedToken: string;
+  lastFour: string;
+  expiresAt: Date | null;
+}
+
+export interface GithubGuestRepository {
+  /** Stores the organization as a new `guest` connection of the `github` provider with its credential. Null when `connectedBy` already stored that organization, including when two saves race. */
+  save(props: NewGithubGuest): Promise<StoredGithubGuest | null>;
+  /** The organizations `userId` connected as a guest, by name. */
+  list(props: { userId: string }): Promise<StoredGithubGuest[]>;
+  find(props: { connectionId: string }): Promise<StoredGithubGuest | null>;
+  /** Deletes the connection `userId` made, and with it the credential and anything read through it. False when `userId` has no such guest connection. */
+  remove(props: { connectionId: string; userId: string }): Promise<boolean>;
+}
+
+const drizzleGithubGuestRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+export class DrizzleGithubGuestRepository implements GithubGuestRepository {
+  private readonly database: Database;
+
+  constructor(props: z.input<typeof drizzleGithubGuestRepositoryPropsSchema>) {
+    this.database =
+      drizzleGithubGuestRepositoryPropsSchema.parse(props).database;
+  }
+
+  async save(props: NewGithubGuest): Promise<StoredGithubGuest | null> {
+    const connectionId = await this.insertUnlessDuplicate(props);
+    return connectionId === null ? null : this.find({ connectionId });
+  }
+
+  async list(props: { userId: string }): Promise<StoredGithubGuest[]> {
+    const rows = await this.rows()
+      .where(
+        and(
+          eq(connectionTable.provider, provider),
+          eq(connectionTable.kind, 'guest'),
+          eq(connectionTable.connectedBy, props.userId),
+        ),
+      )
+      .orderBy(asc(connectionGithubGuestCredentialTable.organization));
+    return rows.map((row) => GithubGuestRows.stored(row));
+  }
+
+  async find(props: {
+    connectionId: string;
+  }): Promise<StoredGithubGuest | null> {
+    const [row] = await this.rows().where(
+      and(
+        eq(connectionTable.provider, provider),
+        eq(connectionTable.id, props.connectionId),
+      ),
+    );
+    return row === undefined ? null : GithubGuestRows.stored(row);
+  }
+
+  async remove(props: {
+    connectionId: string;
+    userId: string;
+  }): Promise<boolean> {
+    const removed = await this.database.orm
+      .delete(connectionTable)
+      .where(
+        and(
+          eq(connectionTable.id, props.connectionId),
+          eq(connectionTable.provider, provider),
+          eq(connectionTable.kind, 'guest'),
+          eq(connectionTable.connectedBy, props.userId),
+        ),
+      )
+      .returning({ id: connectionTable.id });
+    return removed.length > 0;
+  }
+
+  private async insertUnlessDuplicate(
+    props: NewGithubGuest,
+  ): Promise<string | null> {
+    try {
+      return await this.database.orm.transaction(async (transaction) => {
+        const [existing] = await transaction
+          .select({
+            connectionId: connectionGithubGuestCredentialTable.connectionId,
+          })
+          .from(connectionGithubGuestCredentialTable)
+          .where(
+            and(
+              eq(
+                connectionGithubGuestCredentialTable.connectedBy,
+                props.connectedBy,
+              ),
+              eq(
+                connectionGithubGuestCredentialTable.organization,
+                props.organization,
+              ),
+            ),
+          );
+        if (existing !== undefined) {
+          return null;
+        }
+
+        await transaction.insert(connectionTable).values({
+          id: props.connectionId,
+          provider,
+          kind: 'guest',
+          accountExternalId: props.organizationId,
+          accountLogin: props.organization,
+          accountKind: 'organization',
+          accountUrl: props.organizationUrl,
+          connectedBy: props.connectedBy,
+        });
+        await transaction.insert(connectionGithubGuestCredentialTable).values({
+          connectionId: props.connectionId,
+          connectedBy: props.connectedBy,
+          organization: props.organization,
+          viewerLogin: props.viewerLogin,
+          sealedToken: props.sealedToken,
+          lastFour: props.lastFour,
+          expiresAt: props.expiresAt,
+        });
+        return props.connectionId;
+      });
+    } catch (cause) {
+      if (duplicateGuestViolationSchema.safeParse(cause).success) {
+        return null;
+      }
+      throw cause;
+    }
+  }
+
+  private rows() {
+    return this.database.orm
+      .select({
+        connectionId: connectionTable.id,
+        connectedAt: connectionTable.createdAt,
+        organization: connectionGithubGuestCredentialTable.organization,
+        viewerLogin: connectionGithubGuestCredentialTable.viewerLogin,
+        sealedToken: connectionGithubGuestCredentialTable.sealedToken,
+        lastFour: connectionGithubGuestCredentialTable.lastFour,
+        expiresAt: connectionGithubGuestCredentialTable.expiresAt,
+        checkedAt: connectionGithubGuestCredentialTable.checkedAt,
+      })
+      .from(connectionTable)
+      .innerJoin(
+        connectionGithubGuestCredentialTable,
+        eq(
+          connectionGithubGuestCredentialTable.connectionId,
+          connectionTable.id,
+        ),
+      );
+  }
+}
+
+interface GithubGuestRow {
+  connectionId: string;
+  connectedAt: Date;
+  organization: string;
+  viewerLogin: string;
+  sealedToken: string;
+  lastFour: string;
+  expiresAt: Date | null;
+  checkedAt: Date;
+}
+
+class GithubGuestRows {
+  static stored(row: GithubGuestRow): StoredGithubGuest {
+    return {
+      connectionId: row.connectionId,
+      organization: row.organization,
+      viewerLogin: row.viewerLogin,
+      sealedToken: row.sealedToken,
+      lastFour: row.lastFour,
+      expiresAt: row.expiresAt?.toISOString() ?? null,
+      checkedAt: row.checkedAt.toISOString(),
+      connectedAt: row.connectedAt.toISOString(),
+    };
+  }
+}

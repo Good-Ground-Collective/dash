@@ -5,6 +5,7 @@ import {
   type Capability,
   CapabilitySet,
   InMemoryIntegrationRegistry,
+  guestActivityFeedCapability,
   type Integration,
 } from '@dash/integrations-core';
 
@@ -19,6 +20,10 @@ import {
   FakeActivityFeed,
   fixedNow,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import {
+  FakeGuestActivityFeed,
+  FakeGuestTokens,
+} from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
 import { InMemoryWatchedChecks } from '#src/github-feed/__tests__/support/in-memory-watched-checks.ts';
@@ -28,16 +33,21 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
-/** Offers the fake activity feed and check job logs as the `github` provider. */
+/** Offers the fake activity feeds and check job logs as the `github` provider. */
 class FakeIntegration implements Integration {
   readonly id = 'github';
   readonly provider = 'github';
   private readonly capabilities: Capabilities;
 
-  constructor(props: { feed: FakeActivityFeed; jobs: FakeCheckJobLogs }) {
+  constructor(props: {
+    feed: FakeActivityFeed;
+    jobs: FakeCheckJobLogs;
+    guestFeed: FakeGuestActivityFeed;
+  }) {
     this.capabilities = CapabilitySet.empty()
       .with(activityFeedCapability, props.feed)
-      .with(checkJobLogsCapability, props.jobs);
+      .with(checkJobLogsCapability, props.jobs)
+      .with(guestActivityFeedCapability, props.guestFeed);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -47,11 +57,14 @@ class FakeIntegration implements Integration {
 
 /**
  * The GitHub feed module over in-memory rows and a fake provider feed. A `session=<user id>`
- * cookie signs that person in.
+ * cookie signs that person in. With `guests`, guest connections are read with the tokens in
+ * `guestTokens`.
  */
 export class GithubFeedHarness {
   readonly feed = new FakeActivityFeed();
   readonly jobs = new FakeCheckJobLogs();
+  readonly guestFeed = new FakeGuestActivityFeed();
+  readonly guestTokens = new FakeGuestTokens();
   readonly records = new InMemoryGithubRecords();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
@@ -63,12 +76,16 @@ export class GithubFeedHarness {
   readonly module: GithubFeedModule;
   private app: ZodFastifyInstance | undefined;
 
-  constructor() {
+  constructor(props: { guests?: boolean } = {}) {
     this.liveEvents.subscribe((event) => this.published.push(event));
     this.module = new GithubFeedModule({
       registry: new InMemoryIntegrationRegistry({
         integrations: [
-          new FakeIntegration({ feed: this.feed, jobs: this.jobs }),
+          new FakeIntegration({
+            feed: this.feed,
+            jobs: this.jobs,
+            guestFeed: this.guestFeed,
+          }),
         ],
       }),
       identity: {
@@ -90,6 +107,7 @@ export class GithubFeedHarness {
       watchedChecks: this.watchedChecks,
       webhookEvents: this.webhookEvents,
       liveEvents: this.liveEvents,
+      guestTokens: props.guests === true ? this.guestTokens : null,
     });
   }
 

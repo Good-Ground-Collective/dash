@@ -195,7 +195,7 @@ export class CiView {
     return this.feed.releases
       .filter(
         (release) =>
-          this.inView(release.connectionId) &&
+          this.inViewAny(release.connectionIds) &&
           this.dayKey.format(release.publishedAt) === today,
       )
       .toSorted((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
@@ -204,7 +204,7 @@ export class CiView {
 
   private get openPulls(): GithubFeedMyPullRequest[] {
     return this.feed.myPullRequests.filter(
-      (pull) => pull.state === 'open' && this.inView(pull.connectionId),
+      (pull) => pull.state === 'open' && this.inViewAny(pull.connectionIds),
     );
   }
 
@@ -217,15 +217,16 @@ export class CiView {
     return this.panels.panel(id);
   }
 
-  private inView(connectionId: string): boolean {
-    return this.connectionIds === null || this.connectionIds.has(connectionId);
+  /** Whether any of the connections that read an item is one in view. */
+  private inViewAny(connectionIds: readonly string[]): boolean {
+    return (
+      this.connectionIds === null ||
+      connectionIds.some((id) => this.connectionIds?.has(id) === true)
+    );
   }
 
   private isReadInView(branch: GithubFeedDefaultBranch): boolean {
-    return (
-      this.connectionIds === null ||
-      branch.connectionIds.some((id) => this.inView(id))
-    );
+    return this.inViewAny(branch.connectionIds);
   }
 
   private static square(branch: GithubFeedDefaultBranch): CiSquare {

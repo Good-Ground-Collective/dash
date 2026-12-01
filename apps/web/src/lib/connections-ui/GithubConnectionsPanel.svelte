@@ -9,6 +9,7 @@
   import type { ConnectResult } from '#lib/connections/connect-results.ts';
   import { ConnectGithubFlow } from '#lib/connections/connect-github-flow.ts';
   import { OwnedConnectionRows } from '#lib/connections/owned-connection-rows.ts';
+  import GithubGuestsSection from '#lib/connections-ui/GithubGuestsSection.svelte';
   import ConnectResultBanner from '#lib/connections-ui/ConnectResultBanner.svelte';
   import ProjectsTokenSection from '#lib/connections-ui/ProjectsTokenSection.svelte';
   import { ConnectResultFromAddressBar } from '#lib/connections-ui/connect-result-from-address-bar.ts';
@@ -110,10 +111,10 @@
       </a>
     {/if}
   </div>
-  <p class="muted small-print">
-    Guest access with a personal access token, for accounts you can’t install
-    the app on, is on its way.
-  </p>
+
+  <GithubGuestsSection
+    connections={github?.status === 'loaded' ? github.feed.connections : []}
+  />
 </section>
 
 <style>
@@ -175,8 +176,7 @@
 
   .detail,
   .error,
-  .note,
-  .small-print {
+  .note {
     font-size: var(--font-size-sm);
   }
 

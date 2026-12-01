@@ -44,7 +44,7 @@ describe('GET /integrations/github/feed', () => {
 
     expect(feed.reviewRequests[0]).toEqual({
       id: 'PR_1',
-      connectionId: ownedId,
+      connectionIds: [ownedId],
       repository: { fullName: 'acme/app', url: 'https://github.com/acme/app' },
       url: 'https://github.com/acme/app/pull/1',
       updatedAt: '2026-11-26T10:00:00.000Z',
@@ -272,7 +272,7 @@ describe('GET /integrations/github/feed across connection kinds', () => {
     expect(guest.connections).toEqual([
       expect.objectContaining({ id: guestId, kind: 'guest' }),
     ]);
-    expect(guest.failedRuns[0]?.connectionId).toBe(guestId);
+    expect(guest.failedRuns[0]?.connectionIds).toEqual([guestId]);
     expect(GithubFeedFixtures.comparable(guest)).toEqual(
       GithubFeedFixtures.comparable(owned),
     );

@@ -37,7 +37,7 @@ export class SampleFeed {
   ): GithubFeedPullRequest {
     return {
       id: 'PR_1',
-      connectionId: 'c-acme',
+      connectionIds: ['c-acme'],
       repository: {
         fullName: 'acme-labs/api',
         url: 'https://github.com/acme-labs/api',
@@ -115,7 +115,7 @@ export class SampleFeed {
   ): GithubFeedRelease {
     return {
       id: 'REL_1',
-      connectionId: 'c-acme',
+      connectionIds: ['c-acme'],
       repository: {
         fullName: 'acme-labs/api',
         url: 'https://github.com/acme-labs/api',
@@ -134,7 +134,7 @@ export class SampleFeed {
   static run(overrides: Partial<GithubFeedRun> = {}): GithubFeedRun {
     return {
       id: 'RUN_1',
-      connectionId: 'c-acme',
+      connectionIds: ['c-acme'],
       repository: {
         fullName: 'acme-labs/api',
         url: 'https://github.com/acme-labs/api',
@@ -155,7 +155,7 @@ export class SampleFeed {
   static issue(overrides: Partial<GithubFeedIssue> = {}): GithubFeedIssue {
     return {
       id: 'I_1',
-      connectionId: 'c-acme',
+      connectionIds: ['c-acme'],
       repository: {
         fullName: 'acme-labs/web',
         url: 'https://github.com/acme-labs/web',

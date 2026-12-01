@@ -344,6 +344,13 @@
       "when": 1796095879607,
       "tag": "0048_bench_harness_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796153584708,
+      "tag": "0049_github_guest_credentials",
+      "breakpoints": true
     }
   ]
 }

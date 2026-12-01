@@ -1,5 +1,8 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { TrackerRateLimitedError } from '@dash/integrations-core';
+import {
+  GuestTokenRejectedError,
+  TrackerRateLimitedError,
+} from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { ConnectionKind } from '#src/github-feed/contracts/github-records.ts';
@@ -10,6 +13,7 @@ import type {
 import {
   ConnectionNotReadableError,
   ConnectorUnknownError,
+  GuestTokenUnreadableError,
   InstallationSuspendedError,
   ViewerNotLinkedError,
 } from '#src/github-feed/errors.ts';
@@ -39,8 +43,15 @@ export interface StaleConnection {
 export interface GithubReconcile {
   /** Connections last read successfully more than three schedule intervals ago, oldest first, up to the most one run reads. A suspended connection can't be read, so it is not listed. */
   staleConnections(): Promise<StaleConnection[]>;
-  dueConnectionIds(): Promise<string[]>;
-  connectionIdsOf(props: { userId: string }): Promise<string[]>;
+  /** The connections to read next, least recently tried first, of `kinds` or of every kind that has a source. */
+  dueConnectionIds(props?: {
+    kinds?: readonly ConnectionKind[];
+  }): Promise<string[]>;
+  /** The connections `userId` made, of `kinds` or of every kind that has a source. */
+  connectionIdsOf(props: {
+    userId: string;
+    kinds?: readonly ConnectionKind[];
+  }): Promise<string[]>;
   /** Reads the connection unless it is paused until GitHub's budget is back, in which case the outcome is `skipped` and GitHub is not called. */
   syncConnection(props: { connectionId: string }): Promise<SyncOutcome>;
 }
@@ -74,18 +85,23 @@ export class SourcedGithubReconcile implements GithubReconcile {
     });
   }
 
-  async dueConnectionIds(): Promise<string[]> {
+  async dueConnectionIds(
+    props: { kinds?: readonly ConnectionKind[] } = {},
+  ): Promise<string[]> {
     const targets = await this.reader.syncTargets({
-      kinds: this.kinds(),
+      kinds: this.kinds(props.kinds),
       limit: maxConnectionsPerRun,
     });
     return targets.map(({ connectionId }) => connectionId);
   }
 
-  async connectionIdsOf(props: { userId: string }): Promise<string[]> {
+  async connectionIdsOf(props: {
+    userId: string;
+    kinds?: readonly ConnectionKind[];
+  }): Promise<string[]> {
     const targets = await this.reader.syncTargets({
       connectedBy: props.userId,
-      kinds: this.kinds(),
+      kinds: this.kinds(props.kinds),
       limit: maxConnectionsPerPerson,
     });
     return targets.map(({ connectionId }) => connectionId);
@@ -178,8 +194,11 @@ export class SourcedGithubReconcile implements GithubReconcile {
     }
   }
 
-  private kinds(): ConnectionKind[] {
-    return this.sources.map(({ kind }) => kind);
+  /** The kinds that have a source, narrowed to `wanted` when it is given. */
+  private kinds(wanted?: readonly ConnectionKind[]): ConnectionKind[] {
+    return this.sources
+      .map(({ kind }) => kind)
+      .filter((kind) => wanted === undefined || wanted.includes(kind));
   }
 
   /** What the feed shows. Only Dash's own messages pass through; a provider's error could carry request details. */
@@ -192,6 +211,12 @@ export class SourcedGithubReconcile implements GithubReconcile {
     }
     if (error instanceof TrackerRateLimitedError) {
       return `GitHub’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;
+    }
+    if (error instanceof GuestTokenRejectedError) {
+      return 'GitHub no longer accepts your token for this organization. Add a new one in Settings › GitHub.';
+    }
+    if (error instanceof GuestTokenUnreadableError) {
+      return 'Dash can no longer read your token for this organization. Remove it and add it again in Settings › GitHub.';
     }
     if (
       error instanceof ConnectionNotReadableError ||

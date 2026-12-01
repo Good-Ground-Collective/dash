@@ -18,6 +18,17 @@ export class ConnectionNotReadableError extends Error {
   }
 }
 
+/** A guest connection's token can't be opened, as after the guest token secret changed, so the person has to add it again. */
+export class GuestTokenUnreadableError extends Error {
+  override name = 'GuestTokenUnreadableError';
+
+  constructor(props: { connectionId: string }) {
+    super(
+      `Connection ${props.connectionId} has a token Dash can no longer read`,
+    );
+  }
+}
+
 export class ConnectorUnknownError extends Error {
   override name = 'ConnectorUnknownError';
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GithubFeedMyPullRequest } from '#lib/api/github-feed-contracts.ts';
 import { GithubFeedView } from '#lib/github-feed/feed-view.ts';
+import { CiSamples } from './support/ci-samples.ts';
 import { SampleFeed } from './support/sample-feed.ts';
 
 const acme = SampleFeed.connection();
@@ -16,9 +17,9 @@ const feed = SampleFeed.feed({
   reviewRequests: [
     SampleFeed.pull({ id: 'old', updatedAt: new Date('2026-11-20') }),
     SampleFeed.pull({ id: 'new', updatedAt: new Date('2026-11-26') }),
-    SampleFeed.pull({ id: 'night', connectionId: 'c-night' }),
+    SampleFeed.pull({ id: 'night', connectionIds: ['c-night'] }),
   ],
-  failedRuns: [SampleFeed.run({ connectionId: 'c-night' })],
+  failedRuns: [SampleFeed.run({ connectionIds: ['c-night'] })],
   assignedIssues: [SampleFeed.issue()],
 });
 
@@ -167,6 +168,29 @@ describe('GithubFeedView account filter', () => {
 
     expect(view.unknownAccount).toBeNull();
     expect(view.account).toBeNull();
+  });
+});
+
+describe('GithubFeedView account filter by membership', () => {
+  it('shows an item two connections both see under either account, on every tab it belongs to', () => {
+    const guest = SampleFeed.connection({
+      id: 'c-guest',
+      accountLogin: 'acme-widgets',
+    });
+    const both = ['c-acme', 'c-guest'];
+    const shared = SampleFeed.feed({
+      connections: [acme, guest],
+      reviewRequests: [SampleFeed.pull({ id: 'both', connectionIds: both })],
+      myPullRequests: [CiSamples.failingPull({ connectionIds: both })],
+    });
+    const counts = (account: string) =>
+      new GithubFeedView({ feed: shared, account }).tabs.map(
+        (tab) => tab.count,
+      );
+
+    expect(counts('acme-widgets')).toEqual(counts(acme.accountLogin));
+    expect(counts('acme-widgets')[0]).toBe(1);
+    expect(counts('acme-widgets')[3]).toBe(1);
   });
 });
 

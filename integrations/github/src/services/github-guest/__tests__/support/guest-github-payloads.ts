@@ -1,0 +1,132 @@
+import type { GuestJson } from '#src/__tests__/support/fake-guest-github.ts';
+
+export const storefront = 'acme-widgets/storefront';
+export const headSha = 'a'.repeat(40);
+
+/** What GitHub answers for the invented organization `acme-widgets`. */
+export class GuestGithubPayloads {
+  static person(login: string): GuestJson {
+    return {
+      login,
+      avatar_url: `https://avatars.githubusercontent.com/${login}`,
+    };
+  }
+
+  static repository(): GuestJson {
+    return {
+      node_id: 'R_storefront',
+      full_name: storefront,
+      html_url: `https://github.com/${storefront}`,
+      default_branch: 'main',
+      archived: false,
+    };
+  }
+
+  static searchItem(props: {
+    nodeId: string;
+    number: number;
+    kind: 'pull' | 'issue';
+    author: string;
+  }): GuestJson {
+    const path = props.kind === 'pull' ? 'pull' : 'issues';
+    return {
+      node_id: props.nodeId,
+      number: props.number,
+      title: `${props.kind} ${String(props.number)}`,
+      html_url: `https://github.com/${storefront}/${path}/${String(props.number)}`,
+      repository_url: `https://api.github.com/repos/${storefront}`,
+      user: GuestGithubPayloads.person(props.author),
+      assignees:
+        props.kind === 'issue'
+          ? [GuestGithubPayloads.person('ada-example')]
+          : [],
+      updated_at: '2026-12-01T09:00:00Z',
+    };
+  }
+
+  static pull(props: {
+    nodeId: string;
+    number: number;
+    author: string;
+  }): GuestJson {
+    return {
+      node_id: props.nodeId,
+      number: props.number,
+      title: `pull ${String(props.number)}`,
+      html_url: `https://github.com/${storefront}/pull/${String(props.number)}`,
+      state: 'open',
+      merged: false,
+      draft: false,
+      mergeable: true,
+      mergeable_state: 'blocked',
+      user: GuestGithubPayloads.person(props.author),
+      head: { ref: `feature-${String(props.number)}`, sha: headSha },
+      base: { repo: GuestGithubPayloads.repository() },
+      requested_reviewers: [GuestGithubPayloads.person('ada-example')],
+      requested_teams: [{ slug: 'storefront-reviewers' }],
+      created_at: '2026-11-30T09:00:00Z',
+      updated_at: '2026-12-01T09:00:00Z',
+    };
+  }
+
+  /** A build that failed, a lint that passed and a preview still running. */
+  static checkRuns(): GuestJson {
+    const base = { app: { slug: 'github-actions' }, html_url: null };
+    return {
+      check_runs: [
+        {
+          ...base,
+          name: 'build',
+          status: 'completed',
+          conclusion: 'failure',
+          html_url: `https://github.com/${storefront}/runs/1`,
+          output: { summary: 'Compile failed' },
+        },
+        {
+          ...base,
+          name: 'lint',
+          status: 'completed',
+          conclusion: 'success',
+          output: { summary: null },
+        },
+        {
+          name: 'deploy-preview',
+          status: 'in_progress',
+          conclusion: null,
+          html_url: null,
+          app: null,
+          output: null,
+        },
+      ],
+    };
+  }
+
+  static commitStatus(): GuestJson {
+    return {
+      statuses: [
+        {
+          context: 'ci/legacy',
+          state: 'success',
+          target_url: null,
+          description: null,
+        },
+      ],
+    };
+  }
+
+  /** Run 41 of `ci` failed after run 40 passed. */
+  static workflowRuns(): GuestJson {
+    const run = (number: number, conclusion: string): GuestJson => ({
+      node_id: `WFR_ci_${String(number)}`,
+      name: 'ci',
+      run_number: number,
+      head_branch: 'feature-12',
+      head_sha: headSha,
+      event: 'pull_request',
+      conclusion,
+      html_url: `https://github.com/${storefront}/actions/runs/${String(number)}`,
+      updated_at: '2026-12-01T09:05:00Z',
+    });
+    return { workflow_runs: [run(41, 'failure'), run(40, 'success')] };
+  }
+}
