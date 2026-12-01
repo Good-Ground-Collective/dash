@@ -197,6 +197,55 @@ test('the filter shows done and parked initiatives and keeps the choice in the U
   await expect(ObjectivesPage.main()).not.toContainText('Private beta');
 });
 
+test('priority and due facets combine, narrow the epics and survive a reload', async () => {
+  await ObjectivesPage.open();
+  await page
+    .getByRole('group', { name: 'Priority' })
+    .getByRole('link', { name: /^No priority/u })
+    .click();
+  await expect(page).toHaveURL(/\/objectives\?priority=none$/u);
+  await page
+    .getByRole('group', { name: 'Due' })
+    .getByRole('link', { name: /^No date/u })
+    .click();
+  await expect(page).toHaveURL(/\/objectives\?priority=none&due=none$/u);
+
+  await expect(ObjectivesPage.initiativeTitles()).toHaveText([
+    /^Public launch/u,
+    /^Docs refresh/u,
+  ]);
+  await expect(
+    ObjectivesPage.epics('Public launch').getByRole('listitem'),
+  ).toHaveCount(1);
+  await expect(ObjectivesPage.epics('Public launch')).toContainText(
+    'Status page',
+  );
+  await expect(ObjectivesPage.epics('Docs refresh')).not.toContainText(
+    'Refresh API reference',
+  );
+
+  await page.reload();
+  await expect(page).toHaveURL(/\/objectives\?priority=none&due=none$/u);
+  await expect(
+    page
+      .getByRole('group', { name: 'Priority' })
+      .getByRole('link', { name: /^No priority/u }),
+  ).toContainText('on');
+  await expect(
+    ObjectivesPage.epics('Public launch').getByRole('listitem'),
+  ).toHaveCount(1);
+});
+
+test('the source facet is absent with one source, and a filter that hides everything names itself', async () => {
+  await ObjectivesPage.open('?source=jira&priority=P3');
+
+  await expect(page.getByRole('group', { name: 'Source' })).toHaveCount(0);
+  await expect(ObjectivesPage.main()).toContainText(
+    'Nothing matches these filters',
+  );
+  await expect(ObjectivesPage.main()).toContainText('Priority: P3');
+});
+
 test('park, progress and priority overlays work as on Home', async () => {
   await ObjectivesPage.open();
   const menu = await ObjectivesPage.openMenu('Status page');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Objectives } from '#lib/api/objectives-contracts.ts';
+import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
 import { ObjectivesView } from '#lib/objectives/objectives-view.ts';
 import { SampleObjectives } from './support/sample-objectives.ts';
 
@@ -129,5 +130,41 @@ describe('ObjectivesView.notices', () => {
           'This account has more Projects or epics than Dash reads, so only the most recent show.',
       },
     ]);
+  });
+});
+
+describe('ObjectivesView with facets', () => {
+  const facets = (href: string) =>
+    new ObjectiveFacets({
+      url: new URL(href, 'http://localhost'),
+      providers: ['github'],
+      timeZone: 'UTC',
+      now: new Date('2026-12-02T12:00:00Z'),
+    });
+
+  const state = {
+    status: 'loaded',
+    objectives: SampleObjectives.objectives(),
+    githubConnected: true,
+    anyInitiative: true,
+  } as const;
+
+  it('is filtered out when the facets hide every loaded initiative, and names them', () => {
+    const view = new ObjectivesView({ state, facets: facets('/?priority=P3') });
+
+    expect(view.status).toBe('filtered-out');
+    expect(view.initiatives).toEqual([]);
+    expect(view.activeFilters).toEqual(['Priority: P3']);
+  });
+
+  it('lists only what the facets keep', () => {
+    const view = new ObjectivesView({ state, facets: facets('/?priority=P1') });
+
+    expect(view.status).toBe('ready');
+    expect(view.initiatives.map(({ row }) => row.id)).toEqual(['PVT_1']);
+  });
+
+  it('names every tracker the feed came from', () => {
+    expect(new ObjectivesView({ state }).providers).toEqual(['github']);
   });
 });

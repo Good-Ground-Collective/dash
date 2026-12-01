@@ -3,6 +3,7 @@ import type {
   InitiativeObjective,
   Objectives,
 } from '#lib/api/objectives-contracts.ts';
+import type { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
 import {
   type ObjectiveRow,
   ObjectiveRows,
@@ -56,6 +57,10 @@ export interface ConnectionNotice {
 
 export const objectivesViewPropsSchema = z.object({
   state: z.custom<ObjectivesState>(),
+  facets: z
+    .custom<ObjectiveFacets>()
+    .optional()
+    .describe('The page’s own facets. Home passes none.'),
 });
 
 export type ObjectivesViewProps = z.input<typeof objectivesViewPropsSchema>;
@@ -63,15 +68,39 @@ export type ObjectivesViewProps = z.input<typeof objectivesViewPropsSchema>;
 /** Home's objectives panel: which state it's in, its initiatives with their epics, and what each connection's last read said. */
 export class ObjectivesView {
   private readonly state: ObjectivesState;
+  private readonly facets: ObjectiveFacets | undefined;
 
   constructor(props: ObjectivesViewProps) {
-    this.state = objectivesViewPropsSchema.parse(props).state;
+    const parsed = objectivesViewPropsSchema.parse(props);
+    this.state = parsed.state;
+    this.facets = parsed.facets;
+  }
+
+  /** Every tracker the feed came from, whatever the facets hide. */
+  get providers(): string[] {
+    if (this.state.status === 'failed') return [];
+    const { connections, initiatives } = this.state.objectives;
+    return [
+      ...new Set([
+        ...connections.map(({ provider }) => provider),
+        ...initiatives.map(({ provider }) => provider),
+      ]),
+    ];
+  }
+
+  /** The facets in use, named for the filtered-out notice. Empty when none narrow the list. */
+  get activeFilters(): string[] {
+    return this.facets?.activeLabels ?? [];
   }
 
   get status(): ObjectivesStatus {
     if (this.state.status === 'failed') return 'failed';
     const { objectives, githubConnected, anyInitiative } = this.state;
-    if (objectives.initiatives.length > 0) return 'ready';
+    if (objectives.initiatives.length > 0) {
+      return this.matching(objectives.initiatives).length > 0
+        ? 'ready'
+        : 'filtered-out';
+    }
 
     const { connections } = objectives;
     if (connections.length === 0) {
@@ -87,7 +116,7 @@ export class ObjectivesView {
 
   get initiatives(): InitiativeEntry[] {
     if (this.state.status === 'failed') return [];
-    return this.state.objectives.initiatives.map((initiative) =>
+    return this.matching(this.state.objectives.initiatives).map((initiative) =>
       ObjectivesView.entry(initiative),
     );
   }
@@ -100,6 +129,12 @@ export class ObjectivesView {
         ? []
         : [{ id: connection.id, login: connection.accountLogin, message }];
     });
+  }
+
+  private matching(initiatives: InitiativeObjective[]): InitiativeObjective[] {
+    return this.facets === undefined
+      ? initiatives
+      : this.facets.apply(initiatives);
   }
 
   /** What a connection's last read said that needs attention: its error, or that only the most recent items were read. */

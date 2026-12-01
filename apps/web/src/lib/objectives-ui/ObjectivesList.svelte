@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
+  import type { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
   import { ObjectiveDisclosure } from '#lib/objectives/objective-disclosure.ts';
   import {
     type ObjectivesState,
@@ -18,19 +19,22 @@
     orphans,
     targets,
     connectionNotices = true,
+    facets,
   }: {
     objectives: ObjectivesState;
     orphans: OrphanedObjective[];
     targets: ObjectivesState | null;
     /** Off where the page already shows each connection's error beside its sync time. */
     connectionNotices?: boolean;
+    /** Narrows the list by source, priority and due date. Home passes none. */
+    facets?: ObjectiveFacets;
   } = $props();
 
   let moveTargets = $derived(OrphanTargets.from(targets));
 
   let dropped = $derived(OrphanActions.dropped(page.form));
 
-  let view = $derived(new ObjectivesView({ state: objectives }));
+  let view = $derived(new ObjectivesView({ state: objectives, facets }));
   let disclosure = $state(new ObjectiveDisclosure());
 </script>
 
@@ -68,7 +72,9 @@
     {/each}
   </ol>
 {:else}
-  <div class="notice"><ObjectivesNotice kind={view.status} /></div>
+  <div class="notice">
+    <ObjectivesNotice kind={view.status} filters={view.activeFilters} />
+  </div>
 {/if}
 
 <style>
