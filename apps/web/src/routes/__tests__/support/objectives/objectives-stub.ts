@@ -2,16 +2,19 @@ import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
 import {
   acmeConnectionId,
+  jiraConnectionId,
   ObjectivesItems,
   type StubObjective,
   type StubOverlay,
 } from './objectives-items.ts';
+import { JiraObjectivesItems } from './jira-objectives-items.ts';
 
 const scenarioSchema = z.enum([
   'not-connected',
   'first-sync',
   'empty',
   'populated',
+  'with-jira',
   'sync-error',
   'failing',
 ]);
@@ -46,7 +49,8 @@ interface StubJson {
  * Mission Control's `GET /objectives` and `PATCH /objectives/:id/overlay` for `MissionControlStub`.
  * Until a scenario is picked, objectives follow GitHub: none while it isn't connected, the
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
- * the `sync-error` scenario is the populated tracker whose last read failed,
+ * the `sync-error` scenario is the populated tracker whose last read failed, the
+ * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
  * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
  * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
@@ -79,7 +83,7 @@ export class ObjectivesStub {
 
   /** Whether any initiative exists in any status, as the setup checklist asks. */
   anyInitiative(): boolean {
-    return this.current() === 'populated';
+    return this.current() === 'populated' || this.current() === 'with-jira';
   }
 
   /** `body` is the request's, already read. */
@@ -169,13 +173,21 @@ export class ObjectivesStub {
       truncated: scenario === 'first-sync' ? null : false,
     };
     const items =
-      scenario === 'populated' || scenario === 'sync-error'
-        ? ObjectivesItems.initiatives()
+      scenario === 'populated' ||
+      scenario === 'sync-error' ||
+      scenario === 'with-jira'
+        ? [
+            ...ObjectivesItems.initiatives(),
+            ...(scenario === 'with-jira'
+              ? JiraObjectivesItems.initiatives()
+              : []),
+          ]
         : [];
     const shown = (wire: { status: string }) => statuses.includes(wire.status);
     const initiatives = items
       .map((item) => ({
         ...this.wire(item),
+        tasks: ObjectivesItems.tasks(item),
         epics: (item.epics ?? [])
           .map((epic) => ({
             ...this.wire(epic),
@@ -185,7 +197,19 @@ export class ObjectivesStub {
           .filter(shown),
       }))
       .filter(shown);
-    return { connections: [connection], initiatives };
+    const jira = {
+      id: jiraConnectionId,
+      provider: 'jira',
+      accountLogin: 'Ada Example',
+      lastSyncedAt: ObjectivesItems.ago(4),
+      lastError: null,
+      truncated: false,
+      droppedKeys: ['DL-99'],
+    };
+    return {
+      connections: scenario === 'with-jira' ? [connection, jira] : [connection],
+      initiatives,
+    };
   }
 
   private synced(): StubJson {

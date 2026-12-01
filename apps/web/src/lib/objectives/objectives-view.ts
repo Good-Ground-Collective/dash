@@ -142,11 +142,17 @@ export class ObjectivesView {
       : this.facets.apply(initiatives);
   }
 
-  /** What a connection's last read said that needs attention: its error, or that only the most recent items were read. */
+  /** What a connection's last read said that needs attention: its error, the followed keys its tracker no longer shows, or that only the most recent items were read. */
   static noticeFor(
-    connection: Pick<ObjectivesConnection, 'lastError' | 'truncated'>,
+    connection: Pick<
+      ObjectivesConnection,
+      'lastError' | 'truncated' | 'droppedKeys'
+    >,
   ): string | null {
     if (connection.lastError !== null) return connection.lastError;
+    if (connection.droppedKeys.length > 0) {
+      return `Jira no longer shows ${connection.droppedKeys.join(', ')}. ${connection.droppedKeys.length === 1 ? 'It was' : 'They were'} deleted or hidden from you; unfollow ${connection.droppedKeys.length === 1 ? 'it' : 'them'} in Track new.`;
+    }
     return connection.truncated === true
       ? 'This account has more Projects or epics than Dash reads, so only the most recent show.'
       : null;

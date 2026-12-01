@@ -16,6 +16,7 @@ export class SampleObjectives {
       lastSyncedAt: new Date('2026-11-27T11:55:00Z'),
       lastError: null,
       truncated: false,
+      droppedKeys: [],
       ...overrides,
     };
   }
@@ -59,6 +60,7 @@ export class SampleObjectives {
       nextTicket: null,
       hints: [],
       epics: [SampleObjectives.epic()],
+      tasks: { items: [], total: 0, urls: [] },
       ...overrides,
     };
   }

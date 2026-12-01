@@ -5,6 +5,7 @@
   import OverlayMenu from '#lib/objectives-ui/OverlayMenu.svelte';
   import ProgressMeter from '#lib/objectives-ui/ProgressMeter.svelte';
   import ObjectiveEpicRow from '#lib/objectives-ui/ObjectiveEpicRow.svelte';
+  import EpicTasks from '#lib/objectives-ui/EpicTasks.svelte';
 
   let {
     initiative,
@@ -46,10 +47,16 @@
         />
       {/each}
     </ul>
-  {:else}
+  {:else if row.tasks.items.length > 0}
+    <div class="standalone">
+      <EpicTasks {row} />
+    </div>
+  {:else if row.sourceChip === null}
     <p class="no-epics">
       No epics yet. Label an issue in this Project <code>epic</code> to add one.
     </p>
+  {:else}
+    <p class="no-epics">No epics or tasks yet.</p>
   {/if}
 </li>
 
@@ -99,6 +106,10 @@
     margin: 0 0 var(--space-2);
     padding: 0;
     list-style: none;
+  }
+
+  .standalone {
+    padding: 0 var(--density-row-inline) var(--space-4);
   }
 
   .no-epics {

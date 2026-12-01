@@ -60,6 +60,8 @@ export interface ObjectiveRow {
   dueAfterInitiative: boolean;
   /** The tracker the row links out to, as link-out copy names it: “Open on GitHub”. */
   sourceLabel: string;
+  /** The tracker's name for the chip that marks a row as coming from it, or null for GitHub, whose rows carry no chip. */
+  sourceChip: string | null;
 }
 
 const hintLabels = {
@@ -109,6 +111,7 @@ export class ObjectiveRows {
       dueAfterInitiative:
         'dueAfterInitiative' in objective && objective.dueAfterInitiative,
       sourceLabel: ObjectiveSources.label(objective.provider),
+      sourceChip: ObjectiveSources.chip(objective.provider),
     };
   }
 
