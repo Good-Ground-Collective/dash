@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   confirmedCodes,
   CountingFetch,
+  emptyGithubFeed,
 } from '#lib/server/__tests__/support/counting-fetch.ts';
 import { RedirectCatcher } from '#lib/server/__tests__/support/redirect-catcher.ts';
 import { MissionControlShellLoader } from '#lib/server/shell-loader.ts';
@@ -27,6 +28,7 @@ describe('ShellLoader', () => {
       viewer: null,
       recoveryCodes: null,
       needsYou: [],
+      githubFeed: null,
       appearance: lightCharacters,
       build,
     });
@@ -52,6 +54,7 @@ describe('ShellLoader', () => {
       },
       recoveryCodes: confirmedCodes,
       needsYou: [],
+      githubFeed: { status: 'loaded', feed: emptyGithubFeed },
       appearance: lightCharacters,
       build,
     });
@@ -106,10 +109,11 @@ describe('ShellLoader failures', () => {
       viewer: null,
       recoveryCodes: null,
       needsYou: [],
+      githubFeed: null,
       appearance: lightCharacters,
       build,
     });
-    expect(counter.calls).toBe(3);
+    expect(counter.calls).toBe(4);
   });
 
   it('refuses an API base URL that is not a URL', () => {
@@ -255,6 +259,44 @@ describe('ShellLoader needs you', () => {
 
     expect(data.needsYou).toEqual([]);
     expect(counter.paths).toContain('/api/needs-you');
+  });
+});
+
+describe('ShellLoader GitHub feed', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reads the feed on a data request too, so the count follows each navigation', async () => {
+    const counter = new CountingFetch({ response: () => Response.json(ada) });
+
+    const data = await shellLoader.load(
+      ShellVisit.event({
+        fetch: counter.fetch,
+        hasSessionCookie: true,
+        isDataRequest: true,
+      }),
+    );
+
+    expect(data.githubFeed).toEqual({
+      status: 'loaded',
+      feed: emptyGithubFeed,
+    });
+  });
+
+  it('says failed when Mission Control does not send the feed, and still renders the shell', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const counter = new CountingFetch({
+      response: () => Response.json(ada),
+      githubFeed: () => new Response('down', { status: 503 }),
+    });
+
+    const data = await shellLoader.load(
+      ShellVisit.event({ fetch: counter.fetch, hasSessionCookie: true }),
+    );
+
+    expect(data.githubFeed).toEqual({ status: 'failed' });
+    expect(data.viewer?.name).toBe('Ada');
   });
 });
 

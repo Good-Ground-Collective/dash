@@ -12,6 +12,7 @@
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -24,6 +25,8 @@
     stream: getLiveEventStream(),
     reads: HttpAgentSessions.inBrowser({ baseUrl: API_BASE_URL }),
   });
+
+  const needsYou = getNeedsYouSelection();
 
   let now = $state(new Date());
   let sessions = $derived(feed.sessions);
@@ -79,7 +82,10 @@
         That session hasn’t reported in the last 24 hours.
       </p>
     {/if}
-    <AgentStatsStrip stats={sessions.stats()} />
+    <AgentStatsStrip
+      stats={sessions.stats()}
+      needYou={needsYou.current.count}
+    />
     <HomeSection id="sessions-title" title="Sessions">
       {#snippet aside()}Last 24 h · grouped by bench{/snippet}
       {#if groups.length === 0}

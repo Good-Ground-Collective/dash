@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { stubReportedBy } from './support/live/agents/agent-session-rows.ts';
 import { AgentsPalette } from './support/live/agents/agents-palette.ts';
+import { BubbleCount } from './support/needs-you/bubble-count.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -128,7 +129,7 @@ test('stale and lost sessions are flagged, and the totals count them', async () 
 
   for (const [label, count] of [
     ['Active now', '3'],
-    ['Need you', '2'],
+    ['Need you', await BubbleCount.read(page)],
     ['Stale or lost', '2'],
   ] as const) {
     await expect(
