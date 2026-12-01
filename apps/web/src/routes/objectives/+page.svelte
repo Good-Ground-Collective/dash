@@ -11,6 +11,7 @@
   import ObjectiveSyncList from '#lib/objectives-ui/ObjectiveSyncList.svelte';
   import ObjectivesFilter from '#lib/objectives-ui/ObjectivesFilter.svelte';
   import ObjectivesList from '#lib/objectives-ui/ObjectivesList.svelte';
+  import WhatToFollow from '#lib/objectives-ui/what-to-follow/WhatToFollow.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -82,6 +83,8 @@
       connectionNotices={false}
     />
   </div>
+
+  <WhatToFollow />
 </section>
 
 <style>

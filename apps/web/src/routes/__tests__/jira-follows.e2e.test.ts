@@ -20,14 +20,11 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
 });
 
-/** The Follow picker of the first Jira site in Settings, as a person choosing what Dash reads sees it. */
+/** The Jira follow picker of the first site on the Objectives page, as a person choosing what Dash reads sees it. */
 class Picker {
   static async open(): Promise<void> {
-    await page.goto('/settings/jira');
+    await page.goto('/objectives');
     await expect(Picker.panel()).toBeVisible();
-    await expect(
-      Picker.panel().getByRole('button', { name: 'Add site' }),
-    ).toBeEnabled();
     await expect(
       Picker.panel().getByText('Checking for Jira sites'),
     ).toHaveCount(0);
@@ -35,23 +32,30 @@ class Picker {
       (await Picker.panel().getByText('Choose what to follow').count()) === 0
     ) {
       await Picker.addSite();
+      await page.goto('/objectives');
     }
+    await expect(Picker.summary()).toBeVisible();
     await Picker.summary().click();
     await expect(Picker.search()).toBeVisible();
   }
 
   static async addSite(): Promise<void> {
-    await Picker.panel()
+    await page.goto('/settings/jira');
+    const settings = page.getByRole('region', { name: 'Jira sites' });
+    await expect(
+      settings.getByRole('button', { name: 'Add site' }),
+    ).toBeEnabled();
+    await settings
       .getByLabel('Site', { exact: true })
       .fill('example-synthetic');
-    await Picker.panel().getByLabel('Atlassian email').fill('dev@example.com');
-    await Picker.panel().getByLabel('API token').fill('synthetic-token-abcd');
-    await Picker.panel().getByRole('button', { name: 'Add site' }).click();
-    await expect(Picker.summary()).toBeVisible();
+    await settings.getByLabel('Atlassian email').fill('dev@example.com');
+    await settings.getByLabel('API token').fill('synthetic-token-abcd');
+    await settings.getByRole('button', { name: 'Add site' }).click();
+    await expect(settings).toContainText('Added example-synthetic');
   }
 
   static panel(): Locator {
-    return page.getByRole('region', { name: 'Jira sites' });
+    return page.getByRole('region', { name: 'What to follow' });
   }
 
   static summary(): Locator {
@@ -101,11 +105,33 @@ class Picker {
   }
 }
 
-test('a connected site offers the picker, with nothing followed to start', async () => {
+test('a connected site offers the picker on the Objectives page, with nothing followed to start', async () => {
   await Picker.open();
 
   await expect(Picker.panel()).toContainText('You follow nothing on this site');
   await expect(Picker.summary()).toContainText('0 followed');
+});
+
+test('with no Jira site the section says so and links to Settings', async () => {
+  const route = '**/api/jira/sites';
+  await page.route(route, async (request) => {
+    if (request.request().method() === 'GET') {
+      await request.fulfill({ status: 200, json: { sites: [] } });
+    } else {
+      await request.fallback();
+    }
+  });
+  try {
+    await page.goto('/objectives');
+
+    await expect(Picker.panel()).toContainText('No Jira site is connected');
+    await Picker.panel()
+      .getByRole('link', { name: 'Connect one in Settings' })
+      .click();
+    await expect(page).toHaveURL(/\/settings\/jira$/u);
+  } finally {
+    await page.unroute(route);
+  }
 });
 
 test('typing searches once after a pause and lists ideas and epics by key and summary', async () => {

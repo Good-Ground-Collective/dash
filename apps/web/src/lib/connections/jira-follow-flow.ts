@@ -32,7 +32,7 @@ const shownCodes = new Set([
   'JIRA_SITE_NOT_FOUND',
 ]);
 
-/** What a person follows on their Jira sites, as the picker in Settings changes it. */
+/** What a person follows on their Jira sites, as the picker on the Objectives page changes it. */
 export class JiraFollowFlow {
   private readonly follows: JiraFollowChanges;
 

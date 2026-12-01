@@ -11,7 +11,6 @@
     JiraSiteFlow,
     type JiraSiteOutcome,
   } from '#lib/connections/jira-site-flow.ts';
-  import JiraFollowPicker from '#lib/connections-ui/JiraFollowPicker.svelte';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 
   const flow = new JiraSiteFlow({
@@ -135,7 +134,6 @@
               Remove site<span class="visually-hidden"> {connected.site}</span>
             </button>
           {/if}
-          <JiraFollowPicker siteId={connected.id} site={connected.site} />
         </li>
       {/each}
     </ul>
