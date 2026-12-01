@@ -3,7 +3,7 @@
   import type {
     HarnessCell,
     HarnessMatrix,
-  } from '#lib/benches/harness-matrix.ts';
+  } from '#lib/benches/harnesses/harness-matrix.ts';
 
   let {
     matrix,

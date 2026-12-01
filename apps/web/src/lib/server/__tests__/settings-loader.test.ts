@@ -156,45 +156,13 @@ describe('MissionControlSettingsLoader benches', () => {
     effective: { watchList: ['claude'], samplingIntervalSeconds: 30 },
   };
 
-  const harnessMatrix = {
-    benchId: 'studio-mac',
-    canUpdate: true,
-    harnesses: [
-      {
-        id: 'claude-code',
-        installedVersion: '2.1.0',
-        latestVersion: '2.2.0',
-        behind: true,
-        updatable: true,
-        latestCommand: null,
-      },
-    ],
-  };
-
-  it('loads the person’s benches and their harnesses for the benches section', async () => {
-    const event = Visit.of({
-      '/api/benches/settings': () => Response.json({ benches: [bench] }),
-      '/api/benches/studio-mac/harness-updates': () =>
-        Response.json(harnessMatrix),
-    });
-
-    await expect(loader.benches(event)).resolves.toEqual({
-      benches: {
-        status: 'loaded',
-        benches: [bench],
-        harnessUpdates: { 'studio-mac': harnessMatrix },
-      },
-    });
-  });
-
-  it('keeps the benches when one bench’s harnesses cannot be read', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  it('loads the person’s benches for the benches section', async () => {
     const event = Visit.of({
       '/api/benches/settings': () => Response.json({ benches: [bench] }),
     });
 
     await expect(loader.benches(event)).resolves.toEqual({
-      benches: { status: 'loaded', benches: [bench], harnessUpdates: {} },
+      benches: { status: 'loaded', benches: [bench] },
     });
   });
 

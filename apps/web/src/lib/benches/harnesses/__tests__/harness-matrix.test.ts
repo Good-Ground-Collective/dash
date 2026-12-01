@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SampleBenches } from '#lib/benches/__tests__/support/sample-benches.ts';
-import { HarnessMatrix } from '#lib/benches/harness-matrix.ts';
+import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
 
 describe('HarnessMatrix columns and cells', () => {
   it('has a column for each harness any bench has, in order, and a cell on every bench for each', () => {
@@ -87,5 +87,19 @@ describe('HarnessMatrix against the latest versions', () => {
     });
 
     expect(matrix.rows.map((row) => row.reported)).toEqual([false, true]);
+  });
+});
+
+describe('HarnessMatrix installedVersions', () => {
+  it('changes when a bench reports a different version and not when the same ones are reported again', () => {
+    const versions = (version: string) =>
+      new HarnessMatrix({
+        benches: [
+          SampleBenches.withHarnesses('mac', [{ id: 'codex', version }]),
+        ],
+      }).installedVersions;
+
+    expect(versions('0.9.1')).toBe(versions('0.9.1'));
+    expect(versions('0.9.1')).not.toBe(versions('0.10.0'));
   });
 });

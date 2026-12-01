@@ -78,7 +78,11 @@ describe('MissionControlBenchHarnessUpdateAction update', () => {
     });
 
     await expect(action.update(post.event)).resolves.toEqual({
-      benches: { benchId: 'studio-mac', message: null },
+      harnessUpdate: {
+        benchId: 'studio-mac',
+        harnessId: 'claude-code',
+        message: null,
+      },
     });
     expect(post.sent).toEqual([
       {
@@ -116,7 +120,7 @@ describe('MissionControlBenchHarnessUpdateAction refusals', () => {
     expect(reply).toMatchObject({
       status: 403,
       data: {
-        benches: {
+        harnessUpdate: {
           benchId: 'studio-mac',
           message: expect.stringContaining('wasn’t paired with permission'),
         },
@@ -136,7 +140,9 @@ describe('MissionControlBenchHarnessUpdateAction refusals', () => {
     expect(reply).toMatchObject({
       status: 503,
       data: {
-        benches: { message: 'Mission Control didn’t take that. Try again.' },
+        harnessUpdate: {
+          message: 'Mission Control didn’t take that. Try again.',
+        },
       },
     });
   });

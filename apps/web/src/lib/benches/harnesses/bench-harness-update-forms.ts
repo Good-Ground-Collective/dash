@@ -11,7 +11,7 @@ const formSchema = z.object({
 /** An update of one harness on one bench, as the browser posts it. It names the harness by id and carries nothing Dash would pass on as a command. */
 export type BenchHarnessUpdateForm = z.infer<typeof formSchema>;
 
-/** The form Settings → Benches posts to update a harness. A form that isn't one parses to `null`. */
+/** The form the Benches pages post to update a harness. A form that isn't one parses to `null`. */
 export class BenchHarnessUpdateForms {
   static update(data: FormData): BenchHarnessUpdateForm | null {
     const parsed = formSchema.safeParse({

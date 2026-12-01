@@ -22,6 +22,21 @@ const settings = {
   effective: { watchList: ['claude'], samplingIntervalSeconds: 30 },
 };
 
+const harnessMatrix = {
+  benchId: 'mac',
+  canUpdate: true,
+  harnesses: [
+    {
+      id: 'claude-code',
+      installedVersion: '2.1.0',
+      latestVersion: '2.2.0',
+      behind: true,
+      updatable: true,
+      latestCommand: null,
+    },
+  ],
+};
+
 class Visit {
   static of(props: {
     viewer: Viewer | null;
@@ -50,6 +65,12 @@ class Visit {
         }
         if (pathname === '/api/benches/settings') {
           return Response.json({ benches: [settings] });
+        }
+        if (pathname === '/api/benches/mac/harness-updates') {
+          return Response.json(harnessMatrix);
+        }
+        if (pathname.endsWith('/harness-updates')) {
+          return new Response('nope', { status: 500 });
         }
         return Response.json({
           benchId: pathname.split('/')[3],
@@ -97,6 +118,7 @@ describe('MissionControlBenchesLoader', () => {
 
     await expect(loader.page(event)).resolves.toEqual({
       benches: { status: 'failed' },
+      harnessUpdates: {},
     });
   });
 
@@ -135,5 +157,28 @@ describe('MissionControlBenchesLoader', () => {
     expect(
       event.requested.filter((requested) => requested.endsWith('/metrics')),
     ).toEqual([]);
+  });
+});
+
+describe('MissionControlBenchesLoader harnesses', () => {
+  it('reads each bench’s harnesses, and leaves out a bench whose harnesses it can not read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const { harnessUpdates } = await loader.page(Visit.of({ viewer: ada }));
+
+    expect(harnessUpdates).toEqual({ mac: harnessMatrix });
+  });
+
+  it('reads the harnesses of only the bench it shows, and none for a bench the person does not have', async () => {
+    const event = Visit.of({ viewer: ada, id: 'mac' });
+
+    const data = await loader.bench(event);
+
+    expect(data.harnessUpdates).toEqual({ mac: harnessMatrix });
+    const missing = Visit.of({ viewer: ada, id: 'not-mine' });
+    await expect(loader.bench(missing)).rejects.toMatchObject({ status: 404 });
+    expect(
+      missing.requested.some((path) => path.endsWith('/harness-updates')),
+    ).toBe(false);
   });
 });

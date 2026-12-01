@@ -4,7 +4,8 @@
   import { HttpBenches } from '#lib/api/benches/http-benches.ts';
   import { BenchFormat } from '#lib/benches/bench-format.ts';
   import { BenchOverviewView } from '#lib/benches/bench-overview-view.ts';
-  import { HarnessMatrix } from '#lib/benches/harness-matrix.ts';
+  import { BenchHarnessView } from '#lib/benches/harnesses/bench-harness-view.ts';
+  import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
   import { LiveBenches } from '#lib/benches/live-benches.ts';
   import BenchChartsSection from '#lib/benches-ui/BenchChartsSection.svelte';
   import BenchPresencePill from '#lib/benches-ui/BenchPresencePill.svelte';
@@ -12,6 +13,8 @@
   import BenchSettingsPanel from '#lib/benches-ui/BenchSettingsPanel.svelte';
   import GaugeBar from '#lib/benches-ui/GaugeBar.svelte';
   import HarnessMatrixTable from '#lib/benches-ui/HarnessMatrixTable.svelte';
+  import HarnessUpdateControl from '#lib/benches-ui/HarnessUpdateControl.svelte';
+  import HarnessUpdateRefresh from '#lib/benches-ui/HarnessUpdateRefresh.svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
@@ -38,14 +41,21 @@
     overview === null ? null : new BenchOverviewView({ overview, now }),
   );
   const bench = $derived(overview?.state ?? null);
+  const updates = $derived(
+    new BenchHarnessView({ matrices: data.harnessUpdates, now }),
+  );
   const matrix = $derived(
-    new HarnessMatrix({ benches: bench === null ? [] : [bench] }),
+    new HarnessMatrix({
+      benches: bench === null ? [] : [bench],
+      latestVersions: updates.latestVersions,
+    }),
   );
   const diskTotalBytes = $derived(
     overview?.latest?.disks.reduce((sum, disk) => sum + disk.totalBytes, 0) ??
       null,
   );
-  const settingsMessage = $derived(form?.benches.message ?? null);
+  const settingsMessage = $derived(form?.benches?.message ?? null);
+  const updateMessage = $derived(form?.harnessUpdate?.message ?? null);
 
   onMount(() => {
     const stopFollowing = feed.start();
@@ -149,16 +159,38 @@
 
     <HomeSection id="harnesses-title" title="Harness versions">
       {#snippet aside()}Installed on this bench{/snippet}
-      <HarnessMatrixTable
-        {matrix}
-        label={`Harness versions on ${bench.name}`}
-      />
+      <HarnessMatrixTable {matrix} label={`Harness versions on ${bench.name}`}>
+        {#snippet update(cell)}
+          <HarnessUpdateControl
+            {cell}
+            control={updates.control({
+              benchId: cell.benchId,
+              harnessId: cell.harnessId,
+              status: cell.status,
+            })}
+          />
+        {/snippet}
+      </HarnessMatrixTable>
+      {#if updates.canUpdate(bench.benchId) === false}
+        <p class="empty">
+          This bench wasn’t paired with permission to update harnesses, so Dash
+          only shows their versions. Pair it again and approve updates to change
+          that.
+        </p>
+      {/if}
+      {#if updateMessage !== null}
+        <p class="auth-error" role="alert">{updateMessage}</p>
+      {/if}
     </HomeSection>
+    <HarnessUpdateRefresh
+      unfinished={updates.hasUnfinishedUpdate}
+      installedVersions={matrix.installedVersions}
+    />
 
     {#if data.settings !== null}
       <BenchSettingsPanel
         bench={data.settings}
-        message={form?.benches.benchId === bench.benchId
+        message={form?.benches?.benchId === bench.benchId
           ? settingsMessage
           : null}
       />

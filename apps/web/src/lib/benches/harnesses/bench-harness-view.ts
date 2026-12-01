@@ -3,24 +3,15 @@ import type {
   BenchCommandRecord,
   BenchHarnessMatrix,
 } from '#lib/api/benches/harness-updates-contracts.ts';
-
-const harnessNames = new Map<string, string>([
-  ['claude-code', 'Claude Code'],
-  ['codex', 'Codex'],
-  ['gemini-cli', 'Gemini CLI'],
-  ['cursor-agent', 'Cursor Agent'],
-  ['opencode', 'opencode'],
-  ['aider', 'Aider'],
-  ['copilot-cli', 'Copilot CLI'],
-]);
+import type { HarnessCellStatus } from '#lib/benches/harnesses/harness-matrix.ts';
 
 /**
  * How long after it was requested an unfinished update is taken as abandoned: the daemon waits up to 30 minutes for the harness to be idle and then runs for up to 15. Mission Control ends such an update when the next one is requested, and holds the same figure as `benchCommandAbandonedAfterMilliseconds`.
  */
 export const abandonedAfterMilliseconds = 2 * 60 * 60 * 1000;
 
-/** How the latest update of a harness stands, worded for the panel. */
-export interface HarnessUpdateView {
+/** How the latest update of a harness stands, worded for the Benches pages. */
+export interface HarnessUpdateStatus {
   label: string;
   /** What the update printed when it failed. Untrusted text from the bench. */
   detail: string | null;
@@ -28,76 +19,95 @@ export interface HarnessUpdateView {
   unfinished: boolean;
 }
 
-export interface HarnessRowView {
-  id: string;
-  name: string;
-  installedVersion: string;
-  /** “Up to date”, “2.2.0 available” or “Latest version unknown”. */
-  versionSummary: string;
-  behind: boolean;
+/** What the harness version matrix offers beside one harness on one bench. */
+export interface HarnessUpdateControl {
   /** Whether to offer the Update button: the bench may be updated, Dash can update this harness, it is not known to be current, and no update of it is unfinished. */
   canRequest: boolean;
   /** How the latest update went, or `null` when none was asked for. */
-  update: HarnessUpdateView | null;
+  update: HarnessUpdateStatus | null;
 }
 
 const viewPropsSchema = z.object({
-  matrix: z.custom<BenchHarnessMatrix>(),
+  matrices: z
+    .record(z.string(), z.custom<BenchHarnessMatrix>())
+    .describe('What Mission Control sent for each bench, by bench id.'),
   now: z
     .date()
     .default(() => new Date())
     .describe('The time updates are measured against, fixed by tests.'),
 });
 
-/** One bench's harness versions and updates as the panel words them. */
+/** The harness updates of each bench as the harness version matrix words them. */
 export class BenchHarnessView {
-  private readonly matrix: BenchHarnessMatrix;
+  private readonly matrices: Readonly<Record<string, BenchHarnessMatrix>>;
   private readonly now: Date;
 
   constructor(props: z.input<typeof viewPropsSchema>) {
     const parsed = viewPropsSchema.parse(props);
-    this.matrix = parsed.matrix;
+    this.matrices = parsed.matrices;
     this.now = parsed.now;
   }
 
-  /** Whether Dash offers updates for this bench. A bench paired without the permission shows versions only. */
-  get canUpdate(): boolean {
-    return this.matrix.canUpdate;
-  }
-
-  get rows(): HarnessRowView[] {
-    return this.matrix.harnesses.map((harness) => {
-      const latestCommand = harness.latestCommand;
-      const abandoned =
-        latestCommand !== null && this.isAbandoned(latestCommand);
-      const unfinished =
-        !abandoned &&
-        (latestCommand?.status === 'pending' ||
-          latestCommand?.status === 'running');
-      return {
-        id: harness.id,
-        name: harnessNames.get(harness.id) ?? harness.id,
-        installedVersion: harness.installedVersion,
-        versionSummary: BenchHarnessView.versionSummary(harness),
-        behind: harness.behind === true,
-        canRequest:
-          this.matrix.canUpdate &&
-          harness.updatable &&
-          harness.behind !== false &&
-          !unfinished,
-        update:
-          latestCommand === null
-            ? null
-            : abandoned
-              ? BenchHarnessView.unanswered()
-              : BenchHarnessView.update(latestCommand),
-      };
-    });
+  /** The latest version of each harness that Mission Control knows it for. */
+  get latestVersions() {
+    return Object.fromEntries(
+      Object.values(this.matrices).flatMap((matrix) =>
+        matrix.harnesses.flatMap((harness) =>
+          harness.latestVersion === null
+            ? []
+            : [[harness.id, harness.latestVersion] as const],
+        ),
+      ),
+    );
   }
 
   /** Whether any update is still pending or running, so the page should look again soon. */
   get hasUnfinishedUpdate(): boolean {
-    return this.rows.some((row) => row.update?.unfinished === true);
+    return Object.values(this.matrices).some((matrix) =>
+      matrix.harnesses.some((harness) =>
+        this.unfinished(harness.latestCommand),
+      ),
+    );
+  }
+
+  /** Whether Dash offers updates for this bench. A bench paired without the permission shows versions only. `null` when Mission Control didn't send the bench's harnesses. */
+  canUpdate(benchId: string): boolean | null {
+    return this.matrices[benchId]?.canUpdate ?? null;
+  }
+
+  /** `null` when Mission Control didn't send this harness for the bench. */
+  control(props: {
+    benchId: string;
+    harnessId: string;
+    status: HarnessCellStatus;
+  }): HarnessUpdateControl | null {
+    const matrix = this.matrices[props.benchId];
+    const harness = matrix?.harnesses.find(({ id }) => id === props.harnessId);
+    if (matrix === undefined || harness === undefined) return null;
+
+    const command = harness.latestCommand;
+    const abandoned = command !== null && this.isAbandoned(command);
+    return {
+      canRequest:
+        matrix.canUpdate &&
+        harness.updatable &&
+        props.status !== 'current' &&
+        !this.unfinished(command),
+      update:
+        command === null
+          ? null
+          : abandoned
+            ? BenchHarnessView.unanswered()
+            : BenchHarnessView.status(command),
+    };
+  }
+
+  private unfinished(command: BenchCommandRecord | null): boolean {
+    return (
+      command !== null &&
+      (command.status === 'pending' || command.status === 'running') &&
+      !this.isAbandoned(command)
+    );
   }
 
   private isAbandoned(command: BenchCommandRecord): boolean {
@@ -108,7 +118,7 @@ export class BenchHarnessView {
     );
   }
 
-  private static unanswered(): HarnessUpdateView {
+  private static unanswered(): HarnessUpdateStatus {
     return {
       label: 'The bench never answered the earlier update request',
       detail: null,
@@ -116,17 +126,7 @@ export class BenchHarnessView {
     };
   }
 
-  private static versionSummary(harness: {
-    latestVersion: string | null;
-    behind: boolean | null;
-  }): string {
-    if (harness.latestVersion === null || harness.behind === null) {
-      return 'Latest version unknown';
-    }
-    return harness.behind ? `${harness.latestVersion} available` : 'Up to date';
-  }
-
-  private static update(command: BenchCommandRecord): HarnessUpdateView {
+  private static status(command: BenchCommandRecord): HarnessUpdateStatus {
     switch (command.status) {
       case 'pending':
         return {

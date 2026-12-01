@@ -2,6 +2,7 @@ import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { BenchState } from '#lib/api/benches/bench-state-contracts.ts';
 import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
+import type { BenchHarnessMatrix } from '#lib/api/benches/harness-updates-contracts.ts';
 import { type BenchReads, HttpBenches } from '#lib/api/benches/http-benches.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import type {
@@ -14,6 +15,10 @@ import {
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
 import { MissionControlBenchSettingsLoader } from '#lib/server/benches/bench-settings-loader.ts';
+import {
+  type HarnessUpdatesReader,
+  MissionControlHarnessUpdatesReader,
+} from '#lib/server/benches/harness-updates-reader.ts';
 
 const notYours = 'That bench isn’t yours, or it’s gone.';
 
@@ -25,6 +30,8 @@ export type BenchesLoaderProps = z.input<typeof benchesLoaderPropsSchema>;
 
 export interface BenchesPageData {
   benches: BenchOverviewsState;
+  /** Each bench's harnesses with their latest versions and updates, by bench id. A bench Mission Control didn't send them for has none. */
+  harnessUpdates: Record<string, BenchHarnessMatrix>;
 }
 
 export type BenchPageEvent = AuthPageLoadEvent &
@@ -33,6 +40,7 @@ export type BenchPageEvent = AuthPageLoadEvent &
 export interface BenchPageData {
   benchId: string;
   benches: BenchOverviewsState;
+  harnessUpdates: Record<string, BenchHarnessMatrix>;
   /** What the bench watches. `null` when Mission Control didn't send it. */
   settings: BenchSettings | null;
 }
@@ -47,16 +55,30 @@ export interface BenchesLoader {
 
 export class MissionControlBenchesLoader implements BenchesLoader {
   private readonly apiBaseUrl: string;
+  private readonly harnessUpdates: HarnessUpdatesReader;
 
   constructor(props: BenchesLoaderProps) {
     this.apiBaseUrl = benchesLoaderPropsSchema.parse(props).apiBaseUrl;
+    this.harnessUpdates = new MissionControlHarnessUpdatesReader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
   }
 
   readonly page = async (
     event: AuthPageLoadEvent,
   ): Promise<BenchesPageData> => {
     await this.signedIn(event);
-    return { benches: await this.overviews(event) };
+    const benches = await this.overviews(event);
+    return {
+      benches,
+      harnessUpdates: await this.harnessUpdates.read({
+        fetch: event.fetch,
+        benchIds:
+          benches.status === 'loaded'
+            ? benches.benches.map(({ state }) => state.benchId)
+            : [],
+      }),
+    };
   };
 
   readonly bench = async (event: BenchPageEvent): Promise<BenchPageData> => {
@@ -87,6 +109,13 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     return {
       benchId,
       benches,
+      harnessUpdates:
+        benches.status === 'loaded'
+          ? await this.harnessUpdates.read({
+              fetch: event.fetch,
+              benchIds: [benchId],
+            })
+          : {},
       settings:
         settings.status === 'loaded'
           ? (settings.benches.find((bench) => bench.benchId === benchId) ??

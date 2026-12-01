@@ -22,6 +22,22 @@ class Benches {
     return page.getByRole('table', { name: label });
   }
 
+  static cell(props: {
+    label: string;
+    benchId: string;
+    harness: string;
+  }): Locator {
+    return Benches.matrix(props.label).locator(
+      `tr[data-bench="${props.benchId}"] td[data-label="${props.harness}"]`,
+    );
+  }
+
+  static async completeUpdates(): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/benches/__stub/complete-update`,
+    );
+  }
+
   static async report(name: string): Promise<void> {
     await page.request.post(
       `${missionControl}/api/benches/__stub/report?name=${name}`,
@@ -112,8 +128,78 @@ test('the matrix lists each harness’s installed version on each bench', async 
   await expect(matrix.locator('tr[data-bench="new-bench"]')).toContainText(
     'Not reported',
   );
-  await expect(matrix).not.toContainText('Latest');
-  await expect(page.getByRole('button', { name: /Update/u })).toHaveCount(0);
+});
+
+test('each cell shows its installed version next to the latest, and Update only where the bench may be updated and the harness is behind', async () => {
+  await Benches.openList();
+  const label = 'Harness versions on each bench';
+
+  const claude = Benches.cell({
+    label,
+    benchId: 'studio-mac',
+    harness: 'claude-code',
+  });
+  await expect(claude).toContainText('2.1.0');
+  await expect(claude).toContainText('Latest 2.2.0');
+  await expect(claude.getByRole('button', { name: /^Update/u })).toBeVisible();
+
+  const codex = Benches.cell({
+    label,
+    benchId: 'studio-mac',
+    harness: 'codex',
+  });
+  await expect(codex).toContainText('Latest');
+  await expect(codex.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+
+  const linux = Benches.cell({
+    label,
+    benchId: 'linux-box',
+    harness: 'claude-code',
+  });
+  await expect(linux).toContainText('Latest 2.2.0');
+  await expect(linux.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Update/u })).toHaveCount(1);
+});
+
+test('an update asked for from the list shows pending, then done with the new version, without reloading', async () => {
+  await Benches.openList();
+  const claude = Benches.cell({
+    label: 'Harness versions on each bench',
+    benchId: 'studio-mac',
+    harness: 'claude-code',
+  });
+
+  await claude.getByRole('button', { name: /^Update/u }).click();
+  await expect(claude).toContainText('Update requested');
+  await expect(claude.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+
+  await Benches.completeUpdates();
+  await expect(claude).toContainText('Updated to 2.2.0');
+  await expect(claude).toContainText('Latest');
+  await expect(claude).not.toContainText('Latest 2.2.0');
+  await expect(claude.locator('.version')).toHaveText('2.2.0');
+  await expect(claude.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+});
+
+test('a bench page updates a harness the same way, and says when the bench may not be updated', async () => {
+  await Benches.openBench('studio-mac');
+  const claude = Benches.cell({
+    label: 'Harness versions on Studio Mac',
+    benchId: 'studio-mac',
+    harness: 'claude-code',
+  });
+  await claude.getByRole('button', { name: /^Update/u }).click();
+  await expect(claude).toContainText('Update requested');
+
+  await Benches.completeUpdates();
+  await expect(claude).toContainText('Updated to 2.2.0');
+  await expect(claude.locator('.version')).toHaveText('2.2.0');
+
+  await Benches.openBench('linux-box');
+  await expect(page.getByRole('button', { name: /^Update/u })).toHaveCount(0);
+  await expect(
+    page.getByText('wasn’t paired with permission to update'),
+  ).toBeVisible();
 });
 
 test('a bench that reports shows on the list without reloading', async () => {
@@ -237,6 +323,11 @@ test('at 390 px the list and a bench page reflow without sideways scroll', async
       'tr[data-bench="studio-mac"]',
     ),
   ).toContainText('codex');
+  await Benches.expectTapTargets([
+    Benches.matrix('Harness versions on each bench')
+      .getByRole('button', { name: /^Update/u })
+      .first(),
+  ]);
 
   await Benches.openBench('studio-mac');
   await expect(page.locator('path.line').first()).toHaveAttribute('d', /^M/u);
@@ -245,6 +336,7 @@ test('at 390 px the list and a bench page reflow without sideways scroll', async
     page.getByRole('link', { name: 'All benches' }),
     page.getByRole('button', { name: '1 hour' }),
     page.getByRole('button', { name: '90 days' }),
+    page.getByRole('button', { name: /^Update/u }).first(),
   ]);
 
   await page.getByRole('button', { name: '90 days' }).click();

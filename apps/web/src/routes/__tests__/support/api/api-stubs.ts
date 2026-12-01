@@ -5,9 +5,10 @@ import { GithubProjectFollowsStub } from '#support/github-follows/github-project
 import { PushStub } from '#support/push/push-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
 
+const completeUpdatePath = '/api/benches/__stub/complete-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** The `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
+/** The `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions) and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
 export class ApiStubs {
   private readonly push = new PushStub();
   private readonly benches = new BenchesStub();
@@ -55,6 +56,14 @@ export class ApiStubs {
     }
 
     const method = props.request.method ?? 'GET';
+    if (method === 'POST' && pathname === completeUpdatePath) {
+      this.benchReports.applyHarnessVersions(this.benches.completeUpdates());
+      StubRequest.respond({
+        response: props.response,
+        answer: { status: 204, body: null },
+      });
+      return true;
+    }
     const reported = this.benchReports.serve({
       method,
       pathname,

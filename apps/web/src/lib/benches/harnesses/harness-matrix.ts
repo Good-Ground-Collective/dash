@@ -57,6 +57,18 @@ export class HarnessMatrix {
     return [...ids].toSorted((left, right) => left.localeCompare(right));
   }
 
+  /** A line that changes when any bench reports a different version of any harness, and not otherwise. */
+  get installedVersions(): string {
+    return this.benches
+      .flatMap((bench) =>
+        (bench.harnesses?.harnesses ?? []).map(
+          (harness) => `${bench.benchId}/${harness.id}@${harness.version}`,
+        ),
+      )
+      .toSorted()
+      .join(' ');
+  }
+
   get rows(): HarnessMatrixRow[] {
     const harnesses = this.harnesses;
     return this.benches.map((bench) => ({

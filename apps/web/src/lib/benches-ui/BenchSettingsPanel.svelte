@@ -2,19 +2,18 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
   import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
-  import type { BenchHarnessMatrix } from '#lib/api/benches/harness-updates-contracts.ts';
-  import BenchHarnessUpdates from '#lib/benches-ui/BenchHarnessUpdates.svelte';
   import { samplingIntervalLimits } from '#lib/benches/bench-settings-forms.ts';
   import { BenchSettingsView } from '#lib/benches/bench-settings-view.ts';
 
   let {
     bench,
-    harnesses,
     message,
+    linkToBench = false,
   }: {
     bench: BenchSettings;
-    harnesses: BenchHarnessMatrix | null;
     message: string | null;
+    /** Points to the bench's page, where its harness versions and updates are, for a panel shown away from it. */
+    linkToBench?: boolean;
   } = $props();
 
   const view = $derived(new BenchSettingsView({ settings: bench }));
@@ -150,12 +149,13 @@
     </form>
   </div>
 
-  {#if harnesses !== null}
-    <BenchHarnessUpdates
-      benchId={bench.benchId}
-      benchName={bench.name}
-      matrix={harnesses}
-    />
+  {#if linkToBench}
+    <p class="muted">
+      Harness versions and updates are on the
+      <a href={`/benches/${encodeURIComponent(bench.benchId)}`}>
+        Benches page<span class="visually-hidden"> for {bench.name}</span>
+      </a>.
+    </p>
   {/if}
 
   {#if message !== null}

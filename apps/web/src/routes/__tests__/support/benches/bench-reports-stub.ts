@@ -7,7 +7,10 @@ import {
   BenchReportingSeed,
   type StubReporting,
 } from '#support/benches/bench-reporting-seed.ts';
-import type { BenchesStubAnswer } from '#support/benches/benches-stub.ts';
+import type {
+  BenchesStubAnswer,
+  StubCompletedUpdate,
+} from '#support/benches/benches-stub.ts';
 
 interface StubFrame {
   type: string;
@@ -70,6 +73,26 @@ export class BenchReportsStub {
       benchId: decodeURIComponent(metricsOf ?? ''),
       query: props.query,
     });
+  }
+
+  /** Has each harness installed at the version it was updated to, as a `bench.updated` event for each bench. */
+  applyHarnessVersions(updates: readonly StubCompletedUpdate[]): void {
+    for (const update of updates) {
+      const bench = this.benches.find(
+        ({ benchId }) => benchId === update.benchId,
+      );
+      if (bench === undefined) continue;
+
+      bench.harnesses = {
+        harnesses: (bench.harnesses?.harnesses ?? []).map((harness) =>
+          harness.id === update.harnessId
+            ? { ...harness, version: update.version }
+            : harness,
+        ),
+      };
+      bench.reportedAgoMs = 1000;
+      this.publish({ type: 'bench.updated', data: this.state(bench) });
+    }
   }
 
   private report(name: string | null): BenchesStubAnswer {

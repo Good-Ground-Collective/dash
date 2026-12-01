@@ -2,16 +2,19 @@
   import { onMount, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpBenches } from '#lib/api/benches/http-benches.ts';
-  import { HarnessMatrix } from '#lib/benches/harness-matrix.ts';
+  import { BenchHarnessView } from '#lib/benches/harnesses/bench-harness-view.ts';
+  import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
   import { LiveBenches } from '#lib/benches/live-benches.ts';
   import BenchCard from '#lib/benches-ui/BenchCard.svelte';
   import HarnessMatrixTable from '#lib/benches-ui/HarnessMatrixTable.svelte';
+  import HarnessUpdateControl from '#lib/benches-ui/HarnessUpdateControl.svelte';
+  import HarnessUpdateRefresh from '#lib/benches-ui/HarnessUpdateRefresh.svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 
   const feed = new LiveBenches({
     initial: untrack(() =>
@@ -24,9 +27,16 @@
 
   let now = $state(new Date());
   const benches = $derived(feed.benches);
-  const matrix = $derived(
-    new HarnessMatrix({ benches: benches.map(({ state }) => state) }),
+  const updates = $derived(
+    new BenchHarnessView({ matrices: data.harnessUpdates, now }),
   );
+  const matrix = $derived(
+    new HarnessMatrix({
+      benches: benches.map(({ state }) => state),
+      latestVersions: updates.latestVersions,
+    }),
+  );
+  const updateMessage = $derived(form?.harnessUpdate?.message ?? null);
 
   onMount(() => {
     const stopFollowing = feed.start();
@@ -52,7 +62,8 @@
     <h1 id="benches-title">Benches</h1>
     <p class="muted">
       The machines your agents run on: whether each is up, how busy it is, what
-      is running and which harness versions it has. Updating as benches report.
+      is running and which harness versions it has, with an Update button for a
+      bench you let Dash update. Updating as benches report.
     </p>
   </header>
 
@@ -79,8 +90,26 @@
 
     <HomeSection id="matrix-title" title="Harness versions">
       {#snippet aside()}Installed on each bench{/snippet}
-      <HarnessMatrixTable {matrix} label="Harness versions on each bench" />
+      <HarnessMatrixTable {matrix} label="Harness versions on each bench">
+        {#snippet update(cell)}
+          <HarnessUpdateControl
+            {cell}
+            control={updates.control({
+              benchId: cell.benchId,
+              harnessId: cell.harnessId,
+              status: cell.status,
+            })}
+          />
+        {/snippet}
+      </HarnessMatrixTable>
+      {#if updateMessage !== null}
+        <p class="auth-error" role="alert">{updateMessage}</p>
+      {/if}
     </HomeSection>
+    <HarnessUpdateRefresh
+      unfinished={updates.hasUnfinishedUpdate}
+      installedVersions={matrix.installedVersions}
+    />
   {/if}
 </section>
 
