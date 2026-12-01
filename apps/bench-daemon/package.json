@@ -23,7 +23,7 @@
       [
         "@semantic-release/exec",
         {
-          "prepareCmd": "bin/build-release"
+          "prepareCmd": "bin/build-release ${nextRelease.version}"
         }
       ],
       [

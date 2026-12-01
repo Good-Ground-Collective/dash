@@ -49,36 +49,59 @@ func New(baseURL string, httpClient *http.Client) (*Client, error) {
 	return &Client{base: base, http: httpClient}, nil
 }
 
+// ConfigAnswer is Dash's answer to a config request. When NotModified is set
+// the config the sender already holds is current and Config is empty.
+type ConfigAnswer struct {
+	Config      standards.BenchConfigV1
+	ETag        string
+	NotModified bool
+}
+
 // FetchBenchConfig asks Dash what the bench should watch, authenticating with
 // key. goos is the bench's operating system, `darwin` or `linux`. It returns
 // ErrKeyRejected when Dash refuses the key.
 func (c *Client) FetchBenchConfig(ctx context.Context, benchID, key, goos string) (standards.BenchConfigV1, error) {
+	answer, err := c.FetchBenchConfigIfChanged(ctx, benchID, key, goos, "")
+	return answer.Config, err
+}
+
+// FetchBenchConfigIfChanged asks for the bench's config like FetchBenchConfig,
+// presenting the ETag of the config the bench already holds. Dash answers
+// NotModified when that config is still current. An empty etag asks for the
+// config unconditionally.
+func (c *Client) FetchBenchConfigIfChanged(ctx context.Context, benchID, key, goos, etag string) (ConfigAnswer, error) {
 	target := c.base.JoinPath("api/benches", benchID, "config")
 	target.RawQuery = url.Values{"os": {goos}}.Encode()
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		return standards.BenchConfigV1{}, fmt.Errorf("build request: %w", err)
+		return ConfigAnswer{}, fmt.Errorf("build request: %w", err)
 	}
 	request.Header.Set("Authorization", "Bearer "+key)
 	request.Header.Set("Accept", "application/json")
+	if etag != "" {
+		request.Header.Set("If-None-Match", etag)
+	}
 
 	response, err := c.http.Do(request)
 	if err != nil {
-		return standards.BenchConfigV1{}, fmt.Errorf("reach Dash: %w", err)
+		return ConfigAnswer{}, fmt.Errorf("reach Dash: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
-		return standards.BenchConfigV1{}, ErrKeyRejected
+		return ConfigAnswer{}, ErrKeyRejected
+	}
+	if response.StatusCode == http.StatusNotModified && etag != "" {
+		return ConfigAnswer{ETag: etag, NotModified: true}, nil
 	}
 	if response.StatusCode != http.StatusOK {
-		return standards.BenchConfigV1{}, &StatusError{Path: target.Path, Status: response.StatusCode}
+		return ConfigAnswer{}, &StatusError{Path: target.Path, Status: response.StatusCode}
 	}
 
 	var config standards.BenchConfigV1
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswerBytes)).Decode(&config); err != nil {
-		return standards.BenchConfigV1{}, fmt.Errorf("read the bench config: %w", err)
+		return ConfigAnswer{}, fmt.Errorf("read the bench config: %w", err)
 	}
-	return config, nil
+	return ConfigAnswer{Config: config, ETag: response.Header.Get("ETag")}, nil
 }

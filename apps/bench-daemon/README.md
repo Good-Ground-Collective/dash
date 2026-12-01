@@ -15,8 +15,8 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
   exits non-zero when the bench is not paired or Dash does not accept the key.
 - `bench-daemon run` loads the pairing, checks it by fetching the bench's
   config, and keeps running until it receives SIGINT or SIGTERM. While it
-  runs it forwards the agents' heartbeats to Dash (see below). Sampling and
-  metrics are added to it later.
+  runs it forwards the agents' heartbeats to Dash (see below) and reports what
+  the bench is and how it is doing (see Reporting the bench).
 - `bench-daemon install` makes the daemon a service of the operating system,
   so the bench reports from boot or login without a terminal open, and then
   starts it. It refuses until the bench is paired. Installing again replaces
@@ -37,10 +37,72 @@ name `dash-bench-daemon`, and nowhere else: not on screen, not in a file. The
 config file, `bench-daemon/config.json` in the user's config directory, holds
 only Dash's address and the bench id.
 
+Metrics samples that Dash has not yet taken wait in
+`bench-daemon/metrics-backlog.jsonl` under `$XDG_STATE_HOME` when that is an
+absolute path, else under `~/.local/state`, the same state home the hooks use.
+`bench-daemon status` prints the path.
+
 A Linux machine with no Secret Service, such as a headless server, is refused
 at `pair`, before the code is shown, so a key is never issued that has nowhere
 to go. Keeping the key on such machines is tracked in
 [#329](https://github.com/Good-Ground-Collective/dash/issues/329).
+
+## Reporting the bench
+
+`run` tells Dash what the bench is and what it is doing, with the bench's key,
+as the standards package's messages. Each kind of report runs on its own, so a
+Dash that is slow to answer one never holds up another, a metrics sample, or
+the heartbeats.
+
+- **`bench.info`** says what the bench is: hostname, operating system and
+  version, architecture, processor, memory and the daemon's version. It is sent
+  at start and again whenever the description changes, which the daemon checks
+  every 5 minutes.
+- **`bench.metrics`** is one sample every sampling interval, 30 seconds unless
+  the bench's config says otherwise: processor use, memory, disk use for each
+  mounted volume and network traffic since the previous sample. The first
+  sample after the daemon starts reports no traffic. Each sample is its own
+  message, with `sampledAt` the time it was taken.
+- **`bench.processes`** is sent every sampling interval for the watch list Dash
+  keeps for the bench: for each name, whether it is running, how many instances,
+  their combined processor use as a share of one core, and their combined
+  memory. Processes are matched by exact name and reported by count only, never
+  by process id or command line. A report that fails is not kept, because the
+  next one is fresher.
+- **`bench.harnesses`** lists the agent harnesses found on the bench. The
+  harnesses the daemon knows, and the command that prints each one's version,
+  are fixed in `internal/harness`: `claude --version` for `claude-code`,
+  `codex --version` for `codex`, and likewise `gemini-cli`, `cursor-agent`,
+  `opencode`, `aider` and `copilot-cli`. Each is run directly, never through a
+  shell, with no input and a 10 second limit, and only harnesses that are
+  installed and print a readable version are reported. A service's `PATH` is
+  short, so the daemon also looks in `~/.local/bin`, `~/.claude/local`,
+  `~/.npm-global/bin`, `~/.bun/bin`, `~/.cargo/bin`, `/opt/homebrew/bin` and
+  `/usr/local/bin`. The list is sent at start and rechecked every hour, and
+  straight after an update runs: `Sampler.Recheck` is what code that runs an
+  update calls.
+- **The config** is fetched at start and then polled every 60 seconds with its
+  `ETag`, so a poll with nothing changed costs no body. A new watch list applies
+  at the next report and a new interval at the next sample.
+
+### While Dash is unreachable
+
+Samples are taken whether or not Dash can be reached. Every sample goes into a
+backlog first, and a separate sender takes the oldest, sends it, and removes it
+once Dash has answered for it. The backlog holds about an hour, 120 samples at
+the default interval, and when it is full the oldest sample is dropped. When
+Dash is back the sender drains what waited, oldest first, so a 30 minute outage
+leaves no gap. The sender waits twice as long after each failure up to 5
+minutes, and gives up on a sample Dash refuses as invalid, since sending it
+again cannot change the answer. Dash stores a sample once per `sampledAt`, so a
+sample sent twice is harmless.
+
+The backlog survives a restart. It is an append-only file of samples and of the
+time through which Dash has answered; a line that cannot be read, such as one
+cut short by a crash, is skipped, and the file is rewritten to just the samples
+still waiting once it has grown to a few times the backlog's size. If the file
+cannot be opened the daemon says so and keeps the samples in memory. Heartbeats
+are never dropped; they stay in the hooks' outbox as described below.
 
 ## Running as a service
 
@@ -143,6 +205,9 @@ The service runs the binary at the path it was installed from, so run
 - `internal/command` holds what each subcommand does.
 - `internal/pairing` is the device-code flow against Dash.
 - `internal/dash` is how a paired bench calls Dash with its key.
+- `internal/sampling` decides what is reported when, `internal/machine` reads
+  the computer, `internal/harness` finds the harnesses, and `internal/backlog`
+  keeps the samples Dash has not taken.
 - `internal/heartbeats` forwards the hooks' outbox to Dash, and
   `internal/relaylock` and `internal/filelease` are the claims it shares with
   the hooks.
