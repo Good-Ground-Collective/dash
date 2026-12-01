@@ -16,6 +16,7 @@
   let distance = $state(0);
   let progress = $state(0);
   let tracking = $state(false);
+  let installed = $state(false);
 
   function sync(): void {
     phase = gesture.phase;
@@ -35,6 +36,7 @@
 
   onMount(() => {
     if (!StandaloneDisplay.isActive({ win: window })) return;
+    installed = true;
 
     const previousOverscroll = document.body.style.overscrollBehaviorY;
     document.body.style.overscrollBehaviorY = 'contain';
@@ -92,11 +94,13 @@
   const visible = $derived(phase !== 'idle');
 </script>
 
-<div class="announcer" role="status" aria-live="polite">
-  {#if phase === 'refreshing'}
-    <span class="visually-hidden">Refreshing</span>
-  {/if}
-</div>
+{#if installed}
+  <div class="announcer" role="status" aria-live="polite">
+    {#if phase === 'refreshing'}
+      <span class="visually-hidden">Refreshing</span>
+    {/if}
+  </div>
+{/if}
 
 <div
   class="indicator"
@@ -155,8 +159,8 @@
   .spinner {
     width: var(--space-5);
     height: var(--space-5);
-    border: 2px solid var(--line);
-    border-top-color: var(--ink);
+    border: 2px solid var(--ink);
+    border-top-color: transparent;
     border-radius: var(--radius-pill);
     transform: rotate(calc(var(--pull-progress) * 270deg));
   }

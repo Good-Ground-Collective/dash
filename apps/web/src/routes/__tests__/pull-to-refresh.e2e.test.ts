@@ -38,6 +38,49 @@ class Phone {
     return { page, loadRequests: () => loads };
   }
 
+  static async injectScroller(props: {
+    page: Page;
+    axis: 'horizontal' | 'vertical';
+    scrollable: boolean;
+  }): Promise<void> {
+    await props.page.evaluate(
+      ({ axis, scrollable }) => {
+        const scroller = document.createElement('div');
+        scroller.id = 'pull-fixture';
+        scroller.style.cssText =
+          'position:fixed;top:200px;left:0;width:100%;height:200px;z-index:1;background:#888;';
+        const content = document.createElement('div');
+        if (axis === 'horizontal') {
+          scroller.style.overflowX = 'auto';
+          content.style.cssText = `width:${scrollable ? 1000 : 100}px;height:50px;`;
+        } else {
+          scroller.style.overflowY = 'auto';
+          content.style.cssText = `height:${scrollable ? 1000 : 100}px;`;
+        }
+        scroller.append(content);
+        document.body.append(scroller);
+        if (axis === 'vertical' && scrollable) scroller.scrollTop = 100;
+      },
+      { axis: props.axis, scrollable: props.scrollable },
+    );
+    const fixture = await props.page.evaluate(() => {
+      const scroller = document.getElementById('pull-fixture');
+      return {
+        scrollsHorizontally:
+          scroller !== null && scroller.scrollWidth > scroller.clientWidth,
+        scrollTop: scroller?.scrollTop ?? 0,
+      };
+    });
+    if (props.scrollable && props.axis === 'horizontal') {
+      expect(fixture.scrollsHorizontally).toBe(true);
+    } else if (props.scrollable) {
+      expect(fixture.scrollTop).toBeGreaterThan(0);
+    } else {
+      expect(fixture.scrollsHorizontally).toBe(false);
+      expect(fixture.scrollTop).toBe(0);
+    }
+  }
+
   static async pull(props: {
     page: Page;
     fromY: number;
@@ -149,7 +192,48 @@ test.describe('pull to refresh where it must stay out of the way', () => {
     await page.waitForTimeout(500);
 
     expect(loadRequests()).toBe(before);
-    await expect(page.getByRole('status')).toHaveText('');
+    await expect(page.getByRole('status')).toHaveCount(0);
     await page.context().close();
   });
+});
+
+test.describe('pull to refresh that starts inside a scroller', () => {
+  for (const axis of ['horizontal', 'vertical'] as const) {
+    test(`a pull that starts in a ${axis === 'horizontal' ? 'horizontally scrolling element' : 'scrolled inner container'} does not refresh`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const { page, loadRequests } = await Phone.open({
+        browser,
+        baseURL: baseURL ?? '',
+        standalone: true,
+      });
+      await Phone.injectScroller({ page, axis, scrollable: true });
+      const before = loadRequests();
+
+      await Phone.pull({ page, fromY: 250, distance: 140 });
+      await page.waitForTimeout(500);
+
+      expect(loadRequests()).toBe(before);
+      await page.context().close();
+    });
+
+    test(`a pull that starts in a non-scrollable ${axis} element still refreshes`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const { page, loadRequests } = await Phone.open({
+        browser,
+        baseURL: baseURL ?? '',
+        standalone: true,
+      });
+      await Phone.injectScroller({ page, axis, scrollable: false });
+      const before = loadRequests();
+
+      await Phone.pull({ page, fromY: 250, distance: 140 });
+
+      await expect.poll(loadRequests).toBeGreaterThan(before);
+      await page.context().close();
+    });
+  }
 });
