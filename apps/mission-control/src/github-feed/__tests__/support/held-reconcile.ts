@@ -8,6 +8,7 @@ import type {
 export class HeldReconcile implements GithubReconcile {
   readonly synced: string[] = [];
   due = ['acme'];
+  connectedBy: string | null = null;
   stale: StaleConnection[] = [];
   private readonly holds: PromiseWithResolvers<undefined>[] = [];
 
@@ -28,7 +29,7 @@ export class HeldReconcile implements GithubReconcile {
     this.holds.push(hold);
     this.synced.push(props.connectionId);
     await hold.promise;
-    return { status: 'synced' };
+    return { status: 'synced', connectedBy: this.connectedBy };
   }
 
   release(): void {

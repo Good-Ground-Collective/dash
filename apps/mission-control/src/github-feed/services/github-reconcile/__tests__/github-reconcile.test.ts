@@ -42,7 +42,7 @@ describe('GithubReconcile syncConnection', () => {
     });
 
     const sync = harness.records.syncs.get(ownedId);
-    expect(outcome).toEqual({ status: 'synced' });
+    expect(outcome).toMatchObject({ status: 'synced' });
     expect(sync).toMatchObject({
       viewerLogin: 'ada',
       lastSyncedAt: fixedNow,
@@ -151,7 +151,7 @@ describe('GithubReconcile overlapping reads', () => {
     release();
 
     expect(newer).toMatchObject({ status: 'failed' });
-    expect(await older).toEqual({ status: 'synced' });
+    expect(await older).toMatchObject({ status: 'synced' });
     expect(harness.records.syncs.get(ownedId)).toMatchObject({
       lastSyncedAt: fixedNow,
       lastAttemptedAt: later,

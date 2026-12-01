@@ -25,6 +25,7 @@ import type { SyncRequestRepository } from '#src/github-feed/repositories/sync-r
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
 import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
+import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
 import {
   type GithubReconcile,
   SourcedGithubReconcile,
@@ -32,6 +33,7 @@ import {
 import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
@@ -46,6 +48,7 @@ const githubFeedModulePropsSchema = z.object({
   syncRequests: z.custom<SyncRequestRepository>(),
   watchedChecks: z.custom<WatchedChecksRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
+  liveEvents: z.custom<LiveEvents>(),
 });
 
 /**
@@ -65,19 +68,8 @@ export class GithubFeedModule
 
   constructor(input: z.input<typeof githubFeedModulePropsSchema>) {
     const props = githubFeedModulePropsSchema.parse(input);
-    const sources: GithubSource[] = props.registry
-      .offering(activityFeedCapability)
-      .filter(({ integration }) => integration.provider === 'github')
-      .map(
-        ({ implementation }) =>
-          new OwnedGithubSource({
-            feed: implementation,
-            linkedAccounts: props.linkedAccounts,
-            watchedChecks: props.watchedChecks,
-          }),
-      );
     this.reconcile = new SourcedGithubReconcile({
-      sources,
+      sources: GithubFeedModule.ownedSources(props),
       reader: props.reader,
       writer: props.writer,
     });
@@ -89,6 +81,9 @@ export class GithubFeedModule
     this.workflows = new GithubReconcileWorkflows({
       reconcile: this.reconcile,
       syncRequests,
+      announcement: new LiveGithubFeedAnnouncement({
+        liveEvents: props.liveEvents,
+      }),
     });
     for (const { event, actions } of githubFeedEvents) {
       props.webhookEvents.register(
@@ -156,6 +151,22 @@ export class GithubFeedModule
 
   registerWorkflows(): void {
     this.workflows.registerWorkflows();
+  }
+
+  private static ownedSources(
+    props: z.output<typeof githubFeedModulePropsSchema>,
+  ): GithubSource[] {
+    return props.registry
+      .offering(activityFeedCapability)
+      .filter(({ integration }) => integration.provider === 'github')
+      .map(
+        ({ implementation }) =>
+          new OwnedGithubSource({
+            feed: implementation,
+            linkedAccounts: props.linkedAccounts,
+            watchedChecks: props.watchedChecks,
+          }),
+      );
   }
 
   private static checkJobLogs(

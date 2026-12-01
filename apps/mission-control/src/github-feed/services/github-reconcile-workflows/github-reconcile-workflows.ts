@@ -10,6 +10,7 @@ import type {
   StaleConnection,
   SyncOutcome,
 } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import type { GithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
 import type { GithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
@@ -24,6 +25,7 @@ const maxRunningHolderMs = 2 * 15 * 60_000;
 const githubReconcileWorkflowsPropsSchema = z.object({
   reconcile: z.custom<GithubReconcile>(),
   syncRequests: z.custom<Pick<GithubSyncRequests, 'requestedSince'>>(),
+  announcement: z.custom<GithubFeedAnnouncement>(),
   readTimeoutMs: z
     .number()
     .positive()
@@ -80,6 +82,7 @@ export class GithubReconcileWorkflows
 {
   private readonly reconcile: GithubReconcile;
   private readonly syncRequests: Pick<GithubSyncRequests, 'requestedSince'>;
+  private readonly announcement: GithubFeedAnnouncement;
   private readonly readTimeoutMs: number;
   private registered: {
     connection: ConnectionWorkflow;
@@ -91,6 +94,7 @@ export class GithubReconcileWorkflows
     const parsed = githubReconcileWorkflowsPropsSchema.parse(props);
     this.reconcile = parsed.reconcile;
     this.syncRequests = parsed.syncRequests;
+    this.announcement = parsed.announcement;
     this.readTimeoutMs = parsed.readTimeoutMs;
   }
 
@@ -132,6 +136,7 @@ export class GithubReconcileWorkflows
           { ...readStepRetries, name: 'githubSyncConnection' },
         );
         GithubReconcileWorkflows.log({ connectionId, outcome });
+        this.announcement.announce({ connectionId, outcome });
 
         const readWorkflowId = DBOS.workflowID;
         if (readWorkflowId === undefined) {

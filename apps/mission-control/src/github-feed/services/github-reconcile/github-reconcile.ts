@@ -27,7 +27,8 @@ const staleAfterMs = 3 * 15 * 60_000;
 const statusSchema = z.object({ status: z.int() });
 
 export type SyncOutcome =
-  | { status: 'synced' | 'skipped' | 'stale' }
+  | { status: 'synced'; connectedBy: string | null }
+  | { status: 'skipped' | 'stale' }
   | { status: 'failed'; error: string };
 
 export interface StaleConnection {
@@ -127,7 +128,9 @@ export class SourcedGithubReconcile implements GithubReconcile {
         snapshot,
         attemptedAt,
       });
-      return { status: applied ? 'synced' : 'stale' };
+      return applied
+        ? { status: 'synced', connectedBy: target.connectedBy }
+        : { status: 'stale' };
     } catch (thrown) {
       const error =
         thrown instanceof Error ? thrown : new Error('A non-error was thrown');

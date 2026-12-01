@@ -1,3 +1,5 @@
+import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 
@@ -36,7 +38,7 @@ class RecordingReconcile implements GithubReconcile {
 
   async syncConnection(props: { connectionId: string }): Promise<SyncOutcome> {
     this.synced.push(props.connectionId);
-    return { status: 'synced' };
+    return { status: 'synced', connectedBy: null };
   }
 }
 
@@ -84,6 +86,9 @@ export class DbosConnectionsFixture {
     this.reconcileWorkflows = new GithubReconcileWorkflows({
       reconcile: this.reconcile,
       syncRequests,
+      announcement: new LiveGithubFeedAnnouncement({
+        liveEvents: new InProcessLiveEvents(),
+      }),
     });
     for (const { event, actions } of githubFeedEvents) {
       this.harness.webhookEvents.register(
