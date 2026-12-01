@@ -76,3 +76,33 @@ describe('AgentWording silence hint', () => {
     );
   });
 });
+
+describe('AgentWording.stateChip', () => {
+  it.each([
+    ['working', 'live', 'Working', null],
+    ['question', 'live', 'Asking', null],
+    ['waiting', 'live', 'Waiting', null],
+    ['working', 'stale', 'Stale', 'last seen working'],
+    ['question', 'stale', 'Stale', 'last seen asking'],
+    ['waiting', 'stale', 'Stale', 'last seen waiting'],
+    ['working', 'lost', 'Lost', 'last seen working'],
+    ['question', 'lost', 'Lost', 'last seen asking'],
+    ['waiting', 'lost', 'Lost', 'last seen waiting'],
+  ] as const)(
+    'shows one chip for %s and %s: %s',
+    (status, liveness, label, note) => {
+      const chip = AgentWording.stateChip(status, liveness);
+      expect(chip.label).toBe(label);
+      expect(chip.note).toBe(note);
+    },
+  );
+
+  it('shows a silent subagents-only session as just Lost', () => {
+    expect(AgentWording.stateChip(null, 'lost')).toMatchObject({
+      label: 'Lost',
+      tone: 'bad',
+      note: null,
+    });
+    expect(AgentWording.stateChip(null, 'live').label).toBe('Subagents only');
+  });
+});

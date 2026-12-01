@@ -339,3 +339,10 @@ test('a push link opens the Agents page on its session with the Needs you panel 
     `${missionControl}/api/needs-you/__stub/resolve?item=outbox`,
   );
 });
+
+test('a lost subagent shows one Lost chip and its last status as quiet text', async () => {
+  await Sessions.change('subagent-lost');
+  const lost = page.locator('li.subagent[data-agent-id="stuck-reader"]');
+  await expect(lost.locator('.pill')).toHaveText(['Lost']);
+  await expect(lost).toContainText('last seen working');
+});

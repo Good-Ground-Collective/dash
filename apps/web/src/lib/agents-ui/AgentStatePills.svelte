@@ -11,24 +11,13 @@
     liveness,
   }: { status: AgentStatus | null; liveness: AgentLiveness } = $props();
 
-  let flag = $derived(AgentWording.livenessPill(liveness));
+  let chip = $derived(AgentWording.stateChip(status, liveness));
 </script>
 
 <span class="pills">
-  {#if status === null}
-    <AgentTonePill label="Subagents only" tone="muted" />
-  {:else}
-    <AgentTonePill
-      label={AgentWording.statusPill(status)}
-      tone={AgentWording.statusTone(status)}
-    />
-  {/if}
-  {#if flag !== null}
-    <AgentTonePill
-      label={flag}
-      tone={AgentWording.livenessTone(liveness)}
-      hint={AgentWording.livenessHint(liveness, status)}
-    />
+  <AgentTonePill label={chip.label} tone={chip.tone} hint={chip.hint} />
+  {#if chip.note !== null}
+    <span class="note">{chip.note}</span>
   {/if}
 </span>
 
@@ -36,6 +25,13 @@
   .pills {
     display: inline-flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-1);
+  }
+
+  .note {
+    font-size: var(--font-size-xs);
+    color: var(--ink-muted);
+    white-space: nowrap;
   }
 </style>

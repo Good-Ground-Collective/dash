@@ -7,6 +7,14 @@ import type { knownHarnesses } from '@good-ground-collective/agentic-communicati
 
 export type AgentTone = 'ok' | 'warn' | 'bad' | 'muted';
 
+/** The one status chip a row shows, and the quiet text beside it, if any. */
+export interface AgentStateChip {
+  label: string;
+  tone: AgentTone;
+  hint: string | null;
+  note: string | null;
+}
+
 const statusLabels = {
   working: 'working',
   waiting: 'waiting',
@@ -52,6 +60,42 @@ export class AgentWording {
 
   static statusTone(status: AgentStatus): AgentTone {
     return statusTones[status];
+  }
+
+  /**
+   * A silent agent shows only “Stale” or “Lost”: its last status is stale news, so it is
+   * quiet text (“last seen working”), never a second chip.
+   */
+  static stateChip(
+    status: AgentStatus | null,
+    liveness: AgentLiveness,
+  ): AgentStateChip {
+    const flag = AgentWording.livenessPill(liveness);
+    if (flag !== null) {
+      return {
+        label: flag,
+        tone: AgentWording.livenessTone(liveness),
+        hint: AgentWording.livenessHint(liveness, status),
+        note:
+          status === null
+            ? null
+            : `last seen ${AgentWording.statusLabel(status)}`,
+      };
+    }
+    if (status === null) {
+      return {
+        label: 'Subagents only',
+        tone: 'muted',
+        hint: null,
+        note: null,
+      };
+    }
+    return {
+      label: AgentWording.statusPill(status),
+      tone: AgentWording.statusTone(status),
+      hint: null,
+      note: null,
+    };
   }
 
   /** `null` while the agent is reporting. */

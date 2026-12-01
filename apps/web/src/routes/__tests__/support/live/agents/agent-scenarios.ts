@@ -15,6 +15,7 @@ export class AgentScenarios {
   static readonly CHANGES = [
     'subagent-done',
     'subagent-new',
+    'subagent-lost',
     'session-stale',
     'session-lost',
     'session-live-again',
@@ -98,6 +99,8 @@ export class AgentScenarios {
           minutesAgo: 0,
           summary: 'late-joiner is working',
         });
+      case 'subagent-lost':
+        return AgentScenarios.lostSubagent();
       case 'session-stale':
         return AgentScenarios.cloudLive({
           liveness: 'stale',
@@ -257,6 +260,18 @@ export class AgentScenarios {
         summary: 'Reading the old relay',
       }),
     ];
+  }
+
+  private static lostSubagent(): StubAgentRow {
+    return AgentSessionRows.row({
+      sessionId: orchestrator,
+      agentId: 'stuck-reader',
+      status: 'working',
+      minutesAgo: 31,
+      liveness: 'lost',
+      summary: 'Reading the old relay',
+      highestSeq: 2,
+    });
   }
 
   private static cloudLive(props: {
