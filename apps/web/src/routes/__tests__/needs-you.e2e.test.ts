@@ -232,14 +232,12 @@ test('the open panel paints above the PR card and its stretched row links', asyn
       link.scrollIntoView({ block: 'center' });
       const box = panel.getBoundingClientRect();
       const rect = link.getBoundingClientRect();
+      if (rect.right <= box.left || rect.left >= box.right) continue;
+      if (rect.bottom <= box.top || rect.top >= box.bottom) continue;
       const x =
         (Math.max(box.left, rect.left) + Math.min(box.right, rect.right)) / 2;
       const y =
         (Math.max(box.top, rect.top) + Math.min(box.bottom, rect.bottom)) / 2;
-      if (x < Math.max(box.left, rect.left) || y < Math.max(box.top, rect.top))
-        continue;
-      if (rect.right <= box.left || rect.left >= box.right) continue;
-      if (rect.bottom <= box.top || rect.top >= box.bottom) continue;
       wrapper.style.visibility = 'hidden';
       const below = document.elementFromPoint(x, y);
       wrapper.style.visibility = '';
