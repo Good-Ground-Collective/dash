@@ -24,6 +24,15 @@
   const go = (href: string): Promise<void> =>
     goto(href, { replace: true, reset: false });
 
+  let show = $state<HTMLElement>();
+
+  const clearInSheet = async (): Promise<void> => {
+    if (busy) return;
+    await go(tokens.clearHref);
+    await tick();
+    show?.focus();
+  };
+
   const goThenFocus = async (href: string, index: number): Promise<void> => {
     if (busy) return;
     await go(href);
@@ -100,13 +109,18 @@
                   class="quiet"
                   type="button"
                   disabled={tokens.count === 0}
-                  onclick={() => go(tokens.clearHref)}
+                  onclick={clearInSheet}
                 >
                   Clear
                 </button>
                 <Dialog.Close>
                   {#snippet child({ props: closeProps })}
-                    <button {...closeProps} class="primary" type="button">
+                    <button
+                      {...closeProps}
+                      bind:this={show}
+                      class="primary"
+                      type="button"
+                    >
                       Show {visible}
                     </button>
                   {/snippet}

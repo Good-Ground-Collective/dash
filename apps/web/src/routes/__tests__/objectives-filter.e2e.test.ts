@@ -257,9 +257,21 @@ test('at 390px the Filter button opens a bottom sheet with the groups and a Show
   const show = sheet.getByRole('button', { name: 'Show 2', exact: true });
   await expect(show).toBeVisible();
 
+  await sheet.getByRole('button', { name: 'Clear', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).not.toHaveURL(/priority=none/u);
+  await expect(
+    sheet.getByRole('button', { name: 'Show 2', exact: true }),
+  ).toBeFocused();
+  await sheet
+    .getByRole('group', { name: 'Priority' })
+    .getByRole('checkbox', { name: 'No priority' })
+    .click();
+  await expect(page).toHaveURL(/\/objectives\?show=&priority=none$/u);
+
   await show.click();
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(/\/objectives\?priority=none$/u);
+  await expect(page).toHaveURL(/\/objectives\?show=&priority=none$/u);
   await expect(
     objectives.main().getByRole('button', {
       name: 'Remove Priority No priority',
