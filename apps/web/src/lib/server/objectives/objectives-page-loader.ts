@@ -2,6 +2,10 @@ import { redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import {
+  type GithubFollowConnectionsState,
+  GithubFollowConnections,
+} from '#lib/objectives/github-follow-connections.ts';
 import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
 import {
   type AuthPageLoadEvent,
@@ -33,6 +37,8 @@ export interface ObjectivesPageData {
   everyObjective: ObjectivesState;
   /** Overlays whose initiative or epic left the person's trackers. Empty when Mission Control couldn't say. */
   orphans: OrphanedObjective[];
+  /** The owned GitHub connections Track new offers a picker for, from the GitHub feed rather than the objectives. */
+  githubConnections: GithubFollowConnectionsState;
 }
 
 /** `/objectives`' data for a signed-in person. A failed read never fails the page. */
@@ -74,6 +80,7 @@ export class MissionControlObjectivesPageLoader implements ObjectivesPageLoader 
         github,
       }),
       orphans,
+      githubConnections: GithubFollowConnections.from(github),
     };
   };
 }

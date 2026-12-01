@@ -1,24 +1,26 @@
 <script lang="ts">
   import { connectGithubPath } from '#lib/auth/onboarding-route.ts';
+  import type { GithubFollowConnectionsState } from '#lib/objectives/github-follow-connections.ts';
   import GithubFollowPicker from '#lib/objectives-ui/what-to-follow/GithubFollowPicker.svelte';
 
-  let {
-    connections,
-  }: { connections: readonly { id: string; accountLogin: string }[] } =
-    $props();
+  let { connections }: { connections: GithubFollowConnectionsState } = $props();
 </script>
 
 <div class="github" role="group" aria-labelledby="follow-github-title">
   <h3 class="source" id="follow-github-title">GitHub</h3>
 
-  {#if connections.length === 0}
+  {#if connections.status === 'failed'}
+    <p class="muted">
+      Your GitHub connections could not be loaded. Reload the page to try again.
+    </p>
+  {:else if connections.connections.length === 0}
     <p class="muted">
       No GitHub account is connected, so there is nothing to follow yet.
       <a class="quiet-link" href={connectGithubPath}>Connect GitHub</a>.
     </p>
   {:else}
     <ul class="accounts" aria-label="GitHub connections to follow from">
-      {#each connections as connection (connection.id)}
+      {#each connections.connections as connection (connection.id)}
         <li>
           <span class="name">{connection.accountLogin}</span>
           <GithubFollowPicker

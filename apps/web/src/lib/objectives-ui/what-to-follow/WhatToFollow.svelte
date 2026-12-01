@@ -1,16 +1,15 @@
 <script lang="ts">
-  import GithubFollowSites from '#lib/objectives-ui/what-to-follow/GithubFollowSites.svelte';
+  import type { GithubFollowConnectionsState } from '#lib/objectives/github-follow-connections.ts';
+  import GithubFollowConnections from '#lib/objectives-ui/what-to-follow/GithubFollowConnections.svelte';
   import JiraFollowSites from '#lib/objectives-ui/what-to-follow/JiraFollowSites.svelte';
 
   let {
     githubConnections,
-  }: {
-    githubConnections: readonly { id: string; accountLogin: string }[];
-  } = $props();
+  }: { githubConnections: GithubFollowConnectionsState } = $props();
 </script>
 
 <div class="follow">
-  <GithubFollowSites connections={githubConnections} />
+  <GithubFollowConnections connections={githubConnections} />
   <JiraFollowSites />
 </div>
 

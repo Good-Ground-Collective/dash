@@ -21,16 +21,23 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await page.request.post(
     `${missionControl}/objectives/__stub/scenario?name=populated`,
   );
+  await page.request.post(
+    `${missionControl}/integrations/github/__stub/feed?name=populated`,
+  );
 });
 
-/** The GitHub follow picker of the first connection, in the sheet Track new opens. */
+/** The GitHub follow picker of one connection of the GitHub feed, in the sheet Track new opens. Organisation `acme-labs` unless told otherwise. */
 class Picker {
-  static async open(): Promise<void> {
+  static async open(account = 'acme-labs'): Promise<void> {
     await page.goto('/objectives');
     await page.getByRole('button', { name: 'Track new' }).click();
     await expect(Picker.sheet()).toBeVisible();
-    await expect(Picker.summary()).toBeVisible();
-    await Picker.summary().click();
+    await expect(Picker.summary(account)).toBeVisible();
+    await Picker.summary(account).click();
+  }
+
+  static async openWithProjects(): Promise<void> {
+    await Picker.open();
     await expect(Picker.available()).not.toHaveCount(0);
   }
 
@@ -38,20 +45,28 @@ class Picker {
     return page.getByRole('dialog', { name: 'What to follow' });
   }
 
-  static summary(): Locator {
-    return Picker.sheet().locator('summary').filter({
+  static connection(account = 'acme-labs'): Locator {
+    return Picker.sheet()
+      .getByRole('list', { name: 'GitHub connections to follow from' })
+      .getByRole('listitem')
+      .filter({ has: page.getByText(account, { exact: true }) })
+      .first();
+  }
+
+  static summary(account = 'acme-labs'): Locator {
+    return Picker.connection(account).locator('summary').filter({
       hasText: 'Choose what to follow',
     });
   }
 
   static followed(): Locator {
-    return Picker.sheet()
+    return Picker.connection()
       .getByRole('list', { name: /^Followed on/u })
       .getByRole('listitem');
   }
 
   static available(): Locator {
-    return Picker.sheet()
+    return Picker.connection()
       .getByRole('list', { name: /^Projects on/u })
       .getByRole('listitem');
   }
@@ -99,7 +114,7 @@ test('Track new opens What to follow in a sheet with GitHub and Jira groups, and
 });
 
 test('with nothing followed the picker says Dash shows the 10 most recent Projects and that following narrows it', async () => {
-  await Picker.open();
+  await Picker.openWithProjects();
 
   await expect(Picker.sheet()).toContainText(
     'most recently updated Projects. Following any Project narrows this',
@@ -112,7 +127,7 @@ test('with nothing followed the picker says Dash shows the 10 most recent Projec
 });
 
 test('following a Project marks it, survives a reload, and unfollowing clears it', async () => {
-  await Picker.open();
+  await Picker.openWithProjects();
 
   await Picker.available()
     .first()
@@ -146,7 +161,7 @@ test('following a Project marks it, survives a reload, and unfollowing clears it
 });
 
 test('older Projects load on request', async () => {
-  await Picker.open();
+  await Picker.openWithProjects();
 
   await Picker.sheet()
     .getByRole('button', { name: 'Show older Projects' })
@@ -158,29 +173,22 @@ test('older Projects load on request', async () => {
   ).toHaveCount(0);
 });
 
-test('a personal account without a Projects token shows the token notice linking to Settings', async () => {
-  const route = '**/api/connections/*/github-projects*';
-  await page.route(route, async (request) => {
-    await request.fulfill({
-      status: 422,
-      json: { code: 'GITHUB_PROJECTS_UNREADABLE' },
-    });
-  });
-  try {
-    await page.goto('/objectives');
-    await page.getByRole('button', { name: 'Track new' }).click();
-    await Picker.summary().click();
+test('every owned connection of the GitHub feed gets a picker, and a personal one without a Projects token shows the token notice linking to Settings', async () => {
+  await Picker.open('ada');
 
-    await expect(Picker.sheet()).toContainText(
-      'need a Projects token of yours',
-    );
-    await Picker.sheet()
-      .getByRole('link', { name: /Settings → GitHub/u })
-      .click();
-    await expect(page).toHaveURL(/\/settings\/github$/u);
-  } finally {
-    await page.unroute(route);
-  }
+  await expect(
+    Picker.sheet()
+      .getByRole('list', { name: 'GitHub connections to follow from' })
+      .getByRole('listitem')
+      .filter({ has: page.getByText('night-shift', { exact: true }) }),
+  ).not.toHaveCount(0);
+  await expect(Picker.connection('ada')).toContainText(
+    'need a Projects token of yours',
+  );
+  await Picker.connection('ada')
+    .getByRole('link', { name: /Settings → GitHub/u })
+    .click();
+  await expect(page).toHaveURL(/\/settings\/github$/u);
 });
 
 for (const mode of ['light', 'dark'] as const) {
@@ -199,7 +207,7 @@ for (const mode of ['light', 'dark'] as const) {
     const original = page;
     page = await context.newPage();
 
-    await Picker.open();
+    await Picker.openWithProjects();
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
     const box = await Picker.sheet().boundingBox();
     expect(box?.width).toBe(mobile.width);

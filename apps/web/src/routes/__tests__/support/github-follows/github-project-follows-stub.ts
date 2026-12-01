@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ada } from '#support/github/github-feed-connections.ts';
 
 const projectSchema = z.object({
   id: z.string().min(1),
@@ -28,7 +29,8 @@ const catalog: readonly Project[] = Array.from({ length: 12 }, (_, index) => ({
 
 /**
  * Mission Control's `/api/connections/:id/github-projects` and `/github-project-follows` for the
- * e2e tests, in memory for any connection id. The listing is the invented `catalog` of twelve
+ * e2e tests, in memory for any connection id. The personal connection `ada`, which has no Projects
+ * token, answers 422 `GITHUB_PROJECTS_UNREADABLE` to both, as Mission Control does. The listing is the invented `catalog` of twelve
  * Projects in pages of ten, the cursor being the offset of the next page.
  */
 export class GithubProjectFollowsStub {
@@ -51,6 +53,9 @@ export class GithubProjectFollowsStub {
     }
     const groups = pathPattern.exec(props.pathname)?.groups ?? {};
     const id = groups['id'] ?? '';
+    if (id === ada) {
+      return { status: 422, body: { code: 'GITHUB_PROJECTS_UNREADABLE' } };
+    }
     if (groups['route'] === 'github-projects') {
       return this.page(props.query.get('after'));
     }

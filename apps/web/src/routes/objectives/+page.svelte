@@ -57,13 +57,6 @@
     new ObjectivesView({ state: data.objectives, facets }).status,
   );
   let filterable = $derived(status === 'ready' || status === 'filtered-out');
-  let githubConnections = $derived(
-    data.objectives.status === 'loaded'
-      ? data.objectives.objectives.connections.filter(
-          ({ provider }) => provider === 'github',
-        )
-      : [],
-  );
   let sources = $derived(
     data.objectives.status === 'loaded'
       ? new ObjectiveSyncStatus({
@@ -87,7 +80,7 @@
         open on their tracker.
       </p>
     </div>
-    <TrackNew {githubConnections} />
+    <TrackNew githubConnections={data.githubConnections} />
   </header>
 
   {#if sources.length > 0}

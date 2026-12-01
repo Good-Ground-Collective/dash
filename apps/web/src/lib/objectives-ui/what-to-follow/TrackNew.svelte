@@ -1,12 +1,11 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
+  import type { GithubFollowConnectionsState } from '#lib/objectives/github-follow-connections.ts';
   import WhatToFollow from '#lib/objectives-ui/what-to-follow/WhatToFollow.svelte';
 
   let {
     githubConnections,
-  }: {
-    githubConnections: readonly { id: string; accountLogin: string }[];
-  } = $props();
+  }: { githubConnections: GithubFollowConnectionsState } = $props();
 </script>
 
 <Dialog.Root>
