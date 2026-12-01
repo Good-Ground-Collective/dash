@@ -4,9 +4,11 @@ import type { HooksConfig } from '#src/config/hooks-config.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
+import { RelayPermission } from '#src/services/relay-permission/relay-permission.js';
 
-/** What a hook did about the relay after writing its heartbeat. */
-export type RelayLaunch = 'unconfigured' | 'halted' | 'running' | 'started';
+/** What a hook did about the relay after writing its heartbeat; `deferred` means the bench daemon sends. */
+export type RelayLaunch =
+  'unconfigured' | 'halted' | 'deferred' | 'running' | 'started';
 
 /**
  * Starts a detached relay from a hook when none is running, so nothing extra has to be installed.
@@ -32,6 +34,9 @@ export class RelayLauncher {
       RelayHaltRecord.isHalted(config.relayHaltPath, relayConfig.fingerprint)
     ) {
       return 'halted';
+    }
+    if (!RelayPermission.mayRelay(config)) {
+      return 'deferred';
     }
     if (new RelayLock({ pidPath: config.relayPidPath }).isHeld()) {
       return 'running';

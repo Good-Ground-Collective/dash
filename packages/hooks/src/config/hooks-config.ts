@@ -100,6 +100,22 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'relay.pid');
   }
 
+  /**
+   * Written by the bench daemon while it wants the running relay to hand sending over: it names
+   * the daemon's process ID, and the relay finishes its batch in flight and exits.
+   */
+  get relayTakeoverPath(): string {
+    return path.join(this.stateDirectory, 'relay.takeover');
+  }
+
+  /**
+   * Written by `bench-daemon install` and removed by `bench-daemon uninstall`; it names the daemon's
+   * service file. While both exist the daemon is the only sender on this machine.
+   */
+  get benchServicePath(): string {
+    return path.join(this.stateDirectory, 'bench-daemon.json');
+  }
+
   /** Written when Mission Control refuses the relay's key, so hooks stop starting a relay that would be refused again. */
   get relayHaltPath(): string {
     return path.join(this.stateDirectory, 'relay-halted.json');

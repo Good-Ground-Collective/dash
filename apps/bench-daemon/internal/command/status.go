@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
@@ -26,6 +27,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 	}
 
 	d.say("Paired as bench %q with %s.", bench.settings.BenchID, bench.settings.APIURL)
+	d.reportHeartbeats(bench)
 
 	_, err = d.fetchConfig(ctx, bench)
 	if errors.Is(err, dash.ErrKeyRejected) {
@@ -47,6 +49,16 @@ func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (standards.
 		return standards.BenchConfigV1{}, fmt.Errorf("config file: %w", err)
 	}
 	return client.FetchBenchConfig(ctx, bench.settings.BenchID, bench.key, d.OS)
+}
+
+func (d *Daemon) reportHeartbeats(bench pairedBench) {
+	if d.HooksState.Root == "" {
+		return
+	}
+	d.say("Forwarding heartbeats from %s, reporting as %q.", d.HooksState.Root, d.reporterName(bench.settings.BenchID))
+	if _, err := os.Stat(d.HooksState.ServiceMarker()); err == nil {
+		d.say("The hooks' own relay is off while the service is installed; heartbeats wait in the outbox for the daemon.")
+	}
 }
 
 func (d *Daemon) reportService() {

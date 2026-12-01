@@ -12,6 +12,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/servicetest"
@@ -52,6 +53,7 @@ type bench struct {
 	keys   *memoryKeys
 	out    *bytes.Buffer
 	dir    string
+	state  heartbeats.Dir
 
 	services *servicetest.Runner
 }
@@ -63,6 +65,7 @@ func newBench(t *testing.T, server *dashtest.Server) bench {
 	keys := &memoryKeys{}
 	out := &bytes.Buffer{}
 	services := &servicetest.Runner{}
+	state := heartbeats.Dir{Root: filepath.Join(dir, "hooks-state")}
 	daemon := &command.Daemon{
 		Keys:     keys,
 		Settings: settings.NewFile(dir),
@@ -78,9 +81,11 @@ func newBench(t *testing.T, server *dashtest.Server) bench {
 			Runner: services,
 			Out:    out,
 		},
+		HooksState:       state,
+		HooksConfigPath:  filepath.Join(dir, "hooks.json"),
 		WaitBetweenPolls: func(context.Context, time.Duration) error { return nil },
 	}
-	return bench{daemon: daemon, keys: keys, out: out, dir: dir, services: services}
+	return bench{daemon: daemon, keys: keys, out: out, dir: dir, state: state, services: services}
 }
 
 func newServer(t *testing.T, options dashtest.Options) *dashtest.Server {

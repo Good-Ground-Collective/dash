@@ -8,6 +8,8 @@ import { MissionControlIngest } from '#src/services/mission-control-ingest/missi
 import { OutboxDelivery } from '#src/services/outbox-delivery/outbox-delivery.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
+import { RelayPermission } from '#src/services/relay-permission/relay-permission.js';
+import { RelayTakeover } from '#src/services/relay-takeover/relay-takeover.js';
 
 const outboxHeartbeatRelayPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
@@ -33,9 +35,11 @@ export type OutboxHeartbeatRelayProps = z.input<
 
 /**
  * How a relay run ended: `drained`, every line delivered and nothing new for the idle period;
- * `halted`, Mission Control refused the key; or `busy`, another relay already runs.
+ * `halted`, Mission Control refused the key; `busy`, another relay already runs; or `deferred`,
+ * the bench daemon is the sender, because its service is installed or it asked this relay to hand
+ * over, and the relay stopped after saving the cursor of the batch it had in flight.
  */
-export type RelayOutcome = 'drained' | 'halted' | 'busy';
+export type RelayOutcome = 'drained' | 'halted' | 'busy' | 'deferred';
 
 /** Carries heartbeats from the local outbox to Mission Control. */
 export interface HeartbeatRelay {
@@ -46,7 +50,9 @@ export interface HeartbeatRelay {
  * A relay that runs while there is something to send and exits once the outbox has been drained
  * and quiet for the idle period. One runs per state directory. While Mission Control is unreachable
  * it backs off exponentially, with jitter, up to `maxBackoffMs`, and never drops a heartbeat; a 401
- * or 403 stops it and is remembered until the configuration changes.
+ * or 403 stops it and is remembered until the configuration changes. It checks on every poll whether
+ * it may still send (`RelayPermission`) and whether the bench daemon has asked it to hand over
+ * (`RelayTakeover`), and stops at once, between batches, when either says to.
  */
 export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly config: HooksConfig;
@@ -83,6 +89,9 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     if (this.isHalted()) {
       return 'halted';
     }
+    if (this.mustHandOver()) {
+      return 'deferred';
+    }
     if (!(await this.lock.acquire())) {
       return 'busy';
     }
@@ -97,17 +106,21 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
 
       const more =
         outcome === 'drained' && (await this.delivery.hasUndelivered());
-      if (!more || !(await this.lock.acquire())) {
+      if (!more || this.mustHandOver() || !(await this.lock.acquire())) {
         return outcome;
       }
     }
   }
 
-  private async relayUntilIdle(): Promise<'drained' | 'halted'> {
+  private async relayUntilIdle(): Promise<'drained' | 'halted' | 'deferred'> {
     let quietSince = Date.now();
     let failures = 0;
 
     for (;;) {
+      if (this.mustHandOver()) {
+        return 'deferred';
+      }
+
       try {
         if (await this.delivery.deliverAll()) {
           quietSince = Date.now();
@@ -139,6 +152,13 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       status: cause.status,
       now,
     });
+  }
+
+  private mustHandOver(): boolean {
+    return (
+      !RelayPermission.mayRelay(this.config) ||
+      RelayTakeover.isRequested(this.config.relayTakeoverPath)
+    );
   }
 
   private isHalted(): boolean {

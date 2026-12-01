@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
@@ -39,6 +40,18 @@ type Daemon struct {
 
 	// HTTPClient sends requests to Dash. A nil client means http.DefaultClient.
 	HTTPClient *http.Client
+
+	// HooksState is where the dash hooks on this bench keep their outbox, which
+	// `run` forwards to Dash. Without it `run` forwards nothing.
+	HooksState heartbeats.Dir
+
+	// HooksConfigPath is the hooks' hooks.json, read for the agent name the
+	// heartbeats are reported under.
+	HooksConfigPath string
+
+	// Getenv reads the environment the daemon runs in, for the reporter name
+	// the hooks also take from it. A nil Getenv reads nothing.
+	Getenv func(string) string
 
 	// OS is the bench's operating system, `darwin` or `linux`.
 	OS string
@@ -79,6 +92,10 @@ func (d *Daemon) loadPairedBench() (pairedBench, error) {
 		return pairedBench{}, err
 	}
 	return pairedBench{settings: loaded, key: key}, nil
+}
+
+func (d *Daemon) reporterName(benchID string) string {
+	return heartbeats.ReporterName(d.Getenv, d.HooksConfigPath, benchID)
 }
 
 func (d *Daemon) say(format string, args ...any) {

@@ -1,5 +1,5 @@
 import { mkdtempSync } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -98,6 +98,21 @@ export class ScratchState {
       reporterName: FakeIngest.REPORTER,
       idleExitMs: 50,
     });
+  }
+
+  /** Records the bench daemon's service as installed, the way `bench-daemon install` does. */
+  async installBenchService(): Promise<void> {
+    const serviceUnit = path.join(this.directory, 'bench-daemon.service');
+    await writeFile(serviceUnit, '');
+    await writeFile(
+      this.config.benchServicePath,
+      JSON.stringify({ serviceUnit }),
+    );
+  }
+
+  /** Removes what `bench-daemon uninstall` removes. */
+  async uninstallBenchService(): Promise<void> {
+    await rm(this.config.benchServicePath, { force: true });
   }
 
   async relayLog(): Promise<string> {

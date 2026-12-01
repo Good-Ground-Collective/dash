@@ -83,7 +83,7 @@ export class RelayLock {
   }
 
   /** Signal 0 checks that the process exists without touching it. `EPERM` means another user's process, so not our relay. */
-  private static isAlive(pid: number): boolean {
+  static isAlive(pid: number): boolean {
     try {
       process.kill(pid, 0);
       return true;

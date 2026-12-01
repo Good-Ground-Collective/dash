@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
@@ -41,6 +42,11 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("find the user config directory: %w", err)
 	}
 
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("find the home directory: %w", err)
+	}
+
 	installer, serviceErr := newServiceInstaller(configDir)
 	daemon := &command.Daemon{
 		Keys:     keychain.Keychain{},
@@ -48,6 +54,10 @@ func run(ctx context.Context) error {
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
 		Service:  installer,
+
+		HooksState:      heartbeats.ResolveDir(os.Getenv, home),
+		HooksConfigPath: heartbeats.ResolveHooksConfigPath(os.Getenv, home),
+		Getenv:          os.Getenv,
 
 		ServiceErr: serviceErr,
 

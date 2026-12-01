@@ -1,5 +1,6 @@
-// Package dashtest is a fake Dash for tests: it answers the device-code flow
-// and the bench config request the way Mission Control does.
+// Package dashtest is a fake Dash for tests: it answers the device-code flow,
+// the bench config request and the heartbeat batch route the way Mission
+// Control does.
 package dashtest
 
 import (
@@ -7,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -47,6 +50,10 @@ type Options struct {
 	BenchID string
 	Rotated bool
 
+	// OtherAPIKeys are further keys the heartbeat route accepts, each storing
+	// heartbeats of its own the way Mission Control keeps them per key.
+	OtherAPIKeys []string
+
 	// ConfigStatus, when set, replaces the bench config answer with that status.
 	ConfigStatus int
 }
@@ -57,19 +64,38 @@ type Server struct {
 
 	options Options
 
-	mu    sync.Mutex
-	polls int
+	mu         sync.Mutex
+	polls      int
+	outage     bool
+	deliveries []ReceivedHeartbeat
+	stored     map[storedHeartbeat]bool
+	rows       []ReceivedHeartbeat
+	reporters  []string
+}
+
+// ReceivedHeartbeat is a heartbeat's session and seq.
+type ReceivedHeartbeat struct {
+	SessionID string
+	Seq       int
+}
+
+// storedHeartbeat identifies a heartbeat the way Mission Control dedupes
+// them: by the key that reported it, its session and its seq.
+type storedHeartbeat struct {
+	key      string
+	received ReceivedHeartbeat
 }
 
 // New starts a fake Dash that stops when the test ends.
 func New(t *testing.T, options Options) *Server {
 	t.Helper()
 
-	server := &Server{options: options}
+	server := &Server{options: options, stored: map[storedHeartbeat]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/auth/device/code", server.handleCode)
 	mux.HandleFunc("POST /api/auth/bench-pairing/key", server.handleKey)
 	mux.HandleFunc("GET /api/benches/{benchID}/config", server.handleConfig)
+	mux.HandleFunc("POST /api/agents/{reporterName}/heartbeats/batch", server.handleHeartbeatBatch)
 
 	server.Server = httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -149,4 +175,85 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write([]byte(`{"schemaVersion":"1.0","kind":"bench.config","id":"6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f","emittedAt":"2026-11-27T09:30:00Z","payload":{"watchList":["claude","codex"],"samplingIntervalSeconds":30}}`))
+}
+
+// SetOutage makes the heartbeat batch route answer 503 while on, as Mission
+// Control does when it is down, and keep nothing.
+func (s *Server) SetOutage(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.outage = on
+}
+
+// Heartbeats are the heartbeats stored so far, in the order they were first
+// received. One that arrives again under the same key is not stored again; the
+// same one under another key is stored as a row of its own.
+func (s *Server) Heartbeats() []ReceivedHeartbeat {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.rows)
+}
+
+// Deliveries counts every heartbeat received, including ones Mission Control
+// had already stored and answered as duplicates.
+func (s *Server) Deliveries() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.deliveries)
+}
+
+// Reporters are the reporter names the batches were sent under, one per batch.
+func (s *Server) Reporters() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.reporters)
+}
+
+func (s *Server) handleHeartbeatBatch(w http.ResponseWriter, r *http.Request) {
+	key, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !bearer || (key != s.options.APIKey && !slices.Contains(s.options.OtherAPIKeys, key)) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.outage {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+
+	var body struct {
+		Heartbeats []struct {
+			Payload struct {
+				SessionID string `json:"sessionId"`
+				Seq       *int   `json:"seq"`
+			} `json:"payload"`
+		} `json:"heartbeats"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	s.reporters = append(s.reporters, r.PathValue("reporterName"))
+	results := make([]string, 0, len(body.Heartbeats))
+	for _, item := range body.Heartbeats {
+		if item.Payload.Seq == nil {
+			results = append(results, `{"outcome":"invalid","issues":[{"path":"payload.seq","message":"required"}]}`)
+			continue
+		}
+
+		received := ReceivedHeartbeat{SessionID: item.Payload.SessionID, Seq: *item.Payload.Seq}
+		s.deliveries = append(s.deliveries, received)
+		row := storedHeartbeat{key: key, received: received}
+		if s.stored[row] {
+			results = append(results, `{"outcome":"duplicate"}`)
+			continue
+		}
+		s.stored[row] = true
+		s.rows = append(s.rows, received)
+		results = append(results, `{"outcome":"created"}`)
+	}
+	_, _ = fmt.Fprintf(w, `{"results":[%s]}`, strings.Join(results, ","))
 }

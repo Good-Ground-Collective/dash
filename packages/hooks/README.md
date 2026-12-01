@@ -114,14 +114,19 @@ How it behaves:
 - **Outages.** While Mission Control is unreachable or answering 5xx, the relay keeps the heartbeats in the outbox and retries, waiting twice as long after each failure, up to 5 minutes. It logs the first failure in a row, not every retry. It never drops a heartbeat itself; the outbox retention above is the only thing that does.
 - **A refused key stops it.** On a 401 or 403 it logs why, writes `relay-halted.json`, and exits. Hooks start no relay for that key, URL and reporter name again until one of them changes, or until you delete `relay-halted.json` after fixing the key's account in Dash.
 - **One at a time.** `relay.pid` holds the running relay's process ID. A relay that finds a live one exits at once, and one that finds a dead one takes over.
+- **The bench daemon is the only sender on a bench.** Where the bench daemon's service is installed, `bench-daemon install` writes `bench-daemon.json` in the state directory, naming the service file, and `bench-daemon uninstall` removes it. While that file names a service file that exists, the relay neither starts nor keeps sending, even while the daemon is stopped: heartbeats wait in the outbox and the daemon, restarted by launchd or systemd, sends them in order with the bench's key. A marker whose service file is gone, or that can't be read, doesn't count, so a daemon removed by hand never strands heartbeats. Mission Control keys a session by the key that reports it, so one sender per bench keeps a session from showing up twice. This replaces the earlier rule that the relay works as before when the daemon stops, by decision on 2026-11-30. Whether the hooks may send is decided in one place, `RelayPermission.mayRelay`, which both the launcher and the relay consult.
+- **Handing over.** A relay already running when the service is installed notices `bench-daemon.json` on its next poll, finishes and saves the batch in flight, and exits. A daemon started by hand (no service installed) writes its process ID to `relay.takeover` while it waits for the relay to let go of `relay.pid`; the relay stops the same way, within one poll (a second, or the retry wait while Mission Control is unreachable, at most 5 minutes), however busy the outbox is. Neither side drops or repeats a heartbeat, because the cursor is saved before the relay exits and the daemon reads the same `relay/<sessionId>.json` cursors. A relay from before this version doesn't look for these files and hands over once it has been idle for 30 seconds; restart it as described under upgrading.
+- **While the daemon runs.** It writes its own process ID to `relay.pid` for as long as it runs and writes it again on every poll, so hooks see a live holder and start no relay, and a relay started by hand exits at once.
 - **Housekeeping.** Once a session has ended (its last heartbeat came from `SessionEnd`) and its outbox is fully delivered, the relay deletes the outbox and its cursor. A session resumed later starts a new outbox file and carries on from its `seq` counter.
 
-| Path                     | What it holds                                                    |
-| ------------------------ | ---------------------------------------------------------------- |
-| `relay/<sessionId>.json` | How far Mission Control has acknowledged the session's outbox    |
-| `relay.pid`              | The running relay's process ID                                   |
-| `relay-halted.json`      | A fingerprint of the configuration Mission Control refused       |
-| `relay.log`              | What went wrong while relaying, moved to `relay.log.1` past 1 MB |
+| Path                     | What it holds                                                      |
+| ------------------------ | ------------------------------------------------------------------ |
+| `relay/<sessionId>.json` | How far Mission Control has acknowledged the session's outbox      |
+| `relay.pid`              | The process ID of whatever is sending: a relay or the bench daemon |
+| `relay.takeover`         | The process ID of a bench daemon waiting for the relay to let go   |
+| `bench-daemon.json`      | Written by `bench-daemon install`; the daemon is the only sender   |
+| `relay-halted.json`      | A fingerprint of the configuration Mission Control refused         |
+| `relay.log`              | What went wrong while relaying, moved to `relay.log.1` past 1 MB   |
 
 ## Sending token and cost usage to Mission Control
 
