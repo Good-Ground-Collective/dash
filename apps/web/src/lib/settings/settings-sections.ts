@@ -75,4 +75,13 @@ export class SettingsSections {
   static isCurrent(props: { pathname: string; href: string }): boolean {
     return NavItems.isCurrent(props);
   }
+
+  /** The section `pathname` falls in, or `undefined` for a path that is none of them. */
+  static current(pathname: string): SettingsSection | undefined {
+    return settingsGroups
+      .flatMap((group) => group.sections)
+      .find((section) =>
+        SettingsSections.isCurrent({ pathname, href: section.href }),
+      );
+  }
 }
