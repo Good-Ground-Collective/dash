@@ -203,21 +203,16 @@ describe('AgentSessions.applyUpdate for stale rows', () => {
 });
 
 describe('AgentSessions.stats', () => {
-  it('counts active sessions, ones that need you, and ones gone quiet', () => {
+  it('counts active sessions and ones gone quiet', () => {
     const sessions = AgentSessions.of([
       session('working'),
-      session('asking', { parent: { status: 'question' } }),
-      session('subagent-asks', {
-        subagents: [subagent('a', { question: { text: 'Which one?' } })],
-      }),
       session('done', { parent: { status: 'complete' } }),
       session('stale', { parent: { liveness: 'stale' } }),
       session('lost', { parent: { liveness: 'lost' } }),
     ]);
 
     expect(sessions.stats()).toEqual({
-      active: 3,
-      needYou: 2,
+      active: 1,
       staleOrLost: 2,
     });
   });

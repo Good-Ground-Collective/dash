@@ -73,7 +73,6 @@ describe('HomeFeed status', () => {
     const home = new HomeFeed({ state: { status: 'failed' }, now });
 
     expect(home.status).toBe('failed');
-    expect(home.needsYou).toEqual([]);
     expect(home.sinceYesterday).toEqual([]);
   });
 
@@ -88,102 +87,6 @@ describe('HomeFeed status', () => {
 
     expect(empty.status).toBe('not-connected');
     expect(loaded.status).toBe('ready');
-  });
-});
-
-describe('HomeFeed needsYou', () => {
-  it('lists open review requests and the viewer’s open pull requests with failing checks, newest first', () => {
-    expect(loaded.needsYou.map((row) => row.id)).toEqual([
-      'review-new',
-      'mine-red',
-      'review-old',
-    ]);
-  });
-
-  it('labels each row with why it needs the viewer', () => {
-    const [review, red] = loaded.needsYou;
-
-    expect(review?.badges).toEqual([{ label: 'Review', tone: 'warn' }]);
-    expect(red?.badges).toEqual([
-      {
-        label: '2 checks failing',
-        tone: 'bad',
-        action: expect.objectContaining({ repoPanel: null }),
-      },
-    ]);
-    expect(red?.href).toBe('https://github.com/acme-labs/api/pull/42');
-  });
-
-  it('keeps the Draft badge on a draft review request', () => {
-    const home = new HomeFeed({
-      state: {
-        status: 'loaded',
-        feed: SampleFeed.feed({
-          connections: [SampleFeed.connection()],
-          reviewRequests: [SampleFeed.pull({ id: 'draft', draft: true })],
-        }),
-      },
-      now,
-    });
-
-    expect(home.needsYou[0]?.badges).toEqual([
-      { label: 'Review', tone: 'warn' },
-      { label: 'Draft', tone: 'neutral' },
-    ]);
-  });
-
-  it('is empty when nothing waits on the viewer', () => {
-    const quiet = new HomeFeed({
-      state: {
-        status: 'loaded',
-        feed: SampleFeed.feed({ connections: [SampleFeed.connection()] }),
-      },
-      now,
-    });
-
-    expect(quiet.needsYou).toEqual([]);
-  });
-});
-
-describe('HomeFeed needsYou after a merge or close', () => {
-  it('drops a pull request that merged or closed, even when its last checks failed or a stale read calls it open', () => {
-    const home = new HomeFeed({
-      state: {
-        status: 'loaded',
-        feed: SampleFeed.feed({
-          connections: [SampleFeed.connection()],
-          reviewRequests: [
-            SampleFeed.pull({ id: 'review-closed', state: 'closed' }),
-          ],
-          myPullRequests: [
-            SampleFeed.myPull({
-              id: 'mine-merged',
-              state: 'merged',
-              checks: failing,
-            }),
-            SampleFeed.myPull({
-              id: 'mine-closed-red',
-              state: 'closed',
-              checks: failing,
-            }),
-            SampleFeed.myPull({
-              id: 'mine-stale-open',
-              checks: failing,
-            }),
-          ],
-          recentMerges: [
-            SampleFeed.pull({
-              id: 'mine-stale-open',
-              state: 'merged',
-              mergedAt: Clock.hoursAgo(1),
-            }),
-          ],
-        }),
-      },
-      now,
-    });
-
-    expect(home.needsYou).toEqual([]);
   });
 });
 

@@ -53,13 +53,11 @@ export class AgentSessionActivity {
     );
   }
 
-  /** The session or one of its subagents asked a question or is blocked. */
+  /** The session or one of its subagents asked a question; a blocked one does not need Seth. */
   static needsYou(session: AgentSession): boolean {
     return AgentSessionActivity.all(session).some(
       (activity) =>
-        activity.question !== null ||
-        activity.status === 'question' ||
-        activity.status === 'blocked',
+        activity.question !== null || activity.status === 'question',
     );
   }
 }
