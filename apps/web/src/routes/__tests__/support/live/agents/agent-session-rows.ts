@@ -73,8 +73,8 @@ export interface StubAgentSessionRow {
 
 /** Rows of session state as Mission Control keeps them, and the sessions they roll up into. */
 export class AgentSessionRows {
-  static minutesAgo(minutes: number): string {
-    return new Date(Date.now() - minutes * 60_000).toISOString();
+  static minutesAgo(minutes: number, from: number = Date.now()): string {
+    return new Date(from - minutes * 60_000).toISOString();
   }
 
   static row(props: {
@@ -98,7 +98,8 @@ export class AgentSessionRows {
     workspace?: StubAgentRow['workspace'];
     highestSeq?: number;
   }): StubAgentRow {
-    const at = AgentSessionRows.minutesAgo(props.minutesAgo);
+    const clock = Date.now();
+    const at = AgentSessionRows.minutesAgo(props.minutesAgo, clock);
     const harness = props.harness ?? 'claude-code';
     return {
       reportedBy: props.reportedBy ?? stubReportedBy,
@@ -120,9 +121,10 @@ export class AgentSessionRows {
       agent: null,
       livenessChangedAt: AgentSessionRows.minutesAgo(
         props.livenessChangedMinutesAgo ?? props.minutesAgo,
+        clock,
       ),
       highestSeq: props.highestSeq ?? 1,
-      startedAt: AgentSessionRows.minutesAgo(props.minutesAgo + 30),
+      startedAt: AgentSessionRows.minutesAgo(props.minutesAgo + 30, clock),
       reportedAt: at,
       updatedAt: at,
     };

@@ -64,6 +64,19 @@ class Feed {
   }
 }
 
+/** The Finished agent sessions group, and the stub that decides which sessions Mission Control reports. */
+class Finished {
+  static group(): ReturnType<Page['locator']> {
+    return Since.group('agent-sessions');
+  }
+
+  static async sessions(name: 'empty' | 'finished' | 'ended'): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/agents/__stub/scenario?name=${name}`,
+    );
+  }
+}
+
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
@@ -235,7 +248,103 @@ test('a quiet day keeps the empty state', async () => {
   await page.goto('/');
 
   await expect(Since.region()).toContainText(
-    'Nothing merged or released in the last 24 hours',
+    'Nothing merged, released or finished in the last 24 hours',
   );
   await expect(Since.region().getByRole('button')).toHaveCount(0);
 });
+
+test('a group counts the sessions that completed in the last day, and lists up to five by bench with a link to each row on Agents', async () => {
+  await Feed.scenario('busy-day');
+  await Finished.sessions('finished');
+  await Since.open();
+
+  const toggle = Since.toggle('Finished agent sessions');
+  await expect(toggle).toContainText('6 finished');
+  await toggle.click();
+
+  await expect(Finished.group().locator('li[data-session-key]')).toHaveCount(5);
+  await expect(Finished.group().locator('svg.sprite')).toHaveCount(5);
+  const first = Finished.group().locator(
+    'li[data-session-key$="session-docs-1"]',
+  );
+  await expect(first).toContainText('docs-bot');
+  await expect(first).toContainText('30 min');
+  await expect(first.getByRole('link')).toHaveAttribute(
+    'href',
+    /^\/agents\?reportedBy=[^&]+&session=session-docs-1$/u,
+  );
+  await expect(Finished.group()).toContainText('studio-mini');
+  await expect(Finished.group()).toContainText('cloud-1');
+  await expect(
+    Finished.group().getByRole('link', { name: 'Open Agents' }),
+  ).toHaveAttribute('href', '/agents');
+});
+
+test('failed, errored, silent and day-old sessions are not counted', async () => {
+  await Finished.sessions('ended');
+  await Since.open();
+
+  await expect(Since.toggle('Finished agent sessions')).toContainText(
+    '1 finished',
+  );
+  await Finished.sessions('finished');
+  await Since.open();
+  await Since.toggle('Finished agent sessions').click();
+  for (const id of [
+    'session-failed-1',
+    'session-errored-1',
+    'session-silent-1',
+    'session-over-a-day',
+  ]) {
+    await expect(
+      Finished.group().locator(`li[data-session-key$="${id}"]`),
+    ).toHaveCount(0);
+  }
+});
+
+test('the group is hidden when no session finished', async () => {
+  await Finished.sessions('empty');
+  await Since.open();
+
+  await expect(Since.region().locator('[data-group]').first()).toBeVisible();
+  await expect(Finished.group()).toHaveCount(0);
+  await expect(Since.region()).not.toContainText('Finished agent sessions');
+});
+
+test('the group holds at 390 px with no sideways scroll and 44 px targets', async () => {
+  await Finished.sessions('finished');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await Since.open();
+  await Since.toggle('Finished agent sessions').click();
+
+  expect(await Since.overflow()).toBeLessThanOrEqual(0);
+  const heights = await Finished.group()
+    .getByRole('link')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().height),
+    );
+  expect(heights.length).toBeGreaterThan(0);
+  for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+for (const [scenario, notice] of [
+  ['failing', 'GitHub activity didn’t load'],
+  ['first-sync', 'No GitHub activity to show'],
+] as const) {
+  test(`with the ${scenario} feed, the notice shows with or without finished sessions`, async () => {
+    await Feed.scenario(scenario);
+    await Finished.sessions('finished');
+    await Since.open();
+
+    await expect(Since.region()).toContainText(notice);
+    await expect(Finished.group()).toHaveCount(1);
+
+    await Finished.sessions('empty');
+    await Since.open();
+
+    await expect(Since.region()).toContainText(notice);
+    await expect(Since.region()).not.toContainText('Nothing merged');
+    await expect(Since.region().locator('[data-group]')).toHaveCount(0);
+  });
+}

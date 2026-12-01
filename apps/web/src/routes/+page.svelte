@@ -92,6 +92,7 @@
           state: data.github,
           now,
           objectives: data.everyObjective,
+          agentSessions: agents.sessions.list,
         }),
   );
 </script>
