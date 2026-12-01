@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
 import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
 import type {
   GithubFeedPullRequest,
   GithubFeedRelease,
 } from '#lib/api/github-feed-contracts.ts';
+import { AgentSessionLink } from '#lib/agents/agent-session-link.ts';
+import { FinishedAgentSessions } from '#lib/home/finished-agent-sessions.ts';
 import { type FeedRow, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import {
   type EpicPlacement,
@@ -25,6 +28,7 @@ export const sinceYesterdayGroupsPropsSchema = z.object({
   merges: z.array(z.custom<GithubFeedPullRequest>()),
   releases: z.array(z.custom<GithubFeedRelease>()),
   objectives: z.custom<ObjectivesState | null>(),
+  agentSessions: z.array(z.custom<AgentSession>()).default([]),
   now: z.date(),
 });
 
@@ -52,12 +56,13 @@ interface MovedItem {
 }
 
 /**
- * The last day's merges and releases grouped by what moved: the initiatives and epics that
- * closed, the epics that progressed, the releases, and the merges that close nothing an epic owns.
+ * The last day's merges, releases and finished agent sessions grouped by what moved: the initiatives and epics that
+ * closed, the epics that progressed, the releases, the agent sessions that completed, and the merges that close nothing an epic owns.
  */
 export class SinceYesterdayGroups {
   private readonly merges: GithubFeedPullRequest[];
   private readonly releases: GithubFeedRelease[];
+  private readonly finished: FinishedAgentSessions;
   private readonly lookup: TicketEpicLookup;
 
   constructor(props: SinceYesterdayGroupsProps) {
@@ -69,15 +74,22 @@ export class SinceYesterdayGroups {
     this.releases = valid.releases.filter(
       (release) => release.publishedAt.getTime() >= since,
     );
+    this.finished = new FinishedAgentSessions({
+      sessions: valid.agentSessions,
+      now: valid.now,
+    });
     this.lookup = new TicketEpicLookup({ objectives: valid.objectives });
   }
 
-  /** At most `maxSinceYesterdayItems` items. The smallest epics fold into one “N more epics” item before Releases or Other merges would be cut. */
+  /** At most `maxSinceYesterdayItems` items. The smallest epics fold into one “N more epics” item before Releases, Finished agent sessions or Other merges would be cut. */
   get groups(): SinceYesterdayGroup[] {
     const { byEpic, unlinked } = this.attribute();
     const releases = this.releaseGroup();
+    const sessions = this.sessionsGroup();
     const others = SinceYesterdayGroups.otherMergesGroup(unlinked);
-    const reserved = (releases === null ? 0 : 1) + (others === null ? 0 : 1);
+    const reserved = [releases, sessions, others].filter(
+      (group) => group !== null,
+    ).length;
 
     const moved = SinceYesterdayGroups.movedItems(byEpic);
     const epicSlots = maxSinceYesterdayItems - reserved;
@@ -92,6 +104,7 @@ export class SinceYesterdayGroups {
     return [
       ...epics,
       ...(releases === null ? [] : [releases]),
+      ...(sessions === null ? [] : [sessions]),
       ...(others === null ? [] : [others]),
     ];
   }
@@ -145,6 +158,19 @@ export class SinceYesterdayGroups {
       summary: `${String(rows.length)} ${rows.length === 1 ? 'release' : 'releases'}`,
       progress: null,
       sections: [{ id: 'releases', title: null, summary: null, rows }],
+    };
+  }
+
+  private sessionsGroup(): SinceYesterdayGroup | null {
+    if (this.finished.count === 0) return null;
+    return {
+      id: 'agent-sessions',
+      kind: 'agent-sessions',
+      title: 'Finished agent sessions',
+      href: AgentSessionLink.PATH,
+      summary: `${String(this.finished.count)} finished`,
+      progress: null,
+      sections: this.finished.sections,
     };
   }
 

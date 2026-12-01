@@ -1,3 +1,4 @@
+import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
 import type { GithubFeedPullRequest } from '#lib/api/github-feed-contracts.ts';
 import type { EpicObjective } from '#lib/api/objectives-contracts.ts';
 import { SampleFeed } from '#lib/github-feed/__tests__/support/sample-feed.ts';
@@ -79,11 +80,13 @@ export class Fixtures {
     merges: GithubFeedPullRequest[];
     objectives: ObjectivesState | null;
     releases?: ReturnType<typeof SampleFeed.release>[];
+    agentSessions?: AgentSession[];
   }) {
     return new SinceYesterdayGroups({
       merges: props.merges,
       releases: props.releases ?? [],
       objectives: props.objectives,
+      agentSessions: props.agentSessions ?? [],
       now,
     }).groups;
   }

@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { AgentScenarios } from './agent-scenarios.ts';
+import { FinishedAgentScenarios } from './finished-agent-scenarios.ts';
 import {
   AgentSessionRows,
   type StubAgentRow,
@@ -24,7 +25,7 @@ interface StubJson {
 /**
  * Mission Control's `GET /api/agents/sessions` for `MissionControlStub`, with
  * `agent.session.updated` and `agent.session.usage.updated` on the shared event stream. `POST
- * /api/agents/__stub/scenario?name=` sets the sessions to `empty`, `several`, `ended` (every session finished) or `unreadable` (the read fails)
+ * /api/agents/__stub/scenario?name=` sets the sessions to `empty`, `several`, `ended` (every session finished), `finished` (sessions that completed within and beyond the last day beside ones that failed, errored or went silent) or `unreadable` (the read fails)
  * without any event, and `POST /api/agents/__stub/change?name=` sends one named
  * change as a heartbeat would; `POST /api/agents/__stub/usage?name=` sends one
  * session's usage totals. Sessions another stub reports, such as the ones
@@ -118,6 +119,7 @@ export class AgentsStub {
 
   private static rowsFor(name: z.infer<typeof scenarioSchema>): StubAgentRow[] {
     if (name === 'several') return AgentScenarios.several();
+    if (name === 'finished') return FinishedAgentScenarios.rows();
     return name === 'ended' ? AgentScenarios.ended() : [];
   }
 }

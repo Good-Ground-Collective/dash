@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SinceYesterdayGroup } from '#lib/home/since-yesterday-group.ts';
+  import FinishedSessionItem from '#lib/home-ui/FinishedSessionItem.svelte';
   import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';
   import ProgressMeter from '#lib/objectives-ui/ProgressMeter.svelte';
 
@@ -12,6 +13,7 @@
 
   let panelId = $derived(`since-yesterday-${group.id.replaceAll(':', '-')}`);
   let hasMeter = $derived(group.kind === 'epic' || group.kind === 'initiative');
+  let ofAgents = $derived(group.kind === 'agent-sessions');
 </script>
 
 <li class="group" data-group={group.id}>
@@ -45,15 +47,22 @@
           {/if}
           <ul
             class="rows"
-            aria-label={`${section.title ?? group.title} merges and releases`}
+            aria-label={ofAgents
+              ? `${section.title ?? group.title} finished agent sessions`
+              : `${section.title ?? group.title} merges and releases`}
           >
             {#each section.rows as row (row.id)}
               <FeedRowLink {row} />
             {/each}
+            {#each section.sessions ?? [] as row (row.id)}
+              <FinishedSessionItem {row} />
+            {/each}
           </ul>
         </div>
       {/each}
-      {#if group.href !== null}
+      {#if group.href !== null && ofAgents}
+        <a class="open agents" href={group.href}>Open Agents</a>
+      {:else if group.href !== null}
         <a class="open" href={group.href} target="_blank" rel="noreferrer">
           Open on GitHub<span class="visually-hidden">: {group.title}</span>
         </a>
@@ -162,6 +171,12 @@
     font-weight: var(--font-weight-medium);
     color: var(--ink);
     text-decoration: none;
+  }
+
+  .agents {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
   }
 
   .open:hover {

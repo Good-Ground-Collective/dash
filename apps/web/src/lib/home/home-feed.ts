@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
 import type {
   GithubFeedMyPullRequest,
   GithubFeedPullRequest,
@@ -17,6 +18,7 @@ export const homeFeedPropsSchema = z.object({
   state: z.custom<GithubFeedState>(),
   now: z.date(),
   objectives: z.custom<ObjectivesState | null>().optional(),
+  agentSessions: z.custom<readonly AgentSession[]>().optional(),
 });
 
 export type HomeFeedProps = z.input<typeof homeFeedPropsSchema>;
@@ -29,12 +31,14 @@ export class HomeFeed {
   private readonly state: GithubFeedState;
   private readonly now: Date;
   private readonly objectives: ObjectivesState | null;
+  private readonly agentSessions: readonly AgentSession[];
 
   constructor(props: HomeFeedProps) {
     const valid = homeFeedPropsSchema.parse(props);
     this.state = valid.state;
     this.now = valid.now;
     this.objectives = valid.objectives ?? null;
+    this.agentSessions = valid.agentSessions ?? [];
   }
 
   get status(): HomeFeedStatus {
@@ -60,7 +64,7 @@ export class HomeFeed {
     return HomeFeed.newestFirst([...reviews, ...failing]);
   }
 
-  /** The viewer's pull requests merged and the releases published in the past 24 hours, grouped by the epic they moved, with at most six items on top. */
+  /** What happened in the past 24 hours: the viewer's pull requests merged, the releases published and the agent sessions completed, grouped by the epic they moved, with at most six items on top. */
   get sinceYesterday(): SinceYesterdayGroup[] {
     if (this.state.status === 'failed') return [];
     const { recentMerges, releases } = this.state.feed;
@@ -69,6 +73,7 @@ export class HomeFeed {
       merges: recentMerges,
       releases,
       objectives: this.objectives,
+      agentSessions: [...this.agentSessions],
       now: this.now,
     }).groups;
   }
