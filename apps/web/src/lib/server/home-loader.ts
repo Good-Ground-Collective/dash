@@ -9,6 +9,7 @@ import {
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
 import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
+import type { BenchOverviewsState } from '#lib/benches/bench-overview.ts';
 import type { BriefingState } from '#lib/briefing/briefing-view.ts';
 import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
 import {
@@ -16,6 +17,10 @@ import {
   type AgentSessionsState,
   MissionControlAgentSessionsLoader,
 } from '#lib/server/agents/agent-sessions-loader.ts';
+import {
+  type BenchesLoader,
+  MissionControlBenchesLoader,
+} from '#lib/server/benches/benches-loader.ts';
 import {
   type BriefingLoader,
   MissionControlBriefingLoader,
@@ -53,9 +58,11 @@ export interface HomePageData {
   briefing: BriefingState | null;
   /** `null` when signed out. A failed read is `failed`, so Agents now can say so rather than claim no agent is active. */
   agents: AgentSessionsState | null;
+  /** `null` when signed out. A failed read is `failed`, so Benches can say so rather than claim none are paired. */
+  benches: BenchOverviewsState | null;
 }
 
-/** Home's data for a signed-in person: the setup checklist, objectives, the GitHub feed and the briefing, read side by side. */
+/** Home's data for a signed-in person: the setup checklist, objectives, the GitHub feed, the briefing, agents and benches, read side by side. */
 export interface HomeLoader {
   readonly load: (event: HomeLoadEvent) => Promise<HomePageData>;
 }
@@ -65,6 +72,7 @@ export class MissionControlHomeLoader implements HomeLoader {
   private readonly reads: ObjectivePageReads;
   private readonly briefing: BriefingLoader;
   private readonly agents: AgentSessionsLoader;
+  private readonly benches: BenchesLoader;
 
   constructor(props: HomeLoaderProps) {
     const { apiBaseUrl } = homeLoaderPropsSchema.parse(props);
@@ -72,6 +80,7 @@ export class MissionControlHomeLoader implements HomeLoader {
     this.reads = new MissionControlObjectivePageReads({ apiBaseUrl });
     this.briefing = new MissionControlBriefingLoader({ apiBaseUrl });
     this.agents = new MissionControlAgentSessionsLoader({ apiBaseUrl });
+    this.benches = new MissionControlBenchesLoader({ apiBaseUrl });
   }
 
   readonly load = async (event: HomeLoadEvent): Promise<HomePageData> => {
@@ -85,6 +94,7 @@ export class MissionControlHomeLoader implements HomeLoader {
         orphans: [],
         briefing: null,
         agents: null,
+        benches: null,
       };
     }
 
@@ -96,6 +106,7 @@ export class MissionControlHomeLoader implements HomeLoader {
       orphans,
       briefing,
       agents,
+      benches,
     ] = await Promise.all([
       this.reads.checklist(event),
       this.github.read(event),
@@ -104,6 +115,7 @@ export class MissionControlHomeLoader implements HomeLoader {
       this.reads.orphans(event),
       this.briefing.read(event),
       this.agents.read(event),
+      this.benches.read(event),
     ]);
     return {
       checklist,
@@ -121,6 +133,7 @@ export class MissionControlHomeLoader implements HomeLoader {
       orphans,
       briefing,
       agents,
+      benches,
     };
   };
 }

@@ -106,6 +106,14 @@ describe('MissionControlBenchesLoader', () => {
     expect(event.requested).toContain('/api/benches/mac/metrics');
   });
 
+  it('reads the same benches for a page that already knows the person is signed in', async () => {
+    const event = Visit.of({ viewer: null });
+
+    const benches = await loader.read(event);
+
+    expect(benches.status === 'loaded' && benches.benches).toHaveLength(3);
+  });
+
   it('sends a signed-out visitor to sign in', async () => {
     await expect(loader.page(Visit.of({ viewer: null }))).rejects.toMatchObject(
       { status: 303, location: '/sign-in' },
