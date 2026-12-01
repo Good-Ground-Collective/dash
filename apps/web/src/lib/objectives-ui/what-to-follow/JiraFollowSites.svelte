@@ -27,7 +27,7 @@
 </script>
 
 <div class="jira" role="group" aria-labelledby="follow-jira-title">
-  <p class="source" id="follow-jira-title">Jira</p>
+  <h3 class="source" id="follow-jira-title">Jira</h3>
 
   {#if problem !== null}
     <p class="auth-error" role="alert">{problem}</p>

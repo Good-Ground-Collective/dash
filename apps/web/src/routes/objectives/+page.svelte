@@ -13,7 +13,7 @@
   import ObjectiveSyncList from '#lib/objectives-ui/ObjectiveSyncList.svelte';
   import ObjectivesFilterButton from '#lib/objectives-ui/ObjectivesFilterButton.svelte';
   import ObjectivesList from '#lib/objectives-ui/ObjectivesList.svelte';
-  import WhatToFollow from '#lib/objectives-ui/what-to-follow/WhatToFollow.svelte';
+  import TrackNew from '#lib/objectives-ui/what-to-follow/TrackNew.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -80,18 +80,21 @@
 
 <section class="objectives" aria-labelledby="objectives-title">
   <header class="intro">
-    <h1 id="objectives-title">Objectives</h1>
-    <p class="muted">
-      Every initiative you follow, with its progress and target date. Rows open
-      on their tracker.
-    </p>
+    <div>
+      <h1 id="objectives-title">Objectives</h1>
+      <p class="muted">
+        Every initiative you follow, with its progress and target date. Rows
+        open on their tracker.
+      </p>
+    </div>
+    <TrackNew githubConnections={data.githubConnections} />
   </header>
 
   {#if sources.length > 0}
     <ObjectiveSyncList {sources} />
   {/if}
 
-  <div class="panel">
+  <div class="panel" role="region" aria-label="Initiatives">
     {#if filterable}
       <div class="controls">
         <ObjectivesFilterButton {tokens} {visible} />
@@ -105,8 +108,6 @@
       {facets}
     />
   </div>
-
-  <WhatToFollow />
 </section>
 
 <style>
@@ -114,6 +115,14 @@
     display: grid;
     gap: var(--space-4);
     min-width: 0;
+  }
+
+  .intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 
   h1 {

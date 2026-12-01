@@ -57,6 +57,44 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+class FeedBody {
+  static connection(props: {
+    id: string;
+    kind: 'owned' | 'guest';
+    login: string;
+    accountKind: 'organization' | 'user';
+  }) {
+    return {
+      id: props.id,
+      accountLogin: props.login,
+      kind: props.kind,
+      accountKind: props.accountKind,
+      lastSyncedAt: null,
+      lastError: null,
+      truncated: null,
+    };
+  }
+
+  static of(connections: object[]) {
+    return {
+      connections,
+      reviewRequests: [],
+      myPullRequests: [],
+      recentMerges: [],
+      releases: [],
+      failedRuns: [],
+      defaultBranches: [],
+      assignedIssues: [],
+    };
+  }
+}
+
+const objectivesAnswers = {
+  '/onboarding/checklist': () => Response.json({ items: [] }),
+  '/objectives': () => Response.json(objectives),
+  '/objectives/orphans': () => Response.json({ orphans: [] }),
+};
+
 describe('MissionControlObjectivesPageLoader', () => {
   it('reads the filtered objectives, every objective and the orphans', async () => {
     const visit = new ObjectivesVisit({
@@ -86,6 +124,7 @@ describe('MissionControlObjectivesPageLoader', () => {
         githubConnected: true,
       },
       orphans: [],
+      githubConnections: { status: 'failed' },
     });
     expect(new Set(visit.objectiveQueries)).toEqual(
       new Set(['?status=active', '?status=active%2Cparked%2Cdone']),
@@ -100,6 +139,7 @@ describe('MissionControlObjectivesPageLoader', () => {
       objectives: { status: 'failed' },
       everyObjective: { status: 'failed' },
       orphans: [],
+      githubConnections: { status: 'failed' },
     });
   });
 
@@ -111,5 +151,66 @@ describe('MissionControlObjectivesPageLoader', () => {
       location: '/sign-in',
     });
     expect(visit.requested).toEqual([]);
+  });
+});
+
+describe('MissionControlObjectivesPageLoader GitHub connections', () => {
+  it('offers a picker for every owned connection of the GitHub feed, whatever the objectives say, and none for a guest one', async () => {
+    const visit = new ObjectivesVisit({
+      viewer: ada,
+      answers: {
+        ...objectivesAnswers,
+        '/integrations/github/feed': () =>
+          Response.json(
+            FeedBody.of([
+              FeedBody.connection({
+                id: 'c1',
+                kind: 'owned',
+                login: 'acme',
+                accountKind: 'organization',
+              }),
+              FeedBody.connection({
+                id: 'c2',
+                kind: 'owned',
+                login: 'ada',
+                accountKind: 'user',
+              }),
+              FeedBody.connection({
+                id: 'c3',
+                kind: 'guest',
+                login: 'friend',
+                accountKind: 'organization',
+              }),
+            ]),
+          ),
+      },
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.githubConnections).toEqual({
+      status: 'loaded',
+      connections: [
+        { id: 'c1', accountLogin: 'acme' },
+        { id: 'c2', accountLogin: 'ada' },
+      ],
+    });
+  });
+
+  it('says the connections could not be loaded, not that there are none, when the GitHub feed read fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const visit = new ObjectivesVisit({
+      viewer: ada,
+      answers: {
+        ...objectivesAnswers,
+        '/integrations/github/feed': () =>
+          new Response('down', { status: 503 }),
+      },
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.githubConnections).toEqual({ status: 'failed' });
+    expect(data.objectives.status).toBe('loaded');
   });
 });
