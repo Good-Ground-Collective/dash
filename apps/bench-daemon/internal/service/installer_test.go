@@ -355,7 +355,7 @@ func TestInstallOnLaunchdWaitsForTheServiceToUnloadBeforeBootstrapping(t *testin
 		name         string
 		script       map[string][]error
 		wantCommands []string
-		wantErr      string
+		wantErr      []string
 	}{
 		{
 			name:         "not loaded",
@@ -382,7 +382,7 @@ func TestInstallOnLaunchdWaitsForTheServiceToUnloadBeforeBootstrapping(t *testin
 				"launchctl bootstrap": {exitError(5)},
 			},
 			wantCommands: []string{print, bootstrap, bootstrap},
-			wantErr:      "exit status 5",
+			wantErr:      []string{"exit status 5", "the service is not loaded", bootstrap},
 		},
 		{
 			name: "bootstrap fails for another reason",
@@ -391,7 +391,7 @@ func TestInstallOnLaunchdWaitsForTheServiceToUnloadBeforeBootstrapping(t *testin
 				"launchctl bootstrap": {exitError(1)},
 			},
 			wantCommands: []string{print, bootstrap},
-			wantErr:      "exit status 1",
+			wantErr:      []string{"exit status 1"},
 		},
 	}
 	for _, test := range tests {
@@ -408,14 +408,17 @@ func TestInstallOnLaunchdWaitsForTheServiceToUnloadBeforeBootstrapping(t *testin
 			if diff := cmp.Diff(want, runner.Commands()); diff != "" {
 				t.Errorf("commands run differ (-want +got):\n%s", diff)
 			}
-			if test.wantErr == "" {
+			if len(test.wantErr) == 0 {
 				if err != nil {
 					t.Errorf("Install() failed: %v", err)
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
-				t.Errorf("Install() error = %v, want it to contain %q", err, test.wantErr)
+			for _, wantErr := range test.wantErr {
+				wantErr = strings.ReplaceAll(wantErr, "{unit}", unitPath)
+				if err == nil || !strings.Contains(err.Error(), wantErr) {
+					t.Errorf("Install() error = %v, want it to contain %q", err, wantErr)
+				}
 			}
 		})
 	}
@@ -427,7 +430,7 @@ func TestInstallOnLaunchdFailsNamingTheLabelWhenTheServiceNeverUnloads(t *testin
 	err := installer.Install(t.Context(), false)
 
 	wantManual := "launchctl bootstrap gui/501 " + installer.Definition.UnitPath()
-	for _, want := range []string{"com.good-ground-collective.dash.bench-daemon did not unload", wantManual} {
+	for _, want := range []string{"com.good-ground-collective.dash.bench-daemon is still loaded", wantManual} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Install() error = %v, want it to contain %q", err, want)
 		}

@@ -47,7 +47,8 @@ func (i Installer) Installed() bool {
 // Install writes the service file and starts the service. A service that is
 // already installed is stopped first so the new file takes effect. Where the
 // service manager unloads asynchronously, install waits for the unload and
-// retries once a start that raced it. With dryRun it prints the file and the commands instead and changes nothing.
+// retries once a start that raced it. With dryRun it prints the file and the
+// commands instead and changes nothing.
 func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	unit, err := i.Definition.Render()
 	if err != nil {
@@ -133,8 +134,8 @@ func (i Installer) waitUnloaded(ctx context.Context, check LoadCheck) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-deadline.C:
-			return fmt.Errorf("%s did not unload within %s, so the service is not running; load it yourself with `%s`",
-				check.Name, timeout, i.manualStart())
+			return fmt.Errorf("%s is still loaded after %s; once `%s` fails, load it yourself with `%s`",
+				check.Name, timeout, check.Command, i.manualStart())
 		case <-time.After(i.pollInterval()):
 		}
 	}
@@ -168,7 +169,14 @@ func (i Installer) start(ctx context.Context, dryRun bool, command Command) erro
 		return ctx.Err()
 	case <-time.After(i.pollInterval()):
 	}
-	return i.run(ctx, dryRun, command)
+
+	if err := i.run(ctx, dryRun, command); err != nil {
+		if racedUnload(err) {
+			return fmt.Errorf("the service is not loaded; load it yourself with `%s`: %w", i.manualStart(), err)
+		}
+		return err
+	}
+	return nil
 }
 
 func racedUnload(err error) bool {
