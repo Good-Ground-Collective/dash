@@ -70,6 +70,34 @@ func TestCollectKeyPollsUntilApproved(t *testing.T) {
 			answers:   []dashtest.Answer{dashtest.SlowDown(), dashtest.Pending(), dashtest.Approved()},
 			wantWaits: []time.Duration{5 * time.Second, 10 * time.Second, 10 * time.Second},
 		},
+		{
+			name:      "a bare 429 slows polling like slow down",
+			answers:   []dashtest.Answer{dashtest.TooManyRequests(""), dashtest.Pending(), dashtest.Approved()},
+			wantWaits: []time.Duration{5 * time.Second, 10 * time.Second, 10 * time.Second},
+		},
+		{
+			name:      "a 429 with Retry-After waits that long once",
+			answers:   []dashtest.Answer{dashtest.TooManyRequests("30"), dashtest.Pending(), dashtest.Approved()},
+			wantWaits: []time.Duration{5 * time.Second, 30 * time.Second, 5 * time.Second},
+		},
+		{
+			name:      "a Retry-After shorter than the interval does not speed polling up",
+			answers:   []dashtest.Answer{dashtest.TooManyRequests("1"), dashtest.Approved()},
+			wantWaits: []time.Duration{5 * time.Second, 5 * time.Second},
+		},
+		{
+			name:      "a Retry-After beyond a minute is cut to a minute",
+			answers:   []dashtest.Answer{dashtest.TooManyRequests("3600"), dashtest.Approved()},
+			wantWaits: []time.Duration{5 * time.Second, 60 * time.Second},
+		},
+		{
+			name: "a 429 that also names slow down keeps slowing polling",
+			answers: []dashtest.Answer{
+				{Status: http.StatusTooManyRequests, Body: `{"error":"slow_down"}`},
+				dashtest.Approved(),
+			},
+			wantWaits: []time.Duration{5 * time.Second, 10 * time.Second},
+		},
 	}
 
 	for _, tt := range tests {
@@ -259,5 +287,20 @@ func TestPairedNeverPrintsTheKey(t *testing.T) {
 
 	if got, want := paired.String(), `bench "bench-7"`; got != want {
 		t.Errorf("String() = %q, want %q", got, want)
+	}
+}
+
+func TestCollectKeyStillExpiresAfterThrottling(t *testing.T) {
+	server := dashtest.New(t, dashtest.Options{PollAnswers: []dashtest.Answer{dashtest.TooManyRequests("30"), dashtest.Expired()}})
+	client := newClient(t, server.URL, &recordedWaits{})
+	code, err := client.RequestCode(t.Context())
+	if err != nil {
+		t.Fatalf("RequestCode() failed: %v", err)
+	}
+
+	_, err = client.CollectKey(t.Context(), code)
+
+	if !errors.Is(err, pairing.ErrExpired) {
+		t.Errorf("CollectKey() error = %v, want %v", err, pairing.ErrExpired)
 	}
 }
