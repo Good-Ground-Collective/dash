@@ -113,6 +113,17 @@ test('the list has a card for each bench with whether it is up and how busy it i
   await expect(fresh).toContainText('Operating system not reported yet');
 });
 
+test('a bench card has a plain edge, not a coloured left border', async () => {
+  await Benches.openList();
+  const card = Benches.card('Studio Mac');
+  const { color, width } = await card.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { color: style.borderTopColor, width: style.borderTopWidth };
+  });
+  await expect(card).toHaveCSS('border-left-color', color);
+  await expect(card).toHaveCSS('border-left-width', width);
+});
+
 test('the matrix lists each harness’s installed version on each bench', async () => {
   await Benches.openList();
 
@@ -312,21 +323,16 @@ test('at 390 px the list and a bench page reflow without sideways scroll', async
 
   await Benches.openList();
   expect(await Benches.overflow()).toBeLessThanOrEqual(0);
+  const matrix = Benches.matrix('Harness versions on each bench');
   await Benches.expectTapTargets([
     Benches.card('Studio Mac').getByRole('link', { name: 'Studio Mac' }),
-    Benches.matrix('Harness versions on each bench').getByRole('link', {
-      name: 'Studio Mac',
-    }),
+    matrix.getByRole('link', { name: 'Studio Mac' }),
   ]);
-  await expect(
-    Benches.matrix('Harness versions on each bench').locator(
-      'tr[data-bench="studio-mac"]',
-    ),
-  ).toContainText('codex');
+  await expect(matrix.locator('tr[data-bench="studio-mac"]')).toContainText(
+    'codex',
+  );
   await Benches.expectTapTargets([
-    Benches.matrix('Harness versions on each bench')
-      .getByRole('button', { name: /^Update/u })
-      .first(),
+    matrix.getByRole('button', { name: /^Update/u }).first(),
   ]);
 
   await Benches.openBench('studio-mac');

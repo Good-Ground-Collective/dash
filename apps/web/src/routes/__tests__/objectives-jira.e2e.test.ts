@@ -38,6 +38,23 @@ test('a followed Jira idea shows a Jira chip linking to its issue', async () => 
   );
 });
 
+test('a Jira epic under its initiative carries no source chip, while a standalone Jira epic has exactly one', async () => {
+  await objectives.open();
+
+  const epic = objectives
+    .epics('Faster onboarding')
+    .locator('li.epic')
+    .filter({ hasText: 'Guided setup' });
+  await expect(epic).toHaveCount(1);
+  await expect(epic.getByText('Jira', { exact: true })).toHaveCount(0);
+
+  const standalone = objectives
+    .main()
+    .locator('li.initiative')
+    .filter({ has: page.getByRole('heading', { name: /Standalone epic/u }) });
+  await expect(standalone.getByText('Jira', { exact: true })).toHaveCount(1);
+});
+
 test('a Jira row’s overlay notes name Jira, not GitHub', async () => {
   await objectives.open();
 

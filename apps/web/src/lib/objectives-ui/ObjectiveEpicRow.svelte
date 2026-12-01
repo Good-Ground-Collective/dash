@@ -40,9 +40,6 @@
           {/if}
         </span>
         <span class="title">{row.title}</span>
-        {#if row.sourceChip !== null}
-          <Chip tone="neutral">{row.sourceChip}</Chip>
-        {/if}
         {#if row.dueAfterInitiative}
           <Chip tone="warn">Due after its initiative</Chip>
         {/if}
