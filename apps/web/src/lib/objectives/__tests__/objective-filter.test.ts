@@ -47,4 +47,13 @@ describe('ObjectiveFilter', () => {
       }),
     ]);
   });
+
+  it('keeps an empty `show` in the link when the page remembers its filter, so clearing it is remembered too', () => {
+    const filter = new ObjectiveFilter({
+      url: new URL('/objectives?show=parked', 'http://localhost'),
+      remembers: true,
+    });
+
+    expect(filter.options[0]?.href).toBe('/objectives?show=');
+  });
 });

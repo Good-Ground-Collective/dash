@@ -3,6 +3,8 @@ import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 import {
   type Objectives,
+  type ObjectivesFilter,
+  objectivesFilterSchema,
   type ObjectiveStatus,
   objectivesSchema,
   type OrphanedObjective,
@@ -37,6 +39,10 @@ export interface ObjectivesClient {
   list(props: { statuses: readonly ObjectiveStatus[] }): Promise<Objectives>;
   /** Rejects with code `TRACKER_OWNS_FIELD` (409) when the tracker already sets a field, `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   editOverlay(props: { id: string; changes: OverlayChanges }): Promise<Overlay>;
+  /** The filter the person last chose on /objectives, empty for a person who never chose. */
+  filter(): Promise<ObjectivesFilter>;
+  /** Stores the person's filter as the one /objectives opens on. */
+  saveFilter(props: { filter: ObjectivesFilter }): Promise<ObjectivesFilter>;
   /** The overlays whose initiative or epic left the person's trackers, newest first. */
   listOrphans(): Promise<OrphanedObjective[]>;
   /** Rejects with code `ORPHAN_NOT_FOUND` (404), `OBJECTIVE_NOT_FOUND` (404) for a move target outside the person's connections, `TARGET_HAS_OVERLAY` (409) for a target with settings of its own. */
@@ -46,7 +52,7 @@ export interface ObjectivesClient {
   }): Promise<OrphanResolved>;
 }
 
-/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay` and the orphan routes with credentials, from the web server. */
+/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay`, `/objectives/settings` and the orphan routes with credentials, from the web server. */
 export class HttpObjectives implements ObjectivesClient {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -89,6 +95,41 @@ export class HttpObjectives implements ObjectivesClient {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     return this.endpoint.read({ path, response, schema: overlaySchema });
+  }
+
+  async filter(): Promise<ObjectivesFilter> {
+    const path = 'objectives/settings';
+    const response = await this.fetcher(this.endpoint.url(path), {
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: objectivesFilterSchema,
+    });
+  }
+
+  async saveFilter(props: {
+    filter: ObjectivesFilter;
+  }): Promise<ObjectivesFilter> {
+    const path = 'objectives/settings';
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'PUT',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(objectivesFilterSchema.parse(props.filter)),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: objectivesFilterSchema,
+    });
   }
 
   async listOrphans(): Promise<OrphanedObjective[]> {

@@ -1,5 +1,7 @@
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { StubRequest } from '#support/stub-request.ts';
+import { ObjectivesFilterStub } from './objectives-filter-stub.ts';
 import {
   acmeConnectionId,
   ObjectivesItems,
@@ -44,6 +46,7 @@ interface StubJson {
 
 /**
  * Mission Control's `GET /objectives` and `PATCH /objectives/:id/overlay` for `MissionControlStub`.
+ * `GET` and `PUT /objectives/settings` keep the one filter the page last saved, and `POST /objectives/__stub/clear-filter` clears it.
  * Until a scenario is picked, objectives follow GitHub: none while it isn't connected, the
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed,
@@ -61,6 +64,7 @@ export class ObjectivesStub {
   private overlays = ObjectivesStub.seededOverlays();
   private claimed = new Set<string>();
   private orphans = new Map<string, StubOrphan>();
+  private readonly filter = new ObjectivesFilterStub();
 
   constructor(props: {
     githubConnected: () => boolean;
@@ -75,6 +79,7 @@ export class ObjectivesStub {
     this.overlays = ObjectivesStub.seededOverlays();
     this.claimed = new Set();
     this.orphans = new Map();
+    this.filter.reset();
   }
 
   /** Whether any initiative exists in any status, as the setup checklist asks. */
@@ -82,14 +87,18 @@ export class ObjectivesStub {
     return this.current() === 'populated';
   }
 
-  /** `body` is the request's, already read. */
-  serve(props: {
-    body: string;
+  async serve(props: {
+    request: IncomingMessage;
     response: ServerResponse;
     url: URL;
     signedIn: boolean;
-  }): void {
-    const reply = this.route(props);
+  }): Promise<void> {
+    const reply = this.route({
+      method: props.request.method ?? 'GET',
+      body: await StubRequest.body(props.request),
+      url: props.url,
+      signedIn: props.signedIn,
+    });
     props.response.writeHead(reply.status, {
       'content-type': 'application/json',
     });
@@ -97,11 +106,23 @@ export class ObjectivesStub {
   }
 
   private route(props: {
+    method: string;
     body: string;
     url: URL;
     signedIn: boolean;
   }): StubJson {
     const { url } = props;
+    const filter = this.filter.answer({
+      pathname: url.pathname,
+      method: props.method,
+      body: props.body,
+    });
+    if (
+      filter !== null &&
+      (props.signedIn || url.pathname.includes('__stub'))
+    ) {
+      return filter;
+    }
     if (url.pathname === '/objectives/__stub/scenario') {
       this.scenario = scenarioSchema.parse(url.searchParams.get('name'));
       return { status: 200, body: { scenario: this.scenario } };
@@ -111,24 +132,8 @@ export class ObjectivesStub {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
     }
-    if (url.pathname === '/objectives/__stub/orphan') {
-      const id = url.searchParams.get('id') ?? '';
-      this.orphans.set(id, {
-        title: url.searchParams.get('title'),
-        kept: false,
-        overlay: {
-          parked: true,
-          manualProgress: null,
-          priority: 'P2',
-          dueDate: null,
-        },
-      });
-      return { status: 200, body: { orphans: [...this.orphans.keys()] } };
-    }
-    if (url.pathname === '/objectives/__stub/vanish') {
-      this.orphans.delete(url.searchParams.get('id') ?? '');
-      return { status: 200, body: { orphans: [...this.orphans.keys()] } };
-    }
+    const orphaned = this.orphanHook(url);
+    if (orphaned !== null) return orphaned;
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
@@ -152,6 +157,28 @@ export class ObjectivesStub {
     }
     const statuses = (url.searchParams.get('status') ?? 'active').split(',');
     return { status: 200, body: this.list(statuses) };
+  }
+
+  private orphanHook(url: URL): StubJson | null {
+    if (url.pathname === '/objectives/__stub/orphan') {
+      const id = url.searchParams.get('id') ?? '';
+      this.orphans.set(id, {
+        title: url.searchParams.get('title'),
+        kept: false,
+        overlay: {
+          parked: true,
+          manualProgress: null,
+          priority: 'P2',
+          dueDate: null,
+        },
+      });
+      return { status: 200, body: { orphans: [...this.orphans.keys()] } };
+    }
+    if (url.pathname === '/objectives/__stub/vanish') {
+      this.orphans.delete(url.searchParams.get('id') ?? '');
+      return { status: 200, body: { orphans: [...this.orphans.keys()] } };
+    }
+    return null;
   }
 
   private list(statuses: readonly string[]) {

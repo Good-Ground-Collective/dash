@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
+import type { ObjectivesFilter } from '#lib/api/objectives-contracts.ts';
 
 class RecordingFetch {
   readonly calls: { url: string; init: RequestInit | undefined }[] = [];
@@ -81,5 +82,35 @@ describe('HttpObjectives', () => {
       status: 409,
       code: 'TRACKER_OWNS_FIELD',
     });
+  });
+});
+
+describe('HttpObjectives filter', () => {
+  it('reads and saves the filter at the settings path', async () => {
+    const chosen: ObjectivesFilter = {
+      show: ['done'],
+      priority: [],
+      due: ['week'],
+      source: [],
+    };
+    const recording = new RecordingFetch({
+      response: () => Response.json(chosen),
+    });
+    const client = new HttpObjectives({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: recording.fetch,
+    });
+
+    await expect(client.filter()).resolves.toEqual(chosen);
+    await expect(client.saveFilter({ filter: chosen })).resolves.toEqual(
+      chosen,
+    );
+
+    expect(recording.calls.map(({ url }) => url)).toEqual([
+      'https://api.example.test/mc/objectives/settings',
+      'https://api.example.test/mc/objectives/settings',
+    ]);
+    expect(recording.calls[1]?.init?.method).toBe('PUT');
+    expect(recording.calls[1]?.init?.body).toBe(JSON.stringify(chosen));
   });
 });

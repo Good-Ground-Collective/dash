@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { dueBuckets } from '#lib/api/objectives-contracts.ts';
 
-export const dueBuckets = ['overdue', 'week', 'later', 'none'] as const;
+export { dueBuckets };
 
 export type DueBucket = (typeof dueBuckets)[number];
 

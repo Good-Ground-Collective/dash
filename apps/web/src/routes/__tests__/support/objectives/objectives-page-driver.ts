@@ -27,7 +27,11 @@ export class ObjectivesPageDriver {
     }
   }
 
+  /** Opens `/objectives`, first forgetting any filter an earlier test left saved. */
   async open(query = ''): Promise<void> {
+    await this.page.request.post(
+      `${this.props.missionControl}/objectives/__stub/clear-filter`,
+    );
     await this.page.goto(`/objectives${query}`);
     await expect(
       this.page.getByRole('heading', { level: 1, name: 'Objectives' }),
