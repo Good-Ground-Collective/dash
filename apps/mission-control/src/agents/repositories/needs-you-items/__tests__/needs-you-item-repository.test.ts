@@ -214,3 +214,48 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository dismissal',
+  () => {
+    it('dismisses only a stopped_responding item, finds it afterwards, and opens a new one for a later loss', async () => {
+      const { needsYou } = AgentRecordsDatabase.required(store);
+      const asked = await needsYou.open({
+        ...session,
+        agentId: 'plan-1',
+        question,
+        kind,
+      });
+      const lost = await needsYou.open({
+        ...session,
+        agentId: null,
+        question: null,
+        kind: 'stopped_responding',
+      });
+
+      const refused = await needsYou.dismissStopped({ id: asked?.id ?? '' });
+      const dismissed = await needsYou.dismissStopped({ id: lost?.id ?? '' });
+      const again = await needsYou.dismissStopped({ id: lost?.id ?? '' });
+      const found = await needsYou.findAgentItem({ id: lost?.id ?? '' });
+      const lostAgain = await needsYou.open({
+        ...session,
+        agentId: null,
+        question: null,
+        kind: 'stopped_responding',
+      });
+
+      expect(refused).toEqual([]);
+      expect(dismissed).toMatchObject([{ id: lost?.id }]);
+      expect(again).toEqual([]);
+      expect(found).toMatchObject({
+        id: lost?.id,
+        resolvedAt: expect.any(String),
+      });
+      expect(lostAgain?.id).not.toBe(lost?.id);
+      expect(await needsYou.listOpen(viewer)).toMatchObject([
+        { id: lostAgain?.id },
+        { id: asked?.id },
+      ]);
+    });
+  },
+);

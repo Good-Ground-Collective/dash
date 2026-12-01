@@ -230,6 +230,19 @@ export class InMemoryNeedsYouItems
     );
   }
 
+  async findAgentItem(props: { id: string }) {
+    const found = this.items.find((item) => item.id === props.id);
+    return found !== undefined && InMemoryNeedsYouItems.isAgentItem(found)
+      ? this.withCurrentWhere(found)
+      : null;
+  }
+
+  async dismissStopped(props: { id: string }): Promise<AgentNeedsYouItem[]> {
+    return this.resolveWhere(
+      (item) => item.id === props.id && item.kind === 'stopped_responding',
+    );
+  }
+
   async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
     return this.items
       .filter(

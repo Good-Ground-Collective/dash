@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
@@ -7,20 +7,16 @@ import type {
   NeedsYouItem,
   ObjectiveNeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
-import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
 import {
   type AgentNeedsYouKind,
   agentNeedsYouKinds,
 } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import {
-  agentSessionTable,
-  parentAgentId,
-} from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
-import {
   type DueJiraIssue,
   type JiraDueReplacement,
   NeedsYouItemJiraIssues,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-jira-issues.ts';
+import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/needs-you-item-listing.ts';
 import { NeedsYouItemObjectives } from '#src/agents/repositories/needs-you-items/needs-you-item-objectives.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
@@ -32,9 +28,6 @@ import type {
   Database,
   DatabaseExecutor,
 } from '#src/platform/services/database/database.ts';
-
-/** The most open items `listOpen` answers. */
-const openItemLimit = 100;
 
 const drizzleNeedsYouItemRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -73,6 +66,13 @@ export interface NeedsYouItemRepository {
   resolveStopped(props: {
     reportedBy: string;
     sessionId: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem[]>;
+  /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item. */
+  findAgentItem(props: { id: string }): Promise<AgentNeedsYouItem | null>;
+  /** Dismisses the open `stopped_responding` item with this id, which resolves it for good, and answers it, or nothing when it is not open or is of another kind. A later loss of the session opens a new item, as `open` does for any resolved one. Runs on `transaction` when given. */
+  dismissStopped(props: {
+    id: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
   /** Opens an `orphaned_objective` item for the person unless that objective already has an open one, and answers `null` when it has. Runs on `transaction` when given. */
@@ -119,7 +119,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     const executor = props.transaction ?? this.database.orm;
     if (
       props.agentId !== null &&
-      (await DrizzleNeedsYouItemRepository.parentEnded({
+      (await NeedsYouItemSessions.parentEnded({
         executor,
         reportedBy: props.reportedBy,
         sessionId: props.sessionId,
@@ -205,7 +205,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     sessionId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<void> {
-    await DrizzleNeedsYouItemRepository.parentEnded({
+    await NeedsYouItemSessions.parentEnded({
       executor: props.transaction ?? this.database.orm,
       reportedBy: props.reportedBy,
       sessionId: props.sessionId,
@@ -257,40 +257,42 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     );
   }
 
-  async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
+  async findAgentItem(props: {
+    id: string;
+  }): Promise<AgentNeedsYouItem | null> {
     const rows = await this.database.orm
       .select()
       .from(needsYouItemTable)
       .where(
         and(
-          isNull(needsYouItemTable.resolvedAt),
-          or(
-            inArray(needsYouItemTable.kind, agentNeedsYouKinds),
-            eq(needsYouItemTable.ownerUserId, props.userId),
-          ),
+          eq(needsYouItemTable.id, props.id),
+          inArray(needsYouItemTable.kind, agentNeedsYouKinds),
         ),
-      )
-      .orderBy(desc(needsYouItemTable.openedAt), desc(needsYouItemTable.id))
-      .limit(openItemLimit);
-
-    const agentRows = rows.filter(({ kind }) =>
-      NeedsYouItemRows.isAgentKind(kind),
-    );
-    const agentItems = await NeedsYouItemSessions.itemsOf({
+      );
+    const [item] = await NeedsYouItemSessions.itemsOf({
       executor: this.database.orm,
-      rows: agentRows,
+      rows,
     });
-    const agentItemsById = new Map(agentItems.map((item) => [item.id, item]));
+    return item ?? null;
+  }
 
-    return rows.flatMap((row): NeedsYouItem[] => {
-      if (row.kind === 'orphaned_objective') {
-        return [NeedsYouItemRows.objectiveItem(row)];
-      }
-      if (row.kind === 'jira_due_issue') {
-        return [NeedsYouItemRows.jiraDueItem(row)];
-      }
-      const item = agentItemsById.get(row.id);
-      return item === undefined ? [] : [item];
+  async dismissStopped(props: {
+    id: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem[]> {
+    return this.resolveWhere(
+      and(
+        eq(needsYouItemTable.id, props.id),
+        eq(needsYouItemTable.kind, 'stopped_responding'),
+      ),
+      props.transaction,
+    );
+  }
+
+  async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
+    return NeedsYouItemListing.openFor({
+      executor: this.database.orm,
+      userId: props.userId,
     });
   }
 
@@ -305,25 +307,5 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       .where(and(scope, isNull(needsYouItemTable.resolvedAt)))
       .returning();
     return NeedsYouItemSessions.itemsOf({ executor, rows });
-  }
-
-  /** Reads the session's own row `FOR SHARE`, so its ending heartbeat's upsert waits for the caller's transaction. */
-  private static async parentEnded(props: {
-    executor: DatabaseExecutor;
-    reportedBy: string;
-    sessionId: string;
-  }): Promise<boolean> {
-    const [parent] = await props.executor
-      .select({ status: agentSessionTable.status })
-      .from(agentSessionTable)
-      .where(
-        and(
-          eq(agentSessionTable.reportedBy, props.reportedBy),
-          eq(agentSessionTable.sessionId, props.sessionId),
-          eq(agentSessionTable.agentId, parentAgentId),
-        ),
-      )
-      .for('share');
-    return parent !== undefined && endingStatuses.includes(parent.status);
   }
 }

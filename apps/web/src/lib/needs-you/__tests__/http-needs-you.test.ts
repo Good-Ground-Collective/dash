@@ -76,3 +76,52 @@ describe('HttpNeedsYou', () => {
     );
   });
 });
+
+describe('HttpNeedsYou dismiss', () => {
+  const lost = {
+    ...wire.items[0],
+    id: 'aaaaaaaa-0000-4000-8000-000000000002',
+    kind: 'stopped_responding',
+    question: null,
+    resolvedAt: '2026-11-27T12:30:00.000+00:00',
+  };
+
+  it('posts the dismissal with credentials and answers the resolved item', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json(lost),
+    });
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: recording.fetch,
+    });
+
+    const dismissed = await needsYou.dismiss({ id: lost.id });
+
+    expect(recording.calls[0]?.url).toBe(
+      `https://api.example.test/mc/api/needs-you/${lost.id}/dismiss`,
+    );
+    expect(recording.calls[0]?.init).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+    });
+    expect(dismissed).toMatchObject({
+      kind: 'stopped_responding',
+      resolvedAt: expect.any(Date),
+    });
+  });
+
+  it('rejects with Mission Control’s code when it refuses', async () => {
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({ code: 'NEEDS_YOU_ITEM_NOT_YOURS' }, { status: 403 }),
+      }).fetch,
+    });
+
+    await expect(needsYou.dismiss({ id: lost.id })).rejects.toMatchObject({
+      status: 403,
+      code: 'NEEDS_YOU_ITEM_NOT_YOURS',
+    });
+  });
+});

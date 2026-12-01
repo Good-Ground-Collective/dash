@@ -50,6 +50,18 @@ class Surfaces {
     return lines.map((text) => text.replace(/\s+/gu, ' ').trim());
   }
 
+  static async expectEverySurfaceToShow(count: number): Promise<void> {
+    await expect(Surfaces.homeRows()).toHaveCount(count);
+    await expect(
+      page.getByRole('button', { name: `Needs you, ${String(count)} waiting` }),
+    ).toBeVisible();
+    await page.goto('/agents');
+    await briefing.listening();
+    await expect(Surfaces.agentsTile().locator('dd')).toHaveText(String(count));
+    await page.goto('/');
+    await briefing.listening();
+  }
+
   static agentsTile(): ReturnType<Page['locator']> {
     return page.locator('dl.stats .tile', { hasText: 'Need you' });
   }
@@ -110,4 +122,61 @@ test('the Agents tile shows the same count as the bubble and Home', async () => 
   const bubble = await BubbleCount.read(page);
   expect(bubble).toBe(String(expectedCount));
   await expect(Surfaces.agentsTile().locator('dd')).toHaveText(bubble);
+});
+
+/** The count each surface shows after the lost agent is dismissed. */
+const countAfterDismissal = expectedCount - 1;
+
+test('dismissing the lost agent on Home drops the bubble, Home and the Agents tile by one, and stays gone after a reload', async () => {
+  await page.goto('/');
+  await briefing.listening();
+  await expect(Surfaces.homeRows()).toHaveCount(expectedCount);
+  const lost = Surfaces.homeRows().filter({ hasText: 'Stopped responding' });
+  await expect(
+    Surfaces.homeRows().getByRole('button', { name: 'Dismiss' }),
+  ).toHaveCount(1);
+
+  await lost.getByRole('button', { name: 'Dismiss' }).click();
+
+  await expect(Surfaces.homeRows()).toHaveCount(countAfterDismissal);
+  await Surfaces.expectEverySurfaceToShow(countAfterDismissal);
+  await page.reload();
+  await briefing.listening();
+  await expect(Surfaces.homeRows()).toHaveCount(countAfterDismissal);
+});
+
+test('a failed dismissal leaves the lost agent in the panel and says so', async () => {
+  await Surfaces.open('stopped');
+  await page.goto('/');
+  await briefing.listening();
+  await expect(Surfaces.homeRows()).toHaveCount(expectedCount);
+  await page.request.post(
+    `${missionControl}/api/needs-you/__stub/fail-dismiss`,
+  );
+  await Surfaces.openBubble();
+  const lost = Surfaces.bubblePanel()
+    .locator('ul.items > li')
+    .filter({ hasText: 'Stopped responding' });
+
+  await lost.getByRole('button', { name: 'Dismiss' }).click();
+
+  await expect(lost.getByRole('alert')).toContainText('Couldn’t dismiss');
+  await expect(Surfaces.bubblePanel().locator('ul.items > li')).toHaveCount(
+    expectedCount,
+  );
+  await lost.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(Surfaces.bubblePanel().locator('ul.items > li')).toHaveCount(
+    countAfterDismissal,
+  );
+});
+
+test('only the lost agent has a Dismiss button in the panel', async () => {
+  await Surfaces.open('stopped');
+  await page.goto('/');
+  await briefing.listening();
+  await Surfaces.openBubble();
+
+  await expect(
+    Surfaces.bubblePanel().getByRole('button', { name: 'Dismiss' }),
+  ).toHaveCount(1);
 });

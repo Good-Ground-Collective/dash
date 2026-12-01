@@ -1,8 +1,14 @@
 import { createSubscriber } from 'svelte/reactivity';
 import { z } from 'zod';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
-import type { NeedsYouReads } from '#lib/needs-you/http-needs-you.ts';
-import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+import type {
+  NeedsYouDismissals,
+  NeedsYouReads,
+} from '#lib/needs-you/http-needs-you.ts';
+import type {
+  AgentNeedsYouItem,
+  NeedsYouItem,
+} from '#lib/needs-you/needs-you-contracts.ts';
 import { NeedsYouLiveEvents } from '#lib/needs-you/needs-you-live-events.ts';
 import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
 import { OpenNeedsYouItems } from '#lib/needs-you/open-needs-you-items.ts';
@@ -25,6 +31,9 @@ export const liveNeedsYouPropsSchema = z.object({
   reads: z.custom<NeedsYouReads>(
     (value) => value instanceof Object && 'listOpen' in value,
   ),
+  dismissals: z.custom<NeedsYouDismissals>(
+    (value) => value instanceof Object && 'dismiss' in value,
+  ),
 });
 
 export type LiveNeedsYouProps = z.input<typeof liveNeedsYouPropsSchema>;
@@ -37,6 +46,8 @@ export interface NeedsYouFeed {
   where(item: NeedsYouItem): string | null;
   /** Replaces the list with what the server just rendered, unless a live event landed since the last read of the list. Then the snapshot may be older than the event, so the list is read again instead. `null` is a client navigation, where the server skipped the read: the list stays as it is. */
   reset(props: { items: readonly NeedsYouItem[] | null }): void;
+  /** Dismisses a lost agent's item in Mission Control and drops it from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
+  dismiss(item: AgentNeedsYouItem): Promise<void>;
   /** Follows Mission Control's live events until the returned function is called. */
   start(): () => void;
 }
@@ -45,6 +56,7 @@ export interface NeedsYouFeed {
 export class LiveNeedsYou implements NeedsYouFeed {
   private readonly stream: LiveEventStream;
   private readonly reads: NeedsYouReads;
+  private readonly dismissals: NeedsYouDismissals;
   private readonly changed = new Set<() => void>();
   private readonly track = createSubscriber((update) => {
     this.changed.add(update);
@@ -61,6 +73,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
     const valid = liveNeedsYouPropsSchema.parse(props);
     this.stream = valid.stream;
     this.reads = valid.reads;
+    this.dismissals = valid.dismissals;
     this.open = OpenNeedsYouItems.of(valid.initial);
   }
 
@@ -88,6 +101,12 @@ export class LiveNeedsYou implements NeedsYouFeed {
     }
     this.replace(OpenNeedsYouItems.of(props.items));
     this.changesAtLastRead = this.changes;
+  }
+
+  async dismiss(item: AgentNeedsYouItem): Promise<void> {
+    const resolved = await this.dismissals.dismiss({ id: item.id });
+    this.record({ type: 'resolved', item: resolved });
+    this.replace(this.open.resolved(resolved));
   }
 
   start(): () => void {

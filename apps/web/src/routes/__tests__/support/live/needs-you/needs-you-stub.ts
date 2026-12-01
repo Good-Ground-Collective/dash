@@ -1,4 +1,4 @@
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import {
   NeedsYouItems,
@@ -25,6 +25,8 @@ interface StubJson {
   body: object;
 }
 
+const dismissPath = /^\/api\/needs-you\/([^/]+)\/dismiss$/u;
+
 const itemNameSchema = z.enum(NeedsYouItems.NAMES);
 
 /**
@@ -32,12 +34,14 @@ const itemNameSchema = z.enum(NeedsYouItems.NAMES);
  * `needs-you.resolved` on the shared event stream. `POST /api/needs-you/__stub/scenario?name=`
  * sets the open items to `empty`, `one`, `several` or `orphans` without any event, `POST
  * /api/needs-you/__stub/open?item=` opens a named item as a heartbeat would, `POST
- * /api/needs-you/__stub/resolve?item=` resolves it, and `POST /api/needs-you/__stub/fail` makes
- * the next list answer 503 once.
+ * /api/needs-you/__stub/resolve?item=` resolves it, `POST /api/needs-you/__stub/fail` makes
+ * the next list answer 503 once, and `POST /api/needs-you/__stub/fail-dismiss` does the same for
+ * the next `POST /api/needs-you/:id/dismiss`, which resolves a lost agent's item.
  */
 export class NeedsYouStub {
   private open = new Map<string, StubNeedsYouItem>();
   private failNext = false;
+  private failNextDismiss = false;
   private readonly events: NeedsYouEvents;
 
   constructor(props: { events: NeedsYouEvents }) {
@@ -47,6 +51,7 @@ export class NeedsYouStub {
   reset(): void {
     this.open = new Map();
     this.failNext = false;
+    this.failNextDismiss = false;
   }
 
   /** The sessions behind the open items that have one, for the Agents stub to list. */
@@ -58,6 +63,7 @@ export class NeedsYouStub {
   }
 
   serve(props: {
+    request: IncomingMessage;
     response: ServerResponse;
     url: URL;
     signedIn: boolean;
@@ -69,7 +75,11 @@ export class NeedsYouStub {
     props.response.end(JSON.stringify(reply.body));
   }
 
-  private route(props: { url: URL; signedIn: boolean }): StubJson {
+  private route(props: {
+    request: IncomingMessage;
+    url: URL;
+    signedIn: boolean;
+  }): StubJson {
     const { pathname, searchParams } = props.url;
     if (pathname === '/api/needs-you/__stub/scenario') {
       const name = scenarioSchema.parse(searchParams.get('name'));
@@ -91,6 +101,14 @@ export class NeedsYouStub {
       this.failNext = true;
       return { status: 200, body: { failing: true } };
     }
+    if (pathname === '/api/needs-you/__stub/fail-dismiss') {
+      this.failNextDismiss = true;
+      return { status: 200, body: { failing: true } };
+    }
+    const dismissing = dismissPath.exec(pathname);
+    if (dismissing !== null && props.request.method === 'POST') {
+      return this.dismisses(dismissing[1] ?? '');
+    }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
@@ -102,6 +120,22 @@ export class NeedsYouStub {
       right.openedAt.localeCompare(left.openedAt),
     );
     return { status: 200, body: { items } };
+  }
+
+  private dismisses(id: string): StubJson {
+    if (this.failNextDismiss) {
+      this.failNextDismiss = false;
+      return { status: 503, body: { code: 'UNAVAILABLE' } };
+    }
+    const item = this.open.get(id);
+    if (item?.kind !== 'stopped_responding') {
+      return { status: 404, body: { code: 'NEEDS_YOU_ITEM_NOT_FOUND' } };
+    }
+
+    this.open.delete(id);
+    const dismissed = { ...item, resolvedAt: new Date().toISOString() };
+    this.events.publish({ type: 'needs-you.resolved', data: dismissed });
+    return { status: 200, body: dismissed };
   }
 
   private opens(searchParams: URLSearchParams): string {
