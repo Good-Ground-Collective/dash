@@ -245,11 +245,7 @@ export class GithubGuestNotFoundError extends Error {
 
 /** Why a GitHub guest token was refused. */
 export type GithubGuestRefusal =
-  | 'bad-token'
-  | 'not-fine-grained'
-  | 'wrong-organization'
-  | 'writable'
-  | 'already-connected';
+  'bad-token' | 'not-fine-grained' | 'wrong-organization' | 'already-connected';
 
 /** Fastify answers with `statusCode` and `code`. The message is shown to the person and never contains the token. */
 export class GithubGuestRefusedError extends Error {

@@ -171,31 +171,6 @@ describe('github guest routes removing', () => {
   });
 });
 
-describe('github guest routes refusals', () => {
-  it('answer 422 for a write-capable token, and keep nothing', async () => {
-    const { app, harness } = await Guests.started();
-    harness.guestTokenInspector.inspections.set('github_pat_writer_synthetic', {
-      ...fakeGuestInspection,
-      canWrite: true,
-    });
-
-    const refused = await Guests.add({
-      app,
-      payload: { token: 'github_pat_writer_synthetic' },
-    });
-
-    expect(refused.statusCode).toBe(422);
-    expect(refused.json()).toMatchObject({
-      code: 'GITHUB_GUEST_REFUSED',
-      message: expect.stringContaining(
-        'can write issues, pull requests or code',
-      ),
-    });
-    expect(refused.body).not.toContain('github_pat_writer_synthetic');
-    expect(harness.githubGuestRows.rows.size).toBe(0);
-  });
-});
-
 describe('github guest routes token refusals', () => {
   it('answer 422 for a classic token or one made for another owner', async () => {
     const { app, harness } = await Guests.started();

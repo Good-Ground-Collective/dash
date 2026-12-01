@@ -14,7 +14,7 @@ const connectionId = '5b0e4d1c-0000-4000-8000-000000000001';
 class Reading {
   readonly github = new FakeGuestGithub();
   readonly reads = new EtagGithubConditionalReads({
-    request: this.github.request,
+    transport: this.github.transport,
   });
 
   get(props: { scope?: string; token?: string } = {}) {
@@ -99,7 +99,7 @@ describe('EtagGithubConditionalReads scopes', () => {
       reply: { body: { login: 'ada-example' }, headers: { etag: '"v1"' } },
     });
     const reads = new EtagGithubConditionalReads({
-      request: github.request,
+      transport: github.transport,
       maxEntries: 1,
     });
 

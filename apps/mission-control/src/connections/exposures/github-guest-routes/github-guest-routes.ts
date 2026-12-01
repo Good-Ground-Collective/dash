@@ -25,7 +25,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 /**
  * The GitHub organizations a person reads as a guest, with a fine-grained token:
  * - `GET /api/github/guests`: their guest connections, each with its organization, the account the token acts as, whether a token is set, its last four characters and when it expires.
- * - `POST /api/github/guests`: checks the token with GitHub and keeps it, then has the listeners read the new connection. Refuses with 422 a token GitHub rejects, one that isn't a fine-grained token of the organization, and one that can write.
+ * - `POST /api/github/guests`: checks the token with GitHub and keeps it, then has the listeners read the new connection. Refuses with 422 a token GitHub rejects, one that isn't a fine-grained token of the organization.
  * - `DELETE /api/github/guests/:id`: removes the guest connection with its token.
  *
  * Another person's guest connection gets 404. The token is never returned and never logged.

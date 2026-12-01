@@ -14,7 +14,7 @@ export const apiRepo = `/repos/${storefront}`;
 export class AcmeWidgetsGithub {
   readonly github = new FakeGuestGithub();
   readonly feed = new GithubGuestActivityFeed({
-    reads: new EtagGithubConditionalReads({ request: this.github.request }),
+    reads: new EtagGithubConditionalReads({ transport: this.github.transport }),
   });
 
   constructor() {

@@ -2,6 +2,7 @@ import { request } from '@octokit/request';
 import { z } from 'zod';
 
 import type { GithubRequest } from '#src/contracts/github-request.ts';
+import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
 
 export interface GuestCall {
   method: string;
@@ -36,6 +37,7 @@ type Reply = (call: GuestCall) => GuestReply;
 export class FakeGuestGithub {
   readonly calls: GuestCall[] = [];
   readonly request: GithubRequest;
+  readonly transport: OctokitGithubGuestTransport;
   private readonly routes = new Map<string, Reply>();
 
   constructor() {
@@ -46,6 +48,7 @@ export class FakeGuestGithub {
           this.answer({ input, init }),
       },
     });
+    this.transport = new OctokitGithubGuestTransport({ request: this.request });
   }
 
   on(props: { method: string; path: string; reply: Reply | GuestReply }): this {
