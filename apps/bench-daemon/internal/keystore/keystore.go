@@ -4,17 +4,18 @@
 package keystore
 
 import (
+	"context"
 	"errors"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 )
 
 type holder interface {
-	SaveProbe() error
-	DeleteProbe() error
-	Key() (string, error)
-	SaveKey(key string) error
-	DeleteKey() error
+	SaveProbe(ctx context.Context) error
+	DeleteProbe(ctx context.Context) error
+	Key(ctx context.Context) (string, error)
+	SaveKey(ctx context.Context, key string) error
+	DeleteKey(ctx context.Context) error
 	Location() string
 }
 
@@ -42,8 +43,8 @@ func New(keychain holder, credentials credentialHolder) *Store {
 // SaveProbe tries the keychain first, then the systemd credential, and keeps
 // whichever works for SaveKey. When neither works it returns an
 // *UnavailableError naming both ways to fix that.
-func (s *Store) SaveProbe() error {
-	keychainErr := s.keychain.SaveProbe()
+func (s *Store) SaveProbe(ctx context.Context) error {
+	keychainErr := s.keychain.SaveProbe(ctx)
 	if keychainErr == nil {
 		s.chosen = s.keychain
 		return nil
@@ -52,7 +53,7 @@ func (s *Store) SaveProbe() error {
 		return keychainErr
 	}
 
-	credentialsErr := s.credentials.SaveProbe()
+	credentialsErr := s.credentials.SaveProbe(ctx)
 	if credentialsErr != nil {
 		return &UnavailableError{Keychain: keychainErr, Credentials: credentialsErr}
 	}
@@ -61,29 +62,29 @@ func (s *Store) SaveProbe() error {
 }
 
 // DeleteProbe removes the test item from the store SaveProbe chose.
-func (s *Store) DeleteProbe() error {
-	return s.chosen.DeleteProbe()
+func (s *Store) DeleteProbe(ctx context.Context) error {
+	return s.chosen.DeleteProbe(ctx)
 }
 
 // Key returns the key from whichever store holds it, or keychain.ErrNoKey when
 // the bench is not paired.
-func (s *Store) Key() (string, error) {
-	return s.holding().Key()
+func (s *Store) Key(ctx context.Context) (string, error) {
+	return s.holding().Key(ctx)
 }
 
 // SaveKey stores the key in the store SaveProbe chose and removes any key an
 // earlier pairing left in the other one.
-func (s *Store) SaveKey(key string) error {
-	if err := s.chosen.SaveKey(key); err != nil {
+func (s *Store) SaveKey(ctx context.Context, key string) error {
+	if err := s.chosen.SaveKey(ctx, key); err != nil {
 		return err
 	}
-	return s.clearOther()
+	return s.clearOther(ctx)
 }
 
 // DeleteKey removes the key from whichever store holds it, or returns
 // keychain.ErrNoKey when there was none.
-func (s *Store) DeleteKey() error {
-	return s.holding().DeleteKey()
+func (s *Store) DeleteKey(ctx context.Context) error {
+	return s.holding().DeleteKey(ctx)
 }
 
 // Location says where the key is.
@@ -101,15 +102,15 @@ func (s *Store) holding() holder {
 // clearOther drops the key an earlier pairing left behind in the store that was
 // not chosen. A keychain that cannot be reached holds no key the daemon could
 // read, so its failure does not fail the pairing.
-func (s *Store) clearOther() error {
+func (s *Store) clearOther(ctx context.Context) error {
 	if s.credentials == nil {
 		return nil
 	}
 	if s.chosen == s.credentials {
-		_ = s.keychain.DeleteKey()
+		_ = s.keychain.DeleteKey(ctx)
 		return nil
 	}
-	if err := s.credentials.DeleteKey(); err != nil && !errors.Is(err, keychain.ErrNoKey) {
+	if err := s.credentials.DeleteKey(ctx); err != nil && !errors.Is(err, keychain.ErrNoKey) {
 		return err
 	}
 	return nil

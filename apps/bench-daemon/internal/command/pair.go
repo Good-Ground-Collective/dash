@@ -21,7 +21,7 @@ var ErrNoAPIURL = errors.New("say where Dash is with --api-url")
 // approves a code whose key would have nowhere to go. The key store is the
 // system keychain, or on a headless Linux machine systemd-creds.
 func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
-	if err := d.probeKeys(); err != nil {
+	if err := d.probeKeys(ctx); err != nil {
 		return err
 	}
 
@@ -46,7 +46,7 @@ func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	if err != nil {
 		return err
 	}
-	if err := d.Keys.SaveKey(paired.APIKey); err != nil {
+	if err := d.Keys.SaveKey(ctx, paired.APIKey); err != nil {
 		return fmt.Errorf("%w; run pair again to get a new key", err)
 	}
 	// A config file too damaged to read has no choice to keep; saving replaces it.
@@ -63,11 +63,11 @@ func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 	return nil
 }
 
-func (d *Daemon) probeKeys() error {
-	if err := d.Keys.SaveProbe(); err != nil {
+func (d *Daemon) probeKeys(ctx context.Context) error {
+	if err := d.Keys.SaveProbe(ctx); err != nil {
 		return fmt.Errorf("pairing stopped before asking Dash for a code; the key store refused a test write: %w", err)
 	}
-	if err := d.Keys.DeleteProbe(); err != nil {
+	if err := d.Keys.DeleteProbe(ctx); err != nil {
 		return fmt.Errorf("pairing stopped before asking Dash for a code; the key store refused to delete its test item: %w", err)
 	}
 	return nil

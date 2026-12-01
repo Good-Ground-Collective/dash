@@ -17,7 +17,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 	d.reportService()
 	d.reportUpdates()
 
-	bench, err := d.loadPairedBench()
+	bench, err := d.loadPairedBench(ctx)
 	if errors.Is(err, ErrNotPaired) {
 		d.say("Not paired. Run `bench-daemon pair --api-url <url>` to pair with Dash.")
 		return err

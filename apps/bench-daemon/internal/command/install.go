@@ -16,7 +16,7 @@ import (
 // stopped, and heartbeats wait in the outbox for it. With dryRun it prints what
 // it would write and run and changes nothing.
 func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
-	_, err := d.loadPairedBench()
+	_, err := d.loadPairedBench(ctx)
 	if errors.Is(err, ErrNotPaired) {
 		d.say("Not paired. Run `bench-daemon pair --api-url <url>` before installing the service.")
 		return err

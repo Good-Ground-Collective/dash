@@ -4,6 +4,7 @@
 package keychain
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -37,7 +38,7 @@ func (Keychain) Location() string {
 // SaveProbe writes a throwaway test item under the daemon's service. It
 // returns an *UnavailableError when the secret store refuses the write, as a
 // locked login keychain does over SSH.
-func (Keychain) SaveProbe() error {
+func (Keychain) SaveProbe(_ context.Context) error {
 	if err := keyring.Set(Service, probeAccount, "probe"); err != nil {
 		return newUnavailableError(err)
 	}
@@ -46,7 +47,7 @@ func (Keychain) SaveProbe() error {
 
 // DeleteProbe removes the test item SaveProbe wrote. It returns an
 // *UnavailableError when the secret store refuses the delete.
-func (Keychain) DeleteProbe() error {
+func (Keychain) DeleteProbe(_ context.Context) error {
 	err := keyring.Delete(Service, probeAccount)
 	if err == nil || errors.Is(err, keyring.ErrNotFound) {
 		return nil
@@ -55,7 +56,7 @@ func (Keychain) DeleteProbe() error {
 }
 
 // Key returns the stored key, or ErrNoKey when the bench is not paired.
-func (Keychain) Key() (string, error) {
+func (Keychain) Key(_ context.Context) (string, error) {
 	key, err := keyring.Get(Service, keyAccount)
 	if errors.Is(err, keyring.ErrNotFound) {
 		return "", ErrNoKey
@@ -67,7 +68,7 @@ func (Keychain) Key() (string, error) {
 }
 
 // SaveKey stores the key, replacing any key already there.
-func (Keychain) SaveKey(key string) error {
+func (Keychain) SaveKey(_ context.Context, key string) error {
 	if err := keyring.Set(Service, keyAccount, key); err != nil {
 		return fmt.Errorf("save the bench key to the keychain: %w", err)
 	}
@@ -75,7 +76,7 @@ func (Keychain) SaveKey(key string) error {
 }
 
 // DeleteKey removes the key, or returns ErrNoKey when there was none.
-func (Keychain) DeleteKey() error {
+func (Keychain) DeleteKey(_ context.Context) error {
 	err := keyring.Delete(Service, keyAccount)
 	if errors.Is(err, keyring.ErrNotFound) {
 		return ErrNoKey

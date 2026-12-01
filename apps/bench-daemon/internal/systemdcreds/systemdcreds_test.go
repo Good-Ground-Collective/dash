@@ -1,6 +1,7 @@
 package systemdcreds_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -25,10 +26,10 @@ func newStore(t *testing.T) (systemdcreds.Store, *systemdcredstest.Runner) {
 func TestSaveKeyThenKeyRoundTripsWithoutPlaintextOnDisk(t *testing.T) {
 	store, runner := newStore(t)
 
-	if err := store.SaveKey(key); err != nil {
+	if err := store.SaveKey(t.Context(), key); err != nil {
 		t.Fatalf("SaveKey() = %v, want nil", err)
 	}
-	got, err := store.Key()
+	got, err := store.Key(t.Context())
 	if err != nil || got != key {
 		t.Fatalf("Key() = %q, %v, want the saved key", got, err)
 	}
@@ -59,7 +60,7 @@ func TestSaveKeyThenKeyRoundTripsWithoutPlaintextOnDisk(t *testing.T) {
 func TestSaveKeyCreatesAPrivateFile(t *testing.T) {
 	store, _ := newStore(t)
 
-	if err := store.SaveKey(key); err != nil {
+	if err := store.SaveKey(t.Context(), key); err != nil {
 		t.Fatalf("SaveKey() = %v", err)
 	}
 
@@ -74,17 +75,17 @@ func TestSaveKeyCreatesAPrivateFile(t *testing.T) {
 
 func TestFailedEncryptionKeepsTheEarlierKey(t *testing.T) {
 	store, runner := newStore(t)
-	if err := store.SaveKey(key); err != nil {
+	if err := store.SaveKey(t.Context(), key); err != nil {
 		t.Fatal(err)
 	}
 	runner.Err = errors.New("no host key")
 
-	if err := store.SaveKey("another-key"); err == nil {
+	if err := store.SaveKey(t.Context(), "another-key"); err == nil {
 		t.Fatal("SaveKey() = nil, want the encryption failure")
 	}
 
 	runner.Err = nil
-	if got, err := store.Key(); err != nil || got != key {
+	if got, err := store.Key(t.Context()); err != nil || got != key {
 		t.Errorf("Key() = %q, %v, want the earlier key", got, err)
 	}
 }
@@ -92,21 +93,21 @@ func TestFailedEncryptionKeepsTheEarlierKey(t *testing.T) {
 func TestKeyAndDeleteKeyWithNoCredentialReturnErrNoKey(t *testing.T) {
 	store, _ := newStore(t)
 
-	if _, err := store.Key(); !errors.Is(err, keychain.ErrNoKey) {
+	if _, err := store.Key(t.Context()); !errors.Is(err, keychain.ErrNoKey) {
 		t.Errorf("Key() = %v, want keychain.ErrNoKey", err)
 	}
-	if err := store.DeleteKey(); !errors.Is(err, keychain.ErrNoKey) {
+	if err := store.DeleteKey(t.Context()); !errors.Is(err, keychain.ErrNoKey) {
 		t.Errorf("DeleteKey() = %v, want keychain.ErrNoKey", err)
 	}
 }
 
 func TestDeleteKeyRemovesTheCredential(t *testing.T) {
 	store, _ := newStore(t)
-	if err := store.SaveKey(key); err != nil {
+	if err := store.SaveKey(t.Context(), key); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := store.DeleteKey(); err != nil {
+	if err := store.DeleteKey(t.Context()); err != nil {
 		t.Fatalf("DeleteKey() = %v", err)
 	}
 
@@ -118,13 +119,13 @@ func TestDeleteKeyRemovesTheCredential(t *testing.T) {
 func TestProbeLeavesNoFileBehind(t *testing.T) {
 	store, _ := newStore(t)
 
-	if err := store.SaveProbe(); err != nil {
+	if err := store.SaveProbe(t.Context()); err != nil {
 		t.Fatalf("SaveProbe() = %v", err)
 	}
 	if store.Exists() {
 		t.Errorf("SaveProbe() created the credential itself")
 	}
-	if err := store.DeleteProbe(); err != nil {
+	if err := store.DeleteProbe(t.Context()); err != nil {
 		t.Fatalf("DeleteProbe() = %v", err)
 	}
 
@@ -139,7 +140,7 @@ func TestProbeFailureIsAnUnavailableErrorWrappingTheCause(t *testing.T) {
 	cause := errors.New("unknown option --user")
 	runner.Err = cause
 
-	err := store.SaveProbe()
+	err := store.SaveProbe(t.Context())
 
 	if _, ok := errors.AsType[*systemdcreds.UnavailableError](err); !ok {
 		t.Errorf("SaveProbe() = %v, want an *UnavailableError", err)
@@ -150,4 +151,26 @@ func TestProbeFailureIsAnUnavailableErrorWrappingTheCause(t *testing.T) {
 	if !strings.Contains(err.Error(), "systemd 256") {
 		t.Errorf("SaveProbe() = %q, want it to name systemd 256", err)
 	}
+}
+
+func TestCancelledContextStopsTheRunnerCall(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	t.Run("exec runner", func(t *testing.T) {
+		_, err := systemdcreds.ExecRunner{}.Run(ctx, nil, "encrypt", "--user", "-", "-")
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("ExecRunner.Run() = %v, want context.Canceled", err)
+		}
+	})
+
+	t.Run("store", func(t *testing.T) {
+		store, _ := newStore(t)
+		if err := store.SaveKey(ctx, key); !errors.Is(err, context.Canceled) {
+			t.Errorf("SaveKey() = %v, want context.Canceled", err)
+		}
+		if store.Exists() {
+			t.Errorf("credential file exists after a cancelled SaveKey()")
+		}
+	})
 }

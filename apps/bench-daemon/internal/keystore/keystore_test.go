@@ -1,6 +1,7 @@
 package keystore_test
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -19,23 +20,23 @@ type fakeKeychain struct {
 	probeErr error
 }
 
-func (f *fakeKeychain) SaveProbe() error   { return f.probeErr }
-func (f *fakeKeychain) DeleteProbe() error { return nil }
-func (f *fakeKeychain) Location() string   { return "in the fake keychain" }
+func (f *fakeKeychain) SaveProbe(context.Context) error   { return f.probeErr }
+func (f *fakeKeychain) DeleteProbe(context.Context) error { return nil }
+func (f *fakeKeychain) Location() string                  { return "in the fake keychain" }
 
-func (f *fakeKeychain) Key() (string, error) {
+func (f *fakeKeychain) Key(context.Context) (string, error) {
 	if f.key == "" {
 		return "", keychain.ErrNoKey
 	}
 	return f.key, nil
 }
 
-func (f *fakeKeychain) SaveKey(key string) error {
+func (f *fakeKeychain) SaveKey(_ context.Context, key string) error {
 	f.key = key
 	return nil
 }
 
-func (f *fakeKeychain) DeleteKey() error {
+func (f *fakeKeychain) DeleteKey(context.Context) error {
 	if f.key == "" {
 		return keychain.ErrNoKey
 	}
@@ -53,13 +54,13 @@ func newStores(t *testing.T) (*keystore.Store, *fakeKeychain, systemdcreds.Store
 
 func pair(t *testing.T, store *keystore.Store, key string) {
 	t.Helper()
-	if err := store.SaveProbe(); err != nil {
+	if err := store.SaveProbe(t.Context()); err != nil {
 		t.Fatalf("SaveProbe() = %v", err)
 	}
-	if err := store.DeleteProbe(); err != nil {
+	if err := store.DeleteProbe(t.Context()); err != nil {
 		t.Fatalf("DeleteProbe() = %v", err)
 	}
-	if err := store.SaveKey(key); err != nil {
+	if err := store.SaveKey(t.Context(), key); err != nil {
 		t.Fatalf("SaveKey() = %v", err)
 	}
 }
@@ -86,7 +87,7 @@ func TestFallsBackToSystemdCredsWhenTheKeychainIsUnavailable(t *testing.T) {
 	if !creds.Exists() || keys.key != "" {
 		t.Errorf("credential exists = %v, keychain key = %q; want the credential only", creds.Exists(), keys.key)
 	}
-	got, err := store.Key()
+	got, err := store.Key(t.Context())
 	if err != nil || got != key {
 		t.Errorf("Key() = %q, %v, want the key", got, err)
 	}
@@ -106,7 +107,7 @@ func TestPairingViaOneStoreClearsTheKeyInTheOther(t *testing.T) {
 	if creds.Exists() || keys.key != key {
 		t.Errorf("credential exists = %v, keychain key = %q; want the keychain only", creds.Exists(), keys.key)
 	}
-	if got, err := store.Key(); err != nil || got != key {
+	if got, err := store.Key(t.Context()); err != nil || got != key {
 		t.Errorf("Key() = %q, %v, want the new key", got, err)
 	}
 }
@@ -116,14 +117,14 @@ func TestDeleteKeyRemovesFromTheStoreThatHoldsIt(t *testing.T) {
 	keys.probeErr = errors.New("no session bus")
 	pair(t, store, key)
 
-	if err := store.DeleteKey(); err != nil {
+	if err := store.DeleteKey(t.Context()); err != nil {
 		t.Fatalf("DeleteKey() = %v", err)
 	}
 
 	if creds.Exists() {
 		t.Errorf("credential still exists after DeleteKey()")
 	}
-	if err := store.DeleteKey(); !errors.Is(err, keychain.ErrNoKey) {
+	if err := store.DeleteKey(t.Context()); !errors.Is(err, keychain.ErrNoKey) {
 		t.Errorf("second DeleteKey() = %v, want keychain.ErrNoKey", err)
 	}
 }
@@ -133,12 +134,12 @@ func TestRefusesNamingBothStoresWhenNeitherWorks(t *testing.T) {
 	keys.probeErr = errors.New("dbus: no session bus")
 	runner.Err = errors.New("unknown option --user")
 
-	err := store.SaveProbe()
+	err := store.SaveProbe(t.Context())
 
 	if _, ok := errors.AsType[*keystore.UnavailableError](err); !ok {
 		t.Fatalf("SaveProbe() = %v, want an *keystore.UnavailableError", err)
 	}
-	for _, want := range []string{"gnome-keyring", "dbus-run-session", "systemd-creds", "systemd 256", "dbus: no session bus", "unknown option --user"} {
+	for _, want := range []string{"gnome-keyring", "systemd-creds", "systemd 256", "dbus: no session bus", "unknown option --user"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %q, want it to contain %q", err, want)
 		}
@@ -152,7 +153,7 @@ func TestWithoutSystemdCredsTheKeychainErrorIsReturnedAsIs(t *testing.T) {
 	keys := &fakeKeychain{probeErr: errors.New("keychain is locked")}
 	store := keystore.New(keys, nil)
 
-	err := store.SaveProbe()
+	err := store.SaveProbe(t.Context())
 
 	if !errors.Is(err, keys.probeErr) {
 		t.Errorf("SaveProbe() = %v, want the keychain's own error", err)

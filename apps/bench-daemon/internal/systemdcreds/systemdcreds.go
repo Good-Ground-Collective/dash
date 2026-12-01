@@ -30,15 +30,19 @@ const (
 // and returns what it wrote to stdout. The key only ever travels through stdin
 // and stdout, never through arguments.
 type Runner interface {
-	Run(stdin []byte, args ...string) ([]byte, error)
+	Run(ctx context.Context, stdin []byte, args ...string) ([]byte, error)
 }
 
 // ExecRunner runs the real systemd-creds binary.
 type ExecRunner struct{}
 
 // Run runs systemd-creds, failing with its error output when it exits non-zero.
-func (ExecRunner) Run(stdin []byte, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
+func (ExecRunner) Run(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
 
 	var stdout, stderr bytes.Buffer
@@ -90,15 +94,15 @@ func (s Store) Location() string {
 
 // SaveProbe encrypts a throwaway value to a test file beside the credential.
 // It returns an *UnavailableError when systemd-creds refuses.
-func (s Store) SaveProbe() error {
-	if err := s.encryptTo(s.probePath(), probeCredentialName, probeValue); err != nil {
+func (s Store) SaveProbe(ctx context.Context) error {
+	if err := s.encryptTo(ctx, s.probePath(), probeCredentialName, probeValue); err != nil {
 		return &UnavailableError{Cause: err}
 	}
 	return nil
 }
 
 // DeleteProbe removes the test file SaveProbe wrote.
-func (s Store) DeleteProbe() error {
+func (s Store) DeleteProbe(_ context.Context) error {
 	err := os.Remove(s.probePath())
 	if err == nil || errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -108,11 +112,11 @@ func (s Store) DeleteProbe() error {
 
 // Key decrypts the stored key, or returns keychain.ErrNoKey when the bench is
 // not paired.
-func (s Store) Key() (string, error) {
+func (s Store) Key(ctx context.Context) (string, error) {
 	if !s.Exists() {
 		return "", keychain.ErrNoKey
 	}
-	plain, err := s.Runner.Run(nil, "decrypt", "--user", "--name="+credentialName, s.Path, "-")
+	plain, err := s.Runner.Run(ctx, nil, "decrypt", "--user", "--name="+credentialName, s.Path, "-")
 	if err != nil {
 		return "", fmt.Errorf("decrypt the bench key: %w", err)
 	}
@@ -120,8 +124,8 @@ func (s Store) Key() (string, error) {
 }
 
 // SaveKey encrypts the key into the credential file, replacing any key there.
-func (s Store) SaveKey(key string) error {
-	if err := s.encryptTo(s.Path, credentialName, key); err != nil {
+func (s Store) SaveKey(ctx context.Context, key string) error {
+	if err := s.encryptTo(ctx, s.Path, credentialName, key); err != nil {
 		return fmt.Errorf("save the bench key with systemd-creds: %w", err)
 	}
 	return nil
@@ -129,7 +133,7 @@ func (s Store) SaveKey(key string) error {
 
 // DeleteKey removes the credential file, or returns keychain.ErrNoKey when
 // there was none.
-func (s Store) DeleteKey() error {
+func (s Store) DeleteKey(_ context.Context) error {
 	err := os.Remove(s.Path)
 	if errors.Is(err, os.ErrNotExist) {
 		return keychain.ErrNoKey
@@ -144,13 +148,13 @@ func (s Store) probePath() string { return s.Path + ".probe" }
 
 // encryptTo writes the encrypted value beside path first and renames it into
 // place, so a failed encryption never replaces a working credential.
-func (s Store) encryptTo(path, name, value string) error {
+func (s Store) encryptTo(ctx context.Context, path, name, value string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 
 	pending := path + ".pending"
-	if _, err := s.Runner.Run([]byte(value), "encrypt", "--user", "--name="+name, "-", pending); err != nil {
+	if _, err := s.Runner.Run(ctx, []byte(value), "encrypt", "--user", "--name="+name, "-", pending); err != nil {
 		_ = os.Remove(pending)
 		return err
 	}

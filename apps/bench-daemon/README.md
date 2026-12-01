@@ -69,16 +69,19 @@ decrypts it with `systemd-creds decrypt --user` when it needs it, so pairing
 again reaches a running service without editing its unit. `unpair` deletes the
 credential file.
 
-**gnome-keyring.** Install `gnome-keyring` and `dbus-user-session`, then run
-the keyring headless inside the user's session bus, unlocked at start. The
-daemon's Secret Service code then works unchanged:
+**gnome-keyring.** Needs `gnome-keyring` and `dbus-user-session`, with the
+keyring unlocked on the user's systemd bus (`$XDG_RUNTIME_DIR/bus`), the bus
+the installed `systemctl --user` service uses. The service then reads the key
+through the daemon's Secret Service code unchanged. The requirements are:
 
-```sh
-dbus-run-session -- sh -c 'printf %s "$KEYRING_PASSWORD" | gnome-keyring-daemon --unlock --components=secrets && bench-daemon pair --api-url <url>'
-```
+- Lingering is enabled (`loginctl enable-linger`), so the user's bus stays up
+  without a login session.
+- The keyring is unlocked on that bus.
+- `bench-daemon pair` and `bench-daemon install` run from a shell that can
+  reach that bus.
 
-The installed service has to see that same unlocked keyring, so start it in
-that session bus as well.
+The keyring must be unlocked again after every reboot; until it is, the service
+cannot read the key.
 
 Pairing through one store removes the key an earlier pairing left in the
 other.

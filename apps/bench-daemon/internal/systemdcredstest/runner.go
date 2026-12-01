@@ -4,6 +4,7 @@
 package systemdcredstest
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"os"
@@ -24,11 +25,14 @@ type Runner struct {
 }
 
 // Run records the arguments and handles the `encrypt` and `decrypt` verbs.
-func (r *Runner) Run(stdin []byte, args ...string) ([]byte, error) {
+func (r *Runner) Run(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
 	r.mu.Lock()
 	r.commands = append(r.commands, append([]string(nil), args...))
 	r.mu.Unlock()
 
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if r.Err != nil {
 		return nil, r.Err
 	}

@@ -32,7 +32,7 @@ func (d *Daemon) Execute(ctx context.Context, args []string) error {
 	case "uninstall":
 		return d.executeServiceChange(ctx, "uninstall", rest, d.Uninstall)
 	case "unpair":
-		return d.executeWithoutFlags(rest, d.Unpair)
+		return d.executeWithoutFlags(rest, func() error { return d.Unpair(ctx) })
 	default:
 		return ErrUsage
 	}

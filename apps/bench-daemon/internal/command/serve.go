@@ -22,7 +22,7 @@ import (
 // down, and reports the bench's description, metrics, watched processes and
 // harnesses. The two run apart: neither waits on the other's trouble with Dash.
 func (d *Daemon) Serve(ctx context.Context) error {
-	bench, err := d.loadPairedBench()
+	bench, err := d.loadPairedBench(ctx)
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 		Dir: d.HooksState,
 		Out: out,
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.HeartbeatResult, error) {
-			current, err := d.loadPairedBench()
+			current, err := d.loadPairedBench(ctx)
 			if err != nil {
 				return nil, err
 			}

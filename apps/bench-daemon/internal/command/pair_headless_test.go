@@ -91,14 +91,14 @@ func TestUnpairOnAHeadlessMachineDeletesTheCredential(t *testing.T) {
 		t.Fatalf("Pair() failed: %v", err)
 	}
 
-	if err := b.daemon.Unpair(); err != nil {
+	if err := b.daemon.Unpair(t.Context()); err != nil {
 		t.Fatalf("Unpair() failed: %v", err)
 	}
 
 	if err := b.daemon.Status(t.Context()); !errors.Is(err, command.ErrNotPaired) {
 		t.Errorf("Status() after Unpair() error = %v, want %v", err, command.ErrNotPaired)
 	}
-	if _, err := b.daemon.Keys.Key(); err == nil {
+	if _, err := b.daemon.Keys.Key(t.Context()); err == nil {
 		t.Errorf("Key() after Unpair() succeeded, want no key")
 	}
 }

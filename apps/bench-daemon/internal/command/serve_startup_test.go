@@ -95,7 +95,7 @@ func TestServeStartsFromTheLastConfigWhileDashIsDown(t *testing.T) {
 
 func TestServeEndsWhenDashRejectsTheKey(t *testing.T) {
 	s := startupBench(t)
-	if err := s.keys.SaveKey("dash_bench_NOT-THE-KEY"); err != nil {
+	if err := s.keys.SaveKey(t.Context(), "dash_bench_NOT-THE-KEY"); err != nil {
 		t.Fatalf("SaveKey() failed: %v", err)
 	}
 
