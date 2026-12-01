@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-func TestUnavailableErrorOnLinuxNamesTheSecretServiceAndTheFollowUp(t *testing.T) {
+func TestUnavailableErrorOnLinuxNamesTheSecretService(t *testing.T) {
 	cause := errors.New("dbus: no session bus")
 	err := &UnavailableError{OS: "linux", Cause: cause}
 
-	for _, want := range []string{"Secret Service", "https://github.com/Good-Ground-Collective/dash/issues/329"} {
+	for _, want := range []string{"Secret Service"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("Error() = %q, want it to contain %q", err.Error(), want)
 		}

@@ -16,7 +16,7 @@ func TestUnpairRemovesTheKeyAndTheConfig(t *testing.T) {
 	}
 
 	for range 2 {
-		if err := b.daemon.Unpair(); err != nil {
+		if err := b.daemon.Unpair(t.Context()); err != nil {
 			t.Fatalf("Unpair() failed: %v", err)
 		}
 	}

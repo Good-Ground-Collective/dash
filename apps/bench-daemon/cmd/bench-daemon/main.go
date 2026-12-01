@@ -1,5 +1,5 @@
 // Command bench-daemon pairs a bench with Dash and keeps the bench's key in the
-// system keychain.
+// system keychain, or in a systemd credential on a headless Linux machine.
 package main
 
 import (
@@ -21,9 +21,11 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keystore"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/machine"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/systemdcreds"
 )
 
 const requestTimeout = 30 * time.Second
@@ -60,7 +62,7 @@ func run(ctx context.Context) error {
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, serviceErr := newServiceInstaller(configDir)
 	daemon := &command.Daemon{
-		Keys:     keychain.Keychain{},
+		Keys:     newKeyStore(configDir),
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
@@ -117,4 +119,17 @@ func newServiceInstaller(configDir string) (*service.Installer, error) {
 		return nil, fmt.Errorf("define the %s service: %w", runtime.GOOS, err)
 	}
 	return &service.Installer{Definition: definition, Runner: service.ExecRunner{}, Out: os.Stdout}, nil
+}
+
+// newKeyStore keeps the key in the system keychain, and on Linux falls back to
+// a systemd credential in the config directory.
+func newKeyStore(configDir string) *keystore.Store {
+	if runtime.GOOS != "linux" {
+		return keystore.New(keychain.Keychain{}, nil)
+	}
+	credentials := systemdcreds.Store{
+		Runner: systemdcreds.ExecRunner{},
+		Path:   filepath.Join(configDir, "bench-daemon", "bench-api-key.cred"),
+	}
+	return keystore.New(keychain.Keychain{}, credentials)
 }

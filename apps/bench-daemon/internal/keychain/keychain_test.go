@@ -1,6 +1,7 @@
 package keychain
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -14,13 +15,13 @@ func TestProbeWritesThenDeletesTheTestItem(t *testing.T) {
 	keyring.MockInit()
 	k := Keychain{}
 
-	if err := k.SaveProbe(); err != nil {
+	if err := k.SaveProbe(t.Context()); err != nil {
 		t.Fatalf("SaveProbe() = %v, want nil", err)
 	}
 	if _, err := keyring.Get(Service, probeAccount); err != nil {
 		t.Fatalf("probe item after SaveProbe: Get = %v, want it present", err)
 	}
-	if err := k.DeleteProbe(); err != nil {
+	if err := k.DeleteProbe(t.Context()); err != nil {
 		t.Fatalf("DeleteProbe() = %v, want nil", err)
 	}
 	if _, err := keyring.Get(Service, probeAccount); !errors.Is(err, keyring.ErrNotFound) {
@@ -31,7 +32,7 @@ func TestProbeWritesThenDeletesTheTestItem(t *testing.T) {
 func TestDeleteProbeWithNoItemSucceeds(t *testing.T) {
 	keyring.MockInit()
 
-	if err := (Keychain{}).DeleteProbe(); err != nil {
+	if err := (Keychain{}).DeleteProbe(t.Context()); err != nil {
 		t.Errorf("DeleteProbe() with no item = %v, want nil", err)
 	}
 }
@@ -41,11 +42,11 @@ func TestProbeFailuresAreUnavailableErrorsWrappingTheCause(t *testing.T) {
 	keyring.MockInitWithError(injected)
 	k := Keychain{}
 
-	for name, op := range map[string]func() error{
+	for name, op := range map[string]func(context.Context) error{
 		"SaveProbe":   k.SaveProbe,
 		"DeleteProbe": k.DeleteProbe,
 	} {
-		err := op()
+		err := op(t.Context())
 		var unavailable *UnavailableError
 		if !errors.As(err, &unavailable) {
 			t.Errorf("%s() = %v, want an *UnavailableError", name, err)

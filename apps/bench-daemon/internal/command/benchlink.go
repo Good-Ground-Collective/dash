@@ -16,8 +16,8 @@ type benchLink struct {
 	benchID string
 }
 
-func (l benchLink) key() (string, error) {
-	current, err := l.daemon.loadPairedBench()
+func (l benchLink) key(ctx context.Context) (string, error) {
+	current, err := l.daemon.loadPairedBench(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -25,7 +25,7 @@ func (l benchLink) key() (string, error) {
 }
 
 func (l benchLink) ReportInfo(ctx context.Context, message standards.BenchInfoV1) error {
-	key, err := l.key()
+	key, err := l.key(ctx)
 	if err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func (l benchLink) ReportInfo(ctx context.Context, message standards.BenchInfoV1
 }
 
 func (l benchLink) ReportMetrics(ctx context.Context, message standards.BenchMetricsV1) (dash.MetricsOutcome, error) {
-	key, err := l.key()
+	key, err := l.key(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -41,7 +41,7 @@ func (l benchLink) ReportMetrics(ctx context.Context, message standards.BenchMet
 }
 
 func (l benchLink) ReportProcesses(ctx context.Context, message standards.BenchProcessesV1) error {
-	key, err := l.key()
+	key, err := l.key(ctx)
 	if err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func (l benchLink) ReportProcesses(ctx context.Context, message standards.BenchP
 }
 
 func (l benchLink) ReportHarnesses(ctx context.Context, message standards.BenchHarnessesV1) error {
-	key, err := l.key()
+	key, err := l.key(ctx)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func (l benchLink) ReportHarnesses(ctx context.Context, message standards.BenchH
 }
 
 func (l benchLink) FetchConfig(ctx context.Context, etag string) (dash.ConfigAnswer, error) {
-	key, err := l.key()
+	key, err := l.key(ctx)
 	if err != nil {
 		return dash.ConfigAnswer{}, err
 	}
@@ -65,7 +65,7 @@ func (l benchLink) FetchConfig(ctx context.Context, etag string) (dash.ConfigAns
 }
 
 func (l benchLink) FetchCommands(ctx context.Context) (dash.CommandBatch, error) {
-	key, err := l.key()
+	key, err := l.key(ctx)
 	if err != nil {
 		return dash.CommandBatch{}, err
 	}
@@ -73,7 +73,7 @@ func (l benchLink) FetchCommands(ctx context.Context) (dash.CommandBatch, error)
 }
 
 func (l benchLink) ReportResult(ctx context.Context, message standards.BenchCommandResultV2) error {
-	key, err := l.key()
+	key, err := l.key(ctx)
 	if err != nil {
 		return err
 	}
