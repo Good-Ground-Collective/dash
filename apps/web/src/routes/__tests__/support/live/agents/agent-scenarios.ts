@@ -10,7 +10,12 @@ const orchestrator = 'session-outbox-1';
 
 /** What the Agents stub can hold, and the changes a test can send, by name. */
 export class AgentScenarios {
-  static readonly SCENARIOS = ['empty', 'several'] as const;
+  static readonly SCENARIOS = [
+    'empty',
+    'several',
+    'ended',
+    'unreadable',
+  ] as const;
 
   static readonly CHANGES = [
     'subagent-done',
@@ -131,6 +136,20 @@ export class AgentScenarios {
           summary: 'Just started',
         });
     }
+  }
+
+  /** Sessions that have all finished, failed or errored, so none is current. */
+  static ended(): StubAgentRow[] {
+    const { row } = AgentSessionRows;
+    return ['complete', 'failed', 'error'].map((status, index) =>
+      row({
+        sessionId: `session-ended-${status}`,
+        agentId: null,
+        status,
+        minutesAgo: index + 2,
+        summary: `Ended as ${status}`,
+      }),
+    );
   }
 
   /** Three benches and a session with none: live, stale and lost sessions, one with a mixed set of subagents, one asking a question, and markup in the text agents sent. */

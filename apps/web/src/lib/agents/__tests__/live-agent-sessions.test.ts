@@ -1,53 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SampleAgentSessions } from '#lib/agents/__tests__/support/sample-agent-sessions.ts';
 import type { AgentSession } from '#lib/agents/agent-session-contracts.ts';
-import { LiveAgentSessions } from '#lib/agents/live-agent-sessions.ts';
+import {
+  Following,
+  Frames,
+} from '#lib/agents/__tests__/support/live-agent-sessions-harness.ts';
 import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
-import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
+import type { LiveAgentSessions } from '#lib/agents/live-agent-sessions.ts';
 
 const { session, subagent, update, usage, wire } = SampleAgentSessions;
-
-class Reads {
-  calls = 0;
-  answers: (AgentSession[] | Error | Promise<AgentSession[]>)[] = [];
-  during: () => void = () => undefined;
-
-  list = async (): Promise<AgentSession[]> => {
-    this.calls += 1;
-    this.during();
-    const answer = this.answers.shift() ?? [];
-    if (answer instanceof Error) throw answer;
-    return answer;
-  };
-}
-
-class Following {
-  static async flush(): Promise<void> {
-    await vi.advanceTimersByTimeAsync(0);
-  }
-
-  static of(props: { initial: AgentSession[]; loaded?: boolean }) {
-    const reads = new Reads();
-    const feed = new LiveAgentSessions({
-      initial: props.initial,
-      loaded: props.loaded ?? true,
-      stream: new BrowserLiveEventStream({
-        baseUrl: 'https://api.example.test',
-      }),
-      reads,
-    });
-    return { feed, reads };
-  }
-}
-
-class Frames {
-  static send(state: Parameters<typeof wire>[0]): void {
-    FakeEventSource.latest().send({
-      type: 'agent.session.updated',
-      data: wire(state),
-    });
-  }
-}
 
 beforeEach(() => {
   FakeEventSource.INSTANCES = [];
@@ -315,5 +276,63 @@ describe('LiveAgentSessions stopping', () => {
 
     expect(feed.sessions.list).toEqual([]);
     expect(open.readyState).toBe(FakeEventSource.CLOSED);
+  });
+});
+
+describe('LiveAgentSessions reset', () => {
+  const ids = (feed: LiveAgentSessions) =>
+    feed.sessions.list.map((entry) => entry.sessionId);
+
+  it('replaces the sessions and the loaded flag', () => {
+    const { feed } = Following.of({ initial: [session('one')] });
+
+    feed.reset({ sessions: [session('two')], loaded: true });
+
+    expect(ids(feed)).toEqual(['two']);
+    expect(feed.loaded).toBe(true);
+  });
+
+  it('keeps the sessions and loaded flag when the reload failed to read', () => {
+    const { feed } = Following.of({ initial: [session('one')] });
+
+    feed.reset({ sessions: [], loaded: false });
+
+    expect(ids(feed)).toEqual(['one']);
+    expect(feed.loaded).toBe(true);
+  });
+
+  it('recovers a failed first read', () => {
+    const { feed } = Following.of({ initial: [], loaded: false });
+    expect(feed.loaded).toBe(false);
+
+    feed.reset({ sessions: [session('one')], loaded: true });
+
+    expect(ids(feed)).toEqual(['one']);
+    expect(feed.loaded).toBe(true);
+  });
+
+  it('still applies live events after a reset', () => {
+    const { feed } = Following.of({ initial: [] });
+    feed.start();
+
+    feed.reset({ sessions: [session('one')], loaded: true });
+    Frames.send(update({ sessionId: 'two', agentId: null }));
+
+    expect(ids(feed).toSorted()).toEqual(['one', 'two']);
+  });
+
+  it('reads again rather than let an older snapshot overwrite a live event', async () => {
+    const { feed, reads } = Following.of({ initial: [] });
+    feed.start();
+    await Following.flush();
+    reads.answers = [[session('fresh')]];
+    Frames.send(update({ sessionId: 'live', agentId: null }));
+    const callsBefore = reads.calls;
+
+    feed.reset({ sessions: [session('older')], loaded: true });
+    await Following.flush();
+
+    expect(reads.calls).toBeGreaterThan(callsBefore);
+    expect(ids(feed)).toEqual(['fresh']);
   });
 });

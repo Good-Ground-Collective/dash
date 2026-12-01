@@ -12,6 +12,11 @@ import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
 import type { BriefingState } from '#lib/briefing/briefing-view.ts';
 import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
 import {
+  type AgentSessionsLoader,
+  type AgentSessionsState,
+  MissionControlAgentSessionsLoader,
+} from '#lib/server/agents/agent-sessions-loader.ts';
+import {
   type BriefingLoader,
   MissionControlBriefingLoader,
 } from '#lib/server/briefing/briefing-loader.ts';
@@ -46,6 +51,8 @@ export interface HomePageData {
   orphans: OrphanedObjective[];
   /** `null` when signed out. */
   briefing: BriefingState | null;
+  /** `null` when signed out. A failed read is `failed`, so Agents now can say so rather than claim no agent is active. */
+  agents: AgentSessionsState | null;
 }
 
 /** Home's data for a signed-in person: the setup checklist, objectives, the GitHub feed and the briefing, read side by side. */
@@ -57,12 +64,14 @@ export class MissionControlHomeLoader implements HomeLoader {
   private readonly github: GithubFeedLoader;
   private readonly reads: ObjectivePageReads;
   private readonly briefing: BriefingLoader;
+  private readonly agents: AgentSessionsLoader;
 
   constructor(props: HomeLoaderProps) {
     const { apiBaseUrl } = homeLoaderPropsSchema.parse(props);
     this.github = new MissionControlGithubFeedLoader({ apiBaseUrl });
     this.reads = new MissionControlObjectivePageReads({ apiBaseUrl });
     this.briefing = new MissionControlBriefingLoader({ apiBaseUrl });
+    this.agents = new MissionControlAgentSessionsLoader({ apiBaseUrl });
   }
 
   readonly load = async (event: HomeLoadEvent): Promise<HomePageData> => {
@@ -75,18 +84,27 @@ export class MissionControlHomeLoader implements HomeLoader {
         everyObjective: null,
         orphans: [],
         briefing: null,
+        agents: null,
       };
     }
 
-    const [checklist, github, objectives, everyObjective, orphans, briefing] =
-      await Promise.all([
-        this.reads.checklist(event),
-        this.github.read(event),
-        this.reads.objectives(event),
-        this.reads.everyObjective(event),
-        this.reads.orphans(event),
-        this.briefing.read(event),
-      ]);
+    const [
+      checklist,
+      github,
+      objectives,
+      everyObjective,
+      orphans,
+      briefing,
+      agents,
+    ] = await Promise.all([
+      this.reads.checklist(event),
+      this.github.read(event),
+      this.reads.objectives(event),
+      this.reads.everyObjective(event),
+      this.reads.orphans(event),
+      this.briefing.read(event),
+      this.agents.read(event),
+    ]);
     return {
       checklist,
       github,
@@ -102,6 +120,7 @@ export class MissionControlHomeLoader implements HomeLoader {
       }),
       orphans,
       briefing,
+      agents,
     };
   };
 }

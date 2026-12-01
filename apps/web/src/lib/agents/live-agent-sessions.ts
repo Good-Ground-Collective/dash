@@ -57,6 +57,8 @@ export class LiveAgentSessions implements AgentSessionFeed {
   private readonly usageCollectors = new Set<AgentSessionUsageTotals[]>();
   private latestResync = 0;
   private adoptedResync = 0;
+  private changes = 0;
+  private changesAtLastReset = 0;
 
   constructor(props: LiveAgentSessionsProps) {
     const valid = liveAgentSessionsPropsSchema.parse(props);
@@ -83,12 +85,25 @@ export class LiveAgentSessions implements AgentSessionFeed {
     return total;
   }
 
+  /** Adopts what the page was reloaded with. A reload that only reported a failed read leaves the sessions alone. When live events or a resync have moved the sessions since the last reset, the reloaded snapshot may be older than them, so the sessions are read again instead of being replaced. */
+  reset(props: { sessions: readonly AgentSession[]; loaded: boolean }): void {
+    if (!props.loaded) return;
+    if (this.changes !== this.changesAtLastReset) {
+      void this.resync();
+      return;
+    }
+    this.held = AgentSessions.of(props.sessions);
+    this.read = true;
+    this.notify();
+  }
+
   start(): () => void {
     const endUpdates = this.stream.subscribe({
       definition: AgentSessionLiveEvents.UPDATED,
       onEvent: (state) => {
         for (const collector of this.collectors) collector.push(state);
         this.held = this.held.applyUpdate(state);
+        this.changes += 1;
         this.notify();
       },
       onOpen: () => void this.resync(),
@@ -98,6 +113,7 @@ export class LiveAgentSessions implements AgentSessionFeed {
       onEvent: (totals) => {
         for (const collector of this.usageCollectors) collector.push(totals);
         this.held = this.held.applyUsage(totals);
+        this.changes += 1;
         this.notify();
       },
     });
@@ -138,6 +154,7 @@ export class LiveAgentSessions implements AgentSessionFeed {
         );
         this.adoptedResync = generation;
         this.read = true;
+        this.changes += 1;
         this.notify();
         return;
       }
