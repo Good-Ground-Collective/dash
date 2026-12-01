@@ -10,9 +10,11 @@ import {
 
 import {
   fixedNow,
+  GithubFeedFixtures,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { DrizzleSyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -20,6 +22,20 @@ const earlier = new Date(fixedNow.getTime() - 60_000);
 let store: GithubRecordsDatabase | undefined;
 
 class Stored {
+  static async storeReadAt(syncedAt: Date) {
+    await GithubRecordsDatabase.required(store).writer.replace({
+      connectionId: ownedId,
+      viewerLogin: 'ada',
+      records: ActivityRecords.from({
+        activity: GithubFeedFixtures.activity(),
+        viewerLogin: 'ada',
+      }),
+      releaseReads: [],
+      truncated: false,
+      syncedAt,
+    });
+  }
+
   static requests() {
     return new DrizzleSyncRequestRepository({
       database: GithubRecordsDatabase.required(store).database,
@@ -98,3 +114,44 @@ describe.skipIf(databaseUrl === null)('DrizzleSyncRequestRepository', () => {
     ).resolves.toBe(false);
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleSyncRequestRepository awaiting reads',
+  () => {
+    it('lists a connection with a reported change and no stored read', async () => {
+      await Stored.requests().request({
+        connectionId: ownedId,
+        requestedAt: fixedNow,
+      });
+
+      await expect(
+        Stored.requests().connectionIdsAwaitingRead(),
+      ).resolves.toEqual([ownedId]);
+    });
+
+    it('lists a connection only when the change came after its last stored read', async () => {
+      await Stored.requests().request({
+        connectionId: ownedId,
+        requestedAt: fixedNow,
+      });
+      await Stored.storeReadAt(earlier);
+      await expect(
+        Stored.requests().connectionIdsAwaitingRead(),
+      ).resolves.toEqual([ownedId]);
+
+      await Stored.storeReadAt(fixedNow);
+
+      await expect(
+        Stored.requests().connectionIdsAwaitingRead(),
+      ).resolves.toEqual([]);
+    });
+
+    it('lists no connection nothing was reported for', async () => {
+      await Stored.storeReadAt(earlier);
+
+      await expect(
+        Stored.requests().connectionIdsAwaitingRead(),
+      ).resolves.toEqual([]);
+    });
+  },
+);

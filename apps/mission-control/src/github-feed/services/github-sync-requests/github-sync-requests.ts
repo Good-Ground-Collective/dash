@@ -19,6 +19,8 @@ export interface GithubSyncRequests {
     connectionId: string;
     since: Date;
   }): Promise<boolean>;
+  /** Connections with a reported change that no stored read has covered, such as one a deploy interrupted. */
+  connectionIdsAwaitingRead(): Promise<string[]>;
 }
 
 export class RecordedGithubSyncRequests implements GithubSyncRequests {
@@ -55,5 +57,9 @@ export class RecordedGithubSyncRequests implements GithubSyncRequests {
     since: Date;
   }): Promise<boolean> {
     return this.requests.requestedSince(props);
+  }
+
+  async connectionIdsAwaitingRead(): Promise<string[]> {
+    return this.requests.connectionIdsAwaitingRead();
   }
 }

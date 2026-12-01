@@ -65,6 +65,72 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'GithubReconcileWorkflows at startup after a deploy',
+  () => {
+    it('reads a connection whose delayed read the previous deploy left behind', async () => {
+      const id = 'stranded-read-1';
+      const harness = StaleDeployHarness.required(deploys);
+      await harness.seedHolder({
+        connectionId: id,
+        deduplicationID: `github-reconcile-${previousDeploy}-${id}`,
+        appVersion: previousDeploy,
+      });
+      await harness.requests.request({
+        connectionId: id,
+        requestedAt: new Date(),
+      });
+
+      await harness.workflows.readConnectionsAwaitingRead();
+
+      await vi.waitFor(() => {
+        expect(harness.readsOf(id)).toHaveLength(1);
+      }, settle);
+    }, 60_000);
+
+    it('reads a connection whose follow-up the previous deploy left waiting', async () => {
+      const id = 'stranded-follow-up-1';
+      const harness = StaleDeployHarness.required(deploys);
+      await harness.seedFollowUp({ connectionId: id });
+      await harness.requests.request({
+        connectionId: id,
+        requestedAt: new Date(),
+      });
+
+      await harness.workflows.readConnectionsAwaitingRead();
+
+      await vi.waitFor(() => {
+        expect(harness.readsOf(id)).toHaveLength(1);
+      }, settle);
+    }, 60_000);
+
+    it('leaves a connection alone when its last read came after the reported change', async () => {
+      const quiet = 'no-change-1';
+      const changed = 'changed-1';
+      const harness = StaleDeployHarness.required(deploys);
+      await harness.requests.request({
+        connectionId: quiet,
+        requestedAt: new Date(StaleDeployHarness.minutesAgo(5)),
+      });
+      harness.requests.lastRead.set(
+        quiet,
+        new Date(StaleDeployHarness.minutesAgo(1)),
+      );
+      await harness.requests.request({
+        connectionId: changed,
+        requestedAt: new Date(),
+      });
+
+      await harness.workflows.readConnectionsAwaitingRead();
+
+      await vi.waitFor(() => {
+        expect(harness.readsOf(changed)).toHaveLength(1);
+      }, settle);
+      expect(harness.readsOf(quiet)).toHaveLength(0);
+    }, 60_000);
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'GithubReconcileWorkflows with a queued holder on this version',
   () => {
     it('attaches to it however long it has waited', async () => {
