@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { Palette } from './support/needs-you/palette.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -9,61 +10,6 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 let missionControl = '';
 let briefing: BriefingDriver;
-
-/** The colours the bubble and its open panel resolve to, read from the page, next to what the design tokens resolve to. */
-class Palette {
-  static async read() {
-    return page.evaluate(() => {
-      const rgb = (value: string): number[] =>
-        (value.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number);
-      const token = (name: string, property: 'color' | 'backgroundColor') => {
-        const probe = document.createElement('span');
-        probe.style[property] = `var(${name})`;
-        document.body.append(probe);
-        const resolved = getComputedStyle(probe)[property];
-        probe.remove();
-        return rgb(resolved);
-      };
-      const paint = (selector: string) => {
-        const element = document.querySelector(selector);
-        if (element === null) return { color: [-1], background: [-1] };
-        const style = getComputedStyle(element);
-        return {
-          color: rgb(style.color),
-          background: rgb(style.backgroundColor),
-        };
-      };
-      return {
-        surface: token('--surface', 'backgroundColor'),
-        ink: token('--ink', 'color'),
-        inkMuted: token('--ink-muted', 'color'),
-        warn: token('--warn', 'color'),
-        warnSurface: token('--warn-surface', 'backgroundColor'),
-        panel: paint('[role="dialog"]'),
-        pill: paint('[role="dialog"] .pill'),
-        headline: paint('[role="dialog"] .headline'),
-        meta: paint('[role="dialog"] .meta'),
-        count: paint('.bubble .count'),
-      };
-    });
-  }
-
-  /** WCAG relative-luminance contrast ratio. */
-  static contrast(foreground: number[], background: number[]): number {
-    const luminance = (channels: number[]): number => {
-      const [red = 0, green = 0, blue = 0] = channels.map((channel) => {
-        const unit = channel / 255;
-        return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const [lighter = 0, darker = 0] = [
-      luminance(foreground),
-      luminance(background),
-    ].toSorted((left, right) => right - left);
-    return (lighter + 0.05) / (darker + 0.05);
-  }
-}
 
 /** The Needs you bubble and its panel as the person sees them, and the stub's control over what Mission Control says. */
 class Bubble {
@@ -266,6 +212,69 @@ test('the panel fits a phone and keeps the bubble in view', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+test('the open panel paints above the PR card and its stretched row links', async () => {
+  await Bubble.scenario('several');
+  await page.request.post(
+    `${missionControl}/integrations/github/__stub/feed?name=populated`,
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await Bubble.open();
+
+  const probe = await page.evaluate(() => {
+    const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+    const wrapper = panel?.parentElement;
+    if (!panel || !wrapper) return { link: false, covered: false };
+    const links = [
+      ...document.querySelectorAll<HTMLElement>('main .title-link'),
+    ];
+    for (const link of links) {
+      link.scrollIntoView({ block: 'center' });
+      const box = panel.getBoundingClientRect();
+      const rect = link.getBoundingClientRect();
+      if (rect.right <= box.left || rect.left >= box.right) continue;
+      if (rect.bottom <= box.top || rect.top >= box.bottom) continue;
+      const x =
+        (Math.max(box.left, rect.left) + Math.min(box.right, rect.right)) / 2;
+      const y =
+        (Math.max(box.top, rect.top) + Math.min(box.bottom, rect.bottom)) / 2;
+      wrapper.style.visibility = 'hidden';
+      const below = document.elementFromPoint(x, y);
+      wrapper.style.visibility = '';
+      const hit = document.elementFromPoint(x, y);
+      return {
+        link: below !== null && link.contains(below),
+        covered: hit !== null && panel.contains(hit),
+      };
+    }
+    return { link: false, covered: false };
+  });
+  expect(probe.link).toBe(true);
+  expect(probe.covered).toBe(true);
+  await page.keyboard.press('Escape');
+});
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]) {
+  test(`${viewport.width}px: the status chip sits above the title and the text uses the full text width`, async () => {
+    await Bubble.scenario('several');
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await Bubble.open();
+
+    const row = Bubble.rows().first();
+    const pill = await row.locator('.pill').boundingBox();
+    const headline = await row.locator('.headline').boundingBox();
+    const body = await row.locator('div.body').boundingBox();
+    expect(pill?.y ?? 0).toBeLessThan(headline?.y ?? 0);
+    expect(pill?.x ?? -1).toBeCloseTo(headline?.x ?? -2, 0);
+    expect(headline?.width ?? 0).toBeCloseTo(body?.width ?? -1, 0);
+    await page.keyboard.press('Escape');
+  });
+}
+
 const minimumContrast = 4.5;
 
 const viewports = [
@@ -288,7 +297,7 @@ for (const mode of ['light', 'dark'] as const) {
       await Bubble.open();
       await expect(Bubble.rows()).toHaveCount(4);
 
-      const palette = await Palette.read();
+      const palette = await Palette.read(page);
 
       expect(palette.panel.background).toEqual(palette.surface);
       expect(palette.pill.color).toEqual(palette.warn);

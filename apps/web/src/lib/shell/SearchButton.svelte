@@ -80,7 +80,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: var(--z-scrim);
     background: var(--scrim);
   }
 
@@ -88,7 +88,7 @@
     position: fixed;
     top: 12dvh;
     left: 50%;
-    z-index: 50;
+    z-index: var(--z-popover);
     width: min(36rem, calc(100vw - var(--space-6)));
     transform: translateX(-50%);
     padding: var(--space-3);

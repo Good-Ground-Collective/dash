@@ -145,6 +145,48 @@ describe('HomeFeed needsYou', () => {
   });
 });
 
+describe('HomeFeed needsYou after a merge or close', () => {
+  it('drops a pull request that merged or closed, even when its last checks failed or a stale read calls it open', () => {
+    const home = new HomeFeed({
+      state: {
+        status: 'loaded',
+        feed: SampleFeed.feed({
+          connections: [SampleFeed.connection()],
+          reviewRequests: [
+            SampleFeed.pull({ id: 'review-closed', state: 'closed' }),
+          ],
+          myPullRequests: [
+            SampleFeed.myPull({
+              id: 'mine-merged',
+              state: 'merged',
+              checks: failing,
+            }),
+            SampleFeed.myPull({
+              id: 'mine-closed-red',
+              state: 'closed',
+              checks: failing,
+            }),
+            SampleFeed.myPull({
+              id: 'mine-stale-open',
+              checks: failing,
+            }),
+          ],
+          recentMerges: [
+            SampleFeed.pull({
+              id: 'mine-stale-open',
+              state: 'merged',
+              mergedAt: Clock.hoursAgo(1),
+            }),
+          ],
+        }),
+      },
+      now,
+    });
+
+    expect(home.needsYou).toEqual([]);
+  });
+});
+
 class Rows {
   static of(home: HomeFeed): FeedRow[] {
     return home.sinceYesterday.flatMap(({ sections }) =>
