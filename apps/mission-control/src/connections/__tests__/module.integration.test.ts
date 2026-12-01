@@ -10,10 +10,28 @@ import {
   vi,
 } from 'vitest';
 
+import { webhookStepRetries } from '#src/connections/contracts/webhook-events.ts';
 import { DbosConnectionsFixture } from '#src/connections/__tests__/support/dbos-connections-fixture.ts';
 
 const databaseUrl = inject('databaseUrl');
 const settle = { timeout: 15_000, interval: 100 };
+/**
+ * A step that fails every allowed attempt sleeps between them before its workflow ends in ERROR:
+ * interval, then interval times the backoff rate, and so on. No load can shorten that, so a wait
+ * for the failure has to cover it on top of `settle`'s allowance for starting and recording it.
+ */
+const retryBackoffMilliseconds =
+  Array.from({ length: webhookStepRetries.maxAttempts - 1 }).reduce<number>(
+    (total, _, retry) =>
+      total +
+      webhookStepRetries.intervalSeconds *
+        webhookStepRetries.backoffRate ** retry,
+    0,
+  ) * 1000;
+const settleAfterRetries = {
+  ...settle,
+  timeout: retryBackoffMilliseconds + settle.timeout,
+};
 const fixture = new DbosConnectionsFixture();
 const { harness, reconcile } = fixture;
 
@@ -145,7 +163,7 @@ describe.skipIf(databaseUrl === null)('Webhook retries on DBOS', () => {
   }, 30_000);
 
   it('starts another attempt at a delivery whose attempt failed', async () => {
-    harness.flow.unavailableReads = 4;
+    harness.flow.unavailableReads = webhookStepRetries.maxAttempts;
 
     const { installationId } = await unsuspend('unsuspend-2');
     await vi.waitFor(async () => {
@@ -155,7 +173,7 @@ describe.skipIf(databaseUrl === null)('Webhook retries on DBOS', () => {
           status: 'ERROR',
         }),
       ).toHaveLength(1);
-    }, settle);
+    }, settleAfterRetries);
     expect(fixture.stored('unsuspend-2')).toMatchObject({
       dispatchPending: true,
     });
@@ -171,7 +189,7 @@ describe.skipIf(databaseUrl === null)('Webhook retries on DBOS', () => {
     expect(fixture.stored('unsuspend-2')).toMatchObject({
       dispatchPending: false,
     });
-  }, 60_000);
+  }, 90_000);
 });
 
 describe.skipIf(databaseUrl === null)(
