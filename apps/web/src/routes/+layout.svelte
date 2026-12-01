@@ -27,6 +27,7 @@
   import { setCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import { ShellCheckInspectorSvelte } from '#lib/github-feed/check-modal/shell-check-inspector.svelte.ts';
   import CheckInspectorHost from '#lib/github-feed-ui/CheckInspectorHost.svelte';
+  import PullToRefresh from '#lib/shell/PullToRefresh.svelte';
   import ThemeRoot from '#lib/theme-ui/ThemeRoot.svelte';
   import type { LayoutProps } from './$types';
 
@@ -95,4 +96,5 @@
 <ThemeRoot saved={data.appearance} viewer={data.viewer} build={data.build}>
   {@render children()}
   <CheckInspectorHost inspector={checkInspector} />
+  <PullToRefresh live={liveEvents} />
 </ThemeRoot>

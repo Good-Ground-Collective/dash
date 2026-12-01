@@ -203,3 +203,45 @@ describe('BrowserLiveEventStream backoff', () => {
     expect(FakeEventSource.INSTANCES).toHaveLength(1);
   });
 });
+
+describe('BrowserLiveEventStream reconnect', () => {
+  it('swaps the open connection for a fresh one and reports it as a reconnect', () => {
+    const live = Streams.create();
+    const opens: boolean[] = [];
+    const pings: { n: number }[] = [];
+    live.subscribe({
+      definition: ping,
+      onEvent: (event) => pings.push(event),
+      onOpen: ({ reconnected }) => opens.push(reconnected),
+    });
+    const first = FakeEventSource.latest();
+    first.open();
+
+    live.reconnect();
+    const second = FakeEventSource.latest();
+    second.open();
+    second.send({ type: 'ping', data: '{"n":2}' });
+
+    expect(second).not.toBe(first);
+    expect(first.readyState).toBe(FakeEventSource.CLOSED);
+    expect(opens).toEqual([false, true]);
+    expect(pings).toEqual([{ n: 2 }]);
+  });
+
+  it('opens at once instead of waiting out a pending retry', () => {
+    const live = Streams.create();
+    live.subscribe({ definition: ping, onEvent: () => undefined });
+    FakeEventSource.latest().refuse();
+
+    live.reconnect();
+    vi.advanceTimersByTime(60_000);
+
+    expect(FakeEventSource.INSTANCES).toHaveLength(2);
+  });
+
+  it('does nothing without subscribers', () => {
+    Streams.create().reconnect();
+
+    expect(FakeEventSource.INSTANCES).toHaveLength(0);
+  });
+});
