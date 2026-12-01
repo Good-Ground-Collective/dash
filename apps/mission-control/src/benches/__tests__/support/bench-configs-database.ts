@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import { eq, inArray } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -8,6 +6,7 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
 import { benchConfigTable } from '#src/benches/repositories/bench-configs/bench-configs-table.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 const benchConfigsDatabasePropsSchema = z.object({ url: z.url() });
@@ -124,9 +123,7 @@ export class BenchConfigsDatabase {
     url.pathname = `/${props.name}`;
     const opened = new BenchConfigsDatabase({ url: url.toString() });
     await opened.database.migrate({
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../drizzle', import.meta.url),
-      ),
+      migrationsFolder: MigrationsFolder.path(),
     });
     return opened;
   }

@@ -11,6 +11,7 @@ import {
   it,
 } from 'vitest';
 
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
   fixedNow,
@@ -20,10 +21,7 @@ import {
 import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 
 const databaseUrl = inject('databaseUrl');
-const migration = new URL(
-  '../../../../../drizzle/0014_personal_objectives_cleared.sql',
-  import.meta.url,
-);
+const migration = MigrationsFolder.file('0014_personal_objectives_cleared.sql');
 let store: ObjectiveRecordsDatabase | undefined;
 
 beforeAll(async () => {

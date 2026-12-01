@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import { eq, inArray } from 'drizzle-orm';
 import pg from 'pg';
 
@@ -16,6 +14,7 @@ import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/o
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 /**
@@ -135,9 +134,7 @@ export class ObjectiveRecordsDatabase {
     url.pathname = `/${props.name}`;
     const opened = new ObjectiveRecordsDatabase({ url: url.toString() });
     await opened.database.migrate({
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../drizzle', import.meta.url),
-      ),
+      migrationsFolder: MigrationsFolder.path(),
     });
     return opened;
   }

@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import { inArray, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -16,6 +14,7 @@ import { agentSessionUsageTable } from '#src/agents/repositories/agent-session-u
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
 import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 const agentRecordsDatabasePropsSchema = z.object({ url: z.url() });
@@ -171,9 +170,7 @@ export class AgentRecordsDatabase {
     url.pathname = `/${props.name}`;
     const opened = new AgentRecordsDatabase({ url: url.toString() });
     await opened.database.migrate({
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../drizzle', import.meta.url),
-      ),
+      migrationsFolder: MigrationsFolder.path(),
     });
     return opened;
   }
