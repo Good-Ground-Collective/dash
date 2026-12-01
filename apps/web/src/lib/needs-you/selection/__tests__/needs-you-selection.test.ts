@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { SampleFeed } from '#lib/github-feed/__tests__/support/sample-feed.ts';
 import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
-import { Following } from '#lib/needs-you/__tests__/support/following.ts';
 import { NeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection.ts';
 import { OpenNeedsYouItems } from '#lib/needs-you/open-needs-you-items.ts';
 
@@ -46,35 +45,31 @@ describe('NeedsYouSelection', () => {
       'pull:review-request',
       'pull:failing-pull',
     ]);
-  });
-
-  it('gives the bubble, Home’s card and the Agents tile the same count and items for one dataset', () => {
-    const { feed } = Following.of({ initial: [...items] });
-    const selection = new NeedsYouSelection({ items: feed.items, github });
-    const surfaces = {
-      bubble: {
-        count: selection.count,
-        ids: selection.entries.map((entry) => entry.id),
-      },
-      homeCard: {
-        count: selection.entries.length,
-        ids: selection.entries.map((entry) => entry.id),
-      },
-      agentsTile: {
-        count: selection.count,
-        ids: selection.entries.map((entry) => entry.id),
-      },
-    };
-
-    expect(surfaces.homeCard).toEqual(surfaces.bubble);
-    expect(surfaces.agentsTile).toEqual(surfaces.bubble);
-    expect(surfaces.bubble.count).toBe(4);
     expect(
       selection.entries.filter(
         (entry) =>
           entry.source === 'item' && entry.item.kind === 'stopped_responding',
       ),
     ).toHaveLength(1);
+  });
+
+  it('exposes the feed status the entries were built from', () => {
+    expect(new NeedsYouSelection({ items, github }).feedStatus).toBe('ready');
+    expect(
+      new NeedsYouSelection({
+        items,
+        github: {
+          status: 'loaded',
+          feed: SampleFeed.feed({ connections: [] }),
+        },
+      }).feedStatus,
+    ).toBe('not-connected');
+    expect(
+      new NeedsYouSelection({ items, github: { status: 'failed' } }).feedStatus,
+    ).toBe('failed');
+    expect(
+      new NeedsYouSelection({ items, github: null }).feedStatus,
+    ).toBeNull();
   });
 
   it('still counts the items when the feed failed or is absent', () => {

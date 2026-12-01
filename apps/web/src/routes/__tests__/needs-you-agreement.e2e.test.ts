@@ -109,5 +109,5 @@ test('the Agents tile shows the same count as the bubble and Home', async () => 
 
   const bubble = await BubbleCount.read(page);
   expect(bubble).toBe(String(expectedCount));
-  await expect(Surfaces.agentsTile()).toContainText(bubble);
+  await expect(Surfaces.agentsTile().locator('dd')).toHaveText(bubble);
 });

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
-import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
+import {
+  type FeedStatus,
+  type GithubFeedState,
+  GithubFeedView,
+} from '#lib/github-feed/feed-view.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import { WaitingPullRequests } from '#lib/needs-you/selection/waiting-pull-requests.ts';
 
@@ -23,9 +27,17 @@ export type NeedsYouSelectionProps = z.input<
 /** What needs the person, decided once for the bubble, Home's card and the Agents page. An agent that asked a question and one that stopped responding both count, because either needs a look. */
 export class NeedsYouSelection {
   readonly entries: readonly NeedsYouEntry[];
+  /** What the GitHub read behind the pull-request rows looked like: `failed` when Mission Control sent none, `null` when no read was made. */
+  readonly feedStatus: FeedStatus | 'failed' | null;
 
   constructor(props: NeedsYouSelectionProps) {
     const valid = needsYouSelectionPropsSchema.parse(props);
+    this.feedStatus =
+      valid.github === null
+        ? null
+        : valid.github.status === 'failed'
+          ? 'failed'
+          : new GithubFeedView({ feed: valid.github.feed }).status;
     this.entries = [
       ...valid.items.map((item): NeedsYouEntry => ({
         source: 'item',

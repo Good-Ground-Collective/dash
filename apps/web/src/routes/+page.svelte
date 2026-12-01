@@ -99,7 +99,7 @@
     {/if}
     <div class="columns">
       <div class="column main">
-        <NeedsYouSection {feed} />
+        <NeedsYouSection />
         {#if data.objectives !== null}
           <TodaysFocus
             objectives={data.objectives}

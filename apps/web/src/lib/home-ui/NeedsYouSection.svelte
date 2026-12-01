@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
-  import type { HomeFeed } from '#lib/home/home-feed.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
@@ -9,12 +8,10 @@
   import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
 
-  let { feed }: { feed: HomeFeed } = $props();
-
   const items = getNeedsYouFeed();
   const selection = getNeedsYouSelection();
 
-  let status = $derived(feed.status);
+  let status = $derived(selection.current.feedStatus);
   let entries = $derived(selection.current.entries);
   let now = $state(new Date());
 
@@ -43,7 +40,7 @@
         {/if}
       {/each}
     </ul>
-  {:else if status !== 'ready'}
+  {:else if status !== null && status !== 'ready'}
     <div class="notice"><FeedNotice kind={status} /></div>
   {:else}
     <p class="empty">Nothing needs you</p>

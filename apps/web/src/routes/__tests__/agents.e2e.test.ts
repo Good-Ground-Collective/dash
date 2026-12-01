@@ -133,8 +133,8 @@ test('stale and lost sessions are flagged, and the totals count them', async () 
     ['Stale or lost', '2'],
   ] as const) {
     await expect(
-      page.locator('dl.stats .tile', { hasText: label }),
-    ).toContainText(count);
+      page.locator('dl.stats .tile', { hasText: label }).locator('dd'),
+    ).toHaveText(count);
   }
 });
 
