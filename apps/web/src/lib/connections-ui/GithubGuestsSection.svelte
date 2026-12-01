@@ -225,10 +225,9 @@
         bind:value={token}
       />
       <span class="hint" id="github-guest-token-hint">
-        Make it with the organization as its resource owner and read-only
-        permissions only. Dash refuses a token that can write issues, pull
-        requests or code, but it can’t check other permissions, such as Actions,
-        Administration, Workflows or Secrets, so leave them unset.
+        Make it with the organization as its resource owner. Dash only ever
+        reads, so give it read-only access to Actions, Commit statuses, Issues
+        and Pull requests. GitHub adds Metadata on its own.
       </span>
     </div>
     <div class="actions">

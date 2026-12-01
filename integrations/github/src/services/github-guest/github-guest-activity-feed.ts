@@ -23,6 +23,7 @@ import {
 } from '#src/contracts/github-guest/github-guest-response.ts';
 import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestCheckRecords } from '#src/services/github-guest/github-guest-check-records.ts';
+import type { GithubGuestRoute } from '#src/services/github-guest/github-guest-transport.ts';
 
 /** Each search reads one page of this many items, newest first, and the read says it is partial when a search has more. */
 const searchPageSize = 20;
@@ -200,7 +201,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
     return { issues, repositories: [...repositories.values()] };
   }
 
-  /** Check runs and commit statuses of a head commit. A token without the Checks permission, or a commit GitHub no longer has, shows none instead of failing the read. */
+  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs appear only when GitHub lets the token read them; a refusal (403 or 404), or a commit GitHub no longer has, shows none instead of failing the poll. */
   private async checks(props: {
     query: GuestActivityQuery;
     fullName: string;
@@ -251,7 +252,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
 
   private async getOrNothing<S extends z.ZodType>(props: {
     query: GuestActivityQuery;
-    route: string;
+    route: GithubGuestRoute;
     parameters: RouteParameters;
     schema: S;
   }): Promise<z.output<S> | null> {
@@ -268,7 +269,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
 
   private async get<S extends z.ZodType>(props: {
     query: GuestActivityQuery;
-    route: string;
+    route: GithubGuestRoute;
     parameters?: RouteParameters | undefined;
     schema: S;
   }): Promise<z.output<S>> {

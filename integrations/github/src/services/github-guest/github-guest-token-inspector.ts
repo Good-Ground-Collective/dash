@@ -1,7 +1,6 @@
 import {
   GuestOrganizationNotFoundError,
   type GuestTokenInspector,
-  GuestTokenUnavailableError,
   type InspectedGuestToken,
 } from '@dash/integrations-core';
 import { z } from 'zod';
@@ -13,44 +12,37 @@ import {
   githubGuestUserSchema,
   githubTokenExpirationSchema,
 } from '#src/contracts/github-guest/github-guest-response.ts';
-import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { githubResponseHeadersSchema } from '#src/contracts/github-guest/github-response-headers.ts';
 import { GithubGuestCalls } from '#src/services/github-guest/github-guest-calls.ts';
+import {
+  type GithubGuestRoute,
+  type GithubGuestTransport,
+  OctokitGithubGuestTransport,
+} from '#src/services/github-guest/github-guest-transport.ts';
 
 const fineGrainedPrefix = 'github_pat_';
 
-/** The most private repositories whose answers the checks wait for before saying a permission can't be told. */
-const maxProbedRepositories = 3;
-
 const githubGuestTokenInspectorPropsSchema = z.object({
-  request: z.custom<GithubRequest>((value) => value instanceof Function),
+  transport: z.custom<GithubGuestTransport>(
+    (value) => value instanceof OctokitGithubGuestTransport,
+  ),
 });
 
-type Probe = 'issues' | 'pull requests' | 'contents';
-
-/** How GitHub answered a write that fails validation: `writable` when the token may write, `readOnly` when it may not, `unknown` when the repository can't say. */
-type ProbeAnswer = 'writable' | 'readOnly' | 'unknown';
-
 /**
- * Asks GitHub who a fine-grained token acts as and what it may do in one organization.
+ * Asks GitHub who a fine-grained token acts as and whether it reaches the organization.
  *
  * The resource owner is told by reach: a fine-grained token reaches the private repositories
  * of its own resource owner and of no other, while public ones are open to any token.
  *
- * Write access is told by probes that GitHub can never finish: `POST /repos/{owner}/{repo}/issues`,
- * `POST /repos/{owner}/{repo}/pulls` and `POST /repos/{owner}/{repo}/git/refs`, each with an
- * empty `body` and no `title`, `head`, `base`, `ref` or `sha`. GitHub checks the token's
- * permission first and validates the request second, so a token that may write is refused
- * with 422 (validation failed) before anything is created, and one that may not is refused
- * with 403. No request here can create an issue, a pull request or a ref, whatever the token
- * allows. Only Issues, Pull requests and Contents writes are probed; other permissions
- * (Actions, Administration, Workflows, Secrets) cannot be checked.
+ * Every request is a read. GitHub offers no way to list a token's permissions, so what the
+ * token may change is not checked: Dash only ever reads, whatever the token allows.
  */
 export class GithubGuestTokenInspector implements GuestTokenInspector {
-  private readonly request: GithubRequest;
+  private readonly transport: GithubGuestTransport;
 
   constructor(props: z.input<typeof githubGuestTokenInspectorPropsSchema>) {
-    this.request = githubGuestTokenInspectorPropsSchema.parse(props).request;
+    this.transport =
+      githubGuestTokenInspectorPropsSchema.parse(props).transport;
   }
 
   async inspect(props: {
@@ -80,21 +72,14 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
       expiresAt,
     };
     if (!fineGrained) {
-      return { ...summary, ownedByOrganization: false, canWrite: false };
+      return { ...summary, ownedByOrganization: false };
     }
 
     const privateRepositories = await this.privateRepositories({
       token,
       organization: organization.login,
     });
-    return {
-      ...summary,
-      ownedByOrganization: privateRepositories.length > 0,
-      canWrite: await this.canWrite({
-        token,
-        repositories: privateRepositories,
-      }),
-    };
+    return { ...summary, ownedByOrganization: privateRepositories.length > 0 };
   }
 
   private async organization(props: { organization: string; token: string }) {
@@ -140,79 +125,16 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
     return [];
   }
 
-  /** True when any probe says the token may write. Throws `GuestTokenUnavailableError` when a permission could not be told in the repositories tried, because a token whose permissions are unknown is not known to be read-only. */
-  private async canWrite(props: {
-    token: string;
-    repositories: readonly string[];
-  }): Promise<boolean> {
-    const probes: Probe[] = ['issues', 'pull requests', 'contents'];
-    for (const probe of probes) {
-      let answer: ProbeAnswer = 'unknown';
-      for (const fullName of props.repositories.slice(
-        0,
-        maxProbedRepositories,
-      )) {
-        answer = await this.probe({ token: props.token, fullName, probe });
-        if (answer !== 'unknown') {
-          break;
-        }
-      }
-      if (answer === 'writable') {
-        return true;
-      }
-      if (answer === 'unknown' && props.repositories.length > 0) {
-        throw new GuestTokenUnavailableError({ provider: 'github' });
-      }
-    }
-    return false;
-  }
-
-  private async probe(props: {
-    token: string;
-    fullName: string;
-    probe: Probe;
-  }): Promise<ProbeAnswer> {
-    const [owner = '', repo = ''] = props.fullName.split('/');
-    const routes = {
-      issues: 'POST /repos/{owner}/{repo}/issues',
-      'pull requests': 'POST /repos/{owner}/{repo}/pulls',
-      contents: 'POST /repos/{owner}/{repo}/git/refs',
-    } satisfies Record<Probe, string>;
-    const route = routes[props.probe];
-    try {
-      await GithubGuestCalls.call(async () =>
-        this.request(route, {
-          owner,
-          repo,
-          body: '',
-          headers: GithubGuestCalls.authorization(props),
-        }),
-      );
-      return 'writable';
-    } catch (error) {
-      const status = githubErrorStatusSchema.safeParse(error).data?.status;
-      if (status === 422) {
-        return 'writable';
-      }
-      if (status === 403) {
-        return 'readOnly';
-      }
-      if (status === 404 || status === 410) {
-        return 'unknown';
-      }
-      throw error;
-    }
-  }
-
   private async read<S extends z.ZodType>(props: {
     token: string;
-    route: string;
+    route: GithubGuestRoute;
     parameters?: Record<string, string | number>;
     schema: S;
   }) {
     const { data, headers } = await GithubGuestCalls.call(async () =>
-      this.request(props.route, {
-        ...props.parameters,
+      this.transport.get({
+        route: props.route,
+        parameters: props.parameters,
         headers: GithubGuestCalls.authorization(props),
       }),
     );

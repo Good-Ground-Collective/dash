@@ -104,9 +104,12 @@ test('Settings › GitHub offers guest access instead of saying it is on its way
     'href',
     'https://github.com/settings/personal-access-tokens/new',
   );
-  await expect(
-    Settings.section().locator('#github-guest-token-hint'),
-  ).toContainText('read-only permissions only');
+  const hint = Settings.section().locator('#github-guest-token-hint');
+  await expect(hint).toContainText('Dash only ever reads');
+  await expect(hint).toContainText('read-only access to Actions');
+  await expect(hint).toContainText('Commit statuses, Issues');
+  await expect(hint).toContainText('Pull requests');
+  await expect(hint).not.toContainText('Checks');
 });
 
 test('adding a token lists the organization with the account and the last four characters, never the token', async () => {
@@ -166,18 +169,12 @@ test('a refused token is announced as an alert with a message for each reason an
 
   await Settings.add({
     organization: 'acme-widgets',
-    token: 'github_pat_writer_0001',
-  });
-  await expect(alert).toContainText('can write issues, pull requests or code');
-  await expect(
-    Settings.section().getByLabel('Token', { exact: true }),
-  ).toHaveAttribute('aria-invalid', 'true');
-
-  await Settings.add({
-    organization: 'acme-widgets',
     token: 'ghp_classic_token_0001',
   });
   await expect(alert).toContainText('fine-grained personal access token');
+  await expect(
+    Settings.section().getByLabel('Token', { exact: true }),
+  ).toHaveAttribute('aria-invalid', 'true');
 
   await Settings.add({
     organization: 'acme-widgets',
@@ -201,7 +198,7 @@ test('a refused token is announced as an alert with a message for each reason an
   ).not.toHaveAttribute('aria-invalid', 'true');
 
   await expect(Settings.guests()).toHaveCount(3);
-  expect(await Settings.sentTokens()).toContain('github_pat_writer_0001');
+  expect(await Settings.sentTokens()).toContain('ghp_classic_token_0001');
 });
 
 test('removing a token asks first, then drops it', async () => {
@@ -247,10 +244,10 @@ for (const mode of ['light', 'dark'] as const) {
     ).toBeVisible();
     await Settings.add({
       organization: 'mobile-org',
-      token: 'github_pat_writer_mobile',
+      token: 'github_pat_elsewhere_mobile',
     });
     await expect(Settings.section().getByRole('alert')).toContainText(
-      'can write issues, pull requests or code',
+      'doesn’t reach private repositories',
     );
     await Settings.guests()
       .last()

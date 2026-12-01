@@ -4,7 +4,6 @@ import {
   GuestTokenUnavailableError,
 } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
 import {
   FakeGuestGithub,
@@ -22,54 +21,22 @@ const userReply: GuestReply = {
   },
 };
 
-interface ProbeAnswers {
-  issues: GuestReply;
-  contents: GuestReply;
-}
-
-/** What the issues and pulls probes, and the contents probe, answer for a token that may write, may not, or may write only Contents. */
-class ProbeReplies {
-  static of(props: {
-    writes?: boolean;
-    writeStatus?: number;
-    contentsOnly?: boolean;
-  }): ProbeAnswers {
-    const readOnly: GuestReply = {
-      status: props.writeStatus ?? 403,
-      body: { message: 'Resource not accessible by personal access token' },
-    };
-    const validation: GuestReply = {
-      status: 422,
-      body: { message: 'Validation Failed' },
-    };
-    if (props.contentsOnly) {
-      return { issues: readOnly, contents: validation };
-    }
-    const reply = props.writes ? validation : readOnly;
-    return { issues: reply, contents: reply };
-  }
-}
-
-/** An organization `acme-widgets` with one public and one private repository, whose private one lets a token write only when `writes` says so. */
+/** An organization `acme-widgets` with one public and one private repository. */
 class AcmeWidgets {
   readonly github = new FakeGuestGithub();
   readonly inspector = new GithubGuestTokenInspector({
-    request: this.github.request,
+    transport: this.github.transport,
   });
 
   constructor(
     props: {
       repositories?: { full_name: string; private: boolean }[];
-      writes?: boolean;
-      writeStatus?: number;
-      contentsOnly?: boolean;
     } = {},
   ) {
     const repositories = props.repositories ?? [
       { full_name: 'acme-widgets/website', private: false },
       { full_name: storefront, private: true },
     ];
-    const replies = ProbeReplies.of(props);
     this.github
       .on({ method: 'GET', path: '/user', reply: userReply })
       .on({
@@ -92,21 +59,6 @@ class AcmeWidgets {
               ? repositories.filter(({ private: hidden }) => hidden)
               : repositories,
         }),
-      })
-      .on({
-        method: 'POST',
-        path: `/repos/${storefront}/issues`,
-        reply: replies.issues,
-      })
-      .on({
-        method: 'POST',
-        path: `/repos/${storefront}/pulls`,
-        reply: replies.issues,
-      })
-      .on({
-        method: 'POST',
-        path: `/repos/${storefront}/git/refs`,
-        reply: replies.contents,
       });
   }
 
@@ -131,7 +83,6 @@ describe('GithubGuestTokenInspector what the token may do', () => {
       },
       fineGrained: true,
       ownedByOrganization: true,
-      canWrite: false,
       expiresAt: '2027-01-31T00:00:00.000Z',
     });
   });
@@ -147,104 +98,13 @@ describe('GithubGuestTokenInspector what the token may do', () => {
     expect(await acme.inspect()).toMatchObject({ expiresAt: null });
   });
 
-  it('reports a token that may write, told by validation failing instead of permission', async () => {
-    const acme = new AcmeWidgets({ writes: true });
-
-    expect(await acme.inspect()).toMatchObject({ canWrite: true });
-  });
-});
-
-describe('GithubGuestTokenInspector contents probe', () => {
-  it('reports a token whose only write is Contents as able to write', async () => {
-    const acme = new AcmeWidgets({ contentsOnly: true });
-
-    expect(await acme.inspect()).toMatchObject({ canWrite: true });
-  });
-
-  it('reports a read-only token as unable to write after probing contents too', async () => {
+  it('reports a token the same whatever it may write, since Dash only reads', async () => {
     const acme = new AcmeWidgets();
 
-    expect(await acme.inspect()).toMatchObject({ canWrite: false });
-    expect(
-      acme.github.callsTo({
-        method: 'POST',
-        path: `/repos/${storefront}/git/refs`,
-      }),
-    ).toHaveLength(1);
-  });
-
-  it('probes with no ref and no sha, so the fake records that no ref was created', async () => {
-    const acme = new AcmeWidgets({ contentsOnly: true });
-    const created: string[] = [];
-    acme.github.on({
-      method: 'POST',
-      path: `/repos/${storefront}/git/refs`,
-      reply: (call) => {
-        const sent = z
-          .object({ ref: z.string().min(1), sha: z.string().min(1) })
-          .safeParse(JSON.parse(call.body ?? '{}'));
-        if (sent.success) {
-          created.push(sent.data.ref);
-        }
-        return { status: 422, body: { message: 'Validation Failed' } };
-      },
-    });
-
-    await acme.inspect();
-
-    expect(
-      acme.github.callsTo({
-        method: 'POST',
-        path: `/repos/${storefront}/git/refs`,
-      }),
-    ).toHaveLength(1);
-    expect(created).toEqual([]);
-  });
-
-  it('says a permission cannot be told when no repository answers the contents probe', async () => {
-    const acme = new AcmeWidgets({ contentsOnly: true });
-    acme.github.on({
-      method: 'POST',
-      path: `/repos/${storefront}/git/refs`,
-      reply: { status: 404, body: { message: 'Not Found' } },
-    });
-
-    await expect(acme.inspect()).rejects.toBeInstanceOf(
-      GuestTokenUnavailableError,
+    expect(await acme.inspect()).not.toHaveProperty('canWrite');
+    expect(acme.github.calls.every(({ method }) => method === 'GET')).toBe(
+      true,
     );
-  });
-});
-
-describe('GithubGuestTokenInspector probes', () => {
-  it('probes with a body that has no title, so no probe can create anything', async () => {
-    const acme = new AcmeWidgets({ writes: true });
-
-    await acme.inspect();
-
-    const probes = acme.github.calls.filter(({ method }) => method === 'POST');
-    expect(probes.length).toBeGreaterThan(0);
-    for (const probe of probes) {
-      expect(JSON.parse(probe.body ?? '{}')).toEqual({ body: '' });
-    }
-  });
-
-  it('probes issues and pull requests, and stops at the first that may write', async () => {
-    const acme = new AcmeWidgets({ writes: true });
-
-    await acme.inspect();
-
-    expect(
-      acme.github.callsTo({
-        method: 'POST',
-        path: `/repos/${storefront}/issues`,
-      }),
-    ).toHaveLength(1);
-    expect(
-      acme.github.callsTo({
-        method: 'POST',
-        path: `/repos/${storefront}/pulls`,
-      }),
-    ).toHaveLength(0);
   });
 
   it('sends the token only as the authorization of each call', async () => {
@@ -283,11 +143,10 @@ describe('GithubGuestTokenInspector ownership', () => {
 
     expect(await acme.inspect()).toMatchObject({
       ownedByOrganization: false,
-      canWrite: false,
     });
   });
 
-  it('reports a classic token as not fine-grained without probing anything', async () => {
+  it('reports a classic token as not fine-grained without reading its repositories', async () => {
     const acme = new AcmeWidgets();
 
     expect(await acme.inspect('ghp_classic_fake')).toMatchObject({
@@ -296,14 +155,6 @@ describe('GithubGuestTokenInspector ownership', () => {
     });
     expect(acme.github.calls.some(({ method }) => method === 'POST')).toBe(
       false,
-    );
-  });
-
-  it('says a permission cannot be told when no repository answers its probe', async () => {
-    const acme = new AcmeWidgets({ writeStatus: 404 });
-
-    await expect(acme.inspect()).rejects.toBeInstanceOf(
-      GuestTokenUnavailableError,
     );
   });
 });

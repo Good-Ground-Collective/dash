@@ -1,12 +1,16 @@
 import { z } from 'zod';
 
 import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
-import type { GithubRequest } from '#src/contracts/github-request.ts';
 import {
   type GithubResponseHeaders,
   githubResponseHeadersSchema,
 } from '#src/contracts/github-guest/github-response-headers.ts';
 import { GithubGuestCalls } from '#src/services/github-guest/github-guest-calls.ts';
+import {
+  type GithubGuestRoute,
+  type GithubGuestTransport,
+  OctokitGithubGuestTransport,
+} from '#src/services/github-guest/github-guest-transport.ts';
 
 /** What a read answered: the body, parsed with the schema the caller gave, and the headers that came with it. */
 export interface ConditionalResponse<T> {
@@ -19,7 +23,7 @@ export interface GithubConditionalReads {
   /** `scope` names whose reads these are, so one person's answer is never replayed for another. The body is parsed with `schema` every time, whether GitHub sent it or Dash remembered it. */
   get<S extends z.ZodType>(props: {
     scope: string;
-    route: string;
+    route: GithubGuestRoute;
     parameters?: Record<string, string | number> | undefined;
     token: string;
     schema: S;
@@ -27,7 +31,9 @@ export interface GithubConditionalReads {
 }
 
 const etagGithubConditionalReadsPropsSchema = z.object({
-  request: z.custom<GithubRequest>((value) => value instanceof Function),
+  transport: z.custom<GithubGuestTransport>(
+    (value) => value instanceof OctokitGithubGuestTransport,
+  ),
   maxEntries: z
     .int()
     .positive()
@@ -59,19 +65,19 @@ interface Answer {
  * restart only costs one full read of each.
  */
 export class EtagGithubConditionalReads implements GithubConditionalReads {
-  private readonly request: GithubRequest;
+  private readonly transport: GithubGuestTransport;
   private readonly maxEntries: number;
   private readonly remembered = new Map<string, Remembered>();
 
   constructor(props: z.input<typeof etagGithubConditionalReadsPropsSchema>) {
     const parsed = etagGithubConditionalReadsPropsSchema.parse(props);
-    this.request = parsed.request;
+    this.transport = parsed.transport;
     this.maxEntries = parsed.maxEntries;
   }
 
   async get<S extends z.ZodType>(props: {
     scope: string;
-    route: string;
+    route: GithubGuestRoute;
     parameters?: Record<string, string | number> | undefined;
     token: string;
     schema: S;
@@ -86,7 +92,7 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
 
   private async answer(props: {
     key: string;
-    route: string;
+    route: GithubGuestRoute;
     parameters?: Record<string, string | number> | undefined;
     token: string;
   }): Promise<Answer> {
@@ -100,8 +106,9 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
     try {
       const answer = await GithubGuestCalls.call(async () => {
         try {
-          const { data, headers: received } = await this.request(props.route, {
-            ...props.parameters,
+          const { data, headers: received } = await this.transport.get({
+            route: props.route,
+            parameters: props.parameters,
             headers,
           });
           return {
