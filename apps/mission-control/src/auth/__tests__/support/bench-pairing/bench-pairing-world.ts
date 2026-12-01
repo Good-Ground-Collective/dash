@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -23,6 +21,7 @@ import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/servic
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 const addressSchema = z.object({ port: z.number() });
@@ -263,9 +262,7 @@ export class BenchPairingWorld {
       queryTimeoutMilliseconds: 0,
     });
     await database.migrate({
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../../drizzle', import.meta.url),
-      ),
+      migrationsFolder: MigrationsFolder.path(),
     });
     return database;
   }

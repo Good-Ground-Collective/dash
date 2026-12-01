@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import { eq, inArray } from 'drizzle-orm';
 import pg from 'pg';
 
@@ -9,6 +7,7 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import { DrizzleJiraDueTargetRepository } from '#src/jira-due/repositories/jira-due-targets/jira-due-target-repository.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 export const jiraPeople = {
@@ -126,9 +125,7 @@ export class JiraDueDatabase {
     url.pathname = `/${props.name}`;
     const opened = new JiraDueDatabase({ url: url.toString() });
     await opened.database.migrate({
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../drizzle', import.meta.url),
-      ),
+      migrationsFolder: MigrationsFolder.path(),
     });
     return opened;
   }
