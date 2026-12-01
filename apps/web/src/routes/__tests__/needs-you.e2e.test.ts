@@ -105,9 +105,8 @@ test('an item appears when Mission Control opens it and goes when it resolves, w
   await expect(Bubble.rows().first()).toContainText(
     'Ship the standards package as 1.1.0 or 2.0.0?',
   );
-  await expect(
-    Bubble.rows().first().getByRole('list', { name: 'Options' }),
-  ).toContainText('1.1.0');
+  await expect(Bubble.rows().first()).toContainText('Options: 1.1.0 · 2.0.0');
+  await expect(Bubble.rows().first().getByRole('list')).toHaveCount(0);
   await expect(Bubble.rows().first()).toContainText('codex on cloud-1');
 
   await Bubble.resolved('outbox');

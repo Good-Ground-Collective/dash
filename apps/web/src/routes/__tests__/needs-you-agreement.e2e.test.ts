@@ -180,3 +180,43 @@ test('only the lost agent has a Dismiss button in the panel', async () => {
     Surfaces.bubblePanel().getByRole('button', { name: 'Dismiss' }),
   ).toHaveCount(1);
 });
+
+for (const viewport of [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'phone', width: 390, height: 844 },
+] as const) {
+  test(`${viewport.name}: an agent question on Home lines up with the card, reads as plain text and keeps one action`, async () => {
+    await Surfaces.open('options');
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+
+    const row = Surfaces.homeRows().filter({ hasText: 'Options:' });
+    await expect(row).toContainText('Options: 1.1.0 · 2.0.0');
+    await expect(row.getByRole('list')).toHaveCount(0);
+
+    const card = await row.boundingBox();
+    const sprite = await row.locator('svg').first().boundingBox();
+    const inline = await row.evaluate((node) =>
+      Number.parseFloat(getComputedStyle(node).paddingLeft),
+    );
+    expect(inline).toBeGreaterThan(0);
+    expect((sprite?.x ?? 0) - (card?.x ?? 0)).toBeGreaterThanOrEqual(inline);
+
+    const meta = row.locator('.meta');
+    const families = await meta
+      .locator('span:not([aria-hidden]), time, a')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).fontFamily),
+      );
+    expect(new Set(families).size).toBe(1);
+
+    const link = row.getByRole('link', { name: 'Go to session' });
+    await expect(link).toBeVisible();
+    const target = await link.evaluate((node) => {
+      const after = getComputedStyle(node, '::after');
+      return Number.parseFloat(after.height);
+    });
+    expect(target).toBeGreaterThanOrEqual(44);
+    await page.setViewportSize({ width: 1280, height: 800 });
+  });
+}

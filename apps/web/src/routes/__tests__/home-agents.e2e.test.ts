@@ -140,6 +140,19 @@ test('Agents now lists the sessions with a still sprite, one state chip and a li
   ).toHaveCount(0);
 });
 
+test('Agents now tells sessions from the same bench and harness apart by where they work and when they started', async () => {
+  const details = await Agents.region()
+    .locator('li[data-session-key*="session-cloud-"] .detail')
+    .allTextContents();
+
+  expect(details).toHaveLength(3);
+  expect(
+    details.some((text) => text.includes('agentic-standards · main')),
+  ).toBe(true);
+  for (const text of details) expect(text).toMatch(/started /u);
+  expect(new Set(details).size).toBe(3);
+});
+
 test('a live heartbeat changes a sprite on Agents now without a reload', async () => {
   await page.evaluate(() => {
     Object.assign(window, { stayedOnHome: true });
