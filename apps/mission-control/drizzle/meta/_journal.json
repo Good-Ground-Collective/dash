@@ -351,6 +351,13 @@
       "when": 1796153584708,
       "tag": "0049_github_guest_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796164651358,
+      "tag": "0050_objective_status_stages",
+      "breakpoints": true
     }
   ]
 }

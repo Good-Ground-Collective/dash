@@ -9,6 +9,12 @@ export const fakeJiraIssueSchema = z.object({
   summary: z.string(),
   issueType: z.enum(['Idea', 'Epic', 'Task']),
   statusCategory: z.enum(['new', 'indeterminate', 'done']).optional(),
+  statusName: z
+    .string()
+    .optional()
+    .describe(
+      'Defaults to Jira’s stock name for the category: To Do, In Progress or Done.',
+    ),
   assignee: z.string().optional(),
   priority: z.string().optional(),
   dueDate: z.string().optional(),

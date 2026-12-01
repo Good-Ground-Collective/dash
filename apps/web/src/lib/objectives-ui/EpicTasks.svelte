@@ -9,7 +9,12 @@
 {#if tasks.items.length > 0}
   <ul class="tasks" aria-label={`Tasks in ${row.title}`}>
     {#each tasks.items as task (task.id)}
-      <li class="task" class:done={task.done} data-task={task.id}>
+      <li
+        class="task"
+        class:done={task.done}
+        data-task={task.id}
+        data-stage={task.stage}
+      >
         <span class="dot" aria-hidden="true"></span>
         <a class="title" href={task.href} target="_blank" rel="noreferrer">
           {task.title}
@@ -41,7 +46,7 @@
 
   .task {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto 3.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(3.5rem, auto);
     align-items: baseline;
     gap: var(--space-3);
     font-size: var(--font-size-sm);
@@ -56,6 +61,14 @@
 
   .done .dot {
     background: var(--ok);
+  }
+
+  .task[data-stage='review'] .dot {
+    background: var(--warn);
+  }
+
+  .task[data-stage='wont_do'] .dot {
+    background: var(--ink-muted);
   }
 
   .title {

@@ -1,6 +1,7 @@
 import {
   prioritySchema,
   ticketActivityKindSchema,
+  workItemStageSchema,
   workItemStateSchema,
 } from '@dash/integrations-core';
 import { z } from 'zod';
@@ -16,6 +17,11 @@ const trackedRecordSchema = z.object({
   title: z.string().min(1),
   url: z.url(),
   state: workItemStateSchema,
+  statusName: z
+    .string()
+    .min(1)
+    .describe('The tracker’s own name for the status, as it last read.'),
+  stage: workItemStageSchema,
   priority: prioritySchema.nullable(),
   lastActivityAt: timestampSchema,
 });

@@ -29,6 +29,8 @@ export class ObjectiveRecordRows {
       title: row.title,
       url: row.url,
       state: row.state,
+      statusName: row.statusName,
+      stage: row.stage,
       priority: row.priority,
       dueDate: row.dueDate,
       lastActivityAt: row.lastActivityAt.toISOString(),
@@ -55,6 +57,8 @@ export class ObjectiveRecordRows {
       title: row.title,
       url: row.url,
       state: row.state,
+      statusName: row.statusName,
+      stage: row.stage,
       priority: row.priority,
       lastActivityAt: row.lastActivityAt.toISOString(),
     };

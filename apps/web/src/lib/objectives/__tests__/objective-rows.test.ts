@@ -20,7 +20,12 @@ describe('ObjectiveRows.of', () => {
       status: 'active',
       priority: { label: 'P1', fromDash: false },
       due: { label: 'Due 12 Dec', fromDash: false },
-      progress: { label: '3 of 5 done', percent: 60, fromDash: false },
+      progress: {
+        label: '3 of 5 done',
+        percent: 60,
+        segments: [{ stage: 'done', percent: 60 }],
+        fromDash: false,
+      },
       update: null,
       next: null,
       tasks: { items: [], hiddenCount: 0 },
@@ -132,6 +137,8 @@ describe('ObjectiveRows tasks', () => {
           title: 'Rate-limit sign-in attempts',
           url: 'https://github.com/acme-labs/api/issues/11',
           state: 'open',
+          statusName: 'In Review',
+          stage: 'review',
           assignees: ['grace', 'ada'],
         },
         {
@@ -139,20 +146,23 @@ describe('ObjectiveRows tasks', () => {
           title: 'Hash recovery codes',
           url: 'https://github.com/acme-labs/api/issues/12',
           state: 'closed',
+          statusName: 'Won’t Do',
+          stage: 'wont_do',
           assignees: [],
         },
       ],
     },
   });
 
-  it('shows each task with its state, assignees and link', () => {
+  it('shows each task with the tracker’s own status name, assignees and link', () => {
     expect(ObjectiveRows.of(epic).tasks.items).toEqual([
       {
         id: 'I_1',
         title: 'Rate-limit sign-in attempts',
         href: 'https://github.com/acme-labs/api/issues/11',
         done: false,
-        stateLabel: 'To do',
+        stage: 'review',
+        stateLabel: 'In Review',
         assignee: 'grace, ada',
       },
       {
@@ -160,7 +170,8 @@ describe('ObjectiveRows tasks', () => {
         title: 'Hash recovery codes',
         href: 'https://github.com/acme-labs/api/issues/12',
         done: true,
-        stateLabel: 'Done',
+        stage: 'wont_do',
+        stateLabel: 'Won’t Do',
         assignee: null,
       },
     ]);
@@ -183,6 +194,7 @@ describe('ObjectiveRows.progress', () => {
     expect(ObjectiveRows.progress({ source: 'manual', percent: 40 })).toEqual({
       label: '40%',
       percent: 40,
+      segments: [{ stage: 'done', percent: 40 }],
       fromDash: true,
     });
   });
@@ -193,8 +205,50 @@ describe('ObjectiveRows.progress', () => {
 
   it('reads an empty tracker count as 0%', () => {
     expect(
-      ObjectiveRows.progress({ source: 'tracker', done: 0, total: 0 }),
-    ).toMatchObject({ label: '0 of 0 done', percent: 0 });
+      ObjectiveRows.progress({
+        source: 'tracker',
+        done: 0,
+        review: 0,
+        doing: 0,
+        total: 0,
+      }),
+    ).toMatchObject({ label: '0 of 0 done', percent: 0, segments: [] });
+  });
+
+  it('says how many are in review beside how many are done, and segments the bar by stage', () => {
+    expect(
+      ObjectiveRows.progress({
+        source: 'tracker',
+        done: 67,
+        review: 13,
+        doing: 0,
+        total: 80,
+      }),
+    ).toEqual({
+      label: '67 of 80 done · 13 in review',
+      percent: 84,
+      segments: [
+        { stage: 'done', percent: 83.75 },
+        { stage: 'review', percent: 16.25 },
+      ],
+      fromDash: false,
+    });
+  });
+
+  it('leaves review out of the text when nothing is in review, but keeps doing in the bar', () => {
+    const view = ObjectiveRows.progress({
+      source: 'tracker',
+      done: 1,
+      review: 0,
+      doing: 1,
+      total: 4,
+    });
+
+    expect(view?.label).toBe('1 of 4 done');
+    expect(view?.segments).toEqual([
+      { stage: 'done', percent: 25 },
+      { stage: 'doing', percent: 25 },
+    ]);
   });
 });
 

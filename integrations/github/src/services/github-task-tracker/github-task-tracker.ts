@@ -260,7 +260,7 @@ export class GithubTaskTracker implements TaskTracker {
         const issue = item.content;
         if (issue !== null && issue.labels.epic) {
           if (!read.epics.has(issue.id)) {
-            GithubTaskTracker.collectTickets({ read, issue });
+            GithubTaskTracker.collectTickets({ read, issue, project });
           }
           found.push(
             GithubTaskTracker.merge({
@@ -330,10 +330,12 @@ export class GithubTaskTracker implements TaskTracker {
   private static collectTickets(props: {
     read: ReadEpics;
     issue: GithubEpicIssue;
+    project: GithubProject;
   }): void {
     const { read, issue } = props;
+    const projectId = props.project.id;
     for (const [position, node] of issue.subIssues.nodes.entries()) {
-      read.found.set(node.id, { node, epicId: issue.id, position });
+      read.found.set(node.id, { node, epicId: issue.id, position, projectId });
     }
     if (issue.subIssues.totalCount > issue.subIssues.nodes.length) {
       read.truncated = true;

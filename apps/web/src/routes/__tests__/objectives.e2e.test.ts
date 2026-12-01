@@ -122,8 +122,9 @@ test('an expanded epic lists its tasks, open first, with who has them', async ()
   await expect(tasks).toHaveCount(3);
   await expect(tasks.nth(0)).toContainText('Rate-limit sign-in attempts');
   await expect(tasks.nth(0)).toContainText('ada');
-  await expect(tasks.nth(0)).toContainText('To do');
+  await expect(tasks.nth(0)).toContainText('In Progress');
   await expect(tasks.nth(1)).toContainText('Show a passkey nickname');
+  await expect(tasks.nth(1)).toContainText('In Review');
   await expect(tasks.nth(1)).toContainText('—');
   await expect(tasks.nth(2)).toContainText('Hash recovery codes');
   await expect(tasks.nth(2)).toContainText('grace');

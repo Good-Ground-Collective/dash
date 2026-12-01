@@ -34,3 +34,5 @@ export * from '#src/errors.ts';
 export * from '#src/services/batched-work/batched-work.ts';
 export * from '#src/services/capability-set/capability-set.ts';
 export * from '#src/services/integration-registry/integration-registry.ts';
+export * from '#src/services/stage-mapping/default-stage-mapping.ts';
+export type * from '#src/services/stage-mapping/stage-mapping.ts';

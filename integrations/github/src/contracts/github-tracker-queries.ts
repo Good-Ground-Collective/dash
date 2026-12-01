@@ -1,6 +1,11 @@
 import { githubRateLimitFields } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
-const ticketScalars = 'id number title url state closedAt updatedAt';
+const ticketScalars =
+  'id number title url state stateReason closedAt updatedAt';
+
+const statusField = `status: fieldValueByName(name: "Status") {
+            ... on ProjectV2ItemFieldSingleSelectValue { name }
+          }`;
 
 const epicFields = `${ticketScalars} labels(first: 20) { nodes { name } }`;
 
@@ -77,6 +82,7 @@ query DashUserProjectItems($projectId: ID!, $first: Int!, $after: String, $filte
           priority: fieldValueByName(name: "Priority") {
             ... on ProjectV2ItemFieldSingleSelectValue { name }
           }
+          ${statusField}
           targetDate: fieldValueByName(name: "Target date") {
             ... on ProjectV2ItemFieldDateValue { date }
           }
@@ -113,6 +119,7 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
           priority: fieldValueByName(name: "Priority") {
             ... on ProjectV2ItemFieldSingleSelectValue { name }
           }
+          ${statusField}
           targetDate: fieldValueByName(name: "Target date") {
             ... on ProjectV2ItemFieldDateValue { date }
           }
@@ -137,6 +144,12 @@ query DashTicketDetails($ids: [ID!]!) {
       id
       labels(first: 20) { nodes { name } }
       assignees(first: 10) { nodes { login } }
+      projectItems(first: 10) {
+        nodes {
+          project { id }
+          ${statusField}
+        }
+      }
       comments(last: 1) { nodes { url createdAt author { login } } }
       closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }
     }

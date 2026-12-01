@@ -17,6 +17,7 @@ import type {
   Overlay,
 } from '#src/objectives/contracts/objectives.ts';
 import type { ConnectionObjectives } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import { TicketStages } from '#src/objectives/services/objective-rollup/ticket-stages.ts';
 
 const quietAfterMilliseconds = 14 * 24 * 60 * 60 * 1000;
 const maxTasksPerEpic = 25;
@@ -149,14 +150,12 @@ export class ObjectiveRollup {
     const { rollup, epic } = props;
     const base = ObjectiveRollup.tracked({ rollup, record: epic });
     const tickets = rollup.ticketsOf.get(epic.nodeId) ?? [];
-    const closed = tickets.filter(({ state }) => state === 'closed').length;
 
     return {
       ...base,
       progress: ObjectiveRollup.progress({
         overlay: rollup.overlays.get(epic.nodeId),
-        done: closed,
-        total: tickets.length,
+        ...TicketStages.counts(tickets),
       }),
       latestUpdate: ObjectiveRollup.newest(
         tickets.flatMap((ticket) =>
@@ -174,10 +173,9 @@ export class ObjectiveRollup {
       hints: ObjectiveRollup.hints({
         rollup,
         record: epic,
-        allClosed:
-          tickets.length > 0 && closed === tickets.length
-            ? 'all_tickets_closed'
-            : null,
+        allClosed: TicketStages.allFinished(tickets)
+          ? 'all_tickets_closed'
+          : null,
       }),
       dueAfterInitiative:
         base.dueDate !== null &&
@@ -223,10 +221,13 @@ export class ObjectiveRollup {
   private static progress(props: {
     overlay: Overlay | undefined;
     done: number;
+    review?: number;
+    doing?: number;
     total: number;
   }): ObjectiveProgress {
     if (props.total > 0) {
-      return { source: 'tracker', done: props.done, total: props.total };
+      const { done, review = 0, doing = 0, total } = props;
+      return { source: 'tracker', done, review, doing, total };
     }
     const percent = props.overlay?.manualProgress ?? null;
     return percent === null
@@ -255,12 +256,13 @@ export class ObjectiveRollup {
     return hints;
   }
 
-  /** Open tasks first, then closed ones, each group in the epic's order, capped so an epic never sends its whole backlog. */
+  /** Unfinished tasks first, then done and won't-do ones, each group in the epic's order, capped so an epic never sends its whole backlog. */
   private static tasks(tickets: readonly TicketRecord[]): EpicTasks {
     const items = tickets
       .toSorted(
         (left, right) =>
-          Number(left.state === 'closed') - Number(right.state === 'closed') ||
+          Number(TicketStages.finished(left)) -
+            Number(TicketStages.finished(right)) ||
           left.position - right.position,
       )
       .slice(0, maxTasksPerEpic)
@@ -269,6 +271,8 @@ export class ObjectiveRollup {
         title: ticket.title,
         url: ticket.url,
         state: ticket.state,
+        statusName: ticket.statusName,
+        stage: ticket.stage,
         assignees: ticket.assignees,
       }));
     return {
@@ -282,7 +286,7 @@ export class ObjectiveRollup {
     tickets: readonly TicketRecord[],
   ): NextTicket | null {
     const [next] = tickets
-      .filter(({ state }) => state === 'open')
+      .filter((ticket) => TicketStages.pickable(ticket))
       .toSorted(
         (left, right) =>
           ObjectiveRollup.rank(left.priority) -

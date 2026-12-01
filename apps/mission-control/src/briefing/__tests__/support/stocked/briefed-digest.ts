@@ -97,7 +97,7 @@ export class Briefed {
       url: 'https://github.com/acme/web/issues/12',
       initiativeTitle: null,
       status: 'active',
-      progress: { source: 'tracker', done: 1, total: 4 },
+      progress: { source: 'tracker', done: 1, review: 0, doing: 0, total: 4 },
       ticketsClosed: 1,
       pullRequestsMerged: 0,
     });

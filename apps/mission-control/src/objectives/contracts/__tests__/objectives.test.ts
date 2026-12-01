@@ -9,6 +9,8 @@ const task = {
   title: 'Hash recovery codes',
   url: 'https://github.com/acme/app/issues/1',
   state: 'open',
+  statusName: 'To do',
+  stage: 'todo',
   assignees: [],
 };
 

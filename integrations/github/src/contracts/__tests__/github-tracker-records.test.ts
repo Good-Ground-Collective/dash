@@ -98,3 +98,77 @@ describe('GithubTrackerRecords activity', () => {
     ]);
   });
 });
+
+describe('GithubTrackerRecords stages', () => {
+  it('reads an epic’s stage from its Project Status option and a ticket’s from its own item in that Project', async () => {
+    const snapshot = await TrackerGithub.withEpics([
+      TrackerNodes.epicItem({
+        number: 10,
+        status: 'In review',
+        tickets: [
+          TrackerNodes.ticket({
+            number: 11,
+            projectStatus: { projectNumber: 1, name: 'In progress' },
+          }),
+          TrackerNodes.ticket({
+            number: 12,
+            projectStatus: { projectNumber: 1, name: 'Ready for QA' },
+          }),
+          TrackerNodes.ticket({ number: 13 }),
+        ],
+      }),
+    ])
+      .tracker()
+      .read(query);
+
+    expect(
+      snapshot.epics.map(({ statusName, stage }) => [statusName, stage]),
+    ).toEqual([['In review', 'review']]);
+    expect(
+      snapshot.tickets.map(({ statusName, stage }) => [statusName, stage]),
+    ).toEqual([
+      ['In progress', 'doing'],
+      ['Ready for QA', 'review'],
+      ['Open', 'todo'],
+    ]);
+  });
+});
+
+describe('GithubTrackerRecords closed issue stages', () => {
+  it('maps closed issues to Done, or to Won’t do when closed as not planned or a duplicate', async () => {
+    const snapshot = await TrackerGithub.withEpics([
+      TrackerNodes.epicItem({
+        number: 10,
+        tickets: [
+          TrackerNodes.ticket({ number: 11, state: 'CLOSED' }),
+          TrackerNodes.ticket({
+            number: 12,
+            state: 'CLOSED',
+            stateReason: 'NOT_PLANNED',
+          }),
+          TrackerNodes.ticket({
+            number: 13,
+            state: 'CLOSED',
+            stateReason: 'DUPLICATE',
+          }),
+          TrackerNodes.ticket({
+            number: 14,
+            state: 'CLOSED',
+            projectStatus: { projectNumber: 1, name: 'In review' },
+          }),
+        ],
+      }),
+    ])
+      .tracker()
+      .read(query);
+
+    expect(
+      snapshot.tickets.map(({ statusName, stage }) => [statusName, stage]),
+    ).toEqual([
+      ['Done', 'done'],
+      ['Not planned', 'wont_do'],
+      ['Duplicate', 'wont_do'],
+      ['Done', 'done'],
+    ]);
+  });
+});

@@ -50,7 +50,7 @@ describe('githubTrackerQueries cost', () => {
     ).toBeLessThanOrEqual(25);
   });
 
-  it('prices a full batch of ticket details at 4 points', () => {
+  it('prices a full batch of ticket details at 5 points', () => {
     const ids = Array.from(
       { length: ticketDetailsBatchSize },
       (_, index) => `I_${String(index)}`,
@@ -61,7 +61,7 @@ describe('githubTrackerQueries cost', () => {
         document: githubTrackerQueries.ticketDetails,
         variables: { ids },
       }),
-    ).toBe(4);
+    ).toBe(5);
   });
 
   it('asks for the rate limit with every query', () => {

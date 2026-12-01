@@ -12,7 +12,7 @@ export interface DueWorkIssue {
   fields: {
     summary: string;
     issuetype: { name: string };
-    status: { statusCategory: { key: string } };
+    status: { name: string; statusCategory: { key: string } };
     assignee: { displayName: string } | null;
     priority: { name: string } | null;
     duedate: string | null;
@@ -39,7 +39,10 @@ export class DueWorkJira {
       fields: {
         summary: `Synthetic task ${props.key}`,
         issuetype: { name: 'Task' },
-        status: { statusCategory: { key: 'indeterminate' } },
+        status: {
+          name: 'In Progress',
+          statusCategory: { key: 'indeterminate' },
+        },
         assignee: { displayName: 'Ada Example' },
         priority: null,
         duedate: props.dueDate,

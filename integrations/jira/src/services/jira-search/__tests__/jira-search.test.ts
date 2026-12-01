@@ -96,7 +96,7 @@ describe('HttpJiraSearch answers it cannot use', () => {
   const validFields = {
     summary: 'Synthetic issue',
     issuetype: { name: 'Task' },
-    status: { statusCategory: { key: 'new' } },
+    status: { name: 'To Do', statusCategory: { key: 'new' } },
     updated: '2026-01-01T00:00:00.000+0000',
   };
 

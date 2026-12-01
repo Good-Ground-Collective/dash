@@ -15,6 +15,7 @@ export const jiraIssueSchema = z.object({
       summary: z.string().min(1),
       issuetype: z.object({ name: z.string().min(1) }),
       status: z.object({
+        name: z.string().min(1),
         statusCategory: z.object({
           key: z.enum(['new', 'indeterminate', 'done']),
         }),

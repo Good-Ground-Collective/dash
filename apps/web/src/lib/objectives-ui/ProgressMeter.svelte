@@ -12,7 +12,13 @@
     <span class="label muted">No progress yet</span>
   {:else}
     <span class="track" aria-hidden="true">
-      <span class="fill" style:width={`${progress.percent}%`}></span>
+      {#each progress.segments as segment (segment.stage)}
+        <span
+          class="segment {segment.stage}"
+          data-stage={segment.stage}
+          style:width={`${segment.percent}%`}
+        ></span>
+      {/each}
     </span>
     <span class="label" class:dash={progress.fromDash}>
       {progress.label}{#if progress.fromDash}<span class="visually-hidden">
@@ -33,7 +39,7 @@
   }
 
   .track {
-    position: relative;
+    display: flex;
     width: 4rem;
     height: 0.375rem;
     overflow: hidden;
@@ -41,21 +47,39 @@
     background: var(--faint);
   }
 
-  .fill {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: var(--radius-pill);
+  .segment {
+    flex: none;
+    height: 100%;
+  }
+
+  .segment.done {
     background: var(--ok);
+  }
+
+  .segment.review {
+    background: var(--warn);
+  }
+
+  .segment.doing {
+    background: var(--ink-muted);
   }
 
   .label {
     font-variant-numeric: tabular-nums;
     text-align: right;
-    white-space: nowrap;
+    line-height: 1.2;
   }
 
-  .progress.quiet .fill {
+  .progress.quiet .segment {
     background: var(--ink-muted);
+  }
+
+  .progress.quiet .segment.review {
+    opacity: 0.65;
+  }
+
+  .progress.quiet .segment.doing {
+    opacity: 0.35;
   }
 
   .progress.quiet .label {

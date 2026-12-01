@@ -76,7 +76,7 @@ export class ObjectivesItems {
       dueDate: field(item.dueDate, overlay?.dueDate),
       progress:
         item.progress !== null
-          ? { source: 'tracker', ...item.progress }
+          ? { source: 'tracker', review: 0, doing: 0, ...item.progress }
           : percent === null
             ? { source: 'none' }
             : { source: 'manual', percent },
@@ -104,6 +104,8 @@ export class ObjectivesItems {
         task.url ??
         `${repo}/issues/${String((item.firstTaskIssue ?? 100) + index)}`,
       state: task.closed === true ? 'closed' : 'open',
+      statusName: task.status ?? (task.closed === true ? 'Done' : 'To do'),
+      stage: task.stage ?? (task.closed === true ? 'done' : 'todo'),
       assignees: task.assignees ?? [],
     }));
     return {
@@ -202,13 +204,22 @@ export class ObjectivesItems {
         ...ObjectivesItems.base('E_passkeys', 'Sign-in with passkeys', 10),
         priority: 'P1',
         dueDate: '2026-12-04',
-        progress: { done: 4, total: 6 },
+        progress: { done: 4, review: 1, doing: 1, total: 6 },
         update: ObjectivesItems.update('grace', 'Hash recovery codes', 45),
         next: 'Rate-limit sign-in attempts',
         tasks: [
           { title: 'Hash recovery codes', closed: true, assignees: ['grace'] },
-          { title: 'Rate-limit sign-in attempts', assignees: ['ada'] },
-          { title: 'Show a passkey nickname' },
+          {
+            title: 'Rate-limit sign-in attempts',
+            status: 'In Progress',
+            stage: 'doing',
+            assignees: ['ada'],
+          },
+          {
+            title: 'Show a passkey nickname',
+            status: 'In Review',
+            stage: 'review',
+          },
         ],
       },
       {
@@ -221,7 +232,13 @@ export class ObjectivesItems {
           'Pick a payment provider',
           'Model plans and prices',
           'Build the invoice list',
-          'Add a receipt email',
+        ]).concat([
+          {
+            title: 'Add a receipt email',
+            closed: true,
+            status: 'Won’t Do',
+            stage: 'wont_do',
+          },
         ]),
         update: ObjectivesItems.update(
           'linus',

@@ -64,6 +64,7 @@ export class ObjectivesFixtures {
       url: `https://github.com/orgs/acme/projects/${props.externalId}`,
       level: 'initiative',
       state: 'open',
+      ...ObjectivesFixtures.status(props.state),
       priority: null,
       dueDate: null,
       lastActivityAt: recently,
@@ -78,6 +79,7 @@ export class ObjectivesFixtures {
       level: 'epic',
       title: `Epic ${props.externalId}`,
       state: 'open',
+      ...ObjectivesFixtures.status(props.state),
       priority: null,
       dueDate: null,
       lastActivityAt: recently,
@@ -96,6 +98,7 @@ export class ObjectivesFixtures {
       assignees: [],
       title: `Ticket ${props.externalId}`,
       state: 'open',
+      ...ObjectivesFixtures.status(props.state),
       priority: null,
       dueDate: null,
       lastActivityAt: recently,
@@ -155,6 +158,13 @@ export class ObjectivesFixtures {
       activity: ObjectivesFixtures.activity(),
       truncated: false,
     };
+  }
+
+  /** A closed work item is Done and anything else is To do, unless a test names its own stage. */
+  private static status(state: 'open' | 'closed' | undefined) {
+    return state === 'closed'
+      ? { statusName: 'Done', stage: 'done' as const }
+      : { statusName: 'To do', stage: 'todo' as const };
   }
 
   private static activity(): TicketActivity[] {

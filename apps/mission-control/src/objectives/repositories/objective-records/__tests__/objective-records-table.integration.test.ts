@@ -18,10 +18,14 @@ import {
   ownedId,
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+import {
+  objectiveEpicTable,
+  objectiveInitiativeTable,
+  objectiveSyncTable,
+  objectiveTicketTable,
+} from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 
 const databaseUrl = inject('databaseUrl');
-const migration = MigrationsFolder.file('0014_personal_objectives_cleared.sql');
 let store: ObjectiveRecordsDatabase | undefined;
 
 beforeAll(async () => {
@@ -41,17 +45,33 @@ afterAll(async () => {
   await store?.close();
 });
 
-/** Runs the migration again on rows written after the suite migrated, as production's were. */
-class PersonalObjectivesCleared {
-  static async apply(database: ObjectiveRecordsDatabase): Promise<void> {
-    const statements = (await readFile(migration, 'utf8')).split(
-      '--> statement-breakpoint',
-    );
-    for (const statement of statements) {
-      await database.database.orm.execute(sql.raw(statement));
+/** Runs the statements of a migration that start with `prefix` again, on rows written after the suite migrated, as production's were. */
+class MigrationStatements {
+  static async apply(props: {
+    database: ObjectiveRecordsDatabase;
+    file: string;
+    prefix?: string;
+  }): Promise<void> {
+    const statements = (
+      await readFile(MigrationsFolder.file(props.file), 'utf8')
+    ).split('--> statement-breakpoint');
+    for (const statement of statements.filter((text) =>
+      text.trimStart().startsWith(props.prefix ?? ''),
+    )) {
+      await props.database.database.orm.execute(sql.raw(statement));
     }
   }
 }
+
+const unmigrated = {
+  connectionId: ownedId,
+  url: 'https://example.com/work',
+  priority: null,
+  lastActivityAt: fixedNow,
+  syncedAt: fixedNow,
+  statusName: 'To do',
+  stage: 'todo',
+} as const;
 
 describe.skipIf(databaseUrl === null)(
   '0014_personal_objectives_cleared',
@@ -67,7 +87,10 @@ describe.skipIf(databaseUrl === null)(
         });
       }
 
-      await PersonalObjectivesCleared.apply(database);
+      await MigrationStatements.apply({
+        database,
+        file: '0014_personal_objectives_cleared.sql',
+      });
 
       const remaining = await database.database.orm
         .select({ connectionId: objectiveSyncTable.connectionId })
@@ -76,3 +99,60 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)('0050_objective_status_stages', () => {
+  it('backfills a closed row as Done and leaves an open row as To do, in every objective table', async () => {
+    const database = ObjectiveRecordsDatabase.required(store);
+    const { orm } = database.database;
+    await orm.insert(objectiveInitiativeTable).values([
+      { ...unmigrated, nodeId: 'init-open', title: 'Open', state: 'open' },
+      { ...unmigrated, nodeId: 'init-shut', title: 'Shut', state: 'closed' },
+    ]);
+    await orm.insert(objectiveEpicTable).values([
+      { ...unmigrated, nodeId: 'epic-open', title: 'Open', state: 'open' },
+      { ...unmigrated, nodeId: 'epic-shut', title: 'Shut', state: 'closed' },
+    ]);
+    await orm.insert(objectiveTicketTable).values([
+      {
+        ...unmigrated,
+        nodeId: 'ticket-open',
+        title: 'Open',
+        state: 'open',
+        epicNodeId: 'epic-open',
+        position: 0,
+      },
+      {
+        ...unmigrated,
+        nodeId: 'ticket-shut',
+        title: 'Shut',
+        state: 'closed',
+        epicNodeId: 'epic-open',
+        position: 1,
+      },
+    ]);
+
+    await MigrationStatements.apply({
+      database,
+      file: '0050_objective_status_stages.sql',
+      prefix: 'UPDATE',
+    });
+
+    for (const table of [
+      objectiveInitiativeTable,
+      objectiveEpicTable,
+      objectiveTicketTable,
+    ]) {
+      const rows = await orm
+        .select({
+          title: table.title,
+          statusName: table.statusName,
+          stage: table.stage,
+        })
+        .from(table);
+      expect(rows.toSorted((a, b) => a.title.localeCompare(b.title))).toEqual([
+        { title: 'Open', statusName: 'To do', stage: 'todo' },
+        { title: 'Shut', statusName: 'Done', stage: 'done' },
+      ]);
+    }
+  });
+});

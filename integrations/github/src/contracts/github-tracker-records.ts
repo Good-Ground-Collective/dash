@@ -1,8 +1,10 @@
-import type {
-  Epic,
-  Initiative,
-  Ticket,
-  TicketActivity,
+import {
+  type Epic,
+  type Initiative,
+  stageMapping,
+  type Ticket,
+  type TicketActivity,
+  type WorkItemStage,
 } from '@dash/integrations-core';
 
 import type {
@@ -15,6 +17,12 @@ import type {
 
 /** A ticket's labels, assignees, latest comment and closing pull requests, from the details query. */
 export type GithubTicketDetailFields = Omit<GithubTicketDetail, 'id'>;
+
+/** A status as Dash keeps it: the tracker's name for it and the stage it falls in. */
+interface StatusAndStage {
+  statusName: string;
+  stage: WorkItemStage;
+}
 
 /** GraphQL nodes read as provider-neutral initiatives, epics, tickets and ticket activity. */
 export class GithubTrackerRecords {
@@ -30,6 +38,11 @@ export class GithubTrackerRecords {
       level: 'initiative',
       title: project.title,
       state: project.closed ? 'closed' : 'open',
+      ...GithubTrackerRecords.statusOf({
+        state: project.closed ? 'closed' : 'open',
+        stateReason: null,
+        projectStatus: null,
+      }),
       priority: null,
       dueDate: project.targetDate,
       lastActivityAt: GithubTrackerRecords.latest([
@@ -53,6 +66,11 @@ export class GithubTrackerRecords {
       level: 'epic',
       title: issue.title,
       state: issue.state,
+      ...GithubTrackerRecords.statusOf({
+        state: issue.state,
+        stateReason: issue.stateReason,
+        projectStatus: item.status,
+      }),
       priority: item.priority ?? issue.labels.priority,
       dueDate: item.targetDate,
       lastActivityAt: GithubTrackerRecords.latest([
@@ -68,8 +86,15 @@ export class GithubTrackerRecords {
     detail: GithubTicketDetailFields;
     epicId: string;
     position: number;
+    projectId: string;
   }): Ticket {
     const { node, detail } = props;
+    const projectItems = detail.projectItems;
+    const projectStatus =
+      (
+        projectItems.find(({ projectId }) => projectId === props.projectId) ??
+        projectItems[0]
+      )?.name ?? null;
     return {
       provider: 'github',
       externalId: node.id,
@@ -77,12 +102,59 @@ export class GithubTrackerRecords {
       level: 'ticket',
       title: node.title,
       state: node.state,
+      ...GithubTrackerRecords.statusOf({
+        state: node.state,
+        stateReason: node.stateReason,
+        projectStatus,
+      }),
       priority: detail.labels.priority,
       dueDate: null,
       lastActivityAt: node.updatedAt,
       epicId: props.epicId,
       position: props.position,
       assignees: detail.assignees,
+    };
+  }
+
+  /**
+   * An open issue shows its Project's Status option, or “Open” when it has none. A closed issue
+   * is Done, or Won't do when GitHub closed it as not planned or a duplicate, and keeps its
+   * Project's Status name only when that name is itself a finished one.
+   */
+  static statusOf(props: {
+    state: 'open' | 'closed';
+    stateReason: string | null;
+    projectStatus: string | null;
+  }): StatusAndStage {
+    const { projectStatus } = props;
+    if (props.state === 'open') {
+      const name = projectStatus ?? 'Open';
+      return {
+        statusName: name,
+        stage: stageMapping.stageOf({ name, category: null }),
+      };
+    }
+
+    const reason = props.stateReason?.toUpperCase();
+    const closedName =
+      reason === 'NOT_PLANNED'
+        ? 'Not planned'
+        : reason === 'DUPLICATE'
+          ? 'Duplicate'
+          : 'Done';
+    const closedStage = stageMapping.stageOf({
+      name: closedName,
+      category: 'done',
+    });
+    const projectStage =
+      projectStatus === null
+        ? null
+        : stageMapping.stageOf({ name: projectStatus, category: null });
+    const keepsProjectStatus =
+      projectStatus !== null && projectStage === closedStage;
+    return {
+      statusName: keepsProjectStatus ? projectStatus : closedName,
+      stage: closedStage,
     };
   }
 

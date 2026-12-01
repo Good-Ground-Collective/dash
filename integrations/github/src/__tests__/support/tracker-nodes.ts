@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { TrackerStatusNodes } from '#src/__tests__/support/tracker-status-nodes.ts';
 import type {
   GithubBody,
   GithubJson,
@@ -62,6 +63,8 @@ export class TrackerNodes {
   static ticket(props: {
     number: number;
     state?: 'OPEN' | 'CLOSED';
+    stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
+    projectStatus?: { projectNumber: number; name: string };
     labels?: string[];
     updatedAt?: string;
     comment?: string;
@@ -71,7 +74,9 @@ export class TrackerNodes {
     const closed = props.state === 'CLOSED';
     return {
       ...TrackerNodes.issue({ ...props, labels: props.labels ?? [] }),
+      stateReason: closed ? (props.stateReason ?? 'COMPLETED') : null,
       closedAt: closed ? '2026-11-21T10:00:00Z' : null,
+      projectItems: TrackerStatusNodes.projectItems(props.projectStatus),
       assignees: {
         nodes: (props.assignees ?? []).map((login) => ({ login })),
       },
@@ -111,13 +116,16 @@ export class TrackerNodes {
   static epicItem(props: {
     number: number;
     priority?: string | null;
+    status?: string | null;
     targetDate?: string | null;
     labels?: string[];
     state?: 'OPEN' | 'CLOSED';
+    stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
     tickets?: GithubJson[];
     ticketCount?: number;
   }): GithubBody {
     return {
+      status: TrackerStatusNodes.field(props.status),
       priority:
         props.priority === undefined || props.priority === null
           ? null
@@ -135,6 +143,7 @@ export class TrackerNodes {
     number: number;
     labels?: string[];
     state?: 'OPEN' | 'CLOSED';
+    stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
     tickets?: GithubJson[];
     ticketCount?: number;
   }): GithubBody {
@@ -146,6 +155,8 @@ export class TrackerNodes {
         labels: props.labels ?? ['epic'],
         state: props.state,
       }),
+      stateReason:
+        props.state === 'CLOSED' ? (props.stateReason ?? 'COMPLETED') : null,
       closedAt: props.state === 'CLOSED' ? '2026-11-22T10:00:00Z' : null,
       subIssues: {
         totalCount: props.ticketCount ?? tickets.length,
@@ -205,6 +216,7 @@ export class TrackerNodes {
           return {
             id,
             labels: ticket['labels'] ?? null,
+            projectItems: ticket['projectItems'] ?? null,
             assignees: { nodes: listed },
             comments: ticket['comments'] ?? null,
             closedByPullRequestsReferences:
@@ -219,6 +231,7 @@ export class TrackerNodes {
   static itemReference(props: {
     number?: number;
     priority?: string | null;
+    status?: string | null;
     targetDate?: string | null;
     type?: 'ISSUE' | 'PULL_REQUEST' | 'DRAFT_ISSUE' | 'REDACTED';
   }): GithubBody {
@@ -226,6 +239,7 @@ export class TrackerNodes {
     const visible = type === 'ISSUE' && props.number !== undefined;
     return {
       type,
+      status: TrackerStatusNodes.field(props.status),
       priority:
         props.priority === undefined || props.priority === null
           ? null
