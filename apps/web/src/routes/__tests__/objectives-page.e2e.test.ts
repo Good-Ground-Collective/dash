@@ -42,7 +42,9 @@ class ObjectivesPage {
   }
 
   static initiativeTitles(): Locator {
-    return ObjectivesPage.main().getByRole('heading', { level: 3 });
+    return ObjectivesPage.main()
+      .getByRole('region', { name: 'Initiatives' })
+      .getByRole('heading', { level: 3 });
   }
 
   static epics(initiative: string): Locator {

@@ -15,7 +15,7 @@ export interface OwnedConnectionRow extends ConnectionStatus {
   personal: boolean;
 }
 
-const personalAccountNote =
+export const personalAccountNote =
   'GitHub doesn’t let apps read a personal account’s Projects, so its initiatives need a Projects token of yours.';
 
 /** Settings › Connections: the owned installs Dash reads, with how fresh each read is and where to manage it. */

@@ -31,6 +31,21 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("Dash answered %s with status %d", e.Path, e.Status)
 }
 
+// RefusedAsInvalid is true when Dash answered that the request itself is wrong,
+// as opposed to being busy, down, or refusing the key.
+func RefusedAsInvalid(err error) bool {
+	var status *StatusError
+	if !errors.As(err, &status) {
+		return false
+	}
+	switch status.Status {
+	case http.StatusRequestTimeout, http.StatusTooEarly, http.StatusTooManyRequests:
+		return false
+	default:
+		return status.Status >= 400 && status.Status < 500
+	}
+}
+
 // Client sends a bench's requests to Dash.
 type Client struct {
 	base *url.URL

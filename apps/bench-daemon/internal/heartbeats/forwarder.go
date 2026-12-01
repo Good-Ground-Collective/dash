@@ -5,17 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math/rand/v2"
 	"time"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
 )
 
 const (
 	defaultPollInterval = time.Second
-	defaultMinBackoff   = time.Second
-	defaultMaxBackoff   = 5 * time.Minute
 	releaseTimeout      = 5 * time.Second
 )
 
@@ -142,22 +140,9 @@ func (f *Forwarder) pollInterval() time.Duration {
 	return f.PollInterval
 }
 
-// backoff doubles from MinBackoff with each failure in a row, capped at
-// MaxBackoff, and is spread by up to half so benches don't retry in step.
+// backoff is the wait after the failures-th failure in a row.
 func (f *Forwarder) backoff(failures int) time.Duration {
-	minimum, maximum := f.MinBackoff, f.MaxBackoff
-	if minimum == 0 {
-		minimum = defaultMinBackoff
-	}
-	if maximum == 0 {
-		maximum = defaultMaxBackoff
-	}
-
-	ceiling := minimum
-	for range min(failures-1, 30) {
-		ceiling = min(ceiling*2, maximum)
-	}
-	return time.Duration(float64(ceiling) * (0.5 + rand.Float64()/2))
+	return backoff.Delay(failures, f.MinBackoff, f.MaxBackoff)
 }
 
 func (f *Forwarder) say(format string, args ...any) {
