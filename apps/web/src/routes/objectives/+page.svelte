@@ -65,9 +65,8 @@
       now,
     }),
   );
-  let status = $derived(
-    new ObjectivesView({ state: data.objectives, facets }).status,
-  );
+  let view = $derived(new ObjectivesView({ state: data.objectives, facets }));
+  let status = $derived(view.status);
   let tokens = $derived(
     new ObjectiveFilterTokens({
       url: page.url,
@@ -76,9 +75,7 @@
       remembers: true,
     }),
   );
-  let visible = $derived(
-    new ObjectivesView({ state: data.objectives, facets }).initiatives.length,
-  );
+  let visible = $derived(view.initiatives.length);
   let filterable = $derived(status === 'ready' || status === 'filtered-out');
   let sources = $derived(
     data.objectives.status === 'loaded'
