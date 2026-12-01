@@ -212,8 +212,8 @@ test('the panel fits a phone and keeps the bubble in view', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('the open panel paints above the PR card and its stretched row links', async () => {
-  await Bubble.scenario('several');
+test('the open panel paints above the PR card and its stretched row links when no agent rows push them down', async () => {
+  await Bubble.scenario('empty');
   await page.request.post(
     `${missionControl}/integrations/github/__stub/feed?name=populated`,
   );

@@ -6,14 +6,17 @@
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
+  import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();
+  const selection = getNeedsYouSelection();
 
-  let count = $derived(feed.count);
+  let count = $derived(selection.current.count);
   let now = $state(new Date());
   let announcement = $state('');
-  let announcedCount = feed.count;
+  let announcedCount = selection.current.count;
   let open = $state(false);
 
   afterNavigate(() => {
@@ -68,8 +71,16 @@
                   <p class="empty">Nothing needs you right now.</p>
                 {:else}
                   <ul class="items">
-                    {#each feed.items as item (item.id)}
-                      <NeedsYouItemRow {item} {now} where={feed.where(item)} />
+                    {#each selection.current.entries as entry (entry.id)}
+                      {#if entry.source === 'item'}
+                        <NeedsYouItemRow
+                          item={entry.item}
+                          {now}
+                          where={feed.where(entry.item)}
+                        />
+                      {:else}
+                        <FeedRowLink row={entry.row} />
+                      {/if}
                     {/each}
                   </ul>
                 {/if}

@@ -8,10 +8,9 @@ import type {
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentSessionActivity } from '#lib/agents/agent-session-activity.ts';
 
-/** How many sessions need a look. */
+/** How many sessions are working and how many have gone quiet. What needs the person is the Needs you selection's to say, because it spans more than sessions. */
 export interface AgentStats {
   active: number;
-  needYou: number;
   staleOrLost: number;
 }
 
@@ -32,9 +31,6 @@ export class AgentSessions {
     return {
       active: this.list.filter((session) =>
         AgentSessionActivity.isActive(session),
-      ).length,
-      needYou: this.list.filter((session) =>
-        AgentSessionActivity.needsYou(session),
       ).length,
       staleOrLost: this.list.filter(
         (session) => AgentSessionActivity.liveness(session) !== 'live',

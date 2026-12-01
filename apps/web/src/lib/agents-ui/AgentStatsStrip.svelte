@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { AgentStats } from '#lib/agents/agent-sessions.ts';
 
-  let { stats }: { stats: AgentStats } = $props();
+  let { stats, needYou }: { stats: AgentStats; needYou: number } = $props();
 
   let tiles = $derived([
     { label: 'Active now', value: stats.active, tone: 'ok' },
-    { label: 'Need you', value: stats.needYou, tone: 'warn' },
+    { label: 'Need you', value: needYou, tone: 'warn' },
     { label: 'Stale or lost', value: stats.staleOrLost, tone: 'bad' },
   ] as const);
 </script>

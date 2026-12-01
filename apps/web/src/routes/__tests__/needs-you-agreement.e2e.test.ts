@@ -1,0 +1,113 @@
+import { expect, type Page, test } from '@playwright/test';
+import { z } from 'zod';
+import { ProgressDriver } from './support/home/progress-driver.ts';
+import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
+import { BubbleCount } from './support/needs-you/bubble-count.ts';
+
+const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+let missionControl = '';
+let briefing: BriefingDriver;
+
+/** One dataset: an agent question and a lost agent, plus the stub's populated GitHub feed (four review requests and one of the viewer's own pull requests with failing checks). */
+const expectedCount = 7;
+
+/** The Needs you rows each surface shows, read the way the person sees them. */
+class Surfaces {
+  static async open(name: string): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/needs-you/__stub/open?item=${name}`,
+    );
+  }
+
+  static homeRows(): ReturnType<Page['locator']> {
+    return page
+      .locator('section[aria-labelledby="needs-you-title"]')
+      .locator('ul.rows > li');
+  }
+
+  static bubblePanel(): ReturnType<Page['getByRole']> {
+    return page.getByRole('dialog', { name: 'Needs you' });
+  }
+
+  static async openBubble(): Promise<void> {
+    await page
+      .getByRole('button', { name: /^Needs you, \d+ waiting$/u })
+      .click();
+    await expect(Surfaces.bubblePanel()).toBeVisible();
+  }
+
+  static async closeBubble(): Promise<void> {
+    await page.keyboard.press('Escape');
+    await expect(Surfaces.bubblePanel()).toBeHidden();
+  }
+
+  static async texts(rows: ReturnType<Page['locator']>): Promise<string[]> {
+    const lines = await rows.allInnerTexts();
+    return lines.map((text) => text.replace(/\s+/gu, ' ').trim());
+  }
+
+  static agentsTile(): ReturnType<Page['locator']> {
+    return page.locator('dl.stats .tile', { hasText: 'Need you' });
+  }
+}
+
+test.beforeAll(async ({ browser, baseURL }, testInfo) => {
+  missionControl = projectSettingsSchema.parse(
+    testInfo.project.metadata,
+  ).missionControlUrl;
+  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  page = await context.newPage();
+  briefing = new BriefingDriver({ page, missionControl });
+  const progress = new ProgressDriver({ page, missionControl });
+  await page.request.post(`${missionControl}/api/auth/__stub/reset`);
+  await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+  await progress.addPasskey('this-computer');
+  await progress.connectGitHub();
+  await progress.objectives('populated');
+  await progress.feed('populated');
+  await page.request.post(
+    `${missionControl}/api/needs-you/__stub/scenario?name=empty`,
+  );
+  await Surfaces.open('outbox');
+  await Surfaces.open('stopped');
+});
+
+test('Home and the bubble list the same items for one dataset', async () => {
+  await page.goto('/');
+  await briefing.listening();
+
+  await expect(Surfaces.homeRows()).toHaveCount(expectedCount);
+  await expect(
+    page.getByRole('button', {
+      name: `Needs you, ${String(expectedCount)} waiting`,
+    }),
+  ).toBeVisible();
+
+  const home = await Surfaces.texts(Surfaces.homeRows());
+  await Surfaces.openBubble();
+  const bubble = await Surfaces.texts(
+    Surfaces.bubblePanel().locator('ul.items > li'),
+  );
+  await Surfaces.closeBubble();
+
+  expect(bubble).toHaveLength(expectedCount);
+  expect(bubble).toEqual(home);
+  const shown = home.join('\n');
+  expect(shown).toContain('Which outbox path should be the default?');
+  expect(shown).toContain('Stopped responding');
+  expect(shown).toContain('Rate-limit the public search endpoint');
+  expect(shown).toContain('Show sync freshness on the dashboard');
+});
+
+test('the Agents tile shows the same count as the bubble and Home', async () => {
+  await page.goto('/agents');
+  await briefing.listening();
+
+  const bubble = await BubbleCount.read(page);
+  expect(bubble).toBe(String(expectedCount));
+  await expect(Surfaces.agentsTile().locator('dd')).toHaveText(bubble);
+});

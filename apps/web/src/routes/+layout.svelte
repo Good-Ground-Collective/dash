@@ -10,9 +10,13 @@
   import { HttpSummarySettings } from '#lib/api/summaries/summary-settings.ts';
   import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
   import { setLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+  import { GithubFeedLiveEvents } from '#lib/github-feed/github-feed-live-events.ts';
   import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
   import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
   import { setNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
+  import { NeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection.ts';
+  import { setNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { BrowserSummaryPreferenceSvelte } from '#lib/summaries/browser-summary-preference.svelte.ts';
   import { setSummaryPreference } from '#lib/summaries/summary-preference.ts';
   import { HttpTimeZoneStore } from '#lib/time-zone/time-zone-store.ts';
@@ -46,6 +50,15 @@
   });
   setNeedsYouFeed(needsYou);
 
+  const needsYouSelection = $derived(
+    new NeedsYouSelection({ items: needsYou.items, github: data.githubFeed }),
+  );
+  setNeedsYouSelection({
+    get current() {
+      return needsYouSelection;
+    },
+  });
+
   const summaryPreference = new BrowserSummaryPreferenceSvelte();
   setSummaryPreference(summaryPreference);
 
@@ -58,6 +71,15 @@
   $effect(() => {
     if (!signedIn) return;
     return needsYou.start();
+  });
+
+  $effect(() => {
+    if (!signedIn) return;
+    return new LiveFeedRefresh({
+      stream: liveEvents,
+      definitions: [GithubFeedLiveEvents.SYNCED],
+      refresh: () => invalidateAll(),
+    }).start();
   });
 
   onMount(() => {

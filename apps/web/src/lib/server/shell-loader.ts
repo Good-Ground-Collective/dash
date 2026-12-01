@@ -7,6 +7,8 @@ import {
   type Viewer,
 } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import { HttpGithubFeed } from '#lib/api/github-feed.ts';
+import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import {
   type NeedsYouLoader,
@@ -36,6 +38,8 @@ export interface ShellData {
   recoveryCodes: RecoveryCodeStatus | null;
   /** What is waiting on the viewer, newest first. Empty when signed out or Mission Control couldn't say. `null` on a client navigation, where the live client keeps its own list. */
   needsYou: NeedsYouItem[] | null;
+  /** The GitHub feed the pull requests waiting on the viewer come from, read with every load so the bubble, Home and Agents count the same data. `null` when signed out. `failed` when Mission Control didn't send it. */
+  githubFeed: GithubFeedState | null;
   /** The theme and mode the page rendered in. */
   appearance: ThemePreference;
   build: BuildStamp;
@@ -72,9 +76,10 @@ export class MissionControlShellLoader implements ShellLoader {
   }
 
   readonly load = async (event: ShellLoadEvent): Promise<ShellData> => {
-    const [viewer, codes, waiting] = await Promise.all([
+    const [viewer, codes, githubFeed, waiting] = await Promise.all([
       this.viewer(event),
       event.locals.hasSessionCookie ? this.recoveryCodes(event) : null,
+      event.locals.hasSessionCookie ? this.githubFeed(event) : null,
       event.locals.hasSessionCookie && !event.isDataRequest
         ? this.needsYou.read(event)
         : [],
@@ -97,6 +102,7 @@ export class MissionControlShellLoader implements ShellLoader {
       viewer,
       recoveryCodes,
       needsYou: this.needsYouFor({ viewer, waiting, event }),
+      githubFeed: viewer === null ? null : githubFeed,
       appearance: event.locals.themePreference,
       build: this.build,
     };
@@ -138,6 +144,24 @@ export class MissionControlShellLoader implements ShellLoader {
         `Mission Control did not report recovery codes: ${String(error)}`,
       );
       return null;
+    }
+  }
+
+  private async githubFeed(event: ShellLoadEvent): Promise<GithubFeedState> {
+    try {
+      const feed = await new HttpGithubFeed({
+        baseUrl: this.apiBaseUrl,
+        fetch: event.fetch,
+      }).get();
+      return { status: 'loaded', feed };
+    } catch (error) {
+      if (error instanceof MissionControlError && error.status === 401) {
+        return { status: 'failed' };
+      }
+      console.warn(
+        `Mission Control did not send the GitHub feed: ${String(error)}`,
+      );
+      return { status: 'failed' };
     }
   }
 
