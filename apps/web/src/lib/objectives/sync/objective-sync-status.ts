@@ -20,6 +20,8 @@ export interface ConnectionSync {
 export interface SourceSync {
   provider: string;
   label: string;
+  /** “GitHub · synced 6 minutes ago”, by its most recent connection read. */
+  summary: string;
   connections: ConnectionSync[];
 }
 
@@ -44,17 +46,31 @@ export class ObjectiveSyncStatus {
   }
 
   get sources(): SourceSync[] {
-    const sources = new Map<string, SourceSync>();
+    const grouped = new Map<string, Connection[]>();
     for (const connection of this.connections) {
-      const source = sources.get(connection.provider) ?? {
-        provider: connection.provider,
-        label: ObjectiveSources.label(connection.provider),
-        connections: [],
-      };
-      source.connections.push(this.sync(connection));
-      sources.set(connection.provider, source);
+      grouped.set(connection.provider, [
+        ...(grouped.get(connection.provider) ?? []),
+        connection,
+      ]);
     }
-    return [...sources.values()];
+    return [...grouped].map(([provider, connections]) => {
+      const label = ObjectiveSources.label(provider);
+      return {
+        provider,
+        label,
+        summary: `${label} · ${this.latest(connections)}`,
+        connections: connections.map((connection) => this.sync(connection)),
+      };
+    });
+  }
+
+  private latest(connections: readonly Connection[]): string {
+    const times = connections.flatMap(({ lastSyncedAt }) =>
+      lastSyncedAt === null ? [] : [lastSyncedAt],
+    );
+    if (times.length === 0) return 'not synced yet';
+    const newest = times.reduce((a, b) => (a.getTime() >= b.getTime() ? a : b));
+    return `synced ${RelativeTime.since(newest, this.now)}`;
   }
 
   private sync(connection: Connection): ConnectionSync {
