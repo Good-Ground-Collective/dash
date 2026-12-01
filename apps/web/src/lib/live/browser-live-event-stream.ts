@@ -6,6 +6,7 @@ import {
 } from '#lib/api/mission-control-endpoint.ts';
 import type {
   LiveEventStream,
+  LiveReconnector,
   LiveSubscription,
 } from '#lib/live/live-event-stream.ts';
 
@@ -36,7 +37,9 @@ interface Registration {
 }
 
 /** One `EventSource` per tab however many subscribers there are. It opens with the first, sends credentials, closes with the last, and reopens after the browser gives up on it. */
-export class BrowserLiveEventStream implements LiveEventStream {
+export class BrowserLiveEventStream
+  implements LiveEventStream, LiveReconnector
+{
   private readonly url: URL;
   private readonly reconnectDelayMs: number;
   private readonly registrations = new Set<Registration>();
@@ -82,6 +85,17 @@ export class BrowserLiveEventStream implements LiveEventStream {
     }
 
     return () => this.release(registration);
+  }
+
+  reconnect(): void {
+    if (this.registrations.size === 0) return;
+    if (this.retry !== null) clearTimeout(this.retry);
+    this.retry = null;
+    this.source?.close();
+    this.source = null;
+    this.interrupted = true;
+    this.reconnectDelay = this.reconnectDelayMs;
+    this.connect();
   }
 
   private connect(): void {

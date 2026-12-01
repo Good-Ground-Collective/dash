@@ -1,6 +1,6 @@
 {
-  "id": "48185e00-4040-42c7-b235-978c49d88211",
-  "prevId": "5648618b-20f7-4ee5-b548-610548787778",
+  "id": "05702bd8-c1f2-420a-898e-cb5e150db3c2",
+  "prevId": "63e5056f-4607-4c8e-aa17-7637d1f7c7da",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5402,6 +5402,74 @@
           ]
         }
       },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user_objectives_setting": {
+      "name": "user_objectives_setting",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "show": {
+          "name": "show",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "priority": {
+          "name": "priority",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "due": {
+          "name": "due",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "source": {
+          "name": "source",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "user_objectives_setting_user_id_user_id_fk": {
+          "name": "user_objectives_setting_user_id_user_id_fk",
+          "tableFrom": "user_objectives_setting",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

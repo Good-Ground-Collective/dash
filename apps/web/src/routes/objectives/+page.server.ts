@@ -4,6 +4,10 @@ import {
   type ObjectivesPageLoader,
 } from '#lib/server/objectives/objectives-page-loader.ts';
 import {
+  MissionControlRememberedObjectivesFilter,
+  type RememberedObjectivesFilter,
+} from '#lib/server/objectives/remembered-objectives-filter.ts';
+import {
   MissionControlObjectiveOverlayAction,
   type ObjectiveOverlayAction,
 } from '#lib/server/objective-overlay-action.ts';
@@ -23,9 +27,13 @@ const overlayAction: ObjectiveOverlayAction =
 const orphanAction: OrphanResolutionAction =
   new MissionControlOrphanResolutionAction({ apiBaseUrl: API_BASE_URL });
 
+const rememberedFilter: RememberedObjectivesFilter =
+  new MissionControlRememberedObjectivesFilter({ apiBaseUrl: API_BASE_URL });
+
 export const load: PageServerLoad = pageLoader.load;
 
 export const actions = {
   overlay: overlayAction.edit,
   orphan: orphanAction.resolve,
+  filter: rememberedFilter.save,
 } satisfies Actions;

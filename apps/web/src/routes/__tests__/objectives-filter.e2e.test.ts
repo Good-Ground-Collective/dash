@@ -79,7 +79,7 @@ test('the Filter popover shows done initiatives and keeps the choice in the URL'
   await expect(objectives.filterButton()).toContainText('1 active');
 
   await objectives.toggle('Show', 'Done');
-  await expect(page).toHaveURL(/\/objectives$/u);
+  await expect(page).toHaveURL(/\/objectives\?show=$/u);
   await expect(objectives.main()).not.toContainText('Private beta');
   await page.keyboard.press('Escape');
 });
@@ -156,14 +156,14 @@ test('each active choice is a token that removes itself, and Clear removes them 
     .main()
     .getByRole('button', { name: 'Remove Priority No priority' })
     .click();
-  await expect(page).toHaveURL(/\/objectives\?show=done&due=none$/u);
+  await expect(page).toHaveURL(/\/objectives\?show=done&priority=&due=none$/u);
   await expect(objectives.removeButtons()).toHaveCount(2);
 
   await objectives
     .main()
     .getByRole('button', { name: 'Clear', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/objectives$/u);
+  await expect(page).toHaveURL(/\/objectives\?show=$/u);
   await expect(objectives.removeButtons()).toHaveCount(0);
   await expect(objectives.main()).not.toContainText('Private beta');
 });

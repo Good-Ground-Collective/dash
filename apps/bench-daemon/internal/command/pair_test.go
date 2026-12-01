@@ -75,24 +75,59 @@ func TestPairWithoutAnAPIURLAsksForOne(t *testing.T) {
 	}
 }
 
-func TestPairRefusesBeforeAskingDashWhenThereIsNoSecretStore(t *testing.T) {
+func TestPairRefusesBeforeAskingDashWhenTheKeychainProbeFails(t *testing.T) {
+	locked := &keychain.UnavailableError{OS: "darwin", Cause: errors.New("exit status 36")}
+	tests := []struct {
+		name         string
+		writeProbe   error
+		deleteProbe  error
+		wantInErr    string
+		wantItemLeft bool
+	}{
+		{name: "write fails", writeProbe: locked, wantInErr: "test write"},
+		{name: "delete fails", deleteProbe: locked, wantInErr: "delete its test item", wantItemLeft: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newServer(t, dashtest.Options{})
+			b := newBench(t, server)
+			b.keys.writeProbe = tc.writeProbe
+			b.keys.deleteProbe = tc.deleteProbe
+
+			err := b.daemon.Pair(t.Context(), server.URL)
+
+			if _, ok := errors.AsType[*keychain.UnavailableError](err); !ok {
+				t.Fatalf("Pair() error = %v, want an *keychain.UnavailableError", err)
+			}
+			if !strings.Contains(err.Error(), tc.wantInErr) || !strings.Contains(err.Error(), "exit status 36") {
+				t.Errorf("Pair() error = %q, want it to contain %q and the cause", err, tc.wantInErr)
+			}
+			if b.out.Len() != 0 {
+				t.Errorf("Pair() printed %q, want nothing before refusing", b.out.String())
+			}
+			if got := server.Polls(); got != 0 {
+				t.Errorf("polls = %d, want 0", got)
+			}
+			if b.keys.probe != tc.wantItemLeft {
+				t.Errorf("probe item present = %v, want %v", b.keys.probe, tc.wantItemLeft)
+			}
+			if _, loadErr := b.daemon.Settings.Load(); !errors.Is(loadErr, settings.ErrNotConfigured) {
+				t.Errorf("config file exists after a refused pairing")
+			}
+		})
+	}
+}
+
+func TestPairLeavesNoProbeItemBehindOnSuccess(t *testing.T) {
 	server := newServer(t, dashtest.Options{})
 	b := newBench(t, server)
-	b.keys.unavailable = &keychain.UnavailableError{OS: "linux", Cause: errors.New("no session bus")}
 
-	err := b.daemon.Pair(t.Context(), server.URL)
+	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+		t.Fatalf("Pair() error = %v", err)
+	}
 
-	if _, ok := errors.AsType[*keychain.UnavailableError](err); !ok {
-		t.Fatalf("Pair() error = %v, want an *keychain.UnavailableError", err)
-	}
-	if b.out.Len() != 0 {
-		t.Errorf("Pair() printed %q, want nothing before refusing", b.out.String())
-	}
-	if got := server.Polls(); got != 0 {
-		t.Errorf("polls = %d, want 0", got)
-	}
-	if _, loadErr := b.daemon.Settings.Load(); !errors.Is(loadErr, settings.ErrNotConfigured) {
-		t.Errorf("config file exists after a refused pairing")
+	if b.keys.probe {
+		t.Errorf("probe item still in the keychain after pairing")
 	}
 }
 

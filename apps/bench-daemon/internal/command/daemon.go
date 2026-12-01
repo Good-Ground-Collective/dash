@@ -29,7 +29,8 @@ var ErrNoServiceManager = service.ErrUnsupportedOS
 
 // KeyStore is where the daemon keeps the bench key.
 type KeyStore interface {
-	CheckAvailable() error
+	SaveProbe() error
+	DeleteProbe() error
 	Key() (string, error)
 	SaveKey(key string) error
 	DeleteKey() error

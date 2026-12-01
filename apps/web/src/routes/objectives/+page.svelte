@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { invalidateAll } from '$app/navigation';
+  import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { ClockRefresh } from '#lib/home/clock-refresh.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
+  import { FetchObjectivesFilterMemory } from '#lib/objectives/remembered-filter/objectives-filter-memory.ts';
   import { ObjectiveFilter } from '#lib/objectives/objective-filter.ts';
   import { ObjectiveFilterTokens } from '#lib/objectives/facets/objective-filter-tokens.ts';
   import { ObjectiveSyncStatus } from '#lib/objectives/sync/objective-sync-status.ts';
@@ -42,13 +43,23 @@
     }).start(),
   );
 
-  let filter = $derived(new ObjectiveFilter({ url: page.url }));
+  afterNavigate(({ type }) => {
+    if (type === 'enter') return;
+    void new FetchObjectivesFilterMemory({ fetch }).remember({
+      search: page.url.search,
+    });
+  });
+
+  let filter = $derived(
+    new ObjectiveFilter({ url: page.url, remembers: true }),
+  );
   let providers = $derived(
     new ObjectivesView({ state: data.objectives }).providers,
   );
   let facets = $derived(
     new ObjectiveFacets({
       url: page.url,
+      remembers: true,
       providers,
       timeZone: data.viewer?.timeZone ?? 'UTC',
       now,
@@ -58,7 +69,12 @@
     new ObjectivesView({ state: data.objectives, facets }).status,
   );
   let tokens = $derived(
-    new ObjectiveFilterTokens({ url: page.url, filter, facets }),
+    new ObjectiveFilterTokens({
+      url: page.url,
+      filter,
+      facets,
+      remembers: true,
+    }),
   );
   let visible = $derived(
     new ObjectivesView({ state: data.objectives, facets }).initiatives.length,
