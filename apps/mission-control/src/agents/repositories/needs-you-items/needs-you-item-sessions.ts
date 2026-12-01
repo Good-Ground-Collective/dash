@@ -47,6 +47,7 @@ export class NeedsYouItemSessions {
       ),
     );
   }
+
   /** Reads the session's own row `FOR SHARE`, so its ending heartbeat's upsert waits for the caller's transaction. Answers whether that row has ended. */
   static async parentEnded(props: {
     executor: DatabaseExecutor;
