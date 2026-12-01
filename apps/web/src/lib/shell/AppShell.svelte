@@ -4,7 +4,6 @@
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
   import NeedsYou from '#lib/shell/NeedsYou.svelte';
   import PrimaryNav from '#lib/shell/PrimaryNav.svelte';
-  import SearchButton from '#lib/shell/SearchButton.svelte';
   import ViewerAvatar from '#lib/shell/ViewerAvatar.svelte';
 
   let {
@@ -20,7 +19,6 @@
       <a class="brand" href="/">Dash</a>
       <PrimaryNav />
       <div class="actions">
-        <SearchButton />
         <ViewerAvatar {viewer} {build} />
       </div>
     </div>

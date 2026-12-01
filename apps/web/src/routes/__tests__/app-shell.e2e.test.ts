@@ -58,12 +58,15 @@ test.describe('app shell', () => {
     await expect(page.getByRole('img', { name: 'Signed out' })).toBeVisible();
   });
 
-  test('opens the search dialog and the needs-you panel', async ({ page }) => {
+  test('shows no search control in the header', async ({ page }) => {
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'Search' }).click();
-    await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('link', { name: 'Dash' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Search' })).toHaveCount(0);
+  });
+
+  test('opens the needs-you panel', async ({ page }) => {
+    await page.goto('/');
 
     await page.getByRole('button', { name: /Needs you/u }).click();
     await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
