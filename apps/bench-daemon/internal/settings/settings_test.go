@@ -3,6 +3,7 @@ package settings_test
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -92,5 +93,42 @@ func TestLoadNamesTheFileItCouldNotParse(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), file.Path()) {
 		t.Errorf("Load() error = %v, want one naming %s", err, file.Path())
+	}
+}
+
+func TestAutoUpdateReadsTheFlagWithoutPairing(t *testing.T) {
+	file := settings.NewFile(t.TempDir())
+	if got, err := file.AutoUpdate(); err != nil || got != nil {
+		t.Fatalf("AutoUpdate() with no file = %v, %v, want nil", got, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(file.Path()), 0o700); err != nil {
+		t.Fatalf("create dir: %v", err)
+	}
+	if err := os.WriteFile(file.Path(), []byte(`{"autoUpdate": false}`), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	got, err := file.AutoUpdate()
+
+	if err != nil || got == nil || *got {
+		t.Errorf("AutoUpdate() = %v, %v, want a false flag", got, err)
+	}
+}
+
+func TestSaveKeepsTheAutoUpdateFlag(t *testing.T) {
+	file := settings.NewFile(t.TempDir())
+	off := false
+	want := settings.Settings{APIURL: "https://dash.example.com", BenchID: "bench-7", AutoUpdate: &off}
+	if err := file.Save(want); err != nil {
+		t.Fatalf("Save failed: %v", err)
+	}
+
+	got, err := file.Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+
+	if diff := cmp.Diff(want, got); diff != "" || !got.AutoUpdateOff() {
+		t.Errorf("Load() mismatch (-want +got):\n%s", diff)
 	}
 }

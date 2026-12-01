@@ -10,26 +10,23 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 )
 
-// AutoUpdateVariable turns automatic updates off for an installed service when
-// it is `off`, `0` or `false` in the service's environment.
-const AutoUpdateVariable = "BENCH_DAEMON_AUTO_UPDATE"
-
 // ErrNoUpdater means this build was not given a way to update itself.
 var ErrNoUpdater = errors.New("this bench-daemon cannot update itself")
 
+// autoUpdateOff says whether the config file turns automatic updates off. The
+// file is what an installed service reads too, so this is what it will do. A
+// file that cannot be read counts as off: a daemon that cannot read its own
+// config cannot serve either.
 func (d *Daemon) autoUpdateOff() bool {
-	switch d.Getenv(AutoUpdateVariable) {
-	case "off", "0", "false":
-		return true
-	default:
-		return false
-	}
+	stored, err := d.Settings.AutoUpdate()
+	return err != nil || (stored != nil && !*stored)
 }
 
 // updatesItself says whether a running `run` replaces its own binary: only
 // one that a service manager started, because the service definition sets
-// service.ManagedVariable, only when the opt-out is not set, and only for a
-// release build, since a development build has no version to compare.
+// service.ManagedVariable, only when the config file does not turn updates off,
+// and only for a release build, since a development build has no version to
+// compare.
 func (d *Daemon) updatesItself() bool {
 	if d.Updater == nil || d.Getenv == nil || d.Getenv(service.ManagedVariable) != "1" || d.autoUpdateOff() {
 		return false
@@ -51,8 +48,11 @@ func (d *Daemon) serveWithUpdates(ctx context.Context) error {
 	running, stop := context.WithCancel(ctx)
 	defer stop()
 
+	out := &sharedWriter{w: d.Out}
 	updater := *d.Updater
-	updater.Out = &sharedWriter{w: d.Out}
+	updater.Out = out
+	served := *d
+	served.Out = out
 
 	var watching sync.WaitGroup
 	watching.Go(func() {
@@ -61,7 +61,7 @@ func (d *Daemon) serveWithUpdates(ctx context.Context) error {
 		}
 	})
 
-	err := d.Serve(running)
+	err := served.Serve(running)
 	stop()
 	watching.Wait()
 	return err
@@ -122,10 +122,10 @@ func (d *Daemon) reportUpdates() {
 	}
 
 	switch {
-	case d.Getenv != nil && d.autoUpdateOff():
-		d.say("Automatic updates are off (%s).", AutoUpdateVariable)
+	case d.autoUpdateOff():
+		d.say("Automatic updates are off (autoUpdate is false in %s).", d.Settings.Path())
 	case d.Service != nil && d.Service.Installed():
-		d.say("The installed service checks for a newer release about every hour, unless %s is off in its environment.", AutoUpdateVariable)
+		d.say("The installed service checks for a newer release about every hour.")
 	default:
 		d.say("Only an installed service updates itself; run `bench-daemon update` to update this binary.")
 	}

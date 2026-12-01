@@ -58,6 +58,18 @@ func readBinary(t *testing.T, path string) string {
 	return string(content)
 }
 
+func storeOptOut(t *testing.T, b bench) {
+	t.Helper()
+
+	path := b.daemon.Settings.Path()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatalf("create config dir: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(`{"autoUpdate": false}`), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+}
+
 func environment(values map[string]string) func(string) string {
 	return func(name string) string { return values[name] }
 }
@@ -86,12 +98,13 @@ func TestRunAsAnInstalledServiceUpdatesItselfAndExitsCleanly(t *testing.T) {
 
 func TestRunByHandDoesNotReplaceItself(t *testing.T) {
 	tests := []struct {
-		name string
-		env  map[string]string
-		self string
+		name   string
+		env    map[string]string
+		self   string
+		optOut bool
 	}{
 		{name: "no service variable", env: map[string]string{}, self: "0.1.0"},
-		{name: "opted out", env: map[string]string{"BENCH_DAEMON_SERVICE": "1", "BENCH_DAEMON_AUTO_UPDATE": "off"}, self: "0.1.0"},
+		{name: "opted out in the config file, which pair keeps", env: map[string]string{"BENCH_DAEMON_SERVICE": "1"}, self: "0.1.0", optOut: true},
 		{name: "development build", env: map[string]string{"BENCH_DAEMON_SERVICE": "1"}, self: "dev"},
 	}
 	for _, test := range tests {
@@ -99,6 +112,9 @@ func TestRunByHandDoesNotReplaceItself(t *testing.T) {
 			b, binary := newUpdatingBench(t, test.self)
 			server := newServer(t, dashtest.Options{})
 			b.daemon.Getenv = environment(test.env)
+			if test.optOut {
+				storeOptOut(t, b)
+			}
 			if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
 				t.Fatalf("Pair() failed: %v", err)
 			}
@@ -173,5 +189,35 @@ func TestUpdateWithoutAnUpdaterIsRefused(t *testing.T) {
 
 	if !errors.Is(err, command.ErrNoUpdater) {
 		t.Errorf("Update() error = %v, want %v", err, command.ErrNoUpdater)
+	}
+}
+
+func TestStatusSaysAutomaticUpdatesAreOffWhenTheConfigFileTurnsThemOff(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	b, _ := newUpdatingBench(t, "0.1.0")
+	b.daemon.Getenv = environment(map[string]string{})
+	storeOptOut(t, b)
+	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+		t.Fatalf("Pair() failed: %v", err)
+	}
+
+	if err := b.daemon.Status(t.Context()); err != nil {
+		t.Fatalf("Status() failed: %v", err)
+	}
+
+	if got := b.out.String(); !strings.Contains(got, "Automatic updates are off") {
+		t.Errorf("Status() output = %q, want automatic updates reported off", got)
+	}
+}
+
+func TestUpdateCommandWorksOnAnUnpairedBench(t *testing.T) {
+	b, binary := newUpdatingBench(t, "0.1.0")
+	storeOptOut(t, b)
+
+	if err := b.daemon.Execute(t.Context(), []string{"update"}); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if got := readBinary(t, binary); got != latestBinary {
+		t.Errorf("binary = %q, want %q", got, latestBinary)
 	}
 }

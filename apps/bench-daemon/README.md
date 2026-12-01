@@ -233,12 +233,12 @@ same release; they are not signed.
 - **On demand.** `bench-daemon update` runs the same path now, and
   `bench-daemon update --check` only says whether a newer release exists. A
   running service switches to a binary installed this way at its next check.
-- **Turning it off.** Set `BENCH_DAEMON_AUTO_UPDATE=off` (or `0` or `false`) in
-  the service's environment: add it to the plist's `EnvironmentVariables`, or
-  run `systemctl --user edit bench-daemon.service` and add
-  `Environment=BENCH_DAEMON_AUTO_UPDATE=off`. `bench-daemon install` rewrites
-  the plist, so a launchd bench sets it again after installing; a systemd drop-in
-  survives.
+- **Turning it off.** Set `"autoUpdate": false` in the daemon's config file,
+  `config.json` in the `bench-daemon` directory of your config directory (the
+  file `bench-daemon pair` writes). It is read each time the service starts, so
+  restart the service after changing it. `bench-daemon pair` and
+  `bench-daemon install` keep it; `bench-daemon unpair` removes the file and
+  with it the setting. `bench-daemon update` still works on demand.
 - **What `status` shows.** The version and the last check, kept in
   `update-check.json` beside the metrics backlog.
 

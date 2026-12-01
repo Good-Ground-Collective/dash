@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -48,31 +49,63 @@ func (r Release) assetURL(name string) (string, error) {
 	return "", fmt.Errorf("%w: %s in %s", ErrAssetMissing, name, r.Tag)
 }
 
+// maxReleasePages bounds how many pages of releases latestRelease reads.
+const maxReleasePages = 5
+
+var nextPage = regexp.MustCompile(`<([^>]+)>\s*;\s*rel="next"`)
+
 // latestRelease lists the repository's releases and returns the highest
 // bench-daemon version among them. The root v* releases belong to other apps
-// and are ignored, as are drafts and pre-releases.
+// and are ignored, as are drafts and pre-releases. GitHub lists newest first,
+// so it follows the Link header's next page only until a page has a
+// bench-daemon release, and gives up after maxReleasePages.
 func (u *Updater) latestRelease(ctx context.Context) (Release, error) {
 	url := strings.TrimSuffix(u.APIURL, "/") + "/repos/" + u.Repo + "/releases?per_page=100"
+	for range maxReleasePages {
+		listings, next, err := u.releasePage(ctx, url)
+		if err != nil {
+			return Release{}, err
+		}
+		if latest, found := highestBenchDaemon(listings); found {
+			return latest, nil
+		}
+		if next == "" {
+			break
+		}
+		url = next
+	}
+	return Release{}, ErrNoRelease
+}
+
+func (u *Updater) releasePage(ctx context.Context, url string) ([]releaseListing, string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return Release{}, fmt.Errorf("build release list request: %w", err)
+		return nil, "", fmt.Errorf("build release list request: %w", err)
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
 
 	response, err := u.client().Do(request)
 	if err != nil {
-		return Release{}, fmt.Errorf("list releases: %w", err)
+		return nil, "", fmt.Errorf("list releases: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return Release{}, fmt.Errorf("list releases: GitHub answered %s", response.Status)
+		return nil, "", fmt.Errorf("list releases: GitHub answered %s", response.Status)
 	}
 
 	var listings []releaseListing
 	if err := json.NewDecoder(response.Body).Decode(&listings); err != nil {
-		return Release{}, fmt.Errorf("read release list: %w", err)
+		return nil, "", fmt.Errorf("read release list: %w", err)
 	}
 
+	var next string
+	if match := nextPage.FindStringSubmatch(response.Header.Get("Link")); match != nil {
+		next = match[1]
+	}
+	return listings, next, nil
+}
+
+func highestBenchDaemon(listings []releaseListing) (Release, bool) {
 	var latest Release
 	found := false
 	for _, listing := range listings {
@@ -85,8 +118,5 @@ func (u *Updater) latestRelease(ctx context.Context) (Release, error) {
 			found = true
 		}
 	}
-	if !found {
-		return Release{}, ErrNoRelease
-	}
-	return latest, nil
+	return latest, found
 }

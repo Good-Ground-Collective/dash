@@ -65,7 +65,7 @@ func replaceFile(path string, content []byte, mode os.FileMode, rename func(oldP
 	if err != nil {
 		return fmt.Errorf("create a temporary file beside %s: %w", path, err)
 	}
-	defer os.Remove(temp.Name())
+	defer func() { _ = os.Remove(temp.Name()) }()
 
 	if _, err := temp.Write(content); err != nil {
 		_ = temp.Close()

@@ -116,6 +116,26 @@ func TestUpdateInstallsANewerRelease(t *testing.T) {
 	}
 }
 
+func TestUpdateFindsTheOnlyBenchDaemonReleaseOnALaterPage(t *testing.T) {
+	server := releasetest.NewPaged(t, 1,
+		release("v9.0.0", "root release of another app"),
+		release("bench-daemon-v0.2.0", newBinary),
+	)
+	s := newSetup(t, "0.1.0", server)
+
+	check, err := s.updater.Update(t.Context())
+	if err != nil {
+		t.Fatalf("Update() failed: %v", err)
+	}
+
+	if check.Outcome != selfupdate.OutcomeUpdated || check.Latest != "0.2.0" {
+		t.Errorf("Update() = %+v, want updated to 0.2.0", check)
+	}
+	if got := s.binaryContent(t); got != newBinary {
+		t.Errorf("binary = %q, want %q", got, newBinary)
+	}
+}
+
 func TestUpdateLeavesTheBinaryAloneWhenAlreadyCurrent(t *testing.T) {
 	tests := []struct {
 		name    string

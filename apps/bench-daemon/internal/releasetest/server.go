@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -30,18 +32,39 @@ type Release struct {
 // Server serves a list of releases and their assets.
 type Server struct {
 	*httptest.Server
-	Requests []string
 }
 
 // New starts a server that lists releases and closes with the test.
 func New(t *testing.T, releases ...Release) *Server {
+	return NewPaged(t, 0, releases...)
+}
+
+// NewPaged is New with the listing split into pages of perPage releases, each
+// linking to the next in a Link header the way GitHub does. Zero perPage means
+// one page.
+func NewPaged(t *testing.T, perPage int, releases ...Release) *Server {
 	t.Helper()
 
+	if perPage <= 0 {
+		perPage = max(len(releases), 1)
+	}
 	server := &Server{}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /repos/"+Repo+"/releases", func(w http.ResponseWriter, _ *http.Request) {
-		listing := make([]map[string]any, 0, len(releases))
-		for _, release := range releases {
+	mux.HandleFunc("GET /repos/"+Repo+"/releases", func(w http.ResponseWriter, r *http.Request) {
+		page := 1
+		if raw := r.URL.Query().Get("page"); raw != "" {
+			if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+				page = parsed
+			}
+		}
+		start := min((page-1)*perPage, len(releases))
+		end := min(start+perPage, len(releases))
+		if end < len(releases) {
+			w.Header().Set("Link", fmt.Sprintf(`<%s/repos/%s/releases?per_page=100&page=%d>; rel="next"`, server.URL, Repo, page+1))
+		}
+
+		listing := make([]map[string]any, 0, end-start)
+		for _, release := range releases[start:end] {
 			listing = append(listing, map[string]any{
 				"tag_name":   release.Tag,
 				"draft":      release.Draft,
@@ -90,14 +113,14 @@ func (s *Server) asset(tag, name string) map[string]string {
 }
 
 func checksums(release Release) string {
-	var text string
+	var text strings.Builder
 	for name, content := range release.Binaries {
 		digest := sha256.Sum256([]byte(content))
 		listed := hex.EncodeToString(digest[:])
 		if override, ok := release.Checksums[name]; ok {
 			listed = override
 		}
-		text += fmt.Sprintf("%s  %s\n", listed, name)
+		_, _ = fmt.Fprintf(&text, "%s  %s\n", listed, name)
 	}
-	return text
+	return text.String()
 }

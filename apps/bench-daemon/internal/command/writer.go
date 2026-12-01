@@ -17,3 +17,12 @@ func (s *sharedWriter) Write(p []byte) (int, error) {
 	defer s.mu.Unlock()
 	return s.w.Write(p)
 }
+
+// shared returns w when it already serializes its writes, so one run has one
+// sharedWriter however many layers hand it on.
+func shared(w io.Writer) *sharedWriter {
+	if existing, ok := w.(*sharedWriter); ok {
+		return existing
+	}
+	return &sharedWriter{w: w}
+}
