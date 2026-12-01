@@ -7,9 +7,9 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-// These tests swap go-keyring's package-level provider for an in-process mock,
-// so none of them may call t.Parallel.
-
+// TestProbeWritesThenDeletesTheTestItem, like every test in this file, swaps
+// go-keyring's package-level provider for an in-process mock, so none of them
+// may call t.Parallel.
 func TestProbeWritesThenDeletesTheTestItem(t *testing.T) {
 	keyring.MockInit()
 	k := Keychain{}
