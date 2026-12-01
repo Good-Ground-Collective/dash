@@ -69,11 +69,9 @@
       <p class="said">{said}</p>
     {/if}
     {#if options.length > 0}
-      <ul class="options" aria-label="Options">
-        {#each options as option, index (index)}
-          <li class="option">{option.label}</li>
-        {/each}
-      </ul>
+      <p class="options">
+        Options: {options.map((option) => option.label).join(' · ')}
+      </p>
     {/if}
     <p class="meta">
       {#if NeedsYouItemKinds.agent(item)}
@@ -89,8 +87,7 @@
       {:else}
         <time datetime={item.openedAt.toISOString()}>{waiting}</time>
       {/if}
-    </p>
-    <div class="actions">
+      <span aria-hidden="true">·</span>
       <a
         class="session-link"
         href={NeedsYouLink.href(item)}
@@ -99,7 +96,9 @@
       >
         {NeedsYouLink.label(item)}
       </a>
-      {#if item.kind === 'stopped_responding'}
+    </p>
+    {#if item.kind === 'stopped_responding'}
+      <div class="actions">
         <button
           type="button"
           class="dismiss"
@@ -108,8 +107,8 @@
         >
           Dismiss
         </button>
-      {/if}
-    </div>
+      </div>
+    {/if}
     {#if dismissFailed}
       <p class="failure" role="alert">
         Couldn’t dismiss this. It’s still here, so try again.
@@ -123,7 +122,7 @@
     display: flex;
     gap: var(--space-3);
     align-items: flex-start;
-    padding: var(--space-3) 0;
+    padding: var(--space-3) var(--needs-you-row-inline, 0);
   }
 
   .item:not(:first-child) {
@@ -163,18 +162,7 @@
   }
 
   .options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin: var(--space-1) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .option {
-    padding: var(--space-1) var(--space-2);
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-pill);
+    margin-top: var(--space-1);
     overflow-wrap: anywhere;
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
@@ -250,6 +238,5 @@
 
   .agent {
     overflow-wrap: anywhere;
-    font-family: var(--font-mono);
   }
 </style>

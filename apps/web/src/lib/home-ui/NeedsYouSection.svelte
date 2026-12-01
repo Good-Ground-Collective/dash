@@ -59,6 +59,8 @@
   }
 
   .rows {
+    --needs-you-row-inline: var(--density-row-inline);
+
     margin: 0;
     padding: 0;
     list-style: none;
