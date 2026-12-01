@@ -39,15 +39,10 @@ func Allowlist() []Known {
 	}
 }
 
-// Runner runs a program from the allowlist and returns what it printed. It
-// answers an error when the program is not installed or does not finish.
-type Runner interface {
-	Run(ctx context.Context, program string, args ...string) (string, error)
-}
-
 // Finder looks for each known harness on the bench.
 type Finder struct {
-	Runner Runner
+	// Runner runs each version command.
+	Runner ExecRunner
 
 	// Harnesses are the harnesses to look for. Nil means Allowlist.
 	Harnesses []Known

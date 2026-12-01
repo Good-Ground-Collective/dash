@@ -70,11 +70,14 @@ func (s *Sampler) deliver(ctx context.Context, kind string, send func(context.Co
 		}
 
 		if err == nil {
+			s.outages.end(refusedKind(kind))
 			s.noteSuccess(kind)
 			return true
 		}
 		if refusedAsInvalid(err) {
-			s.say("Dash refused %s, giving up on them: %v", kind, err)
+			if s.outages.begin(refusedKind(kind)) {
+				s.say("Dash refused %s, giving up on them: %v", kind, err)
+			}
 			return true
 		}
 
@@ -83,6 +86,12 @@ func (s *Sampler) deliver(ctx context.Context, kind string, send func(context.Co
 			return false
 		}
 	}
+}
+
+// refusedKind is the outages key for a run of refusals of kind, kept apart from
+// the failures of kind so each is said once and reset by its own recovery.
+func refusedKind(kind string) string {
+	return kind + " refused"
 }
 
 // refusedAsInvalid is true when Dash answered that the message itself is wrong,

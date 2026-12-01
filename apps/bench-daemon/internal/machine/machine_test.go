@@ -110,20 +110,35 @@ func TestFitTrimsToTheLimitWithoutSplittingACharacter(t *testing.T) {
 	}
 }
 
-func TestSystemVolumesAreNotReportedAgain(t *testing.T) {
+func TestIsUserVolume(t *testing.T) {
+	local := []string{"rw", "local"}
 	tests := []struct {
-		mountpoint string
-		want       bool
+		name      string
+		goos      string
+		partition disk.PartitionStat
+		want      bool
 	}{
-		{"/", true},
-		{"/Volumes/Backup", true},
-		{"/System/Volumes/Data", false},
-		{"", false},
+		{"macOS root", "darwin", disk.PartitionStat{Mountpoint: "/", Fstype: "apfs", Opts: local}, true},
+		{"macOS external volume", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/Backup", Fstype: "apfs", Opts: local}, true},
+		{"macOS system data volume", "darwin", disk.PartitionStat{Mountpoint: "/System/Volumes/Data", Fstype: "apfs", Opts: local}, false},
+		{"macOS devfs", "darwin", disk.PartitionStat{Mountpoint: "/dev", Fstype: "devfs", Opts: local}, false},
+		{"macOS smb mount without local", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/share", Fstype: "smbfs", Opts: []string{"rw"}}, false},
+		{"macOS volume without local", "darwin", disk.PartitionStat{Mountpoint: "/Volumes/odd", Fstype: "apfs", Opts: []string{"rw"}}, false},
+		{"Linux root has no local flag", "linux", disk.PartitionStat{Mountpoint: "/", Fstype: "ext4", Opts: []string{"rw", "relatime"}}, true},
+		{"Linux snap squashfs", "linux", disk.PartitionStat{Mountpoint: "/snap/core22/1234", Fstype: "squashfs", Opts: []string{"ro"}}, false},
+		{"Linux nfs", "linux", disk.PartitionStat{Mountpoint: "/mnt/nfs", Fstype: "nfs4", Opts: []string{"rw"}}, false},
+		{"Linux cifs", "linux", disk.PartitionStat{Mountpoint: "/mnt/cifs", Fstype: "cifs", Opts: []string{"rw"}}, false},
+		{"Linux sshfs", "linux", disk.PartitionStat{Mountpoint: "/mnt/ssh", Fstype: "fuse.sshfs", Opts: []string{"rw"}}, false},
+		{"Linux overlay", "linux", disk.PartitionStat{Mountpoint: "/var/lib/docker/overlay2/x", Fstype: "overlay", Opts: []string{"rw"}}, false},
+		{"Linux tmpfs", "linux", disk.PartitionStat{Mountpoint: "/run", Fstype: "tmpfs", Opts: []string{"rw"}}, false},
+		{"no mountpoint", "linux", disk.PartitionStat{Fstype: "ext4"}, false},
 	}
 	for _, test := range tests {
-		if got := isUserVolume(disk.PartitionStat{Mountpoint: test.mountpoint}); got != test.want {
-			t.Errorf("isUserVolume(%q) = %v, want %v", test.mountpoint, got, test.want)
-		}
+		t.Run(test.name, func(t *testing.T) {
+			if got := isUserVolume(test.partition, test.goos); got != test.want {
+				t.Errorf("isUserVolume(%+v, %q) = %v, want %v", test.partition, test.goos, got, test.want)
+			}
+		})
 	}
 }
 

@@ -3,7 +3,6 @@ package harness_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,32 +17,23 @@ import (
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
-type fakeRunner struct {
-	printed map[string]string
-	ran     []string
-	hang    string
-}
+func finderWith(t *testing.T, printed map[string]string) harness.Finder {
+	t.Helper()
 
-func (f *fakeRunner) Run(ctx context.Context, program string, args ...string) (string, error) {
-	f.ran = append(f.ran, fmt.Sprint(program, args))
-	if program == f.hang {
-		<-ctx.Done()
-		return "", ctx.Err()
+	dir := t.TempDir()
+	for program, output := range printed {
+		writeProgram(t, dir, program, "printf '%s\\n' '"+output+"'")
 	}
-	printed, installed := f.printed[program]
-	if !installed {
-		return "", harness.ErrNotInstalled
-	}
-	return printed, nil
+	return harness.Finder{Runner: harness.ExecRunner{Dirs: []string{dir}}}
 }
 
 func TestFindReportsOnlyTheHarnessesInstalled(t *testing.T) {
-	runner := &fakeRunner{printed: map[string]string{
-		"claude": "2.0.5 (Claude Code)\n",
-		"codex":  "codex-cli 0.46.0\n",
-	}}
+	finder := finderWith(t, map[string]string{
+		"claude": "2.0.5 (Claude Code)",
+		"codex":  "codex-cli 0.46.0",
+	})
 
-	got, err := harness.Finder{Runner: runner}.Find(t.Context())
+	got, err := finder.Find(t.Context())
 	if err != nil {
 		t.Fatalf("Find() failed: %v", err)
 	}
@@ -58,7 +48,7 @@ func TestFindReportsOnlyTheHarnessesInstalled(t *testing.T) {
 }
 
 func TestFindAnswersAnEmptyListWhenNothingIsInstalled(t *testing.T) {
-	got, err := harness.Finder{Runner: &fakeRunner{}}.Find(t.Context())
+	got, err := finderWith(t, nil).Find(t.Context())
 	if err != nil {
 		t.Fatalf("Find() failed: %v", err)
 	}
@@ -69,9 +59,9 @@ func TestFindAnswersAnEmptyListWhenNothingIsInstalled(t *testing.T) {
 }
 
 func TestFindLeavesOutAHarnessWithNoReadableVersion(t *testing.T) {
-	runner := &fakeRunner{printed: map[string]string{"claude": "usage: claude [options]", "codex": "0.1.0"}}
+	finder := finderWith(t, map[string]string{"claude": "usage: claude [options]", "codex": "0.1.0"})
 
-	got, err := harness.Finder{Runner: runner}.Find(t.Context())
+	got, err := finder.Find(t.Context())
 	if err != nil {
 		t.Fatalf("Find() failed: %v", err)
 	}
@@ -83,9 +73,12 @@ func TestFindLeavesOutAHarnessWithNoReadableVersion(t *testing.T) {
 }
 
 func TestFindGivesEachCommandAShortTimeAndMovesOn(t *testing.T) {
-	runner := &fakeRunner{hang: "claude", printed: map[string]string{"codex": "0.1.0"}}
+	finder := finderWith(t, map[string]string{"codex": "0.1.0"})
+	writeProgram(t, finder.Runner.Dirs[0], "claude", "exec /bin/sleep 30")
+	finder.Timeout = time.Second
 
-	got, err := harness.Finder{Runner: runner, Timeout: 20 * time.Millisecond}.Find(t.Context())
+	started := time.Now()
+	got, err := finder.Find(t.Context())
 	if err != nil {
 		t.Fatalf("Find() failed: %v", err)
 	}
@@ -94,29 +87,41 @@ func TestFindGivesEachCommandAShortTimeAndMovesOn(t *testing.T) {
 	if diff := cmp.Diff(want, got.Harnesses); diff != "" {
 		t.Errorf("Find() harnesses with a hung command (-want +got):\n%s", diff)
 	}
+	if took := time.Since(started); took > 10*time.Second {
+		t.Errorf("Find() took %v with a hung command, want it bounded by the timeout", took)
+	}
 }
 
 func TestFindStopsWhenTold(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if _, err := (harness.Finder{Runner: &fakeRunner{}}).Find(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := finderWith(t, nil).Find(ctx); !errors.Is(err, context.Canceled) {
 		t.Errorf("Find() after cancel = %v, want context.Canceled", err)
 	}
 }
 
 func TestFindRunsOnlyTheFixedCommands(t *testing.T) {
-	runner := &fakeRunner{}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "invocations.log")
+	for _, known := range harness.Allowlist() {
+		writeProgram(t, dir, known.Program, `echo "${0##*/}[$*]" >> `+log)
+	}
+	finder := harness.Finder{Runner: harness.ExecRunner{Dirs: []string{dir}}}
 
-	if _, err := (harness.Finder{Runner: runner}).Find(t.Context()); err != nil {
+	if _, err := finder.Find(t.Context()); err != nil {
 		t.Fatalf("Find() failed: %v", err)
 	}
 
+	recorded, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatalf("read the invocation log: %v", err)
+	}
 	want := []string{
 		"claude[--version]", "codex[--version]", "gemini[--version]", "cursor-agent[--version]",
 		"opencode[--version]", "aider[--version]", "copilot[--version]",
 	}
-	if diff := cmp.Diff(want, runner.ran); diff != "" {
+	if diff := cmp.Diff(want, strings.Fields(string(recorded))); diff != "" {
 		t.Errorf("commands run (-want +got):\n%s", diff)
 	}
 }

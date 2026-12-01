@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -105,7 +107,7 @@ func (m *Meter) disks(ctx context.Context) []standards.BenchMetricsV1PayloadDisk
 		if len(reported) == maxDisks {
 			break
 		}
-		if !isUserVolume(partition) || seen[partition.Device] {
+		if !isUserVolume(partition, runtime.GOOS) || seen[partition.Device] {
 			continue
 		}
 		usage, err := disk.UsageWithContext(ctx, partition.Mountpoint)
@@ -122,10 +124,28 @@ func (m *Meter) disks(ctx context.Context) []standards.BenchMetricsV1PayloadDisk
 	return reported
 }
 
-// isUserVolume is false for the macOS system volumes that share the space of
-// the volume mounted at /, which would only repeat it.
-func isUserVolume(partition disk.PartitionStat) bool {
-	return partition.Mountpoint != "" && !strings.HasPrefix(partition.Mountpoint, "/System/Volumes/")
+// notVolumeTypes are file systems that are not storage a person manages:
+// pseudo file systems, read-only images, overlays and network mounts.
+var notVolumeTypes = map[string]bool{
+	"devfs": true, "autofs": true, "squashfs": true, "overlay": true, "tmpfs": true,
+	"devtmpfs": true, "proc": true, "sysfs": true, "cgroup": true, "cgroup2": true,
+	"nfs": true, "nfs4": true, "cifs": true, "smbfs": true, "afpfs": true, "webdav": true,
+	"fuse.sshfs": true, "fuse.gvfsd-fuse": true, "fusectl": true,
+}
+
+// isUserVolume is false for pseudo, image and network file systems, and for the
+// macOS system volumes that share the space of the volume mounted at /, which
+// would only repeat it. On macOS a volume must also be local, which that
+// system's mount flags say with "local"; Linux mounts carry no such flag, so
+// goos says which rule applies.
+func isUserVolume(partition disk.PartitionStat, goos string) bool {
+	if partition.Mountpoint == "" || strings.HasPrefix(partition.Mountpoint, "/System/Volumes/") {
+		return false
+	}
+	if notVolumeTypes[strings.ToLower(partition.Fstype)] {
+		return false
+	}
+	return goos != "darwin" || slices.Contains(partition.Opts, "local")
 }
 
 // counterGrowth is how far a counter that only grows has moved. A counter

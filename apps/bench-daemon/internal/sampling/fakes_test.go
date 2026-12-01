@@ -3,6 +3,7 @@ package sampling_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,12 +21,36 @@ const tick = 5 * time.Millisecond
 type fakeHost struct {
 	mu   sync.Mutex
 	info standards.BenchInfoV1Payload
+	err  error
 }
 
 func (f *fakeHost) Info(context.Context) (standards.BenchInfoV1Payload, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.info, nil
+	return f.info, f.err
+}
+
+func (f *fakeHost) failWith(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.err = err
+}
+
+type lockedBuffer struct {
+	mu   sync.Mutex
+	text strings.Builder
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.text.Write(p)
+}
+
+func (l *lockedBuffer) count(substring string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return strings.Count(l.text.String(), substring)
 }
 
 func (f *fakeHost) rename(hostname string) {
@@ -205,6 +230,7 @@ type bench struct {
 	watcher *fakeWatcher
 	finder  *fakeFinder
 	dash    *fakeDash
+	out     *lockedBuffer
 	backlog *backlog.Buffer
 	sampler *sampling.Sampler
 	stop    func()
@@ -221,6 +247,7 @@ func newBench(t *testing.T, timing sampling.Timing, config standards.BenchConfig
 		watcher: &fakeWatcher{},
 		finder:  &fakeFinder{version: "1.0.0"},
 		dash:    &fakeDash{},
+		out:     &lockedBuffer{},
 	}
 	var err error
 	b.backlog, err = backlog.Open(t.TempDir()+"/backlog.jsonl", 1)
@@ -232,7 +259,7 @@ func newBench(t *testing.T, timing sampling.Timing, config standards.BenchConfig
 	timing.MaxBackoff = max(timing.MaxBackoff, 5*time.Millisecond)
 	b.sampler = sampling.New(sampling.Options{
 		Host: b.host, Meter: b.meter, Watcher: b.watcher, Finder: b.finder, Dash: b.dash,
-		Backlog: b.backlog, Config: config, ETag: "v1", Timing: timing,
+		Backlog: b.backlog, Out: b.out, Config: config, ETag: "v1", Timing: timing,
 	})
 	return b
 }

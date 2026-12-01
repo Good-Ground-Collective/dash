@@ -20,6 +20,8 @@ func (s *Sampler) runInfo(ctx context.Context) {
 		}
 		if err != nil {
 			s.noteFailure("bench descriptions", err)
+		} else if hasTold && info == told {
+			s.noteSuccess("bench descriptions")
 		} else if !hasTold || info != told {
 			sent := s.deliver(ctx, "bench descriptions", func(ctx context.Context) error {
 				return s.dash.ReportInfo(ctx, s.infoMessage(info))
@@ -51,6 +53,8 @@ func (s *Sampler) runSampling(ctx context.Context) {
 			s.noteSuccess("metrics samples")
 			if err := s.backlog.Add(sample); err != nil {
 				s.noteFailure("metrics backlog writes", err)
+			} else {
+				s.noteSuccess("metrics backlog writes")
 			}
 			s.wakeDelivery()
 		}
@@ -102,6 +106,8 @@ func (s *Sampler) deliverBacklog(ctx context.Context) bool {
 
 		if err := s.backlog.Acknowledge(sample.SampledAt); err != nil {
 			s.noteFailure("metrics backlog writes", err)
+		} else {
+			s.noteSuccess("metrics backlog writes")
 		}
 	}
 }

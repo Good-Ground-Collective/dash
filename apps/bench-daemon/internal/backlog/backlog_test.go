@@ -1,6 +1,9 @@
 package backlog_test
 
 import (
+	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -219,6 +222,34 @@ func TestBufferFileStaysBounded(t *testing.T) {
 	}
 	if info.Size() > 64*1024 {
 		t.Errorf("backlog file is %d bytes after 200 samples at capacity 5, want it compacted", info.Size())
+	}
+}
+
+func TestReopeningCompactsAFileThatNeverReachedTheRewriteThreshold(t *testing.T) {
+	const capacity = 10
+	_, path := open(t, capacity)
+
+	next := 1
+	for cycle := 1; cycle <= 20; cycle++ {
+		buffer, err := backlog.Open(path, capacity)
+		if err != nil {
+			t.Fatalf("Open() in cycle %d failed: %v", cycle, err)
+		}
+
+		raw, err := os.ReadFile(path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
+		if lines := bytes.Count(raw, []byte("\n")); lines != buffer.Len() {
+			t.Fatalf("backlog file has %d lines after Open() in cycle %d, want the %d samples waiting", lines, cycle, buffer.Len())
+		}
+
+		add(t, buffer, next, next+4)
+		next += 5
+		oldest, _ := buffer.Oldest()
+		if err := buffer.Acknowledge(oldest.SampledAt); err != nil {
+			t.Fatalf("Acknowledge() failed: %v", err)
+		}
 	}
 }
 

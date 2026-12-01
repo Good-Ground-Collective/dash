@@ -1,6 +1,7 @@
 package sampling_test
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
@@ -165,6 +166,46 @@ func TestSamplerGivesUpOnASampleDashRefusesAsInvalid(t *testing.T) {
 	b.start(t)
 
 	eventually(t, "the backlog to be emptied of refused samples", func() bool { return b.meter.count() >= 5 && b.backlog.Len() < 3 })
+}
+
+func TestSamplerSaysEachFailureAgainAfterARecovery(t *testing.T) {
+	b := newBench(t, fast(), watching)
+	b.start(t)
+	eventually(t, "the first description", func() bool { infos, _, _, _ := b.dash.counts(); return infos == 1 })
+
+	for round := 1; round <= 2; round++ {
+		b.host.failWith(errors.New("cannot read the host"))
+		eventually(t, "the failure to be said", func() bool { return b.out.count("could not send bench descriptions") == round })
+
+		b.host.failWith(nil)
+		eventually(t, "the recovery to be said", func() bool { return b.out.count("bench descriptions are reaching Dash again") == round })
+	}
+}
+
+func TestSamplerSaysOneLineForARunOfRefusedMetrics(t *testing.T) {
+	b := newBench(t, fast(), watching)
+	b.dash.fail(&dash.StatusError{Path: "/api/benches/bench-7/metrics", Status: http.StatusBadRequest})
+	b.start(t)
+
+	eventually(t, "several refused samples", func() bool { return b.meter.count() >= 8 && b.backlog.Len() < 3 })
+	b.stop()
+
+	if got := b.out.count("Dash refused metrics"); got != 1 {
+		t.Errorf("refusal lines for consecutive refused metrics = %d, want 1", got)
+	}
+}
+
+func TestSamplerSaysARefusalAgainAfterAnAcceptedMessage(t *testing.T) {
+	b := newBench(t, fast(), watching)
+	b.dash.fail(&dash.StatusError{Path: "/api/benches/bench-7/metrics", Status: http.StatusBadRequest})
+	b.start(t)
+	eventually(t, "the first refusal", func() bool { return b.out.count("Dash refused metrics") == 1 })
+
+	b.dash.fail(nil)
+	eventually(t, "a metrics message accepted", func() bool { _, metrics, _, _ := b.dash.counts(); return metrics >= 1 })
+	b.dash.fail(&dash.StatusError{Path: "/api/benches/bench-7/metrics", Status: http.StatusBadRequest})
+
+	eventually(t, "the second refusal", func() bool { return b.out.count("Dash refused metrics") == 2 })
 }
 
 func TestSamplerRetriesAfterDashErrors(t *testing.T) {

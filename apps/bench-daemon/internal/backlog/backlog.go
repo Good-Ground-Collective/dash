@@ -95,7 +95,8 @@ func Open(path string, capacity int) (*Buffer, error) {
 	return buffer, nil
 }
 
-// load reads the file's lines into samples and reports whether every line was
+// load reads the file's lines into samples, counting every non-empty line in
+// lines, and reports whether every line was
 // readable and the file ended on a line break.
 func (b *Buffer) load(raw []byte) bool {
 	clean := len(raw) == 0 || raw[len(raw)-1] == '\n'
@@ -105,6 +106,7 @@ func (b *Buffer) load(raw []byte) bool {
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
+		b.lines++
 		var parsed record
 		if err := json.Unmarshal(line, &parsed); err != nil || (parsed.Sample == nil) == (parsed.SentThrough == nil) {
 			clean = false
@@ -119,7 +121,6 @@ func (b *Buffer) load(raw []byte) bool {
 
 	b.samples = slices.DeleteFunc(b.samples, func(s Sample) bool { return !s.SampledAt.After(sentThrough) })
 	slices.SortStableFunc(b.samples, func(x, y Sample) int { return x.SampledAt.Compare(y.SampledAt) })
-	b.lines = len(b.samples)
 	return clean
 }
 
