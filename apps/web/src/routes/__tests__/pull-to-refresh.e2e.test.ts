@@ -166,8 +166,8 @@ test.describe('pull to refresh where it must stay out of the way', () => {
       baseURL: baseURL ?? '',
       standalone: true,
     });
-    await page.getByRole('button', { name: /search/iu }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: /^Needs you/u }).click();
+    await expect(page.getByRole('dialog', { name: 'Needs you' })).toBeVisible();
     const before = loadRequests();
 
     await Phone.pull({ page, fromY: 300, distance: 140 });
