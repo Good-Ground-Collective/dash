@@ -7,11 +7,19 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 )
 
 const (
 	directoryMode = 0o755
 	unitFileMode  = 0o644
+
+	defaultUnloadTimeout = 10 * time.Second
+	defaultPollInterval  = 250 * time.Millisecond
+
+	// launchdBootstrapRaceExitCode is what launchctl bootstrap exits with
+	// when launchd is still tearing down the agent it is asked to load.
+	launchdBootstrapRaceExitCode = 5
 )
 
 // Installer puts a Definition into the service manager and takes it out
@@ -20,6 +28,14 @@ type Installer struct {
 	Definition Definition
 	Runner     Runner
 	Out        io.Writer
+
+	// UnloadTimeout bounds the wait for a stopped service to unload. Zero
+	// means ten seconds.
+	UnloadTimeout time.Duration
+
+	// PollInterval is the pause between asking whether the service has
+	// unloaded. Zero means a quarter of a second.
+	PollInterval time.Duration
 }
 
 // Installed reports whether the service file exists.
@@ -29,16 +45,17 @@ func (i Installer) Installed() bool {
 }
 
 // Install writes the service file and starts the service. A service that is
-// already installed is stopped first so the new file takes effect. With
-// dryRun it prints the file and the commands instead and changes nothing.
+// already installed is stopped first so the new file takes effect. Where the
+// service manager unloads asynchronously, install waits for the unload and
+// retries once a start that raced it. With dryRun it prints the file and the commands instead and changes nothing.
 func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	unit, err := i.Definition.Render()
 	if err != nil {
 		return err
 	}
 
-	if i.Installed() {
-		i.runBestEffort(ctx, dryRun, i.Definition.StopCommands())
+	if err := i.stopRunning(ctx, dryRun); err != nil {
+		return err
 	}
 	i.runBestEffort(ctx, dryRun, i.Definition.PrepareCommands())
 
@@ -46,7 +63,7 @@ func (i Installer) Install(ctx context.Context, dryRun bool) error {
 		return err
 	}
 	for _, command := range i.Definition.StartCommands() {
-		if err := i.run(ctx, dryRun, command); err != nil {
+		if err := i.start(ctx, dryRun, command); err != nil {
 			return err
 		}
 	}
@@ -80,6 +97,83 @@ func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
 		}
 	}
 	return nil
+}
+
+func (i Installer) stopRunning(ctx context.Context, dryRun bool) error {
+	check, asynchronous := i.Definition.LoadCheck()
+	if !asynchronous || dryRun {
+		if i.Installed() {
+			i.runBestEffort(ctx, dryRun, i.Definition.StopCommands())
+		}
+		return nil
+	}
+
+	if !i.loaded(ctx, check) {
+		return nil
+	}
+	i.runBestEffort(ctx, dryRun, i.Definition.StopCommands())
+	return i.waitUnloaded(ctx, check)
+}
+
+func (i Installer) loaded(ctx context.Context, check LoadCheck) bool {
+	_, err := i.Runner.Run(ctx, check.Command)
+	return err == nil
+}
+
+func (i Installer) waitUnloaded(ctx context.Context, check LoadCheck) error {
+	timeout := i.UnloadTimeout
+	if timeout == 0 {
+		timeout = defaultUnloadTimeout
+	}
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+
+	for i.loaded(ctx, check) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline.C:
+			return fmt.Errorf("%s did not unload within %s, so the service is not running; load it yourself with `%s`",
+				check.Name, timeout, i.manualStart())
+		case <-time.After(i.pollInterval()):
+		}
+	}
+	return nil
+}
+
+func (i Installer) manualStart() string {
+	commands := i.Definition.StartCommands()
+	texts := make([]string, len(commands))
+	for n, command := range commands {
+		texts[n] = command.String()
+	}
+	return strings.Join(texts, " && ")
+}
+
+func (i Installer) pollInterval() time.Duration {
+	if i.PollInterval == 0 {
+		return defaultPollInterval
+	}
+	return i.PollInterval
+}
+
+func (i Installer) start(ctx context.Context, dryRun bool, command Command) error {
+	err := i.run(ctx, dryRun, command)
+	if _, asynchronous := i.Definition.LoadCheck(); !asynchronous || !racedUnload(err) {
+		return err
+	}
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(i.pollInterval()):
+	}
+	return i.run(ctx, dryRun, command)
+}
+
+func racedUnload(err error) bool {
+	var exit interface{ ExitCode() int }
+	return errors.As(err, &exit) && exit.ExitCode() == launchdBootstrapRaceExitCode
 }
 
 func (i Installer) writeUnit(unit []byte, dryRun bool) error {
