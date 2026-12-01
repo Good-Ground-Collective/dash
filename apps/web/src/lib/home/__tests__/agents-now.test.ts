@@ -30,3 +30,57 @@ describe('AgentsNow', () => {
     expect(AgentsNow.of([])).toEqual({ sessions: [], hidden: 0 });
   });
 });
+
+describe('AgentsNow ended sessions', () => {
+  it('returns only the live sessions from a mix', () => {
+    const list = AgentsNow.of([
+      session('working', { parent: { minutes: 3 } }),
+      session('done', { parent: { status: 'complete', minutes: 1 } }),
+      session('failed', { parent: { status: 'failed', minutes: 2 } }),
+      session('errored', { parent: { status: 'error', minutes: 4 } }),
+      session('waiting', { parent: { status: 'waiting', minutes: 5 } }),
+    ]);
+
+    expect(list.sessions.map((each) => each.sessionId)).toEqual([
+      'working',
+      'waiting',
+    ]);
+  });
+
+  it('is empty with nothing hidden when every session has ended', () => {
+    const list = AgentsNow.of([
+      session('done', { parent: { status: 'complete' } }),
+      session('failed', { parent: { status: 'failed' } }),
+      session('errored', { parent: { status: 'error' } }),
+    ]);
+
+    expect(list).toEqual({ sessions: [], hidden: 0 });
+  });
+
+  it('keeps a lost or stale session', () => {
+    const list = AgentsNow.of([
+      session('lost', { parent: { liveness: 'lost' } }),
+      session('stale', { parent: { liveness: 'stale', minutes: 5 } }),
+    ]);
+
+    expect(list.sessions.map((each) => each.sessionId)).toEqual([
+      'lost',
+      'stale',
+    ]);
+  });
+
+  it('applies the limit and the hidden count after filtering', () => {
+    const list = AgentsNow.of(
+      [
+        session('done', { parent: { status: 'complete', minutes: 1 } }),
+        session('a', { parent: { minutes: 2 } }),
+        session('b', { parent: { minutes: 3 } }),
+        session('c', { parent: { minutes: 4 } }),
+      ],
+      2,
+    );
+
+    expect(list.sessions.map((each) => each.sessionId)).toEqual(['a', 'b']);
+    expect(list.hidden).toBe(1);
+  });
+});

@@ -25,7 +25,9 @@ class Agents {
     return Agents.row(sessionId).locator('svg.sprite');
   }
 
-  static async scenario(name: 'empty' | 'several'): Promise<void> {
+  static async scenario(
+    name: 'empty' | 'several' | 'ended' | 'unreadable',
+  ): Promise<void> {
     await page.request.post(
       `${missionControl}/api/agents/__stub/scenario?name=${name}`,
     );
@@ -66,6 +68,41 @@ test('Agents now says no agents are active and links to the Agents page when non
   ).toHaveAttribute('href', '/agents');
 });
 
+test('Agents now says no agents are active when every reported session has ended', async () => {
+  await Agents.scenario('ended');
+  await page.goto('/');
+
+  const region = Agents.region();
+  await expect(region).toContainText('No agents are active.');
+  await expect(region.getByRole('listitem')).toHaveCount(0);
+  await expect(
+    region.getByRole('link', { name: 'Open Agents' }),
+  ).toHaveAttribute('href', '/agents');
+});
+
+test('Agents now says the sessions did not load, without an empty state or rows, when the read fails', async () => {
+  await Agents.scenario('unreadable');
+  await page.goto('/');
+
+  const region = Agents.region();
+  await expect(region).toContainText('Agent sessions didn’t load.');
+  await expect(
+    region.getByRole('link', { name: 'Open Agents' }),
+  ).toHaveAttribute('href', '/agents');
+  await expect(region).not.toContainText('No agents are active.');
+  await expect(region.getByRole('listitem')).toHaveCount(0);
+});
+
+test('Agents now adopts the sessions Home reloads after a failed first read', async () => {
+  await Agents.scenario('several');
+  await page.request.post(`${missionControl}/objectives/__stub/synced`);
+
+  await expect(Agents.region().getByRole('listitem')).toHaveCount(5);
+  await expect(Agents.region()).not.toContainText(
+    'Agent sessions didn’t load.',
+  );
+});
+
 test('Agents now lists the sessions with a still sprite, one state chip and a link to the row on the Agents page, capped with See all', async () => {
   await Agents.scenario('several');
   await page.goto('/');
@@ -94,9 +131,13 @@ test('Agents now lists the sessions with a still sprite, one state chip and a li
     'href',
     /^\/agents\?reportedBy=[^&]+&session=session-cloud-live$/u,
   );
+  await expect(region.getByRole('link', { name: 'See all' })).toHaveAttribute(
+    'href',
+    '/agents',
+  );
   await expect(
-    region.getByRole('link', { name: 'See all, 1 more' }),
-  ).toHaveAttribute('href', '/agents');
+    region.locator('li[data-session-key$="session-markup-1"]'),
+  ).toHaveCount(0);
 });
 
 test('a live heartbeat changes a sprite on Agents now without a reload', async () => {

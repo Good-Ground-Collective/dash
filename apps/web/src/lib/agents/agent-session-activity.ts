@@ -40,10 +40,17 @@ export class AgentSessionActivity {
     return subagents.includes('stale') ? 'stale' : 'live';
   }
 
-  static isActive(session: AgentSession): boolean {
+  /** The session itself finished, failed or errored. */
+  static hasEnded(session: AgentSession): boolean {
     const status = AgentSessionActivity.status(session);
-    const ended = status !== null && endedStatuses.includes(status);
-    return !ended && AgentSessionActivity.liveness(session) === 'live';
+    return status !== null && endedStatuses.includes(status);
+  }
+
+  static isActive(session: AgentSession): boolean {
+    return (
+      !AgentSessionActivity.hasEnded(session) &&
+      AgentSessionActivity.liveness(session) === 'live'
+    );
   }
 
   /** The session or one of its subagents asked a question or is blocked. */

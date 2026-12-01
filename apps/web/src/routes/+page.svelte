@@ -34,6 +34,13 @@
     reads: HttpAgentSessions.inBrowser({ baseUrl: API_BASE_URL }),
   });
 
+  $effect(() => {
+    agents.reset({
+      sessions: data.agents?.status === 'loaded' ? data.agents.sessions : [],
+      loaded: data.agents?.status === 'loaded',
+    });
+  });
+
   let now = $state(new Date());
 
   $effect(() => {

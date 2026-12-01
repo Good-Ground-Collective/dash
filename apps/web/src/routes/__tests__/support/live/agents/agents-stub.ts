@@ -24,7 +24,7 @@ interface StubJson {
 /**
  * Mission Control's `GET /api/agents/sessions` for `MissionControlStub`, with
  * `agent.session.updated` and `agent.session.usage.updated` on the shared event stream. `POST
- * /api/agents/__stub/scenario?name=` sets the sessions to `empty` or `several`
+ * /api/agents/__stub/scenario?name=` sets the sessions to `empty`, `several`, `ended` (every session finished) or `unreadable` (the read fails)
  * without any event, and `POST /api/agents/__stub/change?name=` sends one named
  * change as a heartbeat would; `POST /api/agents/__stub/usage?name=` sends one
  * session's usage totals. Sessions another stub reports, such as the ones
@@ -33,6 +33,7 @@ interface StubJson {
 export class AgentsStub {
   private rows = new Map<string, StubAgentRow>();
   private usages = new Map<string, StubUsage>();
+  private unreadable = false;
   private readonly events: AgentEvents;
   private readonly alsoReported: () => StubAgentRow[];
 
@@ -47,6 +48,7 @@ export class AgentsStub {
   reset(): void {
     this.rows = new Map();
     this.usages = new Map();
+    this.unreadable = false;
   }
 
   serve(props: {
@@ -66,7 +68,8 @@ export class AgentsStub {
 
     if (pathname === '/api/agents/__stub/scenario') {
       const name = scenarioSchema.parse(searchParams.get('name'));
-      const rows = name === 'several' ? AgentScenarios.several() : [];
+      const rows = AgentsStub.rowsFor(name);
+      this.unreadable = name === 'unreadable';
       this.rows = new Map(rows.map((row) => [AgentSessionRows.key(row), row]));
       this.usages = name === 'several' ? AgentScenarios.usages() : new Map();
       return { status: 200, body: { scenario: name } };
@@ -95,6 +98,10 @@ export class AgentsStub {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
 
+    if (this.unreadable) {
+      return { status: 500, body: { code: 'AGENT_SESSIONS_UNAVAILABLE' } };
+    }
+
     return { status: 200, body: { sessions: this.sessions() } };
   }
 
@@ -107,5 +114,10 @@ export class AgentsStub {
       [...this.rows.values(), ...others],
       this.usages,
     );
+  }
+
+  private static rowsFor(name: z.infer<typeof scenarioSchema>): StubAgentRow[] {
+    if (name === 'several') return AgentScenarios.several();
+    return name === 'ended' ? AgentScenarios.ended() : [];
   }
 }
