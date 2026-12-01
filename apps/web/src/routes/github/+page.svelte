@@ -6,7 +6,7 @@
     GithubFeedView,
     tabParam,
   } from '#lib/github-feed/feed-view.ts';
-  import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import AccountFilter from '#lib/github-feed-ui/AccountFilter.svelte';
   import CiDashboard from '#lib/github-feed-ui/CiDashboard.svelte';
   import ConnectionStatusList from '#lib/github-feed-ui/ConnectionStatusList.svelte';

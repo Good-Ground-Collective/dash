@@ -9,7 +9,7 @@
   import { LiveAgentSessions } from '#lib/agents/live-agent-sessions.ts';
   import AgentBenchGroup from '#lib/agents-ui/AgentBenchGroup.svelte';
   import AgentStatsStrip from '#lib/agents-ui/AgentStatsStrip.svelte';
-  import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import type { PageProps } from './$types';

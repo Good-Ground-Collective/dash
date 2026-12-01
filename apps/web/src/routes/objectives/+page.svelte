@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
-  import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
   import { FetchObjectivesFilterMemory } from '#lib/objectives/remembered-filter/objectives-filter-memory.ts';
