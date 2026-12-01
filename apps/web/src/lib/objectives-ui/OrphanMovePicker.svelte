@@ -116,7 +116,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: var(--z-scrim);
     background: var(--scrim);
   }
 
@@ -124,7 +124,7 @@
     position: fixed;
     top: 12dvh;
     left: 50%;
-    z-index: 50;
+    z-index: var(--z-popover);
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     gap: var(--space-3);

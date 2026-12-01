@@ -3,10 +3,16 @@ import type {
   BenchOperatingSystem,
   BenchSettings,
 } from '#lib/api/benches/bench-settings-contracts.ts';
+import type { BenchHarnessMatrix } from '#lib/api/benches/harness-updates-contracts.ts';
 
-/** What the page got from Mission Control: the person's benches, or `failed` when they couldn't be read. */
+/** What the page got from Mission Control: the person's benches and, by bench id, the harnesses each reported, or `failed` when the benches couldn't be read. A bench whose harnesses couldn't be read has none listed. */
 export type BenchSettingsState =
-  { status: 'loaded'; benches: BenchSettings[] } | { status: 'failed' };
+  | {
+      status: 'loaded';
+      benches: BenchSettings[];
+      harnessUpdates: Record<string, BenchHarnessMatrix>;
+    }
+  | { status: 'failed' };
 
 export interface WatchedProcess {
   name: string;

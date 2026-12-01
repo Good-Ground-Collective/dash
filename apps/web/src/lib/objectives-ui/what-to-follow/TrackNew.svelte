@@ -77,7 +77,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: var(--z-scrim);
     background: var(--scrim);
   }
 
@@ -85,7 +85,7 @@
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
-    z-index: 50;
+    z-index: var(--z-popover);
     display: grid;
     align-content: start;
     gap: var(--space-4);

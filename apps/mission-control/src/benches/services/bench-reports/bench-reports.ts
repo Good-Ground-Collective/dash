@@ -13,9 +13,9 @@ import type {
   BenchStateChange,
 } from '#src/benches/contracts/bench-state.ts';
 import { BenchRollupBuckets } from '#src/benches/definitions/bench-rollup-buckets/bench-rollup-buckets.ts';
-import { BenchMismatchError } from '#src/benches/errors.ts';
 import type { BenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import { BenchCallers } from '#src/benches/services/bench-callers/bench-callers.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const callerCheckedBenchReportsPropsSchema = z.object({
@@ -69,7 +69,7 @@ export class CallerCheckedBenchReports implements BenchReports {
     benchId: string;
     message: BenchInfoMessage;
   }): Promise<BenchState> {
-    CallerCheckedBenchReports.checkCaller(props);
+    BenchCallers.checkIsBench(props);
     return this.store({
       caller: props.caller,
       change: { info: props.message.payload },
@@ -81,7 +81,7 @@ export class CallerCheckedBenchReports implements BenchReports {
     benchId: string;
     message: BenchMetricsMessage;
   }): Promise<BenchMetricsReceipt> {
-    CallerCheckedBenchReports.checkCaller(props);
+    BenchCallers.checkIsBench(props);
     const { payload } = props.message;
     const sampledAt = new Date(payload.sampledAt);
     if (sampledAt < BenchRollupBuckets.rawSamplesCutoff(new Date())) {
@@ -106,7 +106,7 @@ export class CallerCheckedBenchReports implements BenchReports {
     benchId: string;
     message: BenchProcessesMessage;
   }): Promise<BenchState> {
-    CallerCheckedBenchReports.checkCaller(props);
+    BenchCallers.checkIsBench(props);
     return this.store({
       caller: props.caller,
       change: { processes: props.message.payload },
@@ -118,7 +118,7 @@ export class CallerCheckedBenchReports implements BenchReports {
     benchId: string;
     message: BenchHarnessesMessage;
   }): Promise<BenchState> {
-    CallerCheckedBenchReports.checkCaller(props);
+    BenchCallers.checkIsBench(props);
     return this.store({
       caller: props.caller,
       change: { harnesses: props.message.payload },
@@ -141,15 +141,5 @@ export class CallerCheckedBenchReports implements BenchReports {
       data: z.json().parse(state),
     });
     return state;
-  }
-
-  private static checkCaller(props: {
-    caller: AgentCaller;
-    benchId: string;
-  }): void {
-    const { account } = props.caller;
-    if (account.kind !== 'bench' || account.benchId !== props.benchId) {
-      throw new BenchMismatchError({ named: props.benchId });
-    }
   }
 }

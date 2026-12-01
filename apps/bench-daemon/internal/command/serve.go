@@ -7,7 +7,9 @@ import (
 	"io"
 	"sync"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/activity"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
 )
@@ -43,26 +45,66 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		d.HooksState.Root,
 	)
 
-	if !d.reportsBench() {
-		return d.serveHeartbeats(ctx, bench, answer)
+	out := shared(d.Out)
+	tracker := &activity.Tracker{}
+	d.seedActivity(tracker, out)
+	updater := d.harnessUpdater(bench, tracker, out)
+	return runBeside(ctx, updater, func(running context.Context) error {
+		if !d.reportsBench() {
+			return d.serveHeartbeats(running, bench, answer, out, tracker)
+		}
+
+		sampler, err := d.newSampler(bench, answer, out)
+		if err != nil {
+			return err
+		}
+		return d.serveAll(running, bench, sampler, out, tracker)
+	})
+}
+
+// seedActivity tells the tracker what the agents were doing before the daemon
+// started, from the whole outbox and not only the part the forwarder has yet to
+// send, so a session whose heartbeats an earlier run already delivered still
+// counts as working. It runs before the harness updater starts, and it reads
+// without moving any cursor or sending anything.
+func (d *Daemon) seedActivity(tracker *activity.Tracker, out io.Writer) {
+	if d.HooksState.Root == "" {
+		return
+	}
+	history, err := d.HooksState.History()
+	if err != nil {
+		_, _ = fmt.Fprintf(out, "could not read all of the outbox to see what the agents are doing: %v\n", err)
+	}
+	tracker.Observe(history)
+}
+
+// runBeside runs the harness updater, when there is one, until serve returns.
+// The updater is stopped first and waited for, so an update that is running is
+// not left behind when the daemon stops.
+func runBeside(ctx context.Context, updater *harnessupdate.Updater, serve func(context.Context) error) error {
+	if updater == nil {
+		return serve(ctx)
 	}
 
-	out := shared(d.Out)
-	sampler, err := d.newSampler(bench, answer, out)
-	if err != nil {
-		return err
-	}
-	return d.serveAll(ctx, bench, sampler, out)
+	running, stop := context.WithCancel(ctx)
+	defer stop()
+
+	var updating sync.WaitGroup
+	updating.Go(func() { updater.Run(running) })
+
+	err := serve(running)
+	stop()
+	updating.Wait()
+	return err
 }
 
 // serveHeartbeats forwards heartbeats beside a poll of the bench's config, which
 // replaces the kept config a start without Dash was made from.
-func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer dash.ConfigAnswer) error {
+func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer dash.ConfigAnswer, out io.Writer, tracker *activity.Tracker) error {
 	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
 	if err != nil {
 		return err
 	}
-	out := shared(d.Out)
 	poller := &sampling.ConfigPoller{
 		Dash:    benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
 		ETag:    answer.ETag,
@@ -77,7 +119,7 @@ func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer 
 	var polled sync.WaitGroup
 	polled.Go(func() { poller.Run(running) })
 
-	err = d.forwardHeartbeats(running, bench, out)
+	err = d.forwardHeartbeats(running, bench, out, tracker)
 	stop()
 	polled.Wait()
 	return err
@@ -85,7 +127,7 @@ func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer 
 
 // serveAll runs the sampler beside the heartbeat forwarder. If either stops
 // early the other is stopped too, and serveAll returns once both have.
-func (d *Daemon) serveAll(ctx context.Context, bench pairedBench, sampler *sampling.Sampler, out io.Writer) error {
+func (d *Daemon) serveAll(ctx context.Context, bench pairedBench, sampler *sampling.Sampler, out io.Writer, tracker *activity.Tracker) error {
 	running, stop := context.WithCancel(ctx)
 	defer stop()
 
@@ -95,7 +137,7 @@ func (d *Daemon) serveAll(ctx context.Context, bench pairedBench, sampler *sampl
 		stop()
 	})
 
-	err := d.forwardHeartbeats(running, bench, out)
+	err := d.forwardHeartbeats(running, bench, out, tracker)
 	stop()
 	sampled.Wait()
 	return err
@@ -105,7 +147,7 @@ func (d *Daemon) serveAll(ctx context.Context, bench pairedBench, sampler *sampl
 // ctx is cancelled. The key is read from the keychain for every batch, so a
 // bench paired again while the daemon runs is picked up. A Daemon with no
 // HooksState has nothing to forward and waits for ctx.
-func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out io.Writer) error {
+func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out io.Writer, tracker *activity.Tracker) error {
 	if d.HooksState.Root == "" {
 		<-ctx.Done()
 		return nil
@@ -121,6 +163,7 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 		Dir: d.HooksState,
 		Out: out,
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.HeartbeatResult, error) {
+			tracker.Observe(batch)
 			current, err := d.loadPairedBench(ctx)
 			if err != nil {
 				return nil, err

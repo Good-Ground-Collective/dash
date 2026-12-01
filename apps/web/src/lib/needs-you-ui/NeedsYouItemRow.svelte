@@ -42,8 +42,10 @@
 
 <li class="item">
   <NeedsYouItemMark {item} size={spriteSize} />
-  <span class="pill">{NeedsYouWording.pill(item)}</span>
   <div class="body">
+    <p class="pill-line">
+      <span class="pill">{NeedsYouWording.pill(item)}</span>
+    </p>
     <p class="headline">{NeedsYouWording.headline(item)}</p>
     {#if said !== null}
       <p class="said">{said}</p>
@@ -93,9 +95,12 @@
     border-top: var(--border-hairline) solid var(--line);
   }
 
+  .pill-line {
+    margin-bottom: var(--space-1);
+  }
+
   .pill {
-    flex: none;
-    margin-top: var(--space-1);
+    display: inline-block;
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-pill);
     background: var(--warn-surface);

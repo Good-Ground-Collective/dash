@@ -56,14 +56,8 @@ type Finder struct {
 // installed, does not answer in time, or prints no version that can be read, so
 // the list holds only versions Dash can show.
 func (f Finder) Find(ctx context.Context) (standards.BenchHarnessesV1Payload, error) {
-	known := f.Harnesses
-	if known == nil {
-		known = Allowlist()
-	}
-	timeout := f.Timeout
-	if timeout == 0 {
-		timeout = commandTimeout
-	}
+	known := f.known()
+	timeout := f.timeout()
 
 	found := []standards.BenchHarnessesV1PayloadHarnessesElem{}
 	for _, harness := range known {
@@ -77,6 +71,32 @@ func (f Finder) Find(ctx context.Context) (standards.BenchHarnessesV1Payload, er
 		}
 	}
 	return standards.BenchHarnessesV1Payload{Harnesses: slices.Clip(found)}, nil
+}
+
+// VersionOf runs the version command of the known harness with this id and
+// answers its version, or false when the id is not known, the harness is not
+// installed, or it prints no version that can be read.
+func (f Finder) VersionOf(ctx context.Context, id string) (string, bool) {
+	for _, harness := range f.known() {
+		if harness.ID == id {
+			return f.versionOf(ctx, harness, f.timeout())
+		}
+	}
+	return "", false
+}
+
+func (f Finder) known() []Known {
+	if f.Harnesses == nil {
+		return Allowlist()
+	}
+	return f.Harnesses
+}
+
+func (f Finder) timeout() time.Duration {
+	if f.Timeout == 0 {
+		return commandTimeout
+	}
+	return f.Timeout
 }
 
 func (f Finder) versionOf(ctx context.Context, harness Known, timeout time.Duration) (string, bool) {

@@ -2,11 +2,20 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
   import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
+  import type { BenchHarnessMatrix } from '#lib/api/benches/harness-updates-contracts.ts';
+  import BenchHarnessUpdates from '#lib/benches-ui/BenchHarnessUpdates.svelte';
   import { samplingIntervalLimits } from '#lib/benches/bench-settings-forms.ts';
   import { BenchSettingsView } from '#lib/benches/bench-settings-view.ts';
 
-  let { bench, message }: { bench: BenchSettings; message: string | null } =
-    $props();
+  let {
+    bench,
+    harnesses,
+    message,
+  }: {
+    bench: BenchSettings;
+    harnesses: BenchHarnessMatrix | null;
+    message: string | null;
+  } = $props();
 
   const view = $derived(new BenchSettingsView({ settings: bench }));
   const titleId = $derived(`bench-${bench.benchId}-title`);
@@ -140,6 +149,14 @@
       <button type="submit" class="auth-button">Save interval</button>
     </form>
   </div>
+
+  {#if harnesses !== null}
+    <BenchHarnessUpdates
+      benchId={bench.benchId}
+      benchName={bench.name}
+      matrix={harnesses}
+    />
+  {/if}
 
   {#if message !== null}
     <p class="auth-error" role="alert">{message}</p>

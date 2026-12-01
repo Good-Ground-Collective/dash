@@ -18,6 +18,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backlog"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keystore"
@@ -58,6 +59,7 @@ func run(ctx context.Context) error {
 	}
 
 	backlogPath := backlog.DefaultPath(os.Getenv, home)
+	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, serviceErr := newServiceInstaller(configDir)
 	daemon := &command.Daemon{
 		Keys:     newKeyStore(configDir),
@@ -69,7 +71,8 @@ func run(ctx context.Context) error {
 		Host:            machine.Host{DaemonVersion: version},
 		Meter:           &machine.Meter{},
 		Watcher:         &machine.Watcher{},
-		Finder:          harness.Finder{Runner: harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}},
+		Finder:          harness.Finder{Runner: harnessRunner},
+		HarnessUpdater:  &harnessupdate.Updater{Runner: harnessRunner, Finder: harness.Finder{Runner: harnessRunner}},
 		BacklogPath:     backlogPath,
 		ConfigCachePath: filepath.Join(filepath.Dir(backlogPath), "last-config.json"),
 

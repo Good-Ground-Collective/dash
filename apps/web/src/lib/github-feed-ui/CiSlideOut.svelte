@@ -154,14 +154,14 @@
   .scrim {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: var(--z-scrim);
     background: var(--scrim);
   }
 
   .sheet {
     position: fixed;
     inset: 0 0 0 auto;
-    z-index: 50;
+    z-index: var(--z-popover);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     width: min(28rem, 100%);
