@@ -160,6 +160,26 @@ describe('MissionControlBenchesLoader', () => {
   });
 });
 
+describe('MissionControlBenchesLoader sampling intervals', () => {
+  it('carries each bench’s sampling interval, and none for a bench without settings', async () => {
+    const { benches } = await loader.page(Visit.of({ viewer: ada }));
+
+    expect(
+      benches.status === 'loaded' &&
+        benches.benches.map((bench) => bench.samplingIntervalSeconds),
+    ).toEqual([30, null, null]);
+  });
+
+  it('carries the sampling interval on the bench page too', async () => {
+    const data = await loader.bench(Visit.of({ viewer: ada, id: 'mac' }));
+
+    expect(
+      data.benches.status === 'loaded' &&
+        data.benches.benches[0]?.samplingIntervalSeconds,
+    ).toBe(30);
+  });
+});
+
 describe('MissionControlBenchesLoader harnesses', () => {
   it('reads each bench’s harnesses, and leaves out a bench whose harnesses it can not read', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);

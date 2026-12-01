@@ -53,8 +53,16 @@ export class SampleBenches {
     return JSON.stringify(state);
   }
 
-  static overview(benchId: string, latest: BenchMetricSample | null = null) {
-    return { state: SampleBenches.state(benchId), latest };
+  static overview(
+    benchId: string,
+    latest: BenchMetricSample | null = null,
+    samplingIntervalSeconds: number | null = null,
+  ) {
+    return {
+      state: SampleBenches.state(benchId),
+      latest,
+      samplingIntervalSeconds,
+    };
   }
 
   static withHarnesses(

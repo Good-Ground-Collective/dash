@@ -9,6 +9,8 @@ import type {
   BenchOverview,
   BenchOverviewsState,
 } from '#lib/benches/bench-overview.ts';
+import { BenchSamplingIntervals } from '#lib/benches/freshness/bench-sampling-intervals.ts';
+import type { BenchSettingsState } from '#lib/benches/bench-settings-view.ts';
 import { LatestBenchSample } from '#lib/benches/latest-bench-sample.ts';
 import {
   type AuthPageLoadEvent,
@@ -87,7 +89,12 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     if (benchId === undefined) error(404, notYours);
 
     const reads = this.reads(event);
-    const listed = await this.list(reads);
+    const [listed, settings] = await Promise.all([
+      this.list(reads),
+      this.settings(event),
+    ]);
+    const samplingIntervalSeconds =
+      BenchSamplingIntervals.of(settings).get(benchId) ?? null;
     let benches: BenchOverviewsState = { status: 'failed' };
     if (listed !== null) {
       const state = listed.find((candidate) => candidate.benchId === benchId);
@@ -97,15 +104,17 @@ export class MissionControlBenchesLoader implements BenchesLoader {
         benches: [
           {
             state,
-            latest: await LatestBenchSample.read({ reads, benchId }),
+            latest: await LatestBenchSample.read({
+              reads,
+              benchId,
+              samplingIntervalSeconds,
+            }),
+            samplingIntervalSeconds,
           },
         ],
       };
     }
 
-    const settings = await new MissionControlBenchSettingsLoader({
-      apiBaseUrl: this.apiBaseUrl,
-    }).read(event);
     return {
       benchId,
       benches,
@@ -129,6 +138,12 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     if (shell.viewer === null) redirect(303, '/sign-in');
   }
 
+  private settings(event: AuthPageLoadEvent): Promise<BenchSettingsState> {
+    return new MissionControlBenchSettingsLoader({
+      apiBaseUrl: this.apiBaseUrl,
+    }).read(event);
+  }
+
   private reads(event: AuthPageLoadEvent): BenchReads {
     return new HttpBenches({ baseUrl: this.apiBaseUrl, fetch: event.fetch });
   }
@@ -147,13 +162,26 @@ export class MissionControlBenchesLoader implements BenchesLoader {
     event: AuthPageLoadEvent,
   ): Promise<BenchOverviewsState> {
     const reads = this.reads(event);
-    const states = await this.list(reads);
+    const [states, settings] = await Promise.all([
+      this.list(reads),
+      this.settings(event),
+    ]);
     if (states === null) return { status: 'failed' };
+    const samplingIntervals = BenchSamplingIntervals.of(settings);
     const benches: BenchOverview[] = await Promise.all(
-      states.map(async (state) => ({
-        state,
-        latest: await LatestBenchSample.read({ reads, benchId: state.benchId }),
-      })),
+      states.map(async (state) => {
+        const samplingIntervalSeconds =
+          samplingIntervals.get(state.benchId) ?? null;
+        return {
+          state,
+          latest: await LatestBenchSample.read({
+            reads,
+            benchId: state.benchId,
+            samplingIntervalSeconds,
+          }),
+          samplingIntervalSeconds,
+        };
+      }),
     );
     return { status: 'loaded', benches };
   }

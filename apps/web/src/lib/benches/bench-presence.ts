@@ -1,17 +1,18 @@
+import { BenchFreshness } from '#lib/benches/freshness/bench-freshness.ts';
+
 export type BenchPresenceKind = 'online' | 'offline' | 'never';
 
 /** Whether a bench is up, judged from when Mission Control last heard from it. */
 export class BenchPresence {
-  /** A bench samples every 30 seconds by default, so a few missed reports means it is down. */
-  static readonly ONLINE_WITHIN_MINUTES = 5;
-
   static of(props: {
     lastReportedAt: string | null;
+    samplingIntervalSeconds: number | null;
     now: Date;
   }): BenchPresenceKind {
     if (props.lastReportedAt === null) return 'never';
     const silentMs = props.now.getTime() - Date.parse(props.lastReportedAt);
-    return silentMs <= BenchPresence.ONLINE_WITHIN_MINUTES * 60 * 1000
+    return silentMs <=
+      BenchFreshness.onlineWindowMs(props.samplingIntervalSeconds)
       ? 'online'
       : 'offline';
   }

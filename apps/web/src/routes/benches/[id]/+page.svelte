@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
+  import { HttpBenchSettings } from '#lib/api/benches/bench-settings.ts';
   import { HttpBenches } from '#lib/api/benches/http-benches.ts';
   import { BenchFormat } from '#lib/benches/bench-format.ts';
   import { BenchOverviewView } from '#lib/benches/bench-overview-view.ts';
@@ -32,6 +33,7 @@
     loaded: untrack(() => data.benches.status === 'loaded'),
     stream: getLiveEventStream(),
     reads,
+    settings: HttpBenchSettings.inBrowser({ baseUrl: API_BASE_URL }),
     benchId,
   });
 
@@ -56,6 +58,12 @@
   );
   const settingsMessage = $derived(form?.benches?.message ?? null);
   const updateMessage = $derived(form?.harnessUpdate?.message ?? null);
+
+  $effect(() => {
+    const seconds = data.settings?.effective.samplingIntervalSeconds;
+    if (seconds !== undefined)
+      untrack(() => feed.followInterval(benchId, seconds));
+  });
 
   onMount(() => {
     const stopFollowing = feed.start();

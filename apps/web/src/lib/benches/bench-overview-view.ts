@@ -38,6 +38,7 @@ export class BenchOverviewView {
   get presence(): BenchPresenceKind {
     return BenchPresence.of({
       lastReportedAt: this.overview.state.lastReportedAt,
+      samplingIntervalSeconds: this.overview.samplingIntervalSeconds,
       now: this.now,
     });
   }
@@ -87,11 +88,15 @@ export class BenchOverviewView {
       );
   }
 
-  /** The held sample while it is recent enough to be current; one older than the lookback is as good as none. */
+  /** The held sample while it is recent enough to be current; one older than its window is as good as none. */
   private get latest(): BenchMetricSample | null {
     const { latest } = this.overview;
     if (latest === null) return null;
-    return LatestBenchSample.isRecent({ sample: latest, now: this.now })
+    return LatestBenchSample.isRecent({
+      sample: latest,
+      samplingIntervalSeconds: this.overview.samplingIntervalSeconds,
+      now: this.now,
+    })
       ? latest
       : null;
   }
