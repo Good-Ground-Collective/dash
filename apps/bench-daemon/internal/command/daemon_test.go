@@ -23,10 +23,26 @@ const secretKey = "dash_bench_SECRET-KEY-VALUE"
 
 type memoryKeys struct {
 	key         string
-	unavailable error
+	probe       bool
+	writeProbe  error
+	deleteProbe error
 }
 
-func (m *memoryKeys) CheckAvailable() error { return m.unavailable }
+func (m *memoryKeys) SaveProbe() error {
+	if m.writeProbe != nil {
+		return m.writeProbe
+	}
+	m.probe = true
+	return nil
+}
+
+func (m *memoryKeys) DeleteProbe() error {
+	if m.deleteProbe != nil {
+		return m.deleteProbe
+	}
+	m.probe = false
+	return nil
+}
 
 func (m *memoryKeys) Key() (string, error) {
 	if m.key == "" {

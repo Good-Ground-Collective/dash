@@ -100,6 +100,15 @@ func (l Launchd) StartCommands() []Command {
 	return []Command{{Name: "launchctl", Args: []string{"bootstrap", l.domain(), l.UnitPath()}}}
 }
 
+// LoadCheck prints the user agent, which launchd refuses once the agent is
+// gone. bootout returns before launchd has finished tearing the agent down.
+func (l Launchd) LoadCheck() (LoadCheck, bool) {
+	return LoadCheck{
+		Name:    launchdLabel,
+		Command: Command{Name: "launchctl", Args: []string{"print", l.domain() + "/" + launchdLabel}},
+	}, true
+}
+
 // StopCommands unload the user agent, which stops it.
 func (l Launchd) StopCommands() []Command {
 	return []Command{{Name: "launchctl", Args: []string{"bootout", l.domain() + "/" + launchdLabel}}}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
-  import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { HomeFeed } from '#lib/home/home-feed.ts';
   import { HomeGreeting } from '#lib/home/home-greeting.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';

@@ -9,7 +9,12 @@
       source.connections.flatMap((connection) =>
         connection.notice === null
           ? []
-          : [{ id: connection.id, message: connection.notice }],
+          : [
+              {
+                id: connection.id,
+                message: `${connection.login}: ${connection.notice}`,
+              },
+            ],
       ),
     ),
   );

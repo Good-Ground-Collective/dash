@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClockRefresh } from '#lib/home/clock-refresh.ts';
+import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
 
 class FakeTab extends EventTarget {
   visibilityState = 'visible';
