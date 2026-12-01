@@ -16,6 +16,7 @@ export class AgentScenarios {
     'ended',
     'finished',
     'unreadable',
+    'on-benches',
   ] as const;
 
   static readonly CHANGES = [

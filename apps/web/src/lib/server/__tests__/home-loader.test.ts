@@ -111,12 +111,14 @@ describe('MissionControlHomeLoader', () => {
         '/objectives/orphans': () => Response.json({ orphans: [orphan] }),
         '/briefings': () => Response.json(briefings),
         '/api/agents/sessions': () => Response.json({ sessions: [] }),
+        '/api/benches': () => Response.json({ benches: [] }),
       },
     });
 
     await expect(loader.load(visit.event)).resolves.toEqual({
       checklist,
       agents: { status: 'loaded', sessions: [] },
+      benches: { status: 'loaded', benches: [] },
       orphans: [{ ...orphan, orphanedAt: new Date(orphan.orphanedAt) }],
       github: { status: 'loaded', feed },
       briefing: { status: 'loaded', briefings },
@@ -135,6 +137,8 @@ describe('MissionControlHomeLoader', () => {
     });
     expect(visit.requested.toSorted()).toEqual([
       '/api/agents/sessions',
+      '/api/benches',
+      '/api/benches/settings',
       '/briefings',
       '/integrations/github/feed',
       '/objectives',
@@ -275,6 +279,7 @@ describe('MissionControlHomeLoader when reads fail', () => {
       orphans: [],
       briefing: { status: 'failed' },
       agents: { status: 'failed' },
+      benches: { status: 'failed' },
     });
   });
 
@@ -289,6 +294,7 @@ describe('MissionControlHomeLoader when reads fail', () => {
       orphans: [],
       briefing: null,
       agents: null,
+      benches: null,
     });
     expect(visit.requested).toEqual([]);
   });
@@ -305,7 +311,8 @@ describe('MissionControlHomeLoader when reads fail', () => {
       orphans: [],
       briefing: { status: 'failed' },
       agents: { status: 'failed' },
+      benches: { status: 'failed' },
     });
-    expect(warn).toHaveBeenCalledTimes(7);
+    expect(warn).toHaveBeenCalledTimes(9);
   });
 });

@@ -197,31 +197,35 @@ test('main pages fit a phone without scrolling sideways', async () => {
   }
 });
 
-test('on a phone the settings sidebar stacks above the section', async () => {
+test('on a phone the settings section picker sits above the section', async () => {
   await page.setViewportSize(phone);
   await page.goto('/settings/security');
 
-  const sidebar = await page
-    .getByRole('navigation', { name: 'Settings sections' })
+  await expect(
+    page.getByRole('navigation', { name: 'Settings sections' }),
+  ).toBeHidden();
+  const picker = await page
+    .getByRole('button', { name: /Section/ })
     .boundingBox();
   const heading = await page
     .getByRole('heading', { name: 'Security', level: 1 })
     .boundingBox();
 
-  expect(sidebar).not.toBeNull();
+  expect(picker).not.toBeNull();
   expect(heading).not.toBeNull();
-  expect((sidebar?.y ?? 0) + (sidebar?.height ?? 0)).toBeLessThanOrEqual(
+  expect((picker?.y ?? 0) + (picker?.height ?? 0)).toBeLessThanOrEqual(
     heading?.y ?? 0,
   );
 });
 
-test('on a phone every settings sidebar link is a 44px tap target', async () => {
+test('on a phone every settings section link in the picker sheet is a 44px tap target', async () => {
   await page.setViewportSize(phone);
   await page.goto('/settings/security');
+  await page.getByRole('button', { name: /Section/ }).click();
 
-  const links = page
-    .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link');
+  const sheet = page.getByRole('dialog', { name: 'Settings sections' });
+  await expect(sheet).toBeVisible();
+  const links = sheet.getByRole('link');
   expect(await links.count()).toBe(settingsSections.length);
   for (const link of await links.all()) {
     const box = await link.boundingBox();
@@ -230,6 +234,9 @@ test('on a phone every settings sidebar link is a 44px tap target', async () => 
     expect(box?.width ?? 0, await link.innerText()).toBeGreaterThanOrEqual(120);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(phone.width);
   }
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
 });
 
 test('on a phone the open account menu sits above the top bar', async () => {
