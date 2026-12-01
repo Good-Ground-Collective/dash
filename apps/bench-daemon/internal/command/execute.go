@@ -9,7 +9,7 @@ import (
 )
 
 // ErrUsage means the arguments did not name a subcommand the daemon has.
-var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | install [--dry-run] | uninstall [--dry-run] | unpair")
+var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | update [--check] | install [--dry-run] | uninstall [--dry-run] | unpair")
 
 // Execute runs the subcommand named by args, which exclude the program name.
 func (d *Daemon) Execute(ctx context.Context, args []string) error {
@@ -22,9 +22,11 @@ func (d *Daemon) Execute(ctx context.Context, args []string) error {
 	case "pair":
 		return d.executePair(ctx, rest)
 	case "run":
-		return d.executeWithoutFlags(rest, func() error { return d.Serve(ctx) })
+		return d.executeWithoutFlags(rest, func() error { return d.serveWithUpdates(ctx) })
 	case "status":
 		return d.executeWithoutFlags(rest, func() error { return d.Status(ctx) })
+	case "update":
+		return d.executeUpdate(ctx, rest)
 	case "install":
 		return d.executeServiceChange(ctx, "install", rest, d.Install)
 	case "uninstall":
@@ -47,6 +49,19 @@ func (d *Daemon) executePair(ctx context.Context, args []string) error {
 		return ErrUsage
 	}
 	return d.Pair(ctx, *apiURL)
+}
+
+func (d *Daemon) executeUpdate(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("update", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	checkOnly := flags.Bool("check", false, "say whether a newer release exists instead of installing it")
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("update: %w", err)
+	}
+	if flags.NArg() > 0 {
+		return ErrUsage
+	}
+	return d.Update(ctx, *checkOnly)
 }
 
 func (d *Daemon) executeWithoutFlags(args []string, run func() error) error {

@@ -1,0 +1,177 @@
+package command_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/releasetest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
+)
+
+const (
+	currentBinary = "current binary"
+	latestBinary  = "latest binary"
+)
+
+func newUpdatingBench(t *testing.T, current string) (bench, string) {
+	t.Helper()
+
+	releases := releasetest.New(t, releasetest.Release{
+		Tag:      "bench-daemon-v0.2.0",
+		Binaries: map[string]string{"bench-daemon-linux-amd64": latestBinary},
+	})
+	b := newBench(t, newServer(t, dashtest.Options{}))
+	binary := filepath.Join(b.dir, "bin", "bench-daemon")
+	if err := os.MkdirAll(filepath.Dir(binary), 0o700); err != nil {
+		t.Fatalf("create bin: %v", err)
+	}
+	if err := os.WriteFile(binary, []byte(currentBinary), 0o755); err != nil {
+		t.Fatalf("write binary: %v", err)
+	}
+	b.daemon.Updater = &selfupdate.Updater{
+		Current:      current,
+		OS:           "linux",
+		Arch:         "amd64",
+		Repo:         releasetest.Repo,
+		APIURL:       releases.URL,
+		Executable:   binary,
+		StatePath:    filepath.Join(b.dir, "update-check.json"),
+		InitialDelay: time.Millisecond,
+	}
+	return b, binary
+}
+
+func readBinary(t *testing.T, path string) string {
+	t.Helper()
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read binary: %v", err)
+	}
+	return string(content)
+}
+
+func environment(values map[string]string) func(string) string {
+	return func(name string) string { return values[name] }
+}
+
+func TestRunAsAnInstalledServiceUpdatesItselfAndExitsCleanly(t *testing.T) {
+	b, binary := newUpdatingBench(t, "0.1.0")
+	server := newServer(t, dashtest.Options{})
+	b.daemon.Getenv = environment(map[string]string{"BENCH_DAEMON_SERVICE": "1"})
+	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+		t.Fatalf("Pair() failed: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	if err := b.daemon.Execute(ctx, []string{"run"}); err != nil {
+		t.Fatalf("run failed: %v", err)
+	}
+
+	if ctx.Err() != nil {
+		t.Fatal("run kept going until the test timed out, want it to exit after the update")
+	}
+	if got := readBinary(t, binary); got != latestBinary {
+		t.Errorf("binary = %q, want %q", got, latestBinary)
+	}
+}
+
+func TestRunByHandDoesNotReplaceItself(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		self string
+	}{
+		{name: "no service variable", env: map[string]string{}, self: "0.1.0"},
+		{name: "opted out", env: map[string]string{"BENCH_DAEMON_SERVICE": "1", "BENCH_DAEMON_AUTO_UPDATE": "off"}, self: "0.1.0"},
+		{name: "development build", env: map[string]string{"BENCH_DAEMON_SERVICE": "1"}, self: "dev"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			b, binary := newUpdatingBench(t, test.self)
+			server := newServer(t, dashtest.Options{})
+			b.daemon.Getenv = environment(test.env)
+			if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+				t.Fatalf("Pair() failed: %v", err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+			defer cancel()
+
+			if err := b.daemon.Execute(ctx, []string{"run"}); err != nil {
+				t.Fatalf("run failed: %v", err)
+			}
+
+			if ctx.Err() == nil {
+				t.Error("run exited by itself, want it to keep running until stopped")
+			}
+			if got := readBinary(t, binary); got != currentBinary {
+				t.Errorf("binary = %q, want it untouched", got)
+			}
+		})
+	}
+}
+
+func TestUpdateCommandInstallsOnDemandAndCheckOnlyReports(t *testing.T) {
+	b, binary := newUpdatingBench(t, "0.1.0")
+
+	if err := b.daemon.Execute(t.Context(), []string{"update", "--check"}); err != nil {
+		t.Fatalf("update --check failed: %v", err)
+	}
+	if got := readBinary(t, binary); got != currentBinary {
+		t.Errorf("binary after --check = %q, want it untouched", got)
+	}
+	if !strings.Contains(b.out.String(), "Version 0.2.0 is available") {
+		t.Errorf("update --check output = %q, want the newer version named", b.out.String())
+	}
+
+	if err := b.daemon.Execute(t.Context(), []string{"update"}); err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if got := readBinary(t, binary); got != latestBinary {
+		t.Errorf("binary after update = %q, want %q", got, latestBinary)
+	}
+}
+
+func TestStatusShowsTheVersionAndTheLastUpdateCheck(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	b, _ := newUpdatingBench(t, "0.1.0")
+	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+		t.Fatalf("Pair() failed: %v", err)
+	}
+
+	if err := b.daemon.Status(t.Context()); err != nil {
+		t.Fatalf("Status() failed: %v", err)
+	}
+	if got := b.out.String(); !strings.Contains(got, "Version 0.1.0.") || !strings.Contains(got, "No update check yet.") {
+		t.Errorf("Status() output = %q, want the version and no check yet", got)
+	}
+
+	if err := b.daemon.Update(t.Context(), true); err != nil {
+		t.Fatalf("Update(check) failed: %v", err)
+	}
+	b.out.Reset()
+	if err := b.daemon.Status(t.Context()); err != nil {
+		t.Fatalf("Status() failed: %v", err)
+	}
+	if got := b.out.String(); !strings.Contains(got, "Last update check") || !strings.Contains(got, "version 0.2.0 is available") {
+		t.Errorf("Status() output = %q, want the last check", got)
+	}
+}
+
+func TestUpdateWithoutAnUpdaterIsRefused(t *testing.T) {
+	b := newBench(t, newServer(t, dashtest.Options{}))
+
+	err := b.daemon.Update(t.Context(), false)
+
+	if !errors.Is(err, command.ErrNoUpdater) {
+		t.Errorf("Update() error = %v, want %v", err, command.ErrNoUpdater)
+	}
+}

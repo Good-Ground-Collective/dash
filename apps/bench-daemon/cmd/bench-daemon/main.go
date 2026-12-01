@@ -78,6 +78,7 @@ func run(ctx context.Context) error {
 		ServiceErr: serviceErr,
 
 		HTTPClient: &http.Client{Timeout: requestTimeout},
+		Updater:    newUpdater(home),
 	}
 	return daemon.Execute(ctx, os.Args[1:])
 }

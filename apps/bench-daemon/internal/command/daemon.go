@@ -13,6 +13,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
@@ -84,6 +85,10 @@ type Daemon struct {
 	// the operating system has no supported service manager. It is ignored when
 	// Service is set.
 	ServiceErr error
+
+	// Updater replaces the daemon's binary from the bench-daemon releases. A nil
+	// Updater means this daemon does not update itself.
+	Updater *selfupdate.Updater
 
 	// WaitBetweenPolls pauses while pairing waits for approval. A nil func
 	// means a real timer.

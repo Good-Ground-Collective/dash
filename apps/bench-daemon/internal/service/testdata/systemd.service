@@ -3,6 +3,7 @@ Description=Dash bench daemon
 Documentation=https://github.com/Good-Ground-Collective/dash/tree/main/apps/bench-daemon
 
 [Service]
+Environment=BENCH_DAEMON_SERVICE=1
 ExecStart="/home/bench co/.local/bin/bench-daemon" run
 Restart=always
 RestartSec=10

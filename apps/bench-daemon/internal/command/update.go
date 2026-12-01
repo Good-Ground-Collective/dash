@@ -1,0 +1,143 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
+)
+
+// AutoUpdateVariable turns automatic updates off for an installed service when
+// it is `off`, `0` or `false` in the service's environment.
+const AutoUpdateVariable = "BENCH_DAEMON_AUTO_UPDATE"
+
+// ErrNoUpdater means this build was not given a way to update itself.
+var ErrNoUpdater = errors.New("this bench-daemon cannot update itself")
+
+func (d *Daemon) autoUpdateOff() bool {
+	switch d.Getenv(AutoUpdateVariable) {
+	case "off", "0", "false":
+		return true
+	default:
+		return false
+	}
+}
+
+// updatesItself says whether a running `run` replaces its own binary: only
+// one that a service manager started, because the service definition sets
+// service.ManagedVariable, only when the opt-out is not set, and only for a
+// release build, since a development build has no version to compare.
+func (d *Daemon) updatesItself() bool {
+	if d.Updater == nil || d.Getenv == nil || d.Getenv(service.ManagedVariable) != "1" || d.autoUpdateOff() {
+		return false
+	}
+	_, release := selfupdate.ParseVersion(d.Updater.Current)
+	return release
+}
+
+// serveWithUpdates is Serve, plus a watch for newer releases when this daemon
+// updates itself. Once a new binary is in place the watch stops Serve through
+// the same context cancellation a SIGTERM causes, so heartbeat cursors and the
+// metrics backlog are saved, and `run` exits cleanly for the service manager to
+// start the new version.
+func (d *Daemon) serveWithUpdates(ctx context.Context) error {
+	if !d.updatesItself() {
+		return d.Serve(ctx)
+	}
+
+	running, stop := context.WithCancel(ctx)
+	defer stop()
+
+	updater := *d.Updater
+	updater.Out = &sharedWriter{w: d.Out}
+
+	var watching sync.WaitGroup
+	watching.Go(func() {
+		if updater.Watch(running) {
+			stop()
+		}
+	})
+
+	err := d.Serve(running)
+	stop()
+	watching.Wait()
+	return err
+}
+
+// Update installs the newest release now, the same way a running service does
+// every hour. With checkOnly it says whether a newer release exists and
+// installs nothing.
+func (d *Daemon) Update(ctx context.Context, checkOnly bool) error {
+	if d.Updater == nil {
+		return ErrNoUpdater
+	}
+
+	run := d.Updater.Update
+	if checkOnly {
+		run = d.Updater.Check
+	}
+	check, err := run(ctx)
+	if err != nil {
+		return err
+	}
+
+	switch check.Outcome {
+	case selfupdate.OutcomeCurrent:
+		d.say("Version %s is the latest release.", d.Updater.Current)
+	case selfupdate.OutcomeAvailable:
+		d.say("Version %s is available; this is %s. Run `bench-daemon update` to install it.", check.Latest, d.Updater.Current)
+	case selfupdate.OutcomeUpdated:
+		d.say("Updated %s from %s to %s. A running service switches to it at its next restart.", d.Updater.Executable, d.Updater.Current, check.Latest)
+	case selfupdate.OutcomeFailed:
+		return errors.New(check.Error)
+	}
+	return nil
+}
+
+func (d *Daemon) reportUpdates() {
+	if d.Updater == nil {
+		return
+	}
+
+	current := d.Updater.Current
+	if _, release := selfupdate.ParseVersion(current); !release {
+		d.say("Version %s, a development build that does not update itself.", current)
+		return
+	}
+	d.say("Version %s.", current)
+
+	check, found, err := selfupdate.LastCheck(d.Updater.StatePath)
+	switch {
+	case err != nil:
+		d.say("Last update check unreadable: %v.", err)
+	case !found:
+		d.say("No update check yet.")
+	case check.Outcome == selfupdate.OutcomeFailed:
+		d.say("Last update check %s failed: %s.", check.At.Local().Format("2006-01-02 15:04"), check.Error)
+	default:
+		d.say("Last update check %s: %s.", check.At.Local().Format("2006-01-02 15:04"), describeCheck(check))
+	}
+
+	switch {
+	case d.Getenv != nil && d.autoUpdateOff():
+		d.say("Automatic updates are off (%s).", AutoUpdateVariable)
+	case d.Service != nil && d.Service.Installed():
+		d.say("The installed service checks for a newer release about every hour, unless %s is off in its environment.", AutoUpdateVariable)
+	default:
+		d.say("Only an installed service updates itself; run `bench-daemon update` to update this binary.")
+	}
+}
+
+func describeCheck(check selfupdate.Check) string {
+	switch check.Outcome {
+	case selfupdate.OutcomeAvailable:
+		return fmt.Sprintf("version %s is available", check.Latest)
+	case selfupdate.OutcomeUpdated:
+		return fmt.Sprintf("updated to %s", check.Latest)
+	default:
+		return fmt.Sprintf("version %s is the latest", check.Latest)
+	}
+}
