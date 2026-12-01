@@ -18,6 +18,7 @@ interface StubFrame {
 }
 
 const reportNames = ['busy', 'harness-upgrade', 'refresh'] as const;
+const scenarioNames = ['seeded', 'empty', 'unreadable'] as const;
 
 /**
  * What benches report, as Mission Control's `GET /api/benches` and `GET /api/benches/:benchId/metrics`
@@ -25,10 +26,12 @@ const reportNames = ['busy', 'harness-upgrade', 'refresh'] as const;
  * five-minute samples for the last 48 hours, and rollups every half hour before that. `POST
  * /api/benches/__stub/report?name=` makes `studio-mac` busy (`busy`), brings `linux-box` back with
  * a newer harness (`harness-upgrade`) or sends `studio-mac` again as it was (`refresh`), each as a
- * `bench.updated` event.
+ * `bench.updated` event. `POST /api/benches/__stub/scenario?name=` sets the benches to `seeded`, `empty`
+ * (none paired) or `unreadable` (listing them fails) without any event.
  */
 export class BenchReportsStub {
   private benches = BenchReportingSeed.benches();
+  private unreadable = false;
   private readonly publish: (frame: StubFrame) => void;
 
   constructor(props: { publish: (frame: StubFrame) => void }) {
@@ -37,6 +40,7 @@ export class BenchReportsStub {
 
   reset(): void {
     this.benches = BenchReportingSeed.benches();
+    this.unreadable = false;
   }
 
   /** `null` when the request is none of this stub's routes. */
@@ -53,6 +57,13 @@ export class BenchReportsStub {
       return this.report(props.query.get('name'));
     }
 
+    if (
+      props.method === 'POST' &&
+      props.pathname === '/api/benches/__stub/scenario'
+    ) {
+      return this.setScenario(props.query.get('name'));
+    }
+
     const metricsOf = /^\/api\/benches\/([^/]+)\/metrics$/u.exec(
       props.pathname,
     )?.[1];
@@ -62,6 +73,9 @@ export class BenchReportsStub {
     }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
+    }
+    if (isList && this.unreadable) {
+      return { status: 500, body: { code: 'BENCHES_UNAVAILABLE' } };
     }
     if (isList) {
       return {
@@ -93,6 +107,17 @@ export class BenchReportsStub {
       bench.reportedAgoMs = 1000;
       this.publish({ type: 'bench.updated', data: this.state(bench) });
     }
+  }
+
+  private setScenario(name: string | null): BenchesStubAnswer {
+    const scenario = scenarioNames.find((candidate) => candidate === name);
+    if (scenario === undefined) {
+      return { status: 400, body: { code: 'UNKNOWN_SCENARIO' } };
+    }
+
+    this.benches = scenario === 'empty' ? [] : BenchReportingSeed.benches();
+    this.unreadable = scenario === 'unreadable';
+    return { status: 200, body: { scenario } };
   }
 
   private report(name: string | null): BenchesStubAnswer {

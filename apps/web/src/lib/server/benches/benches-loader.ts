@@ -53,6 +53,8 @@ export interface BenchesLoader {
   readonly page: (event: AuthPageLoadEvent) => Promise<BenchesPageData>;
   /** `/benches/[id]`, for a signed-in person. Answers 404 for a bench that isn't theirs. */
   readonly bench: (event: BenchPageEvent) => Promise<BenchPageData>;
+  /** The benches for a page that already knows the person is signed in, such as Home. */
+  readonly read: (event: AuthPageLoadEvent) => Promise<BenchOverviewsState>;
 }
 
 export class MissionControlBenchesLoader implements BenchesLoader {
@@ -82,6 +84,9 @@ export class MissionControlBenchesLoader implements BenchesLoader {
       }),
     };
   };
+
+  readonly read = (event: AuthPageLoadEvent): Promise<BenchOverviewsState> =>
+    this.overviews(event);
 
   readonly bench = async (event: BenchPageEvent): Promise<BenchPageData> => {
     await this.signedIn(event);

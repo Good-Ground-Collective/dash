@@ -4,6 +4,9 @@
   import { invalidateAll } from '$app/navigation';
   import { HttpAgentSessions } from '#lib/agents/http-agent-sessions.ts';
   import { LiveAgentSessions } from '#lib/agents/live-agent-sessions.ts';
+  import { HttpBenchSettings } from '#lib/api/benches/bench-settings.ts';
+  import { HttpBenches } from '#lib/api/benches/http-benches.ts';
+  import { LiveBenches } from '#lib/benches/live-benches.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { HomeFeed } from '#lib/home/home-feed.ts';
   import { HomeGreeting } from '#lib/home/home-greeting.ts';
@@ -15,7 +18,7 @@
   import SetupChecklistCard from '#lib/onboarding-ui/SetupChecklistCard.svelte';
   import BriefingCard from '#lib/briefing-ui/BriefingCard.svelte';
   import AgentsNowSection from '#lib/home-ui/AgentsNowSection.svelte';
-  import ComingSoon from '#lib/home-ui/ComingSoon.svelte';
+  import BenchesNowSection from '#lib/home-ui/BenchesNowSection.svelte';
   import NeedsYouSection from '#lib/home-ui/NeedsYouSection.svelte';
   import SinceYesterdaySection from '#lib/home-ui/SinceYesterdaySection.svelte';
   import TodaysFocus from '#lib/home-ui/TodaysFocus.svelte';
@@ -41,6 +44,16 @@
     });
   });
 
+  const benches = new LiveBenches({
+    initial: untrack(() =>
+      data.benches?.status === 'loaded' ? data.benches.benches : [],
+    ),
+    loaded: untrack(() => data.benches?.status === 'loaded'),
+    stream: liveEvents,
+    reads: HttpBenches.inBrowser({ baseUrl: API_BASE_URL }),
+    settings: HttpBenchSettings.inBrowser({ baseUrl: API_BASE_URL }),
+  });
+
   let now = $state(new Date());
 
   $effect(() => {
@@ -49,6 +62,8 @@
   });
 
   onMount(() => agents.start());
+
+  onMount(() => benches.start());
 
   onMount(() =>
     new ClockRefresh({
@@ -110,10 +125,11 @@
       </div>
       <div class="column side">
         <AgentsNowSection feed={agents} />
-        <ComingSoon
-          id="benches-title"
-          title="Benches"
-          message="Coming soon: each bench’s health and its agents."
+        <BenchesNowSection
+          feed={benches}
+          sessions={agents.sessions.list}
+          sessionsLoaded={agents.loaded}
+          {now}
         />
         <SinceYesterdaySection {feed} />
       </div>
