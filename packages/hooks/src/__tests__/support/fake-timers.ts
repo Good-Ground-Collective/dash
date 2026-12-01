@@ -31,6 +31,13 @@ export class FakeTimers {
     }
   }
 
+  /** Lets `count` turns of the event loop pass, with fake time standing still. */
+  static async untilTurnsPass(count: number): Promise<void> {
+    for (let turn = 0; turn < count; turn += 1) {
+      await nextTurn();
+    }
+  }
+
   /** Fires `count` timers, then returns once the next one is pending, leaving it unfired. */
   static async fire(
     running: Promise<RelayOutcome>,

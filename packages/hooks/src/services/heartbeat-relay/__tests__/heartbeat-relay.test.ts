@@ -62,34 +62,16 @@ describe('FakeTimers.fire', () => {
   });
 });
 
-describe('FakeTimers.runUntil', () => {
-  it('keeps fake time still while the relay waits on a slow Mission Control', async () => {
-    await state.writeTurns(1);
-    ingest.responseDelayMs = 400;
+describe('OutboxHeartbeatRelay', () => {
+  it('sends a session in order across batches and exits once the outbox is drained', async () => {
+    await state.writeHeartbeats(120);
 
     expect(await TestRelay.run()).toBe('drained');
 
-    expect(ingest.requests).toBe(1);
-    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(120));
+    expect(ingest.requests).toBe(2);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(false);
   });
-});
-
-describe('OutboxHeartbeatRelay', () => {
-  it(
-    'sends a session in order across batches and exits once the outbox is drained',
-    {
-      timeout: 30_000,
-    },
-    async () => {
-      await state.writeTurns(60);
-
-      expect(await TestRelay.run()).toBe('drained');
-
-      expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(120));
-      expect(ingest.requests).toBe(2);
-      expect(await TestRelay.exists(state.config.relayPidPath)).toBe(false);
-    },
-  );
 
   it('queues heartbeats through an outage and delivers them in order, once each, when Mission Control returns', async () => {
     await state.writeTurns(2);

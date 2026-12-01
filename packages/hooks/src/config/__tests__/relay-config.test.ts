@@ -57,6 +57,25 @@ describe('RelayConfig.load', () => {
     );
   });
 
+  it('polls every second unless DASH_RELAY_POLL_MS says otherwise, and ignores a value that is not a positive number', async () => {
+    const environment = {
+      XDG_CONFIG_HOME: configHome,
+      DASH_API_URL: 'https://dash.example.com',
+      DASH_API_KEY: apiKey,
+      DASH_REPORTER_NAME: 'seth-laptop',
+    };
+
+    expect((await RelayConfig.load(environment))?.pollMs).toBe(1_000);
+    expect(
+      (await RelayConfig.load({ ...environment, DASH_RELAY_POLL_MS: '20' }))
+        ?.pollMs,
+    ).toBe(20);
+    expect(
+      (await RelayConfig.load({ ...environment, DASH_RELAY_POLL_MS: '0' }))
+        ?.pollMs,
+    ).toBe(1_000);
+  });
+
   it('is undefined when nothing configures a relay', async () => {
     expect(
       await RelayConfig.load({ XDG_CONFIG_HOME: configHome }),

@@ -47,10 +47,18 @@ const relayEnvironmentSchema = z.object({
     .describe(
       'How long a drained relay waits for more heartbeats before it exits.',
     ),
+  DASH_RELAY_POLL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .catch(undefined)
+    .describe('How often a caught-up relay looks for new outbox lines.'),
 });
 
 const relayConfigPropsSchema = relaySettingsSchema.extend({
   idleExitMs: z.int().nonnegative().default(30_000),
+  pollMs: z.int().positive().default(1_000),
 });
 
 export type RelayConfigProps = z.input<typeof relayConfigPropsSchema>;
@@ -66,6 +74,7 @@ export class RelayConfig {
   readonly apiKey: string;
   readonly reporterName: string;
   readonly idleExitMs: number;
+  readonly pollMs: number;
 
   constructor(props: RelayConfigProps) {
     const valid = relayConfigPropsSchema.parse(props);
@@ -74,6 +83,7 @@ export class RelayConfig {
     this.apiKey = valid.apiKey;
     this.reporterName = valid.reporterName;
     this.idleExitMs = valid.idleExitMs;
+    this.pollMs = valid.pollMs;
   }
 
   /** The batch ingest route for this reporter. */
@@ -94,6 +104,7 @@ export class RelayConfig {
       apiUrl: this.apiUrl,
       reporterName: this.reporterName,
       idleExitMs: this.idleExitMs,
+      pollMs: this.pollMs,
     };
   }
 
@@ -138,6 +149,7 @@ export class RelayConfig {
     return new RelayConfig({
       ...parsed.data,
       idleExitMs: env.DASH_RELAY_IDLE_MS,
+      pollMs: env.DASH_RELAY_POLL_MS,
     });
   }
 }

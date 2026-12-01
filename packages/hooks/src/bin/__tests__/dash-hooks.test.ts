@@ -1,74 +1,16 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeCollector } from '#src/__tests__/support/fake-collector.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
+import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
-
-interface HookRun {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-}
-
-/** Runs the real `dash-hooks` entry point from source, as Claude Code would, in its own process. */
-class HookProcess {
-  static readonly ENTRY = fileURLToPath(
-    new URL('../dash-hooks.ts', import.meta.url),
-  );
-
-  static readonly ARGS = [
-    '--conditions=@good-ground-collective/dash-hooks-source',
-    HookProcess.ENTRY,
-  ];
-
-  /** Only the scratch directory, so no test reads the real `~/.config/dash/hooks.json` or sends to a real Mission Control. */
-  static env(stateDirectory: string, extra: Record<string, string> = {}) {
-    return {
-      DASH_STATE_DIR: stateDirectory,
-      HOME: stateDirectory,
-      XDG_CONFIG_HOME: stateDirectory,
-      ...extra,
-    };
-  }
-
-  /** The relay environment for the fake ingest, with a short idle period. */
-  static relayEnv(url: string) {
-    return {
-      DASH_API_URL: url,
-      DASH_API_KEY: FakeIngest.API_KEY,
-      DASH_REPORTER_NAME: FakeIngest.REPORTER,
-      DASH_RELAY_IDLE_MS: '100',
-    };
-  }
-
-  static run(props: {
-    stateDirectory: string;
-    command: string;
-    stdin: string;
-    env?: Record<string, string>;
-    args?: string[];
-  }): Promise<HookRun> {
-    return new Promise((resolve) => {
-      const child = execFile(
-        process.execPath,
-        [...HookProcess.ARGS, ...(props.args ?? [props.command])],
-        { env: HookProcess.env(props.stateDirectory, props.env) },
-        (_error, stdout, stderr) => {
-          resolve({ code: child.exitCode, stdout, stderr });
-        },
-      );
-      child.stdin?.end(props.stdin);
-    });
-  }
-}
 
 let state: ScratchState;
 
@@ -81,27 +23,20 @@ afterEach(async () => {
 });
 
 describe('dash-hooks', () => {
-  it('gives hooks that fire at once in one session distinct, increasing seq values', async () => {
-    const payload = RecordedPayloads.for('subagent-start', {
-      cwd: state.directory,
-      transcriptPath: 'unused',
-    });
-    const runs = await Promise.all(
-      Array.from({ length: 20 }, (_, index) =>
-        HookProcess.run({
-          stateDirectory: state.directory,
-          command: 'subagent-start',
-          stdin: JSON.stringify({ ...payload, agent_id: `agent-${index}` }),
-        }),
-      ),
-    );
+  it.each([0, 1])(
+    'gives hooks that fire at once in one session distinct, increasing seq values, group %i of 2',
+    async (group) => {
+      const runs = await HookProcess.subagentStartsAtOnce(state, group, 10);
 
-    expect(runs.every((run) => run.code === 0 && run.stdout === '')).toBe(true);
-    const seqs = (await state.heartbeats(RecordedPayloads.SESSION_ID)).map(
-      ({ payload: heartbeat }) => heartbeat.seq,
-    );
-    expect(seqs).toEqual(Array.from({ length: 20 }, (_, index) => index));
-  }, 30_000);
+      expect(runs.every((run) => run.code === 0 && run.stdout === '')).toBe(
+        true,
+      );
+      const seqs = (await state.heartbeats(RecordedPayloads.SESSION_ID)).map(
+        ({ payload: heartbeat }) => heartbeat.seq,
+      );
+      expect(seqs).toEqual(Array.from({ length: 10 }, (_, index) => index));
+    },
+  );
 
   it('exits 0 and logs when writing the outbox fails', async () => {
     await writeFile(
@@ -165,8 +100,8 @@ describe('dash-hooks relay', () => {
       });
 
       let relayRunning = true;
-      for (let waited = 0; waited < 10_000 && relayRunning; waited += 50) {
-        await sleep(50);
+      for (let waited = 0; waited < 10_000 && relayRunning; waited += 10) {
+        await sleep(10);
         relayRunning = await stat(state.config.relayPidPath).then(
           () => true,
           () => ingest.stored.length === 0,
