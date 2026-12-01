@@ -166,6 +166,7 @@ describe('GET /objectives filters', () => {
         id: expect.any(String),
         provider: 'github',
         accountLogin: 'acme',
+        site: null,
         lastSyncedAt: fixedNow.toISOString(),
         lastError: null,
         truncated: false,

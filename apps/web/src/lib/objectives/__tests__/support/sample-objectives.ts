@@ -13,6 +13,7 @@ export class SampleObjectives {
       id: 'c-acme',
       provider: 'github',
       accountLogin: 'acme-labs',
+      site: null,
       lastSyncedAt: new Date('2026-11-27T11:55:00Z'),
       lastError: null,
       truncated: false,

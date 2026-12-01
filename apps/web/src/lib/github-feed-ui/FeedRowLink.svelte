@@ -13,9 +13,10 @@
 
 {#snippet meta()}
   <span class="meta">
-    <span class="context">{row.context}</span>
+    <span class="context">
+      {row.context}<span class="separator" aria-hidden="true">·</span>
+    </span>
     {#if row.detail !== null}
-      <span aria-hidden="true">·</span>
       <span class="by">
         {#if row.person !== null}
           <PersonAvatar
@@ -24,10 +25,9 @@
             decorative
           />
         {/if}
-        {row.detail}
+        {row.detail}<span class="separator" aria-hidden="true">·</span>
       </span>
     {/if}
-    <span aria-hidden="true">·</span>
     <time datetime={row.updatedAt.toISOString()}>
       {RelativeTime.since(row.updatedAt)}
     </time>
@@ -173,6 +173,12 @@
   .context {
     overflow-wrap: anywhere;
     font-family: var(--font-mono);
+  }
+
+  .separator {
+    margin-left: var(--space-1);
+    font-family: var(--font-body);
+    white-space: nowrap;
   }
 
   .badges {

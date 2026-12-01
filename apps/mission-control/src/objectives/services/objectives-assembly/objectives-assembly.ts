@@ -50,6 +50,7 @@ export class ObjectivesAssembly {
         id: connection.connectionId,
         provider: connection.provider,
         accountLogin: connection.accountLogin,
+        site: connection.site,
         lastSyncedAt: connection.lastSyncedAt,
         lastError: connection.lastError,
         truncated: connection.truncated,

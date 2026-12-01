@@ -1,5 +1,6 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { z } from 'zod';
+import { phone } from './support/layout/tap-targets.ts';
 import { HomeLayout } from './support/objectives/home-layout.ts';
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
 
@@ -214,6 +215,47 @@ test('a filter URL round-trips: tokens and checkboxes match it, and a reload kee
     /\/objectives\?show=done&priority=P1,none&due=week$/u,
   );
   await expect(objectives.removeButtons()).toHaveCount(4);
+});
+
+test('in the Due group No date stays on one line and never sits alone on a row', async () => {
+  for (const width of [1280, phone.width, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await objectives.open();
+    await objectives.filterButton().click();
+
+    const noDate = page
+      .getByRole('group', { name: 'Due' })
+      .getByRole('checkbox', { name: 'No date' })
+      .locator('..');
+    await expect(noDate).toBeVisible();
+    const lines = await noDate.evaluate((label) => {
+      const words = [...label.childNodes].find(
+        (node) =>
+          node.nodeType === Node.TEXT_NODE &&
+          /No date/u.test(node.textContent ?? ''),
+      );
+      if (words === undefined) return 0;
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      return range.getClientRects().length;
+    });
+    expect(lines, `lines of text at ${width} px`).toBe(1);
+    const lastRow = await page
+      .getByRole('group', { name: 'Due' })
+      .locator('label')
+      .evaluateAll((labels) => {
+        const tops = labels.map((label) =>
+          Math.round(label.getBoundingClientRect().top),
+        );
+        return tops.filter((top) => top === tops.at(-1)).length;
+      });
+    expect(
+      lastRow,
+      `options on the last Due row at ${width} px`,
+    ).toBeGreaterThan(1);
+    await page.keyboard.press('Escape');
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
 });
 
 test('the source facet is absent with one source, and a filter that hides everything names itself', async () => {

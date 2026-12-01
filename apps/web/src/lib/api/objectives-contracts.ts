@@ -93,6 +93,7 @@ export const objectivesConnectionSchema = z.object({
   id: z.string(),
   provider: z.string(),
   accountLogin: z.string(),
+  site: z.string().nullable().default(null),
   lastSyncedAt: z.coerce.date().nullable(),
   lastError: z.string().nullable(),
   truncated: z.boolean().nullable(),

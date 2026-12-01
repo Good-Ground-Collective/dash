@@ -106,6 +106,7 @@ describe('ObjectivesView.notices of Jira sites', () => {
             id: 'c-jira',
             provider: 'jira',
             accountLogin: 'Ada Example',
+            site: 'acme.atlassian.net',
             droppedKeys: ['DL-9', 'DL-10'],
           }),
           SampleObjectives.connection({
@@ -122,7 +123,7 @@ describe('ObjectivesView.notices of Jira sites', () => {
     expect(view.notices).toEqual([
       {
         id: 'c-jira',
-        login: 'Ada Example',
+        login: 'acme.atlassian.net',
         message:
           'Jira no longer shows DL-9, DL-10. They were deleted or hidden from you; unfollow them in Track new.',
       },

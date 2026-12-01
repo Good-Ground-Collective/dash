@@ -6,6 +6,7 @@ import {
   test,
 } from '@playwright/test';
 import { z } from 'zod';
+import { phone, TapTargets } from './support/layout/tap-targets.ts';
 
 /** Set by the `passkeys` project in playwright.config.ts: the stub by default, or a live Mission Control. */
 export const passkeyProjectSettingsSchema = z.object({
@@ -263,6 +264,21 @@ test('settings adds, renames and removes passkeys, keeping the last', async () =
     .click();
   await page.getByRole('button', { name: 'Remove passkey' }).click();
   await expect(passkeys.getByRole('listitem')).toHaveCount(1);
+});
+
+test('at 390 px Rename and Remove on a passkey are 44 px tall', async () => {
+  const { page } = device;
+  await page.setViewportSize(phone);
+  await page.goto('/settings/security');
+  const passkeys = page.getByRole('list', { name: 'Your passkeys' });
+
+  await TapTargets.expectTallEnough(
+    passkeys.getByRole('button', { name: /^Rename / }).first(),
+  );
+  await TapTargets.expectTallEnough(
+    passkeys.getByRole('button', { name: 'Remove' }).first(),
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('signed out: no renewals, autofill-ready sign-in, setup closed', async () => {

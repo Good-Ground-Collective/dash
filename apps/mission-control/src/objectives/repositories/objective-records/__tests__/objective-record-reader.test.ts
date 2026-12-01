@@ -260,6 +260,7 @@ describe.skipIf(databaseUrl === null)(
           connectionId: siteId,
           provider: 'jira',
           accountLogin: 'Ada Example',
+          site: 'acme.atlassian.net',
           droppedKeys: ['DL-99'],
         }),
       ]);

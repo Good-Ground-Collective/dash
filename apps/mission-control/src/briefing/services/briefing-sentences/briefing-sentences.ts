@@ -45,6 +45,56 @@ export class BriefingSentences {
     return kept;
   }
 
+  /** The segments without the sentences `keep` refuses, asked in reading order. A sentence is what a reader sees, so it is cut out of whichever segments carry it, and a segment left with only whitespace is dropped. */
+  static filter<T extends { text: string; url?: string | null }>(props: {
+    segments: readonly T[];
+    keep: (sentence: { text: string; urls: readonly string[] }) => boolean;
+  }): T[] {
+    const segments = BriefingSegmentSpacing.apply(props.segments);
+    const joined = segments.map(({ text }) => text).join('');
+    const kept = Array.from({ length: joined.length }, () => true);
+    for (const { index, segment } of segmenter.segment(joined)) {
+      const text = segment.trimEnd();
+      if (text.trim() === '') continue;
+      const urls = BriefingSentences.urlsWithin({
+        segments,
+        start: index,
+        end: index + text.length,
+      });
+      if (props.keep({ text, urls })) continue;
+      kept.fill(false, index, index + segment.length);
+    }
+
+    const filtered: T[] = [];
+    let offset = 0;
+    for (const segment of segments) {
+      const text = segment.text
+        .split('')
+        .filter((_, position) => kept[offset + position])
+        .join('');
+      offset += segment.text.length;
+      if (text.trim() !== '') filtered.push({ ...segment, text });
+    }
+    const last = filtered.at(-1);
+    if (last !== undefined) last.text = last.text.trimEnd();
+    return filtered;
+  }
+
+  private static urlsWithin(props: {
+    segments: readonly { text: string; url?: string | null }[];
+    start: number;
+    end: number;
+  }): string[] {
+    const urls: string[] = [];
+    let offset = 0;
+    for (const { text, url } of props.segments) {
+      const overlaps = offset < props.end && offset + text.length > props.start;
+      if (overlaps && url !== undefined && url !== null) urls.push(url);
+      offset += text.length;
+    }
+    return urls;
+  }
+
   private static sentencesOf(
     segments: readonly { text: string; url?: string | null }[],
   ): { start: number; text: string }[] {

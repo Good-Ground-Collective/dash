@@ -274,7 +274,7 @@
     text-align: right;
   }
 
-  .edit {
+  .auth-button.edit {
     min-height: var(--touch-target);
     min-width: var(--touch-target);
   }
@@ -319,7 +319,7 @@
       text-align: left;
     }
 
-    .edit {
+    .auth-button.edit {
       width: 100%;
     }
   }

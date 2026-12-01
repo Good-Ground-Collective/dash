@@ -16,6 +16,7 @@ describe('BriefingObjectiveSections Jira work', () => {
         connectionId: jiraSiteId,
         provider: 'jira',
         accountLogin: 'Ada Example',
+        site: 'acme.atlassian.net',
         lastSyncedAt: fixedNow.toISOString(),
         lastError: null,
         truncated: false,

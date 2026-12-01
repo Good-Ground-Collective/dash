@@ -61,12 +61,13 @@ describe('Writing a briefing whose segments lack spaces', () => {
 describe('Writing a briefing of any length', () => {
   it('trims an opening and a closing to three sentences, actions to one, and the list to three', async () => {
     const harness = new Harness();
-    const twoSentences = BriefingDrafts.sentences('Do this.', 'Then that.');
+    const twoSentences = (action: string) =>
+      BriefingDrafts.sentences(`Do ${action}.`, `Then ${action} again.`);
     harness.fake.replyWithDraft({
       draft: {
         opening: BriefingDrafts.sentences('A.', 'B.', 'C.', 'D.'),
-        actions: [twoSentences, twoSentences, twoSentences, twoSentences],
-        closing: BriefingDrafts.sentences('A.', 'B.', 'C.', 'D.'),
+        actions: ['one', 'two', 'three', 'four'].map(twoSentences),
+        closing: BriefingDrafts.sentences('E.', 'F.', 'G.', 'H.'),
       },
     });
 
@@ -91,6 +92,29 @@ describe('Writing a briefing of any length', () => {
 });
 
 describe('Writing a briefing that needs cleanup', () => {
+  it('says a sentence once, though the model repeats it in the closing', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: {
+        ...draft,
+        closing: {
+          segments: [
+            {
+              text: 'The card is up for review. Check back soon.',
+              ref: null,
+            },
+          ],
+        },
+      },
+    });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(written.closing.segments).toEqual([
+      { text: 'Check back soon.', url: null },
+    ]);
+  });
+
   it('drops an action that is empty after cleanup', async () => {
     const harness = new Harness();
     harness.fake.replyWithDraft({

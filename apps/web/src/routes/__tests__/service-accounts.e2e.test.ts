@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { phone, TapTargets } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -113,6 +114,25 @@ test('an agent account’s key expires', async () => {
       .getByRole('list', { name: 'Keys for CI reviewer' })
       .getByText(/Never used · Expires /u),
   ).toBeVisible();
+});
+
+test('at 390 px New key, Remove and Revoke are 44 px tall', async () => {
+  await page.setViewportSize(phone);
+  await page.goto('/settings/service-accounts');
+
+  await TapTargets.expectTallEnough(
+    page.getByRole('button', { name: 'New key for Studio Mac' }),
+  );
+  await TapTargets.expectTallEnough(
+    page.getByRole('button', { name: 'Remove Studio Mac' }),
+  );
+  await TapTargets.expectTallEnough(
+    page
+      .getByRole('list', { name: 'Keys for Studio Mac' })
+      .getByRole('button', { name: /^Revoke / })
+      .first(),
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('revoking a key and removing an account', async () => {

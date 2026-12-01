@@ -139,7 +139,7 @@
     font-size: var(--font-size-sm);
   }
 
-  .remove {
+  .auth-button.remove {
     min-height: var(--touch-target);
   }
 

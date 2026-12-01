@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { phone, TapTargets } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -44,6 +45,18 @@ test('switching to dark applies at once and survives a reload', async ({
   expect(await served.text()).toContain('data-mode="dark"');
   await page.reload();
   await expect(html).toHaveAttribute('data-mode', 'dark');
+});
+
+test('at 390 px the Light and Dark choices are 44 px tall', async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await Appearance.start(page);
+  const mode = Appearance.mode(page);
+
+  for (const name of ['Light', 'Dark']) {
+    await TapTargets.expectTallEnough(mode.getByRole('radio', { name }));
+  }
 });
 
 test('holds the toggles while a save is in flight, then keeps the choice', async ({

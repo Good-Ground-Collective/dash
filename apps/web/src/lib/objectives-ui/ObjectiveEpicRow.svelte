@@ -240,6 +240,10 @@
   }
 
   .line.open {
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    min-height: var(--touch-target);
     font-weight: var(--font-weight-medium);
     color: var(--ink);
   }

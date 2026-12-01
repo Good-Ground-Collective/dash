@@ -135,7 +135,13 @@ export class ObjectivesView {
       const message = ObjectivesView.noticeFor(connection);
       return message === null
         ? []
-        : [{ id: connection.id, login: connection.accountLogin, message }];
+        : [
+            {
+              id: connection.id,
+              login: ObjectiveSources.connectionName(connection),
+              message,
+            },
+          ];
     });
   }
 

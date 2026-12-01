@@ -136,6 +136,13 @@ export const objectivesConnectionSchema = z.object({
   id: z.uuid(),
   provider: providerIdSchema,
   accountLogin: z.string().min(1),
+  site: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe(
+      'The Jira site the connection reads, such as acme.atlassian.net. Null for a tracker with no site.',
+    ),
   lastSyncedAt: timestampSchema.nullable(),
   lastError: z.string().nullable(),
   truncated: z
