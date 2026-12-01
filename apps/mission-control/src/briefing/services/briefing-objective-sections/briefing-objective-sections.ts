@@ -45,6 +45,7 @@ export class BriefingObjectiveSections {
     const { latestUpdate, nextTicket } = objective;
     return {
       kind,
+      provider: objective.provider,
       title: BriefingText.cap(objective.title, briefingLimits.titleLength),
       url: objective.url,
       status: objective.status,

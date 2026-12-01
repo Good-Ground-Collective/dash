@@ -62,13 +62,11 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraDueTargetRepository', () => {
         connectionId: jiraSites.graceExample,
         connectedBy: jiraPeople.grace,
         lastAttemptedAt: null,
-        rateLimitedUntil: null,
       },
       {
         connectionId: jiraSites.adaExample,
         connectedBy: jiraPeople.ada,
         lastAttemptedAt: earlier,
-        rateLimitedUntil: null,
       },
     ]);
   });
@@ -108,15 +106,13 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraDueTargetRepository', () => {
 describe.skipIf(databaseUrl === null)(
   'DrizzleJiraDueTargetRepository records',
   () => {
-    it('pauses a connection until Jira’s budget is back, and lifts the pause after a good read', async () => {
+    it('keeps the last attempt, whether it failed or worked', async () => {
       const { targets } = JiraDueDatabase.required(store);
-      const resetAt = new Date('2026-11-30T10:00:00.000Z');
 
       await targets.recordFailure({
         connectionId: jiraSites.adaExample,
         attemptedAt: earlier,
         error: 'Rate limited',
-        rateLimitedUntil: resetAt,
       });
       const [paused] = await targets.targets({
         connectionId: jiraSites.adaExample,
@@ -132,14 +128,8 @@ describe.skipIf(databaseUrl === null)(
         limit: 1,
       });
 
-      expect(paused).toMatchObject({
-        lastAttemptedAt: earlier,
-        rateLimitedUntil: resetAt,
-      });
-      expect(lifted).toMatchObject({
-        lastAttemptedAt: later,
-        rateLimitedUntil: null,
-      });
+      expect(paused).toMatchObject({ lastAttemptedAt: earlier });
+      expect(lifted).toMatchObject({ lastAttemptedAt: later });
     });
 
     it('forgets a connection’s record with the connection', async () => {

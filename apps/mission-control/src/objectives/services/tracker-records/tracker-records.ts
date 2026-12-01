@@ -5,14 +5,15 @@ import type {
   TicketRecord,
 } from '#src/objectives/contracts/objective-records.ts';
 
-/** A tracker's provider-neutral snapshot in the shape of the objective tables. */
+/** A tracker's provider-neutral snapshot in the shape of the objective tables. An epic with no initiative is kept, so followed work that sits in no initiative still shows; one placed only in initiatives the read didn't return is dropped. */
 export class TrackerRecords {
   static from(snapshot: TrackerSnapshot): ObjectiveRecords {
     const initiativeIds = new Set(
       snapshot.initiatives.map(({ externalId }) => externalId),
     );
-    const epics = snapshot.epics.filter(({ initiativeIds: placed }) =>
-      placed.some((id) => initiativeIds.has(id)),
+    const epics = snapshot.epics.filter(
+      ({ initiativeIds: placed }) =>
+        placed.length === 0 || placed.some((id) => initiativeIds.has(id)),
     );
     const epicIds = new Set(epics.map(({ externalId }) => externalId));
     const tickets = snapshot.tickets.flatMap(

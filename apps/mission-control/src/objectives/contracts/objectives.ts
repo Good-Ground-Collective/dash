@@ -122,6 +122,9 @@ export const initiativeObjectiveSchema = objectiveSchema.extend({
   epics: z
     .array(epicObjectiveSchema)
     .describe('Ordered like initiatives, filtered by the same statuses.'),
+  tasks: epicTasksSchema.describe(
+    'The tasks of an epic that stands alone because it sits in no initiative, which is then listed as one. Empty for an initiative.',
+  ),
 });
 
 export const objectivesConnectionSchema = z.object({
@@ -134,6 +137,11 @@ export const objectivesConnectionSchema = z.object({
     .boolean()
     .nullable()
     .describe('True when the last good read hit a cap, so lists are partial.'),
+  droppedKeys: z
+    .array(z.string().min(1))
+    .describe(
+      'Followed keys the last good read could not find, which the tracker deleted or hid from the person. Always empty for a tracker that follows no keys.',
+    ),
 });
 
 /** `GET /objectives`: priority P1 first, then due date soonest first and none last. */

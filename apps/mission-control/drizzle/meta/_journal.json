@@ -323,6 +323,13 @@
       "when": 1796080491899,
       "tag": "0045_github_project_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796091324479,
+      "tag": "0046_jira_objectives_sync",
+      "breakpoints": true
     }
   ]
 }

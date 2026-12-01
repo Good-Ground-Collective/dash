@@ -38,4 +38,26 @@ describe('TrackerRecords', () => {
     expect(records.tickets.map(({ nodeId }) => nodeId)).toEqual(['T4']);
     expect(records.activity).toEqual([]);
   });
+
+  it('keeps an epic that sits in no initiative, with its tickets, and places it nowhere', () => {
+    const snapshot = ObjectivesFixtures.snapshot();
+    const records = TrackerRecords.from({
+      ...snapshot,
+      epics: snapshot.epics.map((epic) =>
+        epic.externalId === 'E1' ? { ...epic, initiativeIds: [] } : epic,
+      ),
+    });
+
+    expect(records.epics.map(({ nodeId }) => nodeId)).toEqual([
+      'E1',
+      'E2',
+      'E3',
+    ]);
+    expect(
+      records.placements.map(({ epicNodeId }) => epicNodeId),
+    ).not.toContain('E1');
+    expect(
+      records.tickets.filter(({ epicNodeId }) => epicNodeId === 'E1'),
+    ).toHaveLength(3);
+  });
 });

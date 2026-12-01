@@ -1,3 +1,4 @@
+import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InMemoryGithubProjectFollowRepository } from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
@@ -7,6 +8,7 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
+import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 class HeldProjectsTokens {
@@ -31,6 +33,7 @@ export class Reconciling {
   readonly attention = new RecordingObjectiveAttention();
   readonly tokens: HeldProjectsTokens;
   readonly follows = new InMemoryGithubProjectFollowRepository();
+  readonly pauses = new InMemoryRateLimitPauses();
   readonly reconcile: TrackedObjectiveReconcile;
 
   constructor(
@@ -41,12 +44,20 @@ export class Reconciling {
   ) {
     this.tokens = new HeldProjectsTokens(props.tokens ?? new Map());
     this.reconcile = new TrackedObjectiveReconcile({
-      trackers: [{ provider: 'github', tracker: this.tracker }],
+      trackers: [
+        {
+          provider: 'github',
+          tracker: new GithubConnectionTracker({
+            tracker: this.tracker,
+            projectsTokens: this.tokens,
+            projectFollows: this.follows,
+          }),
+        },
+      ],
       reader: this.records,
       writer: this.records,
       attention: this.attention,
-      projectsTokens: this.tokens,
-      projectFollows: this.follows,
+      pauses: this.pauses,
     });
     this.records.add(props.target ?? ObjectivesFixtures.target());
   }

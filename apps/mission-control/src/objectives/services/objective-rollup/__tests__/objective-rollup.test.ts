@@ -17,6 +17,7 @@ const connection: ConnectionObjectives = {
   lastSyncedAt: fixedNow.toISOString(),
   lastError: null,
   truncated: false,
+  droppedKeys: [],
   records: TrackerRecords.from(ObjectivesFixtures.snapshot()),
 };
 
@@ -225,5 +226,54 @@ describe('ObjectiveRollup tasks', () => {
 
     expect(epic?.tasks.urls).toHaveLength(30);
     expect(epic?.tasks.urls).toContain('https://github.com/acme/app/issues/X0');
+  });
+});
+
+describe('ObjectiveRollup epics in no initiative', () => {
+  const snapshot = ObjectivesFixtures.snapshot();
+  const withLooseEpic: ConnectionObjectives = {
+    ...connection,
+    provider: 'jira',
+    records: TrackerRecords.from({
+      ...snapshot,
+      epics: snapshot.epics.map((epic) =>
+        epic.externalId === 'E1' ? { ...epic, initiativeIds: [] } : epic,
+      ),
+    }),
+  };
+  const rolled = ObjectiveRollup.initiatives({
+    connection: withLooseEpic,
+    overlays: new Map(),
+    now: new Date(),
+  });
+
+  it('lists the epic on its own, once, beside the initiatives', () => {
+    expect(rolled.map(({ id }) => id).filter((id) => id === 'E1')).toEqual([
+      'E1',
+    ]);
+    expect(
+      rolled.find(({ id }) => id === 'PVT_launch')?.epics.map(({ id }) => id),
+    ).toEqual(['E2', 'E3']);
+  });
+
+  it('gives it the progress, next ticket and tasks of its tickets, and the provider it came from', () => {
+    const loose = rolled.find(({ id }) => id === 'E1');
+
+    expect(loose).toMatchObject({
+      provider: 'jira',
+      epics: [],
+      progress: { source: 'tracker', done: 1, total: 3 },
+      nextTicket: { id: 'T3' },
+    });
+    expect(loose?.tasks.items.map(({ id }) => id)).toEqual(['T2', 'T3', 'T1']);
+    expect(loose).not.toHaveProperty('dueAfterInitiative');
+  });
+
+  it('gives a real initiative no tasks of its own', () => {
+    expect(rolled.find(({ id }) => id === 'PVT_launch')?.tasks).toEqual({
+      items: [],
+      total: 0,
+      urls: [],
+    });
   });
 });

@@ -48,6 +48,7 @@ describe('objectivesConnectionSchema', () => {
     lastSyncedAt: null,
     lastError: null,
     truncated: null,
+    droppedKeys: [],
   };
 
   it('carries the provider the connection reads', () => {
