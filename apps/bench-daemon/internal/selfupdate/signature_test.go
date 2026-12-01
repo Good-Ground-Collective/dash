@@ -63,6 +63,49 @@ func TestUpdateRefusesAReleaseWhoseSignatureDoesNotVerify(t *testing.T) {
 	}
 }
 
+func TestUpdateRefusesAValidlySignedChecksumsCopiedFromAnotherRelease(t *testing.T) {
+	older := release("bench-daemon-v0.2.0", newBinary)
+	replayed := older
+	replayed.Tag = "bench-daemon-v0.9.0"
+	replayed.ChecksumsTag = older.Tag
+	s := newSetup(t, "0.1.0", releasetest.New(t, replayed))
+
+	check, err := s.updater.Update(t.Context())
+
+	if !errors.Is(err, selfupdate.ErrBadSignature) {
+		t.Fatalf("Update() error = %v, want %v", err, selfupdate.ErrBadSignature)
+	}
+	if !strings.Contains(err.Error(), "update to 0.9.0") {
+		t.Errorf("Update() error = %q, want it to name the update", err)
+	}
+	if got := s.binaryContent(t); got != oldBinary {
+		t.Errorf("binary = %q, want the old one kept", got)
+	}
+	if check.Outcome != selfupdate.OutcomeFailed {
+		t.Errorf("Update() outcome = %q, want %q", check.Outcome, selfupdate.OutcomeFailed)
+	}
+	recorded, _, _ := selfupdate.LastCheck(s.state)
+	if recorded.Outcome != selfupdate.OutcomeFailed || !strings.Contains(recorded.Error, "bad release signature") {
+		t.Errorf("recorded check = %+v, want the failure", recorded)
+	}
+}
+
+func TestWatchLogsAValidlySignedChecksumsCopiedFromAnotherRelease(t *testing.T) {
+	replayed := release("bench-daemon-v0.9.0", newBinary)
+	replayed.ChecksumsTag = "bench-daemon-v0.2.0"
+	s := newSetup(t, "0.1.0", releasetest.New(t, replayed))
+	s.updater.InitialDelay = time.Millisecond
+	s.updater.Interval = 5 * time.Millisecond
+	watchCtx, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer stop()
+
+	s.updater.Watch(watchCtx)
+
+	if out := s.out.String(); !strings.Contains(out, "Update check failed, keeping version 0.1.0") {
+		t.Errorf("output = %q, want the refusal logged", out)
+	}
+}
+
 func TestUpdateRefusesEveryReleaseWithoutAUsablePinnedKey(t *testing.T) {
 	keys := map[string]string{
 		"empty":            "",

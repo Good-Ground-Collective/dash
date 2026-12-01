@@ -43,6 +43,13 @@ verify_signature() {
     fail "the signature on checksums.txt does not verify against the pinned release signing key"
 }
 
+verify_release_header() {
+  dir=$1
+  tag=$2
+  first=$(head -n 1 "$dir/checksums.txt")
+  [ "$first" = "# $tag" ] || fail "checksums.txt is for \"$first\", not $tag; refusing a checksums.txt copied from another release"
+}
+
 verify_checksum() {
   dir=$1
   asset=$2
@@ -74,6 +81,7 @@ main() {
   curl -fsSL -o "$workdir/checksums.txt.sig" "$base/checksums.txt.sig" ||
     fail "release $tag has no checksums.txt.sig, so it cannot be verified"
   verify_signature "$workdir"
+  verify_release_header "$workdir" "$tag"
   verify_checksum "$workdir" "$asset"
 
   mkdir -p "$install_dir"

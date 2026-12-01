@@ -268,9 +268,15 @@ repeated in `install.sh`; a test fails when the two differ. The release job
 signs with the private key in the `BENCH_DAEMON_RELEASE_SIGNING_KEY` Actions
 secret, and `bin/build-release` verifies the signature against the pinned key
 before anything is published, so a secret that does not match the pinned key
-stops the release. Daemons older than 1.7 do not verify signatures, so the
-first signed release still installs on them; every daemon from then on refuses
-an unsigned release.
+stops the release. `checksums.txt` starts with a comment line,
+`# bench-daemon-v<version>`, naming the release; it is signed with the rest, and
+the daemon and `install.sh` refuse a `checksums.txt` whose first line is not the
+tag being installed, so a signed file copied from an older release into a newer
+tag is not accepted. The line is a comment to `sha256sum` readers, so the
+per-asset lines are unchanged. Daemons from before signature verification was
+added do not verify signatures, so the first signed release still installs on
+them; every daemon from the first signed release on refuses an unsigned
+release.
 
 - **Only a service updates itself.** The launchd plist and the systemd unit set
   `BENCH_DAEMON_SERVICE=1`, and `run` replaces itself only when it sees it. A

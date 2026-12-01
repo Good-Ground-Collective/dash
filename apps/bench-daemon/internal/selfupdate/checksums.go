@@ -24,3 +24,22 @@ func checksumFor(checksums, asset string) (string, error) {
 	}
 	return "", fmt.Errorf("%w: %s has no entry in %s", ErrAssetMissing, asset, checksumsAsset)
 }
+
+// checksumsHeader is the first line a release's checksums.txt must have: a
+// comment naming the release's tag. The signature covers it, so a signed
+// checksums.txt copied from an older release into a newer tag is refused. The
+// line is ignorable by checksumFor, so daemons that predate it still read the
+// file.
+func checksumsHeader(tag string) string {
+	return "# " + tag
+}
+
+// checkChecksumsHeader refuses a checksums.txt whose first line is not the
+// header for tag.
+func checkChecksumsHeader(checksums, tag string) error {
+	first, _, _ := strings.Cut(checksums, "\n")
+	if want := checksumsHeader(tag); strings.TrimRight(first, "\r") != want {
+		return fmt.Errorf("%w: %s must start with %q for this release, not %q", ErrBadSignature, checksumsAsset, want, first)
+	}
+	return nil
+}

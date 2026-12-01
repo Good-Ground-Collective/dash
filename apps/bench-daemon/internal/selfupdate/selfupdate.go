@@ -198,6 +198,9 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 	if err := verifySignature(u.SigningKey, checksums, signature); err != nil {
 		return err
 	}
+	if err := checkChecksumsHeader(string(checksums), release.Tag); err != nil {
+		return err
+	}
 	want, err := checksumFor(string(checksums), asset)
 	if err != nil {
 		return err

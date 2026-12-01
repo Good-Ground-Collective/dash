@@ -26,7 +26,10 @@ const Repo = "owner/repo"
 // instead of checksums.txt, as when the file was altered after signing. A
 // release without SignWith is unsigned. A release with SignatureText lists
 // checksums.txt.sig with exactly that content instead, for a signature made
-// outside the test, such as by ssh-keygen.
+// outside the test, such as by ssh-keygen. checksums.txt starts with a header
+// line naming the release's tag, as the release job writes it; ChecksumsTag
+// names another tag in that header, as in a checksums.txt copied from another
+// release.
 type Release struct {
 	Tag         string
 	Draft       bool
@@ -34,6 +37,8 @@ type Release struct {
 	Binaries    map[string]string
 	Checksums   map[string]string
 	NoChecksums bool
+
+	ChecksumsTag string
 
 	SignWith           *Signer
 	SignatureNamespace string
@@ -139,6 +144,11 @@ func ChecksumsText(release Release) string {
 
 func checksums(release Release) string {
 	var text strings.Builder
+	tag := release.ChecksumsTag
+	if tag == "" {
+		tag = release.Tag
+	}
+	_, _ = fmt.Fprintf(&text, "# %s\n", tag)
 	names := make([]string, 0, len(release.Binaries))
 	for name := range release.Binaries {
 		names = append(names, name)

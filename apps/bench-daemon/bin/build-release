@@ -17,10 +17,11 @@ done
 cp install.sh dist/install.sh
 
 cd dist
+echo "# bench-daemon-v$version" >checksums.txt
 if command -v sha256sum >/dev/null 2>&1; then
-  sha256sum bench-daemon-* >checksums.txt
+  sha256sum bench-daemon-* >>checksums.txt
 else
-  shasum -a 256 bench-daemon-* >checksums.txt
+  shasum -a 256 bench-daemon-* >>checksums.txt
 fi
 
 if [[ -z ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
