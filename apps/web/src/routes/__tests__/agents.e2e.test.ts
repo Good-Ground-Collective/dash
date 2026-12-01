@@ -198,9 +198,9 @@ test('a live event updates the rollup, a session’s liveness and the groups wit
     'li.session[data-session-key$="session-cloud-live"]',
   );
   await expect(cloud).toHaveAttribute('data-liveness', 'stale');
-  await expect(cloud.locator('.state')).toContainText('Stale');
+  await expect(cloud.locator('.state .pill')).toHaveText(['Stale']);
   await Sessions.change('session-lost');
-  await expect(cloud.locator('.state')).toContainText('Lost');
+  await expect(cloud.locator('.state .pill')).toHaveText(['Lost']);
   await Sessions.change('session-live-again');
   await expect(cloud).toHaveAttribute('data-liveness', 'live');
 
@@ -338,4 +338,11 @@ test('a push link opens the Agents page on its session with the Needs you panel 
   await page.request.post(
     `${missionControl}/api/needs-you/__stub/resolve?item=outbox`,
   );
+});
+
+test('a lost subagent shows one Lost chip and its last status as quiet text', async () => {
+  await Sessions.change('subagent-lost');
+  const lost = page.locator('li.subagent[data-agent-id="stuck-reader"]');
+  await expect(lost.locator('.pill')).toHaveText(['Lost']);
+  await expect(lost).toContainText('last seen working');
 });
