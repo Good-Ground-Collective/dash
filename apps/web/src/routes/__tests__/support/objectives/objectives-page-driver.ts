@@ -39,7 +39,9 @@ export class ObjectivesPageDriver {
   }
 
   initiativeTitles(): Locator {
-    return this.main().getByRole('heading', { level: 3 });
+    return this.main()
+      .getByRole('region', { name: 'Initiatives' })
+      .getByRole('heading', { level: 3 });
   }
 
   epics(initiative: string): Locator {

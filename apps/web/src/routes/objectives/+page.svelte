@@ -6,7 +6,7 @@
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
   import { ObjectiveFilter } from '#lib/objectives/objective-filter.ts';
-  import { ObjectiveFilterTokens } from '#lib/objectives/objective-filter-tokens.ts';
+  import { ObjectiveFilterTokens } from '#lib/objectives/facets/objective-filter-tokens.ts';
   import { ObjectiveSyncStatus } from '#lib/objectives/sync/objective-sync-status.ts';
   import { ObjectivesView } from '#lib/objectives/objectives-view.ts';
   import { LiveObjectivesRefresh } from '#lib/objectives/live-objectives-refresh.ts';

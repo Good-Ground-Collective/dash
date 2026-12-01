@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
 import { ObjectiveFilter } from '#lib/objectives/objective-filter.ts';
-import { ObjectiveFilterTokens } from '#lib/objectives/objective-filter-tokens.ts';
+import { ObjectiveFilterTokens } from '#lib/objectives/facets/objective-filter-tokens.ts';
 
 class Tokens {
   static at(href: string, providers = ['github']): ObjectiveFilterTokens {

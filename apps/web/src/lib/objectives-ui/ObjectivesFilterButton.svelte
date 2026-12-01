@@ -2,7 +2,7 @@
   import { Dialog, Popover } from 'bits-ui';
   import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
-  import type { ObjectiveFilterTokens } from '#lib/objectives/objective-filter-tokens.ts';
+  import type { ObjectiveFilterTokens } from '#lib/objectives/facets/objective-filter-tokens.ts';
 
   let {
     tokens,

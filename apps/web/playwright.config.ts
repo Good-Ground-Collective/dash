@@ -31,7 +31,7 @@ const baseStubProjects = [
   { name: 'objectives', port: 4331 },
   { name: 'objective-orphans', port: 4343 },
   { name: 'objectives-page', port: 4363 },
-  { name: 'objectives-filter', port: 4364 },
+  { name: 'objectives-filter', port: 4367 },
   { name: 'time-zone', port: 4332 },
   { name: 'needs-you', port: 4333 },
   { name: 'agents', port: 4334 },
