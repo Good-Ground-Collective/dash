@@ -67,6 +67,27 @@ describe('SubagentRollup with lost subagents', () => {
     );
   });
 
+  it('keeps the top-level counts summing to the subagent total', () => {
+    const subagents = [
+      ...Many.of({ working: 1, complete: 1 }),
+      SampleAgentSessions.subagent('quiet', {
+        status: 'working',
+        liveness: 'stale',
+      }),
+      SampleAgentSessions.subagent('gone', {
+        status: 'working',
+        liveness: 'lost',
+      }),
+    ];
+
+    const sum = SubagentRollup.phrase(subagents)
+      .replace(/\([^)]*\)/g, '')
+      .split(',')
+      .reduce((total, part) => total + Number.parseInt(part, 10), 0);
+
+    expect(sum).toBe(subagents.length);
+  });
+
   it('says only lost when every subagent is lost', () => {
     const subagents = [
       SampleAgentSessions.subagent('gone', {
