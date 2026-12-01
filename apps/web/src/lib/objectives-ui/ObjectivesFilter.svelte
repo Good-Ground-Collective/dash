@@ -1,15 +1,7 @@
 <script lang="ts">
-  import type { FacetGroup } from '#lib/objectives/facets/objective-facets.ts';
   import type { ObjectiveFilterOption } from '#lib/objectives/objective-filter.ts';
 
-  let {
-    options,
-    groups = [],
-  }: {
-    options: readonly ObjectiveFilterOption[];
-    /** Source, priority and due facets. Home passes none. */
-    groups?: readonly FacetGroup[];
-  } = $props();
+  let { options }: { options: readonly ObjectiveFilterOption[] } = $props();
 </script>
 
 <nav class="filter" aria-label="Filter objectives">
@@ -27,25 +19,6 @@
       </span>
     </a>
   {/each}
-  {#each groups as group (group.name)}
-    <div class="group" role="group" aria-label={group.label}>
-      <span class="group-label" aria-hidden="true">{group.label}</span>
-      {#each group.options as option (option.value)}
-        <a
-          class="chip"
-          class:on={option.shown}
-          href={option.href}
-          data-sveltekit-noscroll
-          data-sveltekit-replacestate
-        >
-          <span class="box" aria-hidden="true">{option.shown ? '✓' : ''}</span>
-          {option.label}<span class="visually-hidden">
-            {option.shown ? ', on' : ', off'}
-          </span>
-        </a>
-      {/each}
-    </div>
-  {/each}
 </nav>
 
 <style>
@@ -53,21 +26,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-
-  .group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    flex-basis: 100%;
-    min-width: 0;
-  }
-
-  .group-label {
-    min-width: 4.5rem;
-    color: var(--ink-muted);
-    font-size: var(--font-size-xs);
   }
 
   .chip {

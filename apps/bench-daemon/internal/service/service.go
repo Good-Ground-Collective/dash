@@ -12,6 +12,12 @@ import (
 // the daemon knows how to install into.
 var ErrUnsupportedOS = errors.New("this operating system has no supported service manager; run `bench-daemon run` under your own supervisor")
 
+// ManagedVariable is the environment variable both service definitions set to
+// 1 for the daemon they start, which is how `run` knows a service manager
+// started it and may update itself. A `bench-daemon run` typed in a terminal
+// never has it.
+const ManagedVariable = "BENCH_DAEMON_SERVICE"
+
 // Environment is what a service definition needs to know about the bench.
 type Environment struct {
 	// Executable is the absolute path of the bench-daemon binary the service

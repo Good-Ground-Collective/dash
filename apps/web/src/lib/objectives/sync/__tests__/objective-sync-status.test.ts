@@ -15,6 +15,7 @@ describe('ObjectiveSyncStatus', () => {
       {
         provider: 'github',
         label: 'GitHub',
+        summary: 'GitHub · synced 5 minutes ago',
         connections: [
           {
             id: 'c-acme',
@@ -73,5 +74,36 @@ describe('ObjectiveSyncStatus, edge cases', () => {
     expect(new ObjectiveSyncStatus({ connections: [], now }).sources).toEqual(
       [],
     );
+  });
+});
+
+describe('ObjectiveSyncStatus summaries', () => {
+  it('summarises a source by its most recent connection read', () => {
+    const status = new ObjectiveSyncStatus({
+      connections: [
+        SampleObjectives.connection({
+          id: 'c1',
+          lastSyncedAt: new Date('2026-11-27T11:00:00Z'),
+        }),
+        SampleObjectives.connection({
+          id: 'c2',
+          lastSyncedAt: new Date('2026-11-27T11:58:00Z'),
+        }),
+      ],
+      now,
+    });
+
+    expect(status.sources[0]?.summary).toBe('GitHub · synced 2 minutes ago');
+  });
+
+  it('says a source whose connections have not read yet has not synced', () => {
+    const status = new ObjectiveSyncStatus({
+      connections: [
+        SampleObjectives.connection({ lastSyncedAt: null, truncated: null }),
+      ],
+      now,
+    });
+
+    expect(status.sources[0]?.summary).toBe('GitHub · not synced yet');
   });
 });
