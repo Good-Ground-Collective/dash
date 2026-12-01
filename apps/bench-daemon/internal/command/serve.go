@@ -47,7 +47,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		return d.serveHeartbeats(ctx, bench, answer)
 	}
 
-	out := &sharedWriter{w: d.Out}
+	out := shared(d.Out)
 	sampler, err := d.newSampler(bench, answer, out)
 	if err != nil {
 		return err
@@ -62,7 +62,7 @@ func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer 
 	if err != nil {
 		return err
 	}
-	out := &sharedWriter{w: d.Out}
+	out := shared(d.Out)
 	poller := &sampling.ConfigPoller{
 		Dash:    benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
 		ETag:    answer.ETag,

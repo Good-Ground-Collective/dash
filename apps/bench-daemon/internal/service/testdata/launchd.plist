@@ -9,6 +9,11 @@
 		<string>/Users/bench &amp; co/.local/bin/bench-daemon</string>
 		<string>run</string>
 	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>BENCH_DAEMON_SERVICE</key>
+		<string>1</string>
+	</dict>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>

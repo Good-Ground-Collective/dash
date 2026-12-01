@@ -29,6 +29,11 @@ var launchdTemplate = template.Must(template.New("launchd").Funcs(template.FuncM
 		<string>{{xml .Executable}}</string>
 		<string>run</string>
 	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>{{.ManagedVariable}}</key>
+		<string>1</string>
+	</dict>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>
@@ -70,10 +75,11 @@ func (l Launchd) domain() string {
 func (l Launchd) Render() ([]byte, error) {
 	var plist bytes.Buffer
 	data := struct {
-		Label      string
-		Executable string
-		LogPath    string
-	}{launchdLabel, l.Executable, l.logPath()}
+		Label           string
+		Executable      string
+		LogPath         string
+		ManagedVariable string
+	}{launchdLabel, l.Executable, l.logPath(), ManagedVariable}
 	if err := launchdTemplate.Execute(&plist, data); err != nil {
 		return nil, fmt.Errorf("render launchd plist: %w", err)
 	}

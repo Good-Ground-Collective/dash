@@ -15,6 +15,7 @@ import (
 // Dash is reachable with its key.
 func (d *Daemon) Status(ctx context.Context) error {
 	d.reportService()
+	d.reportUpdates()
 
 	bench, err := d.loadPairedBench()
 	if errors.Is(err, ErrNotPaired) {

@@ -19,6 +19,15 @@ var ErrNotConfigured = errors.New("the bench has no config file")
 type Settings struct {
 	APIURL  string `json:"apiUrl"`
 	BenchID string `json:"benchId"`
+
+	// AutoUpdate is false when the person turned automatic updates off. Absent
+	// means on. It is not part of pairing, so pair keeps it when it saves.
+	AutoUpdate *bool `json:"autoUpdate,omitempty"`
+}
+
+// AutoUpdateOff says whether the person turned automatic updates off.
+func (s Settings) AutoUpdateOff() bool {
+	return s.AutoUpdate != nil && !*s.AutoUpdate
 }
 
 // File is the config file inside a config directory.
@@ -53,6 +62,27 @@ func (f File) Load() (Settings, error) {
 		return Settings{}, fmt.Errorf("config file %s: %w", f.path, err)
 	}
 	return loaded, nil
+}
+
+// AutoUpdate reads only the automatic-update flag, so an unpaired bench, or a
+// config file that holds just the flag, still has its choice honoured. A
+// missing file leaves the flag unset.
+func (f File) AutoUpdate() (*bool, error) {
+	raw, err := os.ReadFile(f.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read config file: %w", err)
+	}
+
+	var stored struct {
+		AutoUpdate *bool `json:"autoUpdate"`
+	}
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return nil, fmt.Errorf("parse config file %s: %w", f.path, err)
+	}
+	return stored.AutoUpdate, nil
 }
 
 // Save writes the settings, creating the directory for them when needed.
