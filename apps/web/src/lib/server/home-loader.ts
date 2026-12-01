@@ -1,10 +1,7 @@
 import { z } from 'zod';
-import { HttpObjectives } from '#lib/api/objectives.ts';
 import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
 import {
-  HttpMissionControl,
   missionControlBaseUrlSchema,
-  type OnboardingReads,
   type SetupChecklistReport,
 } from '#lib/api/mission-control.ts';
 import {
@@ -13,7 +10,6 @@ import {
 } from '#lib/server/auth-page-loader.ts';
 import type { GithubFeedState } from '#lib/github-feed/feed-view.ts';
 import type { BriefingState } from '#lib/briefing/briefing-view.ts';
-import { showParam } from '#lib/objectives/objective-filter.ts';
 import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
 import {
   type BriefingLoader,
@@ -24,11 +20,10 @@ import {
   MissionControlGithubFeedLoader,
 } from '#lib/server/github-feed-loader.ts';
 import {
-  MissionControlObjectivesLoader,
-  type ObjectivesLoadEvent,
-  type ObjectivesLoader,
-  type ObjectivesRead,
-} from '#lib/server/objectives-loader.ts';
+  MissionControlObjectivePageReads,
+  type ObjectivePageReads,
+} from '#lib/server/objectives/objective-page-reads.ts';
+import type { ObjectivesLoadEvent } from '#lib/server/objectives-loader.ts';
 
 export const homeLoaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -59,22 +54,15 @@ export interface HomeLoader {
 }
 
 export class MissionControlHomeLoader implements HomeLoader {
-  private readonly apiBaseUrl: string;
   private readonly github: GithubFeedLoader;
-  private readonly objectives: ObjectivesLoader;
+  private readonly reads: ObjectivePageReads;
   private readonly briefing: BriefingLoader;
 
   constructor(props: HomeLoaderProps) {
-    this.apiBaseUrl = homeLoaderPropsSchema.parse(props).apiBaseUrl;
-    this.github = new MissionControlGithubFeedLoader({
-      apiBaseUrl: this.apiBaseUrl,
-    });
-    this.objectives = new MissionControlObjectivesLoader({
-      apiBaseUrl: this.apiBaseUrl,
-    });
-    this.briefing = new MissionControlBriefingLoader({
-      apiBaseUrl: this.apiBaseUrl,
-    });
+    const { apiBaseUrl } = homeLoaderPropsSchema.parse(props);
+    this.github = new MissionControlGithubFeedLoader({ apiBaseUrl });
+    this.reads = new MissionControlObjectivePageReads({ apiBaseUrl });
+    this.briefing = new MissionControlBriefingLoader({ apiBaseUrl });
   }
 
   readonly load = async (event: HomeLoadEvent): Promise<HomePageData> => {
@@ -92,22 +80,22 @@ export class MissionControlHomeLoader implements HomeLoader {
 
     const [checklist, github, objectives, everyObjective, orphans, briefing] =
       await Promise.all([
-        this.checklist(event),
+        this.reads.checklist(event),
         this.github.read(event),
-        this.objectives.read(event),
-        this.readEveryObjective(event),
-        this.readOrphans(event),
+        this.reads.objectives(event),
+        this.reads.everyObjective(event),
+        this.reads.orphans(event),
         this.briefing.read(event),
       ]);
     return {
       checklist,
       github,
-      objectives: MissionControlHomeLoader.withConnection({
+      objectives: this.reads.withConnection({
         objectives,
         checklist,
         github,
       }),
-      everyObjective: MissionControlHomeLoader.withConnection({
+      everyObjective: this.reads.withConnection({
         objectives: everyObjective,
         checklist,
         github,
@@ -116,69 +104,4 @@ export class MissionControlHomeLoader implements HomeLoader {
       briefing,
     };
   };
-
-  /** The same read as Today's focus, but asking for parked and done objectives too. */
-  private readEveryObjective(event: HomeLoadEvent): Promise<ObjectivesRead> {
-    return this.objectives.read({
-      fetch: event.fetch,
-      url: new URL(`?${showParam}=parked,done`, event.url),
-    });
-  }
-
-  /** A failed read shows no orphans rather than failing the page. */
-  private async readOrphans(
-    event: HomeLoadEvent,
-  ): Promise<OrphanedObjective[]> {
-    try {
-      return await new HttpObjectives({
-        baseUrl: this.apiBaseUrl,
-        fetch: event.fetch,
-      }).listOrphans();
-    } catch (error) {
-      console.warn(
-        `Mission Control did not send orphaned objectives: ${String(error)}`,
-      );
-      return [];
-    }
-  }
-
-  private async checklist(
-    event: AuthPageLoadEvent,
-  ): Promise<SetupChecklistReport | null> {
-    try {
-      return await this.reads(event).getSetupChecklist();
-    } catch (error) {
-      console.warn(
-        `Mission Control did not report the setup checklist: ${String(error)}`,
-      );
-      return null;
-    }
-  }
-
-  private reads(event: AuthPageLoadEvent): OnboardingReads {
-    return new HttpMissionControl({
-      baseUrl: this.apiBaseUrl,
-      fetch: event.fetch,
-    });
-  }
-
-  /** `/objectives` lists a connection only once its first read starts, so the feed and checklist say whether GitHub is connected before then. */
-  private static withConnection(props: {
-    objectives: ObjectivesRead;
-    checklist: SetupChecklistReport | null;
-    github: GithubFeedState | null;
-  }): ObjectivesState {
-    if (props.objectives.status === 'failed') return props.objectives;
-    const feedConnected =
-      props.github?.status === 'loaded' &&
-      props.github.feed.connections.length > 0;
-    const checklistConnected =
-      props.checklist?.items.some(
-        ({ id, done }) => id === 'connectGitHub' && done,
-      ) === true;
-    return {
-      ...props.objectives,
-      githubConnected: feedConnected || checklistConnected,
-    };
-  }
 }

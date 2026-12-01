@@ -16,6 +16,8 @@ import {
 export const createProjectHelpUrl =
   'https://docs.github.com/issues/planning-and-tracking-with-projects/creating-projects/creating-a-project';
 
+type ObjectivesConnection = Objectives['connections'][number];
+
 /** What home got from Mission Control: the objectives, or `failed` when it didn't answer. */
 export type ObjectivesState =
   | {
@@ -93,15 +95,21 @@ export class ObjectivesView {
   get notices(): ConnectionNotice[] {
     if (this.state.status === 'failed') return [];
     return this.state.objectives.connections.flatMap((connection) => {
-      const message =
-        connection.lastError ??
-        (connection.truncated === true
-          ? 'This account has more Projects or epics than Dash reads, so only the most recent show.'
-          : null);
+      const message = ObjectivesView.noticeFor(connection);
       return message === null
         ? []
         : [{ id: connection.id, login: connection.accountLogin, message }];
     });
+  }
+
+  /** What a connection's last read said that needs attention: its error, or that only the most recent items were read. */
+  static noticeFor(
+    connection: Pick<ObjectivesConnection, 'lastError' | 'truncated'>,
+  ): string | null {
+    if (connection.lastError !== null) return connection.lastError;
+    return connection.truncated === true
+      ? 'This account has more Projects or epics than Dash reads, so only the most recent show.'
+      : null;
   }
 
   private static entry(initiative: InitiativeObjective): InitiativeEntry {

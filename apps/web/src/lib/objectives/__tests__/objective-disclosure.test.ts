@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { HomeDisclosure } from '#lib/home/home-disclosure.ts';
+import { ObjectiveDisclosure } from '#lib/objectives/objective-disclosure.ts';
 
-describe('HomeDisclosure', () => {
+describe('ObjectiveDisclosure', () => {
   it('starts with every item collapsed', () => {
-    const disclosure = new HomeDisclosure();
+    const disclosure = new ObjectiveDisclosure();
 
     expect(disclosure.isOpen('E_passkeys')).toBe(false);
   });
 
   it('expands one item and collapses it again without touching the others', () => {
-    const opened = new HomeDisclosure()
+    const opened = new ObjectiveDisclosure()
       .toggled('E_passkeys')
       .toggled('E_billing');
 
@@ -22,7 +22,7 @@ describe('HomeDisclosure', () => {
   });
 
   it('leaves the original untouched when toggled', () => {
-    const original = new HomeDisclosure();
+    const original = new ObjectiveDisclosure();
     original.toggled('E_passkeys');
 
     expect(original.isOpen('E_passkeys')).toBe(false);

@@ -32,7 +32,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: 2rem;
+    min-height: var(--touch-target);
     padding: 0 var(--space-3);
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-pill);

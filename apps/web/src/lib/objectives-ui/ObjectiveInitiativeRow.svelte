@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HomeDisclosure } from '#lib/home/home-disclosure.ts';
+  import type { ObjectiveDisclosure } from '#lib/objectives/objective-disclosure.ts';
   import type { InitiativeEntry } from '#lib/objectives/objectives-view.ts';
   import ObjectiveBadges from '#lib/objectives-ui/ObjectiveBadges.svelte';
   import OverlayMenu from '#lib/objectives-ui/OverlayMenu.svelte';
@@ -12,7 +12,7 @@
     ontoggle,
   }: {
     initiative: InitiativeEntry;
-    disclosure: HomeDisclosure;
+    disclosure: ObjectiveDisclosure;
     ontoggle: (id: string) => void;
   } = $props();
 
@@ -110,5 +110,13 @@
   code {
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
+  }
+
+  @media (width < 40rem) {
+    h3 a {
+      display: flex;
+      align-items: center;
+      min-height: var(--touch-target);
+    }
   }
 </style>

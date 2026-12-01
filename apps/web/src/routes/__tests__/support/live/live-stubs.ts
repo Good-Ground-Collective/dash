@@ -25,6 +25,11 @@ export class LiveStubs {
       ),
   });
 
+  /** Sends a frame to every open `/events` stream. */
+  publish(frame: { type: string; data: object }): void {
+    this.events.publish(frame);
+  }
+
   /** False when the request is none of theirs. */
   serve(props: {
     request: IncomingMessage;

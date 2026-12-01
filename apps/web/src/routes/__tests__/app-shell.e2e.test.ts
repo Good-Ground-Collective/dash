@@ -14,11 +14,13 @@ test.describe('app shell', () => {
 
     const nav = page.getByRole('navigation', { name: 'Primary' });
     await expect(nav.getByRole('link', { name: 'Home' })).toBeVisible();
-    for (const label of ['Objectives', 'Benches']) {
-      await expect(nav.locator('li', { hasText: label })).toHaveText(
-        `${label} (not built yet)`,
-      );
-    }
+    await expect(nav.getByRole('link', { name: 'Objectives' })).toHaveAttribute(
+      'href',
+      '/objectives',
+    );
+    await expect(nav.locator('li', { hasText: 'Benches' })).toHaveText(
+      'Benches (not built yet)',
+    );
     await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',

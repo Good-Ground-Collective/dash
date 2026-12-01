@@ -44,13 +44,17 @@ describe('ObjectiveRows.of', () => {
 });
 
 describe('ObjectiveRows.of source label', () => {
-  it('names GitHub for an epic and an initiative, the only source today', () => {
+  it('names the tracker from the objective’s provider, for an epic and an initiative', () => {
     expect(ObjectiveRows.of(SampleObjectives.epic()).sourceLabel).toBe(
       'GitHub',
     );
-    expect(ObjectiveRows.of(SampleObjectives.initiative()).sourceLabel).toBe(
-      'GitHub',
-    );
+    expect(
+      ObjectiveRows.of(SampleObjectives.initiative({ provider: 'jira' }))
+        .sourceLabel,
+    ).toBe('Jira');
+    expect(
+      ObjectiveRows.of(SampleObjectives.epic({ provider: 'jira' })).sourceLabel,
+    ).toBe('Jira');
   });
 });
 

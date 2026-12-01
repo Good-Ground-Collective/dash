@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { NavItems } from '#lib/shell/nav-items.ts';
+import { NavItems, navItems } from '#lib/shell/nav-items.ts';
+
+describe('navItems', () => {
+  it('has Objectives built, and only Benches still to come', () => {
+    expect(
+      navItems.filter(({ available }) => !available).map(({ label }) => label),
+    ).toEqual(['Benches']);
+    expect(navItems.find(({ label }) => label === 'Objectives')?.href).toBe(
+      '/objectives',
+    );
+  });
+});
 
 describe('NavItems.isCurrent', () => {
   it.each([

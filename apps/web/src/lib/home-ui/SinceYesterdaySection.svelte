@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { BrowserDisclosureStore } from '#lib/home/browser-disclosure-store.ts';
-  import { HomeDisclosure } from '#lib/home/home-disclosure.ts';
+  import { ObjectiveDisclosure } from '#lib/objectives/objective-disclosure.ts';
   import type { HomeFeed } from '#lib/home/home-feed.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import SinceYesterdayGroupItem from '#lib/home-ui/SinceYesterdayGroupItem.svelte';
@@ -14,10 +14,10 @@
   const store = new BrowserDisclosureStore({
     key: 'dash:home:since-yesterday:open',
   });
-  let disclosure = $state(new HomeDisclosure());
+  let disclosure = $state(new ObjectiveDisclosure());
 
   onMount(() => {
-    disclosure = new HomeDisclosure({ open: store.readOpenIds() });
+    disclosure = new ObjectiveDisclosure({ open: store.readOpenIds() });
   });
 
   function toggle(id: string): void {

@@ -1,0 +1,14 @@
+const labels = new Map([
+  ['github', 'GitHub'],
+  ['jira', 'Jira'],
+]);
+
+/** The trackers an objective can come from, named as link-out copy names them. */
+export class ObjectiveSources {
+  /** “GitHub” for `github`. A provider Dash has no name for reads as the provider itself, capitalised. */
+  static label(provider: string): string {
+    const known = labels.get(provider);
+    if (known !== undefined) return known;
+    return provider.charAt(0).toUpperCase() + provider.slice(1);
+  }
+}
