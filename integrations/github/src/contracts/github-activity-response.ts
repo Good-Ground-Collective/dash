@@ -130,6 +130,21 @@ const reviewerSchema = z
       : { kind: 'user', name: reviewer.login };
   });
 
+const reviewNodeSchema = z.object({
+  author: loginSchema
+    .nullable()
+    .transform((author) => author?.login ?? 'ghost'),
+  state: z.enum([
+    'PENDING',
+    'COMMENTED',
+    'APPROVED',
+    'CHANGES_REQUESTED',
+    'DISMISSED',
+  ]),
+  submittedAt: z.iso.datetime({ offset: true }).nullable(),
+  commit: z.object({ oid: z.string().min(1) }).nullable(),
+});
+
 export const githubPullRequestNodeSchema = z.object({
   id: z.string().min(1),
   number: z.int().positive(),
@@ -173,6 +188,12 @@ export const githubPullRequestNodeSchema = z.object({
       ),
     })
     .optional(),
+  additions: z.int().nonnegative(),
+  deletions: z.int().nonnegative(),
+  changedFiles: z.int().nonnegative(),
+  latestReviews: z
+    .object({ nodes: z.array(reviewNodeSchema) })
+    .default({ nodes: [] }),
   mergedAt: z.iso.datetime({ offset: true }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),

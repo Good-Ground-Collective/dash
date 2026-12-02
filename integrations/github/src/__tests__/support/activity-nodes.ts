@@ -53,6 +53,7 @@ export class ActivityNodes {
     contexts?: GithubJson[];
     mergeStateStatus?: string | null;
     closes?: { fullName: string; number: number }[];
+    latestReviews?: GithubJson[];
   }): GithubBody {
     const fullName = props.fullName ?? 'acme/app';
     return {
@@ -66,6 +67,10 @@ export class ActivityNodes {
       mergeStateStatus:
         props.mergeStateStatus === undefined ? 'CLEAN' : props.mergeStateStatus,
       reviewDecision: 'REVIEW_REQUIRED',
+      additions: 120,
+      deletions: 30,
+      changedFiles: 6,
+      latestReviews: { nodes: props.latestReviews ?? [] },
       mergedAt: props.mergedAt ?? null,
       closingIssuesReferences: {
         nodes: (props.closes ?? []).map((issue) => ({
@@ -90,6 +95,22 @@ export class ActivityNodes {
         ],
       },
       commits: ActivityNodes.commitsNode(props),
+    };
+  }
+
+  static reviewNode(props: {
+    author: string | null;
+    state: string;
+    submittedAt?: string | null;
+    commitOid?: string | null;
+  }): GithubBody {
+    return {
+      author: props.author === null ? null : { login: props.author },
+      state: props.state,
+      submittedAt:
+        props.submittedAt === undefined ? updatedAt : props.submittedAt,
+      commit:
+        props.commitOid === null ? null : { oid: props.commitOid ?? 'sha1' },
     };
   }
 

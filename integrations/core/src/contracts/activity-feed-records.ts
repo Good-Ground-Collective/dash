@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 import { externalRecordSchema } from '#src/contracts/external-record.ts';
 import { readBudgetFields } from '#src/contracts/read-budget/read-budget-report.ts';
+import { activityMergeStateSchema } from '#src/contracts/activity-pull-request/activity-merge-state.ts';
+import {
+  activityLatestReviewsSchema,
+  activityPullRequestSizeSchema,
+} from '#src/contracts/activity-pull-request/activity-pull-request-review-records.ts';
 import { checkStateSchema } from '#src/contracts/source-control-records.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -138,19 +143,6 @@ export const activityReviewerSchema = z.object({
   name: handleSchema,
 });
 
-export const activityMergeStates = [
-  'clean',
-  'blocked',
-  'behind',
-  'unstable',
-  'dirty',
-  'draft',
-  'has_hooks',
-  'unknown',
-] as const;
-
-export const activityMergeStateSchema = z.enum(activityMergeStates);
-
 export const activityIssueReferenceSchema = z.object({
   repository: z
     .string()
@@ -182,6 +174,10 @@ export const activityPullRequestSchema = externalRecordSchema.extend({
   checks: activityChecksSchema
     .nullable()
     .describe('Null when the head commit has no checks.'),
+  size: activityPullRequestSizeSchema
+    .nullable()
+    .describe('Null when the provider does not report one.'),
+  latestReviews: activityLatestReviewsSchema,
   closingIssues: z
     .array(activityIssueReferenceSchema)
     .describe(

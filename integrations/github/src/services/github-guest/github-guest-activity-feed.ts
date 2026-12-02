@@ -23,6 +23,10 @@ import {
 } from '#src/contracts/github-guest/github-guest-response.ts';
 import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestCheckRecords } from '#src/services/github-guest/github-guest-check-records.ts';
+import {
+  GithubGuestReviewReader,
+  type GuestReviewReader,
+} from '#src/services/github-guest/github-guest-review-reader.ts';
 import type { GithubGuestRoute } from '#src/services/github-guest/github-guest-transport.ts';
 
 /** Each search reads one page of this many items, newest first, and the read says it is partial when a search has more. */
@@ -55,9 +59,11 @@ interface PullRead {
  */
 export class GithubGuestActivityFeed implements GuestActivityFeed {
   private readonly reads: GithubConditionalReads;
+  private readonly reviews: GuestReviewReader;
 
   constructor(props: z.input<typeof githubGuestActivityFeedPropsSchema>) {
     this.reads = githubGuestActivityFeedPropsSchema.parse(props).reads;
+    this.reviews = new GithubGuestReviewReader({ reads: this.reads });
   }
 
   async read(query: GuestActivityQuery): Promise<GuestActivity> {
@@ -143,14 +149,21 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         parameters: { owner, repo, pull_number: item.number },
         schema: githubGuestPullSchema,
       });
+      const latestReviews = await this.reviews.latest({
+        query: props.query,
+        owner,
+        repo,
+        pullNumber: item.number,
+      });
       const checks = await this.checks({
         query: props.query,
         fullName: pull.repository.fullName,
         sha: pull.headSha,
       });
-      const pullRequest = pull.pullRequest(
-        GithubGuestCheckRecords.rollup(checks),
-      );
+      const pullRequest = pull.pullRequest({
+        checks: GithubGuestCheckRecords.rollup(checks),
+        latestReviews,
+      });
       reads.push({
         pullRequest,
         repository: pull.repository,

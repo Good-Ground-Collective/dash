@@ -62,11 +62,46 @@ export class GuestGithubPayloads {
       user: GuestGithubPayloads.person(props.author),
       head: { ref: `feature-${String(props.number)}`, sha: headSha },
       base: { repo: GuestGithubPayloads.repository() },
+      additions: 120,
+      deletions: 30,
+      changed_files: 6,
       requested_reviewers: [GuestGithubPayloads.person('ada-example')],
       requested_teams: [{ slug: 'storefront-reviewers' }],
       created_at: '2026-11-30T09:00:00Z',
       updated_at: '2026-12-01T09:00:00Z',
     };
+  }
+
+  /** The bot commented, then approved; a person's review is still pending; a deleted account asked for changes. */
+  static reviews(): GuestJson {
+    const review = (props: {
+      user: string | null;
+      state: string;
+      submittedAt: string | null;
+    }): GuestJson => ({
+      user: props.user === null ? null : GuestGithubPayloads.person(props.user),
+      state: props.state,
+      commit_id: headSha,
+      submitted_at: props.submittedAt,
+    });
+    return [
+      review({
+        user: 'octo-bot',
+        state: 'COMMENTED',
+        submittedAt: '2026-12-01T10:00:00Z',
+      }),
+      review({
+        user: null,
+        state: 'CHANGES_REQUESTED',
+        submittedAt: '2026-12-01T10:30:00Z',
+      }),
+      review({
+        user: 'Octo-Bot',
+        state: 'APPROVED',
+        submittedAt: '2026-12-01T11:00:00Z',
+      }),
+      review({ user: 'jdoe-reviewer', state: 'PENDING', submittedAt: null }),
+    ];
   }
 
   /** A build that failed, a lint that passed and a preview still running. */

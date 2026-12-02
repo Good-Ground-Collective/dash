@@ -20,6 +20,21 @@ describe('githubActivityQueries check contexts', () => {
     expect(search.match(/contexts\(first: 1\)/gu)).toHaveLength(2);
   });
 
+  it('asks for the size of every pull request and each reviewer’s latest review on review requests and authored ones only', () => {
+    const { search } = githubActivityQueries;
+    const authoredStart = search.indexOf('authored: search');
+    const assignedStart = search.indexOf('assigned: search');
+    const mergedStart = search.indexOf('merged: search');
+
+    expect(search.match(/additions deletions changedFiles/gu)).toHaveLength(3);
+    expect(search.match(/latestReviews\(first: 20\)/gu)).toHaveLength(2);
+    expect(search.slice(0, authoredStart)).toContain('latestReviews');
+    expect(search.slice(authoredStart, assignedStart)).toContain(
+      'latestReviews',
+    );
+    expect(search.slice(mergedStart)).not.toContain('latestReviews');
+  });
+
   it('asks for the issues a pull request closes on merged pull requests only', () => {
     const { search } = githubActivityQueries;
     const mergedStart = search.indexOf('merged: search');
@@ -54,13 +69,23 @@ describe('githubActivityQueries check contexts', () => {
 });
 
 describe('githubActivityQueries cost', () => {
-  it('keeps a search page of 50 per search, with all four searches, at or under the 7 points GitHub measured', () => {
+  it('costs 8 points for a search page of 50 per search, with all four searches', () => {
     expect(
       GithubQueryCost.of({
         document: githubActivityQueries.search,
         variables: fullSearchPage,
       }),
-    ).toBeLessThanOrEqual(7);
+    ).toBe(8);
+  });
+
+  it('counts a connection that a directive sits in front of, so a search is multiplied by its page size', () => {
+    const document = `query Probe($size: Int!, $on: Boolean!) {
+      hits: search(first: $size) @include(if: $on) { nodes { ... on PullRequest { reviews(first: 10) { nodes { id } } } } }
+    }`;
+
+    expect(GithubQueryCost.of({ document, variables: { size: 5000 } })).toBe(
+      50,
+    );
   });
 
   it('keeps a batch of ten default branches at the 1 point GitHub measured', () => {

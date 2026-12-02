@@ -79,6 +79,8 @@ export class GithubFeedFixtures {
         { kind: 'team', name: 'platform' },
       ],
       checks: { state: 'failure', success: 3, failure: 1, pending: 0 },
+      size: null,
+      latestReviews: [],
       closingIssues: [],
       mergedAt: null,
       createdAt: '2026-11-20T08:00:00Z',

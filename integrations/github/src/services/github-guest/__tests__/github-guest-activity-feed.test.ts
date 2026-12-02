@@ -63,6 +63,106 @@ describe('GithubGuestActivityFeed what the person is involved in', () => {
   });
 });
 
+describe('GithubGuestActivityFeed size and reviews', () => {
+  it('reports the size of each pull request', async () => {
+    const activity = await new AcmeWidgetsGithub().read();
+
+    expect(activity.reviewRequests[0]?.size).toEqual({
+      additions: 120,
+      deletions: 30,
+      changedFiles: 6,
+    });
+  });
+
+  it('reports each reviewer’s latest submitted review, case-insensitively by login, and drops pending ones', async () => {
+    const activity = await new AcmeWidgetsGithub().read();
+
+    expect(activity.reviewRequests[0]?.latestReviews).toEqual([
+      {
+        login: 'Octo-Bot',
+        state: 'APPROVED',
+        commitSha: headSha,
+        submittedAt: '2026-12-01T11:00:00Z',
+      },
+      {
+        login: 'ghost',
+        state: 'CHANGES_REQUESTED',
+        commitSha: headSha,
+        submittedAt: '2026-12-01T10:30:00Z',
+      },
+    ]);
+    expect(activity.authoredPullRequests[0]?.latestReviews).toEqual([]);
+  });
+});
+
+describe('GithubGuestActivityFeed review reads', () => {
+  it('reads the reviews of every pull request, for its own number', async () => {
+    const acme = new AcmeWidgetsGithub();
+
+    await acme.read();
+
+    expect(
+      acme.github.calls
+        .filter(({ path }) => path.endsWith('/reviews'))
+        .map(({ path }) => path),
+    ).toEqual([`${apiRepo}/pulls/7/reviews`, `${apiRepo}/pulls/12/reviews`]);
+  });
+
+  it.each([403, 404])(
+    'shows no reviews, and still reads the pull request, when GitHub answers %i',
+    async (status) => {
+      const acme = new AcmeWidgetsGithub();
+      acme.github.on({
+        method: 'GET',
+        path: `${apiRepo}/pulls/7/reviews`,
+        reply: { status, body: { message: 'refused' } },
+      });
+
+      const activity = await acme.read();
+
+      expect(activity.reviewRequests[0]).toMatchObject({
+        externalId: 'PR_review',
+        latestReviews: [],
+      });
+    },
+  );
+
+  it('reads the last page too when there are more than a hundred reviews, so the newest count', async () => {
+    const acme = new AcmeWidgetsGithub();
+    const path = `${apiRepo}/pulls/7/reviews`;
+    const review = (state: string, submittedAt: string) => ({
+      user: GuestGithubPayloads.person('octo-bot'),
+      state,
+      commit_id: headSha,
+      submitted_at: submittedAt,
+    });
+    acme.github.on({
+      method: 'GET',
+      path,
+      reply: (call) =>
+        call.query.get('page') === '3'
+          ? { body: [review('APPROVED', '2026-12-01T12:00:00Z')] }
+          : {
+              body: [review('COMMENTED', '2026-12-01T09:00:00Z')],
+              headers: {
+                link: `<https://api.github.com${path}?per_page=100&page=2>; rel="next", <https://api.github.com${path}?per_page=100&page=3>; rel="last"`,
+              },
+            },
+    });
+
+    const activity = await acme.read();
+
+    expect(activity.reviewRequests[0]?.latestReviews).toMatchObject([
+      { login: 'octo-bot', state: 'APPROVED' },
+    ]);
+    expect(
+      acme.github
+        .callsTo({ method: 'GET', path })
+        .map(({ query }) => query.get('page')),
+    ).toEqual([null, '3']);
+  });
+});
+
 describe('GithubGuestActivityFeed searches', () => {
   it('uses the three user-scoped queries of the organization', async () => {
     const acme = new AcmeWidgetsGithub();
