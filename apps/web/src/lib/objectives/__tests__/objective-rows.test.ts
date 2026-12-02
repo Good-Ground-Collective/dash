@@ -208,7 +208,7 @@ describe('ObjectiveRows.progress', () => {
     expect(ObjectiveRows.progress({ source: 'none' })).toBeNull();
   });
 
-  it('reads an empty tracker count as 0%', () => {
+  it('has nothing to show for a tracker epic with no items', () => {
     expect(
       ObjectiveRows.progress({
         source: 'tracker',
@@ -217,12 +217,7 @@ describe('ObjectiveRows.progress', () => {
         doing: 0,
         total: 0,
       }),
-    ).toMatchObject({
-      label: 'Nothing to count yet',
-      counts: [],
-      percent: 0,
-      segments: [],
-    });
+    ).toBeNull();
   });
 });
 

@@ -273,7 +273,7 @@ export class ObjectivesItems {
       {
         ...ObjectivesItems.base('E_partners', 'Partner portal', 14),
         priority: 'P3',
-        progress: { done: 1, total: 8 },
+        progress: { done: 66, review: 12, total: 89 },
       },
       {
         ...ObjectivesItems.base(

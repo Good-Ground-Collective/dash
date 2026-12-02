@@ -109,7 +109,7 @@ test('a busy day shows six collapsed items, closed work first and the smallest e
   expect(headers[0]).toContain('4 merged · 4 closed');
   expect(headers[1]).toContain('Sign-in with passkeys');
   expect(headers[1]).toContain('11 merged · 3 closed');
-  expect(headers[1]).toContain('4 of 6 done');
+  expect(headers[1]).toContain('4 done, 1 in review, 1 open');
   expect(headers[2]).toContain('Billing page');
   expect(headers[2]).toContain('8 merged · 4 closed');
   expect(headers[3]).toContain('4 more epics');

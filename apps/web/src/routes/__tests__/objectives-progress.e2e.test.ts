@@ -56,9 +56,70 @@ for (const viewport of [
         'bar and counts share a line',
       ).toBeLessThanOrEqual(2);
     }
+    expect(
+      (await EpicGeometries.countOverflows(objectives.main())).filter(
+        ({ overflow }) => overflow > 0,
+      ),
+      'counts stay inside the progress column',
+    ).toEqual([]);
     await page.setViewportSize({ width: 1280, height: 800 });
   });
 }
+
+test('three two-digit counts and a lone stage label fit the progress column', async () => {
+  await objectives.scenario('populated');
+  await objectives.open('?show=parked,done');
+
+  const partners = objectives.main().locator('[data-objective="E_partners"]');
+  await expect(partners.locator('[data-count]')).toHaveText(['66', '12', '11']);
+
+  await objectives
+    .main()
+    .locator('[data-objective="E_passkeys"] .counts')
+    .evaluate((counts) => {
+      counts.replaceChildren();
+      const lone = document.createElement('span');
+      lone.className = 'count';
+      lone.textContent = '12 in review';
+      counts.append(lone);
+    });
+  const overflows = await EpicGeometries.countOverflows(objectives.main());
+  expect(overflows.length).toBeGreaterThanOrEqual(6);
+  expect(overflows.filter(({ overflow }) => overflow > 0)).toEqual([]);
+});
+
+test('the count-fit check reports overflow when counts are squeezed, and passes once restored', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await objectives.scenario('populated');
+  await objectives.open('?show=parked,done');
+
+  const counts = objectives
+    .main()
+    .locator('[data-objective="E_partners"] .progress .counts');
+  const squeezed = async () =>
+    (await EpicGeometries.countOverflows(objectives.main())).filter(
+      ({ overflow }) => overflow > 0,
+    );
+  expect(await squeezed(), 'fits before the squeeze').toEqual([]);
+
+  await counts.evaluate((node) => {
+    node.setAttribute('data-original', node.innerHTML);
+    const long = document.createElement('span');
+    long.className = 'count';
+    long.style.cssText = 'display:inline-block;width:900px;white-space:nowrap';
+    long.textContent = 'squeeze';
+    node.append(long);
+  });
+  const overflowing = await squeezed();
+  expect(overflowing.length, 'the squeeze is detected').toBeGreaterThan(0);
+
+  await counts.evaluate((node) => {
+    node.innerHTML = node.getAttribute('data-original') ?? '';
+    node.removeAttribute('data-original');
+  });
+  expect(await squeezed(), 'fits again once restored').toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
 
 test('the counts have an accessible name, shown as a tooltip on hover', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -78,6 +139,17 @@ test('the counts have an accessible name, shown as a tooltip on hover', async ()
   await expect(tip).toBeVisible();
   await expect(tip).toHaveText('66 done, 12 in review, 1 open');
 
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
+
+  const toggle = standards.getByRole('button').first();
+  await page.keyboard.press('Shift');
+  await toggle.focus();
+  await expect(toggle).toBeFocused();
+  await expect(tip).toBeVisible();
+  await toggle.blur();
+  await expect(tip).toBeHidden();
+
   const initiativeCounts = objectives
     .main()
     .locator('[data-objective="PVT_docs"] .head .counts');
@@ -93,8 +165,11 @@ test('review has its own colour, not the warning one, on the bar and its dot', a
 
   const passkeys = objectives.main().locator('[data-objective="E_passkeys"]');
   const colours = await passkeys.evaluate((row) => {
-    const colour = (selector: string, property: 'backgroundColor') =>
-      getComputedStyle(row.querySelector(selector) ?? row)[property];
+    const colour = (selector: string, property: 'backgroundColor') => {
+      const part = row.querySelector(selector);
+      if (part === null) throw new Error(`${selector} is missing`);
+      return getComputedStyle(part)[property];
+    };
     const probe = document.createElement('span');
     probe.style.color = 'var(--warn)';
     row.append(probe);

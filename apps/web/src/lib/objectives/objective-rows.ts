@@ -162,23 +162,26 @@ export class ObjectiveRows {
         fromDash: true,
       };
     }
-    const share = (count: number) =>
-      progress.total === 0 ? 0 : (count / progress.total) * 100;
+    if (progress.total === 0) return null;
+
+    const share = (count: number) => (count / progress.total) * 100;
     const segments: ProgressSegment[] = [
       { stage: 'done', percent: share(progress.done) },
       { stage: 'review', percent: share(progress.review) },
       { stage: 'doing', percent: share(progress.doing) },
     ];
-    const counts = ObjectiveRows.counts([
+
+    const byStage: Omit<ProgressCount, 'text'>[] = [
       { kind: 'done', count: progress.done },
       { kind: 'review', count: progress.review },
       { kind: 'open', count: progress.total - progress.done - progress.review },
-    ]);
+    ];
+    const counts = byStage.filter(({ count }) => count > 0);
+
     return {
-      label:
-        counts.length === 0
-          ? 'Nothing to count yet'
-          : counts.map(({ kind, count }) => stageWords[kind](count)).join(', '),
+      label: counts
+        .map(({ kind, count }) => stageWords[kind](count))
+        .join(', '),
       counts: counts.map((entry) => ({
         ...entry,
         text:
@@ -214,12 +217,6 @@ export class ObjectiveRows {
     };
     if (!sameYear) options.year = 'numeric';
     return new Intl.DateTimeFormat('en-GB', options).format(date);
-  }
-
-  private static counts(
-    all: Omit<ProgressCount, 'text'>[],
-  ): Omit<ProgressCount, 'text'>[] {
-    return all.filter(({ count }) => count > 0);
   }
 
   private static task(task: EpicTask): ObjectiveTaskRow {

@@ -33,7 +33,7 @@
       </span>
     {:else}
       <span class="group">
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users need a tab stop on the counts to reach the tooltip -->
         <span
           class="counts"
           role="img"
@@ -56,7 +56,7 @@
 <style>
   .progress {
     display: inline-grid;
-    grid-template-columns: 4rem 13ch;
+    grid-template-columns: 4rem 15ch;
     align-items: center;
     gap: var(--space-2);
     min-height: 1.5rem;
@@ -132,7 +132,7 @@
 
   .tip {
     position: absolute;
-    z-index: var(--z-modal);
+    z-index: var(--z-popover);
     bottom: calc(100% + var(--space-1));
     left: 0;
     padding: var(--space-1) var(--space-2);

@@ -106,11 +106,9 @@ export class FocusLayoutChecks {
       true,
     );
 
-    const label = panel.locator(
-      `[data-objective="${id}"] .head .progress .counts`,
-    );
+    const label = panel.locator(`[data-objective="${id}"] .head .progress`);
     await label.evaluate((node) => {
-      node.setAttribute('style', 'max-width: 1px');
+      node.setAttribute('style', 'grid-template-columns: 4rem 1ch');
     });
     expect((await EpicGeometries.initiativeCount(panel, id)).fits).toBe(false);
     await label.evaluate((node) => node.removeAttribute('style'));

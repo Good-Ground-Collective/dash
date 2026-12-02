@@ -113,6 +113,38 @@ export class EpicGeometries {
     };
   }
 
+  /**
+   * Epic rows whose count text runs past the right edge of their progress
+   * column, or into the sibling that follows it (the due chip).
+   */
+  static async countOverflows(
+    panel: Locator,
+  ): Promise<{ title: string; overflow: number }[]> {
+    return panel.locator('[aria-label^="Epics in"] > li').evaluateAll((items) =>
+      items.flatMap((item) => {
+        const meter = item.querySelector('.progress');
+        const parts = Array.from(
+          meter?.querySelectorAll('.count, .plain') ?? [],
+        );
+        if (meter === null || parts.length === 0) return [];
+        const right = Math.max(
+          ...parts.map((part) => part.getBoundingClientRect().right),
+        );
+        const own = meter.getBoundingClientRect();
+        const limits = [own.right];
+        const next = meter.nextElementSibling?.getBoundingClientRect();
+        if (next !== undefined && next.top < own.bottom && next.left > own.left)
+          limits.push(next.left);
+        return [
+          {
+            title: item.querySelector('.title')?.textContent.trim() ?? '',
+            overflow: right - Math.min(...limits),
+          },
+        ];
+      }),
+    );
+  }
+
   /** Measures whether the count text overflows its own rendered label. */
   static async initiativeCount(
     panel: Locator,
@@ -122,9 +154,15 @@ export class EpicGeometries {
       .locator(`[data-objective="${id}"] .head .progress`)
       .evaluate((meter) => {
         const counts = meter.querySelector('.counts');
+        const right = Math.max(
+          ...Array.from(
+            meter.querySelectorAll('.count'),
+            (part) => part.getBoundingClientRect().right,
+          ),
+        );
         return {
           text: counts?.textContent.replace(/\s+/gu, ' ').trim() ?? '',
-          fits: counts !== null && counts.scrollWidth <= counts.clientWidth,
+          fits: counts !== null && right <= meter.getBoundingClientRect().right,
         };
       });
   }
