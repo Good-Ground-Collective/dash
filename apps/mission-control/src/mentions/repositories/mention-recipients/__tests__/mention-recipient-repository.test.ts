@@ -65,13 +65,20 @@ describe.skipIf(databaseUrl === null)(
       ).toEqual([{ userId: mentionPeople.ada, login: 'Ada-Example' }]);
     });
 
-    it('finds nothing for a Dash person with no linked GitHub account', async () => {
+    it('finds only the asked-for people who have a linked GitHub account', async () => {
       const { people } = MentionsDatabase.required(store);
-      await store?.reset();
+      const unlinked = '00000000-0000-4000-8000-0000000000a3';
+      await store?.linkAccount({
+        userId: mentionPeople.ada,
+        provider: 'jira',
+        login: 'ada-jira',
+      });
 
       expect(
-        await people.githubPeopleOf({ userIds: [mentionPeople.grace] }),
-      ).toEqual([]);
+        await people.githubPeopleOf({
+          userIds: [mentionPeople.ada, unlinked],
+        }),
+      ).toEqual([{ userId: mentionPeople.ada, login: 'Ada-Example' }]);
     });
 
     it('finds no one for no Dash people', async () => {
