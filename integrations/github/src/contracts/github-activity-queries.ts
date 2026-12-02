@@ -21,6 +21,9 @@ const checkContextNodeFields = `
   }
   ... on StatusContext { context state targetUrl description }`;
 
+/** How many reviewers' latest reviews of one pull request a read asks for. */
+export const githubLatestReviewCount = 20;
+
 /** How many issues of one merged pull request a read asks for. */
 export const githubClosingIssueCount = 10;
 
@@ -35,15 +38,21 @@ class PullRequestFields {
   static selection(props: {
     withCheckContexts: boolean;
     withClosingIssues: boolean;
+    withLatestReviews: boolean;
   }): string {
     return `
   ... on PullRequest {
-    id number title url state isDraft mergeable mergeStateStatus reviewDecision mergedAt createdAt updatedAt headRefName headRefOid
+    id number title url state isDraft mergeable mergeStateStatus reviewDecision mergedAt createdAt updatedAt headRefName headRefOid additions deletions changedFiles
     ${authorFields}
     repository { ${repositoryFields} defaultBranchRef { name } }${
       props.withClosingIssues
         ? `
     closingIssuesReferences(first: ${githubClosingIssueCount}) { nodes { number repository { nameWithOwner } } }`
+        : ''
+    }
+    ${
+      props.withLatestReviews
+        ? `latestReviews(first: ${githubLatestReviewCount}) { nodes { author { login } state submittedAt commit { oid } } }`
         : ''
     }
     reviewRequests(first: 10) {
@@ -79,14 +88,17 @@ class PullRequestFields {
 const countedPullRequestFields = PullRequestFields.selection({
   withCheckContexts: false,
   withClosingIssues: false,
+  withLatestReviews: true,
 });
 const namedPullRequestFields = PullRequestFields.selection({
   withCheckContexts: true,
   withClosingIssues: false,
+  withLatestReviews: true,
 });
 const mergedPullRequestFields = PullRequestFields.selection({
   withCheckContexts: false,
   withClosingIssues: true,
+  withLatestReviews: false,
 });
 
 const issueFields = `

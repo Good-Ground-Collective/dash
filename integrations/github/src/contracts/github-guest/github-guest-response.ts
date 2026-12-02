@@ -3,7 +3,9 @@ import {
   type ActivityCheckState,
   type ActivityPullRequest,
   type ActivityRepository,
+  type ActivityReview,
   activityMergeStateSchema,
+  activityReviewSchema,
   type CheckState,
   webUrlSchema,
 } from '@dash/integrations-core';
@@ -131,6 +133,9 @@ export const githubGuestPullSchema = z
     user: personSchema.nullable(),
     head: z.object({ ref: z.string().min(1), sha: z.string().min(1) }),
     base: z.object({ repo: githubGuestRepositorySchema }),
+    additions: z.int().nonnegative(),
+    deletions: z.int().nonnegative(),
+    changed_files: z.int().nonnegative(),
     requested_reviewers: z.array(loginSchema).default([]),
     requested_teams: z.array(z.object({ slug: z.string().min(1) })).default([]),
     created_at: z.iso.datetime({ offset: true }),
@@ -139,9 +144,10 @@ export const githubGuestPullSchema = z
   .transform((pull) => ({
     repository: pull.base.repo,
     headSha: pull.head.sha,
-    pullRequest: (
-      checks: ActivityPullRequest['checks'],
-    ): ActivityPullRequest => ({
+    pullRequest: (props: {
+      checks: ActivityPullRequest['checks'];
+      latestReviews: ActivityReview[];
+    }): ActivityPullRequest => ({
       provider: 'github',
       externalId: pull.node_id,
       url: pull.html_url,
@@ -167,13 +173,44 @@ export const githubGuestPullSchema = z
           name: slug,
         })),
       ],
-      checks,
+      checks: props.checks,
+      size: {
+        additions: pull.additions,
+        deletions: pull.deletions,
+        changedFiles: pull.changed_files,
+      },
+      latestReviews: props.latestReviews,
       closingIssues: [],
       mergedAt: null,
       createdAt: pull.created_at,
       updatedAt: pull.updated_at,
     }),
   }));
+
+/**
+ * `GET /repos/{owner}/{repo}/pulls/{number}/reviews`, oldest first: every submitted review.
+ * Pending reviews have no `submitted_at` and are dropped, and a deleted reviewer reads as `ghost`.
+ */
+export const githubGuestReviewsSchema = z
+  .array(
+    z.object({
+      user: loginSchema.nullable(),
+      state: z.string(),
+      commit_id: z.string().min(1).nullable(),
+      submitted_at: z.iso.datetime({ offset: true }).nullish(),
+    }),
+  )
+  .transform((reviews): ActivityReview[] =>
+    reviews.flatMap((review) => {
+      const parsed = activityReviewSchema.safeParse({
+        login: review.user?.login ?? 'ghost',
+        state: review.state,
+        commitSha: review.commit_id,
+        submittedAt: review.submitted_at ?? undefined,
+      });
+      return parsed.success ? [parsed.data] : [];
+    }),
+  );
 
 const settledCheckStates = new Map<string, ActivityCheckState>([
   ['success', 'success'],

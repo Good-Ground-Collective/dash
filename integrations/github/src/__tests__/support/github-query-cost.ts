@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const connectionField =
-  /(?<name>\w+)\s*\((?<args>[^()]*)\)\s*\{|(?<open>\{)|(?<close>\})/gu;
+  /(?<name>\w+)\s*\((?<args>[^()]*)\)(?:\s*@\w+\s*\([^()]*\))*\s*\{|(?<open>\{)|(?<close>\})/gu;
 const pageSize = /(?:first|last):\s*(?<size>\d+|\$\w+)/u;
 const idList = /ids:\s*\$(?<variable>\w+)/u;
 
