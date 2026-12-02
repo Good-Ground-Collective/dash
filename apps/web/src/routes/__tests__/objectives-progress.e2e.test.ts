@@ -222,6 +222,35 @@ test('the legend opens by keyboard focus and closes on blur', async () => {
   await expect(initiative.locator('.tip')).toBeVisible();
 });
 
+test('Escape with no legend showing does not suppress a later focus or hover', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await objectives.open('?show=parked,done');
+  await page.mouse.move(0, 0);
+
+  const standards = objectives.main().locator('[data-objective="E_standards"]');
+  const partners = objectives.main().locator('[data-objective="E_partners"]');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift');
+  await standards
+    .getByRole('button', { name: '66 done, 12 in review, 1 open', exact: true })
+    .focus();
+  await expect(standards.locator('.tip')).toBeVisible();
+  await standards
+    .getByRole('button', { name: '66 done, 12 in review, 1 open', exact: true })
+    .blur();
+
+  await page.keyboard.press('Escape');
+  await partners
+    .getByRole('button', {
+      name: '66 done, 12 in review, 11 open',
+      exact: true,
+    })
+    .hover();
+  await expect(partners.locator('.tip')).toBeVisible();
+  await page.mouse.move(0, 0);
+});
+
 test('a tap opens the legend, another tap elsewhere or Escape closes it, and only one is open at a time', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await objectives.open('?show=parked,done');

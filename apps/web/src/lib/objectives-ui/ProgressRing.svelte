@@ -32,9 +32,11 @@
   };
 
   const closeOnEscape = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || root === undefined) return;
+    const showing =
+      pinned || root.contains(document.activeElement) || root.matches(':hover');
     pinned = false;
-    dismissed = true;
+    if (showing) dismissed = true;
   };
 
   const togglePinned = (): void => {
@@ -50,6 +52,8 @@
   class:pinned
   class:dismissed
   bind:this={root}
+  onpointerenter={() => (dismissed = false)}
+  onfocusin={() => (dismissed = false)}
   onpointerleave={() => (dismissed = false)}
   onfocusout={() => (dismissed = false)}
   role="presentation"
