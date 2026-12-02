@@ -15,6 +15,8 @@ export class InMemoryMajorBreaks {
     props: MajorBreakRead & {
       items: NeedsYouItem[];
       sources: Map<string, { userId: string; connectionId: string }>;
+      /** The last failing run seen for each item, by item id, as the repository keeps it on the row. */
+      lastRuns: Map<string, Date>;
     },
   ): MajorBreakReplacement {
     const { items } = props;
@@ -40,6 +42,7 @@ export class InMemoryMajorBreaks {
 
       const item = InMemoryMajorBreaks.itemOf(broken);
       items.push(item);
+      props.lastRuns.set(item.id, broken.ranAt);
       props.sources.set(item.id, {
         userId: props.userId,
         connectionId: props.connectionId,
@@ -56,10 +59,11 @@ export class InMemoryMajorBreaks {
         broken.repository === workflow.repository &&
         broken.workflow === workflow.workflow;
       const stillBroken = recentlyBroken.some(matches);
-      const lastRun = Math.max(
-        Date.parse(item.openedAt),
-        props.broken.find(matches)?.ranAt.getTime() ?? 0,
-      );
+      const lastRun = InMemoryMajorBreaks.lastRun({
+        ...props,
+        item,
+        read: props.broken.find(matches)?.ranAt,
+      });
       const idle = lastRun < props.idleBefore.getTime();
       if (idle || (!stillBroken && props.isOver(workflow))) {
         const closed = { ...item, resolvedAt: new Date().toISOString() };
@@ -68,6 +72,22 @@ export class InMemoryMajorBreaks {
       }
     }
     return result;
+  }
+
+  /** The latest of the item's opening, its kept last failing run and this read's, which becomes the kept one. */
+  private static lastRun(props: {
+    item: MajorBreakNeedsYouItem;
+    lastRuns: Map<string, Date>;
+    read: Date | undefined;
+  }): number {
+    const kept = Math.max(
+      Date.parse(props.item.openedAt),
+      props.lastRuns.get(props.item.id)?.getTime() ?? 0,
+    );
+    if (props.read !== undefined && props.read.getTime() > kept) {
+      props.lastRuns.set(props.item.id, props.read);
+    }
+    return Math.max(kept, props.read?.getTime() ?? 0);
   }
 
   private static itemOf(broken: BrokenWorkflow): MajorBreakNeedsYouItem {

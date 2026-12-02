@@ -266,6 +266,50 @@ describe('Major breaks ending when their workflow stops running', () => {
   });
 });
 
+describe('Major breaks whose newest run is not failing', () => {
+  const failingAt = (days: number, runNumber: number) => {
+    if (deployRun === undefined) throw new TypeError('Fixture has no run');
+    return {
+      failedRuns: [
+        {
+          ...deployRun,
+          externalId: `WFR_${runNumber}`,
+          runNumber,
+          updatedAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+        },
+      ],
+    };
+  };
+
+  it('keeps the item open at day 9 when its last failing run was at day 5 and the newest run is still going or skipped', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+    AdaReads.daysLater(5);
+    await AdaReads.read(harness, failingAt(0, 20));
+    AdaReads.daysLater(4);
+
+    await AdaReads.read(harness, { failedRuns: [] });
+
+    expect(await AdaReads.open(harness)).toHaveLength(1);
+  });
+
+  it('closes the item once 7 days pass with no failing run after the last one', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+    AdaReads.daysLater(5);
+    await AdaReads.read(harness, failingAt(0, 20));
+    AdaReads.daysLater(8);
+
+    await AdaReads.read(harness, { failedRuns: [] });
+
+    expect(await AdaReads.open(harness)).toEqual([]);
+  });
+});
+
 describe('Major breaks ending with their repository', () => {
   it('closes the item when the repository is archived', async () => {
     const harness = await AdaReads.harness([

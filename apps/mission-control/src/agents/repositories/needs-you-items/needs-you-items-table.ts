@@ -46,6 +46,7 @@ export const needsYouItemTable = pgTable(
     breakBranch: text('break_branch'),
     breakRunNumber: integer('break_run_number'),
     breakRunUrl: text('break_run_url'),
+    breakLastRunAt: timestamp('break_last_run_at', { withTimezone: true }),
     openedAt: timestamp('opened_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -12,9 +12,9 @@ const ellipsis = '…';
 
 /**
  * Words a notification for a Needs you item that was just opened. The wording follows the
- * item's kind: a question an agent asked or a workflow failing on its default branch. A kind this code does
- * not know still gets a plain notification, so a new kind reaches people before anyone
- * teaches this class about it.
+ * item's kind: a question an agent asked or a workflow failing on its default branch. A kind
+ * this code does not know still gets a plain notification, so a new kind reaches people
+ * before anyone teaches this class about it.
  *
  * Clicking one opens Dash with the Needs you panel showing, on the Agents page focused on the
  * item's session when it has one, else on Home.

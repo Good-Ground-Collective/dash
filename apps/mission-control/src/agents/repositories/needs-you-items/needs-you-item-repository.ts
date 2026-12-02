@@ -73,7 +73,7 @@ export interface NeedsYouItemRepository {
     id: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over. Runs on `transaction` when given, else in one of its own. */
+  /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over, or whose workflow has no failing run since `idleBefore` (an item's last failing run is kept, and a read that shows a newer one advances it). Runs on `transaction` when given, else in one of its own. */
   replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement>;

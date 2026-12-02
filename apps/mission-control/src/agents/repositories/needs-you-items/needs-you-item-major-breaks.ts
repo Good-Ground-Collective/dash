@@ -33,9 +33,11 @@ export class NeedsYouItemMajorBreaks {
   /**
    * Opens an item for each broken workflow that has none open and has run since `idleBefore`,
    * and resolves each open item of the connection that `isOver` says is over, or whose workflow
-   * has not run since `idleBefore`: its last run is the latest of the item's opening and the
-   * failing run of this read. A broken workflow that already has an open item keeps it as it
-   * is, so the item stays the failing run that opened it.
+   * has not run since `idleBefore`: its last run is the latest of the item's opening, the last
+   * failing run kept on the item and the failing run of this read. A newer failing run advances
+   * the kept one, so a read that shows no failing run (the newest run is still going, or was
+   * skipped) does not forget the earlier ones. A broken workflow that already has an open item
+   * keeps it as it is, so the item stays the failing run that opened it.
    */
   static async replace(
     props: MajorBreakRead & { executor: DatabaseExecutor },
@@ -69,25 +71,21 @@ export class NeedsYouItemMajorBreaks {
         workflow.ranAt,
       ]),
     );
+    await NeedsYouItemMajorBreaks.advanceLastRuns({
+      executor,
+      open,
+      lastRuns,
+    });
     const resolved = await NeedsYouItemMajorBreaks.resolveOver({
       executor,
-      over: open.filter(({ breakRepository, breakWorkflow, openedAt }) => {
-        if (breakRepository === null || breakWorkflow === null) return false;
-
-        const workflow = {
-          repository: breakRepository,
-          workflow: breakWorkflow,
-        };
-        const lastRun = lastRuns.get(NeedsYouItemMajorBreaks.keyOf(workflow));
-        const idle =
-          Math.max(openedAt.getTime(), lastRun?.getTime() ?? 0) <
-          props.idleBefore.getTime();
-        return (
-          idle ||
-          (!stillBroken.has(NeedsYouItemMajorBreaks.keyOf(workflow)) &&
-            props.isOver(workflow))
-        );
-      }),
+      over: open.filter((item) =>
+        NeedsYouItemMajorBreaks.isOver({
+          ...props,
+          item,
+          lastRuns,
+          stillBroken,
+        }),
+      ),
     });
 
     return { opened, resolved };
@@ -110,6 +108,7 @@ export class NeedsYouItemMajorBreaks {
         breakBranch: props.workflow.branch,
         breakRunNumber: props.workflow.runNumber,
         breakRunUrl: props.workflow.runUrl,
+        breakLastRunAt: props.workflow.ranAt,
       })
       .onConflictDoNothing({
         target: [
@@ -121,6 +120,62 @@ export class NeedsYouItemMajorBreaks {
       })
       .returning();
     return row;
+  }
+
+  private static isOver(
+    props: Pick<MajorBreakRead, 'isOver' | 'idleBefore'> & {
+      item: typeof needsYouItemTable.$inferSelect;
+      lastRuns: ReadonlyMap<string, Date>;
+      stillBroken: ReadonlySet<string>;
+    },
+  ): boolean {
+    const { item } = props;
+    if (item.breakRepository === null || item.breakWorkflow === null) {
+      return false;
+    }
+
+    const workflow = {
+      repository: item.breakRepository,
+      workflow: item.breakWorkflow,
+    };
+    const key = NeedsYouItemMajorBreaks.keyOf(workflow);
+    const lastRun = Math.max(
+      item.openedAt.getTime(),
+      item.breakLastRunAt?.getTime() ?? 0,
+      props.lastRuns.get(key)?.getTime() ?? 0,
+    );
+    return (
+      lastRun < props.idleBefore.getTime() ||
+      (!props.stillBroken.has(key) && props.isOver(workflow))
+    );
+  }
+
+  private static async advanceLastRuns(props: {
+    executor: DatabaseExecutor;
+    open: readonly (typeof needsYouItemTable.$inferSelect)[];
+    lastRuns: ReadonlyMap<string, Date>;
+  }): Promise<void> {
+    for (const item of props.open) {
+      if (item.breakRepository === null || item.breakWorkflow === null)
+        continue;
+
+      const lastRun = props.lastRuns.get(
+        NeedsYouItemMajorBreaks.keyOf({
+          repository: item.breakRepository,
+          workflow: item.breakWorkflow,
+        }),
+      );
+      const kept = Math.max(
+        item.openedAt.getTime(),
+        item.breakLastRunAt?.getTime() ?? 0,
+      );
+      if (lastRun === undefined || lastRun.getTime() <= kept) continue;
+
+      await props.executor
+        .update(needsYouItemTable)
+        .set({ breakLastRunAt: lastRun })
+        .where(eq(needsYouItemTable.id, item.id));
+    }
   }
 
   private static async resolveOver(props: {

@@ -28,6 +28,7 @@ export class InMemoryNeedsYouItems
     string,
     { userId: string; connectionId: string }
   >();
+  private readonly breakLastRuns = new Map<string, Date>();
   private readonly records: InMemoryAgentRecords | undefined;
 
   /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. */
@@ -93,6 +94,7 @@ export class InMemoryNeedsYouItems
     return InMemoryMajorBreaks.replace({
       items: this.items,
       sources: this.breakSources,
+      lastRuns: this.breakLastRuns,
       ...props,
     });
   }

@@ -230,6 +230,46 @@ describe.skipIf(databaseUrl === null)('Major break idleness', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)('Major break last failing run', () => {
+  it('keeps an item open at day 9 when its last failing run was at day 5 and the read shows none', async () => {
+    const day = 86_400_000;
+    const opened = Date.now();
+    await AdaReads.replace({ broken: [deploy] });
+    await AdaReads.replace({
+      broken: [{ ...deploy, runNumber: 42, ranAt: new Date(opened + 5 * day) }],
+      idleBefore: new Date(opened - 2 * day),
+    });
+
+    const next = await AdaReads.replace({
+      broken: [],
+      idleBefore: new Date(opened + 2 * day),
+    });
+
+    expect(next.resolved).toEqual([]);
+    expect(await AdaReads.openRepositories()).toEqual(['acme/lps-api']);
+  });
+
+  it('resolves an item once 7 days pass with no failing run at all', async () => {
+    const day = 86_400_000;
+    const opened = Date.now();
+    await AdaReads.replace({ broken: [deploy] });
+    await AdaReads.replace({
+      broken: [{ ...deploy, runNumber: 42, ranAt: new Date(opened + 5 * day) }],
+      idleBefore: new Date(opened - 2 * day),
+    });
+
+    const next = await AdaReads.replace({
+      broken: [],
+      idleBefore: new Date(opened + 6 * day),
+    });
+
+    expect(next.resolved).toMatchObject([
+      { workflow: { repository: 'acme/lps-api' } },
+    ]);
+    expect(await AdaReads.openRepositories()).toEqual([]);
+  });
+});
+
 describe.skipIf(databaseUrl === null)('Major break visibility', () => {
   it('lists an item only to the person it was raised for', async () => {
     await AdaReads.replace({ broken: [deploy] });
