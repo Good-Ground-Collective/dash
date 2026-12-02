@@ -22,6 +22,12 @@ export const siteMentionsSchema = z.object({
   truncated: z
     .boolean()
     .describe('True when more issues were updated than one read looks at.'),
+  resumeFrom: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe(
+      'Null unless `truncated`, then the moment through which everything was read, where the next read starts.',
+    ),
 });
 
 export type SiteMentionQuery = z.infer<typeof siteMentionQuerySchema>;

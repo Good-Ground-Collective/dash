@@ -20,7 +20,8 @@ CREATE TABLE "mention" (
 	"text" text NOT NULL,
 	"subject" text NOT NULL,
 	"mentioned_at" timestamp with time zone NOT NULL,
-	"collected_at" timestamp with time zone DEFAULT now() NOT NULL
+	"collected_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"classified_at" timestamp with time zone
 );
 --> statement-breakpoint
 ALTER TABLE "mention_sync" ADD CONSTRAINT "mention_sync_connection_id_connection_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connection"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

@@ -13,10 +13,11 @@ import {
 } from '#src/contracts/jira-connection.ts';
 import {
   type JiraMentionComment,
+  type JiraMentionIssue,
   jiraMentionCommentPageSchema,
   jiraMentionIssuesSchema,
 } from '#src/contracts/jira-mentions/jira-mention-response.ts';
-import { JiraRetryAfter } from '#src/contracts/jira-retry-after/jira-retry-after.ts';
+import { JiraRetryAfter } from '#src/definitions/jira-retry-after/jira-retry-after.ts';
 import { jiraErrorBodySchema } from '#src/contracts/jira-search-response.ts';
 import {
   JiraAccessRefusedError,
@@ -25,8 +26,11 @@ import {
   JiraUnreachableError,
 } from '#src/errors.ts';
 
-/** The most recently updated issues one read looks at. */
+/** Issues in one page of the search. */
 const issuePageSize = 50;
+
+/** The most pages of the search one read looks at, so one read is bounded however much was updated. */
+const maxIssuePages = 5;
 
 /** The most comments taken from one issue whose comments the search did not carry in full. */
 const commentPageSize = 100;
@@ -40,8 +44,10 @@ const httpJiraMentionReaderPropsSchema = z.object({
 
 /**
  * Reads the comments that name an Atlassian account on the issues a site updated since a
- * moment. One search asks for each issue's summary and comments, newest update first, and an
- * issue whose comments did not all come with it is asked for its comments separately. Jira's
+ * moment. A search asks for each issue's summary and comments, oldest update first, a few
+ * pages deep; when more was updated than that, the read says where the next one should start,
+ * so the rest is reached in turn and never skipped. An issue whose comments did not all come
+ * with the search is asked for its comments separately. Jira's
  * own clock decides what "since" means, through a relative window in the search, so the
  * site's time zone never skews it. Read-only.
  */
@@ -58,22 +64,13 @@ export class HttpJiraMentionReader implements SiteMentionReader {
       site,
       authorization: `Basic ${Buffer.from(`${query.email}:${query.token}`).toString('base64')}`,
     };
-    const page = await this.request({
+    const { issues, more } = await this.issues({
       connection,
-      path: '/rest/api/3/search/jql',
-      init: {
-        method: 'POST',
-        body: JSON.stringify({
-          jql: HttpJiraMentionReader.jql(query.since),
-          fields: ['summary', 'comment'],
-          maxResults: issuePageSize,
-        }),
-      },
-      schema: jiraMentionIssuesSchema,
+      since: query.since,
     });
 
     const mentions: Mention[] = [];
-    for (const issue of page.issues) {
+    for (const issue of issues) {
       const carried = issue.fields.comment;
       const comments =
         carried === null ||
@@ -95,13 +92,49 @@ export class HttpJiraMentionReader implements SiteMentionReader {
       );
     }
 
+    const last = issues.at(-1);
     return {
       mentions,
-      truncated:
-        page.isLast !== true &&
-        page.nextPageToken !== undefined &&
-        page.nextPageToken !== null,
+      truncated: more,
+      resumeFrom:
+        more && last !== undefined
+          ? last.fields.updated > query.since
+            ? last.fields.updated
+            : query.since
+          : null,
     };
+  }
+
+  /** The issues updated since `since`, oldest update first, up to `maxIssuePages` pages. `more` is whether the site has more past them. */
+  private async issues(props: {
+    connection: { site: string; authorization: string };
+    since: string;
+  }): Promise<{ issues: JiraMentionIssue[]; more: boolean }> {
+    const issues: JiraMentionIssue[] = [];
+    let nextPageToken: string | null | undefined;
+    for (let pages = 0; pages < maxIssuePages; pages += 1) {
+      const first = {
+        jql: HttpJiraMentionReader.jql(props.since),
+        fields: ['summary', 'comment', 'updated'],
+        maxResults: issuePageSize,
+      };
+      const search =
+        nextPageToken === undefined || nextPageToken === null
+          ? first
+          : { ...first, nextPageToken };
+      const page = await this.request({
+        connection: props.connection,
+        path: '/rest/api/3/search/jql',
+        init: { method: 'POST', body: JSON.stringify(search) },
+        schema: jiraMentionIssuesSchema,
+      });
+      issues.push(...page.issues);
+      nextPageToken = page.isLast === true ? null : page.nextPageToken;
+      if (nextPageToken === undefined || nextPageToken === null) {
+        return { issues, more: false };
+      }
+    }
+    return { issues, more: true };
   }
 
   private async comments(props: {
@@ -177,7 +210,7 @@ export class HttpJiraMentionReader implements SiteMentionReader {
     const minutes =
       Math.ceil((Date.now() - Date.parse(since)) / 60_000) +
       windowMarginMinutes;
-    return `updated >= -${String(Math.max(minutes, windowMarginMinutes))}m ORDER BY updated DESC`;
+    return `updated >= -${String(Math.max(minutes, windowMarginMinutes))}m ORDER BY updated ASC`;
   }
 
   private static record(props: {

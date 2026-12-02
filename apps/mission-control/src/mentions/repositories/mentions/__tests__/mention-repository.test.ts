@@ -10,6 +10,7 @@ import {
 } from 'vitest';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { mentionTable } from '#src/mentions/repositories/mentions/mentions-table.ts';
 import {
   MentionsDatabase,
   mentionConnections,
@@ -96,6 +97,67 @@ describe.skipIf(databaseUrl === null)(
       expect(
         await mentions.forUser({ userId: mentionPeople.ada }),
       ).toHaveLength(2);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionRepository editing',
+  () => {
+    it('overwrites the text and moment of a mention edited since, and has it judged again', async () => {
+      const { mentions, database } = MentionsDatabase.required(store);
+      await mentions.store({
+        userId: mentionPeople.ada,
+        connectionId: mentionConnections.jiraSite,
+        mentions: [SyntheticMentions.jira({ text: '@Ada Example FYI' })],
+      });
+      await database.orm
+        .update(mentionTable)
+        .set({ classifiedAt: new Date('2026-12-01T11:30:00.000Z') });
+
+      const stored = await mentions.store({
+        userId: mentionPeople.ada,
+        connectionId: mentionConnections.jiraSite,
+        mentions: [
+          SyntheticMentions.jira({
+            text: '@Ada Example is this ready?',
+            createdAt: '2026-12-01T11:45:00.000Z',
+          }),
+        ],
+      });
+
+      expect(stored).toBe(0);
+      expect(
+        await mentions.forUser({ userId: mentionPeople.ada }),
+      ).toMatchObject([
+        {
+          text: '@Ada Example is this ready?',
+          mentionedAt: new Date('2026-12-01T11:45:00.000Z'),
+          classifiedAt: null,
+        },
+      ]);
+    });
+
+    it('leaves a judged mention judged when its text has not changed', async () => {
+      const { mentions, database } = MentionsDatabase.required(store);
+      const mention = SyntheticMentions.jira();
+      await mentions.store({
+        userId: mentionPeople.ada,
+        connectionId: mentionConnections.jiraSite,
+        mentions: [mention],
+      });
+      const judged = new Date('2026-12-01T11:30:00.000Z');
+      await database.orm.update(mentionTable).set({ classifiedAt: judged });
+
+      await mentions.store({
+        userId: mentionPeople.ada,
+        connectionId: mentionConnections.jiraSite,
+        mentions: [mention, mention],
+      });
+
+      expect(
+        await mentions.forUser({ userId: mentionPeople.ada }),
+      ).toMatchObject([{ classifiedAt: judged }]);
     });
   },
 );

@@ -1,10 +1,11 @@
-import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { connectionGithubGuestCredentialTable } from '#src/connections/repositories/github-guests/github-guests-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import type { MentionTarget } from '#src/mentions/contracts/mention-target.ts';
+import { MentionTargetRows } from '#src/mentions/repositories/mention-sync/mention-target-rows.ts';
 import { mentionSyncTable } from '#src/mentions/repositories/mention-sync/mention-sync-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -13,17 +14,21 @@ const drizzleMentionSyncRepositoryPropsSchema = z.object({
 });
 
 export interface MentionSyncRepository {
-  /** The GitHub guest and Jira connections that hold credentials and a connecting person, least recently tried first so a capped run still reaches every one in turn. */
+  /** The connections of the given providers that hold credentials and a connecting person, least recently tried first so a capped run still reaches every one in turn. Only those providers count toward `limit`. */
   targets(props: {
     connectionId?: string;
+    providers: readonly MentionTarget['provider'][];
     limit: number;
   }): Promise<MentionTarget[]>;
-  /** Notes a read that worked. `truncated` is whether more matched than the read looked at. */
+  /** Notes a read that worked. `syncedThrough` is the moment the next read starts from, or null to keep the one held. `truncated` is whether more matched than the read looked at. */
   recordSuccess(props: {
     connectionId: string;
     attemptedAt: Date;
+    syncedThrough: Date | null;
     truncated: boolean;
   }): Promise<void>;
+  /** Notes that a connection was passed over without a read, so others take its place at the front of the order. */
+  recordSkip(props: { connectionId: string; attemptedAt: Date }): Promise<void>;
   /** Notes why a read failed. The next read starts where the last successful one did. */
   recordFailure(props: {
     connectionId: string;
@@ -42,12 +47,14 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
 
   async targets(props: {
     connectionId?: string;
+    providers: readonly MentionTarget['provider'][];
     limit: number;
   }): Promise<MentionTarget[]> {
     const rows = await this.rows()
       .where(
         and(
           eq(connectionTable.kind, 'guest'),
+          inArray(connectionTable.provider, [...props.providers]),
           isNotNull(connectionTable.connectedBy),
           or(
             isNotNull(connectionGithubGuestCredentialTable.connectionId),
@@ -67,20 +74,43 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
   async recordSuccess(props: {
     connectionId: string;
     attemptedAt: Date;
+    syncedThrough: Date | null;
     truncated: boolean;
   }): Promise<void> {
     const synced = {
       lastAttemptedAt: props.attemptedAt,
-      lastSyncedAt: props.attemptedAt,
       lastError: null,
       truncated: props.truncated,
     };
     await this.database.orm
       .insert(mentionSyncTable)
-      .values({ connectionId: props.connectionId, ...synced })
+      .values({
+        connectionId: props.connectionId,
+        lastSyncedAt: props.syncedThrough,
+        ...synced,
+      })
       .onConflictDoUpdate({
         target: mentionSyncTable.connectionId,
-        set: synced,
+        set:
+          props.syncedThrough === null
+            ? synced
+            : { ...synced, lastSyncedAt: props.syncedThrough },
+      });
+  }
+
+  async recordSkip(props: {
+    connectionId: string;
+    attemptedAt: Date;
+  }): Promise<void> {
+    await this.database.orm
+      .insert(mentionSyncTable)
+      .values({
+        connectionId: props.connectionId,
+        lastAttemptedAt: props.attemptedAt,
+      })
+      .onConflictDoUpdate({
+        target: mentionSyncTable.connectionId,
+        set: { lastAttemptedAt: props.attemptedAt },
       });
   }
 
@@ -130,39 +160,5 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
         mentionSyncTable,
         eq(mentionSyncTable.connectionId, connectionTable.id),
       );
-  }
-}
-
-interface MentionTargetRow {
-  connectionId: string;
-  provider: string;
-  connectedBy: string | null;
-  accountId: string;
-  viewerLogin: string | null;
-  jiraConnectionId: string | null;
-  lastAttemptedAt: Date | null;
-  lastSyncedAt: Date | null;
-}
-
-class MentionTargetRows {
-  /** The connection as a target, or nothing for one that holds no credential for its provider or has no connecting person. */
-  static target(row: MentionTargetRow): MentionTarget[] {
-    const { connectedBy } = row;
-    if (connectedBy === null) {
-      return [];
-    }
-    const read = {
-      connectionId: row.connectionId,
-      connectedBy,
-      lastAttemptedAt: row.lastAttemptedAt,
-      lastSyncedAt: row.lastSyncedAt,
-    };
-    if (row.provider === 'github' && row.viewerLogin !== null) {
-      return [{ ...read, provider: 'github', handle: row.viewerLogin }];
-    }
-    if (row.provider === 'jira' && row.jiraConnectionId !== null) {
-      return [{ ...read, provider: 'jira', handle: row.accountId }];
-    }
-    return [];
   }
 }

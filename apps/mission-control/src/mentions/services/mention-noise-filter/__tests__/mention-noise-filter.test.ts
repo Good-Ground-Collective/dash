@@ -49,20 +49,4 @@ describe('RuledMentionNoiseFilter', () => {
 
     expect(forSomeoneElse.kept).toEqual([]);
   });
-
-  it('takes the rules it is given', () => {
-    const filter = new RuledMentionNoiseFilter({
-      rules: [
-        { id: 'everything', description: 'Drops it all.', drops: () => true },
-      ],
-    });
-
-    expect(
-      filter.apply({
-        mentions: [SyntheticMentions.github()],
-        recipient: { handle: ada.login },
-        now,
-      }).dropped,
-    ).toMatchObject([{ ruleId: 'everything' }]);
-  });
 });

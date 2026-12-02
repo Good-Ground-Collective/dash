@@ -1,5 +1,5 @@
 import type { Mention } from '@dash/integrations-core';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
@@ -11,7 +11,7 @@ const drizzleMentionRepositoryPropsSchema = z.object({
 });
 
 export interface MentionRepository {
-  /** Keeps each mention for the person unless they already hold one with the same provider and id. Answers how many were new. */
+  /** Keeps each mention for the person once per provider and id. One already held is overwritten with the new text and moment when its text changed, as an edit does, and is no longer marked classified. Answers how many were new. */
   store(props: {
     userId: string;
     connectionId: string | null;
@@ -36,10 +36,16 @@ export class DrizzleMentionRepository implements MentionRepository {
     if (props.mentions.length === 0) {
       return 0;
     }
-    const inserted = await this.database.orm
+    const latest = new Map(
+      props.mentions.map((mention) => [
+        `${mention.provider}\n${mention.externalId}`,
+        mention,
+      ]),
+    );
+    const written = await this.database.orm
       .insert(mentionTable)
       .values(
-        props.mentions.map((mention) => ({
+        [...latest.values()].map((mention) => ({
           userId: props.userId,
           connectionId: props.connectionId,
           provider: mention.provider,
@@ -54,9 +60,25 @@ export class DrizzleMentionRepository implements MentionRepository {
           mentionedAt: new Date(mention.createdAt),
         })),
       )
-      .onConflictDoNothing()
-      .returning({ id: mentionTable.id });
-    return inserted.length;
+      .onConflictDoUpdate({
+        target: [
+          mentionTable.userId,
+          mentionTable.provider,
+          mentionTable.externalId,
+        ],
+        set: {
+          text: sql`excluded.text`,
+          subject: sql`excluded.subject`,
+          authorHandle: sql`excluded.author_handle`,
+          authorName: sql`excluded.author_name`,
+          authorAccountType: sql`excluded.author_account_type`,
+          mentionedAt: sql`excluded.mentioned_at`,
+          classifiedAt: null,
+        },
+        setWhere: sql`${mentionTable.text} is distinct from excluded.text`,
+      })
+      .returning({ inserted: sql<boolean>`(xmax = 0)` });
+    return written.filter(({ inserted }) => inserted).length;
   }
 
   async forUser(props: { userId: string }): Promise<StoredMention[]> {
@@ -82,6 +104,7 @@ export class DrizzleMentionRepository implements MentionRepository {
       subject: row.subject,
       mentionedAt: row.mentionedAt,
       collectedAt: row.collectedAt,
+      classifiedAt: row.classifiedAt,
     }));
   }
 }

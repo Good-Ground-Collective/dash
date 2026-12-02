@@ -1,16 +1,7 @@
 import type { Mention } from '@dash/integrations-core';
-import { z } from 'zod';
-
-import type {
-  DroppedMention,
-  MentionRule,
-} from '#src/mentions/contracts/mention-rule.ts';
+import type { DroppedMention } from '#src/mentions/contracts/mention-rule.ts';
 import type { MentionRecipient } from '#src/mentions/contracts/mention-recipient.ts';
 import { mentionRules } from '#src/mentions/definitions/mention-rules/mention-rules.ts';
-
-const ruledMentionNoiseFilterPropsSchema = z.object({
-  rules: z.custom<readonly MentionRule[]>().default(mentionRules),
-});
 
 /** What the noise rules made of a batch of mentions. */
 export interface FilteredMentions {
@@ -29,12 +20,6 @@ export interface MentionNoiseFilter {
 
 /** Drops a mention at the first rule that calls it noise, so each dropped mention names one reason. */
 export class RuledMentionNoiseFilter implements MentionNoiseFilter {
-  private readonly rules: readonly MentionRule[];
-
-  constructor(props: z.input<typeof ruledMentionNoiseFilterPropsSchema> = {}) {
-    this.rules = ruledMentionNoiseFilterPropsSchema.parse(props).rules;
-  }
-
   apply(props: {
     mentions: readonly Mention[];
     recipient: Pick<MentionRecipient, 'handle'>;
@@ -49,7 +34,7 @@ export class RuledMentionNoiseFilter implements MentionNoiseFilter {
         recipient: props.recipient,
         now: props.now,
       };
-      const rule = this.rules.find((candidate) => candidate.drops(judgement));
+      const rule = mentionRules.find((candidate) => candidate.drops(judgement));
       if (rule === undefined) {
         kept.push(mention);
       } else {

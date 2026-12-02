@@ -39,23 +39,31 @@ export const jiraMentionCommentSchema = z
 
 export type JiraMentionComment = z.output<typeof jiraMentionCommentSchema>;
 
-/** `POST /rest/api/3/search/jql` asked for each issue's summary and comments. */
+const jiraMentionIssueSchema = z.object({
+  id: z.string().min(1),
+  key: jiraIssueKeySchema,
+  fields: z.object({
+    summary: z.string(),
+    updated: z.coerce
+      .date()
+      .transform((moment) => moment.toISOString())
+      .describe(
+        'Jira writes offsets like +0000, so the moment is rewritten as UTC.',
+      ),
+    comment: z
+      .object({
+        comments: z.array(jiraMentionCommentSchema),
+        total: z.int().nonnegative(),
+      })
+      .nullish(),
+  }),
+});
+
+export type JiraMentionIssue = z.output<typeof jiraMentionIssueSchema>;
+
+/** `POST /rest/api/3/search/jql` asked for each issue's summary, update time and comments. */
 export const jiraMentionIssuesSchema = z.object({
-  issues: z.array(
-    z.object({
-      id: z.string().min(1),
-      key: jiraIssueKeySchema,
-      fields: z.object({
-        summary: z.string(),
-        comment: z
-          .object({
-            comments: z.array(jiraMentionCommentSchema),
-            total: z.int().nonnegative(),
-          })
-          .nullish(),
-      }),
-    }),
-  ),
+  issues: z.array(jiraMentionIssueSchema),
   nextPageToken: z.string().min(1).nullish(),
   isLast: z.boolean().optional(),
 });

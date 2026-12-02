@@ -6,7 +6,12 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { PushRoutes } from '#src/push/exposures/push-routes/push-routes.ts';
-import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
+import type { WebPushSettings } from '#src/platform/definitions/config/web-push-environment.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+import {
+  DrizzlePushSubscriptionRepository,
+  type PushSubscriptionRepository,
+} from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
 import {
   LiveNeedsYouPushBridge,
   type NeedsYouPushBridge,
@@ -16,6 +21,7 @@ import {
   type PushDeliveryWorkflows,
 } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
 import type { PushSender } from '#src/push/services/push-sender/push-sender.ts';
+import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
 
 const pushModulePropsSchema = z.object({
   subscriptions: z.custom<PushSubscriptionRepository>(),
@@ -76,5 +82,31 @@ export class PushModule implements HttpModule, WorkflowModule {
   registerWorkflows(): void {
     this.delivery?.registerWorkflows();
     this.bridge?.start();
+  }
+
+  /** Wires the module from what the composition root already holds, signing pushes with `webPush` when it is set. */
+  static on(props: {
+    database: Database;
+    liveEvents: LiveEvents;
+    identity: Pick<Identity, 'session'>;
+    webOrigin: string;
+    webPush: WebPushSettings | null;
+  }): PushModule {
+    const { webPush } = props;
+    return new PushModule({
+      subscriptions: new DrizzlePushSubscriptionRepository({
+        database: props.database,
+      }),
+      liveEvents: props.liveEvents,
+      identity: props.identity,
+      webOrigin: props.webOrigin,
+      webPush:
+        webPush === null
+          ? null
+          : {
+              publicKey: webPush.publicKey,
+              sender: new WebPushSender({ settings: webPush }),
+            },
+    });
   }
 }

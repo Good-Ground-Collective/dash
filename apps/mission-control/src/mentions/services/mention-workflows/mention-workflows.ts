@@ -2,10 +2,8 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import { MentionsNotRegisteredError } from '#src/mentions/errors.ts';
-import type {
-  MentionSync,
-  MentionSyncOutcome,
-} from '#src/mentions/services/mention-sync/mention-sync.ts';
+import type { MentionSyncOutcome } from '#src/mentions/contracts/mention-sync-outcome.ts';
+import type { MentionSync } from '#src/mentions/services/mention-sync/mention-sync.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const queueName = 'mention-sync';

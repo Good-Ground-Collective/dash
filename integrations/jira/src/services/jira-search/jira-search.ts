@@ -2,7 +2,7 @@ import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
-import { JiraRetryAfter } from '#src/contracts/jira-retry-after/jira-retry-after.ts';
+import { JiraRetryAfter } from '#src/definitions/jira-retry-after/jira-retry-after.ts';
 import { jiraSearchFields } from '#src/contracts/jira-search-queries.ts';
 import {
   jiraErrorBodySchema,

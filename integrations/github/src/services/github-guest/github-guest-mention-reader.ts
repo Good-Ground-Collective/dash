@@ -19,11 +19,17 @@ import type { GithubConditionalReads } from '#src/services/github-guest/github-c
 import type { GithubGuestRoute } from '#src/services/github-guest/github-guest-transport.ts';
 import { GithubMentionRecord } from '#src/services/github-mentions/github-mention-record.ts';
 
-/** The most issues and pull requests one read looks at, newest update first. */
+/** Issues and pull requests in one page of the search. */
 const searchPageSize = 50;
 
-/** The most comments one read takes from one issue or pull request. */
+/** The most pages of the search one read looks at, so one read is bounded however much matched. */
+const maxSearchPages = 5;
+
+/** Comments, review comments or reviews in one page. */
 const commentPageSize = 100;
+
+/** The most pages taken of one kind of text on one issue or pull request. */
+const maxCommentPages = 5;
 
 const githubGuestMentionReaderPropsSchema = z.object({
   reads: z.custom<GithubConditionalReads>(),
@@ -48,8 +54,11 @@ interface WrittenPage {
  * nothing else. It searches `mentions:@me` for the issues and pull requests that name them,
  * then reads the body, comments and reviews of each one updated since the read's start, and
  * keeps the pieces whose text names the person. Every read is a GET, and conditional, so what
- * GitHub says has not changed costs none of the token's rate limit. The search names only the
- * day of `since`, so its answer stays the same between reads and can be remembered.
+ * GitHub says has not changed costs none of the token's rate limit. The search and the
+ * comment reads name only the day of `since`, so their answers stay the same between reads and
+ * can be remembered. The search is read oldest update first, a few pages deep; when more
+ * matched than that, the read says where the next one should start, so the rest is reached in
+ * turn and never skipped.
  */
 export class GithubGuestMentionReader implements GuestMentionReader {
   private readonly reads: GithubConditionalReads;
@@ -64,29 +73,18 @@ export class GithubGuestMentionReader implements GuestMentionReader {
       route: 'GET /user',
       schema: githubGuestUserSchema,
     });
-    const search = await this.get({
-      query,
-      route: 'GET /search/issues',
-      parameters: {
-        q: `mentions:@me archived:false org:${query.organization} updated:>=${query.since.slice(0, 10)}`,
-        sort: 'updated',
-        order: 'desc',
-        per_page: searchPageSize,
-      },
-      schema: githubMentionSearchSchema,
-    });
+    const search = await this.search(query);
 
     const written: Mention[] = [];
-    let truncated = search.totalCount > search.items.length;
     for (const item of search.items.filter(
       ({ updatedAt }) => updatedAt >= query.since,
     )) {
       const read = await this.itemText({ query, item });
-      written.push(...read.mentions);
-      truncated ||= read.truncated;
+      written.push(...read);
     }
 
     const handle = viewer.login.toLowerCase();
+    const last = search.items.at(-1);
     return {
       viewerLogin: viewer.login,
       mentions: written.filter(
@@ -94,14 +92,49 @@ export class GithubGuestMentionReader implements GuestMentionReader {
           mention.createdAt >= query.since &&
           mention.mentions.some((named) => named.handle === handle),
       ),
-      truncated,
+      truncated: search.truncated,
+      resumeFrom:
+        search.truncated && last !== undefined
+          ? last.updatedAt > query.since
+            ? last.updatedAt
+            : query.since
+          : null,
     };
+  }
+
+  private async search(query: GuestMentionQuery): Promise<{
+    items: GithubMentionSearchItem[];
+    truncated: boolean;
+  }> {
+    const items: GithubMentionSearchItem[] = [];
+    for (let page = 1; page <= maxSearchPages; page += 1) {
+      const read = await this.get({
+        query,
+        route: 'GET /search/issues',
+        parameters: {
+          q: `mentions:@me archived:false org:${query.organization} updated:>=${query.since.slice(0, 10)}`,
+          sort: 'updated',
+          order: 'asc',
+          per_page: searchPageSize,
+          page,
+        },
+        schema: githubMentionSearchSchema,
+      });
+      items.push(...read.items);
+      if (
+        items.length >= read.totalCount ||
+        read.items.length < searchPageSize
+      ) {
+        return { items, truncated: false };
+      }
+    }
+    return { items, truncated: true };
   }
 
   private async itemText(props: {
     query: GuestMentionQuery;
     item: GithubMentionSearchItem;
-  }): Promise<{ mentions: Mention[]; truncated: boolean }> {
+  }): Promise<Mention[]> {
     const { query, item } = props;
     const subject = `${item.repository}#${String(item.number)} ${item.title}`;
     const description = GithubMentionRecord.from({
@@ -132,21 +165,18 @@ export class GithubGuestMentionReader implements GuestMentionReader {
       );
     }
 
-    return {
-      mentions: [
-        description,
-        ...pages.flatMap(({ written }) =>
-          written.map((piece) =>
-            GithubMentionRecord.from({
-              ...piece,
-              externalId: piece.nodeId,
-              subject,
-            }),
-          ),
+    return [
+      description,
+      ...pages.flatMap(({ written }) =>
+        written.map((piece) =>
+          GithubMentionRecord.from({
+            ...piece,
+            externalId: piece.nodeId,
+            subject,
+          }),
         ),
-      ],
-      truncated: pages.some(({ written }) => written.length >= commentPageSize),
-    };
+      ),
+    ];
   }
 
   private async commentsOn(props: {
@@ -154,12 +184,12 @@ export class GithubGuestMentionReader implements GuestMentionReader {
     item: GithubMentionSearchItem;
     route: GithubGuestRoute;
   }): Promise<WrittenPage> {
-    const written = await this.get({
+    const written = await this.pagesOf({
       query: props.query,
       route: props.route,
       parameters: {
         ...GithubGuestMentionReader.parametersOf(props.item),
-        since: props.query.since,
+        since: `${props.query.since.slice(0, 10)}T00:00:00Z`,
       },
       schema: githubMentionCommentsSchema,
     });
@@ -175,7 +205,7 @@ export class GithubGuestMentionReader implements GuestMentionReader {
     query: GuestMentionQuery;
     item: GithubMentionSearchItem;
   }): Promise<WrittenPage> {
-    const written = await this.get({
+    const written = await this.pagesOf({
       query: props.query,
       route: 'GET /repos/{owner}/{repo}/pulls/{number}/reviews',
       parameters: GithubGuestMentionReader.parametersOf(props.item),
@@ -187,6 +217,27 @@ export class GithubGuestMentionReader implements GuestMentionReader {
         kind: 'review' as const,
       })),
     };
+  }
+
+  /** Follows a list's pages while they come back full, up to `maxCommentPages`. */
+  private async pagesOf<T>(props: {
+    query: GuestMentionQuery;
+    route: GithubGuestRoute;
+    parameters: RouteParameters;
+    schema: z.ZodType<T[]>;
+  }): Promise<T[]> {
+    const all: T[] = [];
+    for (let page = 1; page <= maxCommentPages; page += 1) {
+      const read = await this.get({
+        ...props,
+        parameters: { ...props.parameters, page },
+      });
+      all.push(...read);
+      if (read.length < commentPageSize) {
+        break;
+      }
+    }
+    return all;
   }
 
   private async get<S extends z.ZodType>(props: {

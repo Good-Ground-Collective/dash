@@ -15,6 +15,7 @@ new MentionsModule({
     targets: async () => [],
     recordSuccess: async () => undefined,
     recordFailure: async () => undefined,
+    recordSkip: async () => undefined,
   },
   pauses: { pausedUntil: async () => null, pause: async () => undefined },
   payloads: { payload: async () => null },

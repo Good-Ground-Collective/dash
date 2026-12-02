@@ -10,11 +10,20 @@ import type {
 
 import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 
-/** A GitHub reader that answers the mentions it is given, or fails as told, and notes each read. */
+/** How a read that was cut short says where the next one starts. */
+export interface ScriptedCutOff {
+  truncated: boolean;
+  resumeFrom: string | null;
+}
+
+/** A GitHub reader that answers the mentions it is given, or fails as told, and notes each read. `answer` replaces its fixed reply, to answer each read as the moment it starts from calls for. */
 export class ScriptedGithubReader implements GuestMentionReader {
   readonly reads: GuestMentionQuery[] = [];
   mentions: Mention[] = [];
   failure: Error | undefined;
+  answer:
+    | ((query: GuestMentionQuery) => { mentions: Mention[] } & ScriptedCutOff)
+    | undefined;
 
   async read(query: GuestMentionQuery): Promise<GuestMentions> {
     this.reads.push(query);
@@ -23,19 +32,31 @@ export class ScriptedGithubReader implements GuestMentionReader {
     }
     return {
       viewerLogin: ada.login,
-      mentions: this.mentions,
-      truncated: false,
+      ...(this.answer?.(query) ?? {
+        mentions: this.mentions,
+        truncated: false,
+        resumeFrom: null,
+      }),
     };
   }
 }
 
-/** A Jira reader that answers the mentions it is given, always cut short, and notes each read. */
+/** A Jira reader that answers the mentions it is given, cut short without saying where it stopped, and notes each read. `answer` replaces its fixed reply, to answer each read as the moment it starts from calls for. */
 export class ScriptedJiraReader implements SiteMentionReader {
   readonly reads: SiteMentionQuery[] = [];
   mentions: Mention[] = [];
+  answer:
+    | ((query: SiteMentionQuery) => { mentions: Mention[] } & ScriptedCutOff)
+    | undefined;
 
   async read(query: SiteMentionQuery): Promise<SiteMentions> {
     this.reads.push(query);
-    return { mentions: this.mentions, truncated: true };
+    return (
+      this.answer?.(query) ?? {
+        mentions: this.mentions,
+        truncated: true,
+        resumeFrom: null,
+      }
+    );
   }
 }

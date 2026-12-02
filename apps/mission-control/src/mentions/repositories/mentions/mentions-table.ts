@@ -15,6 +15,8 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
  * until something decides whether it asks them a question. A mention is stored once per
  * person and provider id, so reading the same comment from a webhook and from a search keeps
  * one row. `connection_id` is the connection it was read through, and the row goes with it.
+ * An edit overwrites the text and clears `classified_at`, which the classifier sets once it
+ * has judged the text, so the new words are judged again.
  */
 export const mentionTable = pgTable(
   'mention',
@@ -41,6 +43,7 @@ export const mentionTable = pgTable(
     collectedAt: timestamp('collected_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    classifiedAt: timestamp('classified_at', { withTimezone: true }),
   },
   (table) => [
     uniqueIndex('mention_user_provider_external_id_idx').on(

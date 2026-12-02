@@ -14,4 +14,5 @@ export interface StoredMention {
   subject: Mention['subject'];
   mentionedAt: Date;
   collectedAt: Date;
+  classifiedAt: Date | null;
 }

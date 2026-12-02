@@ -53,10 +53,14 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
     await targets.recordSuccess({
       connectionId: mentionConnections.githubGuest,
       attemptedAt: earlier,
+      syncedThrough: earlier,
       truncated: false,
     });
 
-    const listed = await targets.targets({ limit: 10 });
+    const listed = await targets.targets({
+      providers: ['github', 'jira'],
+      limit: 10,
+    });
 
     expect(listed).toEqual([
       {
@@ -81,34 +85,106 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
   it('caps the list and can name one connection', async () => {
     const { targets } = MentionsDatabase.required(store);
 
-    expect(await targets.targets({ limit: 1 })).toHaveLength(1);
+    expect(
+      await targets.targets({ providers: ['github', 'jira'], limit: 1 }),
+    ).toHaveLength(1);
     expect(
       await targets.targets({
         connectionId: mentionConnections.githubGuest,
+        providers: ['github', 'jira'],
         limit: 10,
       }),
     ).toMatchObject([{ connectionId: mentionConnections.githubGuest }]);
   });
-
-  it('keeps when a read last finished through a failure, which only notes when it was tried', async () => {
-    const { targets } = MentionsDatabase.required(store);
-    await targets.recordSuccess({
-      connectionId: mentionConnections.jiraSite,
-      attemptedAt: earlier,
-      truncated: true,
-    });
-
-    await targets.recordFailure({
-      connectionId: mentionConnections.jiraSite,
-      attemptedAt: later,
-      error: 'Jira answered 500.',
-    });
-
-    expect(
-      await targets.targets({
-        connectionId: mentionConnections.jiraSite,
-        limit: 1,
-      }),
-    ).toMatchObject([{ lastAttemptedAt: later, lastSyncedAt: earlier }]);
-  });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionSyncRepository failures',
+  () => {
+    it('keeps when a read last finished through a failure, which only notes when it was tried', async () => {
+      const { targets } = MentionsDatabase.required(store);
+      await targets.recordSuccess({
+        connectionId: mentionConnections.jiraSite,
+        attemptedAt: earlier,
+        syncedThrough: earlier,
+        truncated: true,
+      });
+
+      await targets.recordFailure({
+        connectionId: mentionConnections.jiraSite,
+        attemptedAt: later,
+        error: 'Jira answered 500.',
+      });
+
+      expect(
+        await targets.targets({
+          connectionId: mentionConnections.jiraSite,
+          providers: ['github', 'jira'],
+          limit: 1,
+        }),
+      ).toMatchObject([{ lastAttemptedAt: later, lastSyncedAt: earlier }]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionSyncRepository recording',
+  () => {
+    it('keeps the moment a cut-short read stopped at, apart from when it was tried', async () => {
+      const { targets } = MentionsDatabase.required(store);
+
+      await targets.recordSuccess({
+        connectionId: mentionConnections.jiraSite,
+        attemptedAt: later,
+        syncedThrough: earlier,
+        truncated: true,
+      });
+      await targets.recordSuccess({
+        connectionId: mentionConnections.jiraSite,
+        attemptedAt: later,
+        syncedThrough: null,
+        truncated: true,
+      });
+
+      expect(
+        await targets.targets({
+          connectionId: mentionConnections.jiraSite,
+          providers: ['jira'],
+          limit: 1,
+        }),
+      ).toMatchObject([{ lastAttemptedAt: later, lastSyncedAt: earlier }]);
+    });
+
+    it('lists only the providers asked for, before the cap is applied', async () => {
+      const { targets } = MentionsDatabase.required(store);
+
+      const listed = await targets.targets({ providers: ['github'], limit: 1 });
+
+      expect(listed).toMatchObject([
+        { connectionId: mentionConnections.githubGuest },
+      ]);
+    });
+
+    it('moves a connection that was passed over behind those not yet tried', async () => {
+      const { targets } = MentionsDatabase.required(store);
+      await targets.recordSkip({
+        connectionId: mentionConnections.jiraSite,
+        attemptedAt: later,
+      });
+
+      const listed = await targets.targets({
+        providers: ['github', 'jira'],
+        limit: 10,
+      });
+
+      expect(listed.map(({ connectionId }) => connectionId)).toEqual([
+        mentionConnections.githubGuest,
+        mentionConnections.jiraSite,
+      ]);
+      expect(listed[1]).toMatchObject({
+        lastAttemptedAt: later,
+        lastSyncedAt: null,
+      });
+    });
+  },
+);

@@ -1,6 +1,5 @@
 import {
   type GuestMentionReader,
-  GuestTokenRejectedError,
   type Mention,
   type SiteMentionReader,
   TrackerRateLimitedError,
@@ -10,7 +9,9 @@ import { z } from 'zod';
 import type { RateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import type { MentionSyncOutcome } from '#src/mentions/contracts/mention-sync-outcome.ts';
 import type { MentionTarget } from '#src/mentions/contracts/mention-target.ts';
+import { MentionSyncFailures } from '#src/mentions/definitions/mention-sync-failures/mention-sync-failures.ts';
 import {
   maxMentionAgeMilliseconds,
   mentionReadOverlapMilliseconds,
@@ -19,10 +20,14 @@ import { MentionCredentialsUnreadableError } from '#src/mentions/errors.ts';
 import type { MentionSyncRepository } from '#src/mentions/repositories/mention-sync/mention-sync-repository.ts';
 import type { MentionCollection } from '#src/mentions/services/mention-collection/mention-collection.ts';
 
+interface ReadMentions {
+  mentions: Mention[];
+  truncated: boolean;
+  resumeFrom: string | null;
+}
+
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
 const maxConnectionsPerRun = 50;
-
-const statusSchema = z.object({ status: z.int() });
 
 const trackedMentionSyncPropsSchema = z.object({
   githubReader: z
@@ -50,13 +55,10 @@ const trackedMentionSyncPropsSchema = z.object({
   collection: z.custom<MentionCollection>(),
 });
 
-export type MentionSyncOutcome =
-  { status: 'synced' | 'skipped' } | { status: 'failed'; error: string };
-
 export interface MentionSync {
   /** The connections to read now, least recently tried first, at most 50. */
   dueConnectionIds(): Promise<string[]>;
-  /** Reads the connection unless it is paused until the provider's budget is back, whichever read hit the limit, in which case the outcome is `skipped`. A failed read keeps what was collected and is read again from the same moment. */
+  /** Reads the connection unless it is paused until the provider's budget is back, whichever read hit the limit, in which case the outcome is `skipped`. A failed read keeps what was collected and is read again from the same moment. A read cut short by more than one read looks at continues from where it stopped. */
   syncConnection(props: { connectionId: string }): Promise<MentionSyncOutcome>;
 }
 
@@ -88,12 +90,15 @@ export class TrackedMentionSync implements MentionSync {
   }
 
   async dueConnectionIds(): Promise<string[]> {
+    const providers = this.readableProviders();
+    if (providers.length === 0) {
+      return [];
+    }
     const targets = await this.targets.targets({
+      providers,
       limit: maxConnectionsPerRun,
     });
-    return targets
-      .filter((target) => this.reads(target))
-      .map(({ connectionId }) => connectionId);
+    return targets.map(({ connectionId }) => connectionId);
   }
 
   async syncConnection(props: {
@@ -101,9 +106,10 @@ export class TrackedMentionSync implements MentionSync {
   }): Promise<MentionSyncOutcome> {
     const [target] = await this.targets.targets({
       connectionId: props.connectionId,
+      providers: this.readableProviders(),
       limit: 1,
     });
-    if (target === undefined || !this.reads(target)) {
+    if (target === undefined) {
       return { status: 'skipped' };
     }
 
@@ -112,6 +118,10 @@ export class TrackedMentionSync implements MentionSync {
       connectionId: target.connectionId,
     });
     if (pausedUntil !== null && pausedUntil > attemptedAt) {
+      await this.targets.recordSkip({
+        connectionId: target.connectionId,
+        attemptedAt,
+      });
       return { status: 'skipped' };
     }
 
@@ -132,6 +142,11 @@ export class TrackedMentionSync implements MentionSync {
       await this.targets.recordSuccess({
         connectionId: target.connectionId,
         attemptedAt,
+        syncedThrough: TrackedMentionSync.syncedThrough({
+          target,
+          read,
+          attemptedAt,
+        }),
         truncated: read.truncated,
       });
       return { status: 'synced' };
@@ -147,16 +162,21 @@ export class TrackedMentionSync implements MentionSync {
     }
   }
 
-  private reads(target: MentionTarget): boolean {
-    return target.provider === 'github'
-      ? this.githubReader !== null && this.githubVault !== null
-      : this.jiraReader !== null && this.jiraVault !== null;
+  private readableProviders(): MentionTarget['provider'][] {
+    const providers: MentionTarget['provider'][] = [];
+    if (this.githubReader !== null && this.githubVault !== null) {
+      providers.push('github');
+    }
+    if (this.jiraReader !== null && this.jiraVault !== null) {
+      providers.push('jira');
+    }
+    return providers;
   }
 
   private async read(props: {
     target: MentionTarget;
     since: Date;
-  }): Promise<{ mentions: Mention[]; truncated: boolean }> {
+  }): Promise<ReadMentions> {
     const { target } = props;
     const since = props.since.toISOString();
     const unreadable = new MentionCredentialsUnreadableError({
@@ -214,7 +234,7 @@ export class TrackedMentionSync implements MentionSync {
     await this.targets.recordFailure({
       connectionId: target.connectionId,
       attemptedAt: props.attemptedAt,
-      error: TrackedMentionSync.describe({ error, provider: target.provider }),
+      error: MentionSyncFailures.describe({ error, provider: target.provider }),
     });
     return { status: 'failed', error: `${error.name}: ${error.message}` };
   }
@@ -230,31 +250,23 @@ export class TrackedMentionSync implements MentionSync {
     );
   }
 
-  /** What Dash records about a failed read. Only Dash's own wording passes through; a provider's error could carry request details. */
-  private static describe(props: {
-    error: Error;
-    provider: 'github' | 'jira';
-  }): string {
-    const { error } = props;
-    const provider = props.provider === 'github' ? 'GitHub' : 'Jira';
-    if (error instanceof MentionCredentialsUnreadableError) {
-      return `Dash can’t read this ${provider} connection’s stored token any more; add it again in Settings.`;
+  /** Where the next read starts from, plus the overlap it will step back by. A complete read ends where it began; a cut-short one ends where the reader stopped, so what it did not reach is still ahead, and never later than now. */
+  private static syncedThrough(props: {
+    target: MentionTarget;
+    read: ReadMentions;
+    attemptedAt: Date;
+  }): Date | null {
+    if (!props.read.truncated) {
+      return props.attemptedAt;
     }
-    if (error instanceof TrackerRateLimitedError) {
-      return `${provider}’s rate limit for this connection is used up; Dash reads again after ${error.resetAt.toISOString().slice(11, 16)} UTC.`;
+    if (props.read.resumeFrom === null) {
+      return props.target.lastSyncedAt;
     }
-    if (error instanceof GuestTokenRejectedError) {
-      return 'GitHub refused the stored token; add the organization again in Settings.';
-    }
-    const status = statusSchema.safeParse(error);
-    if (
-      status.success &&
-      (status.data.status === 401 || status.data.status === 403)
-    ) {
-      return `${provider} refused the stored credentials; add the connection again in Settings.`;
-    }
-    return status.success
-      ? `${provider} answered ${String(status.data.status)}. Dash tries again at the next sync.`
-      : `Reading ${provider} failed. Dash tries again at the next sync.`;
+    return new Date(
+      Math.min(
+        props.attemptedAt.getTime(),
+        Date.parse(props.read.resumeFrom) + mentionReadOverlapMilliseconds,
+      ),
+    );
   }
 }

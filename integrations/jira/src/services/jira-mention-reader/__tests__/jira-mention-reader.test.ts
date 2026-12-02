@@ -37,8 +37,8 @@ describe('HttpJiraMentionReader asking', () => {
     expect(String(url)).toBe(
       'https://example.atlassian.net/rest/api/3/search/jql',
     );
-    expect(sent.jql).toBe('updated >= -65m ORDER BY updated DESC');
-    expect(sent.fields).toEqual(['summary', 'comment']);
+    expect(sent.jql).toBe('updated >= -65m ORDER BY updated ASC');
+    expect(sent.fields).toEqual(['summary', 'comment', 'updated']);
   });
 });
 
@@ -160,18 +160,90 @@ describe('HttpJiraMentionReader paging', () => {
       'example.atlassian.net/comment/9',
     ]);
   });
+});
 
-  it('says it is truncated when more issues were updated than one read looks at', async () => {
+describe('HttpJiraMentionReader following pages', () => {
+  it('follows the search to its next page and keeps a mention found there', async () => {
+    const fetcher = MentionJira.answeringPages([
+      {
+        issues: [MentionJira.issue({ key: 'DL-20', comments: [] })],
+        isLast: false,
+        nextPageToken: 'page-1',
+      },
+      {
+        issues: [
+          MentionJira.issue({
+            key: 'DL-21',
+            comments: [
+              MentionJira.comment({
+                id: '21',
+                createdAt: '2026-12-01T11:55:00.000+0000',
+                mentions: ['acct-ada'],
+              }),
+            ],
+          }),
+        ],
+        isLast: true,
+      },
+    ]);
+
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read(
+      query,
+    );
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(read.mentions.map(({ externalId }) => externalId)).toEqual([
+      'example.atlassian.net/comment/21',
+    ]);
+    expect(read.truncated).toBe(false);
+    expect(read.resumeFrom).toBeNull();
+  });
+});
+
+describe('HttpJiraMentionReader resuming', () => {
+  it('says where the next read starts when more was updated than the pages it may read', async () => {
+    const fetcher = MentionJira.answeringPages(
+      [0, 1, 2, 3, 4, 5].map((page) => ({
+        issues: [
+          MentionJira.issue({
+            key: `DL-${String(30 + page)}`,
+            comments: [],
+            updated: `2026-12-01T11:${String(10 + page)}:00.000+0000`,
+          }),
+        ],
+        isLast: false,
+        nextPageToken: `page-${String(page + 1)}`,
+      })),
+    );
+
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read(
+      query,
+    );
+
+    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(read.truncated).toBe(true);
+    expect(read.resumeFrom).toBe('2026-12-01T11:14:00.000Z');
+  });
+
+  it('never resumes from before the moment it was asked to read from', async () => {
     const fetcher = MentionJira.answering({
-      issues: [],
+      issues: [
+        MentionJira.issue({
+          key: 'DL-40',
+          comments: [],
+          updated: '2026-12-01T10:00:00.000+0000',
+        }),
+      ],
       isLast: false,
-      nextPageToken: 'more',
+      nextPageToken: 'page-1',
     });
 
-    expect(
-      (await new HttpJiraMentionReader({ fetch: fetcher }).read(query))
-        .truncated,
-    ).toBe(true);
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read(
+      query,
+    );
+
+    expect(read.truncated).toBe(true);
+    expect(read.resumeFrom).toBe(query.since);
   });
 });
 

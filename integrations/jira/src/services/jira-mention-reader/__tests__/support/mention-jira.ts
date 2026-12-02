@@ -1,4 +1,9 @@
 import { vi } from 'vitest';
+import { z } from 'zod';
+
+const sentSearchSchema = z.object({
+  nextPageToken: z.string().default('page-0'),
+});
 
 export type JiraJson =
   | string
@@ -29,6 +34,18 @@ export class MentionJira {
     );
   }
 
+  /** A fetch that answers each search page in turn, a page's `nextPageToken` being its place in `pages`, and any other request with no comments. */
+  static answeringPages(pages: readonly JiraJson[]) {
+    return vi.fn<typeof fetch>(async (input, init) => {
+      if (!String(input).includes('/search/jql')) {
+        return Response.json({ comments: [] });
+      }
+      const sent = sentSearchSchema.parse(JSON.parse(String(init?.body)));
+      const token = Number(sent.nextPageToken.replace('page-', ''));
+      return Response.json(pages[token] ?? { issues: [], isLast: true });
+    });
+  }
+
   static replying(response: Response) {
     return vi.fn<typeof fetch>(async () => response);
   }
@@ -37,12 +54,14 @@ export class MentionJira {
     key: string;
     comments: readonly JiraJson[];
     commentTotal?: number;
+    updated?: string;
   }) {
     return {
       id: props.key.replace(/\D/gu, ''),
       key: props.key,
       fields: {
         summary: `Synthetic task ${props.key}`,
+        updated: props.updated ?? '2026-12-01T11:50:00.000+0000',
         comment: {
           comments: props.comments,
           total: props.commentTotal ?? props.comments.length,

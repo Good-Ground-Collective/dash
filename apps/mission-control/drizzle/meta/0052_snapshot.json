@@ -1,5 +1,5 @@
 {
-  "id": "e3b8d8ec-fbf5-46a6-8899-b4f7e63ca9c0",
+  "id": "6afa23c4-46c9-4d1c-84dd-05ad00d9d989",
   "prevId": "c8ce18e7-10f0-44de-b00e-f9c06071678d",
   "version": "7",
   "dialect": "postgresql",
@@ -5059,6 +5059,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "classified_at": {
+          "name": "classified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

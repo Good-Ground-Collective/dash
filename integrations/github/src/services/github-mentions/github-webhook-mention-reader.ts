@@ -57,13 +57,13 @@ export class GithubWebhookMentionReader implements WebhookMentionReader {
   private issueComment(payload: WebhookPayload): Mention[] {
     return this.parsed(githubIssueCommentPayloadSchema, payload, (found) => [
       GithubMentionRecord.from({
-        externalId: found.comment.node_id,
-        url: found.comment.html_url,
+        externalId: found.comment.nodeId,
+        url: found.comment.url,
         kind: 'comment',
-        author: found.comment.user,
+        author: found.comment.author,
         body: found.comment.body,
         subject: GithubWebhookMentionReader.subject(found, found.issue),
-        createdAt: found.comment.created_at,
+        createdAt: found.comment.createdAt,
       }),
     ]);
   }
@@ -71,13 +71,13 @@ export class GithubWebhookMentionReader implements WebhookMentionReader {
   private reviewComment(payload: WebhookPayload): Mention[] {
     return this.parsed(githubReviewCommentPayloadSchema, payload, (found) => [
       GithubMentionRecord.from({
-        externalId: found.comment.node_id,
-        url: found.comment.html_url,
+        externalId: found.comment.nodeId,
+        url: found.comment.url,
         kind: 'comment',
-        author: found.comment.user,
+        author: found.comment.author,
         body: found.comment.body,
-        subject: GithubWebhookMentionReader.subject(found, found.pull_request),
-        createdAt: found.comment.created_at,
+        subject: GithubWebhookMentionReader.subject(found, found.pullRequest),
+        createdAt: found.comment.createdAt,
       }),
     ]);
   }
@@ -85,13 +85,13 @@ export class GithubWebhookMentionReader implements WebhookMentionReader {
   private review(payload: WebhookPayload): Mention[] {
     return this.parsed(githubReviewPayloadSchema, payload, (found) => [
       GithubMentionRecord.from({
-        externalId: found.review.node_id,
-        url: found.review.html_url,
+        externalId: found.review.nodeId,
+        url: found.review.url,
         kind: 'review',
-        author: found.review.user,
+        author: found.review.author,
         body: found.review.body,
-        subject: GithubWebhookMentionReader.subject(found, found.pull_request),
-        createdAt: found.review.submitted_at,
+        subject: GithubWebhookMentionReader.subject(found, found.pullRequest),
+        createdAt: found.review.createdAt,
       }),
     ]);
   }
@@ -99,13 +99,13 @@ export class GithubWebhookMentionReader implements WebhookMentionReader {
   private issue(payload: WebhookPayload): Mention[] {
     return this.parsed(githubIssuePayloadSchema, payload, (found) => [
       GithubMentionRecord.from({
-        externalId: found.issue.node_id,
-        url: found.issue.html_url,
+        externalId: found.issue.nodeId,
+        url: found.issue.url,
         kind: 'description',
-        author: found.issue.user,
+        author: found.issue.author,
         body: found.issue.body,
         subject: GithubWebhookMentionReader.subject(found, found.issue),
-        createdAt: found.issue.created_at,
+        createdAt: found.issue.createdAt,
       }),
     ]);
   }
@@ -113,33 +113,33 @@ export class GithubWebhookMentionReader implements WebhookMentionReader {
   private pullRequest(payload: WebhookPayload): Mention[] {
     return this.parsed(githubPullRequestPayloadSchema, payload, (found) => [
       GithubMentionRecord.from({
-        externalId: found.pull_request.node_id,
-        url: found.pull_request.html_url,
+        externalId: found.pullRequest.nodeId,
+        url: found.pullRequest.url,
         kind: 'description',
-        author: found.pull_request.user,
-        body: found.pull_request.body,
-        subject: GithubWebhookMentionReader.subject(found, found.pull_request),
-        createdAt: found.pull_request.created_at,
+        author: found.pullRequest.author,
+        body: found.pullRequest.body,
+        subject: GithubWebhookMentionReader.subject(found, found.pullRequest),
+        createdAt: found.pullRequest.createdAt,
       }),
     ]);
   }
 
   private reviewRequest(payload: WebhookPayload): Mention[] {
     return this.parsed(githubReviewRequestPayloadSchema, payload, (found) => {
-      if (found.requested_reviewer === undefined) {
+      if (found.requestedReviewer === undefined) {
         return [];
       }
-      const { login } = found.requested_reviewer;
-      const request = found.pull_request;
+      const { login } = found.requestedReviewer;
+      const request = found.pullRequest;
       return [
         GithubMentionRecord.from({
-          externalId: `${request.node_id}:review-requested:${login.toLowerCase()}:${request.updated_at}`,
-          url: request.html_url,
+          externalId: `${request.nodeId}:review-requested:${login.toLowerCase()}:${request.updatedAt}`,
+          url: request.url,
           kind: 'review-request',
-          author: request.user,
+          author: request.author,
           body: `@${login}`,
           subject: GithubWebhookMentionReader.subject(found, request),
-          createdAt: request.updated_at,
+          createdAt: request.updatedAt,
         }),
       ];
     });
@@ -155,9 +155,9 @@ export class GithubWebhookMentionReader implements WebhookMentionReader {
   }
 
   private static subject(
-    found: { repository: { full_name: string } },
+    found: { repository: { fullName: string } },
     on: { number: number; title: string },
   ): string {
-    return `${found.repository.full_name}#${String(on.number)} ${on.title}`;
+    return `${found.repository.fullName}#${String(on.number)} ${on.title}`;
   }
 }

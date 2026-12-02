@@ -4,10 +4,11 @@ import type { MentionSyncRepository } from '#src/mentions/repositories/mention-s
 /** What a sync noted about a connection. */
 export interface RecordedMentionAttempt {
   connectionId: string;
-  outcome: 'success' | 'failure';
+  outcome: 'success' | 'failure' | 'skip';
   attemptedAt: Date;
   error?: string;
   truncated?: boolean;
+  syncedThrough?: Date | null;
 }
 
 /** Guest connections in memory, each read as often as the test asks. */
@@ -21,13 +22,15 @@ export class InMemoryMentionTargets implements MentionSyncRepository {
 
   async targets(props: {
     connectionId?: string;
+    providers: readonly MentionTarget['provider'][];
     limit: number;
   }): Promise<MentionTarget[]> {
     return this.connections
       .filter(
-        ({ connectionId }) =>
-          props.connectionId === undefined ||
-          connectionId === props.connectionId,
+        ({ connectionId, provider }) =>
+          props.providers.includes(provider) &&
+          (props.connectionId === undefined ||
+            connectionId === props.connectionId),
       )
       .slice(0, props.limit);
   }
@@ -35,13 +38,25 @@ export class InMemoryMentionTargets implements MentionSyncRepository {
   async recordSuccess(props: {
     connectionId: string;
     attemptedAt: Date;
+    syncedThrough: Date | null;
     truncated: boolean;
   }): Promise<void> {
     this.attempts.push({ ...props, outcome: 'success' });
-    this.update(props.connectionId, {
+    const change: Partial<MentionTarget> = {
       lastAttemptedAt: props.attemptedAt,
-      lastSyncedAt: props.attemptedAt,
-    });
+    };
+    if (props.syncedThrough !== null) {
+      change.lastSyncedAt = props.syncedThrough;
+    }
+    this.update(props.connectionId, change);
+  }
+
+  async recordSkip(props: {
+    connectionId: string;
+    attemptedAt: Date;
+  }): Promise<void> {
+    this.attempts.push({ ...props, outcome: 'skip' });
+    this.update(props.connectionId, { lastAttemptedAt: props.attemptedAt });
   }
 
   async recordFailure(props: {
