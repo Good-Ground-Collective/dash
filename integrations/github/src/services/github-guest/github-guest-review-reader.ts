@@ -4,7 +4,6 @@ import type {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import { githubGuestReviewsSchema } from '#src/contracts/github-guest/github-guest-response.ts';
 import { githubLastPageSchema } from '#src/contracts/github-guest/github-response-headers.ts';
 import type {
@@ -84,20 +83,12 @@ export class GithubGuestReviewReader implements GuestReviewReader {
     const parameters =
       props.page > 1 ? { ...firstPage, page: props.page } : firstPage;
 
-    try {
-      return await this.reads.get({
-        scope: props.query.connectionId,
-        route: reviewsRoute,
-        parameters,
-        token: props.query.token,
-        schema: githubGuestReviewsSchema,
-      });
-    } catch (error) {
-      const status = githubErrorStatusSchema.safeParse(error).data?.status;
-      if (status === 403 || status === 404) {
-        return null;
-      }
-      throw error;
-    }
+    return this.reads.getOrNothing({
+      scope: props.query.connectionId,
+      route: reviewsRoute,
+      parameters,
+      token: props.query.token,
+      schema: githubGuestReviewsSchema,
+    });
   }
 }

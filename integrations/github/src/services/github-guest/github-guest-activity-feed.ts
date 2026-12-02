@@ -9,7 +9,6 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import {
   type GithubGuestCheck,
   githubGuestCheckRunsSchema,
@@ -269,15 +268,14 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
     parameters: RouteParameters;
     schema: S;
   }): Promise<z.output<S> | null> {
-    try {
-      return await this.get(props);
-    } catch (error) {
-      const status = githubErrorStatusSchema.safeParse(error).data?.status;
-      if (status === 403 || status === 404) {
-        return null;
-      }
-      throw error;
-    }
+    const read = await this.reads.getOrNothing({
+      scope: props.query.connectionId,
+      route: props.route,
+      parameters: props.parameters,
+      token: props.query.token,
+      schema: props.schema,
+    });
+    return read?.data ?? null;
   }
 
   private async get<S extends z.ZodType>(props: {
