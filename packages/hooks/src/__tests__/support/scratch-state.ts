@@ -108,7 +108,11 @@ export class ScratchState {
     await writeFile(this.outboxPath(sessionId), `${lines.join('\n')}\n`);
   }
 
-  /** A relay configuration for the fake ingest at `url`, which polls every `pollMs` and exits soon after draining. */
+  /**
+   * A relay configuration for the fake ingest at `url`. It polls every `pollMs`
+   * when given and at the RelayConfig default (1 s) when omitted, and exits
+   * soon after draining.
+   */
   relayConfig(url: string, pollMs?: number): RelayConfig {
     return new RelayConfig({
       apiUrl: url,
