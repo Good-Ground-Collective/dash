@@ -1,6 +1,6 @@
 {
-  "id": "07b8ecdd-7b8f-438f-91a4-cceb03a8b915",
-  "prevId": "6431848e-5f5f-41fe-b405-311433b061e2",
+  "id": "0174fc9b-1947-41f8-bd0e-3666e62353a2",
+  "prevId": "42ac16e3-5dce-4046-b9e2-65262e2ca3a6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4998,63 +4998,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.jira_due_sync": {
-      "name": "jira_due_sync",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_attempted_at": {
-          "name": "last_attempted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_synced_at": {
-          "name": "last_synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "truncated": {
-          "name": "truncated",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "jira_due_sync_connection_id_connection_id_fk": {
-          "name": "jira_due_sync_connection_id_connection_id_fk",
-          "tableFrom": "jira_due_sync",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-
-import { isNull, sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -17,7 +14,6 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
-import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -109,56 +105,3 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
     expect(new Set(ids).size).toBe(inserted.length);
   });
 });
-
-describe.skipIf(databaseUrl === null)(
-  'migration 0054 close of leftover Needs you items',
-  () => {
-    it('closes open objective and Jira items, and leaves every other kind open', async () => {
-      const { database, needsYou } = GithubRecordsDatabase.required(store);
-      await database.orm.insert(needsYouItemTable).values([
-        { kind: 'orphaned_objective', ownerUserId: adaId, nodeId: 'node-1' },
-        {
-          kind: 'jira_due_issue',
-          ownerUserId: adaId,
-          connectionId: ownedId,
-          issueKey: 'ACME-1',
-          issueSummary: 'Fix it',
-          issueUrl: 'https://example.atlassian.net/browse/ACME-1',
-          issueDueDate: '2026-12-02',
-        },
-        { kind: 'needs_input', reportedBy, sessionId: 'asked' },
-      ]);
-      await needsYou.replaceMajorBreaks({
-        userId: adaId,
-        connectionId: ownedId,
-        broken: [
-          {
-            repository: 'acme/app',
-            workflow: 'Deploy to staging',
-            branch: 'main',
-            runNumber: 3,
-            runUrl: 'https://github.com/acme/app/actions/runs/3',
-            ranAt: new Date(),
-          },
-        ],
-        isOver: () => false,
-        idleBefore: new Date(0),
-      });
-      const close = await readFile(
-        MigrationsFolder.file('0054_close_leftover_needs_you_items.sql'),
-        'utf8',
-      );
-
-      await database.orm.execute(sql.raw(close));
-
-      const stillOpen = await database.orm
-        .select({ kind: needsYouItemTable.kind })
-        .from(needsYouItemTable)
-        .where(isNull(needsYouItemTable.resolvedAt));
-      expect(stillOpen.map(({ kind }) => kind).toSorted()).toEqual([
-        'major_break',
-        'needs_input',
-      ]);
-    });
-  },
-);
