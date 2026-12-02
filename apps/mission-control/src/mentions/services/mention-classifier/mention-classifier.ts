@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 
 import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
-import { OpenaiCost } from '#src/spend/services/openai-cost/openai-cost.ts';
+import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 import type { MentionDecision } from '#src/mentions/contracts/mention-decision.ts';
 import {
   type MentionDecisionResponse,
@@ -70,7 +70,7 @@ export class OpenAiMentionClassifier implements MentionClassifier {
       JSON.stringify(mentionDecisionQuestions),
       'utf8',
     );
-    return OpenaiCost.ceiling({
+    return OpenAiCost.ceiling({
       inputTokens: Math.ceil(
         (mentionClassificationLimits.maxInputBytes + questionBytes) /
           bytesPerToken,
@@ -81,7 +81,7 @@ export class OpenAiMentionClassifier implements MentionClassifier {
   }
 
   private decisionOf(response: MentionDecisionResponse): MentionDecision {
-    const costMicroUsd = OpenaiCost.price({
+    const costMicroUsd = OpenAiCost.price({
       tokens: response.tokens,
       prices: { ...this.prices, outputUsdPerMTok: 0 },
     });

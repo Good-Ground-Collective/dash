@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 import { briefingLimits } from '#src/briefing/definitions/briefing-limits/briefing-limits.ts';
+import { BriefingSentences } from '#src/briefing/services/briefing-sentences/briefing-sentences.ts';
 import {
   openAiPricesSchema,
   openAiTokensSchema,
 } from '#src/spend/contracts/openai-spend.ts';
-import { BriefingSentences } from '#src/briefing/services/briefing-sentences/briefing-sentences.ts';
 
 export const briefingSegmentSchema = z.object({
   text: z.string().min(1),

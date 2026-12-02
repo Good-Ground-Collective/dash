@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { OpenaiCost } from '#src/spend/services/openai-cost/openai-cost.ts';
+import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 
 const prices = {
   inputUsdPerMTok: 0.1,
@@ -8,9 +8,9 @@ const prices = {
   outputUsdPerMTok: 0.5,
 };
 
-describe('OpenaiCost', () => {
+describe('OpenAiCost', () => {
   it('prices uncached input, cached input and output at their own rates', () => {
-    const costMicroUsd = OpenaiCost.price({
+    const costMicroUsd = OpenAiCost.price({
       tokens: {
         input: 1_000_000,
         cachedInput: 400_000,
@@ -27,12 +27,12 @@ describe('OpenaiCost', () => {
     const tokens = { input: 0, cachedInput: 0, output: 1_000_000 };
 
     expect(
-      OpenaiCost.price({ tokens: { ...tokens, reasoning: 900_000 }, prices }),
-    ).toBe(OpenaiCost.price({ tokens: { ...tokens, reasoning: 0 }, prices }));
+      OpenAiCost.price({ tokens: { ...tokens, reasoning: 900_000 }, prices }),
+    ).toBe(OpenAiCost.price({ tokens: { ...tokens, reasoning: 0 }, prices }));
   });
 
   it('rounds a fraction of a micro-dollar up to a whole one', () => {
-    const costMicroUsd = OpenaiCost.price({
+    const costMicroUsd = OpenAiCost.price({
       tokens: { input: 1, cachedInput: 0, output: 0, reasoning: 0 },
       prices,
     });
@@ -41,7 +41,7 @@ describe('OpenaiCost', () => {
   });
 
   it('does not round an exact cost up through floating point error', () => {
-    const costMicroUsd = OpenaiCost.price({
+    const costMicroUsd = OpenAiCost.price({
       tokens: { input: 3_000_000, cachedInput: 0, output: 0, reasoning: 0 },
       prices: { ...prices, inputUsdPerMTok: 0.1 },
     });
@@ -50,7 +50,7 @@ describe('OpenaiCost', () => {
   });
 
   it('bounds a run by uncached input and the whole output ceiling', () => {
-    const costMicroUsd = OpenaiCost.ceiling({
+    const costMicroUsd = OpenAiCost.ceiling({
       inputTokens: 1_000_000,
       maxOutputTokens: 4_000,
       prices,
