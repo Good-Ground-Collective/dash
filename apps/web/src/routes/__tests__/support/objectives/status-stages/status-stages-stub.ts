@@ -50,6 +50,7 @@ const path = '/objectives/status-stages';
 export class StatusStagesStub {
   private readonly publish: (frame: { type: string; data: object }) => void;
   private chosen = new Map<string, StubStage>();
+  private failing = false;
 
   constructor(props: {
     publish: (frame: { type: string; data: object }) => void;
@@ -59,6 +60,16 @@ export class StatusStagesStub {
 
   reset(): void {
     this.chosen = new Map();
+    this.failing = false;
+  }
+
+  /** `POST /objectives/__stub/fail-status-change` makes the next change or reset answer 500 and save nothing. */
+  hook(url: URL): StubJson | null {
+    if (url.pathname !== '/objectives/__stub/fail-status-change') {
+      return null;
+    }
+    this.failing = true;
+    return { status: 200, body: { failing: true } };
   }
 
   /** The stage the person chose for a status of the source, or the stage the task already has. */
@@ -82,6 +93,10 @@ export class StatusStagesStub {
     body: string;
     sources: readonly StubStatusSource[];
   }): StubJson {
+    if (props.method !== 'GET' && this.failing) {
+      this.failing = false;
+      return { status: 500, body: { code: 'UNAVAILABLE' } };
+    }
     if (props.method === 'PUT') {
       const change = changeSchema.parse(JSON.parse(props.body || '{}'));
       return this.change({ ...change, sources: props.sources });
@@ -151,7 +166,6 @@ export class StatusStagesStub {
     };
   }
 
-  /** Whether the stub answers `pathname`. */
   static handles(pathname: string): boolean {
     return pathname === path;
   }
@@ -159,10 +173,12 @@ export class StatusStagesStub {
   /** What Settings lists in the objectives scenario: one source per GitHub Project, and the Jira site when the scenario has one. */
   static sources(scenario: string): StubStatusSource[] {
     const github = ['populated', 'sync-error', 'with-jira'].includes(scenario);
+
     const tasksOf = (item: StubObjective) => [
       ...(item.tasks ?? []),
       ...(item.epics ?? []).flatMap(({ tasks }) => tasks ?? []),
     ];
+
     const projects = ObjectivesItems.initiatives().map((item) => ({
       connectionId: acmeConnectionId,
       provider: 'github',
@@ -171,6 +187,7 @@ export class StatusStagesStub {
       account: 'acme-labs',
       tasks: tasksOf(item),
     }));
+
     const site = {
       connectionId: jiraConnectionId,
       provider: 'jira',
@@ -179,6 +196,7 @@ export class StatusStagesStub {
       account: 'Ada Example',
       tasks: JiraObjectivesItems.initiatives().flatMap(tasksOf),
     };
+
     return [
       ...(github ? projects : []),
       ...(scenario === 'with-jira' ? [site] : []),

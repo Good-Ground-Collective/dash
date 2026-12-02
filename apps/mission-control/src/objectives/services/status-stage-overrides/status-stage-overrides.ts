@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
+import type { Transaction } from '#src/platform/services/replaced-rows/replaced-rows.ts';
 import type { StatusStageRepository } from '#src/objectives/repositories/status-stages/status-stage-repository.ts';
 import { StatusScopedRecords } from '#src/objectives/services/status-stage-overrides/status-scoped-records.ts';
 
@@ -16,6 +17,7 @@ export interface StatusStageOverrides {
     connectionId: string;
     provider: string;
     records: ObjectiveRecords;
+    transaction?: Transaction | undefined;
   }): Promise<ObjectiveRecords>;
 }
 
@@ -34,16 +36,17 @@ export class TrackedStatusStageOverrides implements StatusStageOverrides {
     connectionId: string;
     provider: string;
     records: ObjectiveRecords;
+    transaction?: Transaction | undefined;
   }): Promise<ObjectiveRecords> {
+    const { connectionId, transaction } = props;
     const scoped = new StatusScopedRecords(props);
     await this.statusStages.recordSeen({
-      connectionId: props.connectionId,
+      connectionId,
       statuses: scoped.statuses(),
+      transaction,
     });
     return scoped.withOverrides(
-      await this.statusStages.overridesOf({
-        connectionId: props.connectionId,
-      }),
+      await this.statusStages.overridesOf({ connectionId, transaction }),
     );
   }
 }

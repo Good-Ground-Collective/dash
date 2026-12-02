@@ -27,7 +27,9 @@ interface StatusCarrier {
  * One read’s objectives with each status filed under the Jira site or GitHub Project it
  * belongs to, which is the list its owner maps on Settings. A Jira site maps every initiative,
  * epic and ticket by one list. A GitHub Project maps its open epics and tickets; the Project
- * itself, a closed issue and anything outside a Project have no Status to map.
+ * itself, a closed issue and anything outside a Project have no Status to map. An epic in
+ * several Projects belongs to the first one, the Project whose Status the tracker read, and so
+ * do its tickets.
  */
 export class StatusScopedRecords {
   private readonly provider: string;
@@ -38,11 +40,8 @@ export class StatusScopedRecords {
     const parsed = statusScopedRecordsPropsSchema.parse(props);
     this.provider = parsed.provider;
     this.records = parsed.records;
-    this.projectOfEpic = new Map(
-      this.records.placements.map(({ epicNodeId, initiativeNodeId }) => [
-        epicNodeId,
-        initiativeNodeId,
-      ]),
+    this.projectOfEpic = StatusScopedRecords.owningProjects(
+      this.records.placements,
     );
   }
 
@@ -137,6 +136,18 @@ export class StatusScopedRecords {
     return ticket.state === 'open'
       ? (this.projectOfEpic.get(ticket.epicNodeId) ?? null)
       : null;
+  }
+
+  private static owningProjects(
+    placements: ObjectiveRecords['placements'],
+  ): ReadonlyMap<string, string> {
+    const owners = new Map<string, string>();
+    for (const { epicNodeId, initiativeNodeId } of placements) {
+      if (!owners.has(epicNodeId)) {
+        owners.set(epicNodeId, initiativeNodeId);
+      }
+    }
+    return owners;
   }
 
   private static key(scopeNodeId: string, statusName: string): string {

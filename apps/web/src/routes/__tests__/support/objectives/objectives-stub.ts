@@ -51,7 +51,8 @@ interface StubJson {
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed, the
  * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
- * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event, and
+ * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
+ * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
  * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
@@ -136,8 +137,8 @@ export class ObjectivesStub {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
     }
-    const orphaned = this.orphans.hook(url);
-    if (orphaned !== null) return orphaned;
+    const hooked = this.orphans.hook(url) ?? this.statusStages.hook(url);
+    if (hooked !== null) return hooked;
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }

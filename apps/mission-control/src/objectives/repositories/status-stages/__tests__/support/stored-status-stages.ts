@@ -8,6 +8,7 @@ import {
   objectiveEpicTable,
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+import type { ObjectiveRestage } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { DrizzleStatusStageRepository } from '#src/objectives/repositories/status-stages/status-stage-repository.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
@@ -48,22 +49,33 @@ export class StoredStatusStages {
     });
   }
 
-  /** What a reconcile of the connection does: applies the owner’s choices, then stores the read. */
+  /** What a reconcile of the connection does: stores the read, with the owner’s choices applied inside the store. */
   async read(props: {
     connectionId: string;
     provider: string;
     records: ObjectiveRecords;
+    restage?: ObjectiveRestage;
   }): Promise<void> {
-    const records = await new TrackedStatusStageOverrides({
-      statusStages: this.repository(),
-    }).apply(props);
     await this.database.writer.replace({
       connectionId: props.connectionId,
-      records,
+      records: props.records,
+      restage: props.restage ?? this.restaging(props),
       truncated: false,
       droppedKeys: [],
       syncedAt: fixedNow,
     });
+  }
+
+  /** The restage a reconcile passes the writer. */
+  restaging(props: {
+    connectionId: string;
+    provider: string;
+  }): ObjectiveRestage {
+    const overrides = new TrackedStatusStageOverrides({
+      statusStages: this.repository(),
+    });
+    return ({ records, transaction }) =>
+      overrides.apply({ ...props, records, transaction });
   }
 
   /** The stage of every stored epic and ticket, by node id. */
@@ -106,6 +118,34 @@ export class StoredStatusStages {
           ...refinement,
         }),
       ]),
+      activity: [],
+      truncated: false,
+    });
+  }
+
+  /** One epic in both Projects, north first, with an open ticket, each in “Ready for Refinement”. */
+  static sharedEpic(): ObjectiveRecords {
+    const { initiative, epic, ticket } = ObjectivesFixtures;
+    return TrackerRecords.from({
+      initiatives: [
+        initiative({ externalId: 'PVT_north', title: 'North' }),
+        initiative({ externalId: 'PVT_south', title: 'South' }),
+      ],
+      epics: [
+        epic({
+          externalId: 'E_shared',
+          initiativeIds: ['PVT_north', 'PVT_south'],
+          ...refinement,
+        }),
+      ],
+      tickets: [
+        ticket({
+          externalId: 'T_shared',
+          epicId: 'E_shared',
+          position: 0,
+          ...refinement,
+        }),
+      ],
       activity: [],
       truncated: false,
     });

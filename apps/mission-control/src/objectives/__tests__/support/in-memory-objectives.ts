@@ -18,6 +18,7 @@ import type {
 import type {
   ObjectiveRecordWriter,
   ObjectiveReplacement,
+  ObjectiveRestage,
 } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 
 interface StoredSync {
@@ -103,6 +104,7 @@ export class InMemoryObjectiveRecords
   async replace(props: {
     connectionId: string;
     records: ObjectiveRecords;
+    restage?: ObjectiveRestage;
     truncated: boolean;
     droppedKeys: readonly string[];
     syncedAt: Date;
@@ -122,7 +124,8 @@ export class InMemoryObjectiveRecords
       truncated: props.truncated,
       droppedKeys: [...props.droppedKeys],
       rateLimitedUntil: null,
-      records: props.records,
+      records:
+        (await props.restage?.({ records: props.records })) ?? props.records,
     });
     return { applied: true, orphaned: this.orphaned, restored: this.restored };
   }

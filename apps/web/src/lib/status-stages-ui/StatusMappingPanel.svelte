@@ -40,8 +40,11 @@
     }
   };
 
-  const run = async (work: () => Promise<StatusStageOutcome>, done: string) => {
-    if (busy) return;
+  const run = async (
+    work: () => Promise<StatusStageOutcome>,
+    done: string,
+  ): Promise<StatusStageOutcome | null> => {
+    if (busy) return null;
     busy = true;
     problem = null;
     saved = null;
@@ -49,6 +52,7 @@
     show(outcome);
     if (outcome.kind === 'lists') saved = done;
     busy = false;
+    return outcome;
   };
 
   const target = (list: StatusStageList, status: StatusStage) => ({
@@ -120,15 +124,17 @@
                   id={fieldId}
                   value={stageOf(status)}
                   disabled={busy || !mounted}
-                  onchange={(event) => {
-                    const stage = workItemStageSchema.parse(
-                      event.currentTarget.value,
-                    );
-                    void run(
+                  onchange={async (event) => {
+                    const select = event.currentTarget;
+                    const stage = workItemStageSchema.parse(select.value);
+                    const outcome = await run(
                       async () =>
                         flow.change({ ...target(list, status), stage }),
                       `${status.statusName} is now ${StageLabels.of(stage)}.`,
                     );
+                    if (outcome !== null && outcome.kind !== 'lists') {
+                      select.value = stageOf(status);
+                    }
                   }}
                 >
                   {#each StageLabels.ORDER as stage (stage)}

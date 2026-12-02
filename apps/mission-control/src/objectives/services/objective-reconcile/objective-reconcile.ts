@@ -155,11 +155,14 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
       const snapshot = await tracker.read(target);
       const { applied, orphaned, restored } = await this.writer.replace({
         connectionId: target.connectionId,
-        records: await this.statusStageOverrides.apply({
-          connectionId: target.connectionId,
-          provider: target.provider,
-          records: TrackerRecords.from(snapshot),
-        }),
+        records: TrackerRecords.from(snapshot),
+        restage: ({ records, transaction }) =>
+          this.statusStageOverrides.apply({
+            connectionId: target.connectionId,
+            provider: target.provider,
+            records,
+            transaction,
+          }),
         truncated: snapshot.truncated,
         droppedKeys: snapshot.droppedKeys ?? [],
         syncedAt: attemptedAt,

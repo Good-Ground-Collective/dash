@@ -160,6 +160,66 @@ describe('StatusScopedRecords record fields', () => {
   });
 });
 
+describe('StatusScopedRecords for an epic in several Projects', () => {
+  const { initiative, epic, ticket } = ObjectivesFixtures;
+  const records = TrackerRecords.from({
+    initiatives: [
+      initiative({ externalId: 'PVT_north', title: 'North' }),
+      initiative({ externalId: 'PVT_south', title: 'South' }),
+    ],
+    epics: [
+      epic({
+        externalId: 'E_shared',
+        initiativeIds: ['PVT_north', 'PVT_south'],
+        ...refinement,
+      }),
+    ],
+    tickets: [
+      ticket({
+        externalId: 'T_shared',
+        epicId: 'E_shared',
+        position: 0,
+        ...refinement,
+      }),
+    ],
+    activity: [],
+    truncated: false,
+  });
+  const scoped = new StatusScopedRecords({ provider: 'github', records });
+
+  it('files the epic and its tickets under the first Project only', () => {
+    expect(scoped.statuses()).toEqual([
+      {
+        scopeNodeId: 'PVT_north',
+        statusName: 'Ready for Refinement',
+        defaultStage: 'todo',
+      },
+    ]);
+  });
+
+  it('restages them for a choice on the first Project and ignores one on the other', () => {
+    const choice = (scopeNodeId: string) => [
+      {
+        scopeNodeId,
+        statusName: 'Ready for Refinement',
+        stage: 'done' as const,
+      },
+    ];
+
+    const north = scoped.withOverrides(choice('PVT_north'));
+    const south = scoped.withOverrides(choice('PVT_south'));
+
+    expect([north.epics[0]?.stage, north.tickets[0]?.stage]).toEqual([
+      'done',
+      'done',
+    ]);
+    expect([south.epics[0]?.stage, south.tickets[0]?.stage]).toEqual([
+      'todo',
+      'todo',
+    ]);
+  });
+});
+
 describe('StatusScopedRecords on a Jira site', () => {
   it('maps a Jira site’s initiatives, epics and tickets by one list for the whole site', () => {
     const records = Records.twoProjects({

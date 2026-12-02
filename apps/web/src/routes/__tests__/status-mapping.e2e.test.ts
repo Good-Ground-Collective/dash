@@ -177,6 +177,27 @@ test('Reset to default clears the choice and Objectives shows the default stage 
   await expect(passkeys).toContainText('4 of 6 done · 1 in review');
 });
 
+test('a change Mission Control refuses shows the problem and the row keeps the stage it had', async () => {
+  await StatusMapping.open();
+  const progress = StatusMapping.row({
+    title: 'Public launch',
+    status: 'In Progress',
+  }).getByRole('combobox');
+  await expect(progress).toHaveValue('doing');
+  await settings.request.post(
+    `${missionControl}/objectives/__stub/fail-status-change`,
+  );
+
+  await progress.selectOption('done');
+
+  await expect(
+    StatusMapping.panel().getByRole('alert').filter({
+      hasText: 'couldn’t save the stage for In Progress',
+    }),
+  ).toBeVisible();
+  await expect(progress).toHaveValue('doing');
+});
+
 test('a status first seen later appears by itself with its default stage', async () => {
   await StatusMapping.open();
   await expect(StatusMapping.tracker('acme.atlassian.net')).toHaveCount(0);

@@ -1,10 +1,4 @@
-import {
-  pgTable,
-  primaryKey,
-  text,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
@@ -28,7 +22,6 @@ export const trackerStatusStageTable = pgTable(
     statusName: text('status_name').notNull(),
     defaultStage: text('default_stage', stageEnum).notNull(),
     overrideStage: text('override_stage', stageEnum),
-    seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     primaryKey({
