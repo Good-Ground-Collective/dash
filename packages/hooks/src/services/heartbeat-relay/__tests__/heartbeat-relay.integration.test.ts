@@ -116,3 +116,21 @@ describe('OutboxHeartbeatRelay handing over to a waiting bench daemon', () => {
     expect(ingest.requests).toBe(0);
   });
 });
+
+describe('FakeTimers.runUntil', () => {
+  it('keeps fake time still while the relay waits on a slow Mission Control', async () => {
+    await state.writeTurns(1);
+    ingest.holdResponses();
+    const startedAt = Date.now();
+
+    const running = FakeTimers.runUntil(TestRelay.start());
+    await ingest.untilRequestHeld();
+    await FakeTimers.untilTurnsPass(20);
+    expect(Date.now()).toBe(startedAt);
+    ingest.releaseResponses();
+
+    expect(await running).toBe('drained');
+    expect(ingest.requests).toBe(1);
+    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+  });
+});

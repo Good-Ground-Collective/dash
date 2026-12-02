@@ -17,8 +17,10 @@ const outboxHeartbeatRelayPropsSchema = z.object({
   pollMs: z
     .int()
     .positive()
-    .default(1_000)
-    .describe('How often a caught-up relay looks for new outbox lines.'),
+    .optional()
+    .describe(
+      "How often a caught-up relay looks for new outbox lines. Defaults to the relay configuration's.",
+    ),
   minBackoffMs: z.int().positive().default(1_000),
   maxBackoffMs: z
     .int()
@@ -69,7 +71,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
 
     this.config = valid.config;
     this.relayConfig = valid.relayConfig;
-    this.pollMs = valid.pollMs;
+    this.pollMs = valid.pollMs ?? valid.relayConfig.pollMs;
     this.minBackoffMs = valid.minBackoffMs;
     this.maxBackoffMs = valid.maxBackoffMs;
     this.log = new FileHookLog({ logPath: valid.config.relayLogPath });
