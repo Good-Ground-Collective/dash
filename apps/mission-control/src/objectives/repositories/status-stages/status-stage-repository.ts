@@ -189,7 +189,7 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
     });
   }
 
-  /** Locks the connection's stored read, so a read in flight finishes storing first. False when the connection is not the person’s. */
+  /** Locks the connection's stored read, so a read in flight finishes storing first. False when the connection is not the person’s or has no stored read yet. */
   private async lockOwned(props: {
     transaction: Transaction;
     connectionId: string;
@@ -209,16 +209,12 @@ export class DrizzleStatusStageRepository implements StatusStageRepository {
       return false;
     }
 
-    await transaction
-      .insert(objectiveSyncTable)
-      .values({ connectionId, lastAttemptedAt: new Date() })
-      .onConflictDoNothing();
-    await transaction
+    const locked = await transaction
       .select({ connectionId: objectiveSyncTable.connectionId })
       .from(objectiveSyncTable)
       .where(eq(objectiveSyncTable.connectionId, connectionId))
       .for('update');
-    return true;
+    return locked.length > 0;
   }
 
   /** The person’s statuses with the connection and Project each belongs to, in the order Settings lists them. */

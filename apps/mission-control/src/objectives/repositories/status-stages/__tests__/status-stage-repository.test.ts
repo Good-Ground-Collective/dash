@@ -19,6 +19,7 @@ import {
   refinement,
   StoredStatusStages,
 } from '#src/objectives/repositories/status-stages/__tests__/support/stored-status-stages.ts';
+import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -270,5 +271,20 @@ describe.skipIf(databaseUrl === null)('clearing and refusing', () => {
     expect([others, unseen]).toEqual([false, false]);
     expect(await stored.stages()).toEqual(todoEverywhere);
     expect(await repository.overridesOf({ connectionId: ownedId })).toEqual([]);
+  });
+
+  it('refuses a change on an owned connection that has no stored read, and stores nothing for it', async () => {
+    const repository = stored.repository();
+
+    const refused = await repository.setOverride({
+      ...north,
+      userId: adaId,
+      stage: 'done',
+    });
+
+    expect(refused).toBe(false);
+    expect(
+      await stored.database.database.orm.select().from(objectiveSyncTable),
+    ).toEqual([]);
   });
 });
