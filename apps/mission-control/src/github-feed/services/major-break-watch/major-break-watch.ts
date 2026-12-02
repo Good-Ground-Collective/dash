@@ -20,7 +20,7 @@ export interface MajorBreakRead {
 
 /** Turns what a read found into the major breaks the person has open. */
 export interface MajorBreakWatch {
-  /** Raises each workflow the person watches whose latest run on its repository's default branch failed, and clears the ones that have passed since or that the person no longer watches. */
+  /** Raises each workflow the person watches whose latest run on its repository's default branch failed, and clears the ones that have passed since or that the person no longer watches or whose repository is archived or gone from the read. */
   settle(read: MajorBreakRead): Promise<void>;
 }
 
@@ -33,8 +33,11 @@ const ruleMajorBreakWatchPropsSchema = z.object({
 /**
  * Decides what a major break is from the person's watched-check rules: a failing run, on
  * the default branch, of a workflow a rule matches in that repository. The next passing run
- * of the workflow on that branch ends it, as does the person ceasing to watch the workflow.
- * A workflow with no run on the newest commit, or one still running, ends nothing.
+ * of the workflow on that branch ends it, as does the person ceasing to watch the workflow
+ * and the repository being archived or no longer in the read. A workflow with no run on the
+ * newest commit, or one still running, ends nothing, and neither does a workflow that was
+ * renamed or removed, since a read shows only failing and passing runs and can't tell those
+ * from a workflow that has not run lately.
  */
 export class RuleMajorBreakWatch implements MajorBreakWatch {
   private readonly checks: Pick<
@@ -66,13 +69,20 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
       watched,
     });
     const passing = RuleMajorBreakWatch.passing(read);
+    const readable = new Set(
+      read.records.repositories
+        .filter(({ archived }) => !archived)
+        .map(({ fullName }) => fullName),
+    );
 
     await this.attention.replace({
       userId: read.userId,
       connectionId: read.connectionId,
       broken,
       isOver: (workflow) =>
-        passing.has(RuleMajorBreakWatch.keyOf(workflow)) || !watched(workflow),
+        passing.has(RuleMajorBreakWatch.keyOf(workflow)) ||
+        !watched(workflow) ||
+        !readable.has(workflow.repository),
     });
   }
 

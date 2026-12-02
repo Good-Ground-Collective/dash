@@ -38,10 +38,9 @@ export const liveNeedsYouPropsSchema = z.object({
 
 export type LiveNeedsYouProps = z.input<typeof liveNeedsYouPropsSchema>;
 
-/** The items Mission Control holds open for the signed-in person, as the shell shows them. A lost agent's item is among them for the Agents page's Dismiss, though Needs you does not count it. Read `items` and `count` inside a reactive scope. */
+/** The items Mission Control holds open for the signed-in person, as the shell shows them. A lost agent's item is among them for the Agents page's Dismiss, though Needs you does not show it: `NeedsYouSelection` picks what Needs you shows and counts. Read `items` inside a reactive scope. */
 export interface NeedsYouFeed {
   readonly items: readonly NeedsYouItem[];
-  readonly count: number;
   /** Where the item's agent is running, such as “claude-code on studio-mini”. `null` until its session is known. */
   where(item: NeedsYouItem): string | null;
   /** Replaces the list with what the server just rendered, unless a live event landed since the last read of the list. Then the snapshot may be older than the event, so the list is read again instead. `null` is a client navigation, where the server skipped the read: the list stays as it is. */
@@ -85,11 +84,6 @@ export class LiveNeedsYou implements NeedsYouFeed {
   get items(): readonly NeedsYouItem[] {
     this.track();
     return this.open.items;
-  }
-
-  get count(): number {
-    this.track();
-    return this.open.count;
   }
 
   where(item: NeedsYouItem): string | null {

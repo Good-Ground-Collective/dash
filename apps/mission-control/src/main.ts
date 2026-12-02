@@ -4,6 +4,7 @@ import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
 import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
+import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
 import { NeedsYouObjectiveAttention } from '#src/agents/services/needs-you-objective-attention/needs-you-objective-attention.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { AuthModule } from '#src/auth/module.ts';
@@ -94,6 +95,7 @@ const vaults = new TokenVaults({ database, secrets: config });
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const liveEvents = new InProcessLiveEvents();
 const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
+const needsYouAttention = { items: needsYouItems, liveEvents };
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
   identity: auth.identity,
@@ -106,7 +108,7 @@ const githubFeed = new GithubFeedModule({
   watchedChecks: new DrizzleWatchedChecksRepository({ database }),
   webhookEvents,
   liveEvents,
-  needsYou: needsYouItems,
+  majorBreakAttention: new NeedsYouMajorBreakAttention(needsYouAttention),
   guestTokens: vaults.githubGuests,
 });
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
@@ -117,10 +119,7 @@ const objectives = new ObjectivesModule({
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
   ...ObjectivesModule.storedIn({ database }),
-  attention: new NeedsYouObjectiveAttention({
-    items: needsYouItems,
-    liveEvents,
-  }),
+  attention: new NeedsYouObjectiveAttention(needsYouAttention),
   tracking: ObjectiveTracking.on({ database, integrations, vaults }),
   liveEvents,
 });

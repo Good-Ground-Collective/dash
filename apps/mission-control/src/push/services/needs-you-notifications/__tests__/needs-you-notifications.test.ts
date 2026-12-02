@@ -153,7 +153,7 @@ describe('NeedsYouNotifications titles', () => {
 });
 
 describe('NeedsYouNotifications for a session that stopped responding', () => {
-  it('names the agent and says it stopped', () => {
+  it('names the agent, says it stopped and opens the Agents page without the Needs you panel', () => {
     const notification = Worded.of(
       NeedsYouEvents.needsInput({ kind: 'stopped_responding', question: null }),
     );
@@ -161,7 +161,7 @@ describe('NeedsYouNotifications for a session that stopped responding', () => {
     expect(notification).toEqual({
       title: 'Studio Mac',
       body: 'Stopped responding',
-      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1`,
     });
   });
 });

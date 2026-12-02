@@ -37,6 +37,19 @@ export type SyncOutcome =
   | { status: 'skipped' | 'stale' }
   | { status: 'failed'; error: string };
 
+export const sourcedGithubReconcilePropsSchema = z.object({
+  sources: z.custom<readonly GithubSource[]>(Array.isArray),
+  reader: z.custom<GithubRecordReader>(),
+  writer: z.custom<GithubRecordWriter>(),
+  majorBreaks: z
+    .custom<MajorBreakWatch>()
+    .describe('Settles the person’s major breaks after each stored read.'),
+});
+
+export type SourcedGithubReconcileProps = z.input<
+  typeof sourcedGithubReconcilePropsSchema
+>;
+
 export interface StaleConnection {
   connectionId: string;
   lastSyncedAt: Date;
@@ -70,16 +83,12 @@ export class SourcedGithubReconcile implements GithubReconcile {
   private readonly majorBreaks: MajorBreakWatch;
   private readonly errorDescriber = new RedactingErrorDescriber();
 
-  constructor(props: {
-    sources: readonly GithubSource[];
-    reader: GithubRecordReader;
-    writer: GithubRecordWriter;
-    majorBreaks: MajorBreakWatch;
-  }) {
-    this.sources = props.sources;
-    this.reader = props.reader;
-    this.writer = props.writer;
-    this.majorBreaks = props.majorBreaks;
+  constructor(props: SourcedGithubReconcileProps) {
+    const parsed = sourcedGithubReconcilePropsSchema.parse(props);
+    this.sources = parsed.sources;
+    this.reader = parsed.reader;
+    this.writer = parsed.writer;
+    this.majorBreaks = parsed.majorBreaks;
   }
 
   async staleConnections(): Promise<StaleConnection[]> {

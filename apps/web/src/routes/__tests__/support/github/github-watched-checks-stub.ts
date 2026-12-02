@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { WatchPattern } from '#lib/watched-checks/watch-pattern.ts';
 import type { StubBranch } from './github-feed-branches.ts';
 
 interface StubJson {
@@ -122,10 +123,10 @@ export class GithubWatchedChecksStub {
     }
     return this.rules.some(
       ({ repository, pattern }) =>
-        (repository === '*' || props.repository.endsWith(`/${repository}`)) &&
-        (pattern.endsWith('*')
-          ? props.checkName.startsWith(pattern.slice(0, -1))
-          : props.checkName === pattern),
+        WatchPattern.coversRepository({
+          pattern: repository,
+          repository: props.repository,
+        }) && WatchPattern.matches({ pattern, checkName: props.checkName }),
     )
       ? 'rule'
       : null;

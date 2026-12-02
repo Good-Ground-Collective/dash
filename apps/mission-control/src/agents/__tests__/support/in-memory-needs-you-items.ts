@@ -22,6 +22,9 @@ import type {
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 
+/** The most open items of one group a person is answered. */
+const openItemLimit = 100;
+
 /** Needs you items in memory, holding at most one open item per session or subagent as the Drizzle repository does. */
 export class InMemoryNeedsYouItems
   implements NeedsYouItemRepository, InMemoryRollbackParticipant
@@ -216,8 +219,9 @@ export class InMemoryNeedsYouItems
     );
   }
 
+  /** The 100 newest open items that are not lost agents plus the 100 newest lost agents, newest first together, as the Drizzle listing limits them. */
   async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
-    return this.items
+    const visible = this.items
       .filter(
         (item) =>
           item.resolvedAt === null &&
@@ -226,6 +230,15 @@ export class InMemoryNeedsYouItems
             this.breakSources.get(item.id)?.userId === props.userId ||
             this.jiraSources.get(item.id)?.userId === props.userId),
       )
+      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+    const lost = visible.filter((item) => item.kind === 'stopped_responding');
+    const attention = visible.filter(
+      (item) => item.kind !== 'stopped_responding',
+    );
+    return [
+      ...attention.slice(0, openItemLimit),
+      ...lost.slice(0, openItemLimit),
+    ]
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
       .map((item) =>
         InMemoryNeedsYouItems.isAgentItem(item)

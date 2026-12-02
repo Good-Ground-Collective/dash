@@ -8,15 +8,18 @@ import {
   it,
 } from 'vitest';
 
-import type { BrokenWorkflow } from '#src/github-feed/contracts/major-break.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import {
-  JiraDueDatabase,
-  jiraPeople,
-  jiraSites,
-} from '#src/jira-due/__tests__/support/jira-due-database.ts';
+  adaId,
+  graceId,
+  guestId,
+  ownedId,
+} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import type { BrokenWorkflow } from '#src/github-feed/contracts/major-break.ts';
 
 const databaseUrl = inject('databaseUrl');
-let store: JiraDueDatabase | undefined;
+let store: GithubRecordsDatabase | undefined;
 
 const deploy: BrokenWorkflow = {
   repository: 'acme/lps-api',
@@ -40,17 +43,17 @@ class AdaReads {
     over?: string[];
     connectionId?: string;
   }) {
-    return JiraDueDatabase.required(store).needsYou.replaceMajorBreaks({
-      userId: jiraPeople.ada,
-      connectionId: props.connectionId ?? jiraSites.adaExample,
+    return GithubRecordsDatabase.required(store).needsYou.replaceMajorBreaks({
+      userId: adaId,
+      connectionId: props.connectionId ?? ownedId,
       broken: props.broken,
       isOver: ({ repository }) => props.over?.includes(repository) ?? false,
     });
   }
 
   static async openRepositories(): Promise<string[]> {
-    const open = await JiraDueDatabase.required(store).needsYou.listOpen({
-      userId: jiraPeople.ada,
+    const open = await GithubRecordsDatabase.required(store).needsYou.listOpen({
+      userId: adaId,
     });
     return open.flatMap((item) =>
       item.kind === 'major_break' ? [item.workflow.repository] : [],
@@ -60,7 +63,7 @@ class AdaReads {
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
-    store = await JiraDueDatabase.open({
+    store = await GithubRecordsDatabase.open({
       serverUrl: databaseUrl,
       name: 'dash_test_needs_you_item_major_breaks',
     });
@@ -69,15 +72,10 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await store?.reset();
-  await store?.addSite({
-    id: jiraSites.adaExample,
-    connectedBy: jiraPeople.ada,
-  });
-  await store?.addSite({
-    id: jiraSites.adaOther,
-    connectedBy: jiraPeople.ada,
-    site: 'other.atlassian.net',
-  });
+  await store?.database.orm
+    .insert(userTable)
+    .values({ id: graceId, name: 'Grace', email: 'grace@example.com' })
+    .onConflictDoNothing();
 });
 
 afterAll(async () => {
@@ -167,7 +165,7 @@ describe.skipIf(databaseUrl === null)('Major break resolving', () => {
     await AdaReads.replace({ broken: [deploy] });
 
     await AdaReads.replace({
-      connectionId: jiraSites.adaOther,
+      connectionId: guestId,
       broken: [],
       over: ['acme/lps-api'],
     });
@@ -180,8 +178,8 @@ describe.skipIf(databaseUrl === null)('Major break visibility', () => {
   it('lists an item only to the person it was raised for', async () => {
     await AdaReads.replace({ broken: [deploy] });
 
-    const { needsYou } = JiraDueDatabase.required(store);
+    const { needsYou } = GithubRecordsDatabase.required(store);
 
-    expect(await needsYou.listOpen({ userId: jiraPeople.grace })).toEqual([]);
+    expect(await needsYou.listOpen({ userId: graceId })).toEqual([]);
   });
 });

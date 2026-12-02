@@ -1,3 +1,4 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -10,6 +11,8 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
+import { SourcedGithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 
 const unclaimedId = '40000000-0000-4000-8000-000000000001';
 const uninstalledId = '40000000-0000-4000-8000-000000000002';
@@ -31,6 +34,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('GithubReconcile syncConnection', () => {
@@ -304,5 +308,34 @@ describe('GithubReconcile staleConnections eligibility', () => {
     vi.setSystemTime(new Date(fixedNow.getTime() + 46 * 60_000));
 
     expect(await harness.module.reconcile.staleConnections()).toHaveLength(50);
+  });
+});
+
+describe('GithubReconcile when settling major breaks fails', () => {
+  it('still stores the read as synced and logs the error without rethrowing', async () => {
+    const { feed, linkedAccounts, records, watchedChecks } =
+      await Reconciling.linked();
+    const logged = vi
+      .spyOn(Object.getPrototypeOf(DBOS.logger), 'error')
+      .mockReturnValue(undefined);
+    const sources = [
+      new OwnedGithubSource({ feed, linkedAccounts, watchedChecks }),
+    ];
+    const majorBreaks = {
+      settle: () => Promise.reject(new Error('Needs you is down')),
+    };
+
+    const outcome = await new SourcedGithubReconcile({
+      sources,
+      reader: records,
+      writer: records,
+      majorBreaks,
+    }).syncConnection({ connectionId: ownedId });
+
+    expect(outcome).toMatchObject({ status: 'synced' });
+    expect(records.syncs.get(ownedId)?.records?.pullRequests).toHaveLength(2);
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining('Needs you is down'),
+    );
   });
 });

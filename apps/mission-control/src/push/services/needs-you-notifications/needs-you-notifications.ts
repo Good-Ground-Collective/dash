@@ -13,10 +13,13 @@ const ellipsis = '…';
 /**
  * Words a notification for a Needs you item that was just opened. The wording follows the
  * item's kind: a question an agent asked, a session that stopped responding, an objective
- * that needs a decision, or a workflow failing on its default branch. A kind this code does not know still gets a plain notification, so a
- * new kind reaches people before anyone teaches this class about it. Clicking one opens Dash
- * with the Needs you panel showing: on the Agents page focused on the item's session when it
- * has one, else on Home.
+ * that needs a decision, or a workflow failing on its default branch. A kind this code does
+ * not know still gets a plain notification, so a new kind reaches people before anyone
+ * teaches this class about it.
+ *
+ * Clicking one opens Dash with the Needs you panel showing. The exception is a lost session,
+ * which Needs you does not list: its link opens the Agents page alone, focused on the item's
+ * session when it has one, else on Home.
  */
 export class NeedsYouNotifications {
   /** The notification for the data of a `needs-you.opened` event; data of any shape gives one. */
@@ -72,7 +75,7 @@ export class NeedsYouNotifications {
     return { title: 'Dash', body: 'Something needs you', url };
   }
 
-  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. */
+  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. A session that stopped responding opens the Agents page without the panel, since Needs you does not list it. */
   private static urlFor(props: {
     item: NeedsYouOpenedData | null;
     webOrigin: string;
@@ -84,8 +87,10 @@ export class NeedsYouNotifications {
     const query = new URLSearchParams({
       reportedBy,
       session: sessionId,
-      needsYou: 'open',
     });
+    if (kind !== 'stopped_responding') {
+      query.set('needsYou', 'open');
+    }
     return `${props.webOrigin}/agents?${query.toString()}`;
   }
 

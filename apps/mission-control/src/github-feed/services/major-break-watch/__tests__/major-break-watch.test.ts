@@ -198,3 +198,57 @@ describe('Major breaks ending', () => {
     expect(await AdaReads.open(harness)).toEqual([]);
   });
 });
+
+describe('Major breaks ending with their repository', () => {
+  it('closes the item when the repository is archived', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+    const [repository] = GithubFeedFixtures.activity().repositories;
+    if (repository === undefined)
+      throw new TypeError('Fixture has no repository');
+
+    await AdaReads.read(harness, {
+      failedRuns: [],
+      repositories: [{ ...repository, archived: true }],
+    });
+
+    expect(await AdaReads.open(harness)).toEqual([]);
+  });
+
+  it('closes the item when the repository is no longer in the read', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+
+    await AdaReads.read(harness, { failedRuns: [], repositories: [] });
+
+    expect(await AdaReads.open(harness)).toEqual([]);
+  });
+
+  it('leaves the item open when its workflow was renamed or removed and the repository is still read', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+
+    await AdaReads.read(harness, AdaReads.passing('ci-renamed'));
+
+    expect(await AdaReads.open(harness)).toMatchObject([
+      { workflow: { repository: 'acme/app', name: 'ci' } },
+    ]);
+  });
+
+  it('leaves the item open while the workflow keeps failing in a repository that is still read', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+
+    await AdaReads.read(harness);
+
+    expect(await AdaReads.open(harness)).toHaveLength(1);
+  });
+});

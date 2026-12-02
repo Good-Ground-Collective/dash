@@ -9,8 +9,6 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
-import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
@@ -27,6 +25,7 @@ import type { GithubRecordReader } from '#src/github-feed/repositories/github-re
 import type { GithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
 import type { SyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
+import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
 import {
   type MajorBreakWatch,
   RuleMajorBreakWatch,
@@ -59,8 +58,8 @@ const githubFeedModulePropsSchema = z.object({
   watchedChecks: z.custom<WatchedChecksRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
   liveEvents: z.custom<LiveEvents>(),
-  needsYou: z
-    .custom<NeedsYouItemRepository>()
+  majorBreakAttention: z
+    .custom<MajorBreakAttention>()
     .describe(
       'Where a watched workflow failing on its default branch is raised for the person who watches it.',
     ),
@@ -191,10 +190,7 @@ export class GithubFeedModule
   ): MajorBreakWatch {
     return new RuleMajorBreakWatch({
       checks: props.watchedChecks,
-      attention: new NeedsYouMajorBreakAttention({
-        items: props.needsYou,
-        liveEvents: props.liveEvents,
-      }),
+      attention: props.majorBreakAttention,
     });
   }
 
