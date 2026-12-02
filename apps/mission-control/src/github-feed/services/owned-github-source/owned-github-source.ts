@@ -77,6 +77,7 @@ export class OwnedGithubSource implements GithubSource {
       viewerLogin,
       records: ActivityRecords.from({ activity, viewerLogin }),
       releaseReads: ActivityRecords.releaseReads(activity),
+      passedWorkflows: ActivityRecords.passedWorkflows(activity),
       truncated: activity.truncated,
     };
     if (activity.cost !== undefined) {

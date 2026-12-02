@@ -5,7 +5,6 @@ import {
   type ServerResponse,
 } from 'node:http';
 import { text } from 'node:stream/consumers';
-import { setTimeout as realDelay } from 'node:timers/promises';
 
 import { z } from 'zod';
 
@@ -24,21 +23,24 @@ export type FakeIngestMode = 'up' | 'refuse' | 'store-then-hang';
 
 /**
  * Mission Control's batch ingest route on a local port: it checks the bearer key, answers one
- * result per heartbeat and stores each `(sessionId, seq)` once, as the real route does.
+ * result per heartbeat and stores each `(sessionId, seq)` once, as the real route does. It closes
+ * each connection after answering, so no test depends on how long a pooled socket outlives a request.
  */
 export class FakeIngest {
   readonly stored: { sessionId: string; seq: number }[] = [];
   readonly invalidSeqs = new Set<number>();
   mode: FakeIngestMode = 'up';
   refusalStatus: 401 | 403 = 401;
-  /** Real milliseconds each request takes to answer, for a slow Mission Control. */
-  responseDelayMs = 0;
   requests = 0;
   sent = 0;
 
   private server: Server;
   private hung: (() => void) | undefined;
   private readonly hangs: Promise<void>;
+  private gate: Promise<void> | undefined;
+  private openGate: (() => void) | undefined;
+  private requestHeld: (() => void) | undefined;
+  private readonly heldRequest: Promise<void>;
   private port = 0;
 
   private constructor() {
@@ -46,10 +48,31 @@ export class FakeIngest {
     this.hangs = new Promise((resolve) => {
       this.hung = resolve;
     });
+    this.heldRequest = new Promise((resolve) => {
+      this.requestHeld = resolve;
+    });
   }
 
   get url(): string {
     return `http://127.0.0.1:${this.port}`;
+  }
+
+  /** Makes every request wait, unanswered, until `releaseResponses`, for a slow Mission Control. */
+  holdResponses(): void {
+    this.gate = new Promise((resolve) => {
+      this.openGate = resolve;
+    });
+  }
+
+  /** Answers the requests held since `holdResponses`, and every later one at once. */
+  releaseResponses(): void {
+    this.openGate?.();
+    this.gate = undefined;
+  }
+
+  /** Resolves once a request is waiting on the `holdResponses` gate. */
+  untilRequestHeld(): Promise<void> {
+    return this.heldRequest;
   }
 
   /** Resolves when a `store-then-hang` request has stored its batch and is left hanging. */
@@ -81,6 +104,7 @@ export class FakeIngest {
 
   private createServer(): Server {
     return createServer((request, response) => {
+      response.setHeader('connection', 'close');
       void this.handle(request, response);
     });
   }
@@ -90,8 +114,9 @@ export class FakeIngest {
     response: ServerResponse,
   ): Promise<void> {
     this.requests += 1;
-    if (this.responseDelayMs > 0) {
-      await realDelay(this.responseDelayMs);
+    if (this.gate !== undefined) {
+      this.requestHeld?.();
+      await this.gate;
     }
     const body = batchSchema.parse(JSON.parse(await text(request)));
     const expectedPath = `/api/agents/${FakeIngest.REPORTER}/heartbeats/batch`;

@@ -33,10 +33,10 @@ describe('LiveNeedsYou', () => {
     const { feed } = Following.of({ initial: [first] });
 
     expect(feed.items).toEqual([first]);
-    expect(feed.count).toBe(1);
+    expect(feed.items).toHaveLength(1);
   });
 
-  it('adds an item when it opens and removes it when it resolves, with the count following', () => {
+  it('adds an item when it opens and removes it when it resolves, with the list following', () => {
     const { feed } = Following.of({ initial: [] });
     feed.start();
 
@@ -49,14 +49,14 @@ describe('LiveNeedsYou', () => {
       data: Wire.frame(second),
     });
     expect(feed.items.map((item) => item.id)).toEqual([second.id, first.id]);
-    expect(feed.count).toBe(2);
+    expect(feed.items).toHaveLength(2);
 
     FakeEventSource.latest().send({
       type: 'needs-you.resolved',
       data: Wire.frame(SampleNeedsYouItems.resolved(second)),
     });
     expect(feed.items.map((item) => item.id)).toEqual([first.id]);
-    expect(feed.count).toBe(1);
+    expect(feed.items).toHaveLength(1);
   });
 
   it('ignores an event that is not an item', () => {
@@ -81,7 +81,7 @@ describe('LiveNeedsYou', () => {
     stop();
     open.send({ type: 'needs-you.opened', data: Wire.frame(first) });
 
-    expect(feed.count).toBe(0);
+    expect(feed.items).toHaveLength(0);
     expect(open.readyState).toBe(FakeEventSource.CLOSED);
   });
 });
@@ -92,14 +92,17 @@ describe('LiveNeedsYou dismiss', () => {
     openedAt: '2026-11-27T12:05:00.000Z',
   });
 
-  it('asks Mission Control to dismiss, and drops the item at once', async () => {
+  it('offers a lost session’s item, asks Mission Control to dismiss it, and drops it at once', async () => {
     const { feed, dismissals } = Following.of({ initial: [first, lost] });
+
+    expect(feed.lostSession(lost)).toEqual(lost);
 
     await feed.dismiss(lost);
 
+    expect(feed.lostSession(lost)).toBeNull();
     expect(dismissals.requested).toEqual([lost.id]);
     expect(feed.items.map((item) => item.id)).toEqual([first.id]);
-    expect(feed.count).toBe(1);
+    expect(feed.items).toHaveLength(1);
   });
 
   it('keeps the item listed and rejects when Mission Control refuses', async () => {
@@ -150,7 +153,7 @@ describe('LiveNeedsYou resync', () => {
     FakeEventSource.latest().open();
     await Following.flush();
 
-    expect(feed.count).toBe(0);
+    expect(feed.items).toHaveLength(0);
   });
 
   it('keeps the list when the re-read fails', async () => {
@@ -184,7 +187,7 @@ describe('LiveNeedsYou resync', () => {
     release([first]);
     await Following.flush();
 
-    expect(feed.count).toBe(0);
+    expect(feed.items).toHaveLength(0);
     expect(reads.calls).toBe(2);
   });
 });

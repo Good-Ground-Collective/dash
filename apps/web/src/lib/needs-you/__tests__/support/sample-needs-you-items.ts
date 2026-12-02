@@ -1,6 +1,7 @@
 import type {
   AgentNeedsYouItem,
   JiraDueNeedsYouItem,
+  MajorBreakNeedsYouItem,
   NeedsYouItem,
   ObjectiveNeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -77,6 +78,31 @@ export class SampleNeedsYouItems {
         summary: 'Draft the synthetic report',
         url: `https://example.atlassian.net/browse/${key}`,
         dueDate: props.dueDate,
+      },
+      openedAt: new Date(props.openedAt),
+      resolvedAt: null,
+    };
+  }
+
+  /** An open item for a workflow failing on its repository's default branch. */
+  static majorBreak(props: {
+    id: string;
+    openedAt: string;
+    repository?: string;
+    workflow?: string;
+    runNumber?: number;
+  }): MajorBreakNeedsYouItem {
+    const repository = props.repository ?? 'acme/lps-api';
+    const runNumber = props.runNumber ?? 41;
+    return {
+      id: props.id,
+      kind: 'major_break',
+      workflow: {
+        repository,
+        name: props.workflow ?? 'Deploy to staging',
+        branch: 'main',
+        runNumber,
+        runUrl: `https://github.com/${repository}/actions/runs/${String(runNumber)}`,
       },
       openedAt: new Date(props.openedAt),
       resolvedAt: null,

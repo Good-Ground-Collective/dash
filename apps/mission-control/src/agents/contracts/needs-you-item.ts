@@ -113,16 +113,39 @@ export const jiraDueNeedsYouItemSchema = z.object({
     ),
 });
 
+/** A workflow matched by one of the person's watched-check rules whose latest run on its repository's default branch failed. Only that person is ever sent it. */
+export const majorBreakNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('major_break'),
+  workflow: z.object({
+    repository: z.string().min(1).describe('The repository as `owner/name`.'),
+    name: z.string().min(1),
+    branch: z.string().min(1).describe('The repository’s default branch.'),
+    runNumber: z.int().positive(),
+    runUrl: z.url().describe('The failing run’s page on GitHub.'),
+  }),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When a later run of the workflow passed on that branch, or the person stopped watching the workflow. `null` while it is open.',
+    ),
+});
+
 /** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
 export const needsYouItemSchema = z.discriminatedUnion('kind', [
   agentNeedsYouItemSchema,
   objectiveNeedsYouItemSchema,
   jiraDueNeedsYouItemSchema,
+  majorBreakNeedsYouItemSchema,
 ]);
 
 export type AgentNeedsYouItem = z.infer<typeof agentNeedsYouItemSchema>;
 export type ObjectiveNeedsYouItem = z.infer<typeof objectiveNeedsYouItemSchema>;
 export type JiraDueNeedsYouItem = z.infer<typeof jiraDueNeedsYouItemSchema>;
+export type MajorBreakNeedsYouItem = z.infer<
+  typeof majorBreakNeedsYouItemSchema
+>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
 
 export const needsYouItemsSchema = z.object({

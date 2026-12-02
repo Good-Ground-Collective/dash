@@ -47,8 +47,12 @@ export class RepositoryCheckChoices {
         .map(({ checkName, mode }) => [checkName, mode]),
     );
     const rulesWatch = (checkName: string) =>
-      chosen.rules.some(({ pattern }) =>
-        WatchPattern.matches({ pattern, checkName }),
+      chosen.rules.some(
+        ({ repository, pattern }) =>
+          WatchPattern.coversRepository({
+            pattern: repository,
+            repository: branch.repository.fullName,
+          }) && WatchPattern.matches({ pattern, checkName }),
       );
     const latest = branch.checks.map((check) => ({
       name: check.name,

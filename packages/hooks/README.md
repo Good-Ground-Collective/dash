@@ -89,7 +89,7 @@ On `SessionStart` the hooks delete outbox files nobody has written to for 7 days
 
 ## Sending the outbox to Mission Control
 
-`dash-hooks relay` sends the outbox to Mission Control's batch ingest route (`POST /api/agents/<reporterName>/heartbeats/batch`), up to 100 heartbeats a request, in `seq` order within each session. There is nothing to install for it: after a hook writes a heartbeat, it starts a detached relay if none is running. The relay exits once every outbox is delivered and nothing new has arrived for 30 seconds (`DASH_RELAY_IDLE_MS` changes it), and the next hook starts another.
+`dash-hooks relay` sends the outbox to Mission Control's batch ingest route (`POST /api/agents/<reporterName>/heartbeats/batch`), up to 100 heartbeats a request, in `seq` order within each session. There is nothing to install for it: after a hook writes a heartbeat, it starts a detached relay if none is running. The relay exits once every outbox is delivered and nothing new has arrived for 30 seconds (`DASH_RELAY_IDLE_MS` changes it), and the next hook starts another. It looks for new lines once a second; `DASH_RELAY_POLL_MS` changes that.
 
 It needs Dash's API URL, a service account key with `heartbeat:write`, and the agent name that key reports as. Put them in `$XDG_CONFIG_HOME/dash/hooks.json` (by default `~/.config/dash/hooks.json`), readable only by you:
 

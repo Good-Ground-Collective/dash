@@ -106,7 +106,7 @@ test('when objectives fail, the rest of home still renders', async () => {
   await expect(Objectives.panel()).toContainText('Objectives didn’t load');
   await expect(
     page.getByRole('region', { name: 'Needs you', exact: true }),
-  ).toContainText('Rate-limit the public search endpoint');
+  ).toContainText('Nothing needs you');
 });
 
 test('an expanded epic lists its tasks, open first, with who has them', async () => {
@@ -168,7 +168,7 @@ test('active initiatives lead home, in Mission Control’s order, with their epi
     'Sign-in with passkeys',
   );
   await expect(epics.getByRole('listitem').first()).toContainText(
-    '4 of 6 done',
+    '4 done, 1 in review, 1 open',
   );
   await expect(Objectives.epicToggle('Billing page')).toHaveAttribute(
     'aria-expanded',
@@ -292,8 +292,8 @@ test('progress bars and the actions button line up whatever the count or due dat
   const docs = Objectives.epics('Docs refresh').getByRole('listitem');
   await expect(docs).toHaveCount(3);
   await expect(docs.filter({ hasText: 'No progress yet' })).toHaveCount(1);
-  await expect(docs.filter({ hasText: '12 of 12 done' })).toHaveCount(1);
-  await expect(docs.filter({ hasText: '3 of 5 done' })).toHaveCount(1);
+  await expect(docs.filter({ hasText: '12 done' })).toHaveCount(1);
+  await expect(docs.filter({ hasText: '3 done, 2 open' })).toHaveCount(1);
   await expect(docs.filter({ hasText: 'Refresh API reference' })).toHaveCount(
     1,
   );

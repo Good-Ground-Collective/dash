@@ -28,7 +28,7 @@ describe('SinceYesterdayGroups attribution', () => {
       summary: '2 merged · 3 closed',
       href: 'https://github.com/acme-labs/api/issues/10',
     });
-    expect(groups[0]?.progress).toMatchObject({ label: '3 of 5 done' });
+    expect(groups[0]?.progress).toMatchObject({ label: '3 done, 2 open' });
   });
 
   it('places a merge that closes the epic’s own issue under that epic', () => {

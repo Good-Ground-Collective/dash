@@ -27,14 +27,22 @@ export class InMemoryWatchedChecks implements WatchedChecksRepository {
 
   async addRule(props: {
     userId: string;
+    repository: string;
     pattern: string;
   }): Promise<WatchRule> {
     const owned = this.rules.get(props.userId) ?? [];
-    const existing = owned.find(({ pattern }) => pattern === props.pattern);
+    const existing = owned.find(
+      ({ repository, pattern }) =>
+        repository === props.repository && pattern === props.pattern,
+    );
     if (existing !== undefined) {
       return existing;
     }
-    const rule = { id: randomUUID(), pattern: props.pattern };
+    const rule = {
+      id: randomUUID(),
+      repository: props.repository,
+      pattern: props.pattern,
+    };
     this.rules.set(props.userId, [...owned, rule]);
     return rule;
   }

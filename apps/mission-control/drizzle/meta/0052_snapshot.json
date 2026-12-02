@@ -1,5 +1,5 @@
 {
-  "id": "92a0497d-bc2c-4c2f-8c82-75778dee698d",
+  "id": "3c8a1440-8f53-4f6a-b85b-8f2e7355281d",
   "prevId": "c8ce18e7-10f0-44de-b00e-f9c06071678d",
   "version": "7",
   "dialect": "postgresql",
@@ -589,6 +589,36 @@
           "primaryKey": false,
           "notNull": false
         },
+        "break_repository": {
+          "name": "break_repository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "break_workflow": {
+          "name": "break_workflow",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "break_branch": {
+          "name": "break_branch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "break_run_number": {
+          "name": "break_run_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "break_run_url": {
+          "name": "break_run_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "opened_at": {
           "name": "opened_at",
           "type": "timestamp with time zone",
@@ -675,6 +705,34 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "needs_you_item_open_break_idx": {
+          "name": "needs_you_item_open_break_idx",
+          "columns": [
+            {
+              "expression": "connection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "break_repository",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "break_workflow",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"needs_you_item\".\"resolved_at\" is null and \"needs_you_item\".\"kind\" = 'major_break'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -711,7 +769,7 @@
       "checkConstraints": {
         "needs_you_item_subject_check": {
           "name": "needs_you_item_subject_check",
-          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null)"
+          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null) or (\"needs_you_item\".\"kind\" = 'major_break' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"break_repository\" is not null and \"needs_you_item\".\"break_workflow\" is not null and \"needs_you_item\".\"break_branch\" is not null and \"needs_you_item\".\"break_run_number\" is not null and \"needs_you_item\".\"break_run_url\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"issue_key\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -4811,6 +4869,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "repository": {
+          "name": "repository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'*'"
+        },
         "pattern": {
           "name": "pattern",
           "type": "text",
@@ -4843,11 +4908,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "github_watch_rule_user_pattern_unique": {
-          "name": "github_watch_rule_user_pattern_unique",
+        "github_watch_rule_user_repository_pattern_unique": {
+          "name": "github_watch_rule_user_repository_pattern_unique",
           "nullsNotDistinct": false,
           "columns": [
             "user_id",
+            "repository",
             "pattern"
           ]
         }
@@ -4896,250 +4962,6 @@
         "jira_due_sync_connection_id_connection_id_fk": {
           "name": "jira_due_sync_connection_id_connection_id_fk",
           "tableFrom": "jira_due_sync",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.mention_sync": {
-      "name": "mention_sync",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_attempted_at": {
-          "name": "last_attempted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_synced_at": {
-          "name": "last_synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "truncated": {
-          "name": "truncated",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "window_started_at": {
-          "name": "window_started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mention_sync_connection_id_connection_id_fk": {
-          "name": "mention_sync_connection_id_connection_id_fk",
-          "tableFrom": "mention_sync",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.mention": {
-      "name": "mention",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_handle": {
-          "name": "author_handle",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_name": {
-          "name": "author_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_account_type": {
-          "name": "author_account_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mentioned_at": {
-          "name": "mentioned_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "collected_at": {
-          "name": "collected_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "classified_at": {
-          "name": "classified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "mention_user_provider_external_id_idx": {
-          "name": "mention_user_provider_external_id_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "provider",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mention_user_mentioned_at_idx": {
-          "name": "mention_user_mentioned_at_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "mentioned_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "mention_user_id_user_id_fk": {
-          "name": "mention_user_id_user_id_fk",
-          "tableFrom": "mention",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "mention_connection_id_connection_id_fk": {
-          "name": "mention_connection_id_connection_id_fk",
-          "tableFrom": "mention",
           "tableTo": "connection",
           "columnsFrom": [
             "connection_id"

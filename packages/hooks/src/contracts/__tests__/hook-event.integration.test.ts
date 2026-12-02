@@ -289,7 +289,7 @@ describe('dash-heartbeats launcher migrates a flat install without a gap in hear
     await sandbox.remove();
   });
 
-  it('keeps running hooks from a flat install until the staged one replaces it, then removes the flat files', async () => {
+  it('keeps running hooks from a flat install until the staged one replaces it', async () => {
     await sandbox.installDue('flat');
     const flatBin = path.join(
       await realpath(sandbox.pluginData),
@@ -314,6 +314,12 @@ describe('dash-heartbeats launcher migrates a flat install without a gap in hear
     expect(
       await sandbox.exists(path.join(sandbox.pluginData, 'node_modules')),
     ).toBe(true);
+  });
+
+  it('removes the flat files once the staged install has replaced them and the retirement period has passed', async () => {
+    await sandbox.installDue('flat');
+    await sandbox.run(['session-start']);
+    await sandbox.settle();
 
     await sandbox.backdate(
       path.join(sandbox.pluginData, 'node_modules'),

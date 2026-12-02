@@ -4,21 +4,27 @@ import {
   type WatchMode,
   type WatchSource,
   watchOverrideSchema,
-  watchPatternSchema,
+  watchRuleSchema,
 } from '#src/github-feed/contracts/watched-checks.ts';
 
 const watchedCheckPolicyPropsSchema = z.object({
-  rules: z.array(watchPatternSchema).readonly().default([]),
+  rules: z
+    .array(watchRuleSchema.omit({ id: true }))
+    .readonly()
+    .default([]),
   overrides: z.array(watchOverrideSchema).readonly().default([]),
 });
 
 /**
- * Which checks a person watches. A check is watched when its repository says to watch it,
- * or a rule matches its name and the repository doesn't say to ignore it. A repository's own
- * word always beats the rules.
+ * Which checks and workflows a person watches. One is watched when its repository says to
+ * watch it, or a rule covers its repository and matches its name and the repository doesn't
+ * say to ignore it. A repository's own word always beats the rules. A workflow is watched by
+ * the same name rules and exceptions as a check.
  */
 export class WatchedCheckPolicy {
-  private readonly rules: readonly string[];
+  private readonly rules: z.output<
+    typeof watchedCheckPolicyPropsSchema
+  >['rules'];
   private readonly overrides: ReadonlyMap<string, WatchMode>;
 
   constructor(input: z.input<typeof watchedCheckPolicyPropsSchema> = {}) {
@@ -44,11 +50,31 @@ export class WatchedCheckPolicy {
     if (override === 'ignore') {
       return null;
     }
-    return this.rules.some((pattern) =>
-      WatchedCheckPolicy.matches({ pattern, checkName: props.checkName }),
+    return this.rules.some(
+      ({ repository, pattern }) =>
+        WatchedCheckPolicy.coversRepository({
+          pattern: repository,
+          repository: props.repository,
+        }) &&
+        WatchedCheckPolicy.matches({ pattern, checkName: props.checkName }),
     )
       ? 'rule'
       : null;
+  }
+
+  /** Whether `pattern`, a name or `owner/name` or a prefix ending in `*`, covers the repository. A pattern without an owner is compared with the repository's name alone, whatever its case. */
+  static coversRepository(props: {
+    pattern: string;
+    repository: string;
+  }): boolean {
+    const repository = props.repository.toLowerCase();
+    const subject = props.pattern.includes('/')
+      ? repository
+      : (repository.split('/')[1] ?? repository);
+    return WatchedCheckPolicy.matches({
+      pattern: props.pattern.toLowerCase(),
+      checkName: subject,
+    });
   }
 
   /** Whether `pattern`, an exact name or a prefix ending in `*`, covers `checkName`. */

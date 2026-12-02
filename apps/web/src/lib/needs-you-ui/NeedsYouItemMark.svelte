@@ -31,6 +31,19 @@
     />
     <path class="rule" d="M13.5 13.5v5" />
   </svg>
+{:else if item.kind === 'major_break'}
+  <svg
+    class="break-mark"
+    width={size}
+    height={size}
+    viewBox="0 0 32 32"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <rect class="tile" x="0.5" y="0.5" width="31" height="31" rx="8" />
+    <path class="alert" d="M16 8.5 24.5 23h-17Z" />
+    <path class="mark" d="M16 14v4.5M16 20.75v.01" />
+  </svg>
 {:else}
   <span
     class="sprite-slot"
@@ -42,7 +55,8 @@
 
 <style>
   .sprite-slot,
-  .jira-mark {
+  .jira-mark,
+  .break-mark {
     flex: none;
   }
 
@@ -56,6 +70,20 @@
     stroke: var(--ink-muted);
     stroke-width: 1.5;
     stroke-linejoin: round;
+  }
+
+  .alert {
+    fill: none;
+    stroke: var(--warn);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .mark {
+    fill: none;
+    stroke: var(--warn);
+    stroke-width: 1.75;
+    stroke-linecap: round;
   }
 
   .rule {

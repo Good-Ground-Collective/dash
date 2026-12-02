@@ -7,7 +7,6 @@
   import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
-  import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();
@@ -71,16 +70,8 @@
                   <p class="empty">Nothing needs you right now.</p>
                 {:else}
                   <ul class="items">
-                    {#each selection.current.entries as entry (entry.id)}
-                      {#if entry.source === 'item'}
-                        <NeedsYouItemRow
-                          item={entry.item}
-                          {now}
-                          where={feed.where(entry.item)}
-                        />
-                      {:else}
-                        <FeedRowLink row={entry.row} />
-                      {/if}
+                    {#each selection.current.items as item (item.id)}
+                      <NeedsYouItemRow {item} {now} where={feed.where(item)} />
                     {/each}
                   </ul>
                 {/if}

@@ -8,6 +8,7 @@
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import AgentActivityText from '#lib/agents-ui/AgentActivityText.svelte';
   import AgentStatePills from '#lib/agents-ui/AgentStatePills.svelte';
+  import DismissLostAgent from '#lib/agents-ui/DismissLostAgent.svelte';
   import SubagentRow from '#lib/agents-ui/SubagentRow.svelte';
   import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
 
@@ -97,7 +98,15 @@
         {liveness}
       />
     </div>
-    <div class="doing"><AgentActivityText activity={session.parent} /></div>
+    <div class="doing">
+      <AgentActivityText activity={session.parent} />
+      {#if liveness === 'lost'}
+        <DismissLostAgent
+          reportedBy={session.reportedBy}
+          sessionId={session.sessionId}
+        />
+      {/if}
+    </div>
     <p class="where">{where ?? ''}</p>
     <time class="since" datetime={reportedAt.toISOString()}>{since}</time>
   </div>

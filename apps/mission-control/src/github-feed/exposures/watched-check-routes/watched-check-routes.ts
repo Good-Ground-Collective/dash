@@ -51,7 +51,7 @@ export class WatchedCheckRoutes {
       },
       async (request, reply) => {
         const userId = await this.signedIn(request);
-        await this.checks.addRule({ userId, pattern: request.body.pattern });
+        await this.checks.addRule({ userId, ...request.body });
         return reply.code(201).send(await this.chosenBy(userId));
       },
     );

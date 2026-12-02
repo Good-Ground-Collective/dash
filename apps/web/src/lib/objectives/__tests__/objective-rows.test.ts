@@ -21,7 +21,11 @@ describe('ObjectiveRows.of', () => {
       priority: { label: 'P1', fromDash: false },
       due: { label: 'Due 12 Dec', fromDash: false },
       progress: {
-        label: '3 of 5 done',
+        label: '3 done, 2 open',
+        counts: [
+          { kind: 'done', count: 3, text: '3' },
+          { kind: 'open', count: 2, text: '2' },
+        ],
         percent: 60,
         segments: [{ stage: 'done', percent: 60 }],
         fromDash: false,
@@ -193,6 +197,7 @@ describe('ObjectiveRows.progress', () => {
   it('reads a hand-set percent as Dash’s', () => {
     expect(ObjectiveRows.progress({ source: 'manual', percent: 40 })).toEqual({
       label: '40%',
+      counts: [],
       percent: 40,
       segments: [{ stage: 'done', percent: 40 }],
       fromDash: true,
@@ -203,7 +208,7 @@ describe('ObjectiveRows.progress', () => {
     expect(ObjectiveRows.progress({ source: 'none' })).toBeNull();
   });
 
-  it('reads an empty tracker count as 0%', () => {
+  it('has nothing to show for a tracker epic with no items', () => {
     expect(
       ObjectiveRows.progress({
         source: 'tracker',
@@ -212,30 +217,37 @@ describe('ObjectiveRows.progress', () => {
         doing: 0,
         total: 0,
       }),
-    ).toMatchObject({ label: '0 of 0 done', percent: 0, segments: [] });
+    ).toBeNull();
   });
+});
 
-  it('says how many are in review beside how many are done, and segments the bar by stage', () => {
+describe('ObjectiveRows.progress counts', () => {
+  it('counts done, review and open, and segments the bar by stage', () => {
     expect(
       ObjectiveRows.progress({
         source: 'tracker',
-        done: 67,
-        review: 13,
+        done: 66,
+        review: 12,
         doing: 0,
-        total: 80,
+        total: 79,
       }),
     ).toEqual({
-      label: '67 of 80 done · 13 in review',
+      label: '66 done, 12 in review, 1 open',
+      counts: [
+        { kind: 'done', count: 66, text: '66' },
+        { kind: 'review', count: 12, text: '12' },
+        { kind: 'open', count: 1, text: '1' },
+      ],
       percent: 84,
       segments: [
-        { stage: 'done', percent: 83.75 },
-        { stage: 'review', percent: 16.25 },
+        { stage: 'done', percent: (66 / 79) * 100 },
+        { stage: 'review', percent: (12 / 79) * 100 },
       ],
       fromDash: false,
     });
   });
 
-  it('leaves review out of the text when nothing is in review, but keeps doing in the bar', () => {
+  it('hides counts of zero, and counts doing and to do together as open', () => {
     const view = ObjectiveRows.progress({
       source: 'tracker',
       done: 1,
@@ -244,11 +256,29 @@ describe('ObjectiveRows.progress', () => {
       total: 4,
     });
 
-    expect(view?.label).toBe('1 of 4 done');
+    expect(view?.label).toBe('1 done, 3 open');
+    expect(view?.counts.map(({ kind }) => kind)).toEqual(['done', 'open']);
     expect(view?.segments).toEqual([
       { stage: 'done', percent: 25 },
       { stage: 'doing', percent: 25 },
     ]);
+  });
+
+  it('writes the stage out when it is the only count', () => {
+    const only = (done: number, review: number, total: number) =>
+      ObjectiveRows.progress({
+        source: 'tracker',
+        done,
+        review,
+        doing: 0,
+        total,
+      })?.counts;
+
+    expect(only(0, 2, 2)).toEqual([
+      { kind: 'review', count: 2, text: '2 in review' },
+    ]);
+    expect(only(5, 0, 5)).toEqual([{ kind: 'done', count: 5, text: '5 done' }]);
+    expect(only(0, 0, 3)).toEqual([{ kind: 'open', count: 3, text: '3 open' }]);
   });
 });
 

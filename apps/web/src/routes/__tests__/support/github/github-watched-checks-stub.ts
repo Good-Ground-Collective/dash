@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { WatchPattern } from '#lib/watched-checks/watch-pattern.ts';
 import type { StubBranch } from './github-feed-branches.ts';
 
 interface StubJson {
@@ -13,7 +14,13 @@ interface Override {
   mode: 'watch' | 'ignore';
 }
 
-const patternBodySchema = z.object({
+const ruleBodySchema = z.object({
+  repository: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[^*\s]*\*?$/u)
+    .default('*'),
   pattern: z
     .string()
     .trim()
@@ -32,7 +39,7 @@ const overrideBodySchema = z.object({
  * and one exception, so the section has something to show.
  */
 export class GithubWatchedChecksStub {
-  private rules: { id: string; pattern: string }[] =
+  private rules: { id: string; repository: string; pattern: string }[] =
     GithubWatchedChecksStub.seedRules();
   private overrides: Override[] = GithubWatchedChecksStub.seedOverrides();
   private readonly refusing = new Set<string>();
@@ -114,22 +121,29 @@ export class GithubWatchedChecksStub {
     if (said === 'ignore') {
       return null;
     }
-    return this.rules.some(({ pattern }) =>
-      pattern.endsWith('*')
-        ? props.checkName.startsWith(pattern.slice(0, -1))
-        : props.checkName === pattern,
+    return this.rules.some(
+      ({ repository, pattern }) =>
+        WatchPattern.coversRepository({
+          pattern: repository,
+          repository: props.repository,
+        }) && WatchPattern.matches({ pattern, checkName: props.checkName }),
     )
       ? 'rule'
       : null;
   }
 
   private addRule(body: string): StubJson {
-    const parsed = patternBodySchema.safeParse(JSON.parse(body));
+    const parsed = ruleBodySchema.safeParse(JSON.parse(body));
     if (!parsed.success) {
       return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
     }
-    if (!this.rules.some(({ pattern }) => pattern === parsed.data.pattern)) {
-      this.rules.push({ id: randomUUID(), pattern: parsed.data.pattern });
+    const { repository, pattern } = parsed.data;
+    if (
+      !this.rules.some(
+        (rule) => rule.repository === repository && rule.pattern === pattern,
+      )
+    ) {
+      this.rules.push({ id: randomUUID(), repository, pattern });
     }
     return this.chosen(201);
   }
@@ -204,7 +218,7 @@ export class GithubWatchedChecksStub {
   }
 
   private static seedRules() {
-    return [{ id: randomUUID(), pattern: 'Deploy*' }];
+    return [{ id: randomUUID(), repository: '*', pattern: 'Deploy*' }];
   }
 
   private static seedOverrides(): Override[] {

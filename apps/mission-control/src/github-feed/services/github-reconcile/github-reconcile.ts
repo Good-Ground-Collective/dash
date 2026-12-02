@@ -9,6 +9,7 @@ import type { ConnectionKind } from '#src/github-feed/contracts/github-records.t
 import type {
   GithubSnapshot,
   GithubSource,
+  GithubSyncTarget,
 } from '#src/github-feed/contracts/github-source.ts';
 import {
   ConnectionNotReadableError,
@@ -17,6 +18,7 @@ import {
   InstallationSuspendedError,
   ViewerNotLinkedError,
 } from '#src/github-feed/errors.ts';
+import type { MajorBreakWatch } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import type { GithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
 import { RedactingErrorDescriber } from '#src/github-feed/services/github-reconcile/redacting-error-describer.ts';
@@ -34,6 +36,19 @@ export type SyncOutcome =
   | { status: 'synced'; connectedBy: string | null }
   | { status: 'skipped' | 'stale' }
   | { status: 'failed'; error: string };
+
+export const sourcedGithubReconcilePropsSchema = z.object({
+  sources: z.custom<readonly GithubSource[]>(Array.isArray),
+  reader: z.custom<GithubRecordReader>(),
+  writer: z.custom<GithubRecordWriter>(),
+  majorBreaks: z
+    .custom<MajorBreakWatch>()
+    .describe('Settles the person’s major breaks after each stored read.'),
+});
+
+export type SourcedGithubReconcileProps = z.input<
+  typeof sourcedGithubReconcilePropsSchema
+>;
 
 export interface StaleConnection {
   connectionId: string;
@@ -65,16 +80,15 @@ export class SourcedGithubReconcile implements GithubReconcile {
   private readonly sources: readonly GithubSource[];
   private readonly reader: GithubRecordReader;
   private readonly writer: GithubRecordWriter;
+  private readonly majorBreaks: MajorBreakWatch;
   private readonly errorDescriber = new RedactingErrorDescriber();
 
-  constructor(props: {
-    sources: readonly GithubSource[];
-    reader: GithubRecordReader;
-    writer: GithubRecordWriter;
-  }) {
-    this.sources = props.sources;
-    this.reader = props.reader;
-    this.writer = props.writer;
+  constructor(props: SourcedGithubReconcileProps) {
+    const parsed = sourcedGithubReconcilePropsSchema.parse(props);
+    this.sources = parsed.sources;
+    this.reader = parsed.reader;
+    this.writer = parsed.writer;
+    this.majorBreaks = parsed.majorBreaks;
   }
 
   async staleConnections(): Promise<StaleConnection[]> {
@@ -139,11 +153,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
         truncated: snapshot.truncated,
         syncedAt: attemptedAt,
       });
-      await this.pauseAfterSpentBudget({
-        connectionId: target.connectionId,
-        snapshot,
-        attemptedAt,
-      });
+      await this.afterStoredRead({ target, snapshot, attemptedAt, applied });
       return applied
         ? { status: 'synced', connectedBy: target.connectedBy }
         : { status: 'stale' };
@@ -161,6 +171,53 @@ export class SourcedGithubReconcile implements GithubReconcile {
           : failure,
       );
       return { status: 'failed', error: this.errorDescriber.describe(error) };
+    }
+  }
+
+  private async afterStoredRead(props: {
+    target: GithubSyncTarget;
+    snapshot: GithubSnapshot;
+    attemptedAt: Date;
+    applied: boolean;
+  }): Promise<void> {
+    const { target, snapshot } = props;
+    if (props.applied && target.connectedBy !== null) {
+      await this.settleMajorBreaks({
+        userId: target.connectedBy,
+        connectionId: target.connectionId,
+        snapshot,
+      });
+    }
+    await this.pauseAfterSpentBudget({
+      connectionId: target.connectionId,
+      snapshot,
+      attemptedAt: props.attemptedAt,
+    });
+  }
+
+  /**
+   * Raises and clears the person's major breaks from what the read found. The read stays
+   * successful when this fails: every later read works out the same breaks again from what
+   * it finds, so the error is logged and the next read sets them right.
+   */
+  private async settleMajorBreaks(props: {
+    userId: string;
+    connectionId: string;
+    snapshot: GithubSnapshot;
+  }): Promise<void> {
+    try {
+      await this.majorBreaks.settle({
+        userId: props.userId,
+        connectionId: props.connectionId,
+        records: props.snapshot.records,
+        passedWorkflows: props.snapshot.passedWorkflows,
+      });
+    } catch (thrown) {
+      DBOS.logger.error(
+        `Settling major breaks of connection ${props.connectionId} failed: ${
+          thrown instanceof Error ? thrown.message : 'non-error thrown'
+        }`,
+      );
     }
   }
 

@@ -20,7 +20,8 @@ export class LiveStubs {
           ...session,
           agentId: null,
           status: 'working',
-          minutesAgo: 1,
+          minutesAgo: session.lost === true ? 31 : 1,
+          liveness: session.lost === true ? 'lost' : 'live',
         }),
       ),
   });

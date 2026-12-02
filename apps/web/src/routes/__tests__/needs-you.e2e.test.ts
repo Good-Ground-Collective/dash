@@ -211,48 +211,6 @@ test('the panel fits a phone and keeps the bubble in view', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('the open panel paints above the PR card and its stretched row links when no agent rows push them down', async () => {
-  await Bubble.scenario('empty');
-  await page.request.post(
-    `${missionControl}/integrations/github/__stub/feed?name=populated`,
-  );
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
-  await Bubble.open();
-
-  const probe = await page.evaluate(() => {
-    const panel = document.querySelector<HTMLElement>('[role="dialog"]');
-    const wrapper = panel?.parentElement;
-    if (!panel || !wrapper) return { link: false, covered: false };
-    const links = [
-      ...document.querySelectorAll<HTMLElement>('main .title-link'),
-    ];
-    for (const link of links) {
-      link.scrollIntoView({ block: 'center' });
-      const box = panel.getBoundingClientRect();
-      const rect = link.getBoundingClientRect();
-      if (rect.right <= box.left || rect.left >= box.right) continue;
-      if (rect.bottom <= box.top || rect.top >= box.bottom) continue;
-      const x =
-        (Math.max(box.left, rect.left) + Math.min(box.right, rect.right)) / 2;
-      const y =
-        (Math.max(box.top, rect.top) + Math.min(box.bottom, rect.bottom)) / 2;
-      wrapper.style.visibility = 'hidden';
-      const below = document.elementFromPoint(x, y);
-      wrapper.style.visibility = '';
-      const hit = document.elementFromPoint(x, y);
-      return {
-        link: below !== null && link.contains(below),
-        covered: hit !== null && panel.contains(hit),
-      };
-    }
-    return { link: false, covered: false };
-  });
-  expect(probe.link).toBe(true);
-  expect(probe.covered).toBe(true);
-  await page.keyboard.press('Escape');
-});
-
 for (const viewport of [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },

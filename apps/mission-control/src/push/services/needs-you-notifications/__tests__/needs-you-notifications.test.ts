@@ -153,7 +153,7 @@ describe('NeedsYouNotifications titles', () => {
 });
 
 describe('NeedsYouNotifications for a session that stopped responding', () => {
-  it('names the agent and says it stopped', () => {
+  it('names the agent, says it stopped and opens the Agents page without the Needs you panel', () => {
     const notification = Worded.of(
       NeedsYouEvents.needsInput({ kind: 'stopped_responding', question: null }),
     );
@@ -161,7 +161,7 @@ describe('NeedsYouNotifications for a session that stopped responding', () => {
     expect(notification).toEqual({
       title: 'Studio Mac',
       body: 'Stopped responding',
-      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1`,
     });
   });
 });
@@ -190,6 +190,30 @@ describe('NeedsYouNotifications for an orphaned objective', () => {
     });
 
     expect(notification.body).toBe('An objective needs your attention');
+  });
+});
+
+describe('NeedsYouNotifications for a major break', () => {
+  const broken = {
+    id: crypto.randomUUID(),
+    kind: 'major_break',
+    workflow: {
+      repository: 'acme/lps-api',
+      name: 'Deploy to staging',
+      branch: 'main',
+      runNumber: 12,
+      runUrl: 'https://github.com/acme/lps-api/actions/runs/12',
+    },
+    openedAt: '2026-12-01T09:30:00.000Z',
+    resolvedAt: null,
+  };
+
+  it('names the repository and the workflow', () => {
+    expect(Worded.of(broken)).toEqual({
+      title: 'Workflow failing',
+      body: 'acme/lps-api · Deploy to staging',
+      url: 'https://dash.example.com/?needsYou=open',
+    });
   });
 });
 

@@ -54,6 +54,7 @@ export class ChosenWatchedChecks {
     harness: GithubFeedHarness;
     userId: string;
     pattern: string;
+    repository?: string;
   }): Promise<WatchedChecks> {
     return ChosenWatchedChecks.parsed(
       await ChosenWatchedChecks.request({
@@ -61,7 +62,10 @@ export class ChosenWatchedChecks {
         userId: props.userId,
         method: 'POST',
         url: `${watchedChecksPath}/rules`,
-        payload: { pattern: props.pattern },
+        payload:
+          props.repository === undefined
+            ? { pattern: props.pattern }
+            : { pattern: props.pattern, repository: props.repository },
       }),
     );
   }

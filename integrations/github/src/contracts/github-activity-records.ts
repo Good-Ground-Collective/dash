@@ -237,6 +237,9 @@ export class GithubActivityRecords {
         headSha,
         state: rollup?.state ?? null,
         checksTruncated: rollup?.truncated ?? false,
+        passedWorkflows: [
+          ...new Set(suites.flatMap((suite) => suite.passedWorkflow ?? [])),
+        ],
       },
       checks: (rollup?.contexts ?? []).map((context) =>
         GithubActivityRecords.check({
@@ -246,12 +249,12 @@ export class GithubActivityRecords {
           headSha,
         }),
       ),
-      runs: suites.flatMap((suite) =>
-        suite === null
+      runs: suites.flatMap(({ failed }) =>
+        failed === null
           ? []
           : [
               GithubActivityRecords.run({
-                suite,
+                suite: failed,
                 repositoryId: node.id,
                 pullRequestId: null,
                 branch: branch.name,

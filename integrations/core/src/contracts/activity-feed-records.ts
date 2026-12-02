@@ -130,6 +130,7 @@ export const activityDefaultBranchSchema = z.object({
     .describe(
       'True when the head has more checks than the read could name, so `checks` lists only some of them.',
     ),
+  passedWorkflows: z.array(z.string().min(1)),
 });
 
 export const activityReviewerSchema = z.object({

@@ -48,7 +48,7 @@ export class FocusLayoutChecks {
     await expect(marks('Partner portal', 'Done')).toHaveCount(0);
     for (const title of [
       'Retire the legacy login',
-      'Agentic communication standards package',
+      'Onboarding Checklist: Welcome Reminder Emails',
     ]) {
       await expect(marks(title, 'Done')).toHaveCount(1);
       await expect(marks(title, 'Parked')).toHaveCount(0);
@@ -101,16 +101,14 @@ export class FocusLayoutChecks {
   /** An initiative's three-figure count fits its box, and the fit check fails once the box is squeezed. */
   static async initiativeCountFits(panel: Locator, id: string): Promise<void> {
     const count = await EpicGeometries.initiativeCount(panel, id);
-    expect(count.text).toBe('100 of 120 done');
+    expect(count.text).toBe('100 20');
     expect(count.fits, 'a 3-figure count stays inside its progress box').toBe(
       true,
     );
 
-    const label = panel.locator(
-      `[data-objective="${id}"] .head .progress .label`,
-    );
+    const label = panel.locator(`[data-objective="${id}"] .head .progress`);
     await label.evaluate((node) => {
-      node.setAttribute('style', 'max-width: 1px');
+      node.setAttribute('style', 'grid-template-columns: 4rem 1ch');
     });
     expect((await EpicGeometries.initiativeCount(panel, id)).fits).toBe(false);
     await label.evaluate((node) => node.removeAttribute('style'));

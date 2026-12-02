@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 
+import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import {
   connectionRepositoryTable,
@@ -25,6 +26,7 @@ export class GithubRecordsDatabase {
   readonly database: PostgresDatabase;
   readonly reader: DrizzleGithubRecordReader;
   readonly writer: DrizzleGithubRecordWriter;
+  readonly needsYou: DrizzleNeedsYouItemRepository;
 
   private constructor(props: { url: string }) {
     this.database = new PostgresDatabase({
@@ -33,6 +35,9 @@ export class GithubRecordsDatabase {
     });
     this.reader = new DrizzleGithubRecordReader({ database: this.database });
     this.writer = new DrizzleGithubRecordWriter({ database: this.database });
+    this.needsYou = new DrizzleNeedsYouItemRepository({
+      database: this.database,
+    });
   }
 
   async reset(): Promise<void> {
