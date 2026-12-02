@@ -52,11 +52,22 @@ export class EpicGeometries {
           titleX: titleBox?.x ?? Number.NaN,
           trackX: item.querySelector('.track')?.getBoundingClientRect().x,
           countX: item
-            .querySelector('.progress .label')
+            .querySelector('.progress .counts, .progress .plain')
             ?.getBoundingClientRect().x,
         };
       }),
     );
+  }
+
+  /** How many lines the element's text runs over. */
+  static async lineCount(node: Locator): Promise<number> {
+    return node.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return new Set(
+        Array.from(range.getClientRects(), (rect) => Math.round(rect.top)),
+      ).size;
+    });
   }
 
   /** The title's computed font weight and colour in the epic's summary row. */
@@ -110,10 +121,10 @@ export class EpicGeometries {
     return panel
       .locator(`[data-objective="${id}"] .head .progress`)
       .evaluate((meter) => {
-        const label = meter.querySelector('.label');
+        const counts = meter.querySelector('.counts');
         return {
-          text: label?.textContent.trim() ?? '',
-          fits: label !== null && label.scrollWidth <= label.clientWidth,
+          text: counts?.textContent.replace(/\s+/gu, ' ').trim() ?? '',
+          fits: counts !== null && counts.scrollWidth <= counts.clientWidth,
         };
       });
   }

@@ -25,9 +25,19 @@ export interface ProgressSegment {
   percent: number;
 }
 
+/** One count beside the bar: how many items are in a stage the reader tells apart. To do and doing are one “open” count. */
+export interface ProgressCount {
+  kind: 'done' | 'review' | 'open';
+  count: number;
+  /** The count alone, or with its stage written out when it is the only count shown: “2 in review”. */
+  text: string;
+}
+
 export interface ObjectiveProgressView {
-  /** “67 of 80 done · 13 in review”, with the review part only when something is in review, or “40%” when set by hand. */
+  /** “66 done, 12 in review, 1 open” (stages with nothing left out), or “40%” when set by hand. */
   label: string;
+  /** The counts to show beside the bar, in done, review, open order; empty for a hand-set percent or an empty epic. */
+  counts: ProgressCount[];
   /** The share that is done. */
   percent: number;
   /** Done, then review, then doing, each as a share of the whole bar. Stages with nothing in them are left out. */
@@ -80,6 +90,12 @@ const hintLabels = {
   all_epics_closed: 'All epics closed',
   no_recent_activity: 'No activity in 14 days',
 } satisfies Record<ObjectiveHint, string>;
+
+const stageWords = {
+  done: (count: number) => `${String(count)} done`,
+  review: (count: number) => `${String(count)} in review`,
+  open: (count: number) => `${String(count)} open`,
+} satisfies Record<ProgressCount['kind'], (count: number) => string>;
 
 const updateVerbs = {
   ticket_closed: 'closed',
@@ -140,6 +156,7 @@ export class ObjectiveRows {
     if (progress.source === 'manual') {
       return {
         label: `${progress.percent}%`,
+        counts: [],
         percent: progress.percent,
         segments: [{ stage: 'done', percent: progress.percent }],
         fromDash: true,
@@ -152,10 +169,23 @@ export class ObjectiveRows {
       { stage: 'review', percent: share(progress.review) },
       { stage: 'doing', percent: share(progress.doing) },
     ];
-    const inReview =
-      progress.review > 0 ? ` · ${progress.review} in review` : '';
+    const counts = ObjectiveRows.counts([
+      { kind: 'done', count: progress.done },
+      { kind: 'review', count: progress.review },
+      { kind: 'open', count: progress.total - progress.done - progress.review },
+    ]);
     return {
-      label: `${progress.done} of ${progress.total} done${inReview}`,
+      label:
+        counts.length === 0
+          ? 'Nothing to count yet'
+          : counts.map(({ kind, count }) => stageWords[kind](count)).join(', '),
+      counts: counts.map((entry) => ({
+        ...entry,
+        text:
+          counts.length === 1
+            ? stageWords[entry.kind](entry.count)
+            : String(entry.count),
+      })),
       percent: Math.round(share(progress.done)),
       segments: segments.filter(({ percent }) => percent > 0),
       fromDash: false,
@@ -184,6 +214,12 @@ export class ObjectiveRows {
     };
     if (!sameYear) options.year = 'numeric';
     return new Intl.DateTimeFormat('en-GB', options).format(date);
+  }
+
+  private static counts(
+    all: Omit<ProgressCount, 'text'>[],
+  ): Omit<ProgressCount, 'text'>[] {
+    return all.filter(({ count }) => count > 0);
   }
 
   private static task(task: EpicTask): ObjectiveTaskRow {
