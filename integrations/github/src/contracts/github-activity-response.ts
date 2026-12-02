@@ -3,22 +3,19 @@ import {
   type ActivityChecks,
   type ActivityRepository,
   type ActivityReviewer,
-  type ActivityRun,
   type CheckState,
   webUrlSchema,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import {
+  githubBranchSuiteSchema,
+  githubFailedSuiteSchema,
+} from '#src/contracts/github-suite/github-suite-response.ts';
+import {
   type GithubCheckContext,
   githubCheckContextNodesSchema,
 } from '#src/contracts/github-check-response.ts';
-
-const failedConclusions = new Map<string, ActivityRun['conclusion']>([
-  ['FAILURE', 'failure'],
-  ['TIMED_OUT', 'timed_out'],
-  ['STARTUP_FAILURE', 'startup_failure'],
-]);
 
 const successfulCheckRuns = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 const failedCheckRuns = new Set([
@@ -55,30 +52,6 @@ export const githubRepositoryNodeSchema = z
     defaultBranch: repository.defaultBranchRef?.name ?? null,
     archived: repository.isArchived,
   }));
-
-export const githubFailedSuiteSchema = z
-  .object({
-    conclusion: z.string().nullable(),
-    workflowRun: z
-      .object({
-        id: z.string().min(1),
-        runNumber: z.int().positive(),
-        url: z.url(),
-        event: z.string().min(1),
-        updatedAt: z.iso.datetime({ offset: true }),
-        workflow: z.object({ name: z.string().min(1) }),
-      })
-      .nullable(),
-  })
-  .transform((suite) => {
-    const conclusion =
-      suite.conclusion === null
-        ? undefined
-        : failedConclusions.get(suite.conclusion);
-    return conclusion === undefined || suite.workflowRun === null
-      ? null
-      : { ...suite.workflowRun, conclusion };
-  });
 
 const countsSchema = z.array(
   z.object({ state: z.string(), count: z.int().nonnegative() }),
@@ -278,7 +251,7 @@ export const githubDefaultBranchNodeSchema = z
             oid: z.string().min(1).optional(),
             statusCheckRollup: branchRollupSchema.nullable().optional(),
             checkSuites: z
-              .object({ nodes: z.array(githubFailedSuiteSchema) })
+              .object({ nodes: z.array(githubBranchSuiteSchema) })
               .optional(),
           })
           .nullable(),

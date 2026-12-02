@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { WatchRules } from '#src/github-feed/services/watched-checks/__tests__/support/watch-rules.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 
 const app = 'acme/app';
 
 describe('WatchedCheckPolicy rules', () => {
-  const policy = new WatchedCheckPolicy({ rules: ['release', 'Deploy*'] });
+  const policy = new WatchedCheckPolicy({
+    rules: WatchRules.everywhere(['release', 'Deploy*']),
+  });
 
   it('watches a check whose name a rule gives exactly', () => {
     expect(policy.watchSource({ repository: app, checkName: 'release' })).toBe(
@@ -36,7 +39,9 @@ describe('WatchedCheckPolicy rules', () => {
 
   it('watches everything for a lone *, and nothing without rules', () => {
     expect(
-      new WatchedCheckPolicy({ rules: ['*'] }).watchSource({
+      new WatchedCheckPolicy({
+        rules: WatchRules.everywhere(['*']),
+      }).watchSource({
         repository: app,
         checkName: 'lint',
       }),
@@ -50,9 +55,36 @@ describe('WatchedCheckPolicy rules', () => {
   });
 });
 
+describe('WatchedCheckPolicy rules for some repositories', () => {
+  const policy = new WatchedCheckPolicy({
+    rules: [
+      { repository: 'lps-*', pattern: 'Deploy to staging' },
+      { repository: 'acme/web', pattern: 'Release' },
+    ],
+  });
+
+  it('watches a workflow only in the repositories the rule names by prefix', () => {
+    const watching = (repository: string) =>
+      policy.watchSource({ repository, checkName: 'Deploy to staging' });
+
+    expect(watching('think-lp/lps-api')).toBe('rule');
+    expect(watching('think-lp/LPS-client')).toBe('rule');
+    expect(watching('think-lp/dash')).toBeNull();
+  });
+
+  it('matches an owner-qualified repository against the full name', () => {
+    expect(
+      policy.watchSource({ repository: 'acme/web', checkName: 'Release' }),
+    ).toBe('rule');
+    expect(
+      policy.watchSource({ repository: 'other/web', checkName: 'Release' }),
+    ).toBeNull();
+  });
+});
+
 describe('WatchedCheckPolicy repository exceptions', () => {
   const policy = new WatchedCheckPolicy({
-    rules: ['Deploy*'],
+    rules: WatchRules.everywhere(['Deploy*']),
     overrides: [
       { repository: app, checkName: 'lint', mode: 'watch' },
       { repository: app, checkName: 'Deploy to Staging', mode: 'ignore' },
@@ -88,7 +120,7 @@ describe('WatchedCheckPolicy repository exceptions', () => {
 
   it('says watch when a repository watches a check the rules also match', () => {
     const both = new WatchedCheckPolicy({
-      rules: ['lint'],
+      rules: WatchRules.everywhere(['lint']),
       overrides: [{ repository: app, checkName: 'lint', mode: 'watch' }],
     });
 

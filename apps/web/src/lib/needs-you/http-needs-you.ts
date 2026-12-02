@@ -24,7 +24,7 @@ export interface NeedsYouReads {
 
 /** What the signed-in person can do about an item. */
 export interface NeedsYouDismissals {
-  /** Clears a lost agent's item for good, and answers it resolved. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
+  /** Clears a lost agent's item for good, as the Agents page's Dismiss does, and answers it resolved. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
   dismiss(props: { id: string }): Promise<AgentNeedsYouItem>;
 }
 

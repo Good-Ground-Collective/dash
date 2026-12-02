@@ -5,6 +5,7 @@ import { storedCharacterHueSchema } from '#src/auth/definitions/character-hues/c
 import type {
   AgentNeedsYouItem,
   JiraDueNeedsYouItem,
+  MajorBreakNeedsYouItem,
   ObjectiveNeedsYouItem,
   NeedsYouSessionSummary,
   NeedsYouWhere,
@@ -112,11 +113,40 @@ export class NeedsYouItemRows {
     };
   }
 
+  static majorBreakItem(row: NeedsYouItemRow): MajorBreakNeedsYouItem {
+    if (
+      row.breakRepository === null ||
+      row.breakWorkflow === null ||
+      row.breakBranch === null ||
+      row.breakRunNumber === null ||
+      row.breakRunUrl === null
+    ) {
+      throw new NeedsYouItemRowMismatchError(row);
+    }
+    return {
+      id: row.id,
+      kind: 'major_break',
+      workflow: {
+        repository: row.breakRepository,
+        name: row.breakWorkflow,
+        branch: row.breakBranch,
+        runNumber: row.breakRunNumber,
+        runUrl: row.breakRunUrl,
+      },
+      openedAt: row.openedAt.toISOString(),
+      resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    };
+  }
+
   static agentItem(
     row: NeedsYouItemRow,
     sessions: SessionRow[],
   ): AgentNeedsYouItem {
-    if (row.kind === 'orphaned_objective' || row.kind === 'jira_due_issue') {
+    if (
+      row.kind === 'orphaned_objective' ||
+      row.kind === 'jira_due_issue' ||
+      row.kind === 'major_break'
+    ) {
       throw new NeedsYouItemRowMismatchError(row);
     }
     return {

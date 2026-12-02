@@ -13,7 +13,7 @@ const branch = SampleFeed.defaultBranch({
   ],
 });
 const chosen = {
-  rules: [{ id: 'r1', pattern: 'Deploy*' }],
+  rules: [{ id: 'r1', repository: '*', pattern: 'Deploy*' }],
   overrides: [
     { repository: 'acme-labs/api', checkName: 'lint', mode: 'watch' },
     { repository: 'acme-labs/api', checkName: 'build', mode: 'ignore' },
@@ -59,7 +59,7 @@ describe('RepositoryCheckChoices.rows for answers the latest run no longer has',
     const rows = RepositoryCheckChoices.rows({
       branch,
       chosen: {
-        rules: [{ id: 'r1', pattern: 'Deploy*' }],
+        rules: [{ id: 'r1', repository: '*', pattern: 'Deploy*' }],
         overrides: [
           {
             repository: 'acme-labs/api',

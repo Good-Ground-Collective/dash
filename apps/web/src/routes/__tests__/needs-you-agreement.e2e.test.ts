@@ -12,8 +12,8 @@ let page: Page;
 let missionControl = '';
 let briefing: BriefingDriver;
 
-/** One dataset: an agent question and a lost agent, plus the stub's populated GitHub feed (four review requests and one of the viewer's own pull requests with failing checks). */
-const expectedCount = 7;
+/** One dataset: an agent question, a lost agent and a failing watched deploy, plus the stub's populated GitHub feed (four review requests and one of the viewer's own pull requests with failing checks). Only the question and the deploy need the person. */
+const expectedCount = 2;
 
 /** The Needs you rows each surface shows, read the way the person sees them. */
 class Surfaces {
@@ -86,13 +86,14 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   );
   await Surfaces.open('outbox');
   await Surfaces.open('stopped');
+  await Surfaces.open('deploy');
 });
 
 test.afterEach(async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('Home and the bubble list the same items for one dataset', async () => {
+test('Home and the bubble list the same two items for one dataset', async () => {
   await page.goto('/');
   await briefing.listening();
 
@@ -114,9 +115,11 @@ test('Home and the bubble list the same items for one dataset', async () => {
   expect(bubble).toEqual(home);
   const shown = home.join('\n');
   expect(shown).toContain('Which outbox path should be the default?');
-  expect(shown).toContain('Stopped responding');
-  expect(shown).toContain('Rate-limit the public search endpoint');
-  expect(shown).toContain('Show sync freshness on the dashboard');
+  expect(shown).toContain('Deploy to staging is failing in acme/lps-api');
+  expect(shown).toContain('Open run #41 on main');
+  expect(shown).not.toContain('Stopped responding');
+  expect(shown).not.toContain('Rate-limit the public search endpoint');
+  expect(shown).not.toContain('Show sync freshness on the dashboard');
 });
 
 test('the Agents tile shows the same count as the bubble and Home', async () => {
@@ -128,61 +131,89 @@ test('the Agents tile shows the same count as the bubble and Home', async () => 
   await expect(Surfaces.agentsTile().locator('dd')).toHaveText(bubble);
 });
 
-/** The count each surface shows after the lost agent is dismissed. */
-const countAfterDismissal = expectedCount - 1;
-
-test('dismissing the lost agent on Home drops the bubble, Home and the Agents tile by one, and stays gone after a reload', async () => {
+test('the failing deploy links to its run on GitHub', async () => {
   await page.goto('/');
   await briefing.listening();
-  await expect(Surfaces.homeRows()).toHaveCount(expectedCount);
-  const lost = Surfaces.homeRows().filter({ hasText: 'Stopped responding' });
+
+  const deploy = Surfaces.homeRows().filter({ hasText: 'Deploy to staging' });
+
+  await expect(deploy).toContainText('Major break');
   await expect(
-    Surfaces.homeRows().getByRole('button', { name: 'Dismiss' }),
-  ).toHaveCount(1);
-
-  await lost.getByRole('button', { name: 'Dismiss' }).click();
-
-  await expect(Surfaces.homeRows()).toHaveCount(countAfterDismissal);
-  await Surfaces.expectEverySurfaceToShow(countAfterDismissal);
-  await page.reload();
-  await briefing.listening();
-  await expect(Surfaces.homeRows()).toHaveCount(countAfterDismissal);
+    deploy.getByRole('link', { name: 'Open run #41 on main' }),
+  ).toHaveAttribute('href', 'https://github.com/acme/lps-api/actions/runs/41');
 });
 
-test('a failed dismissal leaves the lost agent in the panel and says so', async () => {
-  await Surfaces.open('stopped');
+test('the deploy leaves Needs you on every surface once its workflow passes', async () => {
   await page.goto('/');
   await briefing.listening();
   await expect(Surfaces.homeRows()).toHaveCount(expectedCount);
+
+  await page.request.post(
+    `${missionControl}/api/needs-you/__stub/resolve?item=deploy`,
+  );
+
+  await Surfaces.expectEverySurfaceToShow(expectedCount - 1);
+  await Surfaces.open('deploy');
+  await Surfaces.expectEverySurfaceToShow(expectedCount);
+});
+
+test('the lost agent stays on the Agents page, counted as lost and not as needing you, with Dismiss', async () => {
+  await page.goto('/agents');
+  await briefing.listening();
+
+  const lost = page.locator('li.session[data-liveness="lost"]');
+  await expect(lost).toHaveCount(1);
+  await expect(lost.locator('.state')).toContainText('Lost');
+  await expect(
+    page.locator('dl.stats .tile', { hasText: 'Stale or lost' }).locator('dd'),
+  ).toHaveText('1');
+  await expect(Surfaces.agentsTile().locator('dd')).toHaveText(
+    String(expectedCount),
+  );
+  await expect(lost.getByRole('button', { name: 'Dismiss' })).toHaveCount(1);
+});
+
+test('a failed dismissal leaves the lost agent’s Dismiss in place and says so', async () => {
+  await page.goto('/agents');
+  await briefing.listening();
+  const lost = page.locator('li.session[data-liveness="lost"]');
   await page.request.post(
     `${missionControl}/api/needs-you/__stub/fail-dismiss`,
   );
-  await Surfaces.openBubble();
-  const lost = Surfaces.bubblePanel()
-    .locator('ul.items > li')
-    .filter({ hasText: 'Stopped responding' });
 
   await lost.getByRole('button', { name: 'Dismiss' }).click();
 
   await expect(lost.getByRole('alert')).toContainText('Couldn’t dismiss');
-  await expect(Surfaces.bubblePanel().locator('ul.items > li')).toHaveCount(
-    expectedCount,
-  );
-  await lost.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(Surfaces.bubblePanel().locator('ul.items > li')).toHaveCount(
-    countAfterDismissal,
-  );
+  await expect(lost.getByRole('button', { name: 'Dismiss' })).toHaveCount(1);
 });
 
-test('only the lost agent has a Dismiss button in the panel', async () => {
-  await Surfaces.open('stopped');
+test('dismissing the lost agent clears its button, leaves it lost on the Agents page, and changes no count', async () => {
+  await page.goto('/agents');
+  await briefing.listening();
+  const lost = page.locator('li.session[data-liveness="lost"]');
+
+  await lost.getByRole('button', { name: 'Dismiss' }).click();
+
+  await expect(lost.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
+  await expect(lost).toHaveCount(1);
+  await page.goto('/');
+  await briefing.listening();
+  await Surfaces.expectEverySurfaceToShow(expectedCount);
+  await page.goto('/agents');
+  await briefing.listening();
+  await page.reload();
+  await briefing.listening();
+  await expect(lost.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
+});
+
+test('Needs you rows carry no Dismiss button', async () => {
   await page.goto('/');
   await briefing.listening();
   await Surfaces.openBubble();
 
   await expect(
     Surfaces.bubblePanel().getByRole('button', { name: 'Dismiss' }),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
 });
 
 for (const viewport of [

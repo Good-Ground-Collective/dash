@@ -16,6 +16,11 @@ import {
   type JiraDueReplacement,
   NeedsYouItemJiraIssues,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-jira-issues.ts';
+import {
+  type MajorBreakRead,
+  type MajorBreakReplacement,
+  NeedsYouItemMajorBreaks,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
 import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/needs-you-item-listing.ts';
 import { NeedsYouItemObjectives } from '#src/agents/repositories/needs-you-items/needs-you-item-objectives.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
@@ -96,7 +101,11 @@ export interface NeedsYouItemRepository {
     resolveDueBefore: string | null;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<JiraDueReplacement>;
-  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own objective and Jira items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
+  /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over. Runs on `transaction` when given, else in one of its own. */
+  replaceMajorBreaks(
+    props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
+  ): Promise<MajorBreakReplacement>;
+  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own objective, Jira and major break items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(props: { userId: string }): Promise<NeedsYouItem[]>;
 }
 
@@ -189,14 +198,17 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<JiraDueReplacement> {
     const { transaction, ...replacing } = props;
-    if (transaction !== undefined) {
-      return NeedsYouItemJiraIssues.replace({
-        executor: transaction,
-        ...replacing,
-      });
-    }
-    return this.database.orm.transaction((own) =>
-      NeedsYouItemJiraIssues.replace({ executor: own, ...replacing }),
+    return this.within(transaction, (executor) =>
+      NeedsYouItemJiraIssues.replace({ executor, ...replacing }),
+    );
+  }
+
+  async replaceMajorBreaks(
+    props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
+  ): Promise<MajorBreakReplacement> {
+    const { transaction, ...replacing } = props;
+    return this.within(transaction, (executor) =>
+      NeedsYouItemMajorBreaks.replace({ executor, ...replacing }),
     );
   }
 
@@ -294,6 +306,14 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       executor: this.database.orm,
       userId: props.userId,
     });
+  }
+
+  private async within<T>(
+    transaction: DatabaseExecutor | undefined,
+    work: (executor: DatabaseExecutor) => Promise<T>,
+  ): Promise<T> {
+    if (transaction !== undefined) return work(transaction);
+    return this.database.orm.transaction((own) => work(own));
   }
 
   private async resolveWhere(

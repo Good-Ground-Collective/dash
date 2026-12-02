@@ -89,6 +89,58 @@ describe('adding watch rules', () => {
   );
 });
 
+describe('watch rules for some repositories', () => {
+  it('covers every repository unless the rule names some', async () => {
+    const harness = await ServedGithubFeed.synced();
+
+    await Chosen.addRule({ harness, userId: adaId, pattern: 'build' });
+    const chosen = await Chosen.addRule({
+      harness,
+      userId: adaId,
+      pattern: 'Deploy to staging',
+      repository: 'lps-*',
+    });
+
+    expect(
+      chosen.rules.map(({ repository, pattern }) => [repository, pattern]),
+    ).toEqual([
+      ['*', 'build'],
+      ['lps-*', 'Deploy to staging'],
+    ]);
+  });
+
+  it('keeps the same pattern for two repositories as two rules', async () => {
+    const harness = await ServedGithubFeed.synced();
+
+    await Chosen.addRule({ harness, userId: adaId, pattern: 'Deploy*' });
+    const chosen = await Chosen.addRule({
+      harness,
+      userId: adaId,
+      pattern: 'Deploy*',
+      repository: 'lps-*',
+    });
+
+    expect(chosen.rules).toHaveLength(2);
+  });
+
+  it.each(['', '   ', 'a*b', '**', '*build'])(
+    'refuses the repository %j',
+    async (repository) => {
+      const harness = await ServedGithubFeed.synced();
+
+      const response = await Chosen.request({
+        harness,
+        method: 'POST',
+        url: `${path}/rules`,
+        userId: adaId,
+        payload: { pattern: 'build', repository },
+      });
+
+      expect(response.statusCode).toBe(400);
+    },
+  );
+});
+
 describe('removing watch rules', () => {
   it('removes a rule', async () => {
     const harness = await ServedGithubFeed.synced();

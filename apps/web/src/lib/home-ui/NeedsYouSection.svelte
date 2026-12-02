@@ -4,15 +4,12 @@
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
-  import FeedNotice from '#lib/github-feed-ui/FeedNotice.svelte';
-  import FeedRowLink from '#lib/github-feed-ui/FeedRowLink.svelte';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
 
   const items = getNeedsYouFeed();
   const selection = getNeedsYouSelection();
 
-  let status = $derived(selection.current.feedStatus);
-  let entries = $derived(selection.current.entries);
+  let entries = $derived(selection.current.items);
   let now = $state(new Date());
 
   onMount(() =>
@@ -28,30 +25,16 @@
   {#snippet aside()}Only things you’re the blocker on{/snippet}
   {#if entries.length > 0}
     <ul class="rows">
-      {#each entries as entry (entry.id)}
-        {#if entry.source === 'item'}
-          <NeedsYouItemRow
-            item={entry.item}
-            {now}
-            where={items.where(entry.item)}
-          />
-        {:else}
-          <FeedRowLink row={entry.row} />
-        {/if}
+      {#each entries as item (item.id)}
+        <NeedsYouItemRow {item} {now} where={items.where(item)} />
       {/each}
     </ul>
-  {:else if status !== null && status !== 'ready'}
-    <div class="notice"><FeedNotice kind={status} /></div>
   {:else}
     <p class="empty">Nothing needs you</p>
   {/if}
 </HomeSection>
 
 <style>
-  .notice {
-    padding: var(--space-4);
-  }
-
   .empty {
     padding: var(--density-row-block) var(--density-row-inline);
     font-size: var(--font-size-sm);

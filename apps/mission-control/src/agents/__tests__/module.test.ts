@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   agent,
@@ -14,6 +14,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await served.stop();
 });
 
@@ -182,5 +183,40 @@ describe('POST /api/agents/:reporterName/heartbeats identity', () => {
       await listed.json(),
     );
     expect(serviceAccounts[0]?.keys[0]?.lastUsedAt).not.toBeNull();
+  });
+});
+
+describe('GET /api/needs-you with many lost agents', () => {
+  it('still lists a major break when more than 100 newer lost agents are open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    const owner = served.accounts.personIdOf({ email: 'ada@example.com' });
+    await served.needsYouItems.replaceMajorBreaks({
+      userId: owner,
+      connectionId: crypto.randomUUID(),
+      broken: [
+        {
+          repository: 'acme/app',
+          workflow: 'Deploy to staging',
+          branch: 'main',
+          runNumber: 3,
+          runUrl: 'https://github.com/acme/app/actions/runs/3',
+        },
+      ],
+      isOver: () => false,
+    });
+    for (let index = 0; index < 130; index += 1) {
+      vi.setSystemTime(Date.now() + 1000);
+      await served.needsYouItems.open({
+        reportedBy: crypto.randomUUID(),
+        sessionId: `lost-${String(index)}`,
+        agentId: null,
+        question: null,
+        kind: 'stopped_responding',
+      });
+    }
+
+    const items = await served.openNeedsYou();
+
+    expect(items.filter((item) => item.kind === 'major_break')).toHaveLength(1);
   });
 });

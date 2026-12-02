@@ -1,5 +1,6 @@
 import type { ReadBudgetReport } from '@dash/integrations-core';
 
+import type { PassedWorkflow } from '#src/github-feed/contracts/major-break.ts';
 import type {
   ConnectionKind,
   GithubRecords,
@@ -23,6 +24,7 @@ export interface GithubSnapshot {
   viewerLogin: string;
   records: GithubRecords;
   releaseReads: GithubReleaseRead[];
+  passedWorkflows: PassedWorkflow[];
   truncated: boolean;
   cost?: ReadBudgetReport['cost'];
   readAgainAfter?: ReadBudgetReport['readAgainAfter'];

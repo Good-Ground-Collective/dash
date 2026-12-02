@@ -138,6 +138,7 @@ export class GithubFeedFixtures {
           headSha: 'main-head',
           state: 'failure',
           checksTruncated: false,
+          passedWorkflows: [],
         },
       ],
       checks: [

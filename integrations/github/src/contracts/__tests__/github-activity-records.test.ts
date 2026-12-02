@@ -114,6 +114,7 @@ describe('GithubActivityRecords default branch checks', () => {
       headSha: 'head-acme/app',
       state: 'failure',
       checksTruncated: false,
+      passedWorkflows: [],
     });
     expect(read.checks).toEqual([
       {

@@ -41,7 +41,7 @@ export class FeedRoutes {
         return GithubFeedAssembly.assemble(
           records,
           new WatchedCheckPolicy({
-            rules: rules.map(({ pattern }) => pattern),
+            rules,
             overrides,
           }),
         );

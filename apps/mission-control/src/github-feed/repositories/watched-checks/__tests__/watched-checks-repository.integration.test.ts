@@ -21,6 +21,15 @@ const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
 
 class Repositories {
+  /** The person's rule for every repository with `pattern`. */
+  static everywhere(
+    checks: DrizzleWatchedChecksRepository,
+    userId: string,
+    pattern: string,
+  ) {
+    return checks.addRule({ userId, repository: '*', pattern });
+  }
+
   static current(): DrizzleWatchedChecksRepository {
     return new DrizzleWatchedChecksRepository({
       database: GithubRecordsDatabase.required(store).database,
@@ -58,9 +67,9 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('lists a person’s rules oldest first and keeps them to that person', async () => {
       const checks = Repositories.current();
-      await checks.addRule({ userId: adaId, pattern: 'release' });
-      await checks.addRule({ userId: adaId, pattern: 'Deploy*' });
-      await checks.addRule({ userId: graceId, pattern: 'lint' });
+      await Repositories.everywhere(checks, adaId, 'release');
+      await Repositories.everywhere(checks, adaId, 'Deploy*');
+      await Repositories.everywhere(checks, graceId, 'lint');
 
       expect(
         (await checks.rulesFor({ userId: adaId })).map(
@@ -76,9 +85,9 @@ describe.skipIf(databaseUrl === null)(
 
     it('answers the existing rule when the same pattern is added again', async () => {
       const checks = Repositories.current();
-      const first = await checks.addRule({ userId: adaId, pattern: 'build' });
+      const first = await Repositories.everywhere(checks, adaId, 'build');
 
-      const again = await checks.addRule({ userId: adaId, pattern: 'build' });
+      const again = await Repositories.everywhere(checks, adaId, 'build');
 
       expect(again).toEqual(first);
       expect(await checks.rulesFor({ userId: adaId })).toHaveLength(1);
@@ -87,15 +96,15 @@ describe.skipIf(databaseUrl === null)(
     it('lets two people watch the same pattern', async () => {
       const checks = Repositories.current();
 
-      const ada = await checks.addRule({ userId: adaId, pattern: 'build' });
-      const grace = await checks.addRule({ userId: graceId, pattern: 'build' });
+      const ada = await Repositories.everywhere(checks, adaId, 'build');
+      const grace = await Repositories.everywhere(checks, graceId, 'build');
 
       expect(grace.id).not.toBe(ada.id);
     });
 
     it('removes only the person’s own rule', async () => {
       const checks = Repositories.current();
-      const rule = await checks.addRule({ userId: adaId, pattern: 'build' });
+      const rule = await Repositories.everywhere(checks, adaId, 'build');
 
       const byGrace = await checks.removeRule({
         userId: graceId,
@@ -106,6 +115,32 @@ describe.skipIf(databaseUrl === null)(
 
       expect([byGrace, byAda, again]).toEqual([false, true, false]);
       expect(await checks.rulesFor({ userId: adaId })).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleWatchedChecksRepository rules for some repositories',
+  () => {
+    it('keeps one pattern for two repositories as two rules', async () => {
+      const checks = Repositories.current();
+
+      const everywhere = await checks.addRule({
+        userId: adaId,
+        repository: '*',
+        pattern: 'Deploy*',
+      });
+      const some = await checks.addRule({
+        userId: adaId,
+        repository: 'lps-*',
+        pattern: 'Deploy*',
+      });
+
+      expect(some.id).not.toBe(everywhere.id);
+      expect(await checks.rulesFor({ userId: adaId })).toEqual([
+        everywhere,
+        some,
+      ]);
     });
   },
 );

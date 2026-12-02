@@ -13,8 +13,9 @@
 <SettingsPageTitle title="Watched checks" />
 
 <p class="intro">
-  Only watched checks turn a default branch red on the GitHub page. Rules apply
-  to every repo; a repo can watch or ignore single checks on top of them.
+  Only watched checks turn a default branch red on the GitHub page. A rule
+  covers the repos it names, every repo unless it says otherwise; a repo can
+  watch or ignore single checks on top of the rules.
 </p>
 
 {#if data.watched.status !== 'loaded'}

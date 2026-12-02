@@ -15,7 +15,26 @@ describe('WatchedChecksForms.addRule', () => {
   it('trims the pattern', () => {
     expect(
       WatchedChecksForms.addRule(Posted.form({ pattern: '  Deploy* ' })),
-    ).toEqual({ pattern: 'Deploy*' });
+    ).toEqual({ repository: '*', pattern: 'Deploy*' });
+  });
+
+  it('covers every repo when none is typed, and reads the repo that is', () => {
+    expect(
+      WatchedChecksForms.addRule(
+        Posted.form({ repository: '', pattern: 'ci' }),
+      ),
+    ).toMatchObject({ repository: '*' });
+    expect(
+      WatchedChecksForms.addRule(
+        Posted.form({ repository: ' lps-* ', pattern: 'Deploy to staging' }),
+      ),
+    ).toEqual({ repository: 'lps-*', pattern: 'Deploy to staging' });
+  });
+
+  it.each(['a*b', '*lps', 'two words'])('refuses the repo %j', (repository) => {
+    expect(
+      WatchedChecksForms.addRule(Posted.form({ repository, pattern: 'ci' })),
+    ).toBeNull();
   });
 
   it.each(['', '  ', 'a*b', '*build'])('refuses %j', (pattern) => {

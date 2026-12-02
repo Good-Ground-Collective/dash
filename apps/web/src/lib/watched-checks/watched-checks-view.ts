@@ -23,6 +23,8 @@ export type WatchedChecksState =
 
 export interface RuleRow {
   id: string;
+  /** The repositories the rule covers. */
+  repositories: string;
   pattern: string;
   meaning: string;
   /** “matches in 3 repos”. */
@@ -92,15 +94,21 @@ export class WatchedChecksView {
   }
 
   get rules(): RuleRow[] {
-    return this.chosen.rules.map(({ id, pattern }) => ({
+    return this.chosen.rules.map(({ id, repository, pattern }) => ({
       id,
+      repositories: WatchPattern.repositories(repository),
       pattern,
       meaning: WatchPattern.meaning(pattern),
       reach: WatchedChecksView.reachOf({
-        count: this.branches.filter((branch) =>
-          branch.checks.some(({ name }) =>
-            WatchPattern.matches({ pattern, checkName: name }),
-          ),
+        count: this.branches.filter(
+          (branch) =>
+            WatchPattern.coversRepository({
+              pattern: repository,
+              repository: branch.repository.fullName,
+            }) &&
+            branch.checks.some(({ name }) =>
+              WatchPattern.matches({ pattern, checkName: name }),
+            ),
         ).length,
       }),
     }));

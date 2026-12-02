@@ -18,6 +18,21 @@ export interface StubJiraDueNeedsYouItem {
   resolvedAt: string | null;
 }
 
+/** A watched workflow failing on its repository's default branch. */
+export interface StubMajorBreakNeedsYouItem {
+  id: string;
+  kind: 'major_break';
+  workflow: {
+    repository: string;
+    name: string;
+    branch: string;
+    runNumber: number;
+    runUrl: string;
+  };
+  openedAt: string;
+  resolvedAt: string | null;
+}
+
 export interface StubAgentNeedsYouItem {
   id: string;
   reportedBy: string;
@@ -40,7 +55,10 @@ export interface StubAgentNeedsYouItem {
 }
 
 export type StubNeedsYouItem =
-  StubAgentNeedsYouItem | StubObjectiveNeedsYouItem | StubJiraDueNeedsYouItem;
+  | StubAgentNeedsYouItem
+  | StubObjectiveNeedsYouItem
+  | StubJiraDueNeedsYouItem
+  | StubMajorBreakNeedsYouItem;
 
 type StubItemWithoutWhere = Omit<StubAgentNeedsYouItem, 'where'>;
 
@@ -60,6 +78,8 @@ export interface StubSession {
   harness: string;
   hue: string;
   machine: string | null;
+  /** The session stopped responding, so the Agents page lists it as lost. */
+  lost?: boolean;
 }
 
 /** The items the Needs you stub can hold, by the name tests open them with. */
@@ -75,6 +95,7 @@ export class NeedsYouItems {
     'orphan-untitled',
     'jira-overdue',
     'jira-week',
+    'deploy',
   ] as const;
 
   /** The session an item came from, for the items that have one. The rest show without where their agent runs. */
@@ -82,9 +103,14 @@ export class NeedsYouItems {
     item:
       | StubObjectiveNeedsYouItem
       | StubJiraDueNeedsYouItem
+      | StubMajorBreakNeedsYouItem
       | Pick<StubAgentNeedsYouItem, 'kind' | 'reportedBy' | 'sessionId'>,
   ): StubSession | null {
-    if (item.kind === 'orphaned_objective' || item.kind === 'jira_due_issue') {
+    if (
+      item.kind === 'orphaned_objective' ||
+      item.kind === 'jira_due_issue' ||
+      item.kind === 'major_break'
+    ) {
       return null;
     }
     const base = { reportedBy: item.reportedBy, sessionId: item.sessionId };
@@ -96,6 +122,17 @@ export class NeedsYouItems {
         harness: 'claude-code',
         hue: 'blue',
         machine: 'studio-mini',
+      };
+    }
+    if (item.sessionId === 'session-stopped-8') {
+      return {
+        ...base,
+        reporterName: 'lost-bot',
+        benchId: 'cloud-2',
+        harness: 'codex',
+        hue: 'violet',
+        machine: null,
+        lost: true,
       };
     }
     if (item.sessionId === 'session-options-2') {
@@ -124,6 +161,7 @@ export class NeedsYouItems {
         resolvedAt: null,
       };
     }
+    if (name === 'deploy') return NeedsYouItems.deploy(props.minutesAgo);
     if (name === 'jira-overdue' || name === 'jira-week') {
       const overdue = name === 'jira-overdue';
       return {
@@ -161,6 +199,22 @@ export class NeedsYouItems {
     };
   }
 
+  private static deploy(minutesAgo: number): StubMajorBreakNeedsYouItem {
+    return {
+      id: 'b0000000-0000-4000-8000-000000000011',
+      kind: 'major_break',
+      workflow: {
+        repository: 'acme/lps-api',
+        name: 'Deploy to staging',
+        branch: 'main',
+        runNumber: 41,
+        runUrl: 'https://github.com/acme/lps-api/actions/runs/41',
+      },
+      openedAt: NeedsYouItems.minutesAgo(minutesAgo),
+      resolvedAt: null,
+    };
+  }
+
   private static stoppedWithoutWhere(minutesAgo: number): StubItemWithoutWhere {
     return {
       reportedBy,
@@ -168,7 +222,7 @@ export class NeedsYouItems {
       openedAt: NeedsYouItems.minutesAgo(minutesAgo),
       resolvedAt: null,
       id: 'b0000000-0000-4000-8000-000000000008',
-      sessionId: 'session-outbox-1',
+      sessionId: 'session-stopped-8',
       agentId: null,
       question: null,
     };

@@ -36,6 +36,14 @@ export const needsYouOpenedDataSchema = z.object({
     .nullish()
     .catch(null)
     .describe('The objective an `orphaned_objective` item is about'),
+  workflow: z
+    .object({
+      repository: z.string().nullish().catch(null),
+      name: z.string().nullish().catch(null),
+    })
+    .nullish()
+    .catch(null)
+    .describe('The workflow a `major_break` item is about'),
 });
 
 export type NeedsYouOpenedData = z.infer<typeof needsYouOpenedDataSchema>;

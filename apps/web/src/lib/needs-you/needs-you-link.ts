@@ -1,7 +1,7 @@
 import { AgentSessionLink } from '#lib/agents/agent-session-link.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 
-/** Where a Needs you row sends the person: an agent's session, an orphaned objective on the objectives panel, or a Jira issue on its Jira site. */
+/** Where a Needs you row sends the person: an agent's session, an orphaned objective on the objectives panel, a Jira issue on its Jira site, or a failing run on GitHub. */
 export class NeedsYouLink {
   static href(item: NeedsYouItem): string {
     if (item.kind === 'orphaned_objective') {
@@ -10,17 +10,23 @@ export class NeedsYouLink {
     if (item.kind === 'jira_due_issue') {
       return item.issue.url;
     }
+    if (item.kind === 'major_break') {
+      return item.workflow.runUrl;
+    }
     return AgentSessionLink.href(item);
   }
 
   static label(item: NeedsYouItem): string {
     if (item.kind === 'orphaned_objective') return 'Go to objective';
     if (item.kind === 'jira_due_issue') return 'Open in Jira';
+    if (item.kind === 'major_break') {
+      return `Open run #${String(item.workflow.runNumber)} on ${item.workflow.branch}`;
+    }
     return 'Go to session';
   }
 
-  /** A Jira issue lives on another site, so its link opens in a new tab. */
+  /** A Jira issue or a failing run lives on another site, so its link opens in a new tab. */
   static external(item: NeedsYouItem): boolean {
-    return item.kind === 'jira_due_issue';
+    return item.kind === 'jira_due_issue' || item.kind === 'major_break';
   }
 }

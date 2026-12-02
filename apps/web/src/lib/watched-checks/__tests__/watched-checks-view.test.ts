@@ -84,9 +84,9 @@ describe('WatchedChecksView rules', () => {
       branches: sample,
       chosen: Repos.chosen({
         rules: [
-          { id: 'r1', pattern: 'Deploy*' },
-          { id: 'r2', pattern: 'lint' },
-          { id: 'r3', pattern: 'release' },
+          { id: 'r1', repository: '*', pattern: 'Deploy*' },
+          { id: 'r2', repository: '*', pattern: 'lint' },
+          { id: 'r3', repository: '*', pattern: 'release' },
         ],
       }),
     });
@@ -98,13 +98,26 @@ describe('WatchedChecksView rules', () => {
     ]);
   });
 
+  it('counts only the repos a rule covers', () => {
+    const view = Repos.view({
+      branches: sample,
+      chosen: Repos.chosen({
+        rules: [{ id: 'r1', repository: 'acme-labs/api', pattern: 'Deploy*' }],
+      }),
+    });
+
+    expect(
+      view.rules.map(({ repositories, reach }) => [repositories, reach]),
+    ).toEqual([['Repo “acme-labs/api”', 'matches in 1 repo']]);
+  });
+
   it('says what a rule means, and “1 repo” in the singular', () => {
     const view = Repos.view({
       branches: [docs],
       chosen: Repos.chosen({
         rules: [
-          { id: 'r1', pattern: 'Deploy*' },
-          { id: 'r2', pattern: 'lint' },
+          { id: 'r1', repository: '*', pattern: 'Deploy*' },
+          { id: 'r2', repository: '*', pattern: 'lint' },
         ],
       }),
     });

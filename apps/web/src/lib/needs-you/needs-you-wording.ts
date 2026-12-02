@@ -21,6 +21,7 @@ export class NeedsYouWording {
   static pill(item: NeedsYouItem): string {
     if (item.kind === 'orphaned_objective') return 'Objective';
     if (item.kind === 'jira_due_issue') return 'Jira';
+    if (item.kind === 'major_break') return 'Major break';
     if (item.kind === 'stopped_responding') return 'Stopped responding';
     return item.question === null ? 'Needs input' : 'Question';
   }
@@ -32,6 +33,9 @@ export class NeedsYouWording {
     }
     if (item.kind === 'jira_due_issue') {
       return `${item.issue.key} ${item.issue.summary}`;
+    }
+    if (item.kind === 'major_break') {
+      return `${item.workflow.name} is failing in ${item.workflow.repository}`;
     }
     if (item.kind === 'stopped_responding') {
       return 'An agent stopped responding';

@@ -3,7 +3,7 @@ import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpWatchedChecks } from '#lib/api/watched-checks/watched-checks.ts';
 
 const chosen = {
-  rules: [{ id: 'r1', pattern: 'Deploy*' }],
+  rules: [{ id: 'r1', repository: '*', pattern: 'Deploy*' }],
   overrides: [{ repository: 'acme/web', checkName: 'lint', mode: 'watch' }],
 };
 
@@ -43,7 +43,7 @@ describe('HttpWatchedChecks', () => {
     const recording = new RecordingFetch();
     const client = RecordingFetch.client(recording);
 
-    await client.addRule({ pattern: 'Deploy*' });
+    await client.addRule({ pattern: 'Deploy*', repository: 'lps-*' });
     await client.removeRule({ id: 'r 1' });
 
     expect(recording.calls.map(({ url }) => url)).toEqual([
@@ -52,7 +52,7 @@ describe('HttpWatchedChecks', () => {
     ]);
     expect(recording.calls[0]?.init).toMatchObject({
       method: 'POST',
-      body: JSON.stringify({ pattern: 'Deploy*' }),
+      body: JSON.stringify({ pattern: 'Deploy*', repository: 'lps-*' }),
     });
     expect(recording.calls[1]?.init).toMatchObject({ method: 'DELETE' });
   });
