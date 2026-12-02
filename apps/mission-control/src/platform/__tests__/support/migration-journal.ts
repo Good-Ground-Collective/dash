@@ -20,17 +20,20 @@ export class MigrationJournal {
     return journalSchema.parse(JSON.parse(text)).entries;
   }
 
-  /** The tags of entries whose `when` does not exceed that of every lower-numbered entry: numbers and dates must increase together, or the migrator skips the migration once a later one has run. */
+  /**
+   * The tags, once each in journal order, of entries whose `when` does not exceed the previous journal entry's (the migrator walks the journal in array order and skips any entry not later than the last applied one) or the greatest `when` among lower-numbered entries (numbers and dates must increase together).
+   */
   static outOfOrder(entries: MigrationJournalEntry[]): string[] {
-    const numbered = entries
-      .map((entry) => ({ entry, number: Number.parseInt(entry.tag, 10) }))
-      .toSorted((a, b) => a.number - b.number);
-    let latest = Number.NEGATIVE_INFINITY;
-    const outOfOrder: string[] = [];
-    for (const { entry } of numbered) {
-      if (entry.when <= latest) outOfOrder.push(entry.tag);
-      latest = Math.max(latest, entry.when);
-    }
-    return outOfOrder;
+    return entries
+      .filter((entry, index) => {
+        const previous = entries[index - 1];
+        if (previous !== undefined && entry.when <= previous.when) return true;
+        const number = Number.parseInt(entry.tag, 10);
+        return entries.some(
+          (other) =>
+            Number.parseInt(other.tag, 10) < number && entry.when <= other.when,
+        );
+      })
+      .map((entry) => entry.tag);
   }
 }

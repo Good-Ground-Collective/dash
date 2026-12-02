@@ -31,4 +31,14 @@ describe('MigrationJournal', () => {
 
     expect(MigrationJournal.outOfOrder(entries)).toEqual(['0003_c']);
   });
+
+  it('names an entry journaled after a later-dated one even when its number is in order', () => {
+    const entries = [
+      { tag: '0001_a', when: 10 },
+      { tag: '0003_c', when: 30 },
+      { tag: '0002_b', when: 20 },
+    ];
+
+    expect(MigrationJournal.outOfOrder(entries)).toEqual(['0002_b']);
+  });
 });
