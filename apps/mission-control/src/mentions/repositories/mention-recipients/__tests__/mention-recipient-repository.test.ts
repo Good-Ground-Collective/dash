@@ -56,5 +56,28 @@ describe.skipIf(databaseUrl === null)(
 
       expect(await people.githubPeople({ logins: [] })).toEqual([]);
     });
+
+    it('finds the linked GitHub account of each of the Dash people asked for', async () => {
+      const { people } = MentionsDatabase.required(store);
+
+      expect(
+        await people.githubPeopleOf({ userIds: [mentionPeople.ada] }),
+      ).toEqual([{ userId: mentionPeople.ada, login: 'Ada-Example' }]);
+    });
+
+    it('finds nothing for a Dash person with no linked GitHub account', async () => {
+      const { people } = MentionsDatabase.required(store);
+      await store?.reset();
+
+      expect(
+        await people.githubPeopleOf({ userIds: [mentionPeople.grace] }),
+      ).toEqual([]);
+    });
+
+    it('finds no one for no Dash people', async () => {
+      const { people } = MentionsDatabase.required(store);
+
+      expect(await people.githubPeopleOf({ userIds: [] })).toEqual([]);
+    });
   },
 );
