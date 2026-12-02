@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { BriefingRoutes } from '#src/briefing/exposures/briefing-routes/briefing-routes.ts';
 import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { BriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
 import { DbosBriefingRetention } from '#src/briefing/services/briefing-retention/briefing-retention.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';

@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import type { SessionSummaryRequests } from '#src/agents/services/session-summary-requests/session-summary-requests.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { SummarySettingsRoutes } from '#src/summaries/exposures/summary-settings-routes/summary-settings-routes.ts';

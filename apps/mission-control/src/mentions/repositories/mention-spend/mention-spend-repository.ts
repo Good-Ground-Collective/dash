@@ -1,7 +1,7 @@
 import { gte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import { mentionSpendTable } from '#src/mentions/repositories/mention-spend/mention-spend-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -15,7 +15,7 @@ export interface NewMentionSpend {
   mentionId: string;
   status: 'classified' | 'failed';
   model: string | null;
-  tokens: BriefingTokens;
+  tokens: OpenAiTokens;
   costMicroUsd: number;
   spentAt: Date;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FixedOwnerTimeZone } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { InMemorySummarySpend } from '#src/summaries/__tests__/support/in-memory-summaries.ts';
 import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
 

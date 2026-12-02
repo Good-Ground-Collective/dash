@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { IanaTimeZones } from '#src/auth/definitions/time-zones/time-zones.ts';
-import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts';
+import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 
 describe('BudgetMonth', () => {
   it('starts the month at local midnight on the 1st', () => {

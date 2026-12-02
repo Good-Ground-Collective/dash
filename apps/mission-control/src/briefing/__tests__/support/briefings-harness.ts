@@ -1,8 +1,6 @@
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
-import {
-  FixedOwnerTimeZone,
-  InMemoryBriefingRepository,
-} from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { InMemoryBriefingRepository } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { FakeBriefingWorkflows } from '#src/briefing/__tests__/support/fake-briefing-workflows.ts';
 import { BriefingModule } from '#src/briefing/module.ts';
 import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.ts';

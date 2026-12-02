@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
-import { FixedOwnerTimeZone } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import {
   adaId,
   fixedNow,

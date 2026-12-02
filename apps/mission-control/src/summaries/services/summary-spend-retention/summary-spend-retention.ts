@@ -1,8 +1,8 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
-import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { SummaryRetentionNotRegisteredError } from '#src/summaries/errors.ts';
 import type { SummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';

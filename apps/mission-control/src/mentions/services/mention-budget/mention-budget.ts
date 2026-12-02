@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
-import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { MentionSpendRepository } from '#src/mentions/repositories/mention-spend/mention-spend-repository.ts';
 import type { MentionSettings } from '#src/platform/definitions/config/mention-environment.ts';
 

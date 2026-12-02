@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
-import { FixedOwnerTimeZone } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { ClassificationRig } from '#src/mentions/__tests__/support/classification/classification-rig.ts';
 import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 import { filteredMentionsSchema } from '#src/mentions/contracts/filtered-mentions.ts';

@@ -2,10 +2,8 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
 
-import {
-  FixedOwnerTimeZone,
-  InMemoryBriefingRepository,
-} from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { InMemoryBriefingRepository } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { SampleSnapshot } from '#src/briefing/__tests__/support/sample-snapshot.ts';
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
 import type { BriefingWritten } from '#src/briefing/contracts/briefing-written.ts';

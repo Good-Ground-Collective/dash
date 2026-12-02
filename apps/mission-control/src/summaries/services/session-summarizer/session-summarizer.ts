@@ -2,10 +2,10 @@ import OpenAI from 'openai';
 import type { Response } from 'openai/resources/responses/responses';
 
 import type {
-  BriefingPrices,
-  BriefingTokens,
-} from '#src/briefing/contracts/briefing-written.ts';
-import { BriefingCost } from '#src/briefing/services/briefing-cost/briefing-cost.ts';
+  OpenAiPrices,
+  OpenAiTokens,
+} from '#src/spend/contracts/openai-spend.ts';
+import { OpenaiCost } from '#src/spend/services/openai-cost/openai-cost.ts';
 import type { SummaryWritten } from '#src/summaries/contracts/summary-outcome.ts';
 import { summaryInstructions } from '#src/summaries/definitions/summary-instructions/summary-instructions.ts';
 import { summaryLimits } from '#src/summaries/definitions/summary-limits/summary-limits.ts';
@@ -33,7 +33,7 @@ export interface SessionSummarizer {
 export class OpenAiSessionSummarizer implements SessionSummarizer {
   private readonly client: OpenAI;
   private readonly model: string;
-  private readonly prices: BriefingPrices;
+  private readonly prices: OpenAiPrices;
   private readonly maxOutputTokens: number;
 
   constructor(props: OpenAiSessionSummarizerProps) {
@@ -48,7 +48,7 @@ export class OpenAiSessionSummarizer implements SessionSummarizer {
   async summarise(input: string): Promise<SummaryWritten> {
     const response = await this.send(input);
     const tokens = OpenAiSessionSummarizer.tokensOf(response);
-    const costMicroUsd = BriefingCost.price({ tokens, prices: this.prices });
+    const costMicroUsd = OpenaiCost.price({ tokens, prices: this.prices });
     const fail = (reason: SummaryFailureReason, cause?: unknown) =>
       new SummaryWriteFailedError({
         reason,
@@ -86,7 +86,7 @@ export class OpenAiSessionSummarizer implements SessionSummarizer {
     const inputBytes =
       Buffer.byteLength(summaryInstructions, 'utf8') +
       summaryLimits.maxInputCharacters * bytesPerCharacter;
-    return BriefingCost.ceiling({
+    return OpenaiCost.ceiling({
       inputTokens: Math.ceil(inputBytes / bytesPerToken),
       maxOutputTokens: this.maxOutputTokens,
       prices: this.prices,
@@ -150,7 +150,7 @@ export class OpenAiSessionSummarizer implements SessionSummarizer {
       .trimEnd()}…`;
   }
 
-  private static tokensOf(response: Response): BriefingTokens {
+  private static tokensOf(response: Response): OpenAiTokens {
     const { usage } = response;
     return {
       input: usage?.input_tokens ?? 0,

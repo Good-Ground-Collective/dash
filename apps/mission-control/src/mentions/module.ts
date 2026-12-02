@@ -11,7 +11,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import {
   DrizzleOwnerTimeZoneReader,
   type OwnerTimeZoneReader,
-} from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
+} from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import {
   DrizzleRateLimitPauseRepository,

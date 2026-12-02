@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import OpenAI from 'openai';
 
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import type { SummaryOutcome } from '#src/summaries/contracts/summary-outcome.ts';
 import { SummaryWriteFailedError } from '#src/summaries/errors.ts';
 import type { SessionSummarizer } from '#src/summaries/services/session-summarizer/session-summarizer.ts';
@@ -95,7 +95,7 @@ export class SummaryWriteAttempt {
     const { outcome, earlier } = props;
     const spend =
       outcome.status === 'written' ? outcome.written : outcome.failure;
-    const tokens = earlier.reduce<BriefingTokens>(
+    const tokens = earlier.reduce<OpenAiTokens>(
       (sum, error) => ({
         input: sum.input + error.tokens.input,
         cachedInput: sum.cachedInput + error.tokens.cachedInput,

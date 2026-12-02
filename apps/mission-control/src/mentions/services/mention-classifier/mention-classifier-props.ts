@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import { z } from 'zod';
 
-import { briefingPricesSchema } from '#src/briefing/contracts/briefing-written.ts';
+import { openAiPricesSchema } from '#src/spend/contracts/openai-spend.ts';
 import { mentionClassificationLimits } from '#src/mentions/definitions/mention-classification-limits/mention-classification-limits.ts';
 
 export const openAiMentionClassifierPropsSchema = z.object({
@@ -12,7 +12,7 @@ export const openAiMentionClassifierPropsSchema = z.object({
     .default(mentionClassificationLimits.requestTimeoutMilliseconds),
   settings: z.object({
     model: z.string().min(1),
-    prices: briefingPricesSchema.pick({
+    prices: openAiPricesSchema.pick({
       inputUsdPerMTok: true,
       cachedInputUsdPerMTok: true,
     }),

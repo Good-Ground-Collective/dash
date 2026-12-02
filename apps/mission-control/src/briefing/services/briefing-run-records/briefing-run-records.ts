@@ -1,9 +1,7 @@
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
 import type { BriefingWriteOutcome } from '#src/briefing/contracts/briefing-write-outcome.ts';
-import type {
-  BriefingParagraph,
-  BriefingPrices,
-} from '#src/briefing/contracts/briefing-written.ts';
+import type { BriefingParagraph } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiPrices } from '#src/spend/contracts/openai-spend.ts';
 import type {
   BriefingParagraph as BriefingRecordedParagraph,
   BriefingRun,
@@ -44,7 +42,7 @@ export class BriefingRunRecords {
     props: RunWhoseProps & {
       snapshot: BriefingSnapshotDigest;
       outcome: BriefingWriteOutcome;
-      prices: BriefingPrices;
+      prices: OpenAiPrices;
     },
   ): UnfinishedBriefingRun {
     const { snapshot, outcome } = props;

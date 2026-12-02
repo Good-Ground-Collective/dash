@@ -8,18 +8,20 @@ import {
 } from '#src/briefing/contracts/briefing-composition.ts';
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
 import {
-  type BriefingPrices,
   type BriefingLinkedText,
-  type BriefingTokens,
   type BriefingWritten,
   briefingWrittenTextSchema,
 } from '#src/briefing/contracts/briefing-written.ts';
+import type {
+  OpenAiPrices,
+  OpenAiTokens,
+} from '#src/spend/contracts/openai-spend.ts';
 import { briefingInstructions } from '#src/briefing/definitions/briefing-instructions/briefing-instructions.ts';
 import {
   BriefingWriteFailedError,
   type BriefingWriteFailureReason,
 } from '#src/briefing/errors.ts';
-import { BriefingCost } from '#src/briefing/services/briefing-cost/briefing-cost.ts';
+import { OpenaiCost } from '#src/spend/services/openai-cost/openai-cost.ts';
 import { BriefingRefLinks } from '#src/briefing/services/briefing-ref-links/briefing-ref-links.ts';
 import { BriefingLengthTrim } from '#src/briefing/services/briefing-length-trim/briefing-length-trim.ts';
 import { BriefingRepeatTrim } from '#src/briefing/services/briefing-repeat-trim/briefing-repeat-trim.ts';
@@ -41,7 +43,7 @@ export interface BriefingWriter {
 export class OpenAiBriefingWriter implements BriefingWriter {
   private readonly client: OpenAI;
   private readonly model: string;
-  private readonly prices: BriefingPrices;
+  private readonly prices: OpenAiPrices;
   private readonly maxOutputTokens: number;
 
   constructor(props: OpenAiBriefingWriterProps) {
@@ -55,7 +57,7 @@ export class OpenAiBriefingWriter implements BriefingWriter {
   async write(snapshot: BriefingSnapshotDigest): Promise<BriefingWritten> {
     const response = await this.send(snapshot);
     const tokens = OpenAiBriefingWriter.tokensOf(response);
-    const costMicroUsd = BriefingCost.price({ tokens, prices: this.prices });
+    const costMicroUsd = OpenaiCost.price({ tokens, prices: this.prices });
     const fail = (reason: BriefingWriteFailureReason, cause?: unknown) =>
       new BriefingWriteFailedError({
         reason,
@@ -106,7 +108,7 @@ export class OpenAiBriefingWriter implements BriefingWriter {
       OpenAiBriefingWriter.promptFor(snapshot),
       JSON.stringify(OpenAiBriefingWriter.outputFormat().schema),
     ].reduce((total, text) => total + Buffer.byteLength(text, 'utf8'), 0);
-    return BriefingCost.ceiling({
+    return OpenaiCost.ceiling({
       inputTokens: Math.ceil(inputBytes / bytesPerToken),
       maxOutputTokens: this.maxOutputTokens,
       prices: this.prices,
@@ -172,7 +174,7 @@ export class OpenAiBriefingWriter implements BriefingWriter {
     );
   }
 
-  private static tokensOf(response: Response): BriefingTokens {
+  private static tokensOf(response: Response): OpenAiTokens {
     const { usage } = response;
     return {
       input: usage?.input_tokens ?? 0,

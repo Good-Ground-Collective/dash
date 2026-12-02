@@ -1,7 +1,7 @@
 import { gte, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { agentSummarySpendTable } from '#src/summaries/repositories/summary-spend/summary-spend-table.ts';
 
@@ -14,7 +14,7 @@ export interface NewSummarySpend {
   userId: string;
   status: 'written' | 'failed';
   model: string | null;
-  tokens: BriefingTokens;
+  tokens: OpenAiTokens;
   costMicroUsd: number;
   spentAt: Date;
 }
