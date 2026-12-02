@@ -40,16 +40,13 @@ export class FakeIngest {
   private gate: Promise<void> | undefined;
   private openGate: (() => void) | undefined;
   private requestHeld: (() => void) | undefined;
-  private readonly heldRequest: Promise<void>;
+  private heldRequest: Promise<void> | undefined;
   private port = 0;
 
   private constructor() {
     this.server = this.createServer();
     this.hangs = new Promise((resolve) => {
       this.hung = resolve;
-    });
-    this.heldRequest = new Promise((resolve) => {
-      this.requestHeld = resolve;
     });
   }
 
@@ -59,6 +56,9 @@ export class FakeIngest {
 
   /** Makes every request wait, unanswered, until `releaseResponses`, for a slow Mission Control. */
   holdResponses(): void {
+    this.heldRequest = new Promise((resolve) => {
+      this.requestHeld = resolve;
+    });
     this.gate = new Promise((resolve) => {
       this.openGate = resolve;
     });
@@ -70,8 +70,16 @@ export class FakeIngest {
     this.gate = undefined;
   }
 
-  /** Resolves once a request is waiting on the `holdResponses` gate. */
+  /**
+   * Resolves once a request is waiting on the latest `holdResponses` gate. Precondition:
+   * `holdResponses` has been called on this instance, otherwise it rejects.
+   */
   untilRequestHeld(): Promise<void> {
+    if (this.heldRequest === undefined) {
+      return Promise.reject(
+        new Error('untilRequestHeld called without holdResponses'),
+      );
+    }
     return this.heldRequest;
   }
 
