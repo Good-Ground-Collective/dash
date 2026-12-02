@@ -27,6 +27,7 @@ const deploy: BrokenWorkflow = {
   branch: 'main',
   runNumber: 41,
   runUrl: 'https://github.com/acme/lps-api/actions/runs/41',
+  ranAt: new Date(),
 };
 const release: BrokenWorkflow = {
   repository: 'acme/lps-client',
@@ -34,6 +35,7 @@ const release: BrokenWorkflow = {
   branch: 'main',
   runNumber: 7,
   runUrl: 'https://github.com/acme/lps-client/actions/runs/7',
+  ranAt: new Date(),
 };
 
 /** Ada's reads of one connection, as the GitHub feed makes them. */
@@ -42,12 +44,14 @@ class AdaReads {
     broken: BrokenWorkflow[];
     over?: string[];
     connectionId?: string;
+    idleBefore?: Date;
   }) {
     return GithubRecordsDatabase.required(store).needsYou.replaceMajorBreaks({
       userId: adaId,
       connectionId: props.connectionId ?? ownedId,
       broken: props.broken,
       isOver: ({ repository }) => props.over?.includes(repository) ?? false,
+      idleBefore: props.idleBefore ?? new Date(0),
     });
   }
 
@@ -171,6 +175,58 @@ describe.skipIf(databaseUrl === null)('Major break resolving', () => {
     });
 
     expect(await AdaReads.openRepositories()).toEqual(['acme/lps-api']);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('Major break idleness', () => {
+  const sevenDaysAgo = (): Date => new Date(Date.now() - 7 * 86_400_000);
+  const nextWeek = (): Date => new Date(Date.now() + 86_400_000);
+
+  it('resolves an item whose workflow has not run since the idle cutoff', async () => {
+    await AdaReads.replace({ broken: [deploy] });
+
+    const next = await AdaReads.replace({
+      broken: [],
+      idleBefore: nextWeek(),
+    });
+
+    expect(next.resolved).toMatchObject([
+      { workflow: { repository: 'acme/lps-api' } },
+    ]);
+    expect(await AdaReads.openRepositories()).toEqual([]);
+  });
+
+  it('keeps an item whose workflow ran since the idle cutoff', async () => {
+    await AdaReads.replace({ broken: [deploy] });
+
+    const next = await AdaReads.replace({
+      broken: [{ ...deploy, runNumber: 42 }],
+      idleBefore: sevenDaysAgo(),
+    });
+
+    expect(next).toEqual({ opened: [], resolved: [] });
+    expect(await AdaReads.openRepositories()).toEqual(['acme/lps-api']);
+  });
+
+  it('keeps an old item open while the read shows a recent failing run of its workflow', async () => {
+    await AdaReads.replace({ broken: [deploy] });
+
+    const next = await AdaReads.replace({
+      broken: [{ ...deploy, ranAt: nextWeek() }],
+      idleBefore: new Date(Date.now() + 60_000),
+    });
+
+    expect(next.resolved).toEqual([]);
+    expect(await AdaReads.openRepositories()).toEqual(['acme/lps-api']);
+  });
+
+  it('opens nothing for a failing run older than the idle cutoff', async () => {
+    const next = await AdaReads.replace({
+      broken: [{ ...deploy, ranAt: new Date(Date.now() - 8 * 86_400_000) }],
+      idleBefore: sevenDaysAgo(),
+    });
+
+    expect(next.opened).toEqual([]);
   });
 });
 

@@ -12,14 +12,12 @@ const ellipsis = '…';
 
 /**
  * Words a notification for a Needs you item that was just opened. The wording follows the
- * item's kind: a question an agent asked, a session that stopped responding, an objective
- * that needs a decision, or a workflow failing on its default branch. A kind this code does
+ * item's kind: a question an agent asked or a workflow failing on its default branch. A kind this code does
  * not know still gets a plain notification, so a new kind reaches people before anyone
  * teaches this class about it.
  *
- * Clicking one opens Dash with the Needs you panel showing. The exception is a lost session,
- * which Needs you does not list: its link opens the Agents page alone, focused on the item's
- * session when it has one, else on Home.
+ * Clicking one opens Dash with the Needs you panel showing, on the Agents page focused on the
+ * item's session when it has one, else on Home.
  */
 export class NeedsYouNotifications {
   /** The notification for the data of a `needs-you.opened` event; data of any shape gives one. */
@@ -41,24 +39,6 @@ export class NeedsYouNotifications {
         url,
       };
     }
-    if (item?.kind === 'stopped_responding') {
-      return {
-        title: NeedsYouNotifications.agentName(item),
-        body: 'Stopped responding',
-        url,
-      };
-    }
-    if (item?.kind === 'orphaned_objective') {
-      return {
-        title: 'Objective needs a decision',
-        body:
-          NeedsYouNotifications.trimmed({
-            text: item.objective?.title ?? '',
-            limit: notificationBodyLimit,
-          }) || 'An objective needs your attention',
-        url,
-      };
-    }
     if (item?.kind === 'major_break') {
       return {
         title: 'Workflow failing',
@@ -75,22 +55,20 @@ export class NeedsYouNotifications {
     return { title: 'Dash', body: 'Something needs you', url };
   }
 
-  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. A session that stopped responding opens the Agents page without the panel, since Needs you does not list it. */
+  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. */
   private static urlFor(props: {
     item: NeedsYouOpenedData | null;
     webOrigin: string;
   }): string {
-    const { reportedBy, sessionId, kind } = props.item ?? {};
-    if (kind === 'orphaned_objective' || !reportedBy || !sessionId) {
+    const { reportedBy, sessionId } = props.item ?? {};
+    if (!reportedBy || !sessionId) {
       return `${props.webOrigin}/?needsYou=open`;
     }
     const query = new URLSearchParams({
       reportedBy,
       session: sessionId,
+      needsYou: 'open',
     });
-    if (kind !== 'stopped_responding') {
-      query.set('needsYou', 'open');
-    }
     return `${props.webOrigin}/agents?${query.toString()}`;
   }
 

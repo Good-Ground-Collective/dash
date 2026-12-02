@@ -2,7 +2,6 @@ import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbe
 import type {
   AgentNeedsYouItem,
   NeedsYouItem,
-  ObjectiveNeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
 import type { AgentNeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
@@ -10,11 +9,6 @@ import type {
   InMemoryAgentRecords,
   InMemoryRollbackParticipant,
 } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
-import type {
-  DueJiraIssue,
-  JiraDueReplacement,
-} from '#src/agents/repositories/needs-you-items/needs-you-item-jira-issues.ts';
-import { InMemoryJiraIssues } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-jira-issues.ts';
 import { InMemoryMajorBreaks } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-major-breaks.ts';
 import type {
   MajorBreakRead,
@@ -30,11 +24,6 @@ export class InMemoryNeedsYouItems
   implements NeedsYouItemRepository, InMemoryRollbackParticipant
 {
   readonly items: NeedsYouItem[] = [];
-  private readonly owners = new Map<string, string>();
-  private readonly jiraSources = new Map<
-    string,
-    { userId: string; connectionId: string }
-  >();
   private readonly breakSources = new Map<
     string,
     { userId: string; connectionId: string }
@@ -96,68 +85,6 @@ export class InMemoryNeedsYouItems
     };
     this.items.push(item);
     return this.withCurrentWhere(item);
-  }
-
-  async openForObjective(props: {
-    userId: string;
-    nodeId: string;
-    title: string | null;
-  }): Promise<ObjectiveNeedsYouItem | null> {
-    const alreadyOpen = this.items.some(
-      (item) =>
-        item.kind === 'orphaned_objective' &&
-        item.resolvedAt === null &&
-        this.owners.get(item.id) === props.userId &&
-        item.objective.nodeId === props.nodeId,
-    );
-    if (alreadyOpen) {
-      return null;
-    }
-
-    const item: ObjectiveNeedsYouItem = {
-      id: crypto.randomUUID(),
-      kind: 'orphaned_objective',
-      objective: { nodeId: props.nodeId, title: props.title },
-      openedAt: new Date().toISOString(),
-      resolvedAt: null,
-    };
-    this.items.push(item);
-    this.owners.set(item.id, props.userId);
-    return item;
-  }
-
-  async resolveForObjective(props: {
-    userId: string;
-    nodeId: string;
-    transaction?: unknown;
-  }): Promise<ObjectiveNeedsYouItem[]> {
-    const resolved: ObjectiveNeedsYouItem[] = [];
-    for (const [index, item] of this.items.entries()) {
-      if (
-        item.kind === 'orphaned_objective' &&
-        item.resolvedAt === null &&
-        this.owners.get(item.id) === props.userId &&
-        item.objective.nodeId === props.nodeId
-      ) {
-        const closed = { ...item, resolvedAt: new Date().toISOString() };
-        this.items[index] = closed;
-        resolved.push(closed);
-      }
-    }
-    return resolved;
-  }
-
-  async replaceJiraDue(props: {
-    userId: string;
-    connectionId: string;
-    issues: readonly DueJiraIssue[];
-    resolveDueBefore: string | null;
-  }): Promise<JiraDueReplacement> {
-    return InMemoryJiraIssues.replace({
-      items: this.items,
-      sources: this.jiraSources,
-      ...props,
-    });
   }
 
   async replaceMajorBreaks(
@@ -226,9 +153,7 @@ export class InMemoryNeedsYouItems
         (item) =>
           item.resolvedAt === null &&
           (InMemoryNeedsYouItems.isAgentItem(item) ||
-            this.owners.get(item.id) === props.userId ||
-            this.breakSources.get(item.id)?.userId === props.userId ||
-            this.jiraSources.get(item.id)?.userId === props.userId),
+            this.breakSources.get(item.id)?.userId === props.userId),
       )
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
     const lost = visible.filter((item) => item.kind === 'stopped_responding');

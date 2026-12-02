@@ -27,7 +27,10 @@ export class InMemoryMajorBreaks {
     );
     const result: MajorBreakReplacement = { opened: [], resolved: [] };
 
-    for (const broken of props.broken) {
+    const recentlyBroken = props.broken.filter(
+      ({ ranAt }) => ranAt >= props.idleBefore,
+    );
+    for (const broken of recentlyBroken) {
       const alreadyOpen = open.some(
         ({ item }) =>
           item.workflow.repository === broken.repository &&
@@ -49,12 +52,16 @@ export class InMemoryMajorBreaks {
         repository: item.workflow.repository,
         workflow: item.workflow.name,
       };
-      const stillBroken = props.broken.some(
-        (broken) =>
-          broken.repository === workflow.repository &&
-          broken.workflow === workflow.workflow,
+      const matches = (broken: BrokenWorkflow) =>
+        broken.repository === workflow.repository &&
+        broken.workflow === workflow.workflow;
+      const stillBroken = recentlyBroken.some(matches);
+      const lastRun = Math.max(
+        Date.parse(item.openedAt),
+        props.broken.find(matches)?.ranAt.getTime() ?? 0,
       );
-      if (!stillBroken && props.isOver(workflow)) {
+      const idle = lastRun < props.idleBefore.getTime();
+      if (idle || (!stillBroken && props.isOver(workflow))) {
         const closed = { ...item, resolvedAt: new Date().toISOString() };
         items[index] = closed;
         result.resolved.push(closed);

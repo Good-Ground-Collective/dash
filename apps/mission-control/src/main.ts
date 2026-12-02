@@ -5,7 +5,6 @@ import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
 import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
-import { NeedsYouObjectiveAttention } from '#src/agents/services/needs-you-objective-attention/needs-you-objective-attention.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
@@ -34,7 +33,7 @@ import { DrizzleSyncRequestRepository } from '#src/github-feed/repositories/sync
 import { DrizzleCheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import { DrizzleWatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { HealthModule } from '#src/health/module.ts';
-import { JiraDueModule } from '#src/jira-due/module.ts';
+import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
 import { LiveModule } from '#src/live/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -119,7 +118,6 @@ const objectives = new ObjectivesModule({
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
   ...ObjectivesModule.storedIn({ database }),
-  attention: new NeedsYouObjectiveAttention(needsYouAttention),
   tracking: ObjectiveTracking.on({ database, integrations, vaults }),
   liveEvents,
 });
@@ -245,7 +243,7 @@ const push = new PushModule({
         },
 });
 
-const jiraDue = JiraDueModule.on({ database, integrations, vaults, agents });
+const jiraDue = new JiraDueRetirement();
 
 const platform = new PlatformModule({
   config,

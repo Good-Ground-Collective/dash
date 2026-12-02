@@ -61,10 +61,6 @@ export class InMemoryObjectiveOrphans implements ObjectiveOrphanRepository {
     return [];
   }
 
-  async unkept(): Promise<OrphanedOverlay[]> {
-    return [];
-  }
-
   async listFor(props: { userId: string }): Promise<OrphanedObjective[]> {
     const overlays = await this.overlays.listFor(props);
     return this.orphans

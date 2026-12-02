@@ -23,9 +23,6 @@ describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () 
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ code: 'ORPHAN_NOT_FOUND' });
     expect(await Served.orphaned(harness)).toHaveLength(1);
-    expect(harness.attention.cleared).toEqual([
-      { userId: graceId, nodeId: 'PVT_gone' },
-    ]);
   });
 
   it.each([
@@ -33,7 +30,7 @@ describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () 
     ['keep', { action: 'keep' }],
     ['reparent', { action: 'reparent', targetNodeId: 'PVT_docs' }],
   ])(
-    'answers 404 and clears the item when the orphan vanishes before the %s lands',
+    'answers 404 when the orphan vanishes before the %s lands',
     async (_label, payload) => {
       const harness = await Served.synced();
       await Served.orphan(harness);
@@ -49,30 +46,8 @@ describe('POST /objectives/orphans/:nodeId/resolve when the orphan is gone', () 
       expect(response.statusCode).toBe(404);
       expect(response.json()).toMatchObject({ code: 'ORPHAN_NOT_FOUND' });
       expect(harness.overlays.stored.has(`${adaId}/PVT_docs`)).toBe(false);
-      expect(harness.attention.cleared).toEqual([
-        { userId: adaId, nodeId: 'PVT_gone' },
-      ]);
     },
   );
-
-  it('clears the item on a retry after clearing failed once following a delete', async () => {
-    const harness = await Served.synced();
-    await Served.orphan(harness);
-    harness.attention.failNextClear = new Error('needs you is down');
-
-    const first = await Served.resolve(harness, 'PVT_gone', {
-      action: 'delete',
-    });
-    const retry = await Served.resolve(harness, 'PVT_gone', {
-      action: 'delete',
-    });
-
-    expect(first.statusCode).toBe(500);
-    expect(retry.statusCode).toBe(404);
-    expect(harness.attention.cleared).toEqual([
-      { userId: adaId, nodeId: 'PVT_gone' },
-    ]);
-  });
 });
 
 describe('POST /objectives/orphans/:nodeId/resolve reparent', () => {
@@ -103,9 +78,6 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent', () => {
     });
     expect([...harness.overlays.stored.keys()]).toEqual([`${adaId}/PVT_docs`]);
     expect(await Served.orphaned(harness)).toEqual([]);
-    expect(harness.attention.cleared).toEqual([
-      { userId: adaId, nodeId: 'PVT_gone' },
-    ]);
   });
 
   it('drops and names the fields the target’s tracker owns', async () => {
@@ -166,7 +138,6 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent refusals', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
     expect(await Served.orphaned(harness)).toHaveLength(1);
-    expect(harness.attention.cleared).toEqual([]);
   });
 
   it('answers 409 for a target that has an overlay, and changes nothing', async () => {
@@ -182,6 +153,5 @@ describe('POST /objectives/orphans/:nodeId/resolve reparent refusals', () => {
     expect(response.statusCode).toBe(409);
     expect(response.json()).toMatchObject({ code: 'TARGET_HAS_OVERLAY' });
     expect(await Served.orphaned(harness)).toHaveLength(1);
-    expect(harness.attention.cleared).toEqual([]);
   });
 });

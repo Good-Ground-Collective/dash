@@ -34,6 +34,7 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
     connectionId: string;
     broken: readonly BrokenWorkflow[];
     isOver: (workflow: WatchedWorkflow) => boolean;
+    idleBefore: Date;
   }): Promise<void> {
     const { opened, resolved } = await this.items.replaceMajorBreaks(props);
 

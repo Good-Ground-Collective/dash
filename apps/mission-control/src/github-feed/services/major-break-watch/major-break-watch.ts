@@ -20,14 +20,22 @@ export interface MajorBreakRead {
 
 /** Turns what a read found into the major breaks the person has open. */
 export interface MajorBreakWatch {
-  /** Raises each workflow the person watches whose latest run on its repository's default branch failed, and clears the ones that have passed since or that the person no longer watches or whose repository is archived or gone from the read. */
+  /** Raises each workflow the person watches whose latest run on its repository's default branch failed, and clears the ones that have passed since, that have not run for 7 days, or that the person no longer watches or whose repository is archived or gone from the read. */
   settle(read: MajorBreakRead): Promise<void>;
 }
+
+/** How long a watched workflow can go without a run before its major break is closed. */
+const idleDays = 7;
+const millisecondsPerDay = 86_400_000;
 
 const ruleMajorBreakWatchPropsSchema = z.object({
   checks:
     z.custom<Pick<WatchedChecksRepository, 'rulesFor' | 'overridesFor'>>(),
   attention: z.custom<MajorBreakAttention>(),
+  now: z
+    .custom<() => Date>()
+    .optional()
+    .describe('The current time. Defaults to the system clock.'),
 });
 
 /**
@@ -35,9 +43,9 @@ const ruleMajorBreakWatchPropsSchema = z.object({
  * the default branch, of a workflow a rule matches in that repository. The next passing run
  * of the workflow on that branch ends it, as does the person ceasing to watch the workflow
  * and the repository being archived or no longer in the read. A workflow with no run on the
- * newest commit, or one still running, ends nothing, and neither does a workflow that was
- * renamed or removed, since a read shows only failing and passing runs and can't tell those
- * from a workflow that has not run lately.
+ * newest commit, or one still running, ends nothing for the moment. A workflow that has not
+ * run for 7 days, as when it was renamed or removed, ends its break too, since nothing is
+ * left to pass it.
  */
 export class RuleMajorBreakWatch implements MajorBreakWatch {
   private readonly checks: Pick<
@@ -45,11 +53,13 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
     'rulesFor' | 'overridesFor'
   >;
   private readonly attention: MajorBreakAttention;
+  private readonly now: () => Date;
 
   constructor(props: z.input<typeof ruleMajorBreakWatchPropsSchema>) {
     const parsed = ruleMajorBreakWatchPropsSchema.parse(props);
     this.checks = parsed.checks;
     this.attention = parsed.attention;
+    this.now = parsed.now ?? (() => new Date());
   }
 
   async settle(read: MajorBreakRead): Promise<void> {
@@ -83,6 +93,9 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         passing.has(RuleMajorBreakWatch.keyOf(workflow)) ||
         !watched(workflow) ||
         !readable.has(workflow.repository),
+      idleBefore: new Date(
+        this.now().getTime() - idleDays * millisecondsPerDay,
+      ),
     });
   }
 
@@ -114,6 +127,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         branch: run.branch,
         runNumber: run.runNumber,
         runUrl: run.url,
+        ranAt: new Date(run.updatedAt),
       };
       const kept = latest.get(RuleMajorBreakWatch.keyOf(broken));
       if (props.watched(broken) && (kept?.runNumber ?? 0) < broken.runNumber) {

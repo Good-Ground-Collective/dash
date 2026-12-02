@@ -18,6 +18,8 @@ export interface MajorBreakRead {
   connectionId: string;
   broken: readonly BrokenWorkflow[];
   isOver: (workflow: WatchedWorkflow) => boolean;
+  /** A workflow with no run since this moment is over: nothing is left to pass it. */
+  idleBefore: Date;
 }
 
 /** What a replace did to a connection's open major breaks. */
@@ -29,9 +31,11 @@ export interface MajorBreakReplacement {
 /** The `major_break` rows: a watched workflow failing on its repository's default branch, held open once per connection, repository and workflow. */
 export class NeedsYouItemMajorBreaks {
   /**
-   * Opens an item for each broken workflow that has none open, and resolves each open item of
-   * the connection that `isOver` says is over. A broken workflow that already has an open item
-   * keeps it as it is, so the item stays the failing run that opened it.
+   * Opens an item for each broken workflow that has none open and has run since `idleBefore`,
+   * and resolves each open item of the connection that `isOver` says is over, or whose workflow
+   * has not run since `idleBefore`: its last run is the latest of the item's opening and the
+   * failing run of this read. A broken workflow that already has an open item keeps it as it
+   * is, so the item stays the failing run that opened it.
    */
   static async replace(
     props: MajorBreakRead & { executor: DatabaseExecutor },
@@ -47,32 +51,43 @@ export class NeedsYouItemMajorBreaks {
         ),
       );
 
+    const recentlyBroken = props.broken.filter(
+      ({ ranAt }) => ranAt >= props.idleBefore,
+    );
     const opened: MajorBreakNeedsYouItem[] = [];
-    for (const workflow of props.broken) {
+    for (const workflow of recentlyBroken) {
       const row = await NeedsYouItemMajorBreaks.insert({ ...props, workflow });
       if (row !== undefined) opened.push(NeedsYouItemRows.majorBreakItem(row));
     }
 
     const stillBroken = new Set(
-      props.broken.map((workflow) => NeedsYouItemMajorBreaks.keyOf(workflow)),
+      recentlyBroken.map((workflow) => NeedsYouItemMajorBreaks.keyOf(workflow)),
+    );
+    const lastRuns = new Map(
+      props.broken.map((workflow) => [
+        NeedsYouItemMajorBreaks.keyOf(workflow),
+        workflow.ranAt,
+      ]),
     );
     const resolved = await NeedsYouItemMajorBreaks.resolveOver({
       executor,
-      over: open.filter(
-        ({ breakRepository, breakWorkflow }) =>
-          breakRepository !== null &&
-          breakWorkflow !== null &&
-          !stillBroken.has(
-            NeedsYouItemMajorBreaks.keyOf({
-              repository: breakRepository,
-              workflow: breakWorkflow,
-            }),
-          ) &&
-          props.isOver({
-            repository: breakRepository,
-            workflow: breakWorkflow,
-          }),
-      ),
+      over: open.filter(({ breakRepository, breakWorkflow, openedAt }) => {
+        if (breakRepository === null || breakWorkflow === null) return false;
+
+        const workflow = {
+          repository: breakRepository,
+          workflow: breakWorkflow,
+        };
+        const lastRun = lastRuns.get(NeedsYouItemMajorBreaks.keyOf(workflow));
+        const idle =
+          Math.max(openedAt.getTime(), lastRun?.getTime() ?? 0) <
+          props.idleBefore.getTime();
+        return (
+          idle ||
+          (!stillBroken.has(NeedsYouItemMajorBreaks.keyOf(workflow)) &&
+            props.isOver(workflow))
+        );
+      }),
     });
 
     return { opened, resolved };

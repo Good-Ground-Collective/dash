@@ -200,9 +200,11 @@ describe('GET /api/needs-you with many lost agents', () => {
           branch: 'main',
           runNumber: 3,
           runUrl: 'https://github.com/acme/app/actions/runs/3',
+          ranAt: new Date(),
         },
       ],
       isOver: () => false,
+      idleBefore: new Date(0),
     });
     for (let index = 0; index < 130; index += 1) {
       vi.setSystemTime(Date.now() + 1000);

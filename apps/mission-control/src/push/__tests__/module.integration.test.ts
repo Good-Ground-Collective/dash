@@ -121,8 +121,8 @@ describe.skipIf(databaseUrl === null)(
           userId: fixture.owner,
           data: {
             id: crypto.randomUUID(),
-            kind: 'orphaned_objective',
-            objective: { nodeId: 'node-1', title: 'Launch the beta' },
+            kind: 'major_break',
+            workflow: { repository: 'dash', name: 'Deploy' },
           },
         }),
       );
@@ -130,20 +130,17 @@ describe.skipIf(databaseUrl === null)(
       await fixture.untilSettled();
 
       expect(fixture.sender.sent).toMatchObject([
-        { endpoint: laptop, notification: { body: 'Launch the beta' } },
+        { endpoint: laptop, notification: { body: 'dash · Deploy' } },
       ]);
     });
 
-    it('pushes the stopped_responding item the real session watchdog opens', async () => {
+    it('pushes nothing for the stopped_responding item the real session watchdog opens', async () => {
       await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
 
       await fixture.loseSession();
-      await fixture.untilPushed(1);
       await fixture.untilSettled();
 
-      expect(fixture.sender.sent).toMatchObject([
-        { endpoint: laptop, notification: { body: 'Stopped responding' } },
-      ]);
+      expect(fixture.sender.sent).toEqual([]);
     }, 30_000);
 
     it('pushes an item announced twice only once', async () => {
