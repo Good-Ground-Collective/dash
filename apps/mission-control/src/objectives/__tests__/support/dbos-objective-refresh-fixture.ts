@@ -14,7 +14,6 @@ import {
 } from '#src/objectives/contracts/objectives-live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
-import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import type {
   ObjectiveReconcile,
@@ -115,12 +114,10 @@ export class DbosObjectiveRefreshFixture {
   private stopListening: (() => void) | undefined;
 
   constructor() {
-    const attention = new RecordingObjectiveAttention();
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,
       orphans: new TrackedObjectiveOrphans({
         orphans: new InMemoryObjectiveOrphans(),
-        attention,
       }),
       liveEvents: this.liveEvents,
       refreshDelaySeconds: this.delaySeconds,

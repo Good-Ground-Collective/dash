@@ -9,10 +9,6 @@ import { z } from 'zod';
 
 import type { RateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
-import type {
-  OrphanedOverlay,
-  RestoredOverlay,
-} from '#src/objectives/contracts/objective-orphans.ts';
 import {
   ObjectiveConnectionUnreadableError,
   ObjectiveInstallationSuspendedError,
@@ -22,7 +18,6 @@ import {
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ConnectionTracker } from '#src/objectives/services/connection-tracker/connection-tracker.ts';
-import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
 import type { StatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
@@ -69,7 +64,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly trackers: readonly ProviderTracker[];
   private readonly reader: ObjectiveRecordReader;
   private readonly writer: ObjectiveRecordWriter;
-  private readonly attention: ObjectiveAttention;
   private readonly pauses: RateLimitPauseRepository;
   private readonly statusStageOverrides: StatusStageOverrides;
 
@@ -77,7 +71,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     trackers: readonly ProviderTracker[];
     reader: ObjectiveRecordReader;
     writer: ObjectiveRecordWriter;
-    attention: ObjectiveAttention;
     /** The pause a rate limit puts on a connection, shared with the other reads made with its credential. */
     pauses: RateLimitPauseRepository;
     /** Moves the statuses their owner mapped to the stage they chose before a read is stored. */
@@ -86,7 +79,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
-    this.attention = props.attention;
     this.pauses = props.pauses;
     this.statusStageOverrides = props.statusStageOverrides;
   }
@@ -153,7 +145,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
 
     try {
       const snapshot = await tracker.read(target);
-      const { applied, orphaned, restored } = await this.writer.replace({
+      const { applied } = await this.writer.replace({
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
         restage: ({ records, transaction }) =>
@@ -167,7 +159,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         droppedKeys: snapshot.droppedKeys ?? [],
         syncedAt: attemptedAt,
       });
-      await this.notify({ orphaned, restored });
       await this.pauseAfterSpentBudget({
         provider: target.provider,
         connectionId: target.connectionId,
@@ -262,36 +253,6 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
         attemptedAt: props.attemptedAt,
         rateLimitedUntil: error.resetAt,
       });
-    }
-  }
-
-  /**
-   * Raises and clears attention after a committed replace. A failure here is logged and is not
-   * a failed read. A failed raise is recovered by the daily orphan sweep, which raises every
-   * open orphan again. A failed clear is not: the restored orphan's row is already deleted and
-   * nothing retries it, so its Needs you item can stay open until a person dismisses it.
-   */
-  private async notify(props: {
-    orphaned: OrphanedOverlay[];
-    restored: RestoredOverlay[];
-  }): Promise<void> {
-    for (const orphan of props.orphaned) {
-      try {
-        await this.attention.raise(orphan);
-      } catch (error) {
-        DBOS.logger.warn(
-          `Could not raise Needs you for orphaned objective ${orphan.nodeId}; the next orphan sweep tries again: ${String(error)}`,
-        );
-      }
-    }
-    for (const { userId, nodeId } of props.restored) {
-      try {
-        await this.attention.clear({ userId, nodeId });
-      } catch (error) {
-        DBOS.logger.warn(
-          `Could not clear Needs you for restored objective ${nodeId}; nothing retries it: ${String(error)}`,
-        );
-      }
     }
   }
 

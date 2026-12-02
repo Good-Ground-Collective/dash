@@ -10,7 +10,6 @@ import {
   ObjectivesFixtures,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
-import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { JiraConnectionTracker } from '#src/objectives/services/connection-tracker/jira-connection-tracker.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
@@ -73,7 +72,6 @@ export class JiraReconciling {
       ],
       reader: this.records,
       writer: this.records,
-      attention: new RecordingObjectiveAttention(),
       pauses: this.pauses,
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: this.statusStages,

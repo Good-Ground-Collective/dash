@@ -68,80 +68,47 @@ describe('GET /api/needs-you', () => {
   });
 });
 
-describe('GET /api/needs-you objectives', () => {
-  it("lists only the viewer's own orphaned objective items beside every agent item", async () => {
+describe('GET /api/needs-you major breaks', () => {
+  it("lists only the viewer's own major breaks beside every agent item", async () => {
     const owner = served.accounts.personIdOf({ email: 'ada@example.com' });
     const grace = await served.accounts.signIn({ email: 'grace@example.com' });
     const graceId = served.accounts.personIdOf({ email: 'grace@example.com' });
+    const broken = {
+      repository: 'acme/app',
+      workflow: 'Deploy to staging',
+      branch: 'main',
+      runNumber: 3,
+      runUrl: 'https://github.com/acme/app/actions/runs/3',
+      ranAt: new Date(),
+    };
     await served.heartbeat({
       sessionId: 'asked',
       seq: 1,
       status: 'question',
       question,
     });
-    await served.needsYouItems.openForObjective({
-      userId: owner,
-      nodeId: 'initiative-mine',
-      title: 'Mine',
-    });
-    await served.needsYouItems.openForObjective({
-      userId: graceId,
-      nodeId: 'initiative-hers',
-      title: 'Hers',
-    });
+    for (const userId of [owner, graceId]) {
+      await served.needsYouItems.replaceMajorBreaks({
+        userId,
+        connectionId: crypto.randomUUID(),
+        broken: [{ ...broken, workflow: `Deploy for ${userId}` }],
+        isOver: () => false,
+        idleBefore: new Date(0),
+      });
+    }
 
     const mine = await served.openNeedsYou();
     const hers = await served.openNeedsYou({ cookie: grace });
 
     expect(mine.map((item) => item.kind).toSorted()).toEqual([
+      'major_break',
       'needs_input',
-      'orphaned_objective',
     ]);
-    expect(
-      mine.filter((item) => item.kind === 'orphaned_objective'),
-    ).toMatchObject([
-      { objective: { nodeId: 'initiative-mine', title: 'Mine' } },
+    expect(mine.filter((item) => item.kind === 'major_break')).toMatchObject([
+      { workflow: { name: `Deploy for ${owner}` } },
     ]);
-    expect(hers.map((item) => item.kind).toSorted()).toEqual([
-      'needs_input',
-      'orphaned_objective',
-    ]);
-    expect(
-      hers.filter((item) => item.kind === 'orphaned_objective'),
-    ).toMatchObject([{ objective: { nodeId: 'initiative-hers' } }]);
-  });
-});
-
-describe('GET /api/needs-you Jira issues', () => {
-  it("lists only the viewer's own due Jira issues", async () => {
-    const owner = served.accounts.personIdOf({ email: 'ada@example.com' });
-    const grace = await served.accounts.signIn({ email: 'grace@example.com' });
-    const graceId = served.accounts.personIdOf({ email: 'grace@example.com' });
-    const issue = {
-      key: 'DL-10',
-      summary: 'Draft the synthetic report',
-      url: 'https://example.atlassian.net/browse/DL-10',
-      dueDate: '2026-11-30',
-    };
-    await served.needsYouItems.replaceJiraDue({
-      userId: owner,
-      connectionId: crypto.randomUUID(),
-      issues: [issue],
-      resolveDueBefore: null,
-    });
-    await served.needsYouItems.replaceJiraDue({
-      userId: graceId,
-      connectionId: crypto.randomUUID(),
-      issues: [{ ...issue, key: 'DL-20' }],
-      resolveDueBefore: null,
-    });
-
-    const mine = await served.openNeedsYou();
-    const hers = await served.openNeedsYou({ cookie: grace });
-
-    expect(mine).toMatchObject([{ kind: 'jira_due_issue', issue }]);
-    expect(hers).toMatchObject([
-      { kind: 'jira_due_issue', issue: { key: 'DL-20' } },
+    expect(hers.filter((item) => item.kind === 'major_break')).toMatchObject([
+      { workflow: { name: `Deploy for ${graceId}` } },
     ]);
   });
 });

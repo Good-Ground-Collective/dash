@@ -89,8 +89,8 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
         userId: adaId,
         data: {
           id: crypto.randomUUID(),
-          kind: 'orphaned_objective',
-          objective: { nodeId: 'node-1', title: 'Launch the beta' },
+          kind: 'major_break',
+          workflow: { repository: 'dash', name: 'Deploy' },
         },
       }),
     );
@@ -99,7 +99,7 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
       {
         userId: adaId,
         itemId: expect.any(String),
-        notification: expect.objectContaining({ body: 'Launch the beta' }),
+        notification: expect.objectContaining({ body: 'dash · Deploy' }),
       },
     ]);
   });
@@ -203,6 +203,21 @@ describe('LiveNeedsYouPushBridge for due Jira issues', () => {
             dueDate: '2026-11-27',
           },
         },
+      }),
+    );
+
+    expect(bridged.deliveries.requests).toEqual([]);
+  });
+});
+
+describe('LiveNeedsYouPushBridge for lost agents', () => {
+  it('queues nothing for a session that stopped responding, which the Agents page shows', () => {
+    const bridged = new Bridged();
+
+    bridged.liveEvents.publish(
+      NeedsYouEvents.opened({
+        userId: adaId,
+        data: NeedsYouEvents.needsInput({ kind: 'stopped_responding' }),
       }),
     );
 

@@ -31,11 +31,6 @@ export const needsYouOpenedDataSchema = z.object({
     .nullish()
     .catch(null)
     .describe('The name the agent reports as'),
-  objective: z
-    .object({ title: z.string().nullish().catch(null) })
-    .nullish()
-    .catch(null)
-    .describe('The objective an `orphaned_objective` item is about'),
   workflow: z
     .object({
       repository: z.string().nullish().catch(null),

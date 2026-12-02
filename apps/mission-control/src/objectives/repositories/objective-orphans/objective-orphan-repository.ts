@@ -40,8 +40,6 @@ export interface ObjectiveOrphanRepository {
   removeUnkept(props: {
     orphanedBefore: Date;
   }): Promise<{ userId: string; nodeId: string }[]>;
-  /** Every orphan nobody kept, so a raise that failed can be made again. */
-  unkept(): Promise<OrphanedOverlay[]>;
   /** The person's orphans with what each overlay holds, newest first. */
   listFor(props: { userId: string }): Promise<OrphanedObjective[]>;
   /** Marks the person's orphan kept. Answers false, changing nothing, when they have no such orphan. */
@@ -128,17 +126,6 @@ export class DrizzleObjectiveOrphanRepository implements ObjectiveOrphanReposito
       }
       return removed;
     });
-  }
-
-  async unkept(): Promise<OrphanedOverlay[]> {
-    return this.database.orm
-      .select({
-        userId: objectiveOverlayOrphanTable.userId,
-        nodeId: objectiveOverlayOrphanTable.nodeId,
-        title: objectiveOverlayOrphanTable.title,
-      })
-      .from(objectiveOverlayOrphanTable)
-      .where(isNull(objectiveOverlayOrphanTable.keptAt));
   }
 
   async listFor(props: { userId: string }): Promise<OrphanedObjective[]> {

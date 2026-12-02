@@ -4,9 +4,7 @@ import { z } from 'zod';
 import { storedCharacterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import type {
   AgentNeedsYouItem,
-  JiraDueNeedsYouItem,
   MajorBreakNeedsYouItem,
-  ObjectiveNeedsYouItem,
   NeedsYouSessionSummary,
   NeedsYouWhere,
 } from '#src/agents/contracts/needs-you-item.ts';
@@ -77,40 +75,6 @@ export class NeedsYouItemRows {
   static sessionId(row: NeedsYouItemRow): string {
     if (row.sessionId === null) throw new NeedsYouItemRowMismatchError(row);
     return row.sessionId;
-  }
-
-  static objectiveItem(row: NeedsYouItemRow): ObjectiveNeedsYouItem {
-    if (row.nodeId === null) throw new NeedsYouItemRowMismatchError(row);
-    return {
-      id: row.id,
-      kind: 'orphaned_objective',
-      objective: { nodeId: row.nodeId, title: row.objectiveTitle },
-      openedAt: row.openedAt.toISOString(),
-      resolvedAt: row.resolvedAt?.toISOString() ?? null,
-    };
-  }
-
-  static jiraDueItem(row: NeedsYouItemRow): JiraDueNeedsYouItem {
-    if (
-      row.issueKey === null ||
-      row.issueSummary === null ||
-      row.issueUrl === null ||
-      row.issueDueDate === null
-    ) {
-      throw new NeedsYouItemRowMismatchError(row);
-    }
-    return {
-      id: row.id,
-      kind: 'jira_due_issue',
-      issue: {
-        key: row.issueKey,
-        summary: row.issueSummary,
-        url: row.issueUrl,
-        dueDate: row.issueDueDate,
-      },
-      openedAt: row.openedAt.toISOString(),
-      resolvedAt: row.resolvedAt?.toISOString() ?? null,
-    };
   }
 
   static majorBreakItem(row: NeedsYouItemRow): MajorBreakNeedsYouItem {

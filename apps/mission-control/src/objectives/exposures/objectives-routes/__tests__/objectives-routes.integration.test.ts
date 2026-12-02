@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  adaId,
   fixedNow,
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
@@ -45,7 +44,7 @@ describe('GET /objectives/orphans', () => {
 });
 
 describe('POST /objectives/orphans/:nodeId/resolve', () => {
-  it('deletes the overlay and the orphan, and clears the Needs you item', async () => {
+  it('deletes the overlay and the orphan', async () => {
     const harness = await Served.synced();
     await Served.orphan(harness);
 
@@ -56,12 +55,9 @@ describe('POST /objectives/orphans/:nodeId/resolve', () => {
     expect(response.statusCode).toBe(200);
     expect(await Served.orphaned(harness)).toEqual([]);
     expect(harness.overlays.stored.size).toBe(0);
-    expect(harness.attention.cleared).toEqual([
-      { userId: adaId, nodeId: 'PVT_gone' },
-    ]);
   });
 
-  it('keeps the overlay and marks the orphan kept, and clears the Needs you item', async () => {
+  it('keeps the overlay and marks the orphan kept', async () => {
     const harness = await Served.synced();
     await Served.orphan(harness);
 
@@ -74,9 +70,6 @@ describe('POST /objectives/orphans/:nodeId/resolve', () => {
       expect.objectContaining({ id: 'PVT_gone', kept: true }),
     ]);
     expect(harness.overlays.stored.size).toBe(1);
-    expect(harness.attention.cleared).toEqual([
-      { userId: adaId, nodeId: 'PVT_gone' },
-    ]);
   });
 
   it('answers 404 for a node that isn’t an orphan', async () => {
