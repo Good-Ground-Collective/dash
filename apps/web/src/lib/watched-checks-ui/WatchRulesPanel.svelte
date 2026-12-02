@@ -17,10 +17,12 @@
 
 <section class="panel" aria-labelledby="rules-title">
   <header>
-    <h2 id="rules-title">Rules for every repo</h2>
+    <h2 id="rules-title">Watch rules</h2>
     <p class="muted">
-      A check name matches exactly, or add <code>*</code> at the end to match every
-      name that starts the same way.
+      A repo or a check name matches exactly, or add <code>*</code> at the end to
+      match every name that starts the same way. A rule also watches workflows of
+      that name: when one fails on a default branch, it opens an item in Needs you
+      until the workflow passes there.
     </p>
   </header>
 
@@ -35,7 +37,7 @@
         <li>
           <div class="who">
             <code class="pattern">{rule.pattern}</code>
-            <span class="detail">{rule.meaning}</span>
+            <span class="detail">{rule.repositories} · {rule.meaning}</span>
           </div>
           <span class="reach">{rule.reach}</span>
           <form method="POST" action="?/removeRule" use:enhance>
@@ -51,7 +53,19 @@
 
   <form class="add" method="POST" action="?/addRule" use:enhance>
     <div class="auth-field">
-      <label for="rule-pattern">Check name or prefix</label>
+      <label for="rule-repository">Repo name or prefix</label>
+      <input
+        id="rule-repository"
+        name="repository"
+        class="mono"
+        placeholder="All repos"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+    </div>
+    <div class="auth-field">
+      <label for="rule-pattern">Check or workflow name</label>
       <input
         id="rule-pattern"
         name="pattern"
@@ -65,6 +79,11 @@
     </div>
     <button type="submit" class="auth-button">Add rule</button>
   </form>
+
+  <p class="muted hint">
+    To hear about a failing deploy, try repo <code>lps-*</code> with workflow
+    <code>Deploy to staging</code>. Nothing is added until you add it.
+  </p>
 
   {#if message !== null}
     <p class="auth-error" role="alert">{message}</p>

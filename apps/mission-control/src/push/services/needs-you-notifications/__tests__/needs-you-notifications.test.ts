@@ -193,6 +193,30 @@ describe('NeedsYouNotifications for an orphaned objective', () => {
   });
 });
 
+describe('NeedsYouNotifications for a major break', () => {
+  const broken = {
+    id: crypto.randomUUID(),
+    kind: 'major_break',
+    workflow: {
+      repository: 'acme/lps-api',
+      name: 'Deploy to staging',
+      branch: 'main',
+      runNumber: 12,
+      runUrl: 'https://github.com/acme/lps-api/actions/runs/12',
+    },
+    openedAt: '2026-12-01T09:30:00.000Z',
+    resolvedAt: null,
+  };
+
+  it('names the repository and the workflow', () => {
+    expect(Worded.of(broken)).toEqual({
+      title: 'Workflow failing',
+      body: 'acme/lps-api · Deploy to staging',
+      url: 'https://dash.example.com/?needsYou=open',
+    });
+  });
+});
+
 describe('NeedsYouNotifications for anything else', () => {
   it.each([
     ['an unrecognised kind', { id: 'x', kind: 'budget_exceeded' }],

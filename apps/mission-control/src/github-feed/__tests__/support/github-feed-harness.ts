@@ -9,6 +9,7 @@ import {
   type Integration,
 } from '@dash/integrations-core';
 
+import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import {
   InMemoryConnectionRepository,
@@ -71,6 +72,7 @@ export class GithubFeedHarness {
   readonly connections = new InMemoryConnectionRepository();
   readonly syncRequests = new InMemorySyncRequestRepository();
   readonly watchedChecks = new InMemoryWatchedChecks();
+  readonly needsYou = new InMemoryNeedsYouItems();
   readonly liveEvents = new InProcessLiveEvents();
   readonly published: LiveEvent[] = [];
   readonly module: GithubFeedModule;
@@ -107,6 +109,7 @@ export class GithubFeedHarness {
       watchedChecks: this.watchedChecks,
       webhookEvents: this.webhookEvents,
       liveEvents: this.liveEvents,
+      needsYou: this.needsYou,
       guestTokens: props.guests === true ? this.guestTokens : null,
     });
   }

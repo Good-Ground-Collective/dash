@@ -53,6 +53,7 @@ export class GuestGithubSource implements GithubSource {
       viewerLogin,
       records: ActivityRecords.from({ activity, viewerLogin }),
       releaseReads: ActivityRecords.releaseReads(activity),
+      passedWorkflows: [],
       truncated: activity.truncated,
     };
   }

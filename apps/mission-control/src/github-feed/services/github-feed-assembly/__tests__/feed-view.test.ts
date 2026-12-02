@@ -6,6 +6,7 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
+import { WatchRules } from '#src/github-feed/services/watched-checks/__tests__/support/watch-rules.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 
 class Branches {
@@ -43,7 +44,7 @@ describe('FeedView default branch watching', () => {
 
   it('marks the checks a rule matches and rolls only those up', () => {
     const branch = Branches.of(
-      new WatchedCheckPolicy({ rules: ['codecov/*'] }),
+      new WatchedCheckPolicy({ rules: WatchRules.everywhere(['codecov/*']) }),
     );
 
     expect(branch?.state).toBe('failure');
@@ -61,7 +62,9 @@ describe('FeedView default branch watching', () => {
   });
 
   it('is failing once a watched check fails', () => {
-    const branch = Branches.of(new WatchedCheckPolicy({ rules: ['build'] }));
+    const branch = Branches.of(
+      new WatchedCheckPolicy({ rules: WatchRules.everywhere(['build']) }),
+    );
 
     expect(branch?.watchedState).toBe('failing');
   });
@@ -69,7 +72,7 @@ describe('FeedView default branch watching', () => {
   it('lets the repository watch what the rules skip and ignore what they match', () => {
     const branch = Branches.of(
       new WatchedCheckPolicy({
-        rules: ['build'],
+        rules: WatchRules.everywhere(['build']),
         overrides: [
           { repository: 'acme/app', checkName: 'build', mode: 'ignore' },
           { repository: 'acme/app', checkName: 'codecov/patch', mode: 'watch' },

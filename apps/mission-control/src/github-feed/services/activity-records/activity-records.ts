@@ -17,6 +17,7 @@ import type {
   GithubReviewRequestRecord,
   GithubWorkflowRunRecord,
 } from '#src/github-feed/contracts/github-records.ts';
+import type { PassedWorkflow } from '#src/github-feed/contracts/major-break.ts';
 
 const checkSeverity = {
   success: 0,
@@ -103,6 +104,16 @@ export class ActivityRecords {
             : new Date(read.oldestCreatedAt).toISOString(),
       })),
       (read) => read.repositoryNodeId,
+    );
+  }
+
+  /** The workflows whose run passed on the head of a default branch the read saw. */
+  static passedWorkflows(activity: Activity): PassedWorkflow[] {
+    return activity.defaultBranches.flatMap((branch) =>
+      branch.passedWorkflows.map((workflowName) => ({
+        repositoryNodeId: branch.repositoryId,
+        workflowName,
+      })),
     );
   }
 

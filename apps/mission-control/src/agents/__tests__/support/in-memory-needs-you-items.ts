@@ -1,7 +1,6 @@
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type {
   AgentNeedsYouItem,
-  JiraDueNeedsYouItem,
   NeedsYouItem,
   ObjectiveNeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
@@ -15,6 +14,12 @@ import type {
   DueJiraIssue,
   JiraDueReplacement,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-jira-issues.ts';
+import { InMemoryJiraIssues } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-jira-issues.ts';
+import { InMemoryMajorBreaks } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-major-breaks.ts';
+import type {
+  MajorBreakRead,
+  MajorBreakReplacement,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 
 /** Needs you items in memory, holding at most one open item per session or subagent as the Drizzle repository does. */
@@ -24,6 +29,10 @@ export class InMemoryNeedsYouItems
   readonly items: NeedsYouItem[] = [];
   private readonly owners = new Map<string, string>();
   private readonly jiraSources = new Map<
+    string,
+    { userId: string; connectionId: string }
+  >();
+  private readonly breakSources = new Map<
     string,
     { userId: string; connectionId: string }
   >();
@@ -141,57 +150,21 @@ export class InMemoryNeedsYouItems
     issues: readonly DueJiraIssue[];
     resolveDueBefore: string | null;
   }): Promise<JiraDueReplacement> {
-    const open = this.items.flatMap((item, index) =>
-      item.kind === 'jira_due_issue' &&
-      item.resolvedAt === null &&
-      this.jiraSources.get(item.id)?.connectionId === props.connectionId
-        ? [{ item, index }]
-        : [],
-    );
-    const found = new Set(props.issues.map(({ key }) => key));
-    const result: JiraDueReplacement = {
-      opened: [],
-      changed: [],
-      resolved: [],
-    };
+    return InMemoryJiraIssues.replace({
+      items: this.items,
+      sources: this.jiraSources,
+      ...props,
+    });
+  }
 
-    for (const issue of props.issues) {
-      const existing = open.find(({ item }) => item.issue.key === issue.key);
-      if (existing === undefined) {
-        const item: JiraDueNeedsYouItem = {
-          id: crypto.randomUUID(),
-          kind: 'jira_due_issue',
-          issue: { ...issue },
-          openedAt: new Date().toISOString(),
-          resolvedAt: null,
-        };
-        this.items.push(item);
-        this.jiraSources.set(item.id, {
-          userId: props.userId,
-          connectionId: props.connectionId,
-        });
-        result.opened.push(item);
-      } else if (
-        JSON.stringify(existing.item.issue) !== JSON.stringify(issue)
-      ) {
-        const updated = { ...existing.item, issue: { ...issue } };
-        this.items[existing.index] = updated;
-        result.changed.push(updated);
-      }
-    }
-
-    for (const { item, index } of open) {
-      const gone =
-        !found.has(item.issue.key) &&
-        (props.resolveDueBefore === null ||
-          item.issue.dueDate < props.resolveDueBefore);
-      if (gone) {
-        const closed = { ...item, resolvedAt: new Date().toISOString() };
-        this.items[index] = closed;
-        result.resolved.push(closed);
-      }
-    }
-    return result;
+  async replaceMajorBreaks(
+    props: MajorBreakRead,
+  ): Promise<MajorBreakReplacement> {
+    return InMemoryMajorBreaks.replace({
+      items: this.items,
+      sources: this.breakSources,
+      ...props,
+    });
   }
 
   async resolveOne(props: {
@@ -250,6 +223,7 @@ export class InMemoryNeedsYouItems
           item.resolvedAt === null &&
           (InMemoryNeedsYouItems.isAgentItem(item) ||
             this.owners.get(item.id) === props.userId ||
+            this.breakSources.get(item.id)?.userId === props.userId ||
             this.jiraSources.get(item.id)?.userId === props.userId),
       )
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))

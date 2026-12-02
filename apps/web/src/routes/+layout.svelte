@@ -53,7 +53,7 @@
   setNeedsYouFeed(needsYou);
 
   const needsYouSelection = $derived(
-    new NeedsYouSelection({ items: needsYou.items, github: data.githubFeed }),
+    new NeedsYouSelection({ items: needsYou.items }),
   );
   setNeedsYouSelection({
     get current() {

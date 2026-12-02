@@ -12,7 +12,7 @@ const openItemLimit = 100;
 
 /** The open items a person is shown. */
 export class NeedsYouItemListing {
-  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own objective and Jira items. */
+  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own objective, Jira and major break items. */
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
@@ -45,6 +45,9 @@ export class NeedsYouItemListing {
       }
       if (row.kind === 'jira_due_issue') {
         return [NeedsYouItemRows.jiraDueItem(row)];
+      }
+      if (row.kind === 'major_break') {
+        return [NeedsYouItemRows.majorBreakItem(row)];
       }
       const item = agentItemsById.get(row.id);
       return item === undefined ? [] : [item];

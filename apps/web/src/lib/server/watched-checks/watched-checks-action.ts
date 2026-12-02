@@ -34,7 +34,7 @@ const refusals = new Map<string, string>([
   ],
   [
     'FST_ERR_VALIDATION',
-    'Dash can’t watch that. Use a check name, or a prefix ending in one *.',
+    'Dash can’t watch that. Use a name, or a prefix ending in one *, for the repo and for the check or workflow.',
   ],
 ]);
 

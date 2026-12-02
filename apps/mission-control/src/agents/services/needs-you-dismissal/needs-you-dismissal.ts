@@ -17,7 +17,7 @@ const publishingNeedsYouDismissalPropsSchema = z.object({
 });
 
 export interface NeedsYouDismissal {
-  /** Clears a lost agent's Needs you item for good, for the person whose service account reported the session, and answers it resolved. Dismissing an item already resolved answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it resolves the item. Rejects with `NeedsYouItemNotFoundError` for an id that is no agent item, `NeedsYouItemNotYoursError` for anyone but the owner, and `NeedsYouItemNotDismissableError` for an item whose agent is waiting on an answer. */
+  /** Clears a lost agent's item for good, the one the Agents page offers Dismiss on and Needs you does not count, for the person whose service account reported the session, and answers it resolved. Dismissing an item already resolved answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it resolves the item. Rejects with `NeedsYouItemNotFoundError` for an id that is no agent item, `NeedsYouItemNotYoursError` for anyone but the owner, and `NeedsYouItemNotDismissableError` for an item whose agent is waiting on an answer. */
   dismiss(props: { id: string; userId: string }): Promise<AgentNeedsYouItem>;
 }
 

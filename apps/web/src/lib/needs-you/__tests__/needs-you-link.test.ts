@@ -26,6 +26,19 @@ describe('NeedsYouLink', () => {
     expect(NeedsYouLink.label(orphaned)).toBe('Go to objective');
   });
 
+  it('sends a major break to its failing run on GitHub, in a new tab', () => {
+    const broken = SampleNeedsYouItems.majorBreak({
+      id: 'aaaaaaaa-0000-4000-8000-000000000010',
+      openedAt: '2026-12-01T12:10:00.000Z',
+    });
+
+    expect(NeedsYouLink.href(broken)).toBe(
+      'https://github.com/acme/lps-api/actions/runs/41',
+    );
+    expect(NeedsYouLink.label(broken)).toBe('Open run #41 on main');
+    expect(NeedsYouLink.external(broken)).toBe(true);
+  });
+
   it('sends a due Jira issue to its page on the Jira site, in a new tab', () => {
     const due = SampleNeedsYouItems.jiraDue({
       id: 'aaaaaaaa-0000-4000-8000-000000000009',

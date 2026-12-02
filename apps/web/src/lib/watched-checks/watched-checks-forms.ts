@@ -7,6 +7,12 @@ import {
 const choicePrefix = 'choice:';
 
 export const addRuleFormSchema = z.object({
+  repository: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[^*\s]*\*?$/u)
+    .transform((repository) => (repository === '' ? '*' : repository)),
   pattern: z
     .string()
     .trim()
@@ -31,6 +37,7 @@ export interface RepositoryForm {
 export class WatchedChecksForms {
   static addRule(data: FormData): z.output<typeof addRuleFormSchema> | null {
     const parsed = addRuleFormSchema.safeParse({
+      repository: data.get('repository') ?? '',
       pattern: data.get('pattern'),
     });
     return parsed.success ? parsed.data : null;

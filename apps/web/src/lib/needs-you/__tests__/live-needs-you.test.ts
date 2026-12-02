@@ -92,11 +92,14 @@ describe('LiveNeedsYou dismiss', () => {
     openedAt: '2026-11-27T12:05:00.000Z',
   });
 
-  it('asks Mission Control to dismiss, and drops the item at once', async () => {
+  it('offers a lost session’s item, asks Mission Control to dismiss it, and drops it at once', async () => {
     const { feed, dismissals } = Following.of({ initial: [first, lost] });
+
+    expect(feed.lostSession(lost)).toEqual(lost);
 
     await feed.dismiss(lost);
 
+    expect(feed.lostSession(lost)).toBeNull();
     expect(dismissals.requested).toEqual([lost.id]);
     expect(feed.items.map((item) => item.id)).toEqual([first.id]);
     expect(feed.count).toBe(1);

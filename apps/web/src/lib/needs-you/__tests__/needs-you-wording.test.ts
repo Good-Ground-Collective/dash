@@ -78,6 +78,20 @@ describe('NeedsYouWording', () => {
   });
 });
 
+describe('NeedsYouWording for a major break', () => {
+  const broken = SampleNeedsYouItems.majorBreak({
+    id: 'aaaaaaaa-0000-4000-8000-000000000010',
+    openedAt: '2026-12-01T12:10:00.000Z',
+  });
+
+  it('names the workflow and the repository it is failing in', () => {
+    expect(NeedsYouWording.pill(broken)).toBe('Major break');
+    expect(NeedsYouWording.headline(broken)).toBe(
+      'Deploy to staging is failing in acme/lps-api',
+    );
+  });
+});
+
 describe('NeedsYouWording for a due Jira issue', () => {
   const today = new Date(2026, 10, 30, 15, 0);
 

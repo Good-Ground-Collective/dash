@@ -21,13 +21,28 @@ export const watchPatternSchema = z
     'A check name to match exactly, or a prefix ending in `*`. A lone `*` matches every check.',
   );
 
+export const watchRepositoryPatternSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^[^*\s]*\*?$/u, 'Use a repository name, or a prefix ending in one *')
+  .describe(
+    'A repository to match exactly, as `owner/name` or just `name`, or a prefix ending in `*`, such as `lps-*`. A lone `*` matches every repository.',
+  );
+
 const repositoryFullNameSchema = z
   .string()
   .regex(/^[^/\s]+\/[^/\s]+$/u, 'Use the repository as owner/name');
 
 export const watchRuleSchema = z.object({
   id: z.uuid(),
-  pattern: watchPatternSchema,
+  repository: watchRepositoryPatternSchema.describe(
+    'Which repositories the rule covers. `*` is all of them.',
+  ),
+  pattern: watchPatternSchema.describe(
+    'The check name, and on a default branch the workflow name, the rule watches in the repositories it covers.',
+  ),
 });
 
 export const watchOverrideSchema = z.object({
@@ -38,7 +53,7 @@ export const watchOverrideSchema = z.object({
 
 export const watchOverrideKeySchema = watchOverrideSchema.omit({ mode: true });
 
-/** `GET /integrations/github/watched-checks`: the signed-in person's rules for every repository and their per-repository exceptions. */
+/** `GET /integrations/github/watched-checks`: the signed-in person's rules, each for the repositories it names, and their per-repository exceptions. */
 export const watchedChecksSchema = z.object({
   rules: z.array(watchRuleSchema).describe('Oldest first.'),
   overrides: z
@@ -46,7 +61,10 @@ export const watchedChecksSchema = z.object({
     .describe('By repository, then check name.'),
 });
 
-export const addWatchRuleBodySchema = z.object({ pattern: watchPatternSchema });
+export const addWatchRuleBodySchema = z.object({
+  repository: watchRepositoryPatternSchema.default('*'),
+  pattern: watchPatternSchema,
+});
 
 export const watchRuleParamsSchema = z.object({ id: z.uuid() });
 

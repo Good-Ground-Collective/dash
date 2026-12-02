@@ -93,6 +93,7 @@ const webhookEvents = new InMemoryWebhookEventRegistry();
 const vaults = new TokenVaults({ database, secrets: config });
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const liveEvents = new InProcessLiveEvents();
+const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
   identity: auth.identity,
@@ -105,9 +106,9 @@ const githubFeed = new GithubFeedModule({
   watchedChecks: new DrizzleWatchedChecksRepository({ database }),
   webhookEvents,
   liveEvents,
+  needsYou: needsYouItems,
   guestTokens: vaults.githubGuests,
 });
-const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });
 const objectives = new ObjectivesModule({

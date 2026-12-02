@@ -106,7 +106,7 @@ test('when objectives fail, the rest of home still renders', async () => {
   await expect(Objectives.panel()).toContainText('Objectives didn’t load');
   await expect(
     page.getByRole('region', { name: 'Needs you', exact: true }),
-  ).toContainText('Rate-limit the public search endpoint');
+  ).toContainText('Nothing needs you');
 });
 
 test('an expanded epic lists its tasks, open first, with who has them', async () => {

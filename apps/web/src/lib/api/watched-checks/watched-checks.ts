@@ -30,7 +30,10 @@ export type HttpWatchedChecksProps = z.input<
  */
 export interface WatchedChecksClient {
   read(): Promise<WatchedChecks>;
-  addRule(props: { pattern: string }): Promise<WatchedChecks>;
+  addRule(props: {
+    pattern: string;
+    repository: string;
+  }): Promise<WatchedChecks>;
   /** Rejects with code `WATCH_RULE_NOT_FOUND` (404) when the person has no such rule. */
   removeRule(props: { id: string }): Promise<WatchedChecks>;
   setOverride(props: {
@@ -70,11 +73,14 @@ export class HttpWatchedChecks implements WatchedChecksClient {
     return this.send({ method: 'GET', path: basePath });
   }
 
-  async addRule(props: { pattern: string }): Promise<WatchedChecks> {
+  async addRule(props: {
+    pattern: string;
+    repository: string;
+  }): Promise<WatchedChecks> {
     return this.send({
       method: 'POST',
       path: `${basePath}/rules`,
-      body: { pattern: props.pattern },
+      body: { pattern: props.pattern, repository: props.repository },
     });
   }
 

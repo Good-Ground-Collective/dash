@@ -23,8 +23,12 @@ export interface WatchedChecksRepository {
   rulesFor(props: { userId: string }): Promise<WatchRule[]>;
   /** By repository, then check name. */
   overridesFor(props: { userId: string }): Promise<WatchOverride[]>;
-  /** Adds the rule, or returns the person's existing rule with the same pattern. */
-  addRule(props: { userId: string; pattern: string }): Promise<WatchRule>;
+  /** Adds the rule, or returns the person's existing rule with the same repository and pattern. */
+  addRule(props: {
+    userId: string;
+    repository: string;
+    pattern: string;
+  }): Promise<WatchRule>;
   /** Whether the person had that rule. */
   removeRule(props: { userId: string; id: string }): Promise<boolean>;
   /** Replaces what the person said about the check before. */
@@ -45,12 +49,14 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
     return this.database.orm
       .select({
         id: githubWatchRuleTable.id,
+        repository: githubWatchRuleTable.repository,
         pattern: githubWatchRuleTable.pattern,
       })
       .from(githubWatchRuleTable)
       .where(eq(githubWatchRuleTable.userId, props.userId))
       .orderBy(
         asc(githubWatchRuleTable.createdAt),
+        asc(githubWatchRuleTable.repository),
         asc(githubWatchRuleTable.pattern),
       );
   }
@@ -72,6 +78,7 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
 
   async addRule(props: {
     userId: string;
+    repository: string;
     pattern: string;
   }): Promise<WatchRule> {
     await this.database.orm
@@ -81,17 +88,21 @@ export class DrizzleWatchedChecksRepository implements WatchedChecksRepository {
     const [rule] = await this.database.orm
       .select({
         id: githubWatchRuleTable.id,
+        repository: githubWatchRuleTable.repository,
         pattern: githubWatchRuleTable.pattern,
       })
       .from(githubWatchRuleTable)
       .where(
         and(
           eq(githubWatchRuleTable.userId, props.userId),
+          eq(githubWatchRuleTable.repository, props.repository),
           eq(githubWatchRuleTable.pattern, props.pattern),
         ),
       );
     if (rule === undefined) {
-      throw new TypeError(`Watch rule ${props.pattern} was not stored`);
+      throw new TypeError(
+        `Watch rule ${props.repository} ${props.pattern} was not stored`,
+      );
     }
     return rule;
   }

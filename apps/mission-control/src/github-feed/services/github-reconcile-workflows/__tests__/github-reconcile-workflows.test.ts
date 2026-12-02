@@ -35,6 +35,7 @@ describe('GithubReconcileWorkflows', () => {
       sources: [],
       reader: records,
       writer: records,
+      majorBreaks: { settle: async () => undefined },
     }),
     syncRequests: new InMemorySyncRequestRepository(),
     announcement: new LiveGithubFeedAnnouncement({

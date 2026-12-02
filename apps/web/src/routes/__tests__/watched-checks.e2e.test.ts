@@ -21,7 +21,7 @@ class Section {
   }
 
   static rules() {
-    return page.getByRole('region', { name: 'Rules for every repo' });
+    return page.getByRole('region', { name: 'Watch rules' });
   }
 
   static repos() {
@@ -89,7 +89,7 @@ test('the sidebar marks Watched checks current and the page lists the rules and 
 });
 
 test('adding a rule watches the checks it matches, and removing it stops', async () => {
-  await page.getByLabel('Check name or prefix').fill('Lighthouse*');
+  await page.getByLabel('Check or workflow name').fill('Lighthouse*');
   await page.getByRole('button', { name: 'Add rule' }).click();
 
   const added = Section.rules().getByRole('listitem').filter({
@@ -104,12 +104,37 @@ test('adding a rule watches the checks it matches, and removing it stops', async
   await expect(Section.row('acme-labs/web')).not.toContainText('Lighthouse CI');
 });
 
+test('a rule can name the repos it covers, and the page suggests a deploy rule without adding it', async () => {
+  await expect(
+    page.getByText('Nothing is added until you add it.'),
+  ).toBeVisible();
+  await expect(
+    Section.rules()
+      .getByRole('listitem')
+      .filter({ hasText: 'Deploy to staging' }),
+  ).toHaveCount(0);
+
+  await page.getByLabel('Repo name or prefix').fill('lps-*');
+  await page.getByLabel('Check or workflow name').fill('Deploy to staging');
+  await page.getByRole('button', { name: 'Add rule' }).click();
+
+  const added = Section.rules().getByRole('listitem').filter({
+    hasText: 'Deploy to staging',
+  });
+  await expect(added).toContainText('Repos starting with “lps-”');
+  await expect(added).toContainText('matches in 0 repos');
+  await added
+    .getByRole('button', { name: 'Remove rule Deploy to staging' })
+    .click();
+  await expect(added).toHaveCount(0);
+});
+
 test('a rule that is not a name or a prefix is refused with the reason', async () => {
-  await page.getByLabel('Check name or prefix').fill('a*b');
+  await page.getByLabel('Check or workflow name').fill('a*b');
   await page.getByRole('button', { name: 'Add rule' }).click();
 
   await expect(Section.rules().getByRole('alert')).toContainText(
-    'Use a check name, or a prefix ending in one *',
+    'a prefix ending in one *',
   );
   await expect(Section.rules()).not.toContainText('a*b');
 });

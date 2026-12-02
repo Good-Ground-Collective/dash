@@ -55,31 +55,26 @@ test.beforeEach(async () => {
   await Feed.sessions('empty');
 });
 
-test('before any connection, home and the GitHub page point to Connect GitHub', async () => {
+test('before any connection, the GitHub page points to Connect GitHub and home does not need it', async () => {
   await Feed.scenario('not-connected');
 
-  for (const path of ['/', '/github']) {
-    await page.goto(path);
-    await expect(page.getByText('GitHub isn’t connected yet')).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Connect GitHub' }).last(),
-    ).toHaveAttribute('href', '/setup/github');
-  }
+  await page.goto('/github');
+  await expect(page.getByText('GitHub isn’t connected yet')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Connect GitHub' }).last(),
+  ).toHaveAttribute('href', '/setup/github');
 
   await page.goto('/');
+  await expect(page.getByText('Nothing needs you')).toBeVisible();
   const since = page.getByRole('region', { name: 'Since yesterday' });
   await expect(since).toContainText('No GitHub activity to show');
   await expect(since).not.toContainText('Nothing merged');
   await expect(since.getByRole('link')).toHaveCount(0);
 });
 
-test('while the first read runs, both say so', async () => {
+test('while the first read runs, the GitHub page says so', async () => {
   await Feed.scenario('first-sync');
 
-  await page.goto('/');
-  await expect(Feed.needsYou()).toContainText(
-    'Reading GitHub for the first time',
-  );
   await page.goto('/github');
   await expect(page.getByRole('status')).toContainText(
     'Reading GitHub for the first time',
@@ -104,28 +99,13 @@ test('a connected account with nothing to do shows each tab’s empty state', as
   );
 });
 
-test('home lists what needs you and what merged since yesterday, each opening GitHub', async () => {
+test('home keeps review requests and failing pull requests out of Needs you, and lists what merged since yesterday, each opening GitHub', async () => {
   await page.goto('/');
 
   const needsYou = Feed.needsYou();
-  const review = needsYou.getByRole('link', {
-    name: /Rate-limit the public search/u,
-  });
-  await expect(review).toHaveAttribute(
-    'href',
-    'https://github.com/acme-labs/api/pull/412',
-  );
-  await expect(review).toHaveAttribute('target', '_blank');
-  await expect(review).toContainText('Review');
-  const failing = needsYou.getByRole('listitem').filter({
-    hasText: 'Show sync freshness on the dashboard',
-  });
-  await expect(failing).toContainText('2 checks failing');
-  await expect(
-    failing.getByRole('link', { name: /Show sync freshness/u }),
-  ).toHaveAttribute('href', 'https://github.com/acme-labs/web/pull/90');
-  await expect(needsYou).not.toContainText('Retry webhooks with backoff');
-  await expect(needsYou).not.toContainText('Cache the objectives read');
+  await expect(needsYou).toContainText('Nothing needs you');
+  await expect(needsYou).not.toContainText('Rate-limit the public search');
+  await expect(needsYou).not.toContainText('Show sync freshness');
 
   const since = page.getByRole('region', { name: 'Since yesterday' });
   await page.evaluate(() => {
@@ -154,29 +134,6 @@ test('home lists what needs you and what merged since yesterday, each opening Gi
   await page.evaluate(() => {
     localStorage.clear();
   });
-});
-
-test('the failing-checks pill in Needs you opens the checks, and focus returns to it', async () => {
-  await Feed.scenario('populated');
-  await page.goto('/');
-  const pill = Feed.needsYou().getByRole('button', {
-    name: /2 checks failing/u,
-  });
-  await pill.click();
-
-  const modal = page.getByRole('dialog', { name: 'build' });
-  await expect(modal).toContainText('1 of 2');
-  await page.keyboard.press('Escape');
-  await expect(modal).toBeHidden();
-  await expect(pill).toBeFocused();
-
-  await Feed.needsYou()
-    .getByRole('listitem')
-    .filter({ hasText: 'Show sync freshness on the dashboard' })
-    .click({ position: { x: 4, y: 4 } });
-  await expect(page.getByRole('dialog', { name: 'build' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(pill).toBeFocused();
 });
 
 test('Needs you says so when nothing waits on you', async () => {
@@ -311,11 +268,6 @@ test('when the feed fails, home still renders with an inline error', async () =>
 
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(
-    Feed.needsYou()
-      .getByRole('status')
-      .filter({ hasText: 'GitHub activity didn’t load' }),
-  ).toBeVisible();
   const since = page.getByRole('region', { name: 'Since yesterday' });
   await expect(since).toContainText('GitHub activity didn’t load');
   await expect(since).not.toContainText('Nothing merged');

@@ -11,7 +11,7 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
-/** A check name, exact or ending in `*`, that a person watches on every repository's default branch. */
+/** A check or workflow name, exact or ending in `*`, that a person watches on the default branch of every repository matching `repository`, which is `*` for all of them. */
 export const githubWatchRuleTable = pgTable(
   'github_watch_rule',
   {
@@ -19,14 +19,16 @@ export const githubWatchRuleTable = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
+    repository: text('repository').notNull().default('*'),
     pattern: text('pattern').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    unique('github_watch_rule_user_pattern_unique').on(
+    unique('github_watch_rule_user_repository_pattern_unique').on(
       table.userId,
+      table.repository,
       table.pattern,
     ),
   ],

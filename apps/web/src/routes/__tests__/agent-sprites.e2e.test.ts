@@ -122,7 +122,7 @@ test('reduced motion keeps every sprite still', async () => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 });
 
-test('a Needs you item from an agent shows its ring, stays still, and a lost session shows greyscale', async () => {
+test('a Needs you item from an agent shows its ring and stays still', async () => {
   await Sprites.needsYou('one');
 
   const asked = Sprites.inNeedsYou().first();
@@ -132,13 +132,6 @@ test('a Needs you item from an agent shows its ring, stays still, and a lost ses
   await expect(asked).toHaveAccessibleName(
     'Claude Code agent sprite for studio-hooks, needs you',
   );
-  await page.keyboard.press('Escape');
-
-  await Sprites.needsYou('empty', 'stopped');
-  const stopped = Sprites.inNeedsYou();
-  await expect(stopped).toHaveCount(1);
-  await expect(stopped).toHaveAttribute('data-state', 'lost');
-  await expect(stopped).toHaveCSS('filter', 'grayscale(1)');
   await page.keyboard.press('Escape');
 });
 

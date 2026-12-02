@@ -9,6 +9,8 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
@@ -25,6 +27,10 @@ import type { GithubRecordReader } from '#src/github-feed/repositories/github-re
 import type { GithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
 import type { SyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
+import {
+  type MajorBreakWatch,
+  RuleMajorBreakWatch,
+} from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
 import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
 import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
 import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
@@ -53,6 +59,11 @@ const githubFeedModulePropsSchema = z.object({
   watchedChecks: z.custom<WatchedChecksRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
   liveEvents: z.custom<LiveEvents>(),
+  needsYou: z
+    .custom<NeedsYouItemRepository>()
+    .describe(
+      'Where a watched workflow failing on its default branch is raised for the person who watches it.',
+    ),
   guestTokens: z
     .custom<Pick<GithubGuestVault, 'open'>>()
     .nullable()
@@ -68,7 +79,9 @@ const githubFeedModulePropsSchema = z.object({
  * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked. Owned connections are read through the
  * GitHub integration's activity feed, and without the App configured there is nothing to read
  * there. Guest connections are read through its guest activity feed with the token their owner gave.
- * Webhook events the feed shows read their connection again within seconds.
+ * Webhook events the feed shows read their connection again within seconds. Each read also
+ * raises a major break for every workflow the person watches that failed on its repository's
+ * default branch, and clears it once the workflow passes there.
  */
 export class GithubFeedModule
   implements HttpModule, WorkflowModule, ConnectListener
@@ -85,6 +98,7 @@ export class GithubFeedModule
       sources: GithubFeedModule.sources(props),
       reader: props.reader,
       writer: props.writer,
+      majorBreaks: GithubFeedModule.majorBreaks(props),
     });
     const syncRequests = new RecordedGithubSyncRequests({
       connections: props.connections,
@@ -170,6 +184,18 @@ export class GithubFeedModule
   registerWorkflows(): void {
     this.workflows.registerWorkflows();
     this.guestWorkflows.registerWorkflows();
+  }
+
+  private static majorBreaks(
+    props: z.output<typeof githubFeedModulePropsSchema>,
+  ): MajorBreakWatch {
+    return new RuleMajorBreakWatch({
+      checks: props.watchedChecks,
+      attention: new NeedsYouMajorBreakAttention({
+        items: props.needsYou,
+        liveEvents: props.liveEvents,
+      }),
+    });
   }
 
   private static sources(
