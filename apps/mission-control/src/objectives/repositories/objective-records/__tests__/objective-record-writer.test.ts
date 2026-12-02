@@ -213,7 +213,7 @@ describe.skipIf(databaseUrl === null)(
       await stored.records.saveParked('E2');
       await stored.records.saveParked('PVT_billing');
 
-      const result = await stored.records.replace(
+      await stored.records.replace(
         {
           ...InMemoryObjectiveRecords.empty(),
           initiatives: records.initiatives.filter(
@@ -223,14 +223,6 @@ describe.skipIf(databaseUrl === null)(
         later,
       );
 
-      expect(result.orphaned).toHaveLength(2);
-      expect(result.orphaned).toEqual(
-        expect.arrayContaining([
-          { userId: adaId, nodeId: 'PVT_docs', title: 'Docs' },
-          { userId: adaId, nodeId: 'E2', title: 'Epic E2' },
-        ]),
-      );
-      expect(result.restored).toEqual([]);
       const rows = await stored.records.orphans();
       expect(rows).toHaveLength(2);
       expect(rows).toEqual(
@@ -253,16 +245,17 @@ describe.skipIf(databaseUrl === null)(
       );
     });
 
-    it('reports an orphan once, however many syncs find the node still missing', async () => {
+    it('keeps one orphan, however many syncs find the node still missing', async () => {
       await stored.records.replace(records, fixedNow);
       await stored.records.saveParked('PVT_docs');
       const empty = InMemoryObjectiveRecords.empty();
 
-      const first = await stored.records.replace(empty, later);
-      const second = await stored.records.replace(empty, afterLater);
+      await stored.records.replace(empty, later);
+      const [first] = await stored.records.orphans();
+      await stored.records.replace(empty, afterLater);
 
-      expect(first.orphaned).toHaveLength(1);
-      expect(second.orphaned).toEqual([]);
+      expect(first).toBeDefined();
+      expect(await stored.records.orphans()).toEqual([first]);
     });
   },
 );
@@ -288,14 +281,8 @@ describe.skipIf(databaseUrl === null)(
       await stored.records.saveParked('E2');
       await stored.records.saveParked('PVT_billing');
 
-      const result = await stored.records.replace(
-        InMemoryObjectiveRecords.empty(),
-        later,
-      );
+      await stored.records.replace(InMemoryObjectiveRecords.empty(), later);
 
-      expect(result.orphaned).toEqual([
-        { userId: adaId, nodeId: 'PVT_billing', title: 'Billing' },
-      ]);
       expect(
         (await stored.records.orphans()).map(({ nodeId }) => nodeId),
       ).toEqual(['PVT_billing']);
@@ -312,10 +299,8 @@ describe.skipIf(databaseUrl === null)(
       await stored.records.replace(InMemoryObjectiveRecords.empty(), later);
       expect(await stored.records.orphans()).toHaveLength(1);
 
-      const result = await stored.records.replace(records, afterLater);
+      await stored.records.replace(records, afterLater);
 
-      expect(result.restored).toEqual([{ userId: adaId, nodeId: 'PVT_docs' }]);
-      expect(result.orphaned).toEqual([]);
       expect(await stored.records.orphans()).toEqual([]);
       expect(
         (await stored.database.overlays.listFor({ userId: adaId })).get(

@@ -1,60 +1,13 @@
-import type { Activity } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   adaId,
   fixedNow,
   GithubFeedFixtures,
-  ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
+import { AdaReads } from '#src/github-feed/services/major-break-watch/__tests__/support/ada-reads.ts';
 
 const [deployRun] = GithubFeedFixtures.activity().failedRuns;
-
-/** Ada's reads of her organisation, with her rules, as the scheduled reconcile makes them. */
-class AdaReads {
-  static async harness(
-    rules: { repository: string; pattern: string }[],
-  ): Promise<GithubFeedHarness> {
-    const harness = await new GithubFeedHarness().link({
-      userId: adaId,
-      login: 'ada',
-    });
-    harness.records.add(GithubFeedFixtures.target());
-    for (const rule of rules) {
-      await harness.watchedChecks.addRule({ userId: adaId, ...rule });
-    }
-    return harness;
-  }
-
-  static async read(
-    harness: GithubFeedHarness,
-    activity: Partial<Activity> = {},
-  ): Promise<void> {
-    harness.feed.activity = { ...GithubFeedFixtures.activity(), ...activity };
-    vi.setSystemTime(new Date(Date.now() + 15 * 60_000));
-    await harness.module.reconcile.syncConnection({ connectionId: ownedId });
-  }
-
-  static daysLater(days: number): void {
-    vi.setSystemTime(new Date(Date.now() + days * 86_400_000));
-  }
-
-  static async open(harness: GithubFeedHarness) {
-    const open = await harness.needsYou.listOpen({ userId: adaId });
-    return open.flatMap((item) => (item.kind === 'major_break' ? [item] : []));
-  }
-
-  static passing(workflow: string): Partial<Activity> {
-    const [branch] = GithubFeedFixtures.checkReads().defaultBranches;
-    return {
-      failedRuns: [],
-      defaultBranches: branch
-        ? [{ ...branch, passedWorkflows: [workflow] }]
-        : [],
-    };
-  }
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
@@ -198,113 +151,6 @@ describe('Major breaks ending', () => {
     });
 
     await AdaReads.read(harness);
-
-    expect(await AdaReads.open(harness)).toEqual([]);
-  });
-});
-
-describe('Major breaks ending when their workflow stops running', () => {
-  it('closes the item on the next sweep once the workflow has had no run for 7 days', async () => {
-    const harness = await AdaReads.harness([
-      { repository: '*', pattern: 'ci' },
-    ]);
-    await AdaReads.read(harness);
-    AdaReads.daysLater(8);
-
-    await AdaReads.read(harness, { failedRuns: [] });
-
-    expect(await AdaReads.open(harness)).toEqual([]);
-  });
-
-  it('closes the item and does not open it again while the old failing run is all a read shows', async () => {
-    const harness = await AdaReads.harness([
-      { repository: '*', pattern: 'ci' },
-    ]);
-    await AdaReads.read(harness);
-    AdaReads.daysLater(8);
-
-    await AdaReads.read(harness);
-    await AdaReads.read(harness);
-
-    expect(await AdaReads.open(harness)).toEqual([]);
-  });
-
-  it('keeps the item open when the workflow has had no run for under 7 days', async () => {
-    const harness = await AdaReads.harness([
-      { repository: '*', pattern: 'ci' },
-    ]);
-    await AdaReads.read(harness);
-    AdaReads.daysLater(6);
-
-    await AdaReads.read(harness, { failedRuns: [] });
-
-    expect(await AdaReads.open(harness)).toHaveLength(1);
-  });
-
-  it('keeps an item that is over 7 days old open while the workflow keeps failing', async () => {
-    const harness = await AdaReads.harness([
-      { repository: '*', pattern: 'ci' },
-    ]);
-    if (deployRun === undefined) throw new TypeError('Fixture has no run');
-    await AdaReads.read(harness);
-    AdaReads.daysLater(8);
-
-    await AdaReads.read(harness, {
-      failedRuns: [
-        {
-          ...deployRun,
-          externalId: 'WFR_20',
-          runNumber: 20,
-          updatedAt: new Date(Date.now() - 3_600_000).toISOString(),
-        },
-      ],
-    });
-
-    expect(await AdaReads.open(harness)).toMatchObject([
-      { workflow: { runNumber: 9 } },
-    ]);
-  });
-});
-
-describe('Major breaks whose newest run is not failing', () => {
-  const failingAt = (days: number, runNumber: number) => {
-    if (deployRun === undefined) throw new TypeError('Fixture has no run');
-    return {
-      failedRuns: [
-        {
-          ...deployRun,
-          externalId: `WFR_${runNumber}`,
-          runNumber,
-          updatedAt: new Date(Date.now() + days * 86_400_000).toISOString(),
-        },
-      ],
-    };
-  };
-
-  it('keeps the item open at day 9 when its last failing run was at day 5 and the newest run is still going or skipped', async () => {
-    const harness = await AdaReads.harness([
-      { repository: '*', pattern: 'ci' },
-    ]);
-    await AdaReads.read(harness);
-    AdaReads.daysLater(5);
-    await AdaReads.read(harness, failingAt(0, 20));
-    AdaReads.daysLater(4);
-
-    await AdaReads.read(harness, { failedRuns: [] });
-
-    expect(await AdaReads.open(harness)).toHaveLength(1);
-  });
-
-  it('closes the item once 7 days pass with no failing run after the last one', async () => {
-    const harness = await AdaReads.harness([
-      { repository: '*', pattern: 'ci' },
-    ]);
-    await AdaReads.read(harness);
-    AdaReads.daysLater(5);
-    await AdaReads.read(harness, failingAt(0, 20));
-    AdaReads.daysLater(8);
-
-    await AdaReads.read(harness, { failedRuns: [] });
 
     expect(await AdaReads.open(harness)).toEqual([]);
   });

@@ -18,7 +18,7 @@ export interface MajorBreakRead {
   connectionId: string;
   broken: readonly BrokenWorkflow[];
   isOver: (workflow: WatchedWorkflow) => boolean;
-  /** A workflow with no run since this moment is over: nothing is left to pass it. */
+  /** A workflow with no failing run since this moment is over: nothing is left to pass it. */
   idleBefore: Date;
 }
 
@@ -33,7 +33,7 @@ export class NeedsYouItemMajorBreaks {
   /**
    * Opens an item for each broken workflow that has none open and has run since `idleBefore`,
    * and resolves each open item of the connection that `isOver` says is over, or whose workflow
-   * has not run since `idleBefore`: its last run is the latest of the item's opening, the last
+   * has no failing run since `idleBefore`: its last failing run is the latest of the item's opening, the last
    * failing run kept on the item and the failing run of this read. A newer failing run advances
    * the kept one, so a read that shows no failing run (the newest run is still going, or was
    * skipped) does not forget the earlier ones. A broken workflow that already has an open item

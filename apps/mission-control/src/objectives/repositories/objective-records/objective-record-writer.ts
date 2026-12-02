@@ -1,9 +1,5 @@
 import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 
-import type {
-  OrphanedOverlay,
-  RestoredOverlay,
-} from '#src/objectives/contracts/objective-orphans.ts';
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
 import { JiraSiteCheckRecorder } from '#src/objectives/repositories/objective-records/jira-site-check-recorder.ts';
 import { ObjectiveOrphanRecorder } from '#src/objectives/repositories/objective-records/objective-orphan-recorder.ts';
@@ -35,8 +31,6 @@ const keptAttempt = sql.raw(
 
 export interface ObjectiveReplacement {
   applied: boolean;
-  orphaned: OrphanedOverlay[];
-  restored: RestoredOverlay[];
 }
 
 /** Moves the records of a read to the stages their owner chose, inside the transaction that stores them. */
@@ -49,8 +43,8 @@ export interface ObjectiveRecordWriter {
   /**
    * Upserts what a read found, keyed on tracker node ids, and prunes every row of the
    * connection that read didn't report. Dash's overlays live elsewhere and are never pruned;
-   * an overlay whose initiative or epic is pruned is recorded as `orphaned` with the title it
-   * last had, and one whose node the read reports again is `restored`.
+   * an overlay whose initiative or epic is pruned is recorded as an orphan with the title it
+   * last had, and the orphan of a node the read reports again is deleted.
    * `droppedKeys` are the followed keys the provider said it could not find; each good read replaces them whole.
    * A read that started before the one already stored is dropped, so an overlapping slow
    * read never brings back rows a newer one pruned. `restage` runs once the connection's rows
@@ -110,7 +104,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         stored?.lastSyncedAt !== undefined &&
         stored.lastSyncedAt > syncedAt
       ) {
-        return { applied: false, orphaned: [], restored: [] };
+        return { applied: false };
       }
 
       const records =
@@ -121,12 +115,12 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         ...props,
         records,
       });
-      const orphaned = await ObjectiveOrphanRecorder.record({
+      await ObjectiveOrphanRecorder.record({
         transaction,
         connectionId,
         syncedAt,
       });
-      const restored = await ObjectiveOrphanRecorder.clearRestored({
+      await ObjectiveOrphanRecorder.clearRestored({
         transaction,
         connectionId,
         syncedAt,
@@ -142,7 +136,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         connectionId,
         syncedAt,
       });
-      return { applied: true, orphaned, restored };
+      return { applied: true };
     });
   }
 
