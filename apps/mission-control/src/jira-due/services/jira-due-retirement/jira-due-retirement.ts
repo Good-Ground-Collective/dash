@@ -1,36 +1,49 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { z } from 'zod';
 
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 /** The schedule that read each Jira connection's due issues for Needs you. DBOS keeps firing a stored schedule whose workflow is gone, so activation deletes it. */
 export const retiredJiraDueScheduleName = 'jira-due-sync-every-15-minutes';
 
-/** The part of DBOS that stores schedules. */
-export interface ScheduleStore {
-  getSchedule(name: string): Promise<{ scheduleName: string } | null>;
-  deleteSchedule(name: string): Promise<void>;
-}
+/** The queue the retired schedule enqueued one read per connection on. */
+export const retiredJiraDueQueueName = 'jira-due-sync';
 
-const jiraDueRetirementPropsSchema = z.object({
-  schedules: z.custom<ScheduleStore>().default(DBOS),
-});
+/** The retired workflows: the scheduled fan-out and the per-connection read. */
+export const retiredJiraDueWorkflowNames = [
+  'jiraDueScheduled',
+  'jiraDueConnection',
+];
 
-/** Ends the due-Jira read that Needs you no longer shows, by deleting the schedule earlier deploys stored. */
+const unfinishedStatuses = ['ENQUEUED', 'DELAYED', 'PENDING'] as const;
+
+/** Ends the due-Jira read that Needs you no longer shows, by deleting the schedule earlier deploys stored and cancelling the reads it left queued, so they never reach the stranded-workflow sweep. */
 export class JiraDueRetirement implements WorkflowModule {
-  private readonly schedules: ScheduleStore;
-
-  constructor(props: z.input<typeof jiraDueRetirementPropsSchema> = {}) {
-    this.schedules = jiraDueRetirementPropsSchema.parse(props).schedules;
-  }
-
   registerWorkflows(): void {}
 
   async activate(): Promise<void> {
-    if (
-      (await this.schedules.getSchedule(retiredJiraDueScheduleName)) !== null
-    ) {
-      await this.schedules.deleteSchedule(retiredJiraDueScheduleName);
+    if ((await DBOS.getSchedule(retiredJiraDueScheduleName)) !== null) {
+      await DBOS.deleteSchedule(retiredJiraDueScheduleName);
+    }
+
+    const [onQueue, byName] = await Promise.all([
+      DBOS.listWorkflows({
+        queueName: retiredJiraDueQueueName,
+        status: [...unfinishedStatuses],
+        loadInput: false,
+        loadOutput: false,
+      }),
+      DBOS.listWorkflows({
+        workflowName: retiredJiraDueWorkflowNames,
+        status: [...unfinishedStatuses],
+        loadInput: false,
+        loadOutput: false,
+      }),
+    ]);
+    const leftover = new Set(
+      [...onQueue, ...byName].map(({ workflowID }) => workflowID),
+    );
+    for (const workflowID of leftover) {
+      await DBOS.cancelWorkflow(workflowID);
     }
   }
 }

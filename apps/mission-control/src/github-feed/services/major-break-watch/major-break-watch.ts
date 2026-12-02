@@ -32,10 +32,6 @@ const ruleMajorBreakWatchPropsSchema = z.object({
   checks:
     z.custom<Pick<WatchedChecksRepository, 'rulesFor' | 'overridesFor'>>(),
   attention: z.custom<MajorBreakAttention>(),
-  now: z
-    .custom<() => Date>()
-    .optional()
-    .describe('The current time. Defaults to the system clock.'),
 });
 
 /**
@@ -53,13 +49,11 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
     'rulesFor' | 'overridesFor'
   >;
   private readonly attention: MajorBreakAttention;
-  private readonly now: () => Date;
 
   constructor(props: z.input<typeof ruleMajorBreakWatchPropsSchema>) {
     const parsed = ruleMajorBreakWatchPropsSchema.parse(props);
     this.checks = parsed.checks;
     this.attention = parsed.attention;
-    this.now = parsed.now ?? (() => new Date());
   }
 
   async settle(read: MajorBreakRead): Promise<void> {
@@ -94,7 +88,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         !watched(workflow) ||
         !readable.has(workflow.repository),
       idleBefore: new Date(
-        this.now().getTime() - idleDays * millisecondsPerDay,
+        Date.now() - idleDays * millisecondsPerDay,
       ),
     });
   }

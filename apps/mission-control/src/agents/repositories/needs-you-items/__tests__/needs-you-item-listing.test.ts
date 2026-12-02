@@ -88,23 +88,25 @@ describe.skipIf(databaseUrl === null)('Open Needs you items listed', () => {
     expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
   });
 
-  it('lists items opened in the same instant by descending id', async () => {
+  it('lists items of both kinds opened in the same instant by descending id', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     const openedAt = new Date();
-    await database.orm.insert(needsYouItemTable).values(
-      ['a', 'b', 'c'].map((sessionId) => ({
-        kind: 'needs_input' as const,
-        reportedBy,
-        sessionId,
-        openedAt,
-      })),
-    );
+    const kinds = ['needs_input', 'stopped_responding'] as const;
+    const inserted = Array.from({ length: 12 }, (_, index) => ({
+      kind: kinds[index % kinds.length] ?? 'needs_input',
+      reportedBy,
+      sessionId: `same-instant-${String(index)}`,
+      openedAt,
+    }));
+    await database.orm.insert(needsYouItemTable).values(inserted);
 
     const ids = (await needsYou.listOpen({ userId: adaId })).map(
       ({ id }) => id,
     );
 
-    expect(ids).toEqual(ids.toSorted().toReversed());
+    expect(ids).toHaveLength(inserted.length);
+    expect(ids).toEqual(ids.toSorted((a, b) => b.localeCompare(a)));
+    expect(new Set(ids).size).toBe(inserted.length);
   });
 });
 
