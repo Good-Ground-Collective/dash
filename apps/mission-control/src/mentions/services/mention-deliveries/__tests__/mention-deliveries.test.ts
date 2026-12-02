@@ -56,6 +56,10 @@ class Fixture {
           ),
       );
     },
+    githubPeopleOf: async ({ userIds }) =>
+      [{ userId: ada.userId, login: 'Ada-Example' }, grace].filter(
+        ({ userId }) => userIds.includes(userId),
+      ),
   };
 
   deliveries(props: { reader?: WebhookMentionReader | null } = {}) {
@@ -63,6 +67,7 @@ class Fixture {
       reader: props.reader === undefined ? this.reader : props.reader,
       payloads: { payload: async () => this.payload },
       people: this.people,
+      mentions: this.mentions,
       connections: {
         connectionIdsFor: async () =>
           new Map([['777', installationConnection]]),
@@ -134,6 +139,42 @@ describe('WebhookMentionDeliveries collecting', () => {
     await fixture.deliveries().collectFrom(delivery);
 
     expect(fixture.mentions.kept).toMatchObject([{ userId: grace.userId }]);
+  });
+});
+
+describe('WebhookMentionDeliveries edits', () => {
+  it('forgets what a person holds when an edit no longer names anyone', async () => {
+    const fixture = new Fixture();
+    const original = SyntheticMentions.github({
+      createdAt: new Date().toISOString(),
+    });
+    fixture.written = [original];
+    const deliveries = fixture.deliveries();
+    await deliveries.collectFrom(delivery);
+    expect(fixture.mentions.kept).toHaveLength(1);
+
+    fixture.written = [{ ...original, text: 'approve this?', mentions: [] }];
+    await deliveries.collectFrom(delivery);
+
+    expect(fixture.mentions.kept).toEqual([]);
+  });
+
+  it('collects a person who is both named and holding a row once', async () => {
+    const fixture = new Fixture();
+    const original = SyntheticMentions.github({
+      createdAt: new Date().toISOString(),
+    });
+    fixture.written = [original];
+    const deliveries = fixture.deliveries();
+    await deliveries.collectFrom(delivery);
+
+    fixture.written = [{ ...original, text: '@ada-example now?' }];
+    const stored = await deliveries.collectFrom(delivery);
+
+    expect(stored).toBe(0);
+    expect(fixture.mentions.kept).toMatchObject([
+      { text: '@ada-example now?' },
+    ]);
   });
 });
 

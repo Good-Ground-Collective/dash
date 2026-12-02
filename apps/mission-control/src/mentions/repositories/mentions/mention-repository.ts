@@ -17,12 +17,17 @@ export interface MentionRepository {
     connectionId: string | null;
     mentions: readonly Mention[];
   }): Promise<number>;
-  /** Deletes what the person holds under those ids, because a later version of each no longer names them. Answers the ids that were held and are gone. A Needs you item built from one of these must close too: #482 reads the ids from the collection result. */
+  /** Deletes what the person holds under those ids, because a later version of each no longer names them. Answers the ids that were held and are gone. Whatever was built from those mentions can be closed too. */
   forget(props: {
     userId: string;
     provider: Mention['provider'];
     externalIds: readonly string[];
   }): Promise<string[]>;
+  /** Who holds a stored mention under any of these provider ids, and under which id. */
+  holders(props: {
+    provider: Mention['provider'];
+    externalIds: readonly string[];
+  }): Promise<{ userId: string; externalId: string }[]>;
   /** What the person holds, newest first. */
   forUser(props: { userId: string }): Promise<StoredMention[]>;
 }
@@ -106,6 +111,27 @@ export class DrizzleMentionRepository implements MentionRepository {
       )
       .returning({ externalId: mentionTable.externalId });
     return removed.map(({ externalId }) => externalId);
+  }
+
+  async holders(props: {
+    provider: Mention['provider'];
+    externalIds: readonly string[];
+  }): Promise<{ userId: string; externalId: string }[]> {
+    if (props.externalIds.length === 0) {
+      return [];
+    }
+    return this.database.orm
+      .select({
+        userId: mentionTable.userId,
+        externalId: mentionTable.externalId,
+      })
+      .from(mentionTable)
+      .where(
+        and(
+          eq(mentionTable.provider, props.provider),
+          inArray(mentionTable.externalId, [...props.externalIds]),
+        ),
+      );
   }
 
   async forUser(props: { userId: string }): Promise<StoredMention[]> {

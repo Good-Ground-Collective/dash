@@ -17,6 +17,10 @@ export interface GithubPerson {
 export interface MentionRecipientRepository {
   /** The Dash people whose linked GitHub account has one of these logins, compared without regard to case. */
   githubPeople(props: { logins: readonly string[] }): Promise<GithubPerson[]>;
+  /** The linked GitHub account of each of these Dash people that has one. */
+  githubPeopleOf(props: {
+    userIds: readonly string[];
+  }): Promise<GithubPerson[]>;
 }
 
 export class DrizzleMentionRecipientRepository implements MentionRecipientRepository {
@@ -48,6 +52,26 @@ export class DrizzleMentionRecipientRepository implements MentionRecipientReposi
             sql`lower(${linkedAccountTable.login})`,
             props.logins.map((login) => login.toLowerCase()),
           ),
+        ),
+      );
+  }
+
+  async githubPeopleOf(props: {
+    userIds: readonly string[];
+  }): Promise<GithubPerson[]> {
+    if (props.userIds.length === 0) {
+      return [];
+    }
+    return this.database.orm
+      .select({
+        userId: linkedAccountTable.userId,
+        login: linkedAccountTable.login,
+      })
+      .from(linkedAccountTable)
+      .where(
+        and(
+          eq(linkedAccountTable.provider, 'github'),
+          inArray(linkedAccountTable.userId, [...props.userIds]),
         ),
       );
   }

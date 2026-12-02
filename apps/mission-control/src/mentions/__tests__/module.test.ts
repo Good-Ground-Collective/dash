@@ -13,6 +13,7 @@ new MentionsModule({
   mentions: {
     store: async () => 0,
     forget: async () => [],
+    holders: async () => [],
     forUser: async () => [],
   },
   targets: {
@@ -23,7 +24,10 @@ new MentionsModule({
   },
   pauses: { pausedUntil: async () => null, pause: async () => undefined },
   payloads: { payload: async () => null },
-  people: { githubPeople: async () => [] },
+  people: {
+    githubPeople: async () => [],
+    githubPeopleOf: async () => [],
+  },
   connections: { connectionIdsFor: async () => new Map() },
   webhookEvents,
 });

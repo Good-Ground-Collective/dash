@@ -98,6 +98,7 @@ export class MentionsModule implements WorkflowModule {
           ?.implementation ?? null,
       payloads: props.payloads,
       people: props.people,
+      mentions: props.mentions,
       connections: props.connections,
       collection: this.collection,
     });

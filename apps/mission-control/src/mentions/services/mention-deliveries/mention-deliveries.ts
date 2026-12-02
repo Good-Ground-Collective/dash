@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { DispatchedDelivery } from '#src/connections/contracts/webhook-events.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
 import type { MentionRecipientRepository } from '#src/mentions/repositories/mention-recipients/mention-recipient-repository.ts';
 import type { WebhookPayloadRepository } from '#src/mentions/repositories/webhook-payloads/webhook-payload-repository.ts';
 import type { MentionCollection } from '#src/mentions/services/mention-collection/mention-collection.ts';
@@ -14,6 +15,7 @@ const webhookMentionDeliveriesPropsSchema = z.object({
     .describe('Null when no integration reads mentions from webhooks.'),
   payloads: z.custom<WebhookPayloadRepository>(),
   people: z.custom<MentionRecipientRepository>(),
+  mentions: z.custom<Pick<MentionRepository, 'holders'>>(),
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   collection: z.custom<MentionCollection>(),
 });
@@ -33,6 +35,7 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
   private readonly reader: WebhookMentionReader | null;
   private readonly payloads: WebhookPayloadRepository;
   private readonly people: MentionRecipientRepository;
+  private readonly mentions: Pick<MentionRepository, 'holders'>;
   private readonly connections: Pick<ConnectionRepository, 'connectionIdsFor'>;
   private readonly collection: MentionCollection;
 
@@ -41,6 +44,7 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
     this.reader = parsed.reader;
     this.payloads = parsed.payloads;
     this.people = parsed.people;
+    this.mentions = parsed.mentions;
     this.connections = parsed.connections;
     this.collection = parsed.collection;
   }
@@ -58,11 +62,28 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
       action: delivery.action,
       payload,
     });
-    const people = await this.people.githubPeople({
+    const named = await this.people.githubPeople({
       logins: written.flatMap(({ mentions }) =>
         mentions.map(({ handle }) => handle),
       ),
     });
+    const held = new Map<string, Set<string>>();
+    const holders = await this.mentions.holders({
+      provider: 'github',
+      externalIds: written.map(({ externalId }) => externalId),
+    });
+    for (const { userId, externalId } of holders) {
+      held.set(userId, (held.get(userId) ?? new Set()).add(externalId));
+    }
+    const unnamed = await this.people.githubPeopleOf({
+      userIds: [...held.keys()].filter(
+        (userId) => !named.some((person) => person.userId === userId),
+      ),
+    });
+    const people = [...named, ...unnamed].filter(
+      (person, index, all) =>
+        all.findIndex(({ userId }) => userId === person.userId) === index,
+    );
     if (people.length === 0) {
       return 0;
     }
@@ -72,10 +93,13 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
     let stored = 0;
     for (const person of people) {
       const handle = person.login.toLowerCase();
+      const holds = held.get(person.userId);
       const collected = await this.collection.collect({
         recipient: { userId: person.userId, connectionId, handle },
-        mentions: written.filter(({ mentions }) =>
-          mentions.some((named) => named.handle.toLowerCase() === handle),
+        mentions: written.filter(
+          ({ externalId, mentions }) =>
+            holds?.has(externalId) === true ||
+            mentions.some((named) => named.handle.toLowerCase() === handle),
         ),
         now,
       });

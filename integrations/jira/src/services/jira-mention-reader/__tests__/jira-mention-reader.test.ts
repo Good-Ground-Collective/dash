@@ -248,6 +248,33 @@ describe('HttpJiraMentionReader resuming', () => {
 });
 
 describe('HttpJiraMentionReader continuing a cut-short read', () => {
+  it('moves a continued read forward when every page it reads ends before where it began', async () => {
+    const fetcher = MentionJira.answeringPages(
+      [0, 1, 2, 3, 4, 5].map((page) => ({
+        issues: [
+          MentionJira.issue({
+            key: `DL-${String(50 + page)}`,
+            comments: [],
+            updated: `2026-12-01T11:2${String(page)}:00.000+0000`,
+          }),
+        ],
+        isLast: false,
+        nextPageToken: `page-${String(page + 1)}`,
+      })),
+    );
+
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read({
+      ...query,
+      updatedFrom: '2026-12-01T11:30:00.000Z',
+    });
+
+    expect(read.truncated).toBe(true);
+    expect(Date.parse(read.resumeFrom ?? '')).toBeGreaterThan(
+      Date.parse('2026-12-01T11:30:00.000Z'),
+    );
+    expect(read.resumeFrom).toBe('2026-12-01T11:31:00.000Z');
+  });
+
   it('searches a continued read from where it stopped, and still keeps comments written before that', async () => {
     const fetcher = MentionJira.answering({
       issues: [
@@ -277,7 +304,7 @@ describe('HttpJiraMentionReader continuing a cut-short read', () => {
 
     const [, init] = fetcher.mock.calls[0] ?? [];
     expect(sentSearchSchema.parse(JSON.parse(String(init?.body))).jql).toBe(
-      'updated >= -35m ORDER BY updated ASC',
+      'updated >= -30m ORDER BY updated ASC',
     );
     expect(read.mentions.map(({ externalId }) => externalId)).toEqual([
       'example.atlassian.net/comment/41',

@@ -41,9 +41,9 @@ export const githubIntegrationPropsSchema = z.object({
 
 /**
  * One GitHub connection. Offers source control, Project custom fields, and the guest token
- * check, activity feed and mentions, which need no App; and the App's connect flow, activity feed, webhook mentions,
- * task tracking, the list of Projects to follow and check job logs when the App is
- * configured.
+ * check, activity feed and mentions, which need no App; and the App's connect flow,
+ * activity feed, webhook mentions, task tracking, the list of Projects to follow and check
+ * job logs when the App is configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;

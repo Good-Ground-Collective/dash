@@ -215,6 +215,32 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionRepository holders',
+  () => {
+    it('lists who holds each of the provider ids asked about', async () => {
+      const { mentions } = MentionsDatabase.required(store);
+      const mention = SyntheticMentions.github();
+      for (const userId of [mentionPeople.ada, mentionPeople.grace]) {
+        await mentions.store({
+          userId,
+          connectionId: null,
+          mentions: [mention],
+        });
+      }
+
+      const holders = await mentions.holders({
+        provider: 'github',
+        externalIds: [mention.externalId, 'unheld'],
+      });
+
+      expect(holders.map(({ userId }) => userId).sort()).toEqual(
+        [mentionPeople.ada, mentionPeople.grace].sort(),
+      );
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleMentionRepository reading',
   () => {
     it('keeps the same comment for each person it names', async () => {

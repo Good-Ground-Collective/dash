@@ -47,10 +47,13 @@ const httpJiraMentionReaderPropsSchema = z.object({
  * moment. A search asks for each issue's summary and comments, oldest update first, a few
  * pages deep; when more was updated than that, the read says where the next one should start,
  * so the rest is reached in turn and never skipped. A read that continues one cut short
- * searches from `updatedFrom`, while `since` still decides which comments are kept. An issue whose comments did not all come
- * with the search is asked for its comments separately. Jira's
- * own clock decides what "since" means, through a relative window in the search, so the
- * site's time zone never skews it. Read-only.
+ * searches from `updatedFrom` with no clock margin, while `since` still decides which
+ * comments are kept. A continued read always moves its resume point past `updatedFrom` by
+ * at least a minute, the finest step a search can take, so a burst of updates cannot hold
+ * the next read in place; issues updated within that minute that the read did not reach are
+ * skipped. An issue whose comments did not all come with the search is asked for its
+ * comments separately. Jira's own clock decides what "since" means, through a relative
+ * window in the search, so the site's time zone never skews it. Read-only.
  */
 export class HttpJiraMentionReader implements SiteMentionReader {
   private readonly fetcher: typeof fetch;
@@ -68,6 +71,7 @@ export class HttpJiraMentionReader implements SiteMentionReader {
     const { issues, more } = await this.issues({
       connection,
       since: query.updatedFrom ?? query.since,
+      margin: query.updatedFrom === undefined ? windowMarginMinutes : 0,
     });
 
     const mentions: Mention[] = [];
@@ -97,7 +101,13 @@ export class HttpJiraMentionReader implements SiteMentionReader {
     return {
       mentions,
       truncated: more,
-      resumeFrom: more && last !== undefined ? last.fields.updated : null,
+      resumeFrom:
+        more && last !== undefined
+          ? HttpJiraMentionReader.resumeFrom({
+              updated: last.fields.updated,
+              updatedFrom: query.updatedFrom,
+            })
+          : null,
     };
   }
 
@@ -105,12 +115,13 @@ export class HttpJiraMentionReader implements SiteMentionReader {
   private async issues(props: {
     connection: { site: string; authorization: string };
     since: string;
+    margin: number;
   }): Promise<{ issues: JiraMentionIssue[]; more: boolean }> {
     const issues: JiraMentionIssue[] = [];
     let nextPageToken: string | null | undefined;
     for (let pages = 0; pages < maxIssuePages; pages += 1) {
       const first = {
-        jql: HttpJiraMentionReader.jql(props.since),
+        jql: HttpJiraMentionReader.jql(props),
         fields: ['summary', 'comment', 'updated'],
         maxResults: issuePageSize,
       };
@@ -202,11 +213,24 @@ export class HttpJiraMentionReader implements SiteMentionReader {
     }
   }
 
-  private static jql(since: string): string {
+  private static jql(props: { since: string; margin: number }): string {
     const minutes =
-      Math.ceil((Date.now() - Date.parse(since)) / 60_000) +
-      windowMarginMinutes;
-    return `updated >= -${String(Math.max(minutes, windowMarginMinutes))}m ORDER BY updated ASC`;
+      Math.ceil((Date.now() - Date.parse(props.since)) / 60_000) + props.margin;
+    return `updated >= -${String(Math.max(minutes, props.margin, 1))}m ORDER BY updated ASC`;
+  }
+
+  /** Where the next read starts: the last issue reached, but for a continued read never less than a minute past where it began. */
+  private static resumeFrom(props: {
+    updated: string;
+    updatedFrom: string | undefined;
+  }): string {
+    if (props.updatedFrom === undefined) {
+      return props.updated;
+    }
+    const forward = Date.parse(props.updatedFrom) + 60_000;
+    return Date.parse(props.updated) >= forward
+      ? props.updated
+      : new Date(forward).toISOString();
   }
 
   private static record(props: {

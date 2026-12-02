@@ -16,7 +16,7 @@ const storingMentionCollectionPropsSchema = z.object({
 export interface CollectedMentions {
   stored: number;
   dropped: DroppedMention[];
-  /** Stored mentions deleted because the version just read no longer names the person. A Needs you item built from one of them must close, so #482 closes the items for these. */
+  /** Stored mentions deleted because the version just read no longer names the person. Anything raised from one of them must be closed too. */
   forgotten: ForgottenMention[];
 }
 
