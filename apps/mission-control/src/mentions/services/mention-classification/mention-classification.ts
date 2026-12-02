@@ -1,0 +1,183 @@
+import { z } from 'zod';
+
+import type { MentionJudgment } from '#src/mentions/contracts/mention-judgment.ts';
+import type { MentionVerdict } from '#src/mentions/contracts/mention-verdict.ts';
+import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
+import { mentionClassificationLimits } from '#src/mentions/definitions/mention-classification-limits/mention-classification-limits.ts';
+import { MentionVerdictRule } from '#src/mentions/definitions/mention-verdict-rule/mention-verdict-rule.ts';
+import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
+import type { MentionSpendRepository } from '#src/mentions/repositories/mention-spend/mention-spend-repository.ts';
+import type {
+  MentionVerdictRepository,
+  NewMentionVerdict,
+} from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
+import type { MentionAttention } from '#src/mentions/services/mention-attention/mention-attention.ts';
+import type {
+  JudgedText,
+  MentionJudge,
+} from '#src/mentions/services/mention-judge/mention-judge.ts';
+
+const decidingMentionClassificationPropsSchema = z.object({
+  mentions: z.custom<Pick<MentionRepository, 'find' | 'markClassified'>>(),
+  verdicts:
+    z.custom<Pick<MentionVerdictRepository, 'pending' | 'settle' | 'find'>>(),
+  spend: z.custom<Pick<MentionSpendRepository, 'record'>>(),
+  attention: z.custom<MentionAttention>(),
+  judging: z.custom<MentionJudge>(),
+});
+
+export interface MentionClassification {
+  /** The ids of mentions still to judge, at most one batch. */
+  pending(props: { now: Date }): Promise<string[]>;
+  /** Judges the mention as it reads now: with the Decisions API while there is a key and budget left, else without a call. `null` when the mention is gone. Nothing is stored, so a durable step can keep the answer. A model call that fails is an answer, not an error. */
+  judge(props: { mentionId: string; now: Date }): Promise<JudgedText | null>;
+  /** Meters the call, stores the verdict and brings Needs you in line with it: a mention that asks something of the person is raised, one that does not is taken away, and one that could not be judged is raised so nothing is silently lost. */
+  settle(props: {
+    mentionId: string;
+    judged: JudgedText;
+    now: Date;
+  }): Promise<void>;
+  /** Raises or takes away the mention's Needs you item as its verdict says, which is also how the person's override takes effect. */
+  reconcile(props: {
+    mention: StoredMention;
+    verdict: MentionVerdict;
+  }): Promise<void>;
+}
+
+/** Settles what judging found of each collected mention, and keeps Needs you to the ones that matter. */
+export class DecidingMentionClassification implements MentionClassification {
+  private readonly mentions: z.output<
+    typeof decidingMentionClassificationPropsSchema
+  >['mentions'];
+  private readonly verdicts: z.output<
+    typeof decidingMentionClassificationPropsSchema
+  >['verdicts'];
+  private readonly spend: Pick<MentionSpendRepository, 'record'>;
+  private readonly attention: MentionAttention;
+  private readonly judging: MentionJudge;
+
+  constructor(props: z.input<typeof decidingMentionClassificationPropsSchema>) {
+    const parsed = decidingMentionClassificationPropsSchema.parse(props);
+    this.mentions = parsed.mentions;
+    this.verdicts = parsed.verdicts;
+    this.spend = parsed.spend;
+    this.attention = parsed.attention;
+    this.judging = parsed.judging;
+  }
+
+  async pending(props: { now: Date }): Promise<string[]> {
+    return this.verdicts.pending({
+      limit: mentionClassificationLimits.pendingBatchSize,
+      maxFailedAttempts: mentionClassificationLimits.maxFailedAttempts,
+      retryUnjudged: this.judging.isConfigured,
+      now: props.now,
+    });
+  }
+
+  async judge(props: {
+    mentionId: string;
+    now: Date;
+  }): Promise<JudgedText | null> {
+    return this.judging.judge(props);
+  }
+
+  async settle(props: {
+    mentionId: string;
+    judged: JudgedText;
+    now: Date;
+  }): Promise<void> {
+    const mention = await this.mentions.find({ id: props.mentionId });
+    if (mention === null) {
+      return;
+    }
+    const { judgment } = props.judged;
+    await this.meter({ mention, judgment, now: props.now });
+
+    const verdict = await this.verdicts.settle({
+      mentionId: mention.id,
+      verdict: DecidingMentionClassification.verdictOf({
+        judgment,
+        now: props.now,
+      }),
+    });
+    if (judgment.status === 'classified') {
+      await this.mentions.markClassified({
+        id: mention.id,
+        text: props.judged.text,
+        at: props.now,
+      });
+    }
+    await this.reconcile({ mention, verdict });
+  }
+
+  async reconcile(props: {
+    mention: StoredMention;
+    verdict: MentionVerdict;
+  }): Promise<void> {
+    const { mention, verdict } = props;
+    if (!MentionVerdictRule.shown(verdict)) {
+      await this.attention.close({
+        userId: mention.userId,
+        provider: mention.provider,
+        externalId: mention.externalId,
+      });
+      return;
+    }
+    await this.attention.raise({
+      userId: mention.userId,
+      mention: {
+        provider: mention.provider,
+        externalId: mention.externalId,
+        author: mention.author.name,
+        text: mention.text,
+        url: mention.url,
+        subject: mention.subject,
+      },
+      urgency: MentionVerdictRule.urgency(verdict),
+    });
+  }
+
+  private async meter(props: {
+    mention: StoredMention;
+    judgment: MentionJudgment;
+    now: Date;
+  }): Promise<void> {
+    const { judgment } = props;
+    if (judgment.status === 'unclassified') {
+      return;
+    }
+    const spent =
+      judgment.status === 'classified' ? judgment.decision : judgment.failure;
+    await this.spend.record({
+      userId: props.mention.userId,
+      status: judgment.status,
+      model: 'model' in spent ? spent.model : null,
+      tokens: spent.tokens,
+      costMicroUsd: spent.costMicroUsd,
+      spentAt: props.now,
+    });
+  }
+
+  private static verdictOf(props: {
+    judgment: MentionJudgment;
+    now: Date;
+  }): NewMentionVerdict {
+    const { judgment, now } = props;
+    if (judgment.status === 'classified') {
+      const { decision } = judgment;
+      return {
+        outcome: 'classified',
+        actionableProbability: decision.actionableProbability,
+        urgencyScore: decision.urgencyScore,
+        urgency: decision.urgency,
+        model: decision.model,
+        decidedAt: now,
+      };
+    }
+    return {
+      outcome: 'unclassified',
+      fallbackReason: judgment.status === 'failed' ? 'failed' : judgment.reason,
+      decidedAt: now,
+    };
+  }
+}

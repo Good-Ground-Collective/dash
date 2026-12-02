@@ -7,6 +7,7 @@ import {
 } from '#src/mentions/__tests__/support/scripted-mention-readers.ts';
 import { SyntheticMentionTargets } from '#src/mentions/__tests__/support/synthetic-mention-targets.ts';
 import type { MentionTarget } from '#src/mentions/contracts/mention-target.ts';
+import { RecordingMentionAttention } from '#src/mentions/__tests__/support/classification/recording-mention-attention.ts';
 import { StoringMentionCollection } from '#src/mentions/services/mention-collection/mention-collection.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
 import { TrackedMentionSync } from '#src/mentions/services/mention-sync/mention-sync.ts';
@@ -65,6 +66,7 @@ export class MentionSyncRig {
       collection: new StoringMentionCollection({
         filter: new RuledMentionNoiseFilter(),
         mentions: this.mentions,
+        attention: new RecordingMentionAttention(),
       }),
     });
   }

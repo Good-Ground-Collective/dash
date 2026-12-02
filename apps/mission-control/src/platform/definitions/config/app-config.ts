@@ -9,6 +9,11 @@ import {
   briefingVariableSchemas,
 } from '#src/platform/definitions/config/briefing-environment.ts';
 import {
+  MentionEnvironment,
+  type MentionSettings,
+  mentionVariableSchemas,
+} from '#src/platform/definitions/config/mention-environment.ts';
+import {
   ProjectsTokenEnvironment,
   projectsTokenVariableSchemas,
 } from '#src/platform/definitions/config/projects-token-environment.ts';
@@ -116,6 +121,7 @@ export const appConfigSchema = z
       ),
     ...webPushVariableSchemas,
     ...summaryVariableSchemas,
+    ...mentionVariableSchemas,
     ...briefingVariableSchemas,
   })
   .refine(
@@ -215,9 +221,13 @@ export const appConfigSchema = z
       env,
       apiKey: env.OPENAI_API_KEY,
     }),
+    mentions: MentionEnvironment.settings({
+      env,
+      apiKey: env.OPENAI_API_KEY,
+    }),
   }));
 
-export type { BriefingPrices, BriefingSettings };
+export type { BriefingPrices, BriefingSettings, MentionSettings };
 
 export type Environment = z.infer<typeof environmentSchema>;
 
@@ -250,6 +260,8 @@ export class AppConfig {
   readonly secureCookies: boolean;
   /** The agent session summaries' OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and summaries are off. */
   readonly summaries: SummarySettings | null;
+  /** The mention classifier's OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty, so no mention is judged and every one is shown. */
+  readonly mentions: MentionSettings | null;
   /** The VAPID keys and contact for browser push notifications, or null outside production when they aren't configured. */
   readonly webPush: WebPushSettings | null;
   /** The web app's origin, where passkey ceremonies run: production's, or `DEV_WEB_ORIGIN` in development. */
@@ -278,6 +290,7 @@ export class AppConfig {
     this.briefing = config.briefing;
     this.webPush = config.webPush;
     this.summaries = config.summaries;
+    this.mentions = config.mentions;
     this.secureCookies = config.environment === 'production';
     this.apiKeyPrefix =
       config.environment === 'production' ? 'dash_live_' : 'dash_dev_';

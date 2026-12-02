@@ -2,6 +2,7 @@ import type {
   AgentNeedsYouItem,
   JiraDueNeedsYouItem,
   MajorBreakNeedsYouItem,
+  MentionNeedsYouItem,
   NeedsYouItem,
   ObjectiveNeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -103,6 +104,31 @@ export class SampleNeedsYouItems {
         branch: 'main',
         runNumber,
         runUrl: `https://github.com/${repository}/actions/runs/${String(runNumber)}`,
+      },
+      openedAt: new Date(props.openedAt),
+      resolvedAt: null,
+    };
+  }
+
+  /** An open mention of the person by `author`, with the urgency the classifier gave it. */
+  static mention(props: {
+    id: string;
+    openedAt: string;
+    author?: string;
+    urgency?: number;
+    excerpt?: string;
+  }): MentionNeedsYouItem {
+    return {
+      id: props.id,
+      kind: 'mention',
+      mention: {
+        provider: 'github',
+        author: props.author ?? 'Grace Example',
+        excerpt:
+          props.excerpt ?? 'Could you review the cart change before Friday?',
+        url: 'https://github.com/acme-widgets/storefront/issues/3#issuecomment-1',
+        subject: 'acme-widgets/storefront#3 Fix the cart',
+        urgency: props.urgency ?? 3,
       },
       openedAt: new Date(props.openedAt),
       resolvedAt: null,

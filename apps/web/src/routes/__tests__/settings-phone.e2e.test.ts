@@ -14,6 +14,7 @@ const headings = {
   '/settings/service-accounts': 'Service accounts',
   '/settings/benches': 'Benches',
   '/settings/summaries': 'Session summaries',
+  '/settings/filtered-mentions': 'Filtered mentions',
   '/settings/briefings': 'Briefing spend',
 } satisfies Record<string, string>;
 

@@ -4,8 +4,14 @@ import {
   siteMentionsCapability,
   webhookMentionsCapability,
 } from '@dash/integrations-core';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import {
+  DrizzleOwnerTimeZoneReader,
+  type OwnerTimeZoneReader,
+} from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import {
   DrizzleRateLimitPauseRepository,
@@ -14,6 +20,7 @@ import {
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import type { WebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
+import { MentionRoutes } from '#src/mentions/exposures/mention-routes/mention-routes.ts';
 import { mentionWebhookEvents } from '#src/mentions/definitions/mention-events/mention-events.ts';
 import {
   DrizzleMentionRecipientRepository,
@@ -28,6 +35,14 @@ import {
   type MentionRepository,
 } from '#src/mentions/repositories/mentions/mention-repository.ts';
 import {
+  DrizzleMentionSpendRepository,
+  type MentionSpendRepository,
+} from '#src/mentions/repositories/mention-spend/mention-spend-repository.ts';
+import {
+  DrizzleMentionVerdictRepository,
+  type MentionVerdictRepository,
+} from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
+import {
   DrizzleWebhookPayloadRepository,
   type WebhookPayloadRepository,
 } from '#src/mentions/repositories/webhook-payloads/webhook-payload-repository.ts';
@@ -35,12 +50,27 @@ import {
   type MentionCollection,
   StoringMentionCollection,
 } from '#src/mentions/services/mention-collection/mention-collection.ts';
+import type { MentionAttention } from '#src/mentions/services/mention-attention/mention-attention.ts';
+import {
+  type MentionBudget,
+  SpendMentionBudget,
+} from '#src/mentions/services/mention-budget/mention-budget.ts';
+import { DecidingMentionClassification } from '#src/mentions/services/mention-classification/mention-classification.ts';
+import { MentionClassificationWorkflows } from '#src/mentions/services/mention-classification-workflows/mention-classification-workflows.ts';
+import {
+  type MentionClassifier,
+  OpenAiMentionClassifier,
+} from '#src/mentions/services/mention-classifier/mention-classifier.ts';
+import { ClassifierMentionJudge } from '#src/mentions/services/mention-judge/mention-judge.ts';
+import { CheckingMentionVerdictReview } from '#src/mentions/services/mention-verdict-review/mention-verdict-review.ts';
 import { WebhookMentionDeliveries } from '#src/mentions/services/mention-deliveries/mention-deliveries.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
 import { TrackedMentionSync } from '#src/mentions/services/mention-sync/mention-sync.ts';
 import { MentionWebhookHandler } from '#src/mentions/services/mention-webhook-handler/mention-webhook-handler.ts';
 import { MentionWorkflows } from '#src/mentions/services/mention-workflows/mention-workflows.ts';
+import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import type { MentionSettings } from '#src/platform/definitions/config/mention-environment.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const mentionsModulePropsSchema = z.object({
@@ -60,24 +90,69 @@ const mentionsModulePropsSchema = z.object({
   people: z.custom<MentionRecipientRepository>(),
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
+  verdicts: z.custom<MentionVerdictRepository>(),
+  spend: z.custom<MentionSpendRepository>(),
+  attention: z.custom<MentionAttention>(),
+  classifier: z
+    .custom<MentionClassifier>()
+    .nullable()
+    .describe('Null while there is no OpenAI key, so nothing is judged.'),
+  budget: z
+    .custom<MentionBudget>()
+    .nullable()
+    .describe('Null while there is no OpenAI key and so no budget.'),
+  ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
+  identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
 /**
- * Collects the GitHub and Jira text that names a person and keeps what survives the noise
- * rules, for the classifier to judge. GitHub reaches it two ways: webhook deliveries of
- * installations Dash owns, and a read every 10 minutes of each guest organization and Jira
- * site. Nothing collected here is shown to anyone.
+ * Collects the GitHub and Jira text that names a person, keeps what survives the noise
+ * rules, and judges it with OpenAI's Decisions API. GitHub reaches it two ways: webhook
+ * deliveries of installations Dash owns, and a read every 10 minutes of each guest
+ * organization and Jira site. A mention the classifier judges to ask something of the person
+ * becomes a Needs you item; one it cannot judge is shown too. `GET /mentions/filtered` lets
+ * the person check what was left out and overrule it, and `GET /mentions/classification`
+ * says where the month's budget for judging stands.
  */
-export class MentionsModule implements WorkflowModule {
+export class MentionsModule implements HttpModule, WorkflowModule {
   readonly collection: MentionCollection;
+  readonly plugin: FastifyPluginAsyncZod;
   private readonly workflows: MentionWorkflows;
+  private readonly classificationWorkflows: MentionClassificationWorkflows;
 
   constructor(input: z.input<typeof mentionsModulePropsSchema>) {
     const props = mentionsModulePropsSchema.parse(input);
     this.collection = new StoringMentionCollection({
       filter: new RuledMentionNoiseFilter(),
       mentions: props.mentions,
+      attention: props.attention,
     });
+    const classification = new DecidingMentionClassification({
+      mentions: props.mentions,
+      verdicts: props.verdicts,
+      spend: props.spend,
+      attention: props.attention,
+      judging: new ClassifierMentionJudge({
+        mentions: props.mentions,
+        classifier: props.classifier,
+        budget: props.budget,
+      }),
+    });
+    this.classificationWorkflows = new MentionClassificationWorkflows({
+      classification,
+    });
+    const routes = new MentionRoutes({
+      review: new CheckingMentionVerdictReview({
+        verdicts: props.verdicts,
+        classification,
+      }),
+      budget: props.budget,
+      ownerTimeZone: props.ownerTimeZone,
+      identity: props.identity,
+    });
+    this.plugin = async (app) => {
+      routes.register(app);
+    };
     this.workflows = new MentionWorkflows({
       sync: new TrackedMentionSync({
         githubReader: MentionsModule.github(props.registry),
@@ -90,6 +165,22 @@ export class MentionsModule implements WorkflowModule {
       }),
     });
 
+    this.registerWebhookHandlers(props);
+  }
+
+  async activate(): Promise<void> {
+    await this.workflows.activate();
+    await this.classificationWorkflows.activate();
+  }
+
+  registerWorkflows(): void {
+    this.workflows.registerWorkflows();
+    this.classificationWorkflows.registerWorkflows();
+  }
+
+  private registerWebhookHandlers(
+    props: z.output<typeof mentionsModulePropsSchema>,
+  ): void {
     const deliveries = new WebhookMentionDeliveries({
       reader:
         props.registry
@@ -109,14 +200,6 @@ export class MentionsModule implements WorkflowModule {
     }
   }
 
-  async activate(): Promise<void> {
-    await this.workflows.activate();
-  }
-
-  registerWorkflows(): void {
-    this.workflows.registerWorkflows();
-  }
-
   /** Wires the module from what the composition root already holds. */
   static on(props: {
     database: Database;
@@ -127,8 +210,17 @@ export class MentionsModule implements WorkflowModule {
     };
     connections: Pick<ConnectionRepository, 'connectionIdsFor'>;
     webhookEvents: WebhookEventRegistry;
+    attention: MentionAttention;
+    identity: Pick<Identity, 'session'>;
+    settings: MentionSettings | null;
   }): MentionsModule {
     const { database } = props;
+    const spend = new DrizzleMentionSpendRepository({ database });
+    const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
+    const classifier =
+      props.settings === null
+        ? null
+        : OpenAiMentionClassifier.fromSettings(props.settings);
     return new MentionsModule({
       registry: props.integrations.registry,
       githubVault: props.vaults.githubGuests,
@@ -140,6 +232,21 @@ export class MentionsModule implements WorkflowModule {
       people: new DrizzleMentionRecipientRepository({ database }),
       connections: props.connections,
       webhookEvents: props.webhookEvents,
+      verdicts: new DrizzleMentionVerdictRepository({ database }),
+      spend,
+      attention: props.attention,
+      classifier,
+      budget:
+        props.settings === null || classifier === null
+          ? null
+          : new SpendMentionBudget({
+              spend,
+              ownerTimeZone,
+              settings: props.settings,
+              worstCaseMicroUsd: classifier.worstCaseCostMicroUsd(),
+            }),
+      ownerTimeZone,
+      identity: props.identity,
     });
   }
 

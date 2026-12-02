@@ -1,3 +1,8 @@
+import {
+  StubMentionItems,
+  type StubMentionNeedsYouItem,
+} from './stub-mention-items.ts';
+
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 
 /** An item about an objective setting that lost its node, not about a session. */
@@ -58,7 +63,8 @@ export type StubNeedsYouItem =
   | StubAgentNeedsYouItem
   | StubObjectiveNeedsYouItem
   | StubJiraDueNeedsYouItem
-  | StubMajorBreakNeedsYouItem;
+  | StubMajorBreakNeedsYouItem
+  | StubMentionNeedsYouItem;
 
 type StubItemWithoutWhere = Omit<StubAgentNeedsYouItem, 'where'>;
 
@@ -96,6 +102,8 @@ export class NeedsYouItems {
     'jira-overdue',
     'jira-week',
     'deploy',
+    'mention-calm',
+    'mention-urgent',
   ] as const;
 
   /** The session an item came from, for the items that have one. The rest show without where their agent runs. */
@@ -104,12 +112,14 @@ export class NeedsYouItems {
       | StubObjectiveNeedsYouItem
       | StubJiraDueNeedsYouItem
       | StubMajorBreakNeedsYouItem
+      | StubMentionNeedsYouItem
       | Pick<StubAgentNeedsYouItem, 'kind' | 'reportedBy' | 'sessionId'>,
   ): StubSession | null {
     if (
       item.kind === 'orphaned_objective' ||
       item.kind === 'jira_due_issue' ||
-      item.kind === 'major_break'
+      item.kind === 'major_break' ||
+      item.kind === 'mention'
     ) {
       return null;
     }
@@ -162,6 +172,12 @@ export class NeedsYouItems {
       };
     }
     if (name === 'deploy') return NeedsYouItems.deploy(props.minutesAgo);
+    if (name === 'mention-calm' || name === 'mention-urgent') {
+      return StubMentionItems.named({
+        urgent: name === 'mention-urgent',
+        minutesAgo: props.minutesAgo,
+      });
+    }
     if (name === 'jira-overdue' || name === 'jira-week') {
       const overdue = name === 'jira-overdue';
       return {

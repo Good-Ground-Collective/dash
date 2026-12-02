@@ -1,10 +1,9 @@
-import OpenAI from 'openai';
-
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
 import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
+import { NeedsYouMentionAttention } from '#src/agents/services/needs-you-mention-attention/needs-you-mention-attention.ts';
 import { NeedsYouObjectiveAttention } from '#src/agents/services/needs-you-objective-attention/needs-you-objective-attention.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { AuthModule } from '#src/auth/module.ts';
@@ -216,14 +215,7 @@ const briefing = new BriefingModule({
         ? null
         : {
             settings: config.briefing,
-            writer: new OpenAiBriefingWriter({
-              client: new OpenAI({
-                apiKey: config.briefing.apiKey,
-                maxRetries: 0,
-                timeout: 60_000,
-              }),
-              settings: config.briefing,
-            }),
+            writer: OpenAiBriefingWriter.fromSettings(config.briefing),
           },
   }),
   identity: auth.identity,
@@ -245,6 +237,9 @@ const mentions = MentionsModule.on({
   vaults,
   connections: connectionRepository,
   webhookEvents,
+  attention: NeedsYouMentionAttention.on({ database, liveEvents }),
+  identity: auth.identity,
+  settings: config.mentions,
 });
 
 const platform = new PlatformModule({
@@ -276,6 +271,7 @@ const platform = new PlatformModule({
     briefing,
     push,
     summaries,
+    mentions,
   ],
   workflowModules: [
     agents,

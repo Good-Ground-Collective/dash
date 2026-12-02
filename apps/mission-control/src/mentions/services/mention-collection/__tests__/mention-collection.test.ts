@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { InMemoryMentions } from '#src/mentions/__tests__/support/in-memory-mentions.ts';
+import { RecordingMentionAttention } from '#src/mentions/__tests__/support/classification/recording-mention-attention.ts';
 import {
   ada,
   now,
@@ -14,9 +15,11 @@ const recipient = { userId: ada.userId, connectionId, handle: ada.login };
 
 class Collecting {
   readonly mentions = new InMemoryMentions();
+  readonly attention = new RecordingMentionAttention();
   readonly collection = new StoringMentionCollection({
     filter: new RuledMentionNoiseFilter(),
     mentions: this.mentions,
+    attention: this.attention,
   });
 }
 
@@ -133,6 +136,57 @@ describe('StoringMentionCollection forgetting', () => {
     expect(collected.dropped).toMatchObject([{ ruleId: 'quoted-only' }]);
     expect(collected.forgotten).toHaveLength(1);
     expect(collecting.mentions.kept).toEqual([]);
+  });
+});
+
+describe('StoringMentionCollection taking a forgotten mention back from Needs you', () => {
+  it('closes the item raised from a mention when a later version no longer names the person', async () => {
+    const collecting = new Collecting();
+    await collecting.collection.collect({
+      recipient,
+      mentions: [SyntheticMentions.github()],
+      now,
+    });
+    await collecting.attention.raise({
+      userId: ada.userId,
+      mention: {
+        provider: 'github',
+        externalId: 'IC_default',
+        author: 'grace-example',
+        text: 'Could @ada-example take a look at this?',
+        url: 'https://github.com/acme-widgets/storefront/issues/3#issuecomment-1',
+        subject: 'acme-widgets/storefront#3 Fix the cart',
+      },
+      urgency: 3,
+    });
+
+    await collecting.collection.collect({
+      recipient,
+      mentions: [
+        SyntheticMentions.github({
+          text: 'Could someone take a look at this?',
+          mentions: [],
+        }),
+      ],
+      now,
+    });
+
+    expect(collecting.attention.open).toEqual([]);
+    expect(collecting.attention.closed).toEqual([
+      { userId: ada.userId, provider: 'github', externalId: 'IC_default' },
+    ]);
+  });
+
+  it('closes nothing while the mention still names the person', async () => {
+    const collecting = new Collecting();
+
+    await collecting.collection.collect({
+      recipient,
+      mentions: [SyntheticMentions.github()],
+      now,
+    });
+
+    expect(collecting.attention.closed).toEqual([]);
   });
 });
 

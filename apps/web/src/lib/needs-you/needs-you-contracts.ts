@@ -157,12 +157,54 @@ export const majorBreakNeedsYouItemSchema = z.object({
     ),
 });
 
+/** GitHub or Jira text that names the person, which Mission Control's classifier judged to need them, or could not judge. */
+export const mentionNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('mention'),
+  mention: z.object({
+    provider: z.string().min(1).describe('`github` or `jira`.'),
+    author: z
+      .string()
+      .min(1)
+      .describe(
+        'How the provider shows who wrote it, so it is untrusted text to show as plain text.',
+      ),
+    excerpt: z
+      .string()
+      .min(1)
+      .describe(
+        'The start of what was written, so it is untrusted text to show as plain text.',
+      ),
+    url: z
+      .url({ protocol: /^https$/u })
+      .describe('The comment, review or description on its provider.'),
+    subject: z
+      .string()
+      .min(1)
+      .describe(
+        'The issue, pull request or ticket it was written on, so it is untrusted text to show as plain text.',
+      ),
+    urgency: z
+      .int()
+      .min(1)
+      .max(5)
+      .describe('How soon it needs the person, 1 to 5. Higher is sooner.'),
+  }),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When a later version of the mention no longer names the person, or it was hidden. `null` while it is open.',
+    ),
+});
+
 /** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
 export const needsYouItemSchema = z.discriminatedUnion('kind', [
   agentNeedsYouItemSchema,
   objectiveNeedsYouItemSchema,
   jiraDueNeedsYouItemSchema,
   majorBreakNeedsYouItemSchema,
+  mentionNeedsYouItemSchema,
 ]);
 
 /** `GET /api/needs-you` on Mission Control. */
@@ -179,4 +221,5 @@ export type JiraDueNeedsYouItem = z.infer<typeof jiraDueNeedsYouItemSchema>;
 export type MajorBreakNeedsYouItem = z.infer<
   typeof majorBreakNeedsYouItemSchema
 >;
+export type MentionNeedsYouItem = z.infer<typeof mentionNeedsYouItemSchema>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;

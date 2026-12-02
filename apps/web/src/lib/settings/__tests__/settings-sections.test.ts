@@ -18,6 +18,7 @@ describe('settingsGroups', () => {
       ['Jira', ['Sites']],
       ['Objectives', ['Status mapping']],
       ['Agents', ['Service accounts', 'Benches', 'Session summaries']],
+      ['Mentions', ['Filtered mentions']],
       ['Briefings', ['Spend']],
     ]);
   });

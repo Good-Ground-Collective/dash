@@ -53,6 +53,22 @@ describe('NeedsYouWording', () => {
     );
     expect(NeedsYouWording.where(titled)).toBeNull();
   });
+});
+
+describe('NeedsYouWording for a mention and where', () => {
+  it('labels a mention by who mentioned the person', () => {
+    const mentioned = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-000000000020',
+      openedAt: '2026-12-01T12:10:00.000Z',
+      author: 'Grace Example',
+    });
+
+    expect(NeedsYouWording.pill(mentioned)).toBe('Mention');
+    expect(NeedsYouWording.headline(mentioned)).toBe(
+      'Mentioned by Grace Example',
+    );
+    expect(NeedsYouWording.where(mentioned)).toBeNull();
+  });
 
   it('names the harness and the machine', () => {
     expect(NeedsYouWording.where(asked)).toBe('claude-code on studio-mini');

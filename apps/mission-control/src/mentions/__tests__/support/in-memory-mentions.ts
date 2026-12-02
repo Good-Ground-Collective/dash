@@ -87,4 +87,38 @@ export class InMemoryMentions implements MentionRepository {
   async forUser(props: { userId: string }): Promise<StoredMention[]> {
     return this.kept.filter(({ userId }) => userId === props.userId);
   }
+
+  async find(props: { id: string }): Promise<StoredMention | null> {
+    return this.kept.find(({ id }) => id === props.id) ?? null;
+  }
+
+  async previousInThread(props: {
+    userId: string;
+    subject: string;
+    before: Date;
+    excluding: string;
+  }): Promise<string | null> {
+    const earlier = this.kept
+      .filter(
+        (held) =>
+          held.userId === props.userId &&
+          held.subject === props.subject &&
+          held.id !== props.excluding &&
+          held.mentionedAt < props.before,
+      )
+      .toSorted((a, b) => b.mentionedAt.getTime() - a.mentionedAt.getTime());
+    return earlier[0]?.text ?? null;
+  }
+
+  async markClassified(props: {
+    id: string;
+    text: string;
+    at: Date;
+  }): Promise<void> {
+    const index = this.kept.findIndex(({ id }) => id === props.id);
+    const held = this.kept[index];
+    if (held !== undefined && held.text === props.text) {
+      this.kept[index] = { ...held, classifiedAt: props.at };
+    }
+  }
 }

@@ -12,7 +12,7 @@ const openItemLimit = 100;
 
 /** The open items a person is shown. */
 export class NeedsYouItemListing {
-  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together: every agent item, and only `userId`'s own objective, Jira and major break items. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question or a major break out of the list. */
+  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together: every agent item, and only `userId`'s own objective, Jira, major break and mention items. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question or a major break out of the list. */
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
@@ -51,6 +51,9 @@ export class NeedsYouItemListing {
       }
       if (row.kind === 'major_break') {
         return [NeedsYouItemRows.majorBreakItem(row)];
+      }
+      if (row.kind === 'mention') {
+        return [NeedsYouItemRows.mentionItem(row)];
       }
       const item = agentItemsById.get(row.id);
       return item === undefined ? [] : [item];

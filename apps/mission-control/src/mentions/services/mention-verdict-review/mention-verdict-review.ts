@@ -1,0 +1,94 @@
+import { z } from 'zod';
+
+import type { FilteredMention } from '#src/mentions/contracts/filtered-mentions.ts';
+import type { MentionVerdictOverride } from '#src/mentions/contracts/mention-verdict.ts';
+import { mentionClassificationLimits } from '#src/mentions/definitions/mention-classification-limits/mention-classification-limits.ts';
+import { MentionVerdictRule } from '#src/mentions/definitions/mention-verdict-rule/mention-verdict-rule.ts';
+import { MentionNotFoundError } from '#src/mentions/errors.ts';
+import type {
+  JudgedMention,
+  MentionVerdictRepository,
+} from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
+import type { MentionClassification } from '#src/mentions/services/mention-classification/mention-classification.ts';
+import { MentionExcerpt } from '#src/mentions/services/mention-excerpt/mention-excerpt.ts';
+
+const checkingMentionVerdictReviewPropsSchema = z.object({
+  verdicts: z.custom<Pick<MentionVerdictRepository, 'recent' | 'override'>>(),
+  classification: z.custom<Pick<MentionClassification, 'reconcile'>>(),
+});
+
+export interface MentionVerdictReview {
+  /** What the classifier judged of the person's mentions, newest first, shown or not, so they can check the filter. */
+  filtered(props: { userId: string }): Promise<FilteredMention[]>;
+  /** Records the person's decision on one of their mentions and brings Needs you in line with it at once. It is kept when the mention is judged again after an edit. Throws `MentionNotFoundError` when they hold no such judged mention. */
+  choose(props: {
+    userId: string;
+    mentionId: string;
+    decision: MentionVerdictOverride;
+    now: Date;
+  }): Promise<FilteredMention>;
+}
+
+/** Lets a person check the classifier's calls and overrule them. */
+export class CheckingMentionVerdictReview implements MentionVerdictReview {
+  private readonly verdicts: Pick<
+    MentionVerdictRepository,
+    'recent' | 'override'
+  >;
+  private readonly classification: Pick<MentionClassification, 'reconcile'>;
+
+  constructor(props: z.input<typeof checkingMentionVerdictReviewPropsSchema>) {
+    const parsed = checkingMentionVerdictReviewPropsSchema.parse(props);
+    this.verdicts = parsed.verdicts;
+    this.classification = parsed.classification;
+  }
+
+  async filtered(props: { userId: string }): Promise<FilteredMention[]> {
+    const judged = await this.verdicts.recent({
+      userId: props.userId,
+      limit: mentionClassificationLimits.filteredListSize,
+    });
+    return judged.map((entry) => CheckingMentionVerdictReview.shownAs(entry));
+  }
+
+  async choose(props: {
+    userId: string;
+    mentionId: string;
+    decision: MentionVerdictOverride;
+    now: Date;
+  }): Promise<FilteredMention> {
+    const judged = await this.verdicts.override({
+      userId: props.userId,
+      mentionId: props.mentionId,
+      override: props.decision,
+      at: props.now,
+    });
+    if (judged === null) {
+      throw new MentionNotFoundError();
+    }
+    await this.classification.reconcile(judged);
+    return CheckingMentionVerdictReview.shownAs(judged);
+  }
+
+  private static shownAs({ mention, verdict }: JudgedMention): FilteredMention {
+    return {
+      id: mention.id,
+      provider: mention.provider,
+      author: mention.author.name,
+      excerpt: MentionExcerpt.of(mention.text),
+      url: mention.url,
+      subject: mention.subject,
+      mentionedAt: mention.mentionedAt.toISOString(),
+      shown: MentionVerdictRule.shown(verdict),
+      override: verdict.override,
+      verdict: {
+        outcome: verdict.outcome,
+        fallbackReason: verdict.fallbackReason,
+        actionableProbability: verdict.actionableProbability,
+        urgency: verdict.urgency,
+        model: verdict.model,
+        decidedAt: verdict.decidedAt.toISOString(),
+      },
+    };
+  }
+}

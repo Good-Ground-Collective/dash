@@ -15,6 +15,7 @@ import type {
   JiraDueReplacement,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-jira-issues.ts';
 import { InMemoryJiraIssues } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-jira-issues.ts';
+import { InMemoryMentionItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-mention-items.ts';
 import { InMemoryMajorBreaks } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-major-breaks.ts';
 import type {
   MajorBreakRead,
@@ -30,6 +31,7 @@ export class InMemoryNeedsYouItems
   implements NeedsYouItemRepository, InMemoryRollbackParticipant
 {
   readonly items: NeedsYouItem[] = [];
+  readonly mentions = new InMemoryMentionItems({ items: this.items });
   private readonly owners = new Map<string, string>();
   private readonly jiraSources = new Map<
     string,
@@ -228,6 +230,7 @@ export class InMemoryNeedsYouItems
           (InMemoryNeedsYouItems.isAgentItem(item) ||
             this.owners.get(item.id) === props.userId ||
             this.breakSources.get(item.id)?.userId === props.userId ||
+            this.mentions.isFor({ id: item.id, userId: props.userId }) ||
             this.jiraSources.get(item.id)?.userId === props.userId),
       )
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));

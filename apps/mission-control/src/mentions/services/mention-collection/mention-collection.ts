@@ -5,11 +5,17 @@ import type { ForgottenMention } from '#src/mentions/contracts/forgotten-mention
 import type { DroppedMention } from '#src/mentions/contracts/mention-rule.ts';
 import type { MentionRecipient } from '#src/mentions/contracts/mention-recipient.ts';
 import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
+import type { MentionAttention } from '#src/mentions/services/mention-attention/mention-attention.ts';
 import type { MentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
 
 const storingMentionCollectionPropsSchema = z.object({
   filter: z.custom<MentionNoiseFilter>(),
   mentions: z.custom<MentionRepository>(),
+  attention: z
+    .custom<Pick<MentionAttention, 'close'>>()
+    .describe(
+      'Where a mention that was raised is taken back when a later version of it no longer names the person.',
+    ),
 });
 
 /** What collecting a batch of mentions came to. */
@@ -32,15 +38,17 @@ export interface MentionCollection {
   }): Promise<CollectedMentions>;
 }
 
-/** Keeps each mention that survives the noise rules once per person, however many times it is read. */
+/** Keeps each mention that survives the noise rules once per person, however many times it is read, and takes back from Needs you any mention whose later version no longer names the person. */
 export class StoringMentionCollection implements MentionCollection {
   private readonly filter: MentionNoiseFilter;
   private readonly mentions: MentionRepository;
+  private readonly attention: Pick<MentionAttention, 'close'>;
 
   constructor(props: z.input<typeof storingMentionCollectionPropsSchema>) {
     const parsed = storingMentionCollectionPropsSchema.parse(props);
     this.filter = parsed.filter;
     this.mentions = parsed.mentions;
+    this.attention = parsed.attention;
   }
 
   async collect(props: {
@@ -59,6 +67,13 @@ export class StoringMentionCollection implements MentionCollection {
       mentions: kept,
     });
     const forgotten = await this.forget(props.recipient.userId, dropped);
+    for (const { provider, externalId } of forgotten) {
+      await this.attention.close({
+        userId: props.recipient.userId,
+        provider,
+        externalId,
+      });
+    }
     return { stored, dropped, forgotten };
   }
 

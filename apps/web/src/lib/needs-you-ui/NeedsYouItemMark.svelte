@@ -44,6 +44,22 @@
     <path class="alert" d="M16 8.5 24.5 23h-17Z" />
     <path class="mark" d="M16 14v4.5M16 20.75v.01" />
   </svg>
+{:else if item.kind === 'mention'}
+  <svg
+    class="mention-mark"
+    width={size}
+    height={size}
+    viewBox="0 0 32 32"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <rect class="tile" x="0.5" y="0.5" width="31" height="31" rx="8" />
+    <path
+      class="bubble"
+      d="M9.5 10h13a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H17l-3.5 3v-3h-4A1.5 1.5 0 0 1 8 18.5v-7A1.5 1.5 0 0 1 9.5 10Z"
+    />
+    <path class="rule" d="M13 15.5h6M13 18h3.5" />
+  </svg>
 {:else}
   <span
     class="sprite-slot"
@@ -56,7 +72,8 @@
 <style>
   .sprite-slot,
   .jira-mark,
-  .break-mark {
+  .break-mark,
+  .mention-mark {
     flex: none;
   }
 
@@ -66,6 +83,13 @@
   }
 
   .ticket {
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .bubble {
     fill: none;
     stroke: var(--ink-muted);
     stroke-width: 1.5;

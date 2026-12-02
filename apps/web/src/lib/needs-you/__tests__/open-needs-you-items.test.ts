@@ -95,3 +95,32 @@ describe('OpenNeedsYouItems for Jira issues', () => {
     expect(open.items).toEqual([moved]);
   });
 });
+
+describe('OpenNeedsYouItems for mentions', () => {
+  it('lists mentions after agents and objectives, most urgent first and newest first among equals, and before Jira issues', () => {
+    const calm = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000b1',
+      openedAt: '2026-11-27T12:30:00.000Z',
+      urgency: 2,
+    });
+    const urgent = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000b2',
+      openedAt: '2026-11-27T12:20:00.000Z',
+      urgency: 5,
+    });
+    const urgentLater = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000b3',
+      openedAt: '2026-11-27T12:25:00.000Z',
+      urgency: 5,
+    });
+    const due = SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-0000000000b4',
+      openedAt: '2026-11-27T12:00:00.000Z',
+      dueDate: '2026-11-28',
+    });
+
+    const open = OpenNeedsYouItems.of([due, calm, urgent, older, urgentLater]);
+
+    expect(open.items).toEqual([older, urgentLater, urgent, calm, due]);
+  });
+});

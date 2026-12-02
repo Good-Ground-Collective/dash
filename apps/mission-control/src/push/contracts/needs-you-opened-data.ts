@@ -44,6 +44,14 @@ export const needsYouOpenedDataSchema = z.object({
     .nullish()
     .catch(null)
     .describe('The workflow a `major_break` item is about'),
+  mention: z
+    .object({
+      author: z.string().nullish().catch(null),
+      excerpt: z.string().nullish().catch(null),
+    })
+    .nullish()
+    .catch(null)
+    .describe('The mention a `mention` item is about'),
 });
 
 export type NeedsYouOpenedData = z.infer<typeof needsYouOpenedDataSchema>;

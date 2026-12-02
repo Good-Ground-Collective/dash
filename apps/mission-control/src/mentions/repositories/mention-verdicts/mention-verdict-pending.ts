@@ -1,0 +1,46 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+
+import { mentionTable } from '#src/mentions/repositories/mentions/mentions-table.ts';
+import { mentionVerdictTable } from '#src/mentions/repositories/mention-verdicts/mention-verdicts-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+
+const failedRetryMinutes = 5;
+const unjudgedRetryMinutes = 30;
+
+/** Which mentions are still to judge, and when each is due to be tried again. */
+export class MentionVerdictPending {
+  /** The ids of mentions still to judge, at most `limit`: those never judged or edited since being judged first, then the ones tried longest ago. A mention that failed waits twice as long after each failure, starting at 10 minutes, and is given up on after `maxFailedAttempts`. One shown unjudged for want of a key or budget waits 30 minutes. With `retryUnjudged` off, every mention that already has a verdict is left alone, except one edited since it was judged. */
+  static async ids(props: {
+    database: Database;
+    limit: number;
+    maxFailedAttempts: number;
+    retryUnjudged: boolean;
+    now: Date;
+  }): Promise<string[]> {
+    const verdict = mentionVerdictTable;
+    const fresh = sql`(${verdict.mentionId} is null or ${verdict.outcome} = 'classified')`;
+    const retry = sql`(${fresh}
+      or (${verdict.fallbackReason} = 'failed'
+        and ${verdict.attempts} < ${props.maxFailedAttempts}
+        and ${verdict.decidedAt} <= ${props.now}::timestamptz - make_interval(mins => ${failedRetryMinutes} * power(2, ${verdict.attempts})::int))
+      or (${verdict.fallbackReason} in ('not_configured', 'budget_reached')
+        and ${verdict.decidedAt} <= ${props.now}::timestamptz - make_interval(mins => ${unjudgedRetryMinutes})))`;
+
+    const rows = await props.database.orm
+      .select({ id: mentionTable.id })
+      .from(mentionTable)
+      .leftJoin(verdict, eq(verdict.mentionId, mentionTable.id))
+      .where(
+        and(
+          sql`${mentionTable.classifiedAt} is null`,
+          props.retryUnjudged ? retry : fresh,
+        ),
+      )
+      .orderBy(
+        sql`${verdict.decidedAt} asc nulls first`,
+        desc(mentionTable.mentionedAt),
+      )
+      .limit(props.limit);
+    return rows.map(({ id }) => id);
+  }
+}

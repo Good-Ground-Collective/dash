@@ -50,6 +50,10 @@
     {#if said !== null}
       <p class="said">{said}</p>
     {/if}
+    {#if item.kind === 'mention'}
+      <p class="said">{item.mention.excerpt}</p>
+      <p class="subject">{item.mention.subject}</p>
+    {/if}
     {#if options.length > 0}
       <p class="options">
         Options: {options.map((option) => option.label).join(' · ')}
@@ -123,6 +127,12 @@
   .said {
     overflow-wrap: anywhere;
     font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+  }
+
+  .subject {
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-xs);
     color: var(--ink-muted);
   }
 

@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  ClassificationRig,
+  classifiedAt,
+} from '#src/mentions/__tests__/support/classification/classification-rig.ts';
+import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+
+describe('ClassifierMentionJudge without an OpenAI key', () => {
+  it('shows the mention without a call and keeps it to be judged once a key is set', async () => {
+    const rig = new ClassificationRig({ configured: false });
+    const mention = await rig.collect();
+
+    await rig.classify(mention.id);
+
+    expect(rig.classifier.inputs).toEqual([]);
+    expect(rig.spend).toEqual([]);
+    expect(rig.attention.open).toMatchObject([
+      { userId: ada.userId, urgency: 3 },
+    ]);
+    expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
+      outcome: 'unclassified',
+      fallbackReason: 'not_configured',
+      actionableProbability: null,
+    });
+    expect(await rig.pending()).toEqual([]);
+  });
+});
+
+describe('ClassifierMentionJudge when the monthly budget is used up', () => {
+  it('shows the mention unjudged and makes no call', async () => {
+    const rig = new ClassificationRig();
+    rig.budget.reached = true;
+    const mention = await rig.collect();
+
+    await rig.classify(mention.id);
+
+    expect(rig.classifier.inputs).toEqual([]);
+    expect(rig.spend).toEqual([]);
+    expect(rig.attention.open).toHaveLength(1);
+    expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
+      outcome: 'unclassified',
+      fallbackReason: 'budget_reached',
+    });
+  });
+
+  it('judges it once the budget has room again', async () => {
+    const rig = new ClassificationRig();
+    rig.budget.reached = true;
+    const mention = await rig.collect();
+    await rig.classify(mention.id);
+    rig.budget.reached = false;
+    rig.classifier.answer({ actionable: 0.1, urgency: 1 });
+
+    expect(await rig.pending()).toEqual([mention.id]);
+    await rig.classify(mention.id);
+
+    expect(rig.attention.open).toEqual([]);
+    expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
+      outcome: 'classified',
+    });
+  });
+});
+
+describe('ClassifierMentionJudge when a call fails', () => {
+  it.each(['provider', 'refused', 'unreadable'] as const)(
+    'shows the mention and keeps it to be tried again after a %s failure',
+    async (reason) => {
+      const rig = new ClassificationRig();
+      rig.classifier.fail(reason);
+      const mention = await rig.collect();
+
+      await rig.classify(mention.id);
+
+      expect(rig.attention.open).toHaveLength(1);
+      expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
+        outcome: 'unclassified',
+        fallbackReason: 'failed',
+        attempts: 1,
+      });
+      expect(rig.mentions.kept[0]?.classifiedAt).toBeNull();
+      expect(await rig.pending()).toEqual([mention.id]);
+    },
+  );
+
+  it('meters a failed call that was billed', async () => {
+    const rig = new ClassificationRig();
+    rig.classifier.fail('provider');
+    const mention = await rig.collect();
+
+    await rig.classify(mention.id);
+
+    expect(rig.spend).toMatchObject([
+      { status: 'failed', costMicroUsd: 0, spentAt: classifiedAt },
+    ]);
+  });
+
+  it('judges it on a later try and drops the item when the answer is that it asks nothing', async () => {
+    const rig = new ClassificationRig();
+    rig.classifier.fail('provider').answer({ actionable: 0.05, urgency: 1 });
+    const mention = await rig.collect();
+    await rig.classify(mention.id);
+    expect(rig.attention.open).toHaveLength(1);
+
+    await rig.classify(mention.id);
+
+    expect(rig.attention.open).toEqual([]);
+    expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
+      outcome: 'classified',
+      attempts: 0,
+    });
+  });
+
+  it('never drops the mention however many tries fail', async () => {
+    const rig = new ClassificationRig();
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      rig.classifier.fail('provider');
+    }
+    const mention = await rig.collect();
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      await rig.classify(mention.id);
+    }
+
+    expect(rig.attention.open).toHaveLength(1);
+    expect(await rig.pending()).toEqual([]);
+  });
+});

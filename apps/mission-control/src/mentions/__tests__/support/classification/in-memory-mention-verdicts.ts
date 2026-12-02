@@ -1,0 +1,110 @@
+import type {
+  MentionVerdict,
+  MentionVerdictOverride,
+} from '#src/mentions/contracts/mention-verdict.ts';
+import type { InMemoryMentions } from '#src/mentions/__tests__/support/in-memory-mentions.ts';
+import type {
+  JudgedMention,
+  MentionVerdictRepository,
+  NewMentionVerdict,
+} from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
+
+/** Verdicts in memory, one per mention, keeping the person's override when a mention is judged again as the database does. */
+export class InMemoryMentionVerdicts implements MentionVerdictRepository {
+  readonly kept = new Map<string, MentionVerdict>();
+  private readonly mentions: InMemoryMentions;
+
+  constructor(props: { mentions: InMemoryMentions }) {
+    this.mentions = props.mentions;
+  }
+
+  async pending(props: {
+    limit: number;
+    maxFailedAttempts: number;
+    retryUnjudged: boolean;
+  }): Promise<string[]> {
+    return this.mentions.kept
+      .filter((mention) => {
+        const verdict = this.kept.get(mention.id);
+        if (mention.classifiedAt !== null) return false;
+        if (verdict === undefined || verdict.outcome === 'classified') {
+          return true;
+        }
+        return (
+          props.retryUnjudged &&
+          (verdict.fallbackReason !== 'failed' ||
+            verdict.attempts < props.maxFailedAttempts)
+        );
+      })
+      .slice(0, props.limit)
+      .map(({ id }) => id);
+  }
+
+  async settle(props: {
+    mentionId: string;
+    verdict: NewMentionVerdict;
+  }): Promise<MentionVerdict> {
+    const earlier = this.kept.get(props.mentionId);
+    const { verdict } = props;
+    const judged = verdict.outcome === 'classified';
+    const failed = !judged && verdict.fallbackReason === 'failed';
+    const settled: MentionVerdict = {
+      mentionId: props.mentionId,
+      outcome: verdict.outcome,
+      fallbackReason: judged ? null : verdict.fallbackReason,
+      actionableProbability: judged ? verdict.actionableProbability : null,
+      urgencyScore: judged ? verdict.urgencyScore : null,
+      urgency: judged ? verdict.urgency : null,
+      model: judged ? verdict.model : null,
+      attempts: judged ? 0 : (earlier?.attempts ?? 0) + (failed ? 1 : 0),
+      decidedAt: verdict.decidedAt,
+      override: earlier?.override ?? null,
+      overriddenAt: earlier?.overriddenAt ?? null,
+    };
+    this.kept.set(props.mentionId, settled);
+    return settled;
+  }
+
+  async find(props: { mentionId: string }): Promise<MentionVerdict | null> {
+    return this.kept.get(props.mentionId) ?? null;
+  }
+
+  async override(props: {
+    userId: string;
+    mentionId: string;
+    override: MentionVerdictOverride | null;
+    at: Date;
+  }): Promise<JudgedMention | null> {
+    const mention = this.mentions.kept.find(
+      ({ id, userId }) => id === props.mentionId && userId === props.userId,
+    );
+    const verdict = this.kept.get(props.mentionId);
+    if (mention === undefined || verdict === undefined) {
+      return null;
+    }
+    const updated: MentionVerdict = {
+      ...verdict,
+      override: props.override,
+      overriddenAt: props.override === null ? null : props.at,
+    };
+    this.kept.set(props.mentionId, updated);
+    return { mention, verdict: updated };
+  }
+
+  async recent(props: {
+    userId: string;
+    limit: number;
+  }): Promise<JudgedMention[]> {
+    return this.mentions.kept
+      .filter(({ userId }) => userId === props.userId)
+      .flatMap((mention) => {
+        const verdict = this.kept.get(mention.id);
+        return verdict === undefined ? [] : [{ mention, verdict }];
+      })
+      .toSorted(
+        (a, b) =>
+          b.mention.mentionedAt.getTime() - a.mention.mentionedAt.getTime(),
+      )
+      .slice(0, props.limit);
+  }
+}
