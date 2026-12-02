@@ -7,15 +7,15 @@ const microUsdPerUsd = 1_000_000;
 const tokensPerMillion = 1_000_000;
 
 /** Prices a run in integer micro-USD. A rate of USD per million tokens is micro-USD per token, so nothing is divided until the final rounding up. */
-export class OpenaiCost {
+export class OpenAiCost {
   /** `reasoning` is already inside `output`, so it adds nothing here. */
   static price(props: { tokens: OpenAiTokens; prices: OpenAiPrices }): number {
     const { tokens, prices } = props;
     const uncachedInput = Math.max(tokens.input - tokens.cachedInput, 0);
     const scaledMicroUsd =
-      uncachedInput * OpenaiCost.rate(prices.inputUsdPerMTok) +
-      tokens.cachedInput * OpenaiCost.rate(prices.cachedInputUsdPerMTok) +
-      tokens.output * OpenaiCost.rate(prices.outputUsdPerMTok);
+      uncachedInput * OpenAiCost.rate(prices.inputUsdPerMTok) +
+      tokens.cachedInput * OpenAiCost.rate(prices.cachedInputUsdPerMTok) +
+      tokens.output * OpenAiCost.rate(prices.outputUsdPerMTok);
     return Math.ceil(scaledMicroUsd / tokensPerMillion);
   }
 
@@ -25,7 +25,7 @@ export class OpenaiCost {
     maxOutputTokens: number;
     prices: OpenAiPrices;
   }): number {
-    return OpenaiCost.price({
+    return OpenAiCost.price({
       tokens: {
         input: props.inputTokens,
         cachedInput: 0,

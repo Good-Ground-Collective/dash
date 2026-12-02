@@ -12,16 +12,11 @@ import {
   type BriefingWritten,
   briefingWrittenTextSchema,
 } from '#src/briefing/contracts/briefing-written.ts';
-import type {
-  OpenAiPrices,
-  OpenAiTokens,
-} from '#src/spend/contracts/openai-spend.ts';
 import { briefingInstructions } from '#src/briefing/definitions/briefing-instructions/briefing-instructions.ts';
 import {
   BriefingWriteFailedError,
   type BriefingWriteFailureReason,
 } from '#src/briefing/errors.ts';
-import { OpenaiCost } from '#src/spend/services/openai-cost/openai-cost.ts';
 import { BriefingRefLinks } from '#src/briefing/services/briefing-ref-links/briefing-ref-links.ts';
 import { BriefingLengthTrim } from '#src/briefing/services/briefing-length-trim/briefing-length-trim.ts';
 import { BriefingRepeatTrim } from '#src/briefing/services/briefing-repeat-trim/briefing-repeat-trim.ts';
@@ -29,6 +24,11 @@ import {
   type OpenAiBriefingWriterProps,
   openAiBriefingWriterPropsSchema,
 } from '#src/briefing/services/briefing-writer/briefing-writer-props.ts';
+import type {
+  OpenAiPrices,
+  OpenAiTokens,
+} from '#src/spend/contracts/openai-spend.ts';
+import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 
 const bytesPerToken = 3;
 
@@ -57,7 +57,7 @@ export class OpenAiBriefingWriter implements BriefingWriter {
   async write(snapshot: BriefingSnapshotDigest): Promise<BriefingWritten> {
     const response = await this.send(snapshot);
     const tokens = OpenAiBriefingWriter.tokensOf(response);
-    const costMicroUsd = OpenaiCost.price({ tokens, prices: this.prices });
+    const costMicroUsd = OpenAiCost.price({ tokens, prices: this.prices });
     const fail = (reason: BriefingWriteFailureReason, cause?: unknown) =>
       new BriefingWriteFailedError({
         reason,
@@ -108,7 +108,7 @@ export class OpenAiBriefingWriter implements BriefingWriter {
       OpenAiBriefingWriter.promptFor(snapshot),
       JSON.stringify(OpenAiBriefingWriter.outputFormat().schema),
     ].reduce((total, text) => total + Buffer.byteLength(text, 'utf8'), 0);
-    return OpenaiCost.ceiling({
+    return OpenAiCost.ceiling({
       inputTokens: Math.ceil(inputBytes / bytesPerToken),
       maxOutputTokens: this.maxOutputTokens,
       prices: this.prices,

@@ -5,7 +5,7 @@ import type {
   OpenAiPrices,
   OpenAiTokens,
 } from '#src/spend/contracts/openai-spend.ts';
-import { OpenaiCost } from '#src/spend/services/openai-cost/openai-cost.ts';
+import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 import type { SummaryWritten } from '#src/summaries/contracts/summary-outcome.ts';
 import { summaryInstructions } from '#src/summaries/definitions/summary-instructions/summary-instructions.ts';
 import { summaryLimits } from '#src/summaries/definitions/summary-limits/summary-limits.ts';
@@ -48,7 +48,7 @@ export class OpenAiSessionSummarizer implements SessionSummarizer {
   async summarise(input: string): Promise<SummaryWritten> {
     const response = await this.send(input);
     const tokens = OpenAiSessionSummarizer.tokensOf(response);
-    const costMicroUsd = OpenaiCost.price({ tokens, prices: this.prices });
+    const costMicroUsd = OpenAiCost.price({ tokens, prices: this.prices });
     const fail = (reason: SummaryFailureReason, cause?: unknown) =>
       new SummaryWriteFailedError({
         reason,
@@ -86,7 +86,7 @@ export class OpenAiSessionSummarizer implements SessionSummarizer {
     const inputBytes =
       Buffer.byteLength(summaryInstructions, 'utf8') +
       summaryLimits.maxInputCharacters * bytesPerCharacter;
-    return OpenaiCost.ceiling({
+    return OpenAiCost.ceiling({
       inputTokens: Math.ceil(inputBytes / bytesPerToken),
       maxOutputTokens: this.maxOutputTokens,
       prices: this.prices,

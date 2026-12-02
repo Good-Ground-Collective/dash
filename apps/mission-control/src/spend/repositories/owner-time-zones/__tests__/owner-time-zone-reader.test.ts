@@ -8,7 +8,7 @@ import {
   it,
 } from 'vitest';
 
-import { BriefingsDatabase } from '#src/briefing/__tests__/support/briefings-database.ts';
+import { SpendDatabase } from '#src/spend/__tests__/support/spend-database.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { eq } from 'drizzle-orm';
 import {
@@ -17,11 +17,11 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 const databaseUrl = inject('databaseUrl');
-let store: BriefingsDatabase | undefined;
+let store: SpendDatabase | undefined;
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
-    store = await BriefingsDatabase.open({
+    store = await SpendDatabase.open({
       serverUrl: databaseUrl,
       name: 'dash_test_owner_time_zone_reader',
     });
@@ -38,7 +38,7 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null)('DrizzleOwnerTimeZoneReader', () => {
   it('follows the first person to sign up', async () => {
-    const { database, ownerTimeZone } = BriefingsDatabase.required(store);
+    const { database, ownerTimeZone } = SpendDatabase.required(store);
     await database.orm
       .update(userTable)
       .set({ timeZone: 'Europe/London' })
@@ -52,7 +52,7 @@ describe.skipIf(databaseUrl === null)('DrizzleOwnerTimeZoneReader', () => {
   });
 
   it('skips services that signed up before the first person', async () => {
-    const { database, ownerTimeZone } = BriefingsDatabase.required(store);
+    const { database, ownerTimeZone } = SpendDatabase.required(store);
     await database.orm.insert(userTable).values({
       name: 'Bot',
       email: 'bot@example.com',
@@ -69,7 +69,7 @@ describe.skipIf(databaseUrl === null)('DrizzleOwnerTimeZoneReader', () => {
   });
 
   it('falls back to the default zone while no person has signed up', async () => {
-    const { database, ownerTimeZone } = BriefingsDatabase.required(store);
+    const { database, ownerTimeZone } = SpendDatabase.required(store);
     await database.orm.delete(userTable);
 
     await expect(ownerTimeZone.zone()).resolves.toBe('America/New_York');

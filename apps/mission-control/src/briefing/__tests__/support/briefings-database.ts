@@ -4,7 +4,6 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { DrizzleBriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
 import { briefingTable } from '#src/briefing/repositories/briefings/briefings-table.ts';
 import { DrizzlePersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
-import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import {
   adaId,
   graceId,
@@ -19,7 +18,6 @@ import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 export class BriefingsDatabase {
   readonly database: PostgresDatabase;
   readonly briefings: DrizzleBriefingRepository;
-  readonly ownerTimeZone: DrizzleOwnerTimeZoneReader;
   readonly people: DrizzlePersonTimeZoneReader;
 
   private constructor(props: { url: string }) {
@@ -28,9 +26,6 @@ export class BriefingsDatabase {
       queryTimeoutMilliseconds: 0,
     });
     this.briefings = new DrizzleBriefingRepository({
-      database: this.database,
-    });
-    this.ownerTimeZone = new DrizzleOwnerTimeZoneReader({
       database: this.database,
     });
     this.people = new DrizzlePersonTimeZoneReader({ database: this.database });

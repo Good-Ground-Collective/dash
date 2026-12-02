@@ -1,7 +1,7 @@
 import { zodTextFormat } from 'openai/helpers/zod';
 import { describe, expect, it } from 'vitest';
 
-import { FakeOpenAi } from '#src/briefing/__tests__/support/fake-openai.ts';
+import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import {
   briefingDraft as draft,
   settings,

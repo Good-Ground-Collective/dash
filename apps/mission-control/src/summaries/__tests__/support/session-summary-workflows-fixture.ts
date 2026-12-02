@@ -14,7 +14,7 @@ import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs
 import { reportedBy } from '#src/agents/__tests__/support/watchdog-scenario.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
-import { FakeOpenAi } from '#src/briefing/__tests__/support/fake-openai.ts';
+import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';

@@ -102,7 +102,7 @@ pnpm dev
 | `pnpm db:migrate`  | Apply pending migrations; deploys run this before `pnpm start`   |
 | `pnpm start`       | Start without watching                                           |
 
-Each module under `src/` is a folder with a `module.ts`, and its routes register in their own encapsulated Fastify scope. Preflight's `module-layout` rule sets the folders inside a module.
+Each module under `src/` is a folder with a `module.ts`, and its routes register in their own encapsulated Fastify scope. `src/spend` is the exception: it is a helper-only folder of shared OpenAI spend code that other modules import, so it has no `module.ts` and registers no routes. Preflight's `module-layout` rule sets the folders inside a module.
 
 ### Auth
 
