@@ -36,6 +36,7 @@ import { DrizzleWatchedChecksRepository } from '#src/github-feed/repositories/wa
 import { HealthModule } from '#src/health/module.ts';
 import { JiraDueModule } from '#src/jira-due/module.ts';
 import { LiveModule } from '#src/live/module.ts';
+import { MentionsModule } from '#src/mentions/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
@@ -55,8 +56,6 @@ import { UnregisteredStrandedWorkflowGauge } from '#src/platform/services/workfl
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
 import { PushModule } from '#src/push/module.ts';
-import { DrizzlePushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
-import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { DrizzleSummarySettingsRepository } from '#src/summaries/repositories/summary-settings/summary-settings-repository.ts';
 import { DrizzleSummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';
@@ -231,21 +230,22 @@ const briefing = new BriefingModule({
   settings: config.briefing,
 });
 
-const push = new PushModule({
-  subscriptions: new DrizzlePushSubscriptionRepository({ database }),
+const push = PushModule.on({
+  database,
   liveEvents,
   identity: auth.identity,
   webOrigin: config.webOrigin,
-  webPush:
-    config.webPush === null
-      ? null
-      : {
-          publicKey: config.webPush.publicKey,
-          sender: new WebPushSender({ settings: config.webPush }),
-        },
+  webPush: config.webPush,
 });
 
 const jiraDue = JiraDueModule.on({ database, integrations, vaults, agents });
+const mentions = MentionsModule.on({
+  database,
+  integrations,
+  vaults,
+  connections: connectionRepository,
+  webhookEvents,
+});
 
 const platform = new PlatformModule({
   config,
@@ -287,6 +287,7 @@ const platform = new PlatformModule({
     push,
     summaries,
     jiraDue,
+    mentions,
   ],
 });
 

@@ -2,6 +2,7 @@ import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
+import { JiraRetryAfter } from '#src/definitions/jira-retry-after/jira-retry-after.ts';
 import { jiraSearchFields } from '#src/contracts/jira-search-queries.ts';
 import {
   jiraErrorBodySchema,
@@ -14,8 +15,6 @@ import {
   JiraResponseUnreadableError,
   JiraUnreachableError,
 } from '#src/errors.ts';
-
-const defaultRetryAfterSeconds = 60;
 
 const httpJiraSearchPropsSchema = jiraConnectionPropsSchema.extend({
   pageSize: z
@@ -144,7 +143,7 @@ export class HttpJiraSearch implements JiraSearch {
     if (response.status === 429) {
       throw new TrackerRateLimitedError({
         provider: 'jira',
-        resetAt: HttpJiraSearch.retryAt(response.headers.get('retry-after')),
+        resetAt: JiraRetryAfter.resetAt(response.headers.get('retry-after')),
       });
     }
     if (!response.ok) {
@@ -176,18 +175,5 @@ export class HttpJiraSearch implements JiraSearch {
     } catch (cause) {
       throw new JiraUnreachableError({ site: this.site, cause });
     }
-  }
-
-  /** `Retry-After` is seconds or an HTTP date; a missing or unreadable one waits a minute. */
-  private static retryAt(header: string | null): Date {
-    const now = Date.now();
-    const seconds = Number(header);
-    if (header !== null && header.trim() !== '' && Number.isFinite(seconds)) {
-      return new Date(now + seconds * 1000);
-    }
-    const date = header === null ? Number.NaN : Date.parse(header);
-    return new Date(
-      Number.isNaN(date) ? now + defaultRetryAfterSeconds * 1000 : date,
-    );
   }
 }
