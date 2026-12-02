@@ -199,25 +199,26 @@
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     white-space: nowrap;
+    border: var(--status-badge-border, none);
   }
 
   .badge.ok {
-    background: var(--ok-surface);
+    background: var(--status-badge-bg, var(--ok-surface));
     color: var(--ok);
   }
 
   .badge.warn {
-    background: var(--warn-surface);
+    background: var(--status-badge-bg, var(--warn-surface));
     color: var(--warn);
   }
 
   .badge.bad {
-    background: var(--bad-surface);
+    background: var(--status-badge-bg, var(--bad-surface));
     color: var(--bad);
   }
 
   .badge.neutral {
-    background: var(--faint);
+    background: var(--status-badge-bg, var(--faint));
     color: var(--ink-muted);
   }
 </style>

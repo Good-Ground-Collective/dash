@@ -261,7 +261,8 @@
     display: inline-block;
     padding: 2px var(--space-2);
     border-radius: var(--radius-pill);
-    background: var(--bad-surface);
+    border: var(--status-badge-border, none);
+    background: var(--status-badge-bg, var(--bad-surface));
     color: var(--bad);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold);

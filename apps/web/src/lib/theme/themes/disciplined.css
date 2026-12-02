@@ -37,6 +37,8 @@
   --shadow-panel: none;
   --shadow-float: none;
   --shadow-bubble: 4px 4px 0 var(--line);
+  --status-badge-bg: var(--surface);
+  --status-badge-border: var(--border-hairline) solid var(--line);
   --scrim: rgb(21 20 19 / 36%);
   --z-scrim: 40;
   --z-popover: 50;
@@ -195,8 +197,7 @@
 }
 
 :root[data-theme='disciplined'] .pill[data-tone],
-:root[data-theme='disciplined'] .pill[data-presence],
-:root[data-theme='disciplined'] [data-part='status-badge'] {
+:root[data-theme='disciplined'] .pill[data-presence] {
   border: var(--border-hairline) solid var(--line);
   background: transparent;
   color: var(--ink);

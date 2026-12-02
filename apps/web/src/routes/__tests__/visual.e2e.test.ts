@@ -51,6 +51,22 @@ class Screens {
     });
   }
 
+  /** Under the disciplined theme every status badge sits on the panel colour inside a solid border, whatever its tone. */
+  static async expectStatusBadgesOnPanel(props: {
+    page: Page;
+    mode: (typeof modes)[number];
+  }): Promise<void> {
+    const badges = props.page.locator('[data-part="status-badge"]');
+    const panel =
+      props.mode === 'light' ? 'rgb(255, 255, 255)' : 'rgb(40, 39, 37)';
+
+    await expect(badges.first()).toBeVisible();
+    for (const badge of await badges.all()) {
+      await expect(badge).toHaveCSS('background-color', panel);
+      await expect(badge).toHaveCSS('border-top-style', 'solid');
+    }
+  }
+
   /** The Profile and Security pages at phone width, scrolled to the top, then back to the desktop viewport. */
   static async captureAccountPhone(props: {
     page: Page;
@@ -251,6 +267,9 @@ for (const theme of themes) {
         await page.goto(screen.path);
         await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        if (theme === 'disciplined' && screen.name === 'github') {
+          await Screens.expectStatusBadgesOnPanel({ page, mode });
+        }
         await Screens.capture({
           page,
           name: `${screen.name}-${theme}-${mode}.png`,
