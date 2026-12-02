@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -48,12 +48,19 @@ describe('MigrationJournal', () => {
 
   it('rejects a journal entry that lacks an idx', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'migration-journal-'));
-    await mkdir(join(folder, 'meta'));
-    await writeFile(
-      join(folder, 'meta', '_journal.json'),
-      JSON.stringify({ entries: [{ tag: '0001_a', when: 10 }] }),
-    );
+    try {
+      await mkdir(join(folder, 'meta'));
+      await writeFile(
+        join(folder, 'meta', '_journal.json'),
+        JSON.stringify({ entries: [{ tag: '0001_a', when: 10 }] }),
+      );
 
-    await expect(MigrationJournal.read(folder)).rejects.toThrow();
+      await expect(MigrationJournal.read(folder)).rejects.toMatchObject({
+        name: 'ZodError',
+        issues: [{ path: ['entries', 0, 'idx'] }],
+      });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });
