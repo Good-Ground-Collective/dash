@@ -159,8 +159,8 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: var(--touch-target);
-    height: var(--touch-target);
+    width: 2rem;
+    height: 2rem;
     border: 0;
     border-radius: var(--radius-control);
     background: none;
@@ -171,6 +171,13 @@
   .trigger:hover {
     background: var(--faint);
     color: var(--ink);
+  }
+
+  @media (width <= 30rem) {
+    .trigger {
+      width: 1.25rem;
+      height: var(--touch-target);
+    }
   }
 
   .panel {

@@ -62,7 +62,7 @@ test('while the first read runs, the page says so and the connection has not syn
   await expect(objectives.syncLine()).toContainText('GitHub · not synced yet');
 });
 
-test('every followed initiative lists with source, progress, target date and a link out, epics collapsed', async () => {
+test('every followed initiative lists with progress, target date and a link out, epics collapsed', async () => {
   await objectives.scenario('populated');
   await objectives.open();
 
@@ -77,7 +77,9 @@ test('every followed initiative lists with source, progress, target date and a l
     'https://github.com/orgs/acme-labs/projects/1',
   );
   await expect(link).toContainText('(opens GitHub)');
-  await expect(launch).toContainText('1 done, 2 open');
+  await expect(
+    launch.getByRole('button', { name: '1 done, 2 open', exact: true }),
+  ).toBeVisible();
   await expect(launch).toContainText('Due 18 Dec');
 
   const epics = objectives.epics('Public launch');
@@ -100,34 +102,44 @@ test('every followed initiative lists with source, progress, target date and a l
   await expect(tasks.nth(2)).toContainText('Done');
 });
 
-test('an epic’s progress reads as counts per stage beside a bar segmented by stage', async () => {
+test('an epic’s progress is a ring whose arcs follow its stages, with no dot counts or bar left on the row', async () => {
   await objectives.scenario('populated');
   await objectives.open();
 
   const passkeys = objectives.main().locator('[data-objective="E_passkeys"]');
-  await expect(passkeys.locator('[data-count]')).toHaveText(['4', '1', '1']);
-  const segments = passkeys.locator('.track [data-stage]');
-  await expect(segments).toHaveCount(3);
-  await expect(passkeys.locator('.track [data-stage="done"]')).toHaveCount(1);
-  await expect(passkeys.locator('.track [data-stage="review"]')).toHaveCount(1);
-  await expect(passkeys.locator('.track [data-stage="doing"]')).toHaveCount(1);
+  const ring = passkeys.getByRole('button', {
+    name: '4 done, 1 in review, 1 open',
+    exact: true,
+  });
+  await expect(ring).toHaveAttribute('data-ring', 'partial');
+  await expect(ring.locator('[data-stage]')).toHaveCount(2);
+  await expect(ring.locator('[data-stage="done"]')).toHaveCount(1);
+  await expect(ring.locator('[data-stage="review"]')).toHaveCount(1);
+  await expect(
+    passkeys.locator('.progress, .counts, [data-count], .segment'),
+  ).toHaveCount(0);
 
-  const widths = await segments.evaluateAll((nodes) =>
-    nodes.map((node) => node.getBoundingClientRect().width),
+  const shares = await ring.locator('[data-stage]').evaluateAll((arcs) =>
+    arcs.map((arc) => {
+      const [filled = '0'] = (arc.getAttribute('stroke-dasharray') ?? '').split(
+        ' ',
+      );
+      return Number(filled);
+    }),
   );
-  const [done = 0, review = 0, doing = 0] = widths;
-  expect(done).toBeGreaterThan(review);
-  expect(review).toBeCloseTo(doing, 0);
-  expect(done + review + doing).toBeLessThanOrEqual(64.5);
+  expect(shares[0]).toBeCloseTo((4 / 6) * 100, 1);
+  expect(shares[1]).toBeCloseTo((1 / 6) * 100, 1);
 });
 
-test('an epic with nothing in review shows no review count, a lone stage is written out, and Won’t do work leaves the total', async () => {
+test('an epic with nothing in review shows no review line, and Won’t do work leaves the total', async () => {
   await objectives.scenario('populated');
   await objectives.open();
 
   const billing = objectives.main().locator('[data-objective="E_billing"]');
-  await expect(billing.locator('[data-count]')).toHaveText(['3 open']);
-  await expect(billing).not.toContainText('in review');
+  await expect(
+    billing.getByRole('button', { name: '3 open', exact: true }),
+  ).toBeVisible();
+  await expect(billing.locator('[data-legend="review"]')).toHaveCount(0);
   await objectives.epicToggle('Billing page').click();
   const tasks = page
     .getByRole('list', { name: 'Tasks in Billing page' })
@@ -135,6 +147,32 @@ test('an epic with nothing in review shows no review count, a lone stage is writ
   await expect(tasks).toHaveCount(4);
   await expect(tasks.last()).toContainText('Add a receipt email');
   await expect(tasks.last()).toContainText('Won’t Do');
+});
+
+test('Dash v1: an objective whose epics are all closed shows the complete ring and not the no-epics hint, while one that never had epics shows the hint', async () => {
+  try {
+    await objectives.scenario('dash-v1');
+    await objectives.open();
+
+    const shipped = objectives.main().locator('[data-objective="PVT_shipped"]');
+    const ring = shipped.getByRole('button', {
+      name: 'All epics closed, 11 done',
+      exact: true,
+    });
+    await expect(ring).toHaveAttribute('data-ring', 'complete');
+    await expect(shipped).not.toContainText('No epics yet');
+    await expect(shipped.locator('.chip')).toHaveCount(0);
+
+    const fresh = objectives.main().locator('[data-objective="PVT_fresh"]');
+    await expect(fresh).toContainText(
+      'No epics yet. Label an issue in this Project epic to add one.',
+    );
+    await expect(
+      fresh.getByRole('button', { name: 'No progress yet', exact: true }),
+    ).toHaveAttribute('data-ring', 'empty');
+  } finally {
+    await objectives.scenario('populated');
+  }
 });
 
 test('park, progress and priority overlays work as on Home', async () => {
@@ -147,7 +185,9 @@ test('park, progress and priority overlays work as on Home', async () => {
     .epics('Public launch')
     .getByRole('listitem')
     .filter({ hasText: 'Status page' });
-  await expect(status).toContainText('40%');
+  await expect(
+    status.getByRole('button', { name: '40% done, set in Dash', exact: true }),
+  ).toBeVisible();
 
   const prioritising = await objectives.openMenu('Status page');
   await prioritising.getByLabel('Priority').selectOption('P2');

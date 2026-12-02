@@ -10,6 +10,13 @@ describe('ObjectiveSources.label', () => {
     expect(ObjectiveSources.label(provider)).toBe(label);
   });
 
+  describe('ObjectiveSources.labelsEpics', () => {
+    it('is true for GitHub and false for Jira', () => {
+      expect(ObjectiveSources.labelsEpics('github')).toBe(true);
+      expect(ObjectiveSources.labelsEpics('jira')).toBe(false);
+    });
+  });
+
   describe('ObjectiveSources.connectionName', () => {
     it('names a Jira connection by its site and any other by its login', () => {
       expect(
@@ -21,13 +28,6 @@ describe('ObjectiveSources.label', () => {
       expect(
         ObjectiveSources.connectionName({ accountLogin: 'acme', site: null }),
       ).toBe('acme');
-    });
-  });
-
-  describe('ObjectiveSources.chip', () => {
-    it('marks every provider but GitHub', () => {
-      expect(ObjectiveSources.chip('github')).toBeNull();
-      expect(ObjectiveSources.chip('jira')).toBe('Jira');
     });
   });
 });

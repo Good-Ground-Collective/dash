@@ -112,7 +112,12 @@ test('Status mapping is in the Settings sidebar and lists each GitHub Project wi
 test('changing a stage saves it and Objectives, already open, shows it without a reload', async () => {
   await objectives.open();
   const passkeys = objectives.main().locator('[data-objective="E_passkeys"]');
-  await expect(passkeys).toContainText('4 done, 1 in review, 1 open');
+  await expect(
+    passkeys.getByRole('button', {
+      name: '4 done, 1 in review, 1 open',
+      exact: true,
+    }),
+  ).toBeVisible();
   await objectives.epicToggle('Sign-in with passkeys').click();
   const nickname = objectivesPage.locator('[data-task]').filter({
     hasText: 'Show a passkey nickname',
@@ -127,8 +132,12 @@ test('changing a stage saves it and Objectives, already open, shows it without a
   await expect(
     StatusMapping.panel().getByRole('status').filter({ hasText: 'now Done' }),
   ).toBeVisible();
-  await expect(passkeys).toContainText('5 done, 1 open');
-  await expect(passkeys).not.toContainText('in review');
+  await expect(
+    passkeys.getByRole('button', { name: '5 done, 1 open', exact: true }),
+  ).toBeVisible();
+  await expect(
+    passkeys.getByRole('button', { name: /in review/u }),
+  ).toHaveCount(0);
   await expect(nickname).toHaveAttribute('data-stage', 'done');
   await expect(
     StatusMapping.row({
@@ -174,7 +183,12 @@ test('Reset to default clears the choice and Objectives shows the default stage 
   await expect(
     review.getByRole('button', { name: /Reset to default/u }),
   ).toHaveCount(0);
-  await expect(passkeys).toContainText('4 done, 1 in review, 1 open');
+  await expect(
+    passkeys.getByRole('button', {
+      name: '4 done, 1 in review, 1 open',
+      exact: true,
+    }),
+  ).toBeVisible();
 });
 
 test('a change Mission Control refuses shows the problem and the row keeps the stage it had', async () => {

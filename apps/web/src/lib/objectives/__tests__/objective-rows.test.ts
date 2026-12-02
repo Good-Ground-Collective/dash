@@ -30,13 +30,24 @@ describe('ObjectiveRows.of', () => {
         segments: [{ stage: 'done', percent: 60 }],
         fromDash: false,
       },
+      ring: {
+        state: 'partial',
+        arcs: [{ stage: 'done', share: 0.6 }],
+        headline: null,
+        lines: [
+          { kind: 'done', figure: '3', label: 'done' },
+          { kind: 'open', figure: '2', label: 'open' },
+        ],
+        label: '3 done, 2 open',
+      },
+      hasTrackedWork: true,
       update: null,
       next: null,
       tasks: { items: [], hiddenCount: 0 },
       hints: [],
       dueAfterInitiative: false,
       sourceLabel: 'GitHub',
-      sourceChip: null,
+      labelsEpics: true,
     });
   });
 
@@ -68,27 +79,20 @@ describe('ObjectiveRows.of source label', () => {
   });
 });
 
-describe('ObjectiveRows.of source chip', () => {
-  it('marks a Jira row with a Jira chip that links where the row does, and leaves GitHub rows bare', () => {
-    const epic = ObjectiveRows.of(
-      SampleObjectives.epic({
-        provider: 'jira',
-        url: 'https://acme.atlassian.net/browse/DL-12',
-      }),
+describe('ObjectiveRows.of epic labelling', () => {
+  it('says GitHub rows label epics and Jira rows do not', () => {
+    expect(ObjectiveRows.of(SampleObjectives.initiative()).labelsEpics).toBe(
+      true,
     );
-
-    expect(epic).toMatchObject({
-      sourceChip: 'Jira',
-      href: 'https://acme.atlassian.net/browse/DL-12',
-    });
     expect(
-      ObjectiveRows.of(SampleObjectives.initiative()).sourceChip,
-    ).toBeNull();
+      ObjectiveRows.of(SampleObjectives.initiative({ provider: 'jira' }))
+        .labelsEpics,
+    ).toBe(false);
   });
 });
 
 describe('ObjectiveRows.of flags and links', () => {
-  it('flags an epic due after its initiative and names the hints', () => {
+  it('flags an epic due after its initiative and names the hints the ring does not already say', () => {
     const row = ObjectiveRows.of(
       SampleObjectives.epic({
         dueAfterInitiative: true,
@@ -97,7 +101,7 @@ describe('ObjectiveRows.of flags and links', () => {
     );
 
     expect(row.dueAfterInitiative).toBe(true);
-    expect(row.hints).toEqual(['All tickets closed', 'No activity in 14 days']);
+    expect(row.hints).toEqual(['No activity in 14 days']);
   });
 
   it('never flags an initiative as due after itself', () => {
@@ -106,7 +110,7 @@ describe('ObjectiveRows.of flags and links', () => {
     );
 
     expect(row.dueAfterInitiative).toBe(false);
-    expect(row.hints).toEqual(['All epics closed']);
+    expect(row.hints).toEqual([]);
     expect(row.priority).toBeNull();
     expect(row.due).toBeNull();
   });
@@ -131,32 +135,7 @@ describe('ObjectiveRows.of flags and links', () => {
 });
 
 describe('ObjectiveRows tasks', () => {
-  const epic = SampleObjectives.epic({
-    tasks: {
-      total: 4,
-      urls: [],
-      items: [
-        {
-          id: 'I_1',
-          title: 'Rate-limit sign-in attempts',
-          url: 'https://github.com/acme-labs/api/issues/11',
-          state: 'open',
-          statusName: 'In Review',
-          stage: 'review',
-          assignees: ['grace', 'ada'],
-        },
-        {
-          id: 'I_2',
-          title: 'Hash recovery codes',
-          url: 'https://github.com/acme-labs/api/issues/12',
-          state: 'closed',
-          statusName: 'Won’t Do',
-          stage: 'wont_do',
-          assignees: [],
-        },
-      ],
-    },
-  });
+  const epic = SampleObjectives.epicWithTasks();
 
   it('shows each task with the tracker’s own status name, assignees and link', () => {
     expect(ObjectiveRows.of(epic).tasks.items).toEqual([
@@ -310,5 +289,41 @@ describe('ObjectiveRows.update', () => {
     expect(update?.text).toBe(
       'Someone commented on “Hash recovery codes” · just now',
     );
+  });
+});
+
+describe('ObjectiveRows ring', () => {
+  const allDone = (count: number) =>
+    ({
+      source: 'tracker',
+      done: count,
+      review: 0,
+      doing: 0,
+      total: count,
+    }) as const;
+
+  it('knows an objective whose work is all done has had work, and one with none has not', () => {
+    const closed = ObjectiveRows.of(
+      SampleObjectives.initiative({ progress: allDone(11), epics: [] }),
+    );
+    const bare = ObjectiveRows.of(
+      SampleObjectives.initiative({ progress: allDone(0), epics: [] }),
+    );
+
+    expect(closed.hasTrackedWork).toBe(true);
+    expect(closed.ring.state).toBe('complete');
+    expect(bare.hasTrackedWork).toBe(false);
+    expect(bare.ring.state).toBe('empty');
+  });
+
+  it('counts an initiative’s epics and an epic’s tickets', () => {
+    const progress = allDone(4);
+
+    expect(
+      ObjectiveRows.of(SampleObjectives.initiative({ progress })).ring.headline,
+    ).toBe('All epics closed');
+    expect(
+      ObjectiveRows.of(SampleObjectives.epic({ progress })).ring.headline,
+    ).toBe('All tickets closed');
   });
 });

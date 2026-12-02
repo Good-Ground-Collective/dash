@@ -1,37 +1,31 @@
-import { expect, type APIRequestContext, type Locator } from '@playwright/test';
+import {
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { z } from 'zod';
 import { EpicGeometries } from './epic-geometry.ts';
 
-/** Layout assertions for the focus rows: progress, chip and actions alignment, and empty due dates hidden on narrow rows. */
+/** Layout assertions for the focus rows: rings, pills and actions alignment, and the grid columns. */
 export class FocusLayoutChecks {
-  static async hiddenEmptyDueDates(
-    rows: Locator,
-    expectedCount: number,
-  ): Promise<void> {
-    const emptyDueCells = rows.locator('.due.empty');
-    await expect(emptyDueCells).toHaveCount(expectedCount);
-    for (const cell of await emptyDueCells.all()) {
-      await expect(cell).toBeHidden();
-    }
-  }
-
-  /** In Public launch, active, done, parked and no-priority rows share title, bar and count columns, each priority chip fits its slot beside its title, and a done row is as tall as an active one. */
+  /** In Public launch, active, done, parked and no-priority rows share title, ring and menu columns, pills sit under their title, and a done row is as tall as an active one. */
   static async publicLaunchSharedGrid(panel: Locator): Promise<void> {
     const geometries = await EpicGeometries.measure(panel, 'Public launch');
-    const withBars = geometries.filter(({ trackX }) => trackX !== undefined);
     const byTitle = (title: string) =>
       geometries.find((geometry) => geometry.title === title);
 
     expect(geometries.length).toBe(6);
     expect(new Set(geometries.map(({ titleX }) => titleX)).size).toBe(1);
-    expect(new Set(withBars.map(({ trackX }) => trackX)).size).toBe(1);
-    expect(new Set(withBars.map(({ countX }) => countX)).size).toBe(1);
+    expect(new Set(geometries.map(({ ringCentreX }) => ringCentreX)).size).toBe(
+      1,
+    );
+    expect(new Set(geometries.map(({ menuX }) => menuX)).size).toBe(1);
 
-    const prioritised = geometries.filter(({ hasChip }) => hasChip);
-    expect(prioritised.length).toBe(3);
-    for (const { title, chipInSlot, chipBesideTitle } of prioritised) {
-      expect(chipInSlot, `${title} chip inside its priority slot`).toBe(true);
-      expect(chipBesideTitle, `${title} beside its chip`).toBe(true);
+    const pilled = geometries.filter(({ hasBadges }) => hasBadges);
+    expect(pilled.length).toBeGreaterThanOrEqual(4);
+    for (const { title, badgesOffset } of pilled) {
+      expect(badgesOffset, `${title} pills align with its title`).toBe(0);
     }
     expect(byTitle('Retire the legacy login')?.rowHeight).toBe(
       byTitle('Sign-in with passkeys')?.rowHeight,
@@ -98,39 +92,52 @@ export class FocusLayoutChecks {
     });
   }
 
-  /** An initiative's three-figure count fits its box, and the fit check fails once the box is squeezed. */
-  static async initiativeCountFits(panel: Locator, id: string): Promise<void> {
-    const count = await EpicGeometries.initiativeCount(panel, id);
-    expect(count.text).toBe('100 20');
-    expect(count.fits, 'a 3-figure count stays inside its progress box').toBe(
-      true,
+  /** An initiative's ring carries its figures in its name, and no dot counts or bar sit on its row. */
+  static async initiativeRing(panel: Locator, id: string): Promise<void> {
+    const head = panel.locator(`[data-objective="${id}"] > .head`);
+    await expect(head.getByRole('button', { name: /^100 done/u })).toHaveCount(
+      1,
     );
-
-    const label = panel.locator(`[data-objective="${id}"] .head .progress`);
-    await label.evaluate((node) => {
-      node.setAttribute('style', 'grid-template-columns: 4rem 1ch');
-    });
-    expect((await EpicGeometries.initiativeCount(panel, id)).fits).toBe(false);
-    await label.evaluate((node) => node.removeAttribute('style'));
+    await expect(
+      head.locator('.progress, .counts, [data-count], .segment'),
+    ).toHaveCount(0);
   }
 
+  /** Epic rings share a centre and a size, pills sit under their title, and actions buttons share a left edge. */
   static async alignment(panel: Locator): Promise<void> {
-    const tracks = await EpicGeometries.trackLayout(panel);
-    expect(tracks.count).toBeGreaterThanOrEqual(4);
-    expect(tracks.lefts, 'tracks share a left edge').toBe(1);
-    expect(tracks.widths, 'tracks share a width').toBe(1);
+    const rings = await EpicGeometries.ringLayout(panel);
+    expect(rings.count).toBeGreaterThanOrEqual(4);
+    expect(rings.centres, 'rings share a centre').toBe(1);
+    expect(rings.sizes, 'rings share a size').toBe(1);
 
     const passkeys = await EpicGeometries.of(panel, 'Sign-in with passkeys');
-    expect(
-      passkeys?.chipBesideTitle,
-      'passkeys title sits beside its chip',
-    ).toBe(true);
-    expect(passkeys?.rowHeight, 'passkeys row stays one line').toBeLessThan(60);
+    expect(passkeys?.badgesOffset, 'pills align with the title').toBe(0);
 
     const withDue = await EpicGeometries.menuX(panel, 'Refresh API reference');
     expect(withDue).toBeDefined();
     for (const title of ['Publish the changelog', 'Rewrite the guides']) {
       expect(await EpicGeometries.menuX(panel, title)).toBe(withDue);
+    }
+  }
+
+  /** At each width a row with no pills is no taller than one with a pill row under its title. */
+  static async pillRowsAddHeight(props: {
+    page: Page;
+    rows: Locator;
+  }): Promise<void> {
+    for (const width of [1024, 900, 390]) {
+      await props.page.setViewportSize({ width, height: 800 });
+      const plain = await EpicGeometries.rowHeight(
+        props.rows,
+        'Publish the changelog',
+      );
+      const pilled = await EpicGeometries.rowHeight(
+        props.rows,
+        'Refresh API reference',
+      );
+      expect(plain, `no-pill row at ${String(width)}px`).toBeLessThanOrEqual(
+        pilled ?? 0,
+      );
     }
   }
 }

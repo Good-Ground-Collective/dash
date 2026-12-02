@@ -13,6 +13,7 @@ import type { TaskRestager } from '#support/objectives/stub-objective-types.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import { StatusStagesStub } from '#support/objectives/status-stages/status-stages-stub.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
+import { ScenarioObjectivesItems } from './scenario-objectives-items.ts';
 
 const scenarioSchema = z.enum([
   'not-connected',
@@ -20,6 +21,7 @@ const scenarioSchema = z.enum([
   'empty',
   'populated',
   'with-jira',
+  'dash-v1',
   'sync-error',
   'failing',
 ]);
@@ -187,17 +189,7 @@ export class ObjectivesStub {
         scenario === 'sync-error' ? 'GitHub rate-limited the read.' : null,
       truncated: scenario === 'first-sync' ? null : false,
     };
-    const items =
-      scenario === 'populated' ||
-      scenario === 'sync-error' ||
-      scenario === 'with-jira'
-        ? [
-            ...ObjectivesItems.initiatives(),
-            ...(scenario === 'with-jira'
-              ? JiraObjectivesItems.initiatives()
-              : []),
-          ]
-        : [];
+    const items = ScenarioObjectivesItems.of(scenario);
     const shown = (wire: { status: string }) => statuses.includes(wire.status);
     const initiatives = items
       .map((item) => {

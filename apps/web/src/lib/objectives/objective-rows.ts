@@ -8,6 +8,10 @@ import type {
   WorkItemStage,
 } from '#lib/api/objectives-contracts.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import {
+  type ProgressRingView,
+  ProgressRings,
+} from '#lib/objectives/progress/progress-rings.ts';
 import { ObjectiveSources } from '#lib/objectives/sync/objective-sources.ts';
 
 type Objective = InitiativeObjective | EpicObjective;
@@ -74,6 +78,10 @@ export interface ObjectiveRow {
   /** “Due 12 Dec”, or with the year when it isn't this year. */
   due: ObjectiveField | null;
   progress: ObjectiveProgressView | null;
+  /** The row's progress as its ring draws it: epics for an initiative, tickets for an epic. */
+  ring: ProgressRingView;
+  /** Whether the tracker counts any linked work under the row, even work that is done and so out of the list. */
+  hasTrackedWork: boolean;
   update: { text: string; href: string } | null;
   next: { title: string; href: string } | null;
   tasks: ObjectiveTaskList;
@@ -81,15 +89,15 @@ export interface ObjectiveRow {
   dueAfterInitiative: boolean;
   /** The tracker the row links out to, as link-out copy names it: “Open on GitHub”. */
   sourceLabel: string;
-  /** The tracker's name for the chip that marks a row as coming from it, or null for GitHub, whose rows carry no chip. */
-  sourceChip: string | null;
+  /** Whether the tracker marks epics with an `epic` label the reader can add, as GitHub Projects do. */
+  labelsEpics: boolean;
 }
 
 const hintLabels = {
-  all_tickets_closed: 'All tickets closed',
-  all_epics_closed: 'All epics closed',
+  all_tickets_closed: null,
+  all_epics_closed: null,
   no_recent_activity: 'No activity in 14 days',
-} satisfies Record<ObjectiveHint, string>;
+} satisfies Record<ObjectiveHint, string | null>;
 
 const stageWords = {
   done: (count: number) => `${String(count)} done`,
@@ -125,6 +133,12 @@ export class ObjectiveRows {
               fromDash: objective.dueDate.source === 'dash',
             },
       progress: ObjectiveRows.progress(objective.progress),
+      ring: ProgressRings.of({
+        progress: objective.progress,
+        unit: 'epics' in objective ? 'epics' : 'tickets',
+      }),
+      hasTrackedWork:
+        objective.progress.source === 'tracker' && objective.progress.total > 0,
       update: ObjectiveRows.update(objective.latestUpdate),
       next:
         objective.nextTicket === null
@@ -134,11 +148,14 @@ export class ObjectiveRows {
               href: objective.nextTicket.url,
             },
       tasks: ObjectiveRows.tasks(objective),
-      hints: objective.hints.map((hint) => hintLabels[hint]),
+      hints: objective.hints.flatMap((hint) => {
+        const label = hintLabels[hint];
+        return label === null ? [] : [label];
+      }),
       dueAfterInitiative:
         'dueAfterInitiative' in objective && objective.dueAfterInitiative,
       sourceLabel: ObjectiveSources.label(objective.provider),
-      sourceChip: ObjectiveSources.chip(objective.provider),
+      labelsEpics: ObjectiveSources.labelsEpics(objective.provider),
     };
   }
 
