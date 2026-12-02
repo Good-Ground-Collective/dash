@@ -91,28 +91,31 @@ describe('FileLock stale takeover', () => {
     expect(await LockFiles.names(lockPath)).toEqual(['2', '2.released']);
   });
 
-  it('never lets waiters that all find the same stale lock hold it at once', async () => {
-    const lockPath = LockFiles.pathIn(directory);
-    let active = 0;
-    let mostActive = 0;
+  it.each([1, 2, 3, 4])(
+    'never lets waiters that all find the same stale lock hold it at once, batch %i of 4',
+    async () => {
+      const lockPath = LockFiles.pathIn(directory);
+      let active = 0;
+      let mostActive = 0;
 
-    for (let round = 0; round < 20; round += 1) {
-      await LockFiles.leaveStale(lockPath);
-      await Promise.all(
-        Array.from({ length: 8 }, () =>
-          new FileLock({ lockPath }).hold(async () => {
-            active += 1;
-            mostActive = Math.max(mostActive, active);
-            await sleep(1);
-            active -= 1;
-          }),
-        ),
-      );
-    }
+      for (let round = 0; round < 5; round += 1) {
+        await LockFiles.leaveStale(lockPath);
+        await Promise.all(
+          Array.from({ length: 8 }, () =>
+            new FileLock({ lockPath }).hold(async () => {
+              active += 1;
+              mostActive = Math.max(mostActive, active);
+              await sleep(1);
+              active -= 1;
+            }),
+          ),
+        );
+      }
 
-    expect(mostActive).toBe(1);
-    expect(await LockFiles.heldGeneration(lockPath)).toBeUndefined();
-  }, 15_000);
+      expect(mostActive).toBe(1);
+      expect(await LockFiles.heldGeneration(lockPath)).toBeUndefined();
+    },
+  );
 
   it('leaves the next holder its lock when a holder that overran releases', async () => {
     const lockPath = LockFiles.pathIn(directory);

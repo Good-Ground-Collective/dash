@@ -90,6 +90,19 @@ export class ScratchState {
     }
   }
 
+  /** Fills the session's outbox with `count` heartbeats numbered from 0, without running a hook for each. */
+  async writeHeartbeats(
+    count: number,
+    sessionId: string = RecordedPayloads.SESSION_ID,
+  ): Promise<void> {
+    await this.writeTurns(1, sessionId);
+    const [template] = await this.heartbeats(sessionId);
+    const lines = Array.from({ length: count }, (_, seq) =>
+      JSON.stringify({ ...template, payload: { ...template?.payload, seq } }),
+    );
+    await writeFile(this.outboxPath(sessionId), `${lines.join('\n')}\n`);
+  }
+
   /** A relay configuration for the fake ingest at `url`, which exits soon after draining. */
   relayConfig(url: string): RelayConfig {
     return new RelayConfig({
