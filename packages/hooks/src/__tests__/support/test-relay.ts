@@ -46,8 +46,7 @@ export class TestRelay {
 
     const running = new OutboxHeartbeatRelay({
       config: state.config,
-      relayConfig: state.relayConfig(ingest.url),
-      pollMs: TestRelay.POLL_MS,
+      relayConfig: state.relayConfig(ingest.url, TestRelay.POLL_MS),
       minBackoffMs: TestRelay.MIN_BACKOFF_MS,
       maxBackoffMs: TestRelay.MAX_BACKOFF_MS,
     }).run();

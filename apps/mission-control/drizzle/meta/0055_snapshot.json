@@ -1,6 +1,6 @@
 {
-  "id": "66cc38d3-6fd0-4d59-9c4b-bc9911cee3dc",
-  "prevId": "f41bdc5a-be05-44a3-aca4-42ff71ac192b",
+  "id": "6431848e-5f5f-41fe-b405-311433b061e2",
+  "prevId": "e8cce4c2-df56-4705-9904-b5ef7f2485f6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -619,45 +619,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "mention_provider": {
-          "name": "mention_provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mention_external_id": {
-          "name": "mention_external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mention_author": {
-          "name": "mention_author",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mention_excerpt": {
-          "name": "mention_excerpt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mention_url": {
-          "name": "mention_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mention_subject": {
-          "name": "mention_subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mention_urgency": {
-          "name": "mention_urgency",
-          "type": "integer",
+        "break_last_run_at": {
+          "name": "break_last_run_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -775,34 +739,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "needs_you_item_open_mention_idx": {
-          "name": "needs_you_item_open_mention_idx",
-          "columns": [
-            {
-              "expression": "owner_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "mention_provider",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "mention_external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"needs_you_item\".\"resolved_at\" is null and \"needs_you_item\".\"kind\" = 'mention'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -837,13 +773,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "needs_you_item_mention_urgency_check": {
-          "name": "needs_you_item_mention_urgency_check",
-          "value": "\"needs_you_item\".\"mention_urgency\" is null or \"needs_you_item\".\"mention_urgency\" between 1 and 5"
-        },
         "needs_you_item_subject_check": {
           "name": "needs_you_item_subject_check",
-          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" = 'major_break' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"break_repository\" is not null and \"needs_you_item\".\"break_workflow\" is not null and \"needs_you_item\".\"break_branch\" is not null and \"needs_you_item\".\"break_run_number\" is not null and \"needs_you_item\".\"break_run_url\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" = 'mention' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"mention_provider\" is not null and \"needs_you_item\".\"mention_external_id\" is not null and \"needs_you_item\".\"mention_author\" is not null and \"needs_you_item\".\"mention_excerpt\" is not null and \"needs_you_item\".\"mention_url\" is not null and \"needs_you_item\".\"mention_subject\" is not null and \"needs_you_item\".\"mention_urgency\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null)"
+          "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null) or (\"needs_you_item\".\"kind\" = 'major_break' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"break_repository\" is not null and \"needs_you_item\".\"break_workflow\" is not null and \"needs_you_item\".\"break_branch\" is not null and \"needs_you_item\".\"break_run_number\" is not null and \"needs_you_item\".\"break_run_url\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"issue_key\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -5053,114 +4985,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.mention_spend": {
-      "name": "mention_spend",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "input_tokens": {
-          "name": "input_tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "cached_input_tokens": {
-          "name": "cached_input_tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "cost_micro_usd": {
-          "name": "cost_micro_usd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "spent_at": {
-          "name": "spent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "mention_spend_spent_at_idx": {
-          "name": "mention_spend_spent_at_idx",
-          "columns": [
-            {
-              "expression": "spent_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "mention_spend_user_id_user_id_fk": {
-          "name": "mention_spend_user_id_user_id_fk",
-          "tableFrom": "mention_spend",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mention_spend_status_check": {
-          "name": "mention_spend_status_check",
-          "value": "\"mention_spend\".\"status\" in ('classified', 'failed')"
-        },
-        "mention_spend_tokens_check": {
-          "name": "mention_spend_tokens_check",
-          "value": "\"mention_spend\".\"input_tokens\" >= 0 and \"mention_spend\".\"cached_input_tokens\" >= 0"
-        },
-        "mention_spend_cost_check": {
-          "name": "mention_spend_cost_check",
-          "value": "\"mention_spend\".\"cost_micro_usd\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.mention_sync": {
       "name": "mention_sync",
       "schema": "",
@@ -5222,109 +5046,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.mention_verdict": {
-      "name": "mention_verdict",
-      "schema": "",
-      "columns": {
-        "mention_id": {
-          "name": "mention_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fallback_reason": {
-          "name": "fallback_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actionable_probability": {
-          "name": "actionable_probability",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "urgency_score": {
-          "name": "urgency_score",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "urgency": {
-          "name": "urgency",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "override": {
-          "name": "override",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "overridden_at": {
-          "name": "overridden_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mention_verdict_mention_id_mention_id_fk": {
-          "name": "mention_verdict_mention_id_mention_id_fk",
-          "tableFrom": "mention_verdict",
-          "tableTo": "mention",
-          "columnsFrom": [
-            "mention_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mention_verdict_outcome_check": {
-          "name": "mention_verdict_outcome_check",
-          "value": "(\"mention_verdict\".\"outcome\" = 'classified' and \"mention_verdict\".\"actionable_probability\" between 0 and 1 and \"mention_verdict\".\"urgency\" between 1 and 5 and \"mention_verdict\".\"urgency_score\" is not null and \"mention_verdict\".\"model\" is not null and \"mention_verdict\".\"fallback_reason\" is null) or (\"mention_verdict\".\"outcome\" = 'unclassified' and \"mention_verdict\".\"fallback_reason\" is not null)"
-        },
-        "mention_verdict_override_check": {
-          "name": "mention_verdict_override_check",
-          "value": "(\"mention_verdict\".\"override\" is null) = (\"mention_verdict\".\"overridden_at\" is null)"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.mention": {

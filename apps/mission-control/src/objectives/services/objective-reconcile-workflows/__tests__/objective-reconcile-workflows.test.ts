@@ -5,7 +5,6 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
-import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { ObjectiveReconcileNotRegisteredError } from '#src/objectives/errors.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
@@ -14,13 +13,11 @@ import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-
 
 describe('ObjectiveReconcileWorkflows', () => {
   const records = new InMemoryObjectiveRecords();
-  const attention = new RecordingObjectiveAttention();
   const workflows = new ObjectiveReconcileWorkflows({
     reconcile: new TrackedObjectiveReconcile({
       trackers: [],
       reader: records,
       writer: records,
-      attention,
       pauses: new InMemoryRateLimitPauses(),
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: new InMemoryStatusStages({ records }),
@@ -28,7 +25,6 @@ describe('ObjectiveReconcileWorkflows', () => {
     }),
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),
-      attention,
     }),
     liveEvents: new InProcessLiveEvents(),
   });

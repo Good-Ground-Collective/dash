@@ -23,7 +23,7 @@ const needsYouRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** For a signed-in person, `GET /api/needs-you`: the 100 newest open items, newest first: every agent item and the person's own orphaned objectives, due Jira issues and major breaks. A lost agent's item is listed for the Agents page, which the web app leaves out of its Needs you count; `POST /api/needs-you/:id/dismiss` clears one of their lost agents' items for good. */
+/** For a signed-in person, `GET /api/needs-you`: the 100 newest open items, newest first: every agent item and the person's own major breaks. A lost agent's item is listed for the Agents page, which the web app leaves out of its Needs you count; `POST /api/needs-you/:id/dismiss` clears one of their lost agents' items for good. */
 export class NeedsYouRoutes {
   private readonly items: NeedsYouItemRepository;
   private readonly dismissal: NeedsYouDismissal;

@@ -17,7 +17,7 @@ import { parentAgentId } from '#src/agents/repositories/agent-sessions/agent-ses
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
-/** One row per thing waiting on a person: a question an agent raised, a session that stopped responding, an objective setting that lost its node, a Jira issue due this week, a watched workflow failing on its default branch, or a mention the classifier judged to need them. A session or subagent has at most one open row, and so does an objective of a person, an issue of a connection, a workflow of a repository and a mention of a person; resolved rows stay. `reported_by` has no foreign key, like `agent_session`. Agent rows carry `reported_by` and `session_id`; `orphaned_objective` rows carry `owner_user_id` and `node_id` instead; `jira_due_issue` rows carry `owner_user_id`, the `connection_id` it was read through, and the issue's key, summary, link and due date; `major_break` rows carry `owner_user_id`, the `connection_id` the repository was read through, and the repository, workflow, branch and failing run; `mention` rows carry `owner_user_id`, the provider and id of the mention, its author, excerpt, link, subject and urgency, and no connection, so closing them follows the mention and not a connection read. */
+/** One row per thing waiting on a person: a question an agent raised, a session that stopped responding, an objective setting that lost its node, a Jira issue due this week, a watched workflow failing on its default branch, or a mention the classifier judged to need them. A session or subagent has at most one open row, and so does an objective of a person, an issue of a connection, a workflow of a repository and a mention of a person; resolved rows stay. `orphaned_objective` and `jira_due_issue` rows are no longer opened and every open one is closed; they remain only as history. `reported_by` has no foreign key, like `agent_session`. Agent rows carry `reported_by` and `session_id`; `orphaned_objective` rows carry `owner_user_id` and `node_id` instead; `jira_due_issue` rows carry `owner_user_id`, the `connection_id` it was read through, and the issue's key, summary, link and due date; `major_break` rows carry `owner_user_id`, the `connection_id` the repository was read through, and the repository, workflow, branch and failing run; `mention` rows carry `owner_user_id`, the provider and id of the mention, its author, excerpt, link, subject and urgency, and no connection, so closing them follows the mention and not a connection read. */
 export const needsYouItemTable = pgTable(
   'needs_you_item',
   {
@@ -46,6 +46,7 @@ export const needsYouItemTable = pgTable(
     breakBranch: text('break_branch'),
     breakRunNumber: integer('break_run_number'),
     breakRunUrl: text('break_run_url'),
+    breakLastRunAt: timestamp('break_last_run_at', { withTimezone: true }),
     mentionProvider: text('mention_provider'),
     mentionExternalId: text('mention_external_id'),
     mentionAuthor: text('mention_author'),
@@ -96,14 +97,8 @@ export const needsYouItemTable = pgTable(
 /** Matches the agent rows that hold an open slot, as `needs_you_item_open_idx` does. */
 export const openAgentItem = sql`${needsYouItemTable.resolvedAt} is null and ${needsYouItemTable.kind} in ('needs_input', 'stopped_responding')`;
 
-/** Matches the objective rows that hold an open slot, as `needs_you_item_open_objective_idx` does. */
-export const openObjectiveItem = sql`${needsYouItemTable.resolvedAt} is null and ${needsYouItemTable.kind} = 'orphaned_objective'`;
-
 /** Matches the major break rows that hold an open slot, as `needs_you_item_open_break_idx` does. */
 export const openMajorBreakItem = sql`${needsYouItemTable.resolvedAt} is null and ${needsYouItemTable.kind} = 'major_break'`;
-
-/** Matches the Jira issue rows that hold an open slot, as `needs_you_item_open_jira_idx` does. */
-export const openJiraIssueItem = sql`${needsYouItemTable.resolvedAt} is null and ${needsYouItemTable.kind} = 'jira_due_issue'`;
 
 /** Matches the mention rows that hold an open slot, as `needs_you_item_open_mention_idx` does. */
 export const openMentionItem = sql`${needsYouItemTable.resolvedAt} is null and ${needsYouItemTable.kind} = 'mention'`;

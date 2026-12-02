@@ -14,13 +14,6 @@ import { RelayTakeover } from '#src/services/relay-takeover/relay-takeover.js';
 const outboxHeartbeatRelayPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
   relayConfig: z.instanceof(RelayConfig),
-  pollMs: z
-    .int()
-    .positive()
-    .optional()
-    .describe(
-      "How often a caught-up relay looks for new outbox lines. Defaults to the relay configuration's.",
-    ),
   minBackoffMs: z.int().positive().default(1_000),
   maxBackoffMs: z
     .int()
@@ -59,7 +52,6 @@ export interface HeartbeatRelay {
 export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly config: HooksConfig;
   private readonly relayConfig: RelayConfig;
-  private readonly pollMs: number;
   private readonly minBackoffMs: number;
   private readonly maxBackoffMs: number;
   private readonly log: HookLog;
@@ -71,7 +63,6 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
 
     this.config = valid.config;
     this.relayConfig = valid.relayConfig;
-    this.pollMs = valid.pollMs ?? valid.relayConfig.pollMs;
     this.minBackoffMs = valid.minBackoffMs;
     this.maxBackoffMs = valid.maxBackoffMs;
     this.log = new FileHookLog({ logPath: valid.config.relayLogPath });
@@ -130,7 +121,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
           return 'drained';
         }
         failures = 0;
-        await OutboxHeartbeatRelay.sleep(this.pollMs);
+        await OutboxHeartbeatRelay.sleep(this.relayConfig.pollMs);
       } catch (cause) {
         if (cause instanceof MissionControlRefusedKeyError) {
           await this.halt(cause);

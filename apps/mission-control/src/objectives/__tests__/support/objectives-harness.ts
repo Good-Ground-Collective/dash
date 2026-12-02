@@ -12,7 +12,6 @@ import {
 import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
-import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
@@ -32,7 +31,6 @@ export class ObjectivesHarness {
   );
   readonly overlays = new InMemoryObjectiveOverlays();
   readonly orphans = new InMemoryObjectiveOrphans({ overlays: this.overlays });
-  readonly attention = new RecordingObjectiveAttention();
   readonly statusStages = new InMemoryStatusStages({ records: this.records });
   readonly liveEvents = new InProcessLiveEvents();
   readonly module: ObjectivesModule;
@@ -69,7 +67,6 @@ export class ObjectivesHarness {
       orphans: this.orphans,
       settings: new InMemoryObjectivesSettings(),
       statusStages: this.statusStages,
-      attention: this.attention,
       liveEvents: this.liveEvents,
     });
   }

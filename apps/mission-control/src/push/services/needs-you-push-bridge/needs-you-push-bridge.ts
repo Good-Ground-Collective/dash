@@ -9,6 +9,12 @@ import { needsYouOpenedDataSchema } from '#src/push/contracts/needs-you-opened-d
 import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
 
+/** Item kinds that reach people on a page they already check, and so are never pushed. `jira_due_issue` stays silent because the retired kind can still appear on leftover rows and events. */
+const silentKinds: ReadonlySet<string> = new Set([
+  'jira_due_issue',
+  'stopped_responding',
+]);
+
 const needsYouPushBridgePropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   workflows: z.custom<Pick<PushDeliveryWorkflows, 'deliver'>>(),
@@ -26,12 +32,12 @@ export interface NeedsYouPushBridge {
  * Turns Needs you items opened anywhere in Mission Control into push notifications for their
  * owner. It listens to the live event stream rather than to the code that opens items, so an
  * item of any kind, opened by any module, is pushed. `needs-you.resolved` and events for the
- * whole workspace send nothing, and neither does a due Jira issue: a sync can raise dozens at
- * once, and each is on the page the person already checks.
+ * whole workspace send nothing, and neither does a lost session, which is on the Agents page the
+ * person already checks.
  *
  * It listens before the workflow queue exists and holds what it hears until `release`. Events
  * are handled outside the context of whoever published them: an item opened inside a DBOS
- * step, as the watchdog and the objective sweeps do, could not start a workflow from there.
+ * step, as the watchdog does, could not start a workflow from there.
  */
 export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
   private readonly liveEvents: LiveEvents;
@@ -75,7 +81,7 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
     }
 
     const opened = needsYouOpenedDataSchema.safeParse(event.data).data;
-    if (opened?.kind === 'jira_due_issue') {
+    if (opened?.kind != null && silentKinds.has(opened.kind)) {
       return;
     }
 

@@ -127,10 +127,9 @@ describe('NeedsYouNotifications titles', () => {
     );
   });
 
-  it('names a session that stopped responding by a very long reporter name within the limit', () => {
+  it('names an agent by a very long reporter name within the limit', () => {
     const notification = Worded.of(
       NeedsYouEvents.needsInput({
-        kind: 'stopped_responding',
         question: null,
         agentId: null,
         where: Worded.reporter('  long   name '.repeat(500)),
@@ -149,47 +148,6 @@ describe('NeedsYouNotifications titles', () => {
     );
 
     expect(notification.title).toBe('code reviewer');
-  });
-});
-
-describe('NeedsYouNotifications for a session that stopped responding', () => {
-  it('names the agent, says it stopped and opens the Agents page without the Needs you panel', () => {
-    const notification = Worded.of(
-      NeedsYouEvents.needsInput({ kind: 'stopped_responding', question: null }),
-    );
-
-    expect(notification).toEqual({
-      title: 'Studio Mac',
-      body: 'Stopped responding',
-      url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1`,
-    });
-  });
-});
-
-describe('NeedsYouNotifications for an orphaned objective', () => {
-  const orphaned = {
-    id: crypto.randomUUID(),
-    kind: 'orphaned_objective',
-    objective: { nodeId: 'node-1', title: 'Launch the beta' },
-    openedAt: '2026-11-27T09:30:00.000Z',
-    resolvedAt: null,
-  };
-
-  it('carries the objective title', () => {
-    expect(Worded.of(orphaned)).toEqual({
-      title: 'Objective needs a decision',
-      body: 'Launch the beta',
-      url: 'https://dash.example.com/?needsYou=open',
-    });
-  });
-
-  it('says so plainly when the objective has no title', () => {
-    const notification = Worded.of({
-      ...orphaned,
-      objective: { nodeId: 'node-1', title: null },
-    });
-
-    expect(notification.body).toBe('An objective needs your attention');
   });
 });
 
@@ -286,16 +244,6 @@ describe('NeedsYouNotifications urls', () => {
 
   it('opens the Needs you panel on Home for an item with no session', () => {
     const notification = Worded.of({ kind: 'needs_input', id: 'x' });
-
-    expect(notification.url).toBe('https://dash.example.com/?needsYou=open');
-  });
-
-  it('opens the panel on Home for an orphaned objective even when it names a session', () => {
-    const notification = Worded.of({
-      kind: 'orphaned_objective',
-      reportedBy: reporterId,
-      sessionId: 'session-1',
-    });
 
     expect(notification.url).toBe('https://dash.example.com/?needsYou=open');
   });

@@ -8,12 +8,14 @@ export interface MajorBreakAttention {
   /**
    * Makes what is open for the connection match what one read found: raises each broken
    * workflow that has no open item, leaves one that has, and clears each open item `isOver`
-   * says is over. A workflow that breaks again while its item is open adds nothing.
+   * says is over or whose workflow has had no run since `idleBefore`. A workflow that breaks
+   * again while its item is open adds nothing.
    */
   replace(props: {
     userId: string;
     connectionId: string;
     broken: readonly BrokenWorkflow[];
     isOver: (workflow: WatchedWorkflow) => boolean;
+    idleBefore: Date;
   }): Promise<void>;
 }

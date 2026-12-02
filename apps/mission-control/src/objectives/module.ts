@@ -23,7 +23,6 @@ import {
 import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
-import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
 import type { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { TrackedObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
@@ -52,7 +51,6 @@ const objectivesModulePropsSchema = z.object({
     .describe(
       'The statuses each tracker has reported and the stages their owners chose for them.',
     ),
-  attention: z.custom<ObjectiveAttention>(),
   tracking: z
     .custom<ObjectiveTracking>()
     .describe(
@@ -87,7 +85,6 @@ export class ObjectivesModule
       pauses: props.tracking.pauses,
       reader: props.reader,
       writer: props.writer,
-      attention: props.attention,
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: props.statusStages,
       }),
@@ -96,7 +93,6 @@ export class ObjectivesModule
       reconcile: this.reconcile,
       orphans: new TrackedObjectiveOrphans({
         orphans: props.orphans,
-        attention: props.attention,
       }),
       liveEvents: props.liveEvents,
     });
@@ -183,7 +179,6 @@ export class ObjectivesModule
         orphans: props.orphans,
         overlays: props.overlays,
         reader: props.reader,
-        attention: props.attention,
       }),
       identity: props.identity,
     });

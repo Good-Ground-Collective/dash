@@ -321,6 +321,12 @@ describe('dash-heartbeats launcher migrates a flat install without a gap in hear
     await sandbox.run(['session-start']);
     await sandbox.settle();
 
+    const entries = await sandbox.installEntries();
+    expect(entries).toHaveLength(1);
+    expect(await sandbox.currentInstall()).toBe(
+      await realpath(path.join(sandbox.installs, entries[0] ?? '')),
+    );
+
     await sandbox.backdate(
       path.join(sandbox.pluginData, 'node_modules'),
       oneDay + 60,

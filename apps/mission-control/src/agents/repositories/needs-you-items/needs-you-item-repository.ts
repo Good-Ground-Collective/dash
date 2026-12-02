@@ -5,24 +5,17 @@ import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbe
 import type {
   AgentNeedsYouItem,
   NeedsYouItem,
-  ObjectiveNeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
 import {
   type AgentNeedsYouKind,
   agentNeedsYouKinds,
 } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import {
-  type DueJiraIssue,
-  type JiraDueReplacement,
-  NeedsYouItemJiraIssues,
-} from '#src/agents/repositories/needs-you-items/needs-you-item-jira-issues.ts';
-import {
   type MajorBreakRead,
   type MajorBreakReplacement,
   NeedsYouItemMajorBreaks,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
 import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/needs-you-item-listing.ts';
-import { NeedsYouItemObjectives } from '#src/agents/repositories/needs-you-items/needs-you-item-objectives.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import {
@@ -80,32 +73,11 @@ export interface NeedsYouItemRepository {
     id: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Opens an `orphaned_objective` item for the person unless that objective already has an open one, and answers `null` when it has. Runs on `transaction` when given. */
-  openForObjective(props: {
-    userId: string;
-    nodeId: string;
-    title: string | null;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<ObjectiveNeedsYouItem | null>;
-  /** Resolves the person's open `orphaned_objective` item for the node, and answers it, or nothing when it had none. Runs on `transaction` when given. */
-  resolveForObjective(props: {
-    userId: string;
-    nodeId: string;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<ObjectiveNeedsYouItem[]>;
-  /** Makes the person's open `jira_due_issue` items for the connection match `issues`: opens the new ones, updates those whose summary, link or due date changed, and resolves the rest. A read cut short by its cap passes `resolveDueBefore`, the due date of the last issue it kept, and only open items due before that are resolved. Runs on `transaction` when given, else in one of its own. */
-  replaceJiraDue(props: {
-    userId: string;
-    connectionId: string;
-    issues: readonly DueJiraIssue[];
-    resolveDueBefore: string | null;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<JiraDueReplacement>;
-  /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over. Runs on `transaction` when given, else in one of its own. */
+  /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over, or whose workflow has no failing run since `idleBefore` (an item's last failing run is kept, and a read that shows a newer one advances it). Runs on `transaction` when given, else in one of its own. */
   replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement>;
-  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own objective, Jira and major break items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
+  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own major break items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(props: { userId: string }): Promise<NeedsYouItem[]>;
 }
 
@@ -162,45 +134,6 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       rows: [row],
     });
     return item ?? null;
-  }
-
-  async openForObjective(props: {
-    userId: string;
-    nodeId: string;
-    title: string | null;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<ObjectiveNeedsYouItem | null> {
-    return NeedsYouItemObjectives.open({
-      executor: props.transaction ?? this.database.orm,
-      userId: props.userId,
-      nodeId: props.nodeId,
-      title: props.title,
-    });
-  }
-
-  async resolveForObjective(props: {
-    userId: string;
-    nodeId: string;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<ObjectiveNeedsYouItem[]> {
-    return NeedsYouItemObjectives.resolve({
-      executor: props.transaction ?? this.database.orm,
-      userId: props.userId,
-      nodeId: props.nodeId,
-    });
-  }
-
-  async replaceJiraDue(props: {
-    userId: string;
-    connectionId: string;
-    issues: readonly DueJiraIssue[];
-    resolveDueBefore: string | null;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<JiraDueReplacement> {
-    const { transaction, ...replacing } = props;
-    return this.within(transaction, (executor) =>
-      NeedsYouItemJiraIssues.replace({ executor, ...replacing }),
-    );
   }
 
   async replaceMajorBreaks(

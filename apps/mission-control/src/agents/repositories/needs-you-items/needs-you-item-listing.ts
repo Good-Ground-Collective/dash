@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, ne, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
 
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { agentNeedsYouKinds } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
@@ -12,7 +12,7 @@ const openItemLimit = 100;
 
 /** The open items a person is shown. */
 export class NeedsYouItemListing {
-  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together: every agent item, and only `userId`'s own objective, Jira, major break and mention items. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question or a major break out of the list. */
+  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together: every agent item, and only `userId`'s own major break and mention items. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question, a major break or a mention out of the list. */
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
@@ -22,7 +22,11 @@ export class NeedsYouItemListing {
       NeedsYouItemListing.newestOpen({
         executor,
         userId: props.userId,
-        kind: ne(needsYouItemTable.kind, 'stopped_responding'),
+        kind: inArray(needsYouItemTable.kind, [
+          'needs_input',
+          'major_break',
+          'mention',
+        ]),
       }),
       NeedsYouItemListing.newestOpen({
         executor,
@@ -32,8 +36,7 @@ export class NeedsYouItemListing {
     ]);
     const rows = [...attention, ...lost].toSorted(
       (a, b) =>
-        b.openedAt.getTime() - a.openedAt.getTime() ||
-        (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+        b.openedAt.getTime() - a.openedAt.getTime() || b.id.localeCompare(a.id),
     );
 
     const agentItems = await NeedsYouItemSessions.itemsOf({
@@ -43,12 +46,6 @@ export class NeedsYouItemListing {
     const agentItemsById = new Map(agentItems.map((item) => [item.id, item]));
 
     return rows.flatMap((row): NeedsYouItem[] => {
-      if (row.kind === 'orphaned_objective') {
-        return [NeedsYouItemRows.objectiveItem(row)];
-      }
-      if (row.kind === 'jira_due_issue') {
-        return [NeedsYouItemRows.jiraDueItem(row)];
-      }
       if (row.kind === 'major_break') {
         return [NeedsYouItemRows.majorBreakItem(row)];
       }

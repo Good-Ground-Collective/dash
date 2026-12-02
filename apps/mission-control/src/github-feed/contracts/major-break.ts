@@ -4,11 +4,13 @@ export interface WatchedWorkflow {
   workflow: string;
 }
 
-/** A watched workflow whose latest run on its repository's default branch failed. */
+/** A watched workflow whose latest failing run on its repository's default branch has not been followed by a passing one. */
 export interface BrokenWorkflow extends WatchedWorkflow {
   branch: string;
   runNumber: number;
   runUrl: string;
+  /** When that run last changed, so a failure nobody has run since can be told from one that keeps failing. */
+  ranAt: Date;
 }
 
 /** A workflow whose run on the head of its repository's default branch passed, as one read found it. */
