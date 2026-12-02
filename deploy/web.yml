@@ -33,7 +33,7 @@ env:
     API_BASE_URL: https://api.dash.doublel.studio
 
 ssh:
-  user: dash
+  user: '<%= ENV.fetch(%q(DASH_DEPLOY_SSH_USER), %q()).then { |u| u.empty? ? %q(deploy) : u } %>'
   config: false
 
 logging:
