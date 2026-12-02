@@ -32,7 +32,7 @@
     align-items: start;
     padding: var(--space-2) var(--density-row-inline) var(--space-2)
       var(--space-6);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
     background: var(--faint);
   }
 

@@ -244,7 +244,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-5);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .heading {
@@ -349,7 +349,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   footer button,

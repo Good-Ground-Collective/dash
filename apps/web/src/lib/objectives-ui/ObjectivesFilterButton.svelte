@@ -333,7 +333,7 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     max-height: 90dvh;
     background: var(--surface);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
     border-radius: var(--radius-panel) var(--radius-panel) 0 0;
     box-shadow: var(--shadow-float);
   }
@@ -359,7 +359,7 @@
     display: flex;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-4);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .quiet:disabled {

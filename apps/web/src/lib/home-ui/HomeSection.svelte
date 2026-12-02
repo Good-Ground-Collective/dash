@@ -42,7 +42,7 @@
     justify-content: space-between;
     gap: var(--space-2) var(--space-3);
     padding: var(--space-4) var(--density-row-inline);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   h2 {

@@ -95,7 +95,7 @@
   }
 
   .orphans {
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .orphans-title {

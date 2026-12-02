@@ -166,7 +166,7 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     width: min(28rem, 100%);
     background: var(--surface);
-    border-left: var(--border-hairline) solid var(--line);
+    border-left: var(--border-divider) solid var(--line-divider);
     box-shadow: var(--shadow-float);
   }
 
@@ -176,7 +176,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .heading {
@@ -244,7 +244,7 @@
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-5);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .text {
@@ -379,7 +379,7 @@
 
   footer {
     padding: var(--space-3) var(--space-5);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
   }

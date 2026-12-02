@@ -50,7 +50,7 @@
 <style>
   .tabs {
     min-width: 0;
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   ul {

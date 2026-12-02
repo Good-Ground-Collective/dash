@@ -33,6 +33,7 @@
   --radius-control: 10px;
   --radius-pill: 999px;
   --border-hairline: 1.5px;
+  --border-divider: 1px;
   --shadow-panel: none;
   --shadow-float: none;
   --shadow-bubble: 4px 4px 0 var(--line);
@@ -46,6 +47,7 @@
   --bg: #fff7ec;
   --surface: #fff;
   --line: #151413;
+  --line-divider: var(--faint);
   --ink: #151413;
   --ink-muted: #57534c;
   --faint: #ece4d6;
@@ -83,6 +85,7 @@
   --bg: #1e1d1b;
   --surface: #282725;
   --line: #7a766e;
+  --line-divider: var(--faint);
   --ink: #f3f0ea;
   --ink-muted: #b5b0a6;
   --faint: #3a3835;
@@ -100,11 +103,6 @@
   --char-orange-bg: #f0a77c;
   --char-neutral-bg: #5a5751;
 }
-
-/*
- * Component overrides. `:root` raises specificity above the components' scoped styles,
- * which load in no fixed order relative to this file.
- */
 
 :root[data-theme='disciplined'] :is(h1, h2, h3) {
   font-family: var(--font-display);
@@ -203,20 +201,4 @@
   border: var(--border-hairline) solid var(--line);
   background: transparent;
   color: var(--ink);
-}
-
-:root[data-theme='disciplined'] li + li,
-:root[data-theme='disciplined'] li:not(:first-child),
-:root[data-theme='disciplined'] tbody tr + tr,
-:root[data-theme='disciplined'] .row:not(:first-child),
-:root[data-theme='disciplined'] .initiative:not(:first-child),
-:root[data-theme='disciplined'] .item:not(:first-child),
-:root[data-theme='disciplined'] .mention:not(:first-child),
-:root[data-theme='disciplined'] .orphan:not(:first-child),
-:root[data-theme='disciplined'] .session,
-:root[data-theme='disciplined'] .subagent,
-:root[data-theme='disciplined'] .group,
-:root[data-theme='disciplined'] .section > header {
-  border-color: var(--faint);
-  border-width: 1px;
 }

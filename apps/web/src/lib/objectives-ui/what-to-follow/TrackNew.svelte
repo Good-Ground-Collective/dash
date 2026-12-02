@@ -95,7 +95,7 @@
     padding: var(--density-panel);
     overflow: hidden auto;
     background: var(--surface);
-    border-inline-start: var(--border-hairline) solid var(--line);
+    border-inline-start: var(--border-divider) solid var(--line-divider);
     box-shadow: var(--shadow-float);
   }
 

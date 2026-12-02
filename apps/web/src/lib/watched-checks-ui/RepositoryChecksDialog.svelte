@@ -197,7 +197,7 @@
     min-height: 0;
     overflow-y: auto;
     padding: 0 var(--space-5);
-    border-block: var(--border-hairline) solid var(--line);
+    border-block: var(--border-divider) solid var(--line-divider);
   }
 
   .empty {
@@ -220,7 +220,7 @@
   }
 
   li + li {
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .who {
