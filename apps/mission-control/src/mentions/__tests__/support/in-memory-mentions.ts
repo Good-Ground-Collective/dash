@@ -92,7 +92,22 @@ export class InMemoryMentions implements MentionRepository {
     return this.kept.find(({ id }) => id === props.id) ?? null;
   }
 
-  async previousInThread(props: {
+  async heldBy(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalId: string;
+  }): Promise<StoredMention | null> {
+    return (
+      this.kept.find(
+        (held) =>
+          held.userId === props.userId &&
+          held.provider === props.provider &&
+          held.externalId === props.externalId,
+      ) ?? null
+    );
+  }
+
+  async earlierOnSubject(props: {
     userId: string;
     subject: string;
     before: Date;

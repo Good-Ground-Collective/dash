@@ -12,18 +12,30 @@ import type {
   NewMentionVerdict,
 } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
 import type { MentionAttention } from '#src/mentions/services/mention-attention/mention-attention.ts';
-import type {
-  JudgedText,
-  MentionJudge,
+import type { MentionBudget } from '#src/mentions/services/mention-budget/mention-budget.ts';
+import type { MentionClassifier } from '#src/mentions/services/mention-classifier/mention-classifier.ts';
+import {
+  ClassifierMentionJudge,
+  type JudgedText,
 } from '#src/mentions/services/mention-judge/mention-judge.ts';
 
 const decidingMentionClassificationPropsSchema = z.object({
-  mentions: z.custom<Pick<MentionRepository, 'find' | 'markClassified'>>(),
+  mentions:
+    z.custom<
+      Pick<MentionRepository, 'find' | 'markClassified' | 'earlierOnSubject'>
+    >(),
   verdicts:
     z.custom<Pick<MentionVerdictRepository, 'pending' | 'settle' | 'find'>>(),
   spend: z.custom<Pick<MentionSpendRepository, 'record'>>(),
   attention: z.custom<MentionAttention>(),
-  judging: z.custom<MentionJudge>(),
+  classifier: z
+    .custom<MentionClassifier>()
+    .nullable()
+    .describe('Null while there is no OpenAI key, so nothing can be judged.'),
+  budget: z
+    .custom<MentionBudget>()
+    .nullable()
+    .describe('Null while there is no OpenAI key and so no budget.'),
 });
 
 export interface MentionClassification {
@@ -54,7 +66,7 @@ export class DecidingMentionClassification implements MentionClassification {
   >['verdicts'];
   private readonly spend: Pick<MentionSpendRepository, 'record'>;
   private readonly attention: MentionAttention;
-  private readonly judging: MentionJudge;
+  private readonly judging: ClassifierMentionJudge;
 
   constructor(props: z.input<typeof decidingMentionClassificationPropsSchema>) {
     const parsed = decidingMentionClassificationPropsSchema.parse(props);
@@ -62,7 +74,11 @@ export class DecidingMentionClassification implements MentionClassification {
     this.verdicts = parsed.verdicts;
     this.spend = parsed.spend;
     this.attention = parsed.attention;
-    this.judging = parsed.judging;
+    this.judging = new ClassifierMentionJudge({
+      mentions: parsed.mentions,
+      classifier: parsed.classifier,
+      budget: parsed.budget,
+    });
   }
 
   async pending(props: { now: Date }): Promise<string[]> {
@@ -150,6 +166,7 @@ export class DecidingMentionClassification implements MentionClassification {
       judgment.status === 'classified' ? judgment.decision : judgment.failure;
     await this.spend.record({
       userId: props.mention.userId,
+      mentionId: props.mention.id,
       status: judgment.status,
       model: 'model' in spent ? spent.model : null,
       tokens: spent.tokens,
@@ -170,6 +187,7 @@ export class DecidingMentionClassification implements MentionClassification {
         actionableProbability: decision.actionableProbability,
         urgencyScore: decision.urgencyScore,
         urgency: decision.urgency,
+        urgencyProbabilities: decision.urgencyProbabilities,
         model: decision.model,
         decidedAt: now,
       };

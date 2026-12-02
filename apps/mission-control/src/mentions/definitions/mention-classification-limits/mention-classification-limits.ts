@@ -3,7 +3,7 @@ export const mentionClassificationLimits = {
   maxInputBytes: 4096,
   maxSubjectCharacters: 300,
   maxAuthorCharacters: 100,
-  maxPreviousCommentBytes: 800,
+  maxEarlierMentionBytes: 800,
   actionableThreshold: 0.7,
   fallbackUrgency: 3,
   pendingBatchSize: 25,

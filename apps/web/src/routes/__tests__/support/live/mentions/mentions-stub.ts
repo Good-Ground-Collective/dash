@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { StubMentions, type StubMention } from './stub-mentions.ts';
 
 const overrideSchema = z.object({ decision: z.enum(['show', 'hide']) });
+const dismissalSchema = z.object({
+  provider: z.string(),
+  externalId: z.string(),
+});
 const overridePath = /^\/mentions\/([^/]+)\/override$/u;
 
 interface StubJson {
@@ -11,8 +15,8 @@ interface StubJson {
 }
 
 /**
- * Mission Control's `GET /mentions/filtered`, `PUT /mentions/:id/override` and `GET
- * /mentions/classification` for `MissionControlStub`, for the e2e tests' one person, in
+ * Mission Control's `GET /mentions/filtered`, `PUT /mentions/:id/override`, `POST
+ * /mentions/dismiss` and `GET /mentions/classification` for `MissionControlStub`, for the e2e tests' one person, in
  * memory. Three judged mentions start out, one the classifier shows and two it hides.
  * `POST /mentions/__stub/budget-used` spends the month's mention budget and
  * `POST /mentions/__stub/unconfigured` takes the OpenAI key away.
@@ -21,6 +25,17 @@ export class MentionsStub {
   private mentions: StubMention[] = StubMentions.initial();
   private budgetUsed = false;
   private configured = true;
+  private readonly dismissed: (props: {
+    provider: string;
+    externalId: string;
+  }) => void;
+
+  /** `dismissed` is told which mention was hidden by a dismissal, so the Needs you stub can close its item as Mission Control does. */
+  constructor(props: {
+    dismissed: (props: { provider: string; externalId: string }) => void;
+  }) {
+    this.dismissed = props.dismissed;
+  }
 
   reset(): void {
     this.mentions = StubMentions.initial();
@@ -79,11 +94,32 @@ export class MentionsStub {
         },
       };
     }
+    if (props.pathname === '/mentions/dismiss' && props.method === 'POST') {
+      return this.dismisses(props.body);
+    }
     const overriding = overridePath.exec(props.pathname);
     if (overriding !== null && props.method === 'PUT') {
       return this.overrides(overriding[1] ?? '', props.body);
     }
     return { status: 404, body: { code: 'NOT_FOUND' } };
+  }
+
+  private dismisses(body: string): StubJson {
+    const key = dismissalSchema.safeParse(JSON.parse(body || '{}'));
+    if (!key.success) {
+      return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
+    }
+    const mention = this.mentions.find(
+      (held) =>
+        held.provider === key.data.provider &&
+        held.externalId === key.data.externalId,
+    );
+    if (mention === undefined) {
+      return { status: 404, body: { code: 'MENTION_NOT_FOUND' } };
+    }
+    mention.override = 'hide';
+    this.dismissed(key.data);
+    return { status: 200, body: this.shownAs(mention) };
   }
 
   private overrides(id: string, body: string): StubJson {
@@ -100,7 +136,7 @@ export class MentionsStub {
   }
 
   private shownAs(mention: StubMention) {
-    const { classifierShows, ...rest } = mention;
+    const { classifierShows, externalId: _externalId, ...rest } = mention;
     return {
       ...rest,
       shown:

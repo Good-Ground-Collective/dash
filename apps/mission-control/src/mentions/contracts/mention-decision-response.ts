@@ -15,6 +15,15 @@ const scoreAnswerSchema = z.object({
     .describe(
       'The probability-weighted average of the level indices, which start at 0, so it can fall between two levels.',
     ),
+  probabilities: z
+    .array(
+      z.object({
+        value: z.int().nonnegative(),
+        probability: z.number().min(0).max(1),
+      }),
+    )
+    .optional()
+    .describe('One entry per level, keyed by the level index.'),
 });
 
 const refusalAnswerSchema = z.object({

@@ -12,6 +12,7 @@ const repositoryPropsSchema = z.object({
 /** One call's spend as the classification records it. */
 export interface NewMentionSpend {
   userId: string;
+  mentionId: string;
   status: 'classified' | 'failed';
   model: string | null;
   tokens: BriefingTokens;
@@ -20,7 +21,7 @@ export interface NewMentionSpend {
 }
 
 export interface MentionSpendRepository {
-  /** Stores what one call to the Decisions API cost. */
+  /** Stores what one call to the Decisions API cost. A call already stored for the same mention at the same moment is not stored again. */
   record(spend: NewMentionSpend): Promise<void>;
   /** Micro-USD spent on judging mentions at or after `since`, failed attempts included. */
   spentSince(props: { since: Date }): Promise<number>;
@@ -34,15 +35,21 @@ export class DrizzleMentionSpendRepository implements MentionSpendRepository {
   }
 
   async record(spend: NewMentionSpend): Promise<void> {
-    await this.database.orm.insert(mentionSpendTable).values({
-      userId: spend.userId,
-      status: spend.status,
-      model: spend.model,
-      inputTokens: spend.tokens.input,
-      cachedInputTokens: spend.tokens.cachedInput,
-      costMicroUsd: spend.costMicroUsd,
-      spentAt: spend.spentAt,
-    });
+    await this.database.orm
+      .insert(mentionSpendTable)
+      .values({
+        userId: spend.userId,
+        mentionId: spend.mentionId,
+        status: spend.status,
+        model: spend.model,
+        inputTokens: spend.tokens.input,
+        cachedInputTokens: spend.tokens.cachedInput,
+        costMicroUsd: spend.costMicroUsd,
+        spentAt: spend.spentAt,
+      })
+      .onConflictDoNothing({
+        target: [mentionSpendTable.mentionId, mentionSpendTable.spentAt],
+      });
   }
 
   async spentSince(props: { since: Date }): Promise<number> {

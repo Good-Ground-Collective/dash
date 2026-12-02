@@ -61,7 +61,6 @@ import {
   type MentionClassifier,
   OpenAiMentionClassifier,
 } from '#src/mentions/services/mention-classifier/mention-classifier.ts';
-import { ClassifierMentionJudge } from '#src/mentions/services/mention-judge/mention-judge.ts';
 import { CheckingMentionVerdictReview } from '#src/mentions/services/mention-verdict-review/mention-verdict-review.ts';
 import { WebhookMentionDeliveries } from '#src/mentions/services/mention-deliveries/mention-deliveries.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
@@ -132,11 +131,8 @@ export class MentionsModule implements HttpModule, WorkflowModule {
       verdicts: props.verdicts,
       spend: props.spend,
       attention: props.attention,
-      judging: new ClassifierMentionJudge({
-        mentions: props.mentions,
-        classifier: props.classifier,
-        budget: props.budget,
-      }),
+      classifier: props.classifier,
+      budget: props.budget,
     });
     this.classificationWorkflows = new MentionClassificationWorkflows({
       classification,
@@ -145,6 +141,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
       review: new CheckingMentionVerdictReview({
         verdicts: props.verdicts,
         classification,
+        mentions: props.mentions,
       }),
       budget: props.budget,
       ownerTimeZone: props.ownerTimeZone,

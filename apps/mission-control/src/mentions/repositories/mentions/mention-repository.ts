@@ -33,8 +33,14 @@ export interface MentionRepository {
   forUser(props: { userId: string }): Promise<StoredMention[]>;
   /** The mention with this id, or `null` when there is none. */
   find(props: { id: string }): Promise<StoredMention | null>;
-  /** The text of the latest earlier mention the person holds on the same issue, pull request or ticket, which is the comment this one most likely answers. `null` when they hold none. */
-  previousInThread(props: {
+  /** The mention the person holds under the provider's id, or `null` when they hold none. */
+  heldBy(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalId: string;
+  }): Promise<StoredMention | null>;
+  /** The text of the latest earlier mention the person holds on the same issue, pull request or ticket. It is not necessarily the previous comment in the thread, since comments that did not name the person are not stored, but it is the closest context there is. `null` when they hold none. */
+  earlierOnSubject(props: {
     userId: string;
     subject: string;
     before: Date;
@@ -154,7 +160,25 @@ export class DrizzleMentionRepository implements MentionRepository {
     return row === undefined ? null : MentionRows.stored(row);
   }
 
-  async previousInThread(props: {
+  async heldBy(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalId: string;
+  }): Promise<StoredMention | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(mentionTable)
+      .where(
+        and(
+          eq(mentionTable.userId, props.userId),
+          eq(mentionTable.provider, props.provider),
+          eq(mentionTable.externalId, props.externalId),
+        ),
+      );
+    return row === undefined ? null : MentionRows.stored(row);
+  }
+
+  async earlierOnSubject(props: {
     userId: string;
     subject: string;
     before: Date;

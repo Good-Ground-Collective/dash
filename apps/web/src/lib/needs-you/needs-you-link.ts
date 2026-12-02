@@ -1,4 +1,5 @@
 import { AgentSessionLink } from '#lib/agents/agent-session-link.ts';
+import { MentionWording } from '#lib/mentions/mention-wording.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 
 /** Where a Needs you row sends the person: an agent's session, an orphaned objective on the objectives panel, a Jira issue on its Jira site, a failing run on GitHub, or a mention on the provider it was written on. */
@@ -26,9 +27,7 @@ export class NeedsYouLink {
       return `Open run #${String(item.workflow.runNumber)} on ${item.workflow.branch}`;
     }
     if (item.kind === 'mention') {
-      return item.mention.provider === 'jira'
-        ? 'Open in Jira'
-        : 'Open on GitHub';
+      return MentionWording.link(item.mention.provider);
     }
     return 'Go to session';
   }

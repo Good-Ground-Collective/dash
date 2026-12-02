@@ -72,6 +72,17 @@ export const mentionOverrideSchema = z.object({
     ),
 });
 
+/** `POST /mentions/dismiss`: the Dismiss on a Needs you mention. */
+export const mentionDismissalSchema = z.object({
+  provider: z.enum(['github', 'jira']),
+  externalId: z
+    .string()
+    .min(1)
+    .describe(
+      'The provider’s id for the mention, as the Needs you item carries it. The mention is hidden for the person who is signed in, and stays hidden however it is edited.',
+    ),
+});
+
 export type FilteredMention = z.infer<typeof filteredMentionSchema>;
 export type FilteredMentions = z.infer<typeof filteredMentionsSchema>;
 export type MentionOverride = z.infer<typeof mentionOverrideSchema>;

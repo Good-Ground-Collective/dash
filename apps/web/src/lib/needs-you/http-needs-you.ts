@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 import {
+  type FilteredMention,
+  filteredMentionSchema,
+} from '#lib/api/mentions/mention-contracts.ts';
+import {
   type AgentNeedsYouItem,
   agentNeedsYouItemSchema,
   type NeedsYouItem,
@@ -26,9 +30,14 @@ export interface NeedsYouReads {
 export interface NeedsYouDismissals {
   /** Clears a lost agent's item for good, as the Agents page's Dismiss does, and answers it resolved. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
   dismiss(props: { id: string }): Promise<AgentNeedsYouItem>;
+  /** Hides the mention behind a Needs you item for good, with the same Hide as Settings → Filtered mentions, so it stays closed however the mention is edited. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
+  dismissMention(props: {
+    provider: string;
+    externalId: string;
+  }): Promise<FilteredMention>;
 }
 
-/** Calls Mission Control's `GET /api/needs-you` and `POST /api/needs-you/:id/dismiss` with credentials. */
+/** Calls Mission Control's `GET /api/needs-you` `POST /api/needs-you/:id/dismiss` and `POST /mentions/dismiss` with credentials. */
 export class HttpNeedsYou implements NeedsYouReads, NeedsYouDismissals {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -61,6 +70,31 @@ export class HttpNeedsYou implements NeedsYouReads, NeedsYouDismissals {
       path,
       response,
       schema: agentNeedsYouItemSchema,
+    });
+  }
+
+  async dismissMention(props: {
+    provider: string;
+    externalId: string;
+  }): Promise<FilteredMention> {
+    const path = 'mentions/dismiss';
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        provider: props.provider,
+        externalId: props.externalId,
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: filteredMentionSchema,
     });
   }
 

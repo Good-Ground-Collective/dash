@@ -117,3 +117,10 @@ describe('MentionWording verdicts', () => {
     );
   });
 });
+
+describe('MentionWording link', () => {
+  it('words the link to a GitHub mention and to a Jira one the same wherever it shows', () => {
+    expect(MentionWording.link('github')).toBe('Open on GitHub');
+    expect(MentionWording.link('jira')).toBe('Open in Jira');
+  });
+});

@@ -19,6 +19,7 @@ export const classified: Extract<NewMentionVerdict, { outcome: 'classified' }> =
     actionableProbability: 0.4,
     urgencyScore: 1.2,
     urgency: 2,
+    urgencyProbabilities: [0.1, 0.6, 0.2, 0.05, 0.05],
     model: 'gpt-6-luna',
     decidedAt,
   };
@@ -50,6 +51,7 @@ export class VerdictsDatabase {
   /** Empties the database to Ada and her Jira site. */
   async reset(): Promise<void> {
     await this.store.reset();
+    await this.store.database.orm.execute('delete from mention_spend');
     await this.store.addJiraSite({
       id: mentionConnections.jiraSite,
       connectedBy: mentionPeople.ada,

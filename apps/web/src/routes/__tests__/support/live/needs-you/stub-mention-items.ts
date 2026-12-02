@@ -4,6 +4,7 @@ export interface StubMentionNeedsYouItem {
   kind: 'mention';
   mention: {
     provider: string;
+    externalId: string;
     author: string;
     excerpt: string;
     url: string;
@@ -25,6 +26,7 @@ export class StubMentionItems {
       kind: 'mention',
       mention: {
         provider: 'github',
+        externalId: props.urgent ? 'IC_urgent' : 'IC_calm',
         author: props.urgent ? 'Grace Example' : 'Linus Example',
         excerpt: props.urgent
           ? 'Production checkout is failing. Can you approve the hotfix?'

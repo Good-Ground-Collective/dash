@@ -13,7 +13,11 @@ export class LiveStubs {
   private readonly briefings = new BriefingsStub({ events: this.events });
   private readonly needsYou = new NeedsYouStub({ events: this.events });
   private readonly summaries = new SummariesStub();
-  private readonly mentions = new MentionsStub();
+  private readonly mentions = new MentionsStub({
+    dismissed: (mention) => {
+      this.needsYou.dismissMention(mention);
+    },
+  });
   private readonly agents = new AgentsStub({
     events: this.events,
     alsoReported: () =>

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
+import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
+import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
 const wire = {
   items: [
@@ -123,5 +126,106 @@ describe('HttpNeedsYou dismiss', () => {
       status: 403,
       code: 'NEEDS_YOU_ITEM_NOT_YOURS',
     });
+  });
+});
+
+const hidden = {
+  id: '5d6b5b1c-0000-4c1a-9a51-2f1f6a3c0001',
+  provider: 'github',
+  author: 'Grace Example',
+  excerpt: 'Could you review the cart change before Friday?',
+  url: 'https://github.com/acme-widgets/storefront/issues/3#issuecomment-1',
+  subject: 'acme-widgets/storefront#3 Fix the cart',
+  mentionedAt: '2026-11-27T11:00:00.000+00:00',
+  shown: false,
+  override: 'hide',
+  verdict: {
+    outcome: 'classified',
+    fallbackReason: null,
+    actionableProbability: 0.9,
+    urgency: 3,
+    model: 'gpt-6-luna',
+    decidedAt: '2026-11-27T11:05:00.000+00:00',
+  },
+};
+
+describe('HttpNeedsYou dismissMention', () => {
+  it('posts the provider and id of the mention with credentials and answers it hidden', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json(hidden),
+    });
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: recording.fetch,
+    });
+
+    const dismissed = await needsYou.dismissMention({
+      provider: 'github',
+      externalId: 'IC_kwDOExample1',
+    });
+
+    expect(recording.calls[0]?.url).toBe(
+      'https://api.example.test/mc/mentions/dismiss',
+    );
+    expect(recording.calls[0]?.init).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+      body: JSON.stringify({
+        provider: 'github',
+        externalId: 'IC_kwDOExample1',
+      }),
+    });
+    expect(dismissed).toMatchObject({ shown: false, override: 'hide' });
+  });
+});
+
+describe('LiveNeedsYou dismissing a mention over HTTP', () => {
+  it('drops the item from the feed at once when the dismissal is accepted, and keeps it when refused', async () => {
+    const mentioned = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-000000000020',
+      openedAt: '2026-11-27T12:05:00.000Z',
+    });
+    let accept = false;
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          accept
+            ? Response.json(hidden)
+            : Response.json({ code: 'UNAVAILABLE' }, { status: 503 }),
+      }).fetch,
+    });
+    const feed = new LiveNeedsYou({
+      initial: [mentioned],
+      stream: new BrowserLiveEventStream({
+        baseUrl: 'https://api.example.test',
+      }),
+      reads: needsYou,
+      dismissals: needsYou,
+    });
+
+    await expect(feed.dismissMention(mentioned)).rejects.toBeInstanceOf(
+      MissionControlError,
+    );
+    expect(feed.items).toEqual([mentioned]);
+
+    accept = true;
+    await feed.dismissMention(mentioned);
+
+    expect(feed.items).toEqual([]);
+  });
+
+  it('rejects with Mission Control’s code when it refuses', async () => {
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({ code: 'MENTION_NOT_FOUND' }, { status: 404 }),
+      }).fetch,
+    });
+
+    await expect(
+      needsYou.dismissMention({ provider: 'github', externalId: 'IC_gone' }),
+    ).rejects.toMatchObject({ status: 404, code: 'MENTION_NOT_FOUND' });
   });
 });

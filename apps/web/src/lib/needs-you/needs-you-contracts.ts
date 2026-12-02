@@ -163,6 +163,10 @@ export const mentionNeedsYouItemSchema = z.object({
   kind: z.literal('mention'),
   mention: z.object({
     provider: z.string().min(1).describe('`github` or `jira`.'),
+    externalId: z
+      .string()
+      .min(1)
+      .describe('The provider’s id for it, which names it to dismiss it.'),
     author: z
       .string()
       .min(1)

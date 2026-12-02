@@ -47,7 +47,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(databaseUrl === null)(
-  'MentionVerdictPending what is left to judge',
+  'DueMentionQuery what is left to judge',
   () => {
     it('lists a mention never judged, and not one judged and marked classified', async () => {
       const { verdicts, store, mention } = VerdictsDatabase.required(opened);
@@ -109,58 +109,59 @@ describe.skipIf(databaseUrl === null)(
   },
 );
 
-describe.skipIf(databaseUrl === null)(
-  'MentionVerdictPending trying again',
-  () => {
-    it('waits twice as long after each failure and gives up after the allowed attempts', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
-      const held = await mention();
-      const settleFailure = async () =>
-        verdicts.settle({ mentionId: held.id, verdict: failed });
-
-      await settleFailure();
-      expect(await Due.ids({ retryUnjudged: true, minutesAfter: 9 })).toEqual(
-        [],
-      );
-      expect(await Due.ids({ retryUnjudged: true, minutesAfter: 10 })).toEqual([
-        held.id,
-      ]);
-
-      await settleFailure();
-      expect(await Due.ids({ retryUnjudged: true, minutesAfter: 19 })).toEqual(
-        [],
-      );
-      expect(await Due.ids({ retryUnjudged: true, minutesAfter: 20 })).toEqual([
-        held.id,
-      ]);
-
-      await settleFailure();
-      expect(await Due.ids({ retryUnjudged: true, minutesAfter: 600 })).toEqual(
-        [],
-      );
-    });
-
-    it('waits 30 minutes before judging again a mention shown unjudged, and only while judging is on', async () => {
-      const { verdicts, mention } = VerdictsDatabase.required(opened);
-      const held = await mention();
-      await verdicts.settle({
+describe.skipIf(databaseUrl === null)('DueMentionQuery trying again', () => {
+  it('waits twice as long after each failure and gives up after the allowed attempts', async () => {
+    const { verdicts, mention } = VerdictsDatabase.required(opened);
+    const held = await mention();
+    const failAt = async (minutesAfter: number) =>
+      verdicts.settle({
         mentionId: held.id,
         verdict: {
-          outcome: 'unclassified',
-          fallbackReason: 'budget_reached',
-          decidedAt,
+          ...failed,
+          decidedAt: new Date(decidedAt.getTime() + minutesAfter * 60_000),
         },
       });
 
-      expect(await Due.ids({ retryUnjudged: true, minutesAfter: 29 })).toEqual(
-        [],
-      );
-      expect(await Due.ids({ retryUnjudged: true, minutesAfter: 30 })).toEqual([
-        held.id,
-      ]);
-      expect(
-        await Due.ids({ retryUnjudged: false, minutesAfter: 600 }),
-      ).toEqual([]);
+    await failAt(0);
+    expect(await Due.ids({ retryUnjudged: true, minutesAfter: 9 })).toEqual([]);
+    expect(await Due.ids({ retryUnjudged: true, minutesAfter: 10 })).toEqual([
+      held.id,
+    ]);
+
+    await failAt(10);
+    expect(await Due.ids({ retryUnjudged: true, minutesAfter: 29 })).toEqual(
+      [],
+    );
+    expect(await Due.ids({ retryUnjudged: true, minutesAfter: 30 })).toEqual([
+      held.id,
+    ]);
+
+    await failAt(30);
+    expect(await Due.ids({ retryUnjudged: true, minutesAfter: 600 })).toEqual(
+      [],
+    );
+  });
+
+  it('waits 30 minutes before judging again a mention shown unjudged, and only while judging is on', async () => {
+    const { verdicts, mention } = VerdictsDatabase.required(opened);
+    const held = await mention();
+    await verdicts.settle({
+      mentionId: held.id,
+      verdict: {
+        outcome: 'unclassified',
+        fallbackReason: 'budget_reached',
+        decidedAt,
+      },
     });
-  },
-);
+
+    expect(await Due.ids({ retryUnjudged: true, minutesAfter: 29 })).toEqual(
+      [],
+    );
+    expect(await Due.ids({ retryUnjudged: true, minutesAfter: 30 })).toEqual([
+      held.id,
+    ]);
+    expect(await Due.ids({ retryUnjudged: false, minutesAfter: 600 })).toEqual(
+      [],
+    );
+  });
+});

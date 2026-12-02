@@ -8,7 +8,7 @@ import type { MentionClassifier } from '#src/mentions/services/mention-classifie
 import { MentionDecisionInput } from '#src/mentions/services/mention-decision-input/mention-decision-input.ts';
 
 const classifierMentionJudgePropsSchema = z.object({
-  mentions: z.custom<Pick<MentionRepository, 'find' | 'previousInThread'>>(),
+  mentions: z.custom<Pick<MentionRepository, 'find' | 'earlierOnSubject'>>(),
   classifier: z
     .custom<MentionClassifier>()
     .nullable()
@@ -25,19 +25,13 @@ export interface JudgedText {
   judgment: MentionJudgment;
 }
 
-export interface MentionJudge {
+/** Judges a mention by asking the classifier, with the person's latest earlier mention on the same subject for context. Without a key, with the month's budget used up, or when the call fails, it says so instead of judging, and the mention is shown unjudged. */
+export class ClassifierMentionJudge {
   /** Whether mentions are judged at all, which takes an OpenAI key. */
-  readonly isConfigured: boolean;
-  /** Judges the mention as it reads now: with the Decisions API while there is a key and budget left, else without a call. `null` when the mention is gone. Nothing is stored, so a durable step can keep the answer. A model call that fails is an answer, not an error. */
-  judge(props: { mentionId: string; now: Date }): Promise<JudgedText | null>;
-}
-
-/** Judges a mention by asking the classifier, with the previous comment of its thread for context. Without a key, with the month's budget used up, or when the call fails, it says so instead of judging, and the mention is shown unjudged. */
-export class ClassifierMentionJudge implements MentionJudge {
   readonly isConfigured: boolean;
   private readonly mentions: Pick<
     MentionRepository,
-    'find' | 'previousInThread'
+    'find' | 'earlierOnSubject'
   >;
   private readonly classifier: MentionClassifier | null;
   private readonly budget: MentionBudget | null;
@@ -50,6 +44,7 @@ export class ClassifierMentionJudge implements MentionJudge {
     this.isConfigured = parsed.classifier !== null;
   }
 
+  /** Judges the mention as it reads now: with the Decisions API while there is a key and budget left, else without a call. `null` when the mention is gone. Nothing is stored, so a durable step can keep the answer. A model call that fails is an answer, not an error. */
   async judge(props: {
     mentionId: string;
     now: Date;
@@ -73,13 +68,13 @@ export class ClassifierMentionJudge implements MentionJudge {
       };
     }
 
-    const previousComment = await this.mentions.previousInThread({
+    const earlierMention = await this.mentions.earlierOnSubject({
       userId: mention.userId,
       subject: mention.subject,
       before: mention.mentionedAt,
       excluding: mention.id,
     });
-    const input = MentionDecisionInput.of({ mention, previousComment });
+    const input = MentionDecisionInput.of({ mention, earlierMention });
     try {
       return {
         text: mention.text,

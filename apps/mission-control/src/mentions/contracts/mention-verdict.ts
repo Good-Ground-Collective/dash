@@ -13,6 +13,8 @@ export interface MentionVerdict {
   actionableProbability: number | null;
   urgencyScore: number | null;
   urgency: number | null;
+  /** The probability of each of the five urgency levels, lowest first, when the response carried them. */
+  urgencyProbabilities: number[] | null;
   model: string | null;
   attempts: number;
   decidedAt: Date;

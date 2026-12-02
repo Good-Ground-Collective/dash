@@ -1,5 +1,7 @@
 export interface StubMention {
   id: string;
+  /** The provider's id the Needs you item of the same mention carries. */
+  externalId: string;
   provider: string;
   author: string;
   excerpt: string;
@@ -24,6 +26,7 @@ export class StubMentions {
     return [
       {
         id: 'c0000000-0000-4000-8000-000000000001',
+        externalId: 'IC_urgent',
         provider: 'github',
         author: 'Grace Example',
         excerpt: 'Could you review the cart change before Friday?',
@@ -36,6 +39,7 @@ export class StubMentions {
       },
       {
         id: 'c0000000-0000-4000-8000-000000000002',
+        externalId: 'IC_thanks',
         provider: 'github',
         author: 'Grace Example',
         excerpt: 'Thanks @ada-example, that fixed it!',
@@ -48,6 +52,7 @@ export class StubMentions {
       },
       {
         id: 'c0000000-0000-4000-8000-000000000003',
+        externalId: 'DL-10-comment-1',
         provider: 'jira',
         author: 'Grace Example',
         excerpt: 'FYI the deploy window moved to Thursday.',

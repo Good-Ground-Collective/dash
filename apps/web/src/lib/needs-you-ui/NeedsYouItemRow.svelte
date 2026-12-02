@@ -4,6 +4,7 @@
   import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
+  import DismissMention from '#lib/needs-you-ui/DismissMention.svelte';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import { SessionSummary } from '#lib/summaries/session-summary.ts';
   import { getSummaryPreference } from '#lib/summaries/summary-preference.ts';
@@ -83,6 +84,9 @@
         {NeedsYouLink.label(item)}
       </a>
     </p>
+    {#if NeedsYouItemKinds.mention(item)}
+      <DismissMention {item} />
+    {/if}
   </div>
 </li>
 

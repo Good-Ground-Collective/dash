@@ -107,8 +107,15 @@ describe('mention routes', () => {
       payload: { decision: 'show' },
     });
 
+    const dismissal = await app.inject({
+      method: 'POST',
+      url: '/mentions/dismiss',
+      payload: { provider: 'github', externalId: 'IC_default' },
+    });
+
     expect(reads.map(({ statusCode }) => statusCode)).toEqual([401, 401]);
     expect(override.statusCode).toBe(401);
+    expect(dismissal.statusCode).toBe(401);
   });
 
   it('lists what was judged with each verdict, and the threshold a call is made at', async () => {
@@ -162,7 +169,57 @@ describe('mention override route', () => {
     });
     expect(served.rig.attention.open).toHaveLength(1);
   });
+});
 
+describe('mention dismiss route', () => {
+  it('dismisses the mention behind a Needs you item on POST, hiding it for good', async () => {
+    const served = Setups.served();
+    served.rig.classifier.answer({ actionable: 0.9, urgency: 4 });
+    const mention = await served.rig.collect();
+    await served.rig.classify(mention.id);
+    const app = await served.start();
+
+    const post = await app.inject({
+      method: 'POST',
+      url: '/mentions/dismiss',
+      headers: { cookie: `session=${ada.userId}` },
+      payload: { provider: mention.provider, externalId: mention.externalId },
+    });
+    const listed = await served.get('/mentions/filtered');
+
+    expect(post.statusCode).toBe(200);
+    expect(post.json()).toMatchObject({
+      id: mention.id,
+      shown: false,
+      override: 'hide',
+    });
+    expect(listed.json()).toMatchObject({
+      mentions: [{ id: mention.id, shown: false, override: 'hide' }],
+    });
+    expect(served.rig.attention.open).toEqual([]);
+  });
+
+  it('answers 404 when dismissing a mention the person does not hold', async () => {
+    const served = Setups.served();
+    served.rig.classifier.answer({ actionable: 0.9, urgency: 4 });
+    const mention = await served.rig.collect();
+    await served.rig.classify(mention.id);
+
+    const response = await (
+      await served.start()
+    ).inject({
+      method: 'POST',
+      url: '/mentions/dismiss',
+      headers: { cookie: `session=${graceId}` },
+      payload: { provider: mention.provider, externalId: mention.externalId },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'MENTION_NOT_FOUND' });
+  });
+});
+
+describe('mention override route for another person', () => {
   it('answers 404 for a mention that is not the person’s own', async () => {
     const served = Setups.served();
     served.rig.classifier.answer({ actionable: 0.4, urgency: 2 });

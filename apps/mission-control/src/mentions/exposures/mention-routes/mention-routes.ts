@@ -8,6 +8,7 @@ import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts
 import {
   filteredMentionSchema,
   filteredMentionsSchema,
+  mentionDismissalSchema,
   mentionOverrideSchema,
 } from '#src/mentions/contracts/filtered-mentions.ts';
 import {
@@ -37,7 +38,8 @@ const mentionIdParamsSchema = z.object({ id: z.uuid() });
 /**
  * What the classifier made of the signed-in person's mentions. `GET /mentions/filtered` lists
  * them with their verdicts so the filter can be checked, `PUT /mentions/:id/override` shows
- * or hides one against the classifier's call, and `GET /mentions/classification` says where
+ * or hides one against the classifier's call, `POST /mentions/dismiss` hides the mention
+ * behind a Needs you item, and `GET /mentions/classification` says where
  * the month's budget stands and whether mentions are being shown without being judged.
  */
 export class MentionRoutes {
@@ -80,6 +82,23 @@ export class MentionRoutes {
           userId: await this.signedIn(request),
           mentionId: request.params.id,
           decision: request.body.decision,
+          now: new Date(),
+        }),
+    );
+
+    app.post(
+      '/mentions/dismiss',
+      {
+        schema: {
+          body: mentionDismissalSchema,
+          response: { 200: filteredMentionSchema },
+        },
+      },
+      async (request) =>
+        this.review.dismiss({
+          userId: await this.signedIn(request),
+          provider: request.body.provider,
+          externalId: request.body.externalId,
           now: new Date(),
         }),
     );

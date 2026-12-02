@@ -9,7 +9,7 @@ import type {
 import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
 import { MentionRows } from '#src/mentions/repositories/mentions/mention-rows.ts';
 import { mentionTable } from '#src/mentions/repositories/mentions/mentions-table.ts';
-import { MentionVerdictPending } from '#src/mentions/repositories/mention-verdicts/mention-verdict-pending.ts';
+import { DueMentionQuery } from '#src/mentions/repositories/mention-verdicts/due-mention-query.ts';
 import { mentionVerdictTable } from '#src/mentions/repositories/mention-verdicts/mention-verdicts-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -24,6 +24,7 @@ export type NewMentionVerdict =
       actionableProbability: number;
       urgencyScore: number;
       urgency: number;
+      urgencyProbabilities: number[] | null;
       model: string;
       decidedAt: Date;
     }
@@ -47,7 +48,7 @@ export interface MentionVerdictRepository {
     retryUnjudged: boolean;
     now: Date;
   }): Promise<string[]>;
-  /** Keeps what judging the mention came to and answers the verdict, with the person's override as it stood. A failed call counts as an attempt, a judged one clears the count, and a mention shown unjudged leaves it. */
+  /** Keeps what judging the mention came to and answers the verdict, with the person's override as it stood. A failed call counts as an attempt unless the stored verdict was decided at the same moment, which is the same judgment settled again; a judged one clears the count, and a mention shown unjudged leaves it. */
   settle(props: {
     mentionId: string;
     verdict: NewMentionVerdict;
@@ -81,7 +82,7 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
     retryUnjudged: boolean;
     now: Date;
   }): Promise<string[]> {
-    return MentionVerdictPending.ids({ database: this.database, ...props });
+    return DueMentionQuery.ids({ database: this.database, ...props });
   }
 
   async settle(props: {
@@ -99,6 +100,7 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
       actionableProbability: judged ? verdict.actionableProbability : null,
       urgencyScore: judged ? verdict.urgencyScore : null,
       urgency: judged ? verdict.urgency : null,
+      urgencyProbabilities: judged ? verdict.urgencyProbabilities : null,
       model: judged ? verdict.model : null,
       decidedAt: verdict.decidedAt,
     };
@@ -106,7 +108,7 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
     const attempts = judged
       ? sql`0`
       : failed
-        ? sql`${mentionVerdictTable.attempts} + 1`
+        ? sql`case when ${mentionVerdictTable.decidedAt} is distinct from excluded.decided_at then ${mentionVerdictTable.attempts} + 1 else ${mentionVerdictTable.attempts} end`
         : sql`${mentionVerdictTable.attempts}`;
     const [row] = await this.database.orm
       .insert(mentionVerdictTable)

@@ -3,6 +3,7 @@ import {
   check,
   doublePrecision,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -14,7 +15,7 @@ import { mentionTable } from '#src/mentions/repositories/mentions/mentions-table
 /**
  * What the classifier made of a stored mention, one row per mention, and what the person
  * decided about it. A judged mention (`classified`) carries the probability that it asks
- * something of the person, the urgency from 1 to 5, the model and when it was judged. A
+ * something of the person, the urgency from 1 to 5 and, when the response gave them, the probability of each urgency level, the model and when it was judged. A
  * mention that could not be judged (`unclassified`) says why in `fallback_reason` and counts
  * as shown. A later judgment of an edited mention overwrites the numbers and keeps the
  * person's `override`, so a call they corrected stays corrected. The row goes with its mention.
@@ -34,6 +35,7 @@ export const mentionVerdictTable = pgTable(
     actionableProbability: doublePrecision('actionable_probability'),
     urgencyScore: doublePrecision('urgency_score'),
     urgency: integer('urgency'),
+    urgencyProbabilities: jsonb('urgency_probabilities').$type<number[]>(),
     model: text('model'),
     attempts: integer('attempts').notNull().default(0),
     decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),

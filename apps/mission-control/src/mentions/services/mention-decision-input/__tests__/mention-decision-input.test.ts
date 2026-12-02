@@ -12,13 +12,13 @@ const mention = {
 class Sent {
   static of(props: {
     text?: string;
-    previousComment?: string | null;
+    earlierMention?: string | null;
     subject?: string;
   }): {
     subject: string;
     author: string;
     kind: string;
-    previousComment: string | null;
+    earlierMention: string | null;
     text: string;
   } {
     return JSON.parse(
@@ -28,31 +28,31 @@ class Sent {
           text: props.text ?? mention.text,
           subject: props.subject ?? mention.subject,
         },
-        previousComment: props.previousComment ?? null,
+        earlierMention: props.earlierMention ?? null,
       }),
     );
   }
 }
 
 describe('MentionDecisionInput what is sent', () => {
-  it('sends the text with the subject, author, kind and the previous comment', () => {
-    expect(Sent.of({ previousComment: 'Is the cart fixed yet?' })).toEqual({
+  it('sends the text with the subject, author, kind and the earlier mention', () => {
+    expect(Sent.of({ earlierMention: 'Is the cart fixed yet?' })).toEqual({
       subject: 'acme-widgets/storefront#12 Fix the cart',
       author: 'Grace Example',
       kind: 'comment',
-      previousComment: 'Is the cart fixed yet?',
+      earlierMention: 'Is the cart fixed yet?',
       text: 'Could @ada-example take a look at this?',
     });
   });
 
-  it('sends no previous comment when the thread has none', () => {
-    expect(Sent.of({}).previousComment).toBeNull();
+  it('sends no earlier mention when there is none', () => {
+    expect(Sent.of({}).earlierMention).toBeNull();
   });
 
   it('never sends more than 4 kB, cutting the text and keeping the rest', () => {
     const input = MentionDecisionInput.of({
       mention: { ...mention, text: `@ada-example ${'é'.repeat(10_000)}` },
-      previousComment: 'p'.repeat(5000),
+      earlierMention: 'p'.repeat(5000),
     });
 
     expect(Buffer.byteLength(input, 'utf8')).toBeLessThanOrEqual(4096);
@@ -72,7 +72,7 @@ describe('MentionDecisionInput what is sent', () => {
   it('keeps the input within 4 kB when the text is full of characters JSON escapes', () => {
     const input = MentionDecisionInput.of({
       mention: { ...mention, text: '"\n'.repeat(5000) },
-      previousComment: '"\n'.repeat(5000),
+      earlierMention: '"\n'.repeat(5000),
     });
 
     expect(Buffer.byteLength(input, 'utf8')).toBeLessThanOrEqual(4096);
@@ -102,7 +102,9 @@ describe('MentionDecisionInput what is left out', () => {
     expect(text).toContain('Thanks');
     expect(text).not.toMatch(/const total|diff --git|@@|\+\+\+/u);
   });
+});
 
+describe('MentionDecisionInput what is redacted', () => {
   it.each([
     ['a GitHub token', 'use ghp_abcdefghijklmnopqrstuvwxyz0123456789 here'],
     [
@@ -129,16 +131,50 @@ describe('MentionDecisionInput what is left out', () => {
 
     expect(text).toContain('[redacted]');
     expect(text).not.toMatch(
-      /ghp_|github_pat_|sk-abc|AKIA|abcdefghijklmnopqrstuvwxyz012345|hunter2|eyJ|MIIE/u,
+      /ghp_|github_pat_|sk-abc|AKIA|abcdefghijklmnopqrstuvwxyz012345|hunter2|eyJ|MIIE|ATATT|sk_live|rk_test|AIza|npm_|xox[be]-|a1a1a1/u,
+    );
+  });
+});
+
+describe('MentionDecisionInput what is redacted of other services', () => {
+  it.each([
+    [
+      'an Atlassian API token',
+      `token ${['ATAT', 'T3xFfGF0'].join('')}${'a1'.repeat(15)}`,
+    ],
+    [
+      'a live Stripe-style key',
+      `key ${['sk', 'live', ''].join('_')}${'a1'.repeat(10)}`,
+    ],
+    [
+      'a test restricted key',
+      `key ${['rk', 'test', ''].join('_')}${'a1'.repeat(10)}`,
+    ],
+    ['a Google API key', `key ${['AI', 'za'].join('')}${'a1'.repeat(18)}`],
+    ['an npm token', `${['npm', ''].join('_')}${'a1'.repeat(18)}`],
+    [
+      'a Slack bot token',
+      `${['xox', 'b-'].join('')}${'1234567890-'.repeat(2)}abcdef`,
+    ],
+    [
+      'a Slack app-level token',
+      `${['xox', 'e-'].join('')}${'1234567890-'.repeat(2)}abcdef`,
+    ],
+  ])('redacts %s', (_name, secret) => {
+    const { text } = Sent.of({ text: `@ada-example ${secret}` });
+
+    expect(text).toContain('[redacted]');
+    expect(text).not.toMatch(
+      /ATATT|sk_live|rk_test|AIza|npm_|xox[be]-|a1a1a1/u,
     );
   });
 
-  it('redacts secrets in the previous comment and the subject too', () => {
+  it('redacts secrets in the earlier mention and the subject too', () => {
     const sent = Sent.of({
-      previousComment: 'token = ghp_abcdefghijklmnopqrstuvwxyz0123456789',
+      earlierMention: 'token = ghp_abcdefghijklmnopqrstuvwxyz0123456789',
     });
 
-    expect(sent.previousComment).toBe('[redacted]');
+    expect(sent.earlierMention).toBe('[redacted]');
   });
 
   it('drops control characters', () => {

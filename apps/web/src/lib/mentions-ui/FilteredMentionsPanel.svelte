@@ -97,7 +97,7 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              Open on {mention.provider === 'jira' ? 'Jira' : 'GitHub'}
+              {MentionWording.link(mention.provider)}
             </a>
           </p>
         </li>

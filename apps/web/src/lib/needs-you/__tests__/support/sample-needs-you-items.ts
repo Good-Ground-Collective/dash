@@ -123,6 +123,7 @@ export class SampleNeedsYouItems {
       kind: 'mention',
       mention: {
         provider: 'github',
+        externalId: 'IC_kwDOExample1',
         author: props.author ?? 'Grace Example',
         excerpt:
           props.excerpt ?? 'Could you review the cart change before Friday?',

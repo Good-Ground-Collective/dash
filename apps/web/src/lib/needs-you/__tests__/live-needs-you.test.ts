@@ -33,7 +33,6 @@ describe('LiveNeedsYou', () => {
     const { feed } = Following.of({ initial: [first] });
 
     expect(feed.items).toEqual([first]);
-    expect(feed.items).toHaveLength(1);
   });
 
   it('adds an item when it opens and removes it when it resolves, with the list following', () => {
@@ -49,14 +48,12 @@ describe('LiveNeedsYou', () => {
       data: Wire.frame(second),
     });
     expect(feed.items.map((item) => item.id)).toEqual([second.id, first.id]);
-    expect(feed.items).toHaveLength(2);
 
     FakeEventSource.latest().send({
       type: 'needs-you.resolved',
       data: Wire.frame(SampleNeedsYouItems.resolved(second)),
     });
     expect(feed.items.map((item) => item.id)).toEqual([first.id]);
-    expect(feed.items).toHaveLength(1);
   });
 
   it('ignores an event that is not an item', () => {
@@ -102,7 +99,6 @@ describe('LiveNeedsYou dismiss', () => {
     expect(feed.lostSession(lost)).toBeNull();
     expect(dismissals.requested).toEqual([lost.id]);
     expect(feed.items.map((item) => item.id)).toEqual([first.id]);
-    expect(feed.items).toHaveLength(1);
   });
 
   it('keeps the item listed and rejects when Mission Control refuses', async () => {

@@ -48,6 +48,11 @@ export class MentionWording {
     return null;
   }
 
+  /** The link out to the mention on its provider, as Needs you and Settings both word it. */
+  static link(provider: string): 'Open in Jira' | 'Open on GitHub' {
+    return provider === 'jira' ? 'Open in Jira' : 'Open on GitHub';
+  }
+
   static unavailable(): string {
     return 'Mentions could not be loaded. Try again in a moment.';
   }

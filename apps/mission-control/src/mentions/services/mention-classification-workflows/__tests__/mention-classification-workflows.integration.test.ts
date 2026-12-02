@@ -15,7 +15,11 @@ const databaseName = 'dash_test_mention_classification_workflows';
 const fiveMinutesMilliseconds = 5 * 60 * 1000;
 
 let runtime: DbosWorkflowRuntime | undefined;
-let lastTickAt = new Date('2026-12-02T10:00:00Z');
+/** The ticks run an hour ahead of the clock the workflow judges by, so a failed call's wait is over by the next tick. */
+let lastTickAt = new Date(
+  Math.ceil((Date.now() + 60 * 60 * 1000) / fiveMinutesMilliseconds) *
+    fiveMinutesMilliseconds,
+);
 
 class Ticks {
   /** Runs the schedule's next tick through DBOS and waits for every judgment it enqueued. */

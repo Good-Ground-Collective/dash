@@ -82,6 +82,7 @@ const settingsSections = [
   { href: '/settings/service-accounts', label: 'Service accounts' },
   { href: '/settings/benches', label: 'Benches' },
   { href: '/settings/summaries', label: 'Session summaries' },
+  { href: '/settings/filtered-mentions', label: 'Filtered mentions' },
   { href: '/settings/briefings', label: 'Spend' },
 ] as const;
 
@@ -95,6 +96,7 @@ test('the settings sidebar groups the sections and marks the current one', async
     'Jira',
     'Objectives',
     'Agents',
+    'Mentions',
     'Briefings',
   ]) {
     await expect(sidebar.getByText(group, { exact: true })).toBeVisible();

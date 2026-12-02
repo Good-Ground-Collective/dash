@@ -27,7 +27,6 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await opened?.reset();
-  await opened?.store.database.orm.execute('delete from mention_spend');
 });
 
 afterAll(async () => {
@@ -36,7 +35,8 @@ afterAll(async () => {
 
 describe.skipIf(databaseUrl === null)('DrizzleMentionSpendRepository', () => {
   it('adds up what was spent since a moment, failed calls included', async () => {
-    const { spend } = VerdictsDatabase.required(opened);
+    const { spend, mention } = VerdictsDatabase.required(opened);
+    const held = await mention();
     const record = async (props: {
       status: 'classified' | 'failed';
       costMicroUsd: number;
@@ -44,6 +44,7 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSpendRepository', () => {
     }) =>
       spend.record({
         userId: mentionPeople.ada,
+        mentionId: held.id,
         status: props.status,
         model: 'gpt-6-luna',
         tokens,
@@ -69,5 +70,30 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSpendRepository', () => {
     expect(
       await spend.spentSince({ since: new Date('2026-12-01T00:00:00.000Z') }),
     ).toBe(100);
+  });
+
+  it('meters a call once however often it is recorded for the same mention and moment', async () => {
+    const { spend, mention } = VerdictsDatabase.required(opened);
+    const held = await mention();
+    const call = {
+      userId: mentionPeople.ada,
+      mentionId: held.id,
+      status: 'failed' as const,
+      model: null,
+      tokens,
+      costMicroUsd: 40,
+      spentAt: new Date('2026-12-02T10:00:00.000Z'),
+    };
+
+    await spend.record(call);
+    await spend.record(call);
+    await spend.record({
+      ...call,
+      spentAt: new Date('2026-12-02T10:10:00.000Z'),
+    });
+
+    expect(
+      await spend.spentSince({ since: new Date('2026-12-01T00:00:00.000Z') }),
+    ).toBe(80);
   });
 });

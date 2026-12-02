@@ -6,6 +6,13 @@ import {
 } from '#src/mentions/__tests__/support/classification/classification-rig.ts';
 import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 
+class Times {
+  /** A moment after the rig's judging time. */
+  static minutesAfter(minutes: number): Date {
+    return new Date(classifiedAt.getTime() + minutes * 60_000);
+  }
+}
+
 describe('ClassifierMentionJudge without an OpenAI key', () => {
   it('shows the mention without a call and keeps it to be judged once a key is set', async () => {
     const rig = new ClassificationRig({ configured: false });
@@ -51,9 +58,11 @@ describe('ClassifierMentionJudge when the monthly budget is used up', () => {
     await rig.classify(mention.id);
     rig.budget.reached = false;
     rig.classifier.answer({ actionable: 0.1, urgency: 1 });
+    const later = Times.minutesAfter(30);
 
-    expect(await rig.pending()).toEqual([mention.id]);
-    await rig.classify(mention.id);
+    expect(await rig.pending(Times.minutesAfter(29))).toEqual([]);
+    expect(await rig.pending(later)).toEqual([mention.id]);
+    await rig.classify(mention.id, later);
 
     expect(rig.attention.open).toEqual([]);
     expect(rig.verdicts.kept.get(mention.id)).toMatchObject({
@@ -79,7 +88,8 @@ describe('ClassifierMentionJudge when a call fails', () => {
         attempts: 1,
       });
       expect(rig.mentions.kept[0]?.classifiedAt).toBeNull();
-      expect(await rig.pending()).toEqual([mention.id]);
+      expect(await rig.pending(Times.minutesAfter(9))).toEqual([]);
+      expect(await rig.pending(Times.minutesAfter(10))).toEqual([mention.id]);
     },
   );
 

@@ -112,6 +112,9 @@ export class OpenAiMentionClassifier implements MentionClassifier {
       model: response.model,
       actionableProbability: actionable.probability,
       urgencyScore: urgency.score,
+      urgencyProbabilities: OpenAiMentionClassifier.levelProbabilities(
+        urgency.probabilities,
+      ),
       urgency: Math.min(
         urgencyLevelCount,
         Math.max(1, Math.round(urgency.score) + 1),
@@ -168,5 +171,19 @@ export class OpenAiMentionClassifier implements MentionClassifier {
       timeout: mentionClassificationLimits.requestTimeoutMilliseconds,
     });
     return new OpenAiMentionClassifier({ client, settings });
+  }
+
+  /** One probability per urgency level, lowest first, or `null` when the response left out any level. */
+  private static levelProbabilities(
+    probabilities: { value: number; probability: number }[] | undefined,
+  ): number[] | null {
+    if (probabilities === undefined) return null;
+    const levels: number[] = [];
+    for (let level = 0; level < urgencyLevelCount; level += 1) {
+      const entry = probabilities.find(({ value }) => value === level);
+      if (entry === undefined) return null;
+      levels.push(entry.probability);
+    }
+    return levels;
   }
 }

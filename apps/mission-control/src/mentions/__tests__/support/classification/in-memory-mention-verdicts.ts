@@ -2,6 +2,7 @@ import type {
   MentionVerdict,
   MentionVerdictOverride,
 } from '#src/mentions/contracts/mention-verdict.ts';
+import { MentionRetryRule } from '#src/mentions/definitions/mention-retry-rule/mention-retry-rule.ts';
 import type { InMemoryMentions } from '#src/mentions/__tests__/support/in-memory-mentions.ts';
 import type {
   JudgedMention,
@@ -22,20 +23,23 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
     limit: number;
     maxFailedAttempts: number;
     retryUnjudged: boolean;
+    now: Date;
   }): Promise<string[]> {
     return this.mentions.kept
-      .filter((mention) => {
-        const verdict = this.kept.get(mention.id);
-        if (mention.classifiedAt !== null) return false;
-        if (verdict === undefined || verdict.outcome === 'classified') {
-          return true;
-        }
-        return (
-          props.retryUnjudged &&
-          (verdict.fallbackReason !== 'failed' ||
-            verdict.attempts < props.maxFailedAttempts)
-        );
-      })
+      .filter(
+        (mention) =>
+          mention.classifiedAt === null &&
+          MentionRetryRule.isDue({
+            verdict: this.kept.get(mention.id) ?? null,
+            ...props,
+          }),
+      )
+      .toSorted(
+        (a, b) =>
+          (this.kept.get(a.id)?.decidedAt.getTime() ?? -Infinity) -
+            (this.kept.get(b.id)?.decidedAt.getTime() ?? -Infinity) ||
+          b.mentionedAt.getTime() - a.mentionedAt.getTime(),
+      )
       .slice(0, props.limit)
       .map(({ id }) => id);
   }
@@ -55,8 +59,15 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
       actionableProbability: judged ? verdict.actionableProbability : null,
       urgencyScore: judged ? verdict.urgencyScore : null,
       urgency: judged ? verdict.urgency : null,
+      urgencyProbabilities: judged ? verdict.urgencyProbabilities : null,
       model: judged ? verdict.model : null,
-      attempts: judged ? 0 : (earlier?.attempts ?? 0) + (failed ? 1 : 0),
+      attempts: judged
+        ? 0
+        : (earlier?.attempts ?? 0) +
+          (failed &&
+          earlier?.decidedAt.getTime() !== verdict.decidedAt.getTime()
+            ? 1
+            : 0),
       decidedAt: verdict.decidedAt,
       override: earlier?.override ?? null,
       overriddenAt: earlier?.overriddenAt ?? null,

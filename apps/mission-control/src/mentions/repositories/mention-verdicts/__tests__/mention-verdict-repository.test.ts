@@ -8,6 +8,7 @@ import {
   it,
 } from 'vitest';
 
+import { DecidingMentionClassification } from '#src/mentions/services/mention-classification/mention-classification.ts';
 import { mentionPeople } from '#src/mentions/__tests__/support/mentions-database.ts';
 import {
   classified,
@@ -55,6 +56,7 @@ describe.skipIf(databaseUrl === null)(
         actionableProbability: 0.4,
         urgencyScore: 1.2,
         urgency: 2,
+        urgencyProbabilities: [0.1, 0.6, 0.2, 0.05, 0.05],
         model: 'gpt-6-luna',
         attempts: 0,
         decidedAt,
@@ -64,6 +66,26 @@ describe.skipIf(databaseUrl === null)(
       expect(await verdicts.find({ mentionId: held.id })).toEqual(verdict);
     });
 
+    it('stores a verdict without urgency probabilities as none', async () => {
+      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const held = await mention();
+
+      const verdict = await verdicts.settle({
+        mentionId: held.id,
+        verdict: { ...classified, urgencyProbabilities: null },
+      });
+
+      expect(verdict.urgencyProbabilities).toBeNull();
+      expect(
+        (await verdicts.find({ mentionId: held.id }))?.urgencyProbabilities,
+      ).toBeNull();
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionVerdictRepository keeping the override',
+  () => {
     it('keeps the person’s override when the mention is judged again', async () => {
       const { verdicts, mention } = VerdictsDatabase.required(opened);
       const held = await mention();
@@ -108,19 +130,20 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('counts failed calls as attempts, and a judgment clears them', async () => {
       const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const later = new Date(decidedAt.getTime() + 10 * 60_000);
       const held = await mention();
 
       await verdicts.settle({ mentionId: held.id, verdict: failed });
       const second = await verdicts.settle({
         mentionId: held.id,
-        verdict: failed,
+        verdict: { ...failed, decidedAt: later },
       });
       const budgetReached = await verdicts.settle({
         mentionId: held.id,
         verdict: {
           outcome: 'unclassified',
           fallbackReason: 'budget_reached',
-          decidedAt,
+          decidedAt: later,
         },
       });
       const judged = await verdicts.settle({
@@ -131,6 +154,57 @@ describe.skipIf(databaseUrl === null)(
       expect(second).toMatchObject({ attempts: 2, fallbackReason: 'failed' });
       expect(budgetReached.attempts).toBe(2);
       expect(judged).toMatchObject({ attempts: 0, fallbackReason: null });
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionVerdictRepository settling the same judgment twice',
+  () => {
+    it('counts one attempt and meters one call, as a replayed durable step settles it twice', async () => {
+      const { verdicts, spend, store, mention } =
+        VerdictsDatabase.required(opened);
+      const held = await mention();
+      const classification = new DecidingMentionClassification({
+        mentions: store.mentions,
+        verdicts,
+        spend,
+        attention: { raise: async () => {}, close: async () => {} },
+        classifier: null,
+        budget: null,
+      });
+      const settle = async () =>
+        classification.settle({
+          mentionId: held.id,
+          now: decidedAt,
+          judged: {
+            text: held.text,
+            judgment: {
+              status: 'failed',
+              failure: {
+                reason: 'provider',
+                model: null,
+                tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+                costMicroUsd: 25,
+              },
+            },
+          },
+        });
+
+      await settle();
+      await settle();
+
+      expect(await verdicts.find({ mentionId: held.id })).toMatchObject({
+        fallbackReason: 'failed',
+        attempts: 1,
+      });
+      expect(
+        await spend.spentSince({ since: new Date('2026-12-01T00:00:00.000Z') }),
+      ).toBe(25);
+      const rows = await store.database.orm.execute(
+        'select count(*)::int as count from mention_spend',
+      );
+      expect(rows.rows[0]).toEqual({ count: 1 });
     });
   },
 );

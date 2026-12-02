@@ -157,6 +157,26 @@ test('lists mentions in Needs you most urgent first, by who mentioned the person
   ).toBeVisible();
 });
 
+test('dismisses a mention from Needs you, which hides it in Filtered mentions for good', async ({
+  page,
+}) => {
+  await Mentions.signIn(page);
+  await page.goto('/');
+  await Mentions.openNeedsYou(page, 'mention-urgent');
+  const rows = page
+    .locator('section[aria-labelledby="needs-you-title"]')
+    .locator('ul.rows > li');
+  await expect(rows).toHaveCount(1);
+
+  await rows.first().getByRole('button', { name: 'Dismiss' }).click();
+
+  await expect(rows).toHaveCount(0);
+  await page.goto('/settings/filtered-mentions');
+  await expect(
+    Mentions.row(page, 'Could you review the cart change'),
+  ).toContainText('Hidden by you');
+});
+
 test('holds the Needs you row at 390 px wide', async ({ page }) => {
   await Mentions.signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });

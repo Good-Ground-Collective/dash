@@ -8,13 +8,14 @@ const controlCharacters = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu;
 export class MentionDecisionInput {
   /**
    * A JSON object of the mention's subject (its repository or project and issue title), author,
-   * kind, the previous comment in the thread when there is one, and the text, at most 4 kB.
+   * kind, the earlier mention when there is one, and the text, at most 4 kB.
    * Fenced code, diff lines and anything that looks like a secret are taken out first, and the
    * text, the part that can be long, is cut to whatever room is left.
    */
   static of(props: {
     mention: Pick<StoredMention, 'subject' | 'author' | 'kind' | 'text'>;
-    previousComment: string | null;
+    /** The latest earlier stored mention of the same person on the same subject, which is not necessarily the previous comment in the thread: comments that did not name the person are not stored. */
+    earlierMention: string | null;
   }): string {
     const { mention } = props;
     const fixed = {
@@ -27,12 +28,12 @@ export class MentionDecisionInput {
         mentionClassificationLimits.maxAuthorCharacters,
       ),
       kind: mention.kind,
-      previousComment:
-        props.previousComment === null
+      earlierMention:
+        props.earlierMention === null
           ? null
           : MentionDecisionInput.cutToBytes(
-              MentionDecisionInput.prepared(props.previousComment),
-              mentionClassificationLimits.maxPreviousCommentBytes,
+              MentionDecisionInput.prepared(props.earlierMention),
+              mentionClassificationLimits.maxEarlierMentionBytes,
             ),
     };
     const text = Array.from(MentionDecisionInput.prepared(mention.text));
@@ -75,7 +76,7 @@ export class MentionDecisionInput {
     subject: string;
     author: string;
     kind: string;
-    previousComment: string | null;
+    earlierMention: string | null;
     text: string | string[];
   }): string {
     return JSON.stringify({

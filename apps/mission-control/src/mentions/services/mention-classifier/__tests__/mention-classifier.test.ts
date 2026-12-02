@@ -96,6 +96,28 @@ describe('OpenAiMentionClassifier reading the Decisions API response', () => {
       urgency: 4,
     });
   });
+});
+
+describe('OpenAiMentionClassifier reading urgency from the Decisions API response', () => {
+  it('reads the five urgency probabilities, lowest level first', async () => {
+    const api = new FakeDecisionsApi().replyWith(recordedDecision);
+
+    const decision = await Classifiers.over(api).classify('{}');
+
+    expect(decision.urgencyProbabilities).toEqual([0.02, 0.08, 0.3, 0.5, 0.1]);
+  });
+
+  it('still classifies a response that carries no probabilities', async () => {
+    const { type, name, score } = recordedDecision.answers[1];
+    const api = new FakeDecisionsApi().replyWith({
+      ...recordedDecision,
+      answers: [recordedDecision.answers[0], { type, name, score }],
+    });
+
+    const decision = await Classifiers.over(api).classify('{}');
+
+    expect(decision).toMatchObject({ urgency: 4, urgencyProbabilities: null });
+  });
 
   it.each([
     [0, 1],

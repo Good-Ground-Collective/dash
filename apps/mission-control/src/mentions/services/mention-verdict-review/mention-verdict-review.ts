@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
 import type { FilteredMention } from '#src/mentions/contracts/filtered-mentions.ts';
+import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
 import type { MentionVerdictOverride } from '#src/mentions/contracts/mention-verdict.ts';
 import { mentionClassificationLimits } from '#src/mentions/definitions/mention-classification-limits/mention-classification-limits.ts';
 import { MentionVerdictRule } from '#src/mentions/definitions/mention-verdict-rule/mention-verdict-rule.ts';
 import { MentionNotFoundError } from '#src/mentions/errors.ts';
+import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
 import type {
   JudgedMention,
   MentionVerdictRepository,
@@ -15,6 +17,7 @@ import { MentionExcerpt } from '#src/mentions/services/mention-excerpt/mention-e
 const checkingMentionVerdictReviewPropsSchema = z.object({
   verdicts: z.custom<Pick<MentionVerdictRepository, 'recent' | 'override'>>(),
   classification: z.custom<Pick<MentionClassification, 'reconcile'>>(),
+  mentions: z.custom<Pick<MentionRepository, 'heldBy'>>(),
 });
 
 export interface MentionVerdictReview {
@@ -27,6 +30,13 @@ export interface MentionVerdictReview {
     decision: MentionVerdictOverride;
     now: Date;
   }): Promise<FilteredMention>;
+  /** What the Dismiss on a Needs you mention does: applies the same Hide as `choose` to the person's mention the item was raised for, so the item is closed and stays closed when the mention is judged again. Throws `MentionNotFoundError` when they hold no such judged mention. */
+  dismiss(props: {
+    userId: string;
+    provider: StoredMention['provider'];
+    externalId: string;
+    now: Date;
+  }): Promise<FilteredMention>;
 }
 
 /** Lets a person check the classifier's calls and overrule them. */
@@ -36,11 +46,13 @@ export class CheckingMentionVerdictReview implements MentionVerdictReview {
     'recent' | 'override'
   >;
   private readonly classification: Pick<MentionClassification, 'reconcile'>;
+  private readonly mentions: Pick<MentionRepository, 'heldBy'>;
 
   constructor(props: z.input<typeof checkingMentionVerdictReviewPropsSchema>) {
     const parsed = checkingMentionVerdictReviewPropsSchema.parse(props);
     this.verdicts = parsed.verdicts;
     this.classification = parsed.classification;
+    this.mentions = parsed.mentions;
   }
 
   async filtered(props: { userId: string }): Promise<FilteredMention[]> {
@@ -68,6 +80,28 @@ export class CheckingMentionVerdictReview implements MentionVerdictReview {
     }
     await this.classification.reconcile(judged);
     return CheckingMentionVerdictReview.shownAs(judged);
+  }
+
+  async dismiss(props: {
+    userId: string;
+    provider: StoredMention['provider'];
+    externalId: string;
+    now: Date;
+  }): Promise<FilteredMention> {
+    const mention = await this.mentions.heldBy({
+      userId: props.userId,
+      provider: props.provider,
+      externalId: props.externalId,
+    });
+    if (mention === null) {
+      throw new MentionNotFoundError();
+    }
+    return this.choose({
+      userId: props.userId,
+      mentionId: mention.id,
+      decision: 'hide',
+      now: props.now,
+    });
   }
 
   private static shownAs({ mention, verdict }: JudgedMention): FilteredMention {

@@ -35,6 +35,7 @@ export class InMemoryMentionItems implements NeedsYouItemMentions {
     const { mention } = props;
     const shown = {
       provider: mention.provider,
+      externalId: mention.externalId,
       author: mention.author,
       excerpt: mention.excerpt,
       url: mention.url,
