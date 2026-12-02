@@ -11,16 +11,18 @@
     initiative,
     disclosure,
     ontoggle,
+    lead = false,
   }: {
     initiative: InitiativeEntry;
     disclosure: ObjectiveDisclosure;
     ontoggle: (id: string) => void;
+    lead?: boolean;
   } = $props();
 
   let row = $derived(initiative.row);
 </script>
 
-<li class="initiative" data-objective={row.id}>
+<li class="initiative" data-objective={row.id} data-lead={lead || undefined}>
   <div class="head">
     <div class="text">
       <h3>

@@ -250,6 +250,7 @@ for (const theme of themes) {
       for (const screen of screens) {
         await page.goto(screen.path);
         await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await Screens.capture({
           page,
           name: `${screen.name}-${theme}-${mode}.png`,
@@ -289,6 +290,7 @@ for (const theme of themes) {
 
       await page.goto('/sign-in');
       await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
       await Screens.capture({
         page,

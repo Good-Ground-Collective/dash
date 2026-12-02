@@ -7,6 +7,8 @@ const appearanceSchema = z.object({
   mode: z.enum(['light', 'dark']),
 });
 
+type StubTheme = z.infer<typeof appearanceSchema>['theme'];
+
 export interface AppearanceStubAnswer {
   status: number;
   body: object;
@@ -14,7 +16,7 @@ export interface AppearanceStubAnswer {
 
 /** Mission Control's saved appearance, and the photo, for the e2e tests' one person, in memory. */
 export class AppearanceStub {
-  private theme: 'characters' | 'disciplined' = 'characters';
+  private theme: StubTheme = 'characters';
   private colorMode: 'light' | 'dark' | null = null;
   private readonly photo = new ViewerPhotoStub();
 
@@ -44,7 +46,7 @@ export class AppearanceStub {
   withAppearance<T extends object>(
     person: T,
   ): T & {
-    theme: 'characters' | 'disciplined';
+    theme: StubTheme;
     colorMode: 'light' | 'dark' | null;
     image: string | null;
   } {

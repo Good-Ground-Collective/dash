@@ -85,7 +85,6 @@
   --bg: #1e1d1b;
   --surface: #282725;
   --line: #7a766e;
-  --line-divider: var(--faint);
   --ink: #f3f0ea;
   --ink-muted: #b5b0a6;
   --faint: #3a3835;
@@ -115,20 +114,20 @@
   letter-spacing: -0.035em;
 }
 
-:root[data-theme='disciplined'] .initiatives > .initiative:first-child h3 a {
+:root[data-theme='disciplined'] [data-lead] h3 a {
   padding: 0 6px;
   border-radius: 5px;
   background: var(--mark);
   box-decoration-break: clone;
 }
 
-:root[data-theme='disciplined'] .chip {
+:root[data-theme='disciplined'] [data-part='objective-chip'] {
   border-color: var(--line);
   background: transparent;
   color: var(--ink);
 }
 
-:root[data-theme='disciplined'] .chip.p1 {
+:root[data-theme='disciplined'] [data-part='objective-chip'].p1 {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--surface);
@@ -197,7 +196,7 @@
 
 :root[data-theme='disciplined'] .pill[data-tone],
 :root[data-theme='disciplined'] .pill[data-presence],
-:root[data-theme='disciplined'] .badge {
+:root[data-theme='disciplined'] [data-part='status-badge'] {
   border: var(--border-hairline) solid var(--line);
   background: transparent;
   color: var(--ink);

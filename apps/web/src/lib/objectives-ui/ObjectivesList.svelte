@@ -20,6 +20,7 @@
     targets,
     connectionNotices = true,
     facets,
+    lead = false,
   }: {
     objectives: ObjectivesState;
     orphans: OrphanedObjective[];
@@ -28,6 +29,8 @@
     connectionNotices?: boolean;
     /** Narrows the list by source, priority and due date. Home passes none. */
     facets?: ObjectiveFacets;
+    /** Marks the first objective as the one to start with; Home's Today's focus sets it. */
+    lead?: boolean;
   } = $props();
 
   let moveTargets = $derived(OrphanTargets.from(targets));
@@ -63,9 +66,10 @@
 {/if}
 {#if view.status === 'ready'}
   <ol class="initiatives">
-    {#each view.initiatives as initiative (initiative.row.id)}
+    {#each view.initiatives as initiative, index (initiative.row.id)}
       <ObjectiveInitiativeRow
         {initiative}
+        lead={lead && index === 0}
         {disclosure}
         ontoggle={(id) => (disclosure = disclosure.toggled(id))}
       />

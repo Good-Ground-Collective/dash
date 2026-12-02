@@ -103,7 +103,10 @@
                           {#if row.badges.length > 0}
                             <span class="badges">
                               {#each row.badges as badge (badge.label)}
-                                <span class="badge {badge.tone}">
+                                <span
+                                  class="badge {badge.tone}"
+                                  data-part="status-badge"
+                                >
                                   {badge.label}
                                 </span>
                               {/each}
@@ -166,7 +169,7 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     width: min(28rem, 100%);
     background: var(--surface);
-    border-left: var(--border-divider) solid var(--line-divider);
+    border-left: var(--border-hairline) solid var(--line);
     box-shadow: var(--shadow-float);
   }
 

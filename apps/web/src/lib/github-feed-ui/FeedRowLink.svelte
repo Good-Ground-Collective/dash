@@ -58,11 +58,15 @@
               onclick={(event) =>
                 inspector.openChecks(set, event.currentTarget)}
             >
-              <span class="badge {badge.tone}">{badge.label}</span>
+              <span class="badge {badge.tone}" data-part="status-badge">
+                {badge.label}
+              </span>
               <span class="visually-hidden"> (shows the failing checks)</span>
             </button>
           {:else}
-            <span class="badge {badge.tone}">{badge.label}</span>
+            <span class="badge {badge.tone}" data-part="status-badge">
+              {badge.label}
+            </span>
           {/if}
         {/each}
       </span>
@@ -76,7 +80,9 @@
       {#if row.badges.length > 0}
         <span class="badges">
           {#each row.badges as badge (badge.label)}
-            <span class="badge {badge.tone}">{badge.label}</span>
+            <span class="badge {badge.tone}" data-part="status-badge">
+              {badge.label}
+            </span>
           {/each}
         </span>
       {/if}

@@ -90,7 +90,7 @@
           <div {...props} class="modal">
             <header>
               <div class="heading">
-                <span class="badge">Failed</span>
+                <span class="badge" data-part="status-badge">Failed</span>
                 {#if total > 1}
                   <div
                     class="switcher"
