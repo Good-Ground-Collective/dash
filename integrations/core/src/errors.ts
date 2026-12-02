@@ -163,7 +163,7 @@ export class PullRequestRateLimitedError extends Error {
   }
 }
 
-/** The provider has no such installation:the app was uninstalled, so nothing can be read through it any more. */
+/** The provider has no such installation: the app was uninstalled, so nothing can be read through it any more. */
 export class InstallationNotFoundError extends Error {
   override name = 'InstallationNotFoundError';
 

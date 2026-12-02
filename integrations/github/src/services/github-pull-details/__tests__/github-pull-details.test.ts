@@ -200,3 +200,33 @@ describe('GithubPullDetails failures', () => {
     });
   });
 });
+
+describe('GithubPullDetails HTTP failures', () => {
+  it('rejects an HTTP 404 as not found', async () => {
+    const { details } = serving(
+      new GraphqlHttpReply({
+        status: 404,
+        headers: {},
+        body: { message: 'Not Found' },
+      }),
+    );
+
+    await expect(details.read(query)).rejects.toBeInstanceOf(
+      PullRequestNotFoundError,
+    );
+  });
+
+  it('rejects an HTTP 403 without rate-limit headers as forbidden', async () => {
+    const { details } = serving(
+      new GraphqlHttpReply({
+        status: 403,
+        headers: {},
+        body: { message: 'Forbidden' },
+      }),
+    );
+
+    await expect(details.read(query)).rejects.toBeInstanceOf(
+      PullRequestForbiddenError,
+    );
+  });
+});
