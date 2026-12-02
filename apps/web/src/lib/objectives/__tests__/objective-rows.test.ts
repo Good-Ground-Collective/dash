@@ -135,32 +135,7 @@ describe('ObjectiveRows.of flags and links', () => {
 });
 
 describe('ObjectiveRows tasks', () => {
-  const epic = SampleObjectives.epic({
-    tasks: {
-      total: 4,
-      urls: [],
-      items: [
-        {
-          id: 'I_1',
-          title: 'Rate-limit sign-in attempts',
-          url: 'https://github.com/acme-labs/api/issues/11',
-          state: 'open',
-          statusName: 'In Review',
-          stage: 'review',
-          assignees: ['grace', 'ada'],
-        },
-        {
-          id: 'I_2',
-          title: 'Hash recovery codes',
-          url: 'https://github.com/acme-labs/api/issues/12',
-          state: 'closed',
-          statusName: 'Won’t Do',
-          stage: 'wont_do',
-          assignees: [],
-        },
-      ],
-    },
-  });
+  const epic = SampleObjectives.epicWithTasks();
 
   it('shows each task with the tracker’s own status name, assignees and link', () => {
     expect(ObjectiveRows.of(epic).tasks.items).toEqual([
@@ -314,5 +289,41 @@ describe('ObjectiveRows.update', () => {
     expect(update?.text).toBe(
       'Someone commented on “Hash recovery codes” · just now',
     );
+  });
+});
+
+describe('ObjectiveRows ring', () => {
+  const allDone = (count: number) =>
+    ({
+      source: 'tracker',
+      done: count,
+      review: 0,
+      doing: 0,
+      total: count,
+    }) as const;
+
+  it('knows an objective whose work is all done has had work, and one with none has not', () => {
+    const closed = ObjectiveRows.of(
+      SampleObjectives.initiative({ progress: allDone(11), epics: [] }),
+    );
+    const bare = ObjectiveRows.of(
+      SampleObjectives.initiative({ progress: allDone(0), epics: [] }),
+    );
+
+    expect(closed.hasTrackedWork).toBe(true);
+    expect(closed.ring.state).toBe('complete');
+    expect(bare.hasTrackedWork).toBe(false);
+    expect(bare.ring.state).toBe('empty');
+  });
+
+  it('counts an initiative’s epics and an epic’s tickets', () => {
+    const progress = allDone(4);
+
+    expect(
+      ObjectiveRows.of(SampleObjectives.initiative({ progress })).ring.headline,
+    ).toBe('All epics closed');
+    expect(
+      ObjectiveRows.of(SampleObjectives.epic({ progress })).ring.headline,
+    ).toBe('All tickets closed');
   });
 });

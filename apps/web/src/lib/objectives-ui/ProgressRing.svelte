@@ -55,7 +55,13 @@
   onpointerenter={() => (dismissed = false)}
   onfocusin={() => (dismissed = false)}
   onpointerleave={() => (dismissed = false)}
-  onfocusout={() => (dismissed = false)}
+  onfocusout={(event) => {
+    dismissed = false;
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || root?.contains(next) !== true) {
+      pinned = false;
+    }
+  }}
   role="presentation"
 >
   <button

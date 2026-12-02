@@ -155,7 +155,7 @@ export class ObjectiveRows {
       dueAfterInitiative:
         'dueAfterInitiative' in objective && objective.dueAfterInitiative,
       sourceLabel: ObjectiveSources.label(objective.provider),
-      labelsEpics: objective.provider === 'github',
+      labelsEpics: ObjectiveSources.labelsEpics(objective.provider),
     };
   }
 

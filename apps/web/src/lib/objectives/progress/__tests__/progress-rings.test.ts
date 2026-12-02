@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { ObjectiveProgress } from '#lib/api/objectives-contracts.ts';
-import { ObjectiveRows } from '#lib/objectives/objective-rows.ts';
-import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
 import { ProgressRings } from '#lib/objectives/progress/progress-rings.ts';
 
 class Tracked {
@@ -123,54 +121,5 @@ describe('ProgressRings.of with a hand-set percent', () => {
 
     expect(ring.state).toBe('complete');
     expect(ring.headline).toBe('All tickets closed');
-  });
-});
-
-describe('ProgressRings on an objective row, tracked work', () => {
-  it('knows an objective whose work is all done has had work, and one with none has not', () => {
-    const closed = ObjectiveRows.of(
-      SampleObjectives.initiative({
-        progress: {
-          source: 'tracker',
-          done: 11,
-          review: 0,
-          doing: 0,
-          total: 11,
-        },
-        epics: [],
-      }),
-    );
-    const bare = ObjectiveRows.of(
-      SampleObjectives.initiative({
-        progress: { source: 'tracker', done: 0, review: 0, doing: 0, total: 0 },
-        epics: [],
-      }),
-    );
-
-    expect(closed.hasTrackedWork).toBe(true);
-    expect(closed.ring.state).toBe('complete');
-    expect(bare.hasTrackedWork).toBe(false);
-    expect(bare.ring.state).toBe('empty');
-  });
-});
-
-describe('ProgressRings on an objective row', () => {
-  it('counts an initiative’s epics and an epic’s tickets', () => {
-    const closed = {
-      source: 'tracker',
-      done: 4,
-      review: 0,
-      doing: 0,
-      total: 4,
-    } as const;
-
-    expect(
-      ObjectiveRows.of(SampleObjectives.initiative({ progress: closed })).ring
-        .headline,
-    ).toBe('All epics closed');
-    expect(
-      ObjectiveRows.of(SampleObjectives.epic({ progress: closed })).ring
-        .headline,
-    ).toBe('All tickets closed');
   });
 });

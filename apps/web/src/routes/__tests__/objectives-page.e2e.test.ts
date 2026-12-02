@@ -150,26 +150,29 @@ test('an epic with nothing in review shows no review line, and Won’t do work l
 });
 
 test('Dash v1: an objective whose epics are all closed shows the complete ring and not the no-epics hint, while one that never had epics shows the hint', async () => {
-  await objectives.scenario('dash-v1');
-  await objectives.open();
+  try {
+    await objectives.scenario('dash-v1');
+    await objectives.open();
 
-  const shipped = objectives.main().locator('[data-objective="PVT_shipped"]');
-  const ring = shipped.getByRole('button', {
-    name: 'All epics closed, 11 done',
-    exact: true,
-  });
-  await expect(ring).toHaveAttribute('data-ring', 'complete');
-  await expect(shipped).not.toContainText('No epics yet');
-  await expect(shipped.locator('.chip')).toHaveCount(0);
+    const shipped = objectives.main().locator('[data-objective="PVT_shipped"]');
+    const ring = shipped.getByRole('button', {
+      name: 'All epics closed, 11 done',
+      exact: true,
+    });
+    await expect(ring).toHaveAttribute('data-ring', 'complete');
+    await expect(shipped).not.toContainText('No epics yet');
+    await expect(shipped.locator('.chip')).toHaveCount(0);
 
-  const fresh = objectives.main().locator('[data-objective="PVT_fresh"]');
-  await expect(fresh).toContainText(
-    'No epics yet. Label an issue in this Project epic to add one.',
-  );
-  await expect(
-    fresh.getByRole('button', { name: 'No progress yet', exact: true }),
-  ).toHaveAttribute('data-ring', 'empty');
-  await objectives.scenario('populated');
+    const fresh = objectives.main().locator('[data-objective="PVT_fresh"]');
+    await expect(fresh).toContainText(
+      'No epics yet. Label an issue in this Project epic to add one.',
+    );
+    await expect(
+      fresh.getByRole('button', { name: 'No progress yet', exact: true }),
+    ).toHaveAttribute('data-ring', 'empty');
+  } finally {
+    await objectives.scenario('populated');
+  }
 });
 
 test('park, progress and priority overlays work as on Home', async () => {

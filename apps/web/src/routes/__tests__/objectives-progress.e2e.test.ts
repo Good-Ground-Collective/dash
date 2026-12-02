@@ -88,37 +88,44 @@ for (const viewport of [
 }
 
 test('pills sit on their own row under the title on desktop and phone, and an objective with none is one line', async () => {
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    await objectives.scenario('populated');
+  try {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await objectives.scenario('populated');
+      await objectives.open();
+
+      const launch = objectives.main().locator('[data-objective="PVT_launch"]');
+      const title = await launch
+        .getByRole('heading', { level: 3 })
+        .getByRole('link')
+        .boundingBox();
+      const pills = await launch.locator('.head .badges').boundingBox();
+      expect(title, 'title').not.toBeNull();
+      expect(pills, 'pills').not.toBeNull();
+      expect(pills?.y ?? 0, 'pills below the title').toBeGreaterThanOrEqual(
+        (title?.y ?? 0) + (title?.height ?? 0) - 1,
+      );
+      expect(pills?.x, 'pills align with the title').toBe(title?.x);
+    }
+
+    await objectives.scenario('dash-v1');
     await objectives.open();
-
-    const launch = objectives.main().locator('[data-objective="PVT_launch"]');
-    const title = await launch
+    const fresh = objectives.main().locator('[data-objective="PVT_fresh"]');
+    await expect(fresh.locator('.badges')).toHaveCount(0);
+    await expect(fresh.locator('.head .text')).toHaveCSS('display', 'grid');
+    const text = await fresh.locator('.head .text').boundingBox();
+    const heading = await fresh
       .getByRole('heading', { level: 3 })
-      .getByRole('link')
       .boundingBox();
-    const pills = await launch.locator('.head .badges').boundingBox();
-    expect(title, 'title').not.toBeNull();
-    expect(pills, 'pills').not.toBeNull();
-    expect(pills?.y ?? 0, 'pills below the title').toBeGreaterThanOrEqual(
-      (title?.y ?? 0) + (title?.height ?? 0) - 1,
+    expect(text?.height, 'no empty pill row').toBeLessThanOrEqual(
+      (heading?.height ?? 0) + 1,
     );
-    expect(pills?.x, 'pills align with the title').toBe(title?.x);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await objectives.scenario('populated');
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await objectives.scenario('populated');
   }
-
-  await objectives.scenario('dash-v1');
-  await objectives.open();
-  const fresh = objectives.main().locator('[data-objective="PVT_fresh"]');
-  await expect(fresh.locator('.badges')).toHaveCount(0);
-  await expect(fresh.locator('.head .text')).toHaveCSS('display', 'grid');
-  const text = await fresh.locator('.head .text').boundingBox();
-  const heading = await fresh.getByRole('heading', { level: 3 }).boundingBox();
-  expect(text?.height, 'no empty pill row').toBeLessThanOrEqual(
-    (heading?.height ?? 0) + 1,
-  );
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await objectives.scenario('populated');
 });
 
 test('the legend lists a swatch, a bold count and a label per non-zero stage, opening on hover and closing when the pointer leaves', async () => {
@@ -213,6 +220,11 @@ test('the legend opens by keyboard focus and closes on blur', async () => {
   await expect(ring).toBeFocused();
   await expect(tip).toBeVisible();
   await ring.blur();
+  await expect(tip).toBeHidden();
+
+  await ring.press('Enter');
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Tab');
   await expect(tip).toBeHidden();
 
   const initiative = objectives
@@ -311,7 +323,7 @@ test('review has its own colour, not the warning one, on the ring and its legend
   expect(colours.arc).not.toBe(colours.warn);
 });
 
-test('a long epic title takes at most two lines at desktop, and the freed width keeps it off three', async () => {
+test('a long epic title takes at most two lines at desktop and three on a phone', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await objectives.open('?show=parked,done');
 

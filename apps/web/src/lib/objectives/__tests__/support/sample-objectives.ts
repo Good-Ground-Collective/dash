@@ -67,6 +67,36 @@ export class SampleObjectives {
     };
   }
 
+  /** An epic with two tasks listed out of four, so two are left on GitHub. */
+  static epicWithTasks(): EpicObjective {
+    return SampleObjectives.epic({
+      tasks: {
+        total: 4,
+        urls: [],
+        items: [
+          {
+            id: 'I_1',
+            title: 'Rate-limit sign-in attempts',
+            url: 'https://github.com/acme-labs/api/issues/11',
+            state: 'open',
+            statusName: 'In Review',
+            stage: 'review',
+            assignees: ['grace', 'ada'],
+          },
+          {
+            id: 'I_2',
+            title: 'Hash recovery codes',
+            url: 'https://github.com/acme-labs/api/issues/12',
+            state: 'closed',
+            statusName: 'Won’t Do',
+            stage: 'wont_do',
+            assignees: [],
+          },
+        ],
+      },
+    });
+  }
+
   static objectives(overrides: Partial<Objectives> = {}): Objectives {
     return {
       connections: [SampleObjectives.connection()],
