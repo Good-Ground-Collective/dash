@@ -26,6 +26,12 @@ interface ReadMentions {
   resumeFrom: string | null;
 }
 
+/** What one read covers: comments written since `since` are kept, and issues are searched from `updatedFrom` when a cut-short read is being continued, else from `since`. */
+interface ReadWindow {
+  since: Date;
+  updatedFrom: Date | null;
+}
+
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
 const maxConnectionsPerRun = 50;
 
@@ -126,10 +132,8 @@ export class TrackedMentionSync implements MentionSync {
     }
 
     try {
-      const read = await this.read({
-        target,
-        since: TrackedMentionSync.since({ target, now: attemptedAt }),
-      });
+      const window = TrackedMentionSync.window({ target, now: attemptedAt });
+      const read = await this.read({ target, window });
       await this.collection.collect({
         recipient: {
           userId: target.connectedBy,
@@ -148,6 +152,7 @@ export class TrackedMentionSync implements MentionSync {
           attemptedAt,
         }),
         truncated: read.truncated,
+        windowStartedAt: read.truncated ? window.since : null,
       });
       return { status: 'synced' };
     } catch (thrown) {
@@ -175,10 +180,14 @@ export class TrackedMentionSync implements MentionSync {
 
   private async read(props: {
     target: MentionTarget;
-    since: Date;
+    window: ReadWindow;
   }): Promise<ReadMentions> {
     const { target } = props;
-    const since = props.since.toISOString();
+    const since = props.window.since.toISOString();
+    const updatedFrom =
+      props.window.updatedFrom === null
+        ? {}
+        : { updatedFrom: props.window.updatedFrom.toISOString() };
     const unreadable = new MentionCredentialsUnreadableError({
       connectionId: target.connectionId,
     });
@@ -199,6 +208,7 @@ export class TrackedMentionSync implements MentionSync {
         organization: opened.organization,
         token: opened.token,
         since,
+        ...updatedFrom,
       });
     }
 
@@ -216,6 +226,7 @@ export class TrackedMentionSync implements MentionSync {
       ...credentials,
       accountId: target.handle,
       since,
+      ...updatedFrom,
     });
   }
 
@@ -237,6 +248,23 @@ export class TrackedMentionSync implements MentionSync {
       error: MentionSyncFailures.describe({ error, provider: target.provider }),
     });
     return { status: 'failed', error: `${error.name}: ${error.message}` };
+  }
+
+  /** The window of this read. While a cut-short read is being continued its window start stays where it began, so comments written before the resume point on issues not yet reached are kept, and only the search for issues starts from the resume point. */
+  private static window(props: {
+    target: MentionTarget;
+    now: Date;
+  }): ReadWindow {
+    const resume = TrackedMentionSync.since(props);
+    const started = props.target.windowStartedAt;
+    if (started === null) {
+      return { since: resume, updatedFrom: null };
+    }
+    const floor = props.now.getTime() - maxMentionAgeMilliseconds;
+    return {
+      since: new Date(Math.max(floor, started.getTime())),
+      updatedFrom: resume,
+    };
   }
 
   /** From just before the last read finished, so nothing written while it ran is missed, and never from more than seven days ago. */

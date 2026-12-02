@@ -46,7 +46,8 @@ const httpJiraMentionReaderPropsSchema = z.object({
  * Reads the comments that name an Atlassian account on the issues a site updated since a
  * moment. A search asks for each issue's summary and comments, oldest update first, a few
  * pages deep; when more was updated than that, the read says where the next one should start,
- * so the rest is reached in turn and never skipped. An issue whose comments did not all come
+ * so the rest is reached in turn and never skipped. A read that continues one cut short
+ * searches from `updatedFrom`, while `since` still decides which comments are kept. An issue whose comments did not all come
  * with the search is asked for its comments separately. Jira's
  * own clock decides what "since" means, through a relative window in the search, so the
  * site's time zone never skews it. Read-only.
@@ -66,7 +67,7 @@ export class HttpJiraMentionReader implements SiteMentionReader {
     };
     const { issues, more } = await this.issues({
       connection,
-      since: query.since,
+      since: query.updatedFrom ?? query.since,
     });
 
     const mentions: Mention[] = [];
@@ -96,12 +97,7 @@ export class HttpJiraMentionReader implements SiteMentionReader {
     return {
       mentions,
       truncated: more,
-      resumeFrom:
-        more && last !== undefined
-          ? last.fields.updated > query.since
-            ? last.fields.updated
-            : query.since
-          : null,
+      resumeFrom: more && last !== undefined ? last.fields.updated : null,
     };
   }
 

@@ -55,6 +55,7 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
       attemptedAt: earlier,
       syncedThrough: earlier,
       truncated: false,
+      windowStartedAt: null,
     });
 
     const listed = await targets.targets({
@@ -70,6 +71,7 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
         handle: 'acct-ada',
         lastAttemptedAt: null,
         lastSyncedAt: null,
+        windowStartedAt: null,
       },
       {
         connectionId: mentionConnections.githubGuest,
@@ -78,6 +80,7 @@ describe.skipIf(databaseUrl === null)('DrizzleMentionSyncRepository', () => {
         handle: 'ada-example',
         lastAttemptedAt: earlier,
         lastSyncedAt: earlier,
+        windowStartedAt: null,
       },
     ]);
   });
@@ -108,6 +111,7 @@ describe.skipIf(databaseUrl === null)(
         attemptedAt: earlier,
         syncedThrough: earlier,
         truncated: true,
+        windowStartedAt: null,
       });
 
       await targets.recordFailure({
@@ -138,12 +142,14 @@ describe.skipIf(databaseUrl === null)(
         attemptedAt: later,
         syncedThrough: earlier,
         truncated: true,
+        windowStartedAt: null,
       });
       await targets.recordSuccess({
         connectionId: mentionConnections.jiraSite,
         attemptedAt: later,
         syncedThrough: null,
         truncated: true,
+        windowStartedAt: null,
       });
 
       expect(
@@ -153,6 +159,42 @@ describe.skipIf(databaseUrl === null)(
           limit: 1,
         }),
       ).toMatchObject([{ lastAttemptedAt: later, lastSyncedAt: earlier }]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionSyncRepository windows and listing',
+  () => {
+    it('keeps where a cut-short read began until a read completes', async () => {
+      const { targets } = MentionsDatabase.required(store);
+      const props = {
+        connectionId: mentionConnections.jiraSite,
+        attemptedAt: later,
+        syncedThrough: earlier,
+      };
+      const windowOf = async () =>
+        (
+          await targets.targets({
+            connectionId: mentionConnections.jiraSite,
+            providers: ['jira'],
+            limit: 1,
+          })
+        ).map(({ windowStartedAt }) => windowStartedAt);
+
+      await targets.recordSuccess({
+        ...props,
+        truncated: true,
+        windowStartedAt: earlier,
+      });
+      const cutShort = await windowOf();
+      await targets.recordSuccess({
+        ...props,
+        truncated: false,
+        windowStartedAt: null,
+      });
+
+      expect([cutShort, await windowOf()]).toEqual([[earlier], [null]]);
     });
 
     it('lists only the providers asked for, before the cap is applied', async () => {
@@ -184,6 +226,7 @@ describe.skipIf(databaseUrl === null)(
       expect(listed[1]).toMatchObject({
         lastAttemptedAt: later,
         lastSyncedAt: null,
+        windowStartedAt: null,
       });
     });
   },

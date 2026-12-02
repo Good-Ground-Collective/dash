@@ -58,7 +58,9 @@ interface WrittenPage {
  * comment reads name only the day of `since`, so their answers stay the same between reads and
  * can be remembered. The search is read oldest update first, a few pages deep; when more
  * matched than that, the read says where the next one should start, so the rest is reached in
- * turn and never skipped.
+ * turn and never skipped. A read that continues one cut short searches from `updatedFrom`, to
+ * the second, which is how it moves past a page that ended within the day of `since`, while
+ * `since` still decides which comments are kept.
  */
 export class GithubGuestMentionReader implements GuestMentionReader {
   private readonly reads: GithubConditionalReads;
@@ -73,11 +75,12 @@ export class GithubGuestMentionReader implements GuestMentionReader {
       route: 'GET /user',
       schema: githubGuestUserSchema,
     });
+    const searchFrom = query.updatedFrom ?? query.since;
     const search = await this.search(query);
 
     const written: Mention[] = [];
     for (const item of search.items.filter(
-      ({ updatedAt }) => updatedAt >= query.since,
+      ({ updatedAt }) => updatedAt >= searchFrom,
     )) {
       const read = await this.itemText({ query, item });
       written.push(...read);
@@ -94,11 +97,7 @@ export class GithubGuestMentionReader implements GuestMentionReader {
       ),
       truncated: search.truncated,
       resumeFrom:
-        search.truncated && last !== undefined
-          ? last.updatedAt > query.since
-            ? last.updatedAt
-            : query.since
-          : null,
+        search.truncated && last !== undefined ? last.updatedAt : null,
     };
   }
 
@@ -112,7 +111,7 @@ export class GithubGuestMentionReader implements GuestMentionReader {
         query,
         route: 'GET /search/issues',
         parameters: {
-          q: `mentions:@me archived:false org:${query.organization} updated:>=${query.since.slice(0, 10)}`,
+          q: `mentions:@me archived:false org:${query.organization} updated:>=${GithubGuestMentionReader.searchedFrom(query)}`,
           sort: 'updated',
           order: 'asc',
           per_page: searchPageSize,
@@ -254,6 +253,13 @@ export class GithubGuestMentionReader implements GuestMentionReader {
       schema: props.schema,
     });
     return data;
+  }
+
+  /** The day of `since` for a first read, so the answer repeats and can be remembered; the second of `updatedFrom` for a continued one. */
+  private static searchedFrom(query: GuestMentionQuery): string {
+    return query.updatedFrom === undefined
+      ? query.since.slice(0, 10)
+      : `${query.updatedFrom.slice(0, 19)}Z`;
   }
 
   private static parametersOf(item: GithubMentionSearchItem) {

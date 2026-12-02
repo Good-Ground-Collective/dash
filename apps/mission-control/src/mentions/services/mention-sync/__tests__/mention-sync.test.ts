@@ -5,12 +5,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  githubId,
-  jiraId,
   MentionSyncRig,
   sevenDaysAgo,
-  Targets,
 } from '#src/mentions/__tests__/support/mention-sync-rig.ts';
+import {
+  githubId,
+  jiraId,
+  SyntheticMentionTargets,
+} from '#src/mentions/__tests__/support/synthetic-mention-targets.ts';
 import {
   ada,
   now,
@@ -172,7 +174,9 @@ describe('TrackedMentionSync failures', () => {
 describe('TrackedMentionSync where a read starts', () => {
   it('reads on from just before the last read finished', async () => {
     rig.withTargets(
-      Targets.github({ lastSyncedAt: new Date('2026-12-01T11:30:00.000Z') }),
+      SyntheticMentionTargets.github({
+        lastSyncedAt: new Date('2026-12-01T11:30:00.000Z'),
+      }),
     );
 
     await rig.build().syncConnection({ connectionId: githubId });
@@ -182,7 +186,9 @@ describe('TrackedMentionSync where a read starts', () => {
 
   it('never reads back past seven days, however long ago the last read was', async () => {
     rig.withTargets(
-      Targets.github({ lastSyncedAt: new Date('2026-10-01T00:00:00.000Z') }),
+      SyntheticMentionTargets.github({
+        lastSyncedAt: new Date('2026-10-01T00:00:00.000Z'),
+      }),
     );
 
     await rig.build().syncConnection({ connectionId: githubId });
@@ -196,7 +202,7 @@ describe('TrackedMentionSync reads cut short', () => {
     const firstPage = SyntheticMentions.github({ externalId: 'IC_first' });
     const beyond = SyntheticMentions.github({ externalId: 'IC_beyond' });
     rig.github.answer = (query) =>
-      query.since === sevenDaysAgo
+      query.updatedFrom === undefined
         ? {
             mentions: [firstPage],
             truncated: true,
@@ -208,8 +214,8 @@ describe('TrackedMentionSync reads cut short', () => {
     await sync.syncConnection({ connectionId: githubId });
     await sync.syncConnection({ connectionId: githubId });
 
-    expect(rig.github.reads.map(({ since }) => since)).toEqual([
-      sevenDaysAgo,
+    expect(rig.github.reads.map(({ updatedFrom }) => updatedFrom)).toEqual([
+      undefined,
       '2026-12-01T10:00:00.000Z',
     ]);
     expect(rig.mentions.kept.map(({ externalId }) => externalId)).toEqual([
@@ -217,14 +223,84 @@ describe('TrackedMentionSync reads cut short', () => {
       'IC_beyond',
     ]);
     expect(rig.targets.attempts).toMatchObject([
-      { truncated: true, syncedThrough: new Date('2026-12-01T10:10:00.000Z') },
-      { truncated: false, syncedThrough: now },
+      {
+        truncated: true,
+        syncedThrough: new Date('2026-12-01T10:10:00.000Z'),
+        windowStartedAt: new Date(sevenDaysAgo),
+      },
+      { truncated: false, syncedThrough: now, windowStartedAt: null },
+    ]);
+  });
+});
+
+describe('TrackedMentionSync continuing a cut-short read', () => {
+  it('keeps a mention on an issue first reached after a cut-short read, written before the resume point', async () => {
+    const reachedLater = SyntheticMentions.github({
+      externalId: 'IC_reached_later',
+      createdAt: '2026-12-01T09:00:00.000Z',
+    });
+    rig.github.answer = (query) =>
+      query.updatedFrom === undefined
+        ? {
+            mentions: [],
+            truncated: true,
+            resumeFrom: '2026-12-01T10:00:00.000Z',
+          }
+        : {
+            mentions: [reachedLater].filter(
+              ({ createdAt }) => createdAt >= query.since,
+            ),
+            truncated: false,
+            resumeFrom: null,
+          };
+    const sync = rig.build();
+
+    await sync.syncConnection({ connectionId: githubId });
+    await sync.syncConnection({ connectionId: githubId });
+
+    expect(rig.github.reads[1]).toMatchObject({
+      since: sevenDaysAgo,
+      updatedFrom: '2026-12-01T10:00:00.000Z',
+    });
+    expect(rig.mentions.kept.map(({ externalId }) => externalId)).toEqual([
+      'IC_reached_later',
     ]);
   });
 
+  it('keeps the window start through every cut-short read and reads from the resume point alone once a read completes', async () => {
+    const resumes = [
+      '2026-12-01T08:00:00.000Z',
+      '2026-12-01T10:00:00.000Z',
+      null,
+    ];
+    rig.github.answer = () => {
+      const resumeFrom = resumes.shift() ?? null;
+      return { mentions: [], truncated: resumeFrom !== null, resumeFrom };
+    };
+    const sync = rig.build();
+
+    await sync.syncConnection({ connectionId: githubId });
+    await sync.syncConnection({ connectionId: githubId });
+    await sync.syncConnection({ connectionId: githubId });
+    await sync.syncConnection({ connectionId: githubId });
+
+    expect(
+      rig.github.reads.map(({ since, updatedFrom }) => [since, updatedFrom]),
+    ).toEqual([
+      [sevenDaysAgo, undefined],
+      [sevenDaysAgo, '2026-12-01T08:00:00.000Z'],
+      [sevenDaysAgo, '2026-12-01T10:00:00.000Z'],
+      [now.toISOString().replace('12:00:00.000', '11:50:00.000'), undefined],
+    ]);
+  });
+});
+
+describe('TrackedMentionSync resuming without a resume point', () => {
   it('keeps where it was when a cut-short read does not say where it stopped', async () => {
     rig.withTargets(
-      Targets.github({ lastSyncedAt: new Date('2026-12-01T11:30:00.000Z') }),
+      SyntheticMentionTargets.github({
+        lastSyncedAt: new Date('2026-12-01T11:30:00.000Z'),
+      }),
     );
     rig.github.answer = () => ({
       mentions: [],
@@ -261,11 +337,11 @@ describe('TrackedMentionSync which connections it reads', () => {
   it('still schedules a connection it can read behind more it cannot than a run takes', async () => {
     rig.withTargets(
       ...Array.from({ length: 60 }, (_, index) =>
-        Targets.jira({
+        SyntheticMentionTargets.jira({
           connectionId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
         }),
       ),
-      Targets.github(),
+      SyntheticMentionTargets.github(),
     );
 
     const due = await rig.build({ readable: ['github'] }).dueConnectionIds();

@@ -10,7 +10,7 @@ const connectionId = '5b0e4d1c-0000-4000-8000-000000000001';
 export const repoPath = '/repos/acme-widgets/storefront';
 export const since = '2026-11-30T00:00:00Z';
 
-export class Fixture {
+export class GuestMentionFixture {
   readonly github = new FakeGuestGithub();
   readonly reader = new GithubGuestMentionReader({
     reads: new EtagGithubConditionalReads({ transport: this.github.transport }),
@@ -41,8 +41,19 @@ export class Fixture {
       });
   }
 
-  read() {
+  /** Answers the comments of issue `number` with `comments`. */
+  commentsOn(number: number, comments: readonly GuestJson[]): void {
+    this.github.on({
+      method: 'GET',
+      path: `${repoPath}/issues/${String(number)}/comments`,
+      reply: { body: [...comments] },
+    });
+  }
+
+  /** A read from `since`; `updatedFrom` makes it the continuation of a cut-short one. */
+  read(props: { updatedFrom?: string } = {}) {
     return this.reader.read({
+      ...props,
       connectionId,
       organization: 'acme-widgets',
       token: 'github_pat_acme_widgets_fake',

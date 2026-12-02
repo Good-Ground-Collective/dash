@@ -1,5 +1,5 @@
 import type { Mention } from '@dash/integrations-core';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
@@ -11,12 +11,18 @@ const drizzleMentionRepositoryPropsSchema = z.object({
 });
 
 export interface MentionRepository {
-  /** Keeps each mention for the person once per provider and id. One already held is overwritten with the new text and moment when its text changed, as an edit does, and is no longer marked classified. Answers how many were new. */
+  /** Keeps each mention for the person once per provider and id. One already held is overwritten with the new text and moment when its text changed, as an edit does, and is no longer marked classified. The row is deleted instead (see `forget`) when a later version no longer names the person. Answers how many were new. */
   store(props: {
     userId: string;
     connectionId: string | null;
     mentions: readonly Mention[];
   }): Promise<number>;
+  /** Deletes what the person holds under those ids, because a later version of each no longer names them. Answers the ids that were held and are gone. A Needs you item built from one of these must close too: #482 reads the ids from the collection result. */
+  forget(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalIds: readonly string[];
+  }): Promise<string[]>;
   /** What the person holds, newest first. */
   forUser(props: { userId: string }): Promise<StoredMention[]>;
 }
@@ -79,6 +85,27 @@ export class DrizzleMentionRepository implements MentionRepository {
       })
       .returning({ inserted: sql<boolean>`(xmax = 0)` });
     return written.filter(({ inserted }) => inserted).length;
+  }
+
+  async forget(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalIds: readonly string[];
+  }): Promise<string[]> {
+    if (props.externalIds.length === 0) {
+      return [];
+    }
+    const removed = await this.database.orm
+      .delete(mentionTable)
+      .where(
+        and(
+          eq(mentionTable.userId, props.userId),
+          eq(mentionTable.provider, props.provider),
+          inArray(mentionTable.externalId, [...props.externalIds]),
+        ),
+      )
+      .returning({ externalId: mentionTable.externalId });
+    return removed.map(({ externalId }) => externalId);
   }
 
   async forUser(props: { userId: string }): Promise<StoredMention[]> {

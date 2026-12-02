@@ -20,12 +20,13 @@ export interface MentionSyncRepository {
     providers: readonly MentionTarget['provider'][];
     limit: number;
   }): Promise<MentionTarget[]>;
-  /** Notes a read that worked. `syncedThrough` is the moment the next read starts from, or null to keep the one held. `truncated` is whether more matched than the read looked at. */
+  /** Notes a read that worked. `syncedThrough` is the moment the next read starts from, or null to keep the one held. `truncated` is whether more matched than the read looked at. `windowStartedAt` is where the window of a read still being continued began, or null when the read completed. */
   recordSuccess(props: {
     connectionId: string;
     attemptedAt: Date;
     syncedThrough: Date | null;
     truncated: boolean;
+    windowStartedAt: Date | null;
   }): Promise<void>;
   /** Notes that a connection was passed over without a read, so others take its place at the front of the order. */
   recordSkip(props: { connectionId: string; attemptedAt: Date }): Promise<void>;
@@ -76,11 +77,13 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
     attemptedAt: Date;
     syncedThrough: Date | null;
     truncated: boolean;
+    windowStartedAt: Date | null;
   }): Promise<void> {
     const synced = {
       lastAttemptedAt: props.attemptedAt,
       lastError: null,
       truncated: props.truncated,
+      windowStartedAt: props.windowStartedAt,
     };
     await this.database.orm
       .insert(mentionSyncTable)
@@ -143,6 +146,7 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
         jiraConnectionId: connectionJiraCredentialTable.connectionId,
         lastAttemptedAt: mentionSyncTable.lastAttemptedAt,
         lastSyncedAt: mentionSyncTable.lastSyncedAt,
+        windowStartedAt: mentionSyncTable.windowStartedAt,
       })
       .from(connectionTable)
       .leftJoin(

@@ -5,39 +5,13 @@ import {
   ScriptedGithubReader,
   ScriptedJiraReader,
 } from '#src/mentions/__tests__/support/scripted-mention-readers.ts';
-import { ada } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+import { SyntheticMentionTargets } from '#src/mentions/__tests__/support/synthetic-mention-targets.ts';
 import type { MentionTarget } from '#src/mentions/contracts/mention-target.ts';
 import { StoringMentionCollection } from '#src/mentions/services/mention-collection/mention-collection.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
 import { TrackedMentionSync } from '#src/mentions/services/mention-sync/mention-sync.ts';
 
-export const githubId = '00000000-0000-4000-8000-0000000000c1';
-export const jiraId = '00000000-0000-4000-8000-0000000000c2';
 export const sevenDaysAgo = '2026-11-24T12:00:00.000Z';
-
-/** Invented guest connections of Ada Example. */
-export class Targets {
-  static github(overrides: Partial<MentionTarget> = {}): MentionTarget {
-    return {
-      connectionId: githubId,
-      provider: 'github',
-      connectedBy: ada.userId,
-      handle: ada.login,
-      lastAttemptedAt: null,
-      lastSyncedAt: null,
-      ...overrides,
-    };
-  }
-
-  static jira(overrides: Partial<MentionTarget> = {}): MentionTarget {
-    return Targets.github({
-      connectionId: jiraId,
-      provider: 'jira',
-      handle: ada.accountId,
-      ...overrides,
-    });
-  }
-}
 
 /** Everything a mention sync reads and writes, in memory, with Ada's GitHub and Jira connections. */
 export class MentionSyncRig {
@@ -46,7 +20,10 @@ export class MentionSyncRig {
   readonly mentions = new InMemoryMentions();
   readonly pauses = new InMemoryRateLimitPauses();
   targets = new InMemoryMentionTargets({
-    connections: [Targets.github(), Targets.jira()],
+    connections: [
+      SyntheticMentionTargets.github(),
+      SyntheticMentionTargets.jira(),
+    ],
   });
 
   /** A sync over the rig. `readable` names the providers an integration reads, all by default; `vaultsOpen: false` makes every stored token unreadable. */

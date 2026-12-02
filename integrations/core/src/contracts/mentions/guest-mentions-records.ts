@@ -7,6 +7,12 @@ export const guestMentionQuerySchema = guestActivityQuerySchema.extend({
   since: z.iso
     .datetime({ offset: true })
     .describe('Mentions written before this moment are left out.'),
+  updatedFrom: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe(
+      'Where the search for issues starts when a cut-short read is being continued; `since` then still decides which comments are kept.',
+    ),
 });
 
 export const guestMentionsSchema = z.object({
@@ -24,7 +30,7 @@ export const guestMentionsSchema = z.object({
     .datetime({ offset: true })
     .nullable()
     .describe(
-      'Null unless `truncated`, then the moment through which everything was read, where the next read starts.',
+      'Null unless `truncated`, then the update time of the last issue read, where the next read searches from.',
     ),
 });
 

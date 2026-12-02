@@ -163,6 +163,58 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleMentionRepository forgetting',
+  () => {
+    it('deletes the rows it is told to forget and leaves the person other mentions', async () => {
+      const { mentions } = MentionsDatabase.required(store);
+      await mentions.store({
+        userId: mentionPeople.ada,
+        connectionId: mentionConnections.jiraSite,
+        mentions: [
+          SyntheticMentions.jira(),
+          SyntheticMentions.jira({ externalId: 'other/1' }),
+        ],
+      });
+
+      const forgotten = await mentions.forget({
+        userId: mentionPeople.ada,
+        provider: 'jira',
+        externalIds: ['example.atlassian.net/comment/1'],
+      });
+
+      expect(forgotten).toEqual(['example.atlassian.net/comment/1']);
+      expect(
+        (await mentions.forUser({ userId: mentionPeople.ada })).map(
+          ({ externalId }) => externalId,
+        ),
+      ).toEqual(['other/1']);
+    });
+
+    it('leaves another person the same comment', async () => {
+      const { mentions } = MentionsDatabase.required(store);
+      const mention = SyntheticMentions.github();
+      for (const userId of [mentionPeople.ada, mentionPeople.grace]) {
+        await mentions.store({
+          userId,
+          connectionId: null,
+          mentions: [mention],
+        });
+      }
+
+      await mentions.forget({
+        userId: mentionPeople.ada,
+        provider: 'github',
+        externalIds: [mention.externalId],
+      });
+
+      expect(
+        await mentions.forUser({ userId: mentionPeople.grace }),
+      ).toHaveLength(1);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleMentionRepository reading',
   () => {
     it('keeps the same comment for each person it names', async () => {

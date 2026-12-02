@@ -54,6 +54,23 @@ export class InMemoryMentions implements MentionRepository {
     return stored;
   }
 
+  async forget(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalIds: readonly string[];
+  }): Promise<string[]> {
+    const gone = this.kept.filter(
+      (held) =>
+        held.userId === props.userId &&
+        held.provider === props.provider &&
+        props.externalIds.includes(held.externalId),
+    );
+    for (const held of gone) {
+      this.kept.splice(this.kept.indexOf(held), 1);
+    }
+    return gone.map(({ externalId }) => externalId);
+  }
+
   async forUser(props: { userId: string }): Promise<StoredMention[]> {
     return this.kept.filter(({ userId }) => userId === props.userId);
   }

@@ -27,6 +27,21 @@ export class GuestMentionPayloads {
     return props.pull === true ? { ...item, pull_request: {} } : item;
   }
 
+  /** A full page of search results, each updated at `updatedAt`. They all share `number` when it is given, else count up from 100. */
+  static fullPage(
+    prefix: string,
+    updatedAt: string,
+    number?: number,
+  ): GuestJson[] {
+    return Array.from({ length: 50 }, (_, index) =>
+      GuestMentionPayloads.searchItem({
+        nodeId: `${prefix}_${String(index)}`,
+        number: number ?? 100 + index,
+        updatedAt,
+      }),
+    );
+  }
+
   static search(items: readonly GuestJson[], total = items.length): GuestJson {
     return { total_count: total, items: [...items] };
   }

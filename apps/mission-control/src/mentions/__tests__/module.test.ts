@@ -10,7 +10,11 @@ new MentionsModule({
   registry: new InMemoryIntegrationRegistry({ integrations: [] }),
   githubVault: null,
   jiraVault: null,
-  mentions: { store: async () => 0, forUser: async () => [] },
+  mentions: {
+    store: async () => 0,
+    forget: async () => [],
+    forUser: async () => [],
+  },
   targets: {
     targets: async () => [],
     recordSuccess: async () => undefined,

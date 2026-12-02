@@ -3,7 +3,8 @@ CREATE TABLE "mention_sync" (
 	"last_attempted_at" timestamp with time zone NOT NULL,
 	"last_synced_at" timestamp with time zone,
 	"last_error" text,
-	"truncated" boolean
+	"truncated" boolean,
+	"window_started_at" timestamp with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "mention" (

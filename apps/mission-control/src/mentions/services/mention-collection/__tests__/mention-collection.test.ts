@@ -84,3 +84,83 @@ describe('StoringMentionCollection', () => {
     expect(collecting.mentions.kept).toHaveLength(1);
   });
 });
+
+describe('StoringMentionCollection forgetting', () => {
+  it('forgets a stored mention when a later version no longer names the person', async () => {
+    const collecting = new Collecting();
+    await collecting.collection.collect({
+      recipient,
+      mentions: [SyntheticMentions.github()],
+      now,
+    });
+
+    const collected = await collecting.collection.collect({
+      recipient,
+      mentions: [
+        SyntheticMentions.github({
+          text: 'Could someone take a look at this?',
+          mentions: [],
+        }),
+      ],
+      now,
+    });
+
+    expect(collected.forgotten).toEqual([
+      { provider: 'github', externalId: 'IC_default' },
+    ]);
+    expect(collecting.mentions.kept).toEqual([]);
+  });
+
+  it('forgets a stored mention when a later version only quotes the person', async () => {
+    const collecting = new Collecting();
+    await collecting.collection.collect({
+      recipient,
+      mentions: [SyntheticMentions.github()],
+      now,
+    });
+
+    const collected = await collecting.collection.collect({
+      recipient,
+      mentions: [
+        SyntheticMentions.github({
+          text: '> Could @ada-example take a look at this?',
+          mentions: [{ handle: ada.login, quoted: true }],
+        }),
+      ],
+      now,
+    });
+
+    expect(collected.dropped).toMatchObject([{ ruleId: 'quoted-only' }]);
+    expect(collected.forgotten).toHaveLength(1);
+    expect(collecting.mentions.kept).toEqual([]);
+  });
+});
+
+describe('StoringMentionCollection retracting only for a lost mention', () => {
+  it('keeps a stored mention when a later version is dropped for another rule', async () => {
+    const collecting = new Collecting();
+    await collecting.collection.collect({
+      recipient,
+      mentions: [SyntheticMentions.github()],
+      now,
+    });
+
+    const collected = await collecting.collection.collect({
+      recipient,
+      mentions: [
+        SyntheticMentions.github({
+          author: {
+            handle: 'build-helper[bot]',
+            name: 'build-helper[bot]',
+            accountType: 'Bot',
+          },
+        }),
+      ],
+      now,
+    });
+
+    expect(collected.dropped).toMatchObject([{ ruleId: 'bot-author' }]);
+    expect(collected.forgotten).toEqual([]);
+    expect(collecting.mentions.kept).toHaveLength(1);
+  });
+});

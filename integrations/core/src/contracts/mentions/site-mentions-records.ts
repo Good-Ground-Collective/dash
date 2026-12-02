@@ -12,7 +12,15 @@ export const siteMentionQuerySchema = z.object({
     .describe('The account the credentials act as, whom the read is for.'),
   since: z.iso
     .datetime({ offset: true })
-    .describe('Only issues updated since then are read.'),
+    .describe(
+      'Only comments written since then are kept, and only issues updated since then are read unless `updatedFrom` says otherwise.',
+    ),
+  updatedFrom: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe(
+      'Where the search for issues starts when a cut-short read is being continued, instead of `since`.',
+    ),
 });
 
 export const siteMentionsSchema = z.object({
@@ -26,7 +34,7 @@ export const siteMentionsSchema = z.object({
     .datetime({ offset: true })
     .nullable()
     .describe(
-      'Null unless `truncated`, then the moment through which everything was read, where the next read starts.',
+      'Null unless `truncated`, then the update time of the last issue read, where the next read searches from.',
     ),
 });
 

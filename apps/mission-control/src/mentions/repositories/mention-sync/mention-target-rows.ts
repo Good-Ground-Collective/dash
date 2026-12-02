@@ -9,6 +9,7 @@ export interface MentionTargetRow {
   jiraConnectionId: string | null;
   lastAttemptedAt: Date | null;
   lastSyncedAt: Date | null;
+  windowStartedAt: Date | null;
 }
 
 export class MentionTargetRows {
@@ -23,6 +24,7 @@ export class MentionTargetRows {
       connectedBy,
       lastAttemptedAt: row.lastAttemptedAt,
       lastSyncedAt: row.lastSyncedAt,
+      windowStartedAt: row.windowStartedAt,
     };
     if (row.provider === 'github' && row.viewerLogin !== null) {
       return [{ ...read, provider: 'github', handle: row.viewerLogin }];

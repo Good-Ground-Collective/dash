@@ -9,6 +9,7 @@ export interface RecordedMentionAttempt {
   error?: string;
   truncated?: boolean;
   syncedThrough?: Date | null;
+  windowStartedAt?: Date | null;
 }
 
 /** Guest connections in memory, each read as often as the test asks. */
@@ -40,10 +41,12 @@ export class InMemoryMentionTargets implements MentionSyncRepository {
     attemptedAt: Date;
     syncedThrough: Date | null;
     truncated: boolean;
+    windowStartedAt: Date | null;
   }): Promise<void> {
     this.attempts.push({ ...props, outcome: 'success' });
     const change: Partial<MentionTarget> = {
       lastAttemptedAt: props.attemptedAt,
+      windowStartedAt: props.windowStartedAt,
     };
     if (props.syncedThrough !== null) {
       change.lastSyncedAt = props.syncedThrough;

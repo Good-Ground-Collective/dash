@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  Fixture,
+  GuestMentionFixture,
   repoPath,
-  since,
 } from '#src/services/github-guest/__tests__/support/guest-mention-fixture.ts';
 import { GuestMentionPayloads } from '#src/services/github-guest/__tests__/support/guest-mention-payloads.ts';
 
 describe('GithubGuestMentionReader searching', () => {
-  it('searches mentions of the person in the organization, naming only the day it reads from', async () => {
-    const fixture = new Fixture({ items: [] });
+  it('searches mentions of the person in the organization, oldest update first, naming only the day it reads from', async () => {
+    const fixture = new GuestMentionFixture({ items: [] });
 
     await fixture.read();
 
@@ -20,35 +19,21 @@ describe('GithubGuestMentionReader searching', () => {
     expect(search?.query.get('q')).toBe(
       'mentions:@me archived:false org:acme-widgets updated:>=2026-11-30',
     );
+    expect(search?.query.get('sort')).toBe('updated');
+    expect(search?.query.get('order')).toBe('asc');
     expect(fixture.github.calls.every(({ method }) => method === 'GET')).toBe(
       true,
     );
-  });
-
-  it('reads the oldest update first, so a cut-short read leaves the newer for the next', async () => {
-    const fixture = new Fixture({ items: [] });
-
-    await fixture.read();
-
-    const [search] = fixture.github.callsTo({
-      method: 'GET',
-      path: '/search/issues',
-    });
-    expect(search?.query.get('sort')).toBe('updated');
-    expect(search?.query.get('order')).toBe('asc');
   });
 });
 
 describe('GithubGuestMentionReader paging', () => {
   it('follows the search to its next page and keeps a mention found there', async () => {
-    const quiet = Array.from({ length: 50 }, (_, index) =>
-      GuestMentionPayloads.searchItem({
-        nodeId: `I_quiet_${String(index)}`,
-        number: 100 + index,
-        updatedAt: '2026-11-20T09:00:00Z',
-      }),
+    const quiet = GuestMentionPayloads.fullPage(
+      'I_quiet',
+      '2026-11-20T09:00:00Z',
     );
-    const fixture = new Fixture({
+    const fixture = new GuestMentionFixture({
       search: (page) =>
         GuestMentionPayloads.search(
           page === 1
@@ -62,19 +47,13 @@ describe('GithubGuestMentionReader paging', () => {
           51,
         ),
     });
-    fixture.github.on({
-      method: 'GET',
-      path: `${repoPath}/issues/3/comments`,
-      reply: {
-        body: [
-          GuestMentionPayloads.comment({
-            nodeId: 'IC_late',
-            body: 'Over to you, @ada-example',
-            createdAt: '2026-12-01T10:00:00Z',
-          }),
-        ],
-      },
-    });
+    fixture.commentsOn(3, [
+      GuestMentionPayloads.comment({
+        nodeId: 'IC_late',
+        body: 'Over to you, @ada-example',
+        createdAt: '2026-12-01T10:00:00Z',
+      }),
+    ]);
 
     const read = await fixture.read();
 
@@ -93,21 +72,15 @@ describe('GithubGuestMentionReader paging', () => {
 
 describe('GithubGuestMentionReader resuming', () => {
   it('says where the next read starts when more matched than the pages it may read', async () => {
-    const full = Array.from({ length: 50 }, (_, index) =>
-      GuestMentionPayloads.searchItem({
-        nodeId: `I_busy_${String(index)}`,
-        number: 3,
-        updatedAt: '2026-12-01T09:00:00Z',
-      }),
+    const full = GuestMentionPayloads.fullPage(
+      'I_busy',
+      '2026-12-01T09:00:00Z',
+      3,
     );
-    const fixture = new Fixture({
+    const fixture = new GuestMentionFixture({
       search: () => GuestMentionPayloads.search(full, 900),
     });
-    fixture.github.on({
-      method: 'GET',
-      path: `${repoPath}/issues/3/comments`,
-      reply: { body: [] },
-    });
+    fixture.commentsOn(3, []);
 
     const read = await fixture.read();
 
@@ -118,25 +91,63 @@ describe('GithubGuestMentionReader resuming', () => {
     expect(read.resumeFrom).toBe('2026-12-01T09:00:00Z');
   });
 
-  it('never resumes from before the moment it was asked to read from', async () => {
-    const quiet = Array.from({ length: 50 }, (_, index) =>
-      GuestMentionPayloads.searchItem({
-        nodeId: `I_quiet_${String(index)}`,
-        number: 100 + index,
-        updatedAt: '2026-11-20T09:00:00Z',
-      }),
+  it('still says where to go on when a page ends before the moment it was asked to read from', async () => {
+    const quiet = GuestMentionPayloads.fullPage(
+      'I_quiet',
+      '2026-11-20T09:00:00Z',
     );
-    const fixture = new Fixture({
+    const fixture = new GuestMentionFixture({
       search: () => GuestMentionPayloads.search(quiet, 900),
     });
 
-    expect((await fixture.read()).resumeFrom).toBe(since);
+    expect((await fixture.read()).resumeFrom).toBe('2026-11-20T09:00:00Z');
+  });
+});
+
+describe('GithubGuestMentionReader continuing a cut-short read', () => {
+  it('searches a continued read from the second it stopped at, and still keeps comments written before that', async () => {
+    const fixture = new GuestMentionFixture({
+      items: [
+        GuestMentionPayloads.searchItem({
+          nodeId: 'I_reached_later',
+          number: 3,
+          updatedAt: '2026-12-01T09:00:00Z',
+        }),
+      ],
+    });
+    fixture.commentsOn(3, [
+      GuestMentionPayloads.comment({
+        nodeId: 'IC_before_resume',
+        body: 'Over to you, @ada-example',
+        createdAt: '2026-12-01T06:30:00Z',
+      }),
+      GuestMentionPayloads.comment({
+        nodeId: 'IC_before_window',
+        body: 'Over to you, @ada-example',
+        createdAt: '2026-11-29T06:30:00Z',
+      }),
+    ]);
+
+    const read = await fixture.read({
+      updatedFrom: '2026-12-01T08:00:00.000Z',
+    });
+
+    const [search] = fixture.github.callsTo({
+      method: 'GET',
+      path: '/search/issues',
+    });
+    expect(search?.query.get('q')).toBe(
+      'mentions:@me archived:false org:acme-widgets updated:>=2026-12-01T08:00:00Z',
+    );
+    expect(read.mentions.map(({ externalId }) => externalId)).toEqual([
+      'IC_before_resume',
+    ]);
   });
 });
 
 describe('GithubGuestMentionReader skipping', () => {
   it('skips an issue or pull request not updated since the read began', async () => {
-    const fixture = new Fixture({
+    const fixture = new GuestMentionFixture({
       items: [
         GuestMentionPayloads.searchItem({
           nodeId: 'I_quiet',
@@ -161,7 +172,7 @@ describe('GithubGuestMentionReader skipping', () => {
 
 describe('GithubGuestMentionReader what it keeps', () => {
   it('keeps the comments that name the person since the read began, with their author and link', async () => {
-    const fixture = new Fixture({
+    const fixture = new GuestMentionFixture({
       items: [
         GuestMentionPayloads.searchItem({
           nodeId: 'I_3',
@@ -170,29 +181,23 @@ describe('GithubGuestMentionReader what it keeps', () => {
         }),
       ],
     });
-    fixture.github.on({
-      method: 'GET',
-      path: `${repoPath}/issues/3/comments`,
-      reply: {
-        body: [
-          GuestMentionPayloads.comment({
-            nodeId: 'IC_named',
-            body: 'Thoughts, @ada-example?',
-            createdAt: '2026-12-01T10:00:00Z',
-          }),
-          GuestMentionPayloads.comment({
-            nodeId: 'IC_other',
-            body: 'Thoughts, @someone-else?',
-            createdAt: '2026-12-01T10:05:00Z',
-          }),
-          GuestMentionPayloads.comment({
-            nodeId: 'IC_old',
-            body: 'Thoughts, @ada-example?',
-            createdAt: '2026-11-29T10:00:00Z',
-          }),
-        ],
-      },
-    });
+    fixture.commentsOn(3, [
+      GuestMentionPayloads.comment({
+        nodeId: 'IC_named',
+        body: 'Thoughts, @ada-example?',
+        createdAt: '2026-12-01T10:00:00Z',
+      }),
+      GuestMentionPayloads.comment({
+        nodeId: 'IC_other',
+        body: 'Thoughts, @someone-else?',
+        createdAt: '2026-12-01T10:05:00Z',
+      }),
+      GuestMentionPayloads.comment({
+        nodeId: 'IC_old',
+        body: 'Thoughts, @ada-example?',
+        createdAt: '2026-11-29T10:00:00Z',
+      }),
+    ]);
 
     const read = await fixture.read();
 
@@ -214,7 +219,7 @@ describe('GithubGuestMentionReader what it keeps', () => {
 
 describe('GithubGuestMentionReader remembering answers', () => {
   it('asks for comments from the start of the day, so a second read of an unchanged issue is answered from memory', async () => {
-    const fixture = new Fixture({
+    const fixture = new GuestMentionFixture({
       items: [
         GuestMentionPayloads.searchItem({
           nodeId: 'I_3',
@@ -260,7 +265,7 @@ describe('GithubGuestMentionReader remembering answers', () => {
 
 describe('GithubGuestMentionReader pull requests', () => {
   it('asks a pull request for its reviews and review comments as well', async () => {
-    const fixture = new Fixture({
+    const fixture = new GuestMentionFixture({
       items: [
         GuestMentionPayloads.searchItem({
           nodeId: 'PR_4',

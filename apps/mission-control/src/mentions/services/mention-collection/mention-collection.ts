@@ -1,6 +1,7 @@
 import type { Mention } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type { ForgottenMention } from '#src/mentions/contracts/forgotten-mention.ts';
 import type { DroppedMention } from '#src/mentions/contracts/mention-rule.ts';
 import type { MentionRecipient } from '#src/mentions/contracts/mention-recipient.ts';
 import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
@@ -15,7 +16,12 @@ const storingMentionCollectionPropsSchema = z.object({
 export interface CollectedMentions {
   stored: number;
   dropped: DroppedMention[];
+  /** Stored mentions deleted because the version just read no longer names the person. A Needs you item built from one of them must close, so #482 closes the items for these. */
+  forgotten: ForgottenMention[];
 }
+
+/** The rules that say a later version no longer names the person, so a stored earlier version is retracted. Other rules drop a mention for who wrote it or when, which says nothing about an earlier version. */
+const retractingRuleIds: readonly string[] = ['not-mentioned', 'quoted-only'];
 
 /** Where mentions read for a person end up: the noise rules first, then whatever survives is kept for the classifier. Nothing is shown to the person here. */
 export interface MentionCollection {
@@ -52,6 +58,31 @@ export class StoringMentionCollection implements MentionCollection {
       connectionId: props.recipient.connectionId,
       mentions: kept,
     });
-    return { stored, dropped };
+    const forgotten = await this.forget(props.recipient.userId, dropped);
+    return { stored, dropped, forgotten };
+  }
+
+  private async forget(
+    userId: string,
+    dropped: readonly DroppedMention[],
+  ): Promise<ForgottenMention[]> {
+    const retracted = dropped.filter(({ ruleId }) =>
+      retractingRuleIds.includes(ruleId),
+    );
+    const providers = new Set(retracted.map(({ mention }) => mention.provider));
+    const forgotten: ForgottenMention[] = [];
+    for (const provider of providers) {
+      const removed = await this.mentions.forget({
+        userId,
+        provider,
+        externalIds: retracted
+          .filter(({ mention }) => mention.provider === provider)
+          .map(({ mention }) => mention.externalId),
+      });
+      forgotten.push(
+        ...removed.map((externalId) => ({ provider, externalId })),
+      );
+    }
+    return forgotten;
   }
 }

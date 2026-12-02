@@ -225,7 +225,7 @@ describe('HttpJiraMentionReader resuming', () => {
     expect(read.resumeFrom).toBe('2026-12-01T11:14:00.000Z');
   });
 
-  it('never resumes from before the moment it was asked to read from', async () => {
+  it('still says where to go on when a page ends before the moment it was asked to read from', async () => {
     const fetcher = MentionJira.answering({
       issues: [
         MentionJira.issue({
@@ -243,7 +243,45 @@ describe('HttpJiraMentionReader resuming', () => {
     );
 
     expect(read.truncated).toBe(true);
-    expect(read.resumeFrom).toBe(query.since);
+    expect(read.resumeFrom).toBe('2026-12-01T10:00:00.000Z');
+  });
+});
+
+describe('HttpJiraMentionReader continuing a cut-short read', () => {
+  it('searches a continued read from where it stopped, and still keeps comments written before that', async () => {
+    const fetcher = MentionJira.answering({
+      issues: [
+        MentionJira.issue({
+          key: 'DL-41',
+          comments: [
+            MentionJira.comment({
+              id: '41',
+              createdAt: '2026-12-01T11:10:00.000+0000',
+              mentions: ['acct-ada'],
+            }),
+            MentionJira.comment({
+              id: '42',
+              createdAt: '2026-12-01T10:00:00.000+0000',
+              mentions: ['acct-ada'],
+            }),
+          ],
+        }),
+      ],
+      isLast: true,
+    });
+
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read({
+      ...query,
+      updatedFrom: '2026-12-01T11:30:00.000Z',
+    });
+
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    expect(sentSearchSchema.parse(JSON.parse(String(init?.body))).jql).toBe(
+      'updated >= -35m ORDER BY updated ASC',
+    );
+    expect(read.mentions.map(({ externalId }) => externalId)).toEqual([
+      'example.atlassian.net/comment/41',
+    ]);
   });
 });
 
