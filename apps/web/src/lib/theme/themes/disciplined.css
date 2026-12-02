@@ -1,0 +1,222 @@
+[data-theme='disciplined'] {
+  color-scheme: light;
+
+  --font-body: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, monospace;
+  --font-size-2xs: 0.6875rem;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.875rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.375rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-height-tight: 1.25;
+  --line-height-body: 1.5;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --density-panel: var(--space-5);
+  --density-row-block: var(--space-3);
+  --density-row-inline: var(--space-4);
+  --space-float-clearance: calc(var(--touch-target) + var(--space-5) * 2);
+  --content-width: 72rem;
+  --touch-target: 44px;
+  --radius-panel: 14px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --border-hairline: 1.5px;
+  --shadow-panel: none;
+  --shadow-float: none;
+  --shadow-bubble: 4px 4px 0 var(--line);
+  --scrim: rgb(21 20 19 / 36%);
+  --z-scrim: 40;
+  --z-popover: 50;
+  --z-modal-scrim: 60;
+  --z-modal: 70;
+  --log-background: #17191d;
+  --log-foreground: #eee;
+  --bg: #fff7ec;
+  --surface: #fff;
+  --line: #151413;
+  --ink: #151413;
+  --ink-muted: #57534c;
+  --faint: #ece4d6;
+  --mark: #ffe26a;
+  --ok: #1b7046;
+  --warn: #a14c06;
+  --review: #57534c;
+  --bad: #b42318;
+  --ok-surface: var(--surface);
+  --warn-surface: var(--surface);
+  --bad-surface: var(--surface);
+  --focus-ring: var(--ink);
+  --char-amber-bg: #ffd873;
+  --char-amber-fg: #151413;
+  --char-green-bg: #9ee2bb;
+  --char-green-fg: #151413;
+  --char-blue-bg: #afc8ff;
+  --char-blue-fg: #151413;
+  --char-rose-bg: #ffb3cf;
+  --char-rose-fg: #151413;
+  --char-violet-bg: #cdbeff;
+  --char-violet-fg: #151413;
+  --char-teal-bg: #9fe0de;
+  --char-teal-fg: #151413;
+  --char-orange-bg: #ffc09a;
+  --char-orange-fg: #151413;
+  --char-neutral-bg: #e7e2d9;
+  --char-neutral-fg: #151413;
+}
+
+[data-theme='disciplined'][data-mode='dark'] {
+  color-scheme: dark;
+
+  --scrim: rgb(0 0 0 / 56%);
+  --bg: #1e1d1b;
+  --surface: #282725;
+  --line: #7a766e;
+  --ink: #f3f0ea;
+  --ink-muted: #b5b0a6;
+  --faint: #3a3835;
+  --mark: #6b5814;
+  --ok: #6bd39c;
+  --warn: #f2ae6b;
+  --review: #b5b0a6;
+  --bad: #ff9a8b;
+  --char-amber-bg: #e8be55;
+  --char-green-bg: #7ccb9e;
+  --char-blue-bg: #91aef5;
+  --char-rose-bg: #f096b7;
+  --char-violet-bg: #b3a2f2;
+  --char-teal-bg: #7ecac7;
+  --char-orange-bg: #f0a77c;
+  --char-neutral-bg: #5a5751;
+}
+
+/*
+ * Component overrides. `:root` raises specificity above the components' scoped styles,
+ * which load in no fixed order relative to this file.
+ */
+
+:root[data-theme='disciplined'] :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+:root[data-theme='disciplined'] h1 {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+:root[data-theme='disciplined'] .initiatives > .initiative:first-child h3 a {
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--mark);
+  box-decoration-break: clone;
+}
+
+:root[data-theme='disciplined'] .chip {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+:root[data-theme='disciplined'] .chip.p1 {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+:root[data-theme='disciplined'] .avatar {
+  border: var(--border-hairline) solid var(--line);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+:root[data-theme='disciplined'] .bubble:not([data-count='0']) {
+  border-color: var(--line);
+}
+
+:root[data-theme='disciplined'] .bubble:not([data-count='0']) .count {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+:root[data-theme='disciplined'] .progress .track {
+  height: 0.625rem;
+  border: var(--border-hairline) solid var(--line);
+  background: var(--surface);
+}
+
+:root[data-theme='disciplined'] .progress .segment,
+:root[data-theme='disciplined'] .progress .segment.done,
+:root[data-theme='disciplined'] .progress .segment.review,
+:root[data-theme='disciplined'] .progress .segment.doing {
+  background: var(--ink);
+}
+
+:root[data-theme='disciplined'] .progress .dot.done,
+:root[data-theme='disciplined'] .progress .dot.review {
+  background: var(--ink);
+}
+
+:root[data-theme='disciplined'] .ring .track {
+  stroke: var(--faint);
+}
+
+:root[data-theme='disciplined'] .ring .arc.done {
+  stroke: var(--ink);
+}
+
+:root[data-theme='disciplined'] .ring .arc.review {
+  stroke: var(--ink-muted);
+}
+
+:root[data-theme='disciplined'] .ring .solid {
+  fill: var(--ink);
+}
+
+:root[data-theme='disciplined'] .ring-cell .swatch.done {
+  background: var(--ink);
+}
+
+:root[data-theme='disciplined'] .ring-cell .swatch.review {
+  background: var(--ink-muted);
+}
+
+:root[data-theme='disciplined'] .ring-cell .swatch.open {
+  background: var(--faint);
+}
+
+:root[data-theme='disciplined'] .pill[data-tone],
+:root[data-theme='disciplined'] .pill[data-presence],
+:root[data-theme='disciplined'] .badge {
+  border: var(--border-hairline) solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+:root[data-theme='disciplined'] li + li,
+:root[data-theme='disciplined'] li:not(:first-child),
+:root[data-theme='disciplined'] tbody tr + tr,
+:root[data-theme='disciplined'] .row:not(:first-child),
+:root[data-theme='disciplined'] .initiative:not(:first-child),
+:root[data-theme='disciplined'] .item:not(:first-child),
+:root[data-theme='disciplined'] .mention:not(:first-child),
+:root[data-theme='disciplined'] .orphan:not(:first-child),
+:root[data-theme='disciplined'] .session,
+:root[data-theme='disciplined'] .subagent,
+:root[data-theme='disciplined'] .group,
+:root[data-theme='disciplined'] .section > header {
+  border-color: var(--faint);
+  border-width: 1px;
+}

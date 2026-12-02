@@ -1,7 +1,12 @@
 <script lang="ts">
   import '@fontsource-variable/geist';
   import '@fontsource-variable/geist-mono';
+  import '@fontsource-variable/bricolage-grotesque';
+  import '@fontsource-variable/dm-sans';
+  import '@fontsource/dm-mono/400.css';
+  import '@fontsource/dm-mono/500.css';
   import '#lib/theme/themes/characters.css';
+  import '#lib/theme/themes/disciplined.css';
   import '#lib/theme/base.css';
   import { onMount, untrack } from 'svelte';
   import { invalidateAll } from '$app/navigation';

@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
-const themes = ['characters'] as const;
+const themes = ['characters', 'disciplined'] as const;
 const modes = ['light', 'dark'] as const;
 const screens = [
   { name: 'home', path: '/' },

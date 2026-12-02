@@ -24,7 +24,7 @@ export const userTable = pgTable(
     kind: text('kind', { enum: ['user', 'service'] })
       .notNull()
       .default('user'),
-    theme: text('theme', { enum: ['characters'] })
+    theme: text('theme', { enum: ['characters', 'disciplined'] })
       .notNull()
       .default('characters'),
     colorMode: text('color_mode', { enum: ['light', 'dark'] }),

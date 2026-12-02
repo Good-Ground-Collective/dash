@@ -101,7 +101,7 @@
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-pill);
     background: var(--surface);
-    box-shadow: var(--shadow-float);
+    box-shadow: var(--shadow-bubble);
     font-size: var(--font-size-md);
     font-weight: var(--font-weight-medium);
     color: var(--ink);
