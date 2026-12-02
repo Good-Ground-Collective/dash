@@ -97,19 +97,25 @@ export class ScratchState {
   ): Promise<void> {
     await this.writeTurns(1, sessionId);
     const [template] = await this.heartbeats(sessionId);
+    if (template === undefined) {
+      throw new Error(
+        `writeHeartbeats found no template heartbeat for session ${sessionId}`,
+      );
+    }
     const lines = Array.from({ length: count }, (_, seq) =>
-      JSON.stringify({ ...template, payload: { ...template?.payload, seq } }),
+      JSON.stringify({ ...template, payload: { ...template.payload, seq } }),
     );
     await writeFile(this.outboxPath(sessionId), `${lines.join('\n')}\n`);
   }
 
-  /** A relay configuration for the fake ingest at `url`, which exits soon after draining. */
-  relayConfig(url: string): RelayConfig {
+  /** A relay configuration for the fake ingest at `url`, which polls every `pollMs` and exits soon after draining. */
+  relayConfig(url: string, pollMs?: number): RelayConfig {
     return new RelayConfig({
       apiUrl: url,
       apiKey: FakeIngest.API_KEY,
       reporterName: FakeIngest.REPORTER,
       idleExitMs: 50,
+      pollMs,
     });
   }
 
