@@ -7,7 +7,6 @@
 
   let { item, feed }: { item: NeedsYouItem; feed: NeedsYouFeed } = $props();
 
-  // The harness only mounts once, so the feed it was given at first is the one it keeps.
   // svelte-ignore state_referenced_locally
   setNeedsYouFeed(feed);
   setSummaryPreference({ enabled: false, set: () => {} });

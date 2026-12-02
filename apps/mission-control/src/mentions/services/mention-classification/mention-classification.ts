@@ -17,6 +17,7 @@ import type { MentionClassifier } from '#src/mentions/services/mention-classifie
 import {
   ClassifierMentionJudge,
   type JudgedText,
+  type MentionJudge,
 } from '#src/mentions/services/mention-judge/mention-judge.ts';
 
 const decidingMentionClassificationPropsSchema = z.object({
@@ -66,7 +67,7 @@ export class DecidingMentionClassification implements MentionClassification {
   >['verdicts'];
   private readonly spend: Pick<MentionSpendRepository, 'record'>;
   private readonly attention: MentionAttention;
-  private readonly judging: ClassifierMentionJudge;
+  private readonly judging: MentionJudge;
 
   constructor(props: z.input<typeof decidingMentionClassificationPropsSchema>) {
     const parsed = decidingMentionClassificationPropsSchema.parse(props);

@@ -37,7 +37,7 @@ export interface NeedsYouDismissals {
   }): Promise<FilteredMention>;
 }
 
-/** Calls Mission Control's `GET /api/needs-you` `POST /api/needs-you/:id/dismiss` and `POST /mentions/dismiss` with credentials. */
+/** Calls Mission Control's `GET /api/needs-you`, `POST /api/needs-you/:id/dismiss` and `POST /mentions/dismiss` with credentials. */
 export class HttpNeedsYou implements NeedsYouReads, NeedsYouDismissals {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;

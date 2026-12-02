@@ -25,8 +25,16 @@ export interface JudgedText {
   judgment: MentionJudgment;
 }
 
+/** Judges one collected mention as it reads now, without storing anything. */
+export interface MentionJudge {
+  /** Whether mentions are judged at all, which takes an OpenAI key. */
+  readonly isConfigured: boolean;
+  /** The text as judged and how it went, or `null` when the mention is gone. */
+  judge(props: { mentionId: string; now: Date }): Promise<JudgedText | null>;
+}
+
 /** Judges a mention by asking the classifier, with the person's latest earlier mention on the same subject for context. Without a key, with the month's budget used up, or when the call fails, it says so instead of judging, and the mention is shown unjudged. */
-export class ClassifierMentionJudge {
+export class ClassifierMentionJudge implements MentionJudge {
   /** Whether mentions are judged at all, which takes an OpenAI key. */
   readonly isConfigured: boolean;
   private readonly mentions: Pick<
