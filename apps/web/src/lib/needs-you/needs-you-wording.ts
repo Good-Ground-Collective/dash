@@ -22,6 +22,7 @@ export class NeedsYouWording {
     if (item.kind === 'orphaned_objective') return 'Objective';
     if (item.kind === 'jira_due_issue') return 'Jira';
     if (item.kind === 'major_break') return 'Major break';
+    if (item.kind === 'mention') return 'Mention';
     if (item.kind === 'stopped_responding') return 'Stopped responding';
     return item.question === null ? 'Needs input' : 'Question';
   }
@@ -36,6 +37,9 @@ export class NeedsYouWording {
     }
     if (item.kind === 'major_break') {
       return `${item.workflow.name} is failing in ${item.workflow.repository}`;
+    }
+    if (item.kind === 'mention') {
+      return `Mentioned by ${item.mention.author}`;
     }
     if (item.kind === 'stopped_responding') {
       return 'An agent stopped responding';

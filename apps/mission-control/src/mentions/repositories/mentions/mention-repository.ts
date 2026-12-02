@@ -1,8 +1,9 @@
 import type { Mention } from '@dash/integrations-core';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
+import { MentionRows } from '#src/mentions/repositories/mentions/mention-rows.ts';
 import { mentionTable } from '#src/mentions/repositories/mentions/mentions-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -30,6 +31,23 @@ export interface MentionRepository {
   }): Promise<{ userId: string; externalId: string }[]>;
   /** What the person holds, newest first. */
   forUser(props: { userId: string }): Promise<StoredMention[]>;
+  /** The mention with this id, or `null` when there is none. */
+  find(props: { id: string }): Promise<StoredMention | null>;
+  /** The mention the person holds under the provider's id, or `null` when they hold none. */
+  heldBy(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalId: string;
+  }): Promise<StoredMention | null>;
+  /** The text of the latest earlier mention the person holds on the same issue, pull request or ticket. It is not necessarily the previous comment in the thread, since comments that did not name the person are not stored, but it is the closest context there is. `null` when they hold none. */
+  earlierOnSubject(props: {
+    userId: string;
+    subject: string;
+    before: Date;
+    excluding: string;
+  }): Promise<string | null>;
+  /** Marks the mention judged, but only while it still holds `text`, so an edit that landed while it was being judged is judged again. */
+  markClassified(props: { id: string; text: string; at: Date }): Promise<void>;
 }
 
 export class DrizzleMentionRepository implements MentionRepository {
@@ -134,30 +152,73 @@ export class DrizzleMentionRepository implements MentionRepository {
       );
   }
 
+  async find(props: { id: string }): Promise<StoredMention | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(mentionTable)
+      .where(eq(mentionTable.id, props.id));
+    return row === undefined ? null : MentionRows.stored(row);
+  }
+
+  async heldBy(props: {
+    userId: string;
+    provider: Mention['provider'];
+    externalId: string;
+  }): Promise<StoredMention | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(mentionTable)
+      .where(
+        and(
+          eq(mentionTable.userId, props.userId),
+          eq(mentionTable.provider, props.provider),
+          eq(mentionTable.externalId, props.externalId),
+        ),
+      );
+    return row === undefined ? null : MentionRows.stored(row);
+  }
+
+  async earlierOnSubject(props: {
+    userId: string;
+    subject: string;
+    before: Date;
+    excluding: string;
+  }): Promise<string | null> {
+    const [row] = await this.database.orm
+      .select({ text: mentionTable.text })
+      .from(mentionTable)
+      .where(
+        and(
+          eq(mentionTable.userId, props.userId),
+          eq(mentionTable.subject, props.subject),
+          lt(mentionTable.mentionedAt, props.before),
+          ne(mentionTable.id, props.excluding),
+        ),
+      )
+      .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id))
+      .limit(1);
+    return row?.text ?? null;
+  }
+
+  async markClassified(props: {
+    id: string;
+    text: string;
+    at: Date;
+  }): Promise<void> {
+    await this.database.orm
+      .update(mentionTable)
+      .set({ classifiedAt: props.at })
+      .where(
+        and(eq(mentionTable.id, props.id), eq(mentionTable.text, props.text)),
+      );
+  }
+
   async forUser(props: { userId: string }): Promise<StoredMention[]> {
     const rows = await this.database.orm
       .select()
       .from(mentionTable)
       .where(eq(mentionTable.userId, props.userId))
       .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id));
-    return rows.map((row) => ({
-      id: row.id,
-      userId: row.userId,
-      connectionId: row.connectionId,
-      provider: row.provider,
-      externalId: row.externalId,
-      url: row.url,
-      kind: row.kind,
-      author: {
-        handle: row.authorHandle,
-        name: row.authorName,
-        accountType: row.authorAccountType,
-      },
-      text: row.text,
-      subject: row.subject,
-      mentionedAt: row.mentionedAt,
-      collectedAt: row.collectedAt,
-      classifiedAt: row.classifiedAt,
-    }));
+    return rows.map((row) => MentionRows.stored(row));
   }
 }

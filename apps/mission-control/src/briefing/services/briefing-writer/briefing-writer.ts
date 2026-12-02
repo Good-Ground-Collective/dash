@@ -136,6 +136,18 @@ export class OpenAiBriefingWriter implements BriefingWriter {
     }
   }
 
+  /** Builds the writer on its own OpenAI client: no retries, since the caller owns them, and a 60-second timeout. */
+  static fromSettings(
+    settings: OpenAiBriefingWriterProps['settings'] & { apiKey: string },
+  ): OpenAiBriefingWriter {
+    const client = new OpenAI({
+      apiKey: settings.apiKey,
+      maxRetries: 0,
+      timeout: 60_000,
+    });
+    return new OpenAiBriefingWriter({ client, settings });
+  }
+
   /**
    * Escapes `<` and `>` as JSON unicode escapes, so text from GitHub such as a title holding
    * `</snapshot>` can't close the data block early. The JSON still parses to the same snapshot.

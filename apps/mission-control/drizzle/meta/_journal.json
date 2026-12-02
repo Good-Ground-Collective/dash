@@ -400,6 +400,13 @@
       "when": 1796189300000,
       "tag": "0057_drop_jira_due_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796189978287,
+      "tag": "0058_mention_verdicts",
+      "breakpoints": true
     }
   ]
 }

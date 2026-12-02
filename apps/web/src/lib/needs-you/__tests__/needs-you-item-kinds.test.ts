@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
+import RowHarness from '#lib/needs-you/__tests__/support/RowHarness.svelte';
+import type { NeedsYouFeed } from '#lib/needs-you/live-needs-you.ts';
 
 class Rendered {
   static html(item: NeedsYouItem): string {
@@ -51,5 +53,57 @@ describe('NeedsYouItemMark by item kind', () => {
     expect(html).not.toContain('sprite-slot');
     expect(html).not.toContain('jira-mark');
     expect(html).toContain('<svg');
+  });
+});
+
+class RenderedRow {
+  static html(item: NeedsYouItem): string {
+    const feed: NeedsYouFeed = {
+      items: [item],
+      where: () => null,
+      reset: () => {},
+      lostSession: () => null,
+      dismiss: async () => {},
+      dismissMention: async () => {},
+      start: () => () => {},
+    };
+    return render(RowHarness, { props: { item, feed } }).body;
+  }
+}
+
+const rowOpenedAt = '2026-12-01T12:10:00.000Z';
+
+describe('NeedsYouItemRow dismissing', () => {
+  it('offers Dismiss on a mention', () => {
+    const html = RenderedRow.html(
+      SampleNeedsYouItems.mention({
+        id: 'aaaaaaaa-0000-4000-8000-000000000020',
+        openedAt: rowOpenedAt,
+      }),
+    );
+
+    expect(html).toContain('Mentioned by');
+    expect(html).toMatch(
+      /<button[^>]*class="[^"]*dismiss[^"]*"[^>]*>\s*Dismiss/u,
+    );
+  });
+
+  it.each([
+    [
+      'an agent question',
+      SampleNeedsYouItems.open({
+        id: 'aaaaaaaa-0000-4000-8000-000000000001',
+        openedAt: rowOpenedAt,
+      }),
+    ],
+    [
+      'a major break',
+      SampleNeedsYouItems.majorBreak({
+        id: 'aaaaaaaa-0000-4000-8000-000000000010',
+        openedAt: rowOpenedAt,
+      }),
+    ],
+  ])('offers no Dismiss on %s', (_kind, item) => {
+    expect(RenderedRow.html(item)).not.toContain('Dismiss');
   });
 });

@@ -5,6 +5,7 @@ import { storedCharacterHueSchema } from '#src/auth/definitions/character-hues/c
 import type {
   AgentNeedsYouItem,
   MajorBreakNeedsYouItem,
+  MentionNeedsYouItem,
   NeedsYouSessionSummary,
   NeedsYouWhere,
 } from '#src/agents/contracts/needs-you-item.ts';
@@ -102,6 +103,35 @@ export class NeedsYouItemRows {
     };
   }
 
+  static mentionItem(row: NeedsYouItemRow): MentionNeedsYouItem {
+    if (
+      row.mentionProvider === null ||
+      row.mentionExternalId === null ||
+      row.mentionAuthor === null ||
+      row.mentionExcerpt === null ||
+      row.mentionUrl === null ||
+      row.mentionSubject === null ||
+      row.mentionUrgency === null
+    ) {
+      throw new NeedsYouItemRowMismatchError(row);
+    }
+    return {
+      id: row.id,
+      kind: 'mention',
+      mention: {
+        provider: row.mentionProvider,
+        externalId: row.mentionExternalId,
+        author: row.mentionAuthor,
+        excerpt: row.mentionExcerpt,
+        url: row.mentionUrl,
+        subject: row.mentionSubject,
+        urgency: row.mentionUrgency,
+      },
+      openedAt: row.openedAt.toISOString(),
+      resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    };
+  }
+
   static agentItem(
     row: NeedsYouItemRow,
     sessions: SessionRow[],
@@ -109,7 +139,8 @@ export class NeedsYouItemRows {
     if (
       row.kind === 'orphaned_objective' ||
       row.kind === 'jira_due_issue' ||
-      row.kind === 'major_break'
+      row.kind === 'major_break' ||
+      row.kind === 'mention'
     ) {
       throw new NeedsYouItemRowMismatchError(row);
     }

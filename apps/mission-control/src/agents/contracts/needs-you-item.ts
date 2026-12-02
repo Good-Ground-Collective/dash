@@ -132,12 +132,53 @@ export const majorBreakNeedsYouItemSchema = z.object({
     ),
 });
 
+/** GitHub or Jira text that names the person and that the classifier judged to need them, or could not judge. Only that person is ever sent it. */
+export const mentionNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('mention'),
+  mention: z.object({
+    provider: z.string().min(1).describe('`github` or `jira`.'),
+    externalId: z
+      .string()
+      .min(1)
+      .describe('The provider’s id for it, which names it to dismiss it.'),
+    author: z.string().min(1).describe('How the provider shows who wrote it.'),
+    excerpt: z
+      .string()
+      .min(1)
+      .describe('The start of what was written, without quoted lines.'),
+    url: z
+      .url()
+      .describe('The comment, review or description on its provider.'),
+    subject: z
+      .string()
+      .min(1)
+      .describe(
+        'The issue, pull request or ticket it was written on, such as `acme-widgets/storefront#12 Fix the cart`.',
+      ),
+    urgency: z
+      .int()
+      .min(1)
+      .max(5)
+      .describe(
+        'How soon it needs the person, 1 to 5, from the classifier. 3 when it could not judge.',
+      ),
+  }),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When a later version of the mention no longer names the person, the classifier hid it or the person did. `null` while it is open.',
+    ),
+});
+
 /** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
 export const needsYouItemSchema = z.discriminatedUnion('kind', [
   agentNeedsYouItemSchema,
   objectiveNeedsYouItemSchema,
   jiraDueNeedsYouItemSchema,
   majorBreakNeedsYouItemSchema,
+  mentionNeedsYouItemSchema,
 ]);
 
 export type AgentNeedsYouItem = z.infer<typeof agentNeedsYouItemSchema>;
@@ -146,6 +187,7 @@ export type JiraDueNeedsYouItem = z.infer<typeof jiraDueNeedsYouItemSchema>;
 export type MajorBreakNeedsYouItem = z.infer<
   typeof majorBreakNeedsYouItemSchema
 >;
+export type MentionNeedsYouItem = z.infer<typeof mentionNeedsYouItemSchema>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
 
 export const needsYouItemsSchema = z.object({

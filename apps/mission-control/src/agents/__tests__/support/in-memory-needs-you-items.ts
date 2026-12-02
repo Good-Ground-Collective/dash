@@ -9,6 +9,7 @@ import type {
   InMemoryAgentRecords,
   InMemoryRollbackParticipant,
 } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { InMemoryMentionItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-mention-items.ts';
 import { InMemoryMajorBreaks } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-major-breaks.ts';
 import type {
   MajorBreakRead,
@@ -24,6 +25,7 @@ export class InMemoryNeedsYouItems
   implements NeedsYouItemRepository, InMemoryRollbackParticipant
 {
   readonly items: NeedsYouItem[] = [];
+  readonly mentions = new InMemoryMentionItems({ items: this.items });
   private readonly breakSources = new Map<
     string,
     { userId: string; connectionId: string }
@@ -155,7 +157,8 @@ export class InMemoryNeedsYouItems
         (item) =>
           item.resolvedAt === null &&
           (InMemoryNeedsYouItems.isAgentItem(item) ||
-            this.breakSources.get(item.id)?.userId === props.userId),
+            this.breakSources.get(item.id)?.userId === props.userId ||
+            this.mentions.isFor({ id: item.id, userId: props.userId })),
       )
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
     const lost = visible.filter((item) => item.kind === 'stopped_responding');

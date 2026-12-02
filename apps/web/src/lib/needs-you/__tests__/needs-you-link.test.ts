@@ -25,6 +25,21 @@ describe('NeedsYouLink', () => {
     expect(NeedsYouLink.href(orphaned)).toBe('/#orphan-PVTI_a%20b');
     expect(NeedsYouLink.label(orphaned)).toBe('Go to objective');
   });
+});
+
+describe('NeedsYouLink for a mention', () => {
+  it('sends a mention to the comment on its provider, in a new tab', () => {
+    const mentioned = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-000000000020',
+      openedAt: '2026-12-01T12:10:00.000Z',
+    });
+
+    expect(NeedsYouLink.href(mentioned)).toBe(
+      'https://github.com/acme-widgets/storefront/issues/3#issuecomment-1',
+    );
+    expect(NeedsYouLink.label(mentioned)).toBe('Open on GitHub');
+    expect(NeedsYouLink.external(mentioned)).toBe(true);
+  });
 
   it('sends a major break to its failing run on GitHub, in a new tab', () => {
     const broken = SampleNeedsYouItems.majorBreak({

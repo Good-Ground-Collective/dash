@@ -4,6 +4,7 @@
   import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
+  import DismissMention from '#lib/needs-you-ui/DismissMention.svelte';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import { SessionSummary } from '#lib/summaries/session-summary.ts';
   import { getSummaryPreference } from '#lib/summaries/summary-preference.ts';
@@ -50,6 +51,10 @@
     {#if said !== null}
       <p class="said">{said}</p>
     {/if}
+    {#if item.kind === 'mention'}
+      <p class="said">{item.mention.excerpt}</p>
+      <p class="subject">{item.mention.subject}</p>
+    {/if}
     {#if options.length > 0}
       <p class="options">
         Options: {options.map((option) => option.label).join(' · ')}
@@ -79,6 +84,9 @@
         {NeedsYouLink.label(item)}
       </a>
     </p>
+    {#if NeedsYouItemKinds.mention(item)}
+      <DismissMention {item} />
+    {/if}
   </div>
 </li>
 
@@ -123,6 +131,12 @@
   .said {
     overflow-wrap: anywhere;
     font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+  }
+
+  .subject {
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-xs);
     color: var(--ink-muted);
   }
 

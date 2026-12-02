@@ -11,6 +11,7 @@ import {
   SyntheticMentions,
 } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 import type { MentionRecipientRepository } from '#src/mentions/repositories/mention-recipients/mention-recipient-repository.ts';
+import { RecordingMentionAttention } from '#src/mentions/__tests__/support/classification/recording-mention-attention.ts';
 import { StoringMentionCollection } from '#src/mentions/services/mention-collection/mention-collection.ts';
 import { WebhookMentionDeliveries } from '#src/mentions/services/mention-deliveries/mention-deliveries.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
@@ -75,6 +76,7 @@ class Fixture {
       collection: new StoringMentionCollection({
         filter: new RuledMentionNoiseFilter(),
         mentions: this.mentions,
+        attention: new RecordingMentionAttention(),
       }),
     });
   }

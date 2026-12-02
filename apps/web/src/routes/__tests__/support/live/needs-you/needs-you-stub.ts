@@ -54,6 +54,23 @@ export class NeedsYouStub {
     this.failNextDismiss = false;
   }
 
+  /** Closes the open Needs you item of a mention that was hidden, as Mission Control does, and tells the open pages. */
+  dismissMention(props: { provider: string; externalId: string }): void {
+    const item = [...this.open.values()].find(
+      (held) =>
+        held.kind === 'mention' &&
+        held.mention.provider === props.provider &&
+        held.mention.externalId === props.externalId,
+    );
+    if (item === undefined) return;
+
+    this.open.delete(item.id);
+    this.events.publish({
+      type: 'needs-you.resolved',
+      data: { ...item, resolvedAt: new Date().toISOString() },
+    });
+  }
+
   /** The sessions behind the open items that have one, for the Agents stub to list. */
   reportedSessions(): StubSession[] {
     return [...this.open.values()].flatMap((item) => {

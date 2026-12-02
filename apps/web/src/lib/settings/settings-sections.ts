@@ -63,6 +63,12 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     ],
   },
   {
+    label: 'Mentions',
+    sections: [
+      { label: 'Filtered mentions', href: '/settings/filtered-mentions' },
+    ],
+  },
+  {
     label: 'Briefings',
     sections: [{ label: 'Spend', href: '/settings/briefings' }],
   },

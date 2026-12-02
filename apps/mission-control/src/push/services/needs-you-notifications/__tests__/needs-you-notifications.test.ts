@@ -175,6 +175,31 @@ describe('NeedsYouNotifications for a major break', () => {
   });
 });
 
+describe('NeedsYouNotifications for a mention', () => {
+  const mentioned = {
+    id: crypto.randomUUID(),
+    kind: 'mention',
+    mention: {
+      provider: 'github',
+      author: 'Grace Example',
+      excerpt: 'Could you review the cart change before Friday?',
+      url: 'https://github.com/acme-widgets/storefront/issues/3#issuecomment-1',
+      subject: 'acme-widgets/storefront#3 Fix the cart',
+      urgency: 4,
+    },
+    openedAt: '2026-12-01T09:30:00.000Z',
+    resolvedAt: null,
+  };
+
+  it('names who mentioned the person and what they wrote', () => {
+    expect(Worded.of(mentioned)).toEqual({
+      title: 'Mentioned by Grace Example',
+      body: 'Could you review the cart change before Friday?',
+      url: 'https://dash.example.com/?needsYou=open',
+    });
+  });
+});
+
 describe('NeedsYouNotifications for anything else', () => {
   it.each([
     ['an unrecognised kind', { id: 'x', kind: 'budget_exceeded' }],

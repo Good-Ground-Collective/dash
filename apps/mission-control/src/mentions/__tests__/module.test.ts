@@ -2,20 +2,19 @@ import { InMemoryIntegrationRegistry } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
+import { InMemoryMentionVerdicts } from '#src/mentions/__tests__/support/classification/in-memory-mention-verdicts.ts';
+import { InMemoryMentions } from '#src/mentions/__tests__/support/in-memory-mentions.ts';
+import { RecordingMentionAttention } from '#src/mentions/__tests__/support/classification/recording-mention-attention.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
 
 const webhookEvents = new InMemoryWebhookEventRegistry();
+const mentions = new InMemoryMentions();
 
 new MentionsModule({
   registry: new InMemoryIntegrationRegistry({ integrations: [] }),
   githubVault: null,
   jiraVault: null,
-  mentions: {
-    store: async () => 0,
-    forget: async () => [],
-    holders: async () => [],
-    forUser: async () => [],
-  },
+  mentions,
   targets: {
     targets: async () => [],
     recordSuccess: async () => undefined,
@@ -30,6 +29,13 @@ new MentionsModule({
   },
   connections: { connectionIdsFor: async () => new Map() },
   webhookEvents,
+  verdicts: new InMemoryMentionVerdicts({ mentions }),
+  spend: { record: async () => undefined, spentSince: async () => 0 },
+  attention: new RecordingMentionAttention(),
+  classifier: null,
+  budget: null,
+  ownerTimeZone: { zone: async () => 'UTC' },
+  identity: { session: async () => null },
 });
 
 class Events {

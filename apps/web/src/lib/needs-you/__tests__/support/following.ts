@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
+import type { FilteredMention } from '#lib/api/mentions/mention-contracts.ts';
 import { LiveNeedsYou } from '#lib/needs-you/live-needs-you.ts';
 import type {
   AgentNeedsYouItem,
@@ -19,7 +20,35 @@ class Reads {
 
 class Dismissals {
   readonly requested: string[] = [];
+  readonly mentionsRequested: { provider: string; externalId: string }[] = [];
   failure: Error | null = null;
+
+  dismissMention = async (props: {
+    provider: string;
+    externalId: string;
+  }): Promise<FilteredMention> => {
+    this.mentionsRequested.push(props);
+    if (this.failure !== null) return Promise.reject(this.failure);
+    return {
+      id: '5d6b5b1c-0000-4c1a-9a51-2f1f6a3c0001',
+      provider: props.provider,
+      author: 'Grace Example',
+      excerpt: 'Could you review the cart change before Friday?',
+      url: 'https://github.com/acme-widgets/storefront/issues/3#issuecomment-1',
+      subject: 'acme-widgets/storefront#3 Fix the cart',
+      mentionedAt: new Date('2026-11-27T11:00:00.000Z'),
+      shown: false,
+      override: 'hide',
+      verdict: {
+        outcome: 'classified',
+        fallbackReason: null,
+        actionableProbability: 0.9,
+        urgency: 3,
+        model: 'gpt-6-luna',
+        decidedAt: new Date('2026-11-27T11:05:00.000Z'),
+      },
+    };
+  };
 
   dismiss = async (props: { id: string }): Promise<AgentNeedsYouItem> => {
     this.requested.push(props.id);

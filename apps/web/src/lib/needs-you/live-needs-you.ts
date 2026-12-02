@@ -7,6 +7,7 @@ import type {
 } from '#lib/needs-you/http-needs-you.ts';
 import type {
   AgentNeedsYouItem,
+  MentionNeedsYouItem,
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
 import { NeedsYouLiveEvents } from '#lib/needs-you/needs-you-live-events.ts';
@@ -52,6 +53,8 @@ export interface NeedsYouFeed {
   }): AgentNeedsYouItem | null;
   /** Dismisses a lost agent's item in Mission Control and drops it from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismiss(item: AgentNeedsYouItem): Promise<void>;
+  /** Dismisses a mention's item in Mission Control, which hides the mention for good, and drops the item from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
+  dismissMention(item: MentionNeedsYouItem): Promise<void>;
   /** Follows Mission Control's live events until the returned function is called. */
   start(): () => void;
 }
@@ -120,6 +123,16 @@ export class LiveNeedsYou implements NeedsYouFeed {
 
   async dismiss(item: AgentNeedsYouItem): Promise<void> {
     const resolved = await this.dismissals.dismiss({ id: item.id });
+    this.record({ type: 'resolved', item: resolved });
+    this.replace(this.open.resolved(resolved));
+  }
+
+  async dismissMention(item: MentionNeedsYouItem): Promise<void> {
+    await this.dismissals.dismissMention({
+      provider: item.mention.provider,
+      externalId: item.mention.externalId,
+    });
+    const resolved = { ...item, resolvedAt: new Date() };
     this.record({ type: 'resolved', item: resolved });
     this.replace(this.open.resolved(resolved));
   }

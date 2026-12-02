@@ -54,6 +54,30 @@ describe('NeedsYouSelection', () => {
     ]);
   });
 
+  it('counts a mention with the rest and orders mentions by urgency', () => {
+    const calm = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-000000000005',
+      openedAt: '2026-11-27T13:00:00Z',
+      urgency: 2,
+    });
+    const urgent = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-000000000006',
+      openedAt: '2026-11-27T08:00:00Z',
+      urgency: 5,
+    });
+
+    const selection = new NeedsYouSelection({
+      items: OpenNeedsYouItems.of([calm, question, urgent]).items,
+    });
+
+    expect(selection.count).toBe(3);
+    expect(selection.items.map(({ id }) => id)).toEqual([
+      question.id,
+      urgent.id,
+      calm.id,
+    ]);
+  });
+
   it('is empty when nothing waits', () => {
     expect(new NeedsYouSelection({ items: [] }).count).toBe(0);
   });
