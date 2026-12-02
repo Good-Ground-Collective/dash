@@ -3,7 +3,6 @@ import type {
   BriefingRepository,
   NewBriefingRun,
 } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -104,18 +103,5 @@ export class InMemoryBriefingRepository implements BriefingRepository {
     const deleted = this.briefings.length - kept.length;
     this.briefings.splice(0, this.briefings.length, ...kept);
     return deleted;
-  }
-}
-
-/** An owner whose zone a test sets. */
-export class FixedOwnerTimeZone implements OwnerTimeZoneReader {
-  private readonly timeZone: string;
-
-  constructor(props: { timeZone: string }) {
-    this.timeZone = props.timeZone;
-  }
-
-  async zone(): Promise<string> {
-    return this.timeZone;
   }
 }

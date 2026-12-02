@@ -1,23 +1,11 @@
 import { z } from 'zod';
 
 import { briefingLimits } from '#src/briefing/definitions/briefing-limits/briefing-limits.ts';
+import {
+  openAiPricesSchema,
+  openAiTokensSchema,
+} from '#src/spend/contracts/openai-spend.ts';
 import { BriefingSentences } from '#src/briefing/services/briefing-sentences/briefing-sentences.ts';
-
-export const briefingTokensSchema = z.object({
-  input: z.int().nonnegative(),
-  cachedInput: z.int().nonnegative(),
-  output: z.int().nonnegative(),
-  reasoning: z
-    .int()
-    .nonnegative()
-    .describe('Already part of `output`; never add it again.'),
-});
-
-export const briefingPricesSchema = z.object({
-  inputUsdPerMTok: z.number().nonnegative(),
-  cachedInputUsdPerMTok: z.number().nonnegative(),
-  outputUsdPerMTok: z.number().nonnegative(),
-});
 
 export const briefingSegmentSchema = z.object({
   text: z.string().min(1),
@@ -80,13 +68,11 @@ export const briefingWrittenSchema = briefingWrittenTextSchema.extend({
     .nonnegative()
     .describe('How many cited refs were not in the snapshot.'),
   model: z.string(),
-  tokens: briefingTokensSchema,
+  tokens: openAiTokensSchema,
   costMicroUsd: z.int().nonnegative(),
-  prices: briefingPricesSchema,
+  prices: openAiPricesSchema,
 });
 
-export type BriefingTokens = z.infer<typeof briefingTokensSchema>;
-export type BriefingPrices = z.infer<typeof briefingPricesSchema>;
 export type BriefingParagraph = z.infer<typeof briefingParagraphSchema>;
 export type BriefingWritten = z.infer<typeof briefingWrittenSchema>;
 export type BriefingWrittenText = z.infer<typeof briefingWrittenTextSchema>;

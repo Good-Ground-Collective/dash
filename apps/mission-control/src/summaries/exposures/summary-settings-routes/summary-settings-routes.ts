@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
-import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import {
   type SummarySettingsReport,

@@ -16,7 +16,7 @@ import {
   BriefingRunOutsideWorkflowError,
 } from '#src/briefing/errors.ts';
 import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { PersonTimeZoneReader } from '#src/briefing/repositories/people-time-zones/person-time-zone-reader.ts';
 import {
   BriefingRunRecords,
@@ -26,7 +26,7 @@ import { BriefingSchedule } from '#src/briefing/services/briefing-schedule/brief
 import { BriefingWriteAttempt } from '#src/briefing/services/briefing-write-attempt/briefing-write-attempt.ts';
 import type { BriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
-import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts';
+import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';

@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 import { BriefingNotRegisteredError } from '#src/briefing/errors.ts';
 import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
-import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const retentionScheduleName = 'briefing-retention-daily';

@@ -1,4 +1,4 @@
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 
 export type BriefingWriteFailureReason =
   | 'ceiling'
@@ -22,13 +22,13 @@ export class BriefingWriteFailedError extends Error {
   override name = 'BriefingWriteFailedError';
   readonly reason: BriefingWriteFailureReason;
   readonly model: string | null;
-  readonly tokens: BriefingTokens;
+  readonly tokens: OpenAiTokens;
   readonly costMicroUsd: number;
 
   constructor(props: {
     reason: BriefingWriteFailureReason;
     model: string | null;
-    tokens: BriefingTokens;
+    tokens: OpenAiTokens;
     costMicroUsd: number;
     cause?: unknown;
   }) {

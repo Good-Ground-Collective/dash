@@ -1,4 +1,4 @@
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 
 export type SummaryFailureReason =
   'ceiling' | 'refused' | 'unreadable' | 'incomplete' | 'provider';
@@ -16,13 +16,13 @@ export class SummaryWriteFailedError extends Error {
   override name = 'SummaryWriteFailedError';
   readonly reason: SummaryFailureReason;
   readonly model: string | null;
-  readonly tokens: BriefingTokens;
+  readonly tokens: OpenAiTokens;
   readonly costMicroUsd: number;
 
   constructor(props: {
     reason: SummaryFailureReason;
     model: string | null;
-    tokens: BriefingTokens;
+    tokens: OpenAiTokens;
     costMicroUsd: number;
     cause?: unknown;
   }) {

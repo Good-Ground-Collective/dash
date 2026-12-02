@@ -14,9 +14,9 @@ import {
   BriefingSignInRequiredError,
 } from '#src/briefing/errors.ts';
 import type { BriefingRepository } from '#src/briefing/repositories/briefings/briefing-repository.ts';
-import type { OwnerTimeZoneReader } from '#src/briefing/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import type { BriefingWorkflows } from '#src/briefing/services/briefing-workflows/briefing-workflows.ts';
-import { BudgetMonth } from '#src/briefing/services/budget-month/budget-month.ts';
+import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
 

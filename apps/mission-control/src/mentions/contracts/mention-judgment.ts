@@ -1,11 +1,11 @@
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import type { MentionDecision } from '#src/mentions/contracts/mention-decision.ts';
 
 /** A failed call: why, and whatever the provider had already billed. */
 export interface MentionCallFailure {
   reason: 'refused' | 'unreadable' | 'provider';
   model: string | null;
-  tokens: BriefingTokens;
+  tokens: OpenAiTokens;
   costMicroUsd: number;
 }
 

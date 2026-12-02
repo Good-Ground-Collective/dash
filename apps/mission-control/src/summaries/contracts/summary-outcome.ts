@@ -1,11 +1,11 @@
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import type { SummaryFailureReason } from '#src/summaries/errors.ts';
 
 /** A summary the model wrote, with what it cost. */
 export interface SummaryWritten {
   text: string;
   model: string;
-  tokens: BriefingTokens;
+  tokens: OpenAiTokens;
   costMicroUsd: number;
 }
 
@@ -13,7 +13,7 @@ export interface SummaryWritten {
 export interface SummaryFailure {
   reason: SummaryFailureReason;
   model: string | null;
-  tokens: BriefingTokens;
+  tokens: OpenAiTokens;
   costMicroUsd: number;
 }
 

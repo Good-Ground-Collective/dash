@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
-import { BriefingCost } from '#src/briefing/services/briefing-cost/briefing-cost.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
+import { OpenaiCost } from '#src/spend/services/openai-cost/openai-cost.ts';
 import type { MentionDecision } from '#src/mentions/contracts/mention-decision.ts';
 import {
   type MentionDecisionResponse,
@@ -21,7 +21,7 @@ import {
 } from '#src/mentions/services/mention-classifier/mention-classifier-props.ts';
 
 const bytesPerToken = 3;
-const noTokens: BriefingTokens = {
+const noTokens: OpenAiTokens = {
   input: 0,
   cachedInput: 0,
   output: 0,
@@ -70,7 +70,7 @@ export class OpenAiMentionClassifier implements MentionClassifier {
       JSON.stringify(mentionDecisionQuestions),
       'utf8',
     );
-    return BriefingCost.ceiling({
+    return OpenaiCost.ceiling({
       inputTokens: Math.ceil(
         (mentionClassificationLimits.maxInputBytes + questionBytes) /
           bytesPerToken,
@@ -81,7 +81,7 @@ export class OpenAiMentionClassifier implements MentionClassifier {
   }
 
   private decisionOf(response: MentionDecisionResponse): MentionDecision {
-    const costMicroUsd = BriefingCost.price({
+    const costMicroUsd = OpenaiCost.price({
       tokens: response.tokens,
       prices: { ...this.prices, outputUsdPerMTok: 0 },
     });

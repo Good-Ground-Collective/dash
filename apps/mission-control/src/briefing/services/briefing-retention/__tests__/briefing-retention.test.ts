@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { BriefingRuns } from '#src/briefing/__tests__/support/briefing-runs.ts';
-import {
-  FixedOwnerTimeZone,
-  InMemoryBriefingRepository,
-} from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { InMemoryBriefingRepository } from '#src/briefing/__tests__/support/in-memory-briefings.ts';
+import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 import { BriefingNotRegisteredError } from '#src/briefing/errors.ts';
 import { DbosBriefingRetention } from '#src/briefing/services/briefing-retention/briefing-retention.ts';
 

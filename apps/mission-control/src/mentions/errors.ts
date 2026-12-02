@@ -1,4 +1,4 @@
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import type { MentionCallFailure } from '#src/mentions/contracts/mention-judgment.ts';
 
 /** The mention workflows were used before `registerWorkflows` ran. */
@@ -32,7 +32,7 @@ export class MentionClassificationFailedError extends Error {
   override name = 'MentionClassificationFailedError';
   readonly reason: MentionCallFailure['reason'];
   readonly model: string | null;
-  readonly tokens: BriefingTokens;
+  readonly tokens: OpenAiTokens;
   readonly costMicroUsd: number;
 
   constructor(props: MentionCallFailure & { cause?: unknown }) {

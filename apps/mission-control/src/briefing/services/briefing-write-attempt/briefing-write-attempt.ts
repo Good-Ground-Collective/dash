@@ -4,7 +4,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import OpenAI from 'openai';
 
 import type { BriefingSnapshotDigest } from '#src/briefing/contracts/briefing-snapshot.ts';
-import type { BriefingTokens } from '#src/briefing/contracts/briefing-written.ts';
+import type { OpenAiTokens } from '#src/spend/contracts/openai-spend.ts';
 import type { BriefingWriteOutcome } from '#src/briefing/contracts/briefing-write-outcome.ts';
 import { BriefingWriteFailedError } from '#src/briefing/errors.ts';
 import type { BriefingWriter } from '#src/briefing/services/briefing-writer/briefing-writer.ts';
@@ -103,7 +103,7 @@ export class BriefingWriteAttempt {
     const { outcome, earlier } = props;
     if (earlier.length === 0) return outcome;
     const costMicroUsd = earlier.reduce((sum, e) => sum + e.costMicroUsd, 0);
-    const add = (tokens: BriefingTokens): BriefingTokens => ({
+    const add = (tokens: OpenAiTokens): OpenAiTokens => ({
       input: earlier.reduce((sum, e) => sum + e.tokens.input, tokens.input),
       cachedInput: earlier.reduce(
         (sum, e) => sum + e.tokens.cachedInput,
