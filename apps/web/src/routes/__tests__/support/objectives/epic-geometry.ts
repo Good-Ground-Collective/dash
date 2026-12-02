@@ -52,11 +52,22 @@ export class EpicGeometries {
           titleX: titleBox?.x ?? Number.NaN,
           trackX: item.querySelector('.track')?.getBoundingClientRect().x,
           countX: item
-            .querySelector('.progress .label')
+            .querySelector('.progress .counts, .progress .plain')
             ?.getBoundingClientRect().x,
         };
       }),
     );
+  }
+
+  /** How many lines the element's text runs over. */
+  static async lineCount(node: Locator): Promise<number> {
+    return node.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return new Set(
+        Array.from(range.getClientRects(), (rect) => Math.round(rect.top)),
+      ).size;
+    });
   }
 
   /** The title's computed font weight and colour in the epic's summary row. */
@@ -102,6 +113,38 @@ export class EpicGeometries {
     };
   }
 
+  /**
+   * Epic rows whose count text runs past the right edge of their progress
+   * column, or into the sibling that follows it (the due chip).
+   */
+  static async countOverflows(
+    panel: Locator,
+  ): Promise<{ title: string; overflow: number }[]> {
+    return panel.locator('[aria-label^="Epics in"] > li').evaluateAll((items) =>
+      items.flatMap((item) => {
+        const meter = item.querySelector('.progress');
+        const parts = Array.from(
+          meter?.querySelectorAll('.count, .plain') ?? [],
+        );
+        if (meter === null || parts.length === 0) return [];
+        const right = Math.max(
+          ...parts.map((part) => part.getBoundingClientRect().right),
+        );
+        const own = meter.getBoundingClientRect();
+        const limits = [own.right];
+        const next = meter.nextElementSibling?.getBoundingClientRect();
+        if (next !== undefined && next.top < own.bottom && next.left > own.left)
+          limits.push(next.left);
+        return [
+          {
+            title: item.querySelector('.title')?.textContent.trim() ?? '',
+            overflow: right - Math.min(...limits),
+          },
+        ];
+      }),
+    );
+  }
+
   /** Measures whether the count text overflows its own rendered label. */
   static async initiativeCount(
     panel: Locator,
@@ -110,10 +153,16 @@ export class EpicGeometries {
     return panel
       .locator(`[data-objective="${id}"] .head .progress`)
       .evaluate((meter) => {
-        const label = meter.querySelector('.label');
+        const counts = meter.querySelector('.counts');
+        const right = Math.max(
+          ...Array.from(
+            meter.querySelectorAll('.count'),
+            (part) => part.getBoundingClientRect().right,
+          ),
+        );
         return {
-          text: label?.textContent.trim() ?? '',
-          fits: label !== null && label.scrollWidth <= label.clientWidth,
+          text: counts?.textContent.replace(/\s+/gu, ' ').trim() ?? '',
+          fits: counts !== null && right <= meter.getBoundingClientRect().right,
         };
       });
   }

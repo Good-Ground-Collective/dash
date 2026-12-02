@@ -273,16 +273,16 @@ export class ObjectivesItems {
       {
         ...ObjectivesItems.base('E_partners', 'Partner portal', 14),
         priority: 'P3',
-        progress: { done: 1, total: 8 },
+        progress: { done: 66, review: 12, total: 89 },
       },
       {
         ...ObjectivesItems.base(
           'E_standards',
-          'Agentic communication standards package',
+          'Onboarding Checklist: Welcome Reminder Emails',
           15,
         ),
         closed: true,
-        progress: { done: 7, total: 7 },
+        progress: { done: 66, review: 12, total: 79 },
       },
     ];
   }

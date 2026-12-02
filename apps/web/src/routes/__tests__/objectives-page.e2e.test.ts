@@ -77,7 +77,7 @@ test('every followed initiative lists with source, progress, target date and a l
     'https://github.com/orgs/acme-labs/projects/1',
   );
   await expect(link).toContainText('(opens GitHub)');
-  await expect(launch).toContainText('1 of 3 done');
+  await expect(launch).toContainText('1 done, 2 open');
   await expect(launch).toContainText('Due 18 Dec');
 
   const epics = objectives.epics('Public launch');
@@ -100,12 +100,12 @@ test('every followed initiative lists with source, progress, target date and a l
   await expect(tasks.nth(2)).toContainText('Done');
 });
 
-test('an epic’s progress reads done and in review, with a bar segmented by stage', async () => {
+test('an epic’s progress reads as counts per stage beside a bar segmented by stage', async () => {
   await objectives.scenario('populated');
   await objectives.open();
 
   const passkeys = objectives.main().locator('[data-objective="E_passkeys"]');
-  await expect(passkeys).toContainText('4 of 6 done · 1 in review');
+  await expect(passkeys.locator('[data-count]')).toHaveText(['4', '1', '1']);
   const segments = passkeys.locator('.track [data-stage]');
   await expect(segments).toHaveCount(3);
   await expect(passkeys.locator('.track [data-stage="done"]')).toHaveCount(1);
@@ -121,12 +121,12 @@ test('an epic’s progress reads done and in review, with a bar segmented by sta
   expect(done + review + doing).toBeLessThanOrEqual(64.5);
 });
 
-test('an epic with nothing in review shows no review count, and Won’t do work leaves the total', async () => {
+test('an epic with nothing in review shows no review count, a lone stage is written out, and Won’t do work leaves the total', async () => {
   await objectives.scenario('populated');
   await objectives.open();
 
   const billing = objectives.main().locator('[data-objective="E_billing"]');
-  await expect(billing).toContainText('0 of 3 done');
+  await expect(billing.locator('[data-count]')).toHaveText(['3 open']);
   await expect(billing).not.toContainText('in review');
   await objectives.epicToggle('Billing page').click();
   const tasks = page

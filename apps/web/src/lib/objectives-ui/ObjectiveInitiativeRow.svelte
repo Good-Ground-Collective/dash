@@ -31,7 +31,7 @@
         </a>
       </h3>
       <div class="meta">
-        <ProgressMeter progress={row.progress} />
+        <ProgressMeter progress={row.progress} focusable />
         <ObjectiveBadges {row} />
       </div>
     </div>
