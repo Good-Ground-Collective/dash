@@ -9,8 +9,10 @@ import {
   adaId,
   ObjectivesFixtures,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { JiraConnectionTracker } from '#src/objectives/services/connection-tracker/jira-connection-tracker.ts';
+import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 export const jiraSiteId = '10000000-0000-4000-8000-0000000000a1';
@@ -51,6 +53,7 @@ export class JiraReconciling {
   readonly tracker = new FakeFollowedWorkTracker();
   readonly records = new InMemoryObjectiveRecords();
   readonly pauses = new InMemoryRateLimitPauses();
+  readonly statusStages = new InMemoryStatusStages({ records: this.records });
   readonly reconcile: TrackedObjectiveReconcile;
 
   constructor(props: { credentialsOpen?: boolean } = {}) {
@@ -72,6 +75,9 @@ export class JiraReconciling {
       writer: this.records,
       attention: new RecordingObjectiveAttention(),
       pauses: this.pauses,
+      statusStageOverrides: new TrackedStatusStageOverrides({
+        statusStages: this.statusStages,
+      }),
     });
     this.records.add(
       ObjectivesFixtures.target({

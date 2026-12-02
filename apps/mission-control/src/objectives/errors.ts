@@ -61,6 +61,17 @@ export class ObjectiveNotFoundError extends Error {
   }
 }
 
+/** The connection is not the signed-in person's, or its tracker has never reported that status. */
+export class StatusStageNotFoundError extends Error {
+  override name = 'StatusStageNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'STATUS_NOT_FOUND';
+
+  constructor(props: { statusName: string }) {
+    super(`No status ${props.statusName} in your connections`);
+  }
+}
+
 /** Dash keeps a priority, due date or manual progress only while the tracker has none of its own. */
 export class TrackerOwnsFieldError extends Error {
   override name = 'TrackerOwnsFieldError';

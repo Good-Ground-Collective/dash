@@ -9,6 +9,7 @@ import {
   InMemoryObjectiveOverlays,
   InMemoryObjectiveRecords,
 } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
@@ -32,6 +33,7 @@ export class ObjectivesHarness {
   readonly overlays = new InMemoryObjectiveOverlays();
   readonly orphans = new InMemoryObjectiveOrphans({ overlays: this.overlays });
   readonly attention = new RecordingObjectiveAttention();
+  readonly statusStages = new InMemoryStatusStages({ records: this.records });
   readonly liveEvents = new InProcessLiveEvents();
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
@@ -66,6 +68,7 @@ export class ObjectivesHarness {
       overlays: this.overlays,
       orphans: this.orphans,
       settings: new InMemoryObjectivesSettings(),
+      statusStages: this.statusStages,
       attention: this.attention,
       liveEvents: this.liveEvents,
     });

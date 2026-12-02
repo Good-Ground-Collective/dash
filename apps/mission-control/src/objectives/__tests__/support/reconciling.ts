@@ -7,8 +7,10 @@ import {
   ObjectivesFixtures,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
+import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 class HeldProjectsTokens {
@@ -34,6 +36,7 @@ export class Reconciling {
   readonly tokens: HeldProjectsTokens;
   readonly follows = new InMemoryGithubProjectFollowRepository();
   readonly pauses = new InMemoryRateLimitPauses();
+  readonly statusStages = new InMemoryStatusStages({ records: this.records });
   readonly reconcile: TrackedObjectiveReconcile;
 
   constructor(
@@ -58,6 +61,9 @@ export class Reconciling {
       writer: this.records,
       attention: this.attention,
       pauses: this.pauses,
+      statusStageOverrides: new TrackedStatusStageOverrides({
+        statusStages: this.statusStages,
+      }),
     });
     this.records.add(props.target ?? ObjectivesFixtures.target());
   }

@@ -11,10 +11,15 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
+import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
 import { ObjectivesSettingsRoutes } from '#src/objectives/exposures/objectives-settings-routes/objectives-settings-routes.ts';
 import { DrizzleObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { DrizzleObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
+import {
+  DrizzleStatusStageRepository,
+  type StatusStageRepository,
+} from '#src/objectives/repositories/status-stages/status-stage-repository.ts';
 import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
@@ -22,6 +27,8 @@ import type { ObjectiveAttention } from '#src/objectives/services/objective-atte
 import type { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { ObjectiveRefreshHandler } from '#src/objectives/services/objective-refresh-handler/objective-refresh-handler.ts';
 import { TrackedObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
+import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
+import { TrackedStatusStageSettings } from '#src/objectives/services/status-stage-settings/status-stage-settings.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackedObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import {
@@ -40,6 +47,11 @@ const objectivesModulePropsSchema = z.object({
   overlays: z.custom<ObjectiveOverlayRepository>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
   settings: z.custom<ObjectivesSettingsRepository>(),
+  statusStages: z
+    .custom<StatusStageRepository>()
+    .describe(
+      'The statuses each tracker has reported and the stages their owners chose for them.',
+    ),
   attention: z.custom<ObjectiveAttention>(),
   tracking: z
     .custom<ObjectiveTracking>()
@@ -52,7 +64,7 @@ const objectivesModulePropsSchema = z.object({
 /**
  * Objectives: initiatives, epics and tickets read from each GitHub installation and each followed Jira site
  * through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay beside
- * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose.
+ * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a person gives their trackers' statuses.
  */
 export class ObjectivesModule
   implements
@@ -76,6 +88,9 @@ export class ObjectivesModule
       reader: props.reader,
       writer: props.writer,
       attention: props.attention,
+      statusStageOverrides: new TrackedStatusStageOverrides({
+        statusStages: props.statusStages,
+      }),
     });
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,
@@ -95,28 +110,22 @@ export class ObjectivesModule
           workflows: this.workflows,
         }),
     );
-    const routes = new ObjectivesRoutes({
-      reader: props.reader,
-      overlayRepository: props.overlays,
-      overlays: new TrackedObjectiveOverlays({
-        reader: props.reader,
-        overlays: props.overlays,
-      }),
-      orphans: new TrackedObjectiveOrphanResolution({
-        orphans: props.orphans,
-        overlays: props.overlays,
-        reader: props.reader,
-        attention: props.attention,
-      }),
-      identity: props.identity,
-    });
+    const routes = ObjectivesModule.objectivesRoutes(props);
     const settingsRoutes = new ObjectivesSettingsRoutes({
       settings: props.settings,
+      identity: props.identity,
+    });
+    const statusStageRoutes = new StatusStageRoutes({
+      settings: new TrackedStatusStageSettings({
+        statusStages: props.statusStages,
+        liveEvents: props.liveEvents,
+      }),
       identity: props.identity,
     });
     this.plugin = async (app) => {
       routes.register(app);
       settingsRoutes.register(app);
+      statusStageRoutes.register(app);
     };
   }
 
@@ -151,11 +160,32 @@ export class ObjectivesModule
     this.workflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the orphaned overlays and each person's chosen filter. */
+  /** The repositories the module keeps in `database` that nothing else reads: the orphaned overlays, each person's chosen filter and the stages chosen for statuses. */
   static storedIn(props: { database: Database }) {
     return {
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
+      statusStages: new DrizzleStatusStageRepository(props),
     };
+  }
+
+  private static objectivesRoutes(
+    props: z.output<typeof objectivesModulePropsSchema>,
+  ): ObjectivesRoutes {
+    return new ObjectivesRoutes({
+      reader: props.reader,
+      overlayRepository: props.overlays,
+      overlays: new TrackedObjectiveOverlays({
+        reader: props.reader,
+        overlays: props.overlays,
+      }),
+      orphans: new TrackedObjectiveOrphanResolution({
+        orphans: props.orphans,
+        overlays: props.overlays,
+        reader: props.reader,
+        attention: props.attention,
+      }),
+      identity: props.identity,
+    });
   }
 }
