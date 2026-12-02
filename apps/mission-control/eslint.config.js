@@ -9,4 +9,13 @@ export default [
       'no-restricted-syntax': 'off',
     },
   },
+  {
+    files: ['src/main.ts'],
+    rules: {
+      'max-lines': [
+        'error',
+        { max: 340, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
 ];

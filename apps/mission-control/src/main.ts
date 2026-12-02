@@ -35,6 +35,7 @@ import { DrizzleWatchedChecksRepository } from '#src/github-feed/repositories/wa
 import { HealthModule } from '#src/health/module.ts';
 import { JiraDueModule } from '#src/jira-due/module.ts';
 import { LiveModule } from '#src/live/module.ts';
+import { MentionsModule } from '#src/mentions/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
@@ -246,6 +247,13 @@ const push = new PushModule({
 });
 
 const jiraDue = JiraDueModule.on({ database, integrations, vaults, agents });
+const mentions = MentionsModule.on({
+  database,
+  integrations,
+  vaults,
+  connections: connectionRepository,
+  webhookEvents,
+});
 
 const platform = new PlatformModule({
   config,
@@ -287,6 +295,7 @@ const platform = new PlatformModule({
     push,
     summaries,
     jiraDue,
+    mentions,
   ],
 });
 

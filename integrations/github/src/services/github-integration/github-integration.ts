@@ -8,11 +8,13 @@ import {
   customFieldsCapability,
   followableProjectsCapability,
   guestActivityFeedCapability,
+  guestMentionsCapability,
   guestTokenCapability,
   type Integration,
   projectsTokenCapability,
   sourceControlCapability,
   taskTrackerCapability,
+  webhookMentionsCapability,
 } from '@dash/integrations-core';
 import { request as octokitRequest } from '@octokit/request';
 import { z } from 'zod';
@@ -23,8 +25,10 @@ import { GithubCheckJobLogs } from '#src/services/github-check-job-logs/github-c
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
 import { EtagGithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestActivityFeed } from '#src/services/github-guest/github-guest-activity-feed.ts';
+import { GithubGuestMentionReader } from '#src/services/github-guest/github-guest-mention-reader.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
+import { GithubWebhookMentionReader } from '#src/services/github-mentions/github-webhook-mention-reader.ts';
 import { GithubFollowableProjects } from '#src/services/github-followable-projects/github-followable-projects.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
@@ -37,7 +41,7 @@ export const githubIntegrationPropsSchema = z.object({
 
 /**
  * One GitHub connection. Offers source control, Project custom fields, and the guest token
- * check and activity feed, which need no App; and the App's connect flow, activity feed,
+ * check, activity feed and mentions, which need no App; and the App's connect flow, activity feed, webhook mentions,
  * task tracking, the list of Projects to follow and check job logs when the App is
  * configured.
  */
@@ -58,6 +62,9 @@ export class GithubIntegration implements Integration {
         headers: { 'user-agent': 'dash-mission-control' },
       }),
     });
+    const guestReads = new EtagGithubConditionalReads({
+      transport: guestTransport,
+    });
     const capabilities = CapabilitySet.empty()
       .with(sourceControlCapability, new GithubSourceControl())
       .with(customFieldsCapability, new GithubProjectFields())
@@ -67,9 +74,11 @@ export class GithubIntegration implements Integration {
       )
       .with(
         guestActivityFeedCapability,
-        new GithubGuestActivityFeed({
-          reads: new EtagGithubConditionalReads({ transport: guestTransport }),
-        }),
+        new GithubGuestActivityFeed({ reads: guestReads }),
+      )
+      .with(
+        guestMentionsCapability,
+        new GithubGuestMentionReader({ reads: guestReads }),
       );
     if (props.app === undefined) {
       this.capabilities = capabilities;
@@ -94,7 +103,8 @@ export class GithubIntegration implements Integration {
         projectsTokenCapability,
         new GithubProjectsTokenInspector({ request: installation.request }),
       )
-      .with(checkJobLogsCapability, new GithubCheckJobLogs(installation));
+      .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
+      .with(webhookMentionsCapability, new GithubWebhookMentionReader());
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {

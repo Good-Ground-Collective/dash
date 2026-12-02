@@ -8,6 +8,9 @@ import type { FollowableWorkSearch } from '#src/contracts/followable-work/follow
 import type { FollowedWorkTracker } from '#src/contracts/followed-work/followed-work-tracker.ts';
 import type { GuestActivityFeed } from '#src/contracts/guest-activity-feed/guest-activity-feed.ts';
 import type { GuestTokenInspector } from '#src/contracts/guest-token/guest-token.ts';
+import type { GuestMentionReader } from '#src/contracts/mentions/guest-mentions.ts';
+import type { SiteMentionReader } from '#src/contracts/mentions/site-mentions.ts';
+import type { WebhookMentionReader } from '#src/contracts/mentions/webhook-mentions.ts';
 import type { ProjectsTokenInspector } from '#src/contracts/projects-token/projects-token.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
@@ -79,4 +82,19 @@ export const guestTokenCapability = new Capability<GuestTokenInspector>({
 /** A person's open work in one organization, read with a token they gave, for `guest` connections. */
 export const guestActivityFeedCapability = new Capability<GuestActivityFeed>({
   name: 'guest-activity-feed',
+});
+
+/** The text in one organization that names a person, read with a token they gave, for `guest` connections. */
+export const guestMentionsCapability = new Capability<GuestMentionReader>({
+  name: 'guest-mentions',
+});
+
+/** The comments on a site's recently updated issues that name a person, read with the email and API token they gave for it, for `guest` connections. */
+export const siteMentionsCapability = new Capability<SiteMentionReader>({
+  name: 'site-mentions',
+});
+
+/** The text a webhook delivery carries that names anyone, for `owned` connections. */
+export const webhookMentionsCapability = new Capability<WebhookMentionReader>({
+  name: 'webhook-mentions',
 });

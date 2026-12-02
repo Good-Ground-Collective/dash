@@ -19,6 +19,12 @@ export * from '#src/contracts/guest-activity-feed/guest-activity-feed-records.ts
 export type * from '#src/contracts/guest-token/guest-token.ts';
 export * from '#src/contracts/guest-token/guest-token-records.ts';
 export type * from '#src/contracts/integration.ts';
+export type * from '#src/contracts/mentions/guest-mentions.ts';
+export * from '#src/contracts/mentions/guest-mentions-records.ts';
+export * from '#src/contracts/mentions/mention-records.ts';
+export type * from '#src/contracts/mentions/site-mentions.ts';
+export * from '#src/contracts/mentions/site-mentions-records.ts';
+export type * from '#src/contracts/mentions/webhook-mentions.ts';
 export type * from '#src/contracts/projects-token/projects-token.ts';
 export * from '#src/contracts/projects-token/projects-token-records.ts';
 export type * from '#src/contracts/site-credential/site-credential.ts';

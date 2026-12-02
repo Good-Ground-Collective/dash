@@ -1,0 +1,48 @@
+import type { Mention } from '@dash/integrations-core';
+
+import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
+import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
+
+/** Mentions in memory, kept once per person and provider id as the database keeps them. */
+export class InMemoryMentions implements MentionRepository {
+  readonly kept: StoredMention[] = [];
+
+  async store(props: {
+    userId: string;
+    connectionId: string | null;
+    mentions: readonly Mention[];
+  }): Promise<number> {
+    let stored = 0;
+    for (const mention of props.mentions) {
+      const known = this.kept.some(
+        (held) =>
+          held.userId === props.userId &&
+          held.provider === mention.provider &&
+          held.externalId === mention.externalId,
+      );
+      if (known) {
+        continue;
+      }
+      this.kept.push({
+        id: crypto.randomUUID(),
+        userId: props.userId,
+        connectionId: props.connectionId,
+        provider: mention.provider,
+        externalId: mention.externalId,
+        url: mention.url,
+        kind: mention.kind,
+        author: mention.author,
+        text: mention.text,
+        subject: mention.subject,
+        mentionedAt: new Date(mention.createdAt),
+        collectedAt: new Date(),
+      });
+      stored += 1;
+    }
+    return stored;
+  }
+
+  async forUser(props: { userId: string }): Promise<StoredMention[]> {
+    return this.kept.filter(({ userId }) => userId === props.userId);
+  }
+}

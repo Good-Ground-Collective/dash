@@ -1,0 +1,168 @@
+import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionGithubGuestCredentialTable } from '#src/connections/repositories/github-guests/github-guests-table.ts';
+import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
+import type { MentionTarget } from '#src/mentions/contracts/mention-target.ts';
+import { mentionSyncTable } from '#src/mentions/repositories/mention-sync/mention-sync-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+
+const drizzleMentionSyncRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+export interface MentionSyncRepository {
+  /** The GitHub guest and Jira connections that hold credentials and a connecting person, least recently tried first so a capped run still reaches every one in turn. */
+  targets(props: {
+    connectionId?: string;
+    limit: number;
+  }): Promise<MentionTarget[]>;
+  /** Notes a read that worked. `truncated` is whether more matched than the read looked at. */
+  recordSuccess(props: {
+    connectionId: string;
+    attemptedAt: Date;
+    truncated: boolean;
+  }): Promise<void>;
+  /** Notes why a read failed. The next read starts where the last successful one did. */
+  recordFailure(props: {
+    connectionId: string;
+    attemptedAt: Date;
+    error: string;
+  }): Promise<void>;
+}
+
+export class DrizzleMentionSyncRepository implements MentionSyncRepository {
+  private readonly database: Database;
+
+  constructor(props: z.input<typeof drizzleMentionSyncRepositoryPropsSchema>) {
+    this.database =
+      drizzleMentionSyncRepositoryPropsSchema.parse(props).database;
+  }
+
+  async targets(props: {
+    connectionId?: string;
+    limit: number;
+  }): Promise<MentionTarget[]> {
+    const rows = await this.rows()
+      .where(
+        and(
+          eq(connectionTable.kind, 'guest'),
+          isNotNull(connectionTable.connectedBy),
+          or(
+            isNotNull(connectionGithubGuestCredentialTable.connectionId),
+            isNotNull(connectionJiraCredentialTable.connectionId),
+          ),
+          props.connectionId === undefined
+            ? undefined
+            : eq(connectionTable.id, props.connectionId),
+        ),
+      )
+      .orderBy(sql`${mentionSyncTable.lastAttemptedAt} asc nulls first`)
+      .limit(props.limit);
+
+    return rows.flatMap((row) => MentionTargetRows.target(row));
+  }
+
+  async recordSuccess(props: {
+    connectionId: string;
+    attemptedAt: Date;
+    truncated: boolean;
+  }): Promise<void> {
+    const synced = {
+      lastAttemptedAt: props.attemptedAt,
+      lastSyncedAt: props.attemptedAt,
+      lastError: null,
+      truncated: props.truncated,
+    };
+    await this.database.orm
+      .insert(mentionSyncTable)
+      .values({ connectionId: props.connectionId, ...synced })
+      .onConflictDoUpdate({
+        target: mentionSyncTable.connectionId,
+        set: synced,
+      });
+  }
+
+  async recordFailure(props: {
+    connectionId: string;
+    attemptedAt: Date;
+    error: string;
+  }): Promise<void> {
+    const failed = {
+      lastAttemptedAt: props.attemptedAt,
+      lastError: props.error,
+    };
+    await this.database.orm
+      .insert(mentionSyncTable)
+      .values({ connectionId: props.connectionId, ...failed })
+      .onConflictDoUpdate({
+        target: mentionSyncTable.connectionId,
+        set: failed,
+      });
+  }
+
+  private rows() {
+    return this.database.orm
+      .select({
+        connectionId: connectionTable.id,
+        provider: connectionTable.provider,
+        connectedBy: connectionTable.connectedBy,
+        accountId: connectionTable.accountExternalId,
+        viewerLogin: connectionGithubGuestCredentialTable.viewerLogin,
+        jiraConnectionId: connectionJiraCredentialTable.connectionId,
+        lastAttemptedAt: mentionSyncTable.lastAttemptedAt,
+        lastSyncedAt: mentionSyncTable.lastSyncedAt,
+      })
+      .from(connectionTable)
+      .leftJoin(
+        connectionGithubGuestCredentialTable,
+        eq(
+          connectionGithubGuestCredentialTable.connectionId,
+          connectionTable.id,
+        ),
+      )
+      .leftJoin(
+        connectionJiraCredentialTable,
+        eq(connectionJiraCredentialTable.connectionId, connectionTable.id),
+      )
+      .leftJoin(
+        mentionSyncTable,
+        eq(mentionSyncTable.connectionId, connectionTable.id),
+      );
+  }
+}
+
+interface MentionTargetRow {
+  connectionId: string;
+  provider: string;
+  connectedBy: string | null;
+  accountId: string;
+  viewerLogin: string | null;
+  jiraConnectionId: string | null;
+  lastAttemptedAt: Date | null;
+  lastSyncedAt: Date | null;
+}
+
+class MentionTargetRows {
+  /** The connection as a target, or nothing for one that holds no credential for its provider or has no connecting person. */
+  static target(row: MentionTargetRow): MentionTarget[] {
+    const { connectedBy } = row;
+    if (connectedBy === null) {
+      return [];
+    }
+    const read = {
+      connectionId: row.connectionId,
+      connectedBy,
+      lastAttemptedAt: row.lastAttemptedAt,
+      lastSyncedAt: row.lastSyncedAt,
+    };
+    if (row.provider === 'github' && row.viewerLogin !== null) {
+      return [{ ...read, provider: 'github', handle: row.viewerLogin }];
+    }
+    if (row.provider === 'jira' && row.jiraConnectionId !== null) {
+      return [{ ...read, provider: 'jira', handle: row.accountId }];
+    }
+    return [];
+  }
+}

@@ -1,0 +1,195 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+import { JiraAccessRefusedError } from '#src/errors.ts';
+import { HttpJiraMentionReader } from '#src/services/jira-mention-reader/jira-mention-reader.ts';
+import { MentionJira } from '#src/services/jira-mention-reader/__tests__/support/mention-jira.ts';
+
+const now = new Date('2026-12-01T12:00:00.000Z');
+const query = {
+  site: 'example.atlassian.net',
+  email: 'ada@example.com',
+  token: 'synthetic-token',
+  accountId: 'acct-ada',
+  since: '2026-12-01T11:00:00.000Z',
+};
+const sentSearchSchema = z.object({
+  jql: z.string(),
+  fields: z.array(z.string()),
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('HttpJiraMentionReader asking', () => {
+  it('searches the issues updated in a window that reaches back past the start of the read', async () => {
+    const fetcher = MentionJira.answering({ issues: [], isLast: true });
+
+    await new HttpJiraMentionReader({ fetch: fetcher }).read(query);
+
+    const [url, init] = fetcher.mock.calls[0] ?? [];
+    const sent = sentSearchSchema.parse(JSON.parse(String(init?.body)));
+    expect(String(url)).toBe(
+      'https://example.atlassian.net/rest/api/3/search/jql',
+    );
+    expect(sent.jql).toBe('updated >= -65m ORDER BY updated DESC');
+    expect(sent.fields).toEqual(['summary', 'comment']);
+  });
+});
+
+describe('HttpJiraMentionReader what it keeps', () => {
+  it('keeps the comments since the read began that name the account, with author, link and time', async () => {
+    const fetcher = MentionJira.answering({
+      issues: [
+        MentionJira.issue({
+          key: 'DL-10',
+          comments: [
+            MentionJira.comment({
+              id: '1',
+              createdAt: '2026-12-01T11:30:00.000+0000',
+              mentions: ['acct-ada'],
+            }),
+            MentionJira.comment({
+              id: '2',
+              createdAt: '2026-12-01T11:31:00.000+0000',
+              mentions: ['acct-grace'],
+            }),
+            MentionJira.comment({
+              id: '3',
+              createdAt: '2026-12-01T09:00:00.000+0000',
+              mentions: ['acct-ada'],
+            }),
+          ],
+        }),
+      ],
+      isLast: true,
+    });
+
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read(
+      query,
+    );
+
+    expect(read.truncated).toBe(false);
+    expect(read.mentions).toMatchObject([
+      {
+        provider: 'jira',
+        externalId: 'example.atlassian.net/comment/1',
+        url: 'https://example.atlassian.net/browse/DL-10?focusedCommentId=1',
+        kind: 'comment',
+        author: {
+          handle: 'acct-grace',
+          name: 'Grace Example',
+          accountType: 'atlassian',
+        },
+        subject: 'DL-10 Synthetic task DL-10',
+        createdAt: '2026-12-01T11:30:00.000Z',
+        mentions: [{ handle: 'acct-ada', quoted: false }],
+      },
+    ]);
+  });
+});
+
+describe('HttpJiraMentionReader authors', () => {
+  it('reads an app account as the kind of author it is, for the rules to judge', async () => {
+    const fetcher = MentionJira.answering({
+      issues: [
+        MentionJira.issue({
+          key: 'DL-11',
+          comments: [
+            MentionJira.comment({
+              id: '4',
+              createdAt: '2026-12-01T11:40:00.000+0000',
+              mentions: ['acct-ada'],
+              author: {
+                accountId: 'acct-automation',
+                displayName: 'Automation for Jira',
+                accountType: 'app',
+              },
+            }),
+          ],
+        }),
+      ],
+      isLast: true,
+    });
+
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read(
+      query,
+    );
+
+    expect(read.mentions[0]?.author).toEqual({
+      handle: 'acct-automation',
+      name: 'Automation for Jira',
+      accountType: 'app',
+    });
+  });
+});
+
+describe('HttpJiraMentionReader paging', () => {
+  it('asks for the comments of an issue whose comments did not all come with the search', async () => {
+    const fetcher = MentionJira.answering(
+      {
+        issues: [
+          MentionJira.issue({ key: 'DL-12', comments: [], commentTotal: 40 }),
+        ],
+        isLast: true,
+      },
+      {
+        comments: [
+          MentionJira.comment({
+            id: '9',
+            createdAt: '2026-12-01T11:45:00.000+0000',
+            mentions: ['acct-ada'],
+          }),
+        ],
+      },
+    );
+
+    const read = await new HttpJiraMentionReader({ fetch: fetcher }).read(
+      query,
+    );
+
+    expect(String(fetcher.mock.calls[1]?.[0])).toBe(
+      'https://example.atlassian.net/rest/api/3/issue/DL-12/comment?orderBy=-created&maxResults=100',
+    );
+    expect(read.mentions.map(({ externalId }) => externalId)).toEqual([
+      'example.atlassian.net/comment/9',
+    ]);
+  });
+
+  it('says it is truncated when more issues were updated than one read looks at', async () => {
+    const fetcher = MentionJira.answering({
+      issues: [],
+      isLast: false,
+      nextPageToken: 'more',
+    });
+
+    expect(
+      (await new HttpJiraMentionReader({ fetch: fetcher }).read(query))
+        .truncated,
+    ).toBe(true);
+  });
+});
+
+describe('HttpJiraMentionReader failures', () => {
+  it('refuses credentials Jira refuses and reports a rate limit with when to read again', async () => {
+    const refused = MentionJira.replying(new Response('{}', { status: 401 }));
+    await expect(
+      new HttpJiraMentionReader({ fetch: refused }).read(query),
+    ).rejects.toBeInstanceOf(JiraAccessRefusedError);
+
+    const limited = MentionJira.replying(
+      new Response('{}', { status: 429, headers: { 'retry-after': '120' } }),
+    );
+    await expect(
+      new HttpJiraMentionReader({ fetch: limited }).read(query),
+    ).rejects.toMatchObject({
+      name: 'TrackerRateLimitedError',
+      resetAt: new Date(now.getTime() + 120_000),
+    });
+  });
+});
