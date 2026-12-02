@@ -51,6 +51,10 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     sections: [{ label: 'Sites', href: '/settings/jira' }],
   },
   {
+    label: 'Objectives',
+    sections: [{ label: 'Status mapping', href: '/settings/status-mapping' }],
+  },
+  {
     label: 'Agents',
     sections: [
       serviceAccountsSection,

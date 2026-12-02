@@ -6,6 +6,9 @@ export interface StubOverlay {
   dueDate: string | null;
 }
 
+/** The five Dash stages of a status. */
+export type StubStage = 'todo' | 'doing' | 'review' | 'done' | 'wont_do';
+
 /** A task of an epic, in the epic's order. */
 export interface StubTask {
   title: string;
@@ -14,7 +17,7 @@ export interface StubTask {
   /** The tracker's own status name. “To do” or “Done” when left out, by `closed`. */
   status?: string;
   /** The Dash stage of `status`. To do or Done when left out, by `closed`. */
-  stage?: 'todo' | 'doing' | 'review' | 'done' | 'wont_do';
+  stage?: StubStage;
   assignees?: string[];
 }
 
@@ -48,3 +51,9 @@ export interface StubObjective {
   /** The tracker the item comes from; GitHub when left out. */
   provider?: 'jira';
 }
+
+/** The stage the person’s mapping gives an open task’s status, or the task’s own stage when the mapping has none. */
+export type TaskRestager = (task: {
+  statusName: string;
+  stage: StubStage;
+}) => StubStage;

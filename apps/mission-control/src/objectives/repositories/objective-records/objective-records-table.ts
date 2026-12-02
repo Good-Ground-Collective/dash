@@ -81,12 +81,14 @@ export const objectiveEpicTable = pgTable(
   (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
 );
 
+/** Which Projects hold an epic. `position` is the Project's place in the epic's own list, and the first is the one whose Status the tracker read. */
 export const objectivePlacementTable = pgTable(
   'objective_placement',
   {
     connectionId: ObjectiveColumns.connectionId(),
     initiativeNodeId: text('initiative_node_id').notNull(),
     epicNodeId: text('epic_node_id').notNull(),
+    position: integer('position').notNull().default(0),
     syncedAt: ObjectiveColumns.syncedAt(),
   },
   (table) => [

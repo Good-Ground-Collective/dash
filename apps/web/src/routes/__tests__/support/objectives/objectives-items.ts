@@ -1,7 +1,9 @@
+import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import type {
   StubObjective,
   StubOverlay,
   StubTask,
+  TaskRestager,
 } from './stub-objective-types.ts';
 
 export const acmeConnectionId = '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0001';
@@ -96,7 +98,7 @@ export class ObjectivesItems {
   }
 
   /** An epic's tasks as Mission Control sends them: open ones first, at most 25, and the epic's own count. */
-  static tasks(item: StubObjective) {
+  static tasks(item: StubObjective, restage?: TaskRestager) {
     const tasks = (item.tasks ?? []).map((task, index) => ({
       id: `I_${item.id}_${String(index)}`,
       title: task.title,
@@ -104,8 +106,8 @@ export class ObjectivesItems {
         task.url ??
         `${repo}/issues/${String((item.firstTaskIssue ?? 100) + index)}`,
       state: task.closed === true ? 'closed' : 'open',
-      statusName: task.status ?? (task.closed === true ? 'Done' : 'To do'),
-      stage: task.stage ?? (task.closed === true ? 'done' : 'todo'),
+      statusName: StatusStagesRestaging.statusNameOf(task),
+      stage: StatusStagesRestaging.stageOf({ task, restage }),
       assignees: task.assignees ?? [],
     }));
     return {

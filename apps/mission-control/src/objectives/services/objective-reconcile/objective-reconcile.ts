@@ -23,6 +23,7 @@ import type { ObjectiveRecordReader } from '#src/objectives/repositories/objecti
 import type { ObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import type { ConnectionTracker } from '#src/objectives/services/connection-tracker/connection-tracker.ts';
 import type { ObjectiveAttention } from '#src/objectives/services/objective-attention/objective-attention.ts';
+import type { StatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 /** The most connections one scheduled run reads. The least recently tried go first, so all of them take turns. */
@@ -70,6 +71,7 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
   private readonly writer: ObjectiveRecordWriter;
   private readonly attention: ObjectiveAttention;
   private readonly pauses: RateLimitPauseRepository;
+  private readonly statusStageOverrides: StatusStageOverrides;
 
   constructor(props: {
     trackers: readonly ProviderTracker[];
@@ -78,12 +80,15 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
     attention: ObjectiveAttention;
     /** The pause a rate limit puts on a connection, shared with the other reads made with its credential. */
     pauses: RateLimitPauseRepository;
+    /** Moves the statuses their owner mapped to the stage they chose before a read is stored. */
+    statusStageOverrides: StatusStageOverrides;
   }) {
     this.trackers = props.trackers;
     this.reader = props.reader;
     this.writer = props.writer;
     this.attention = props.attention;
     this.pauses = props.pauses;
+    this.statusStageOverrides = props.statusStageOverrides;
   }
 
   async dueConnectionIds(): Promise<string[]> {
@@ -151,6 +156,13 @@ export class TrackedObjectiveReconcile implements ObjectiveReconcile {
       const { applied, orphaned, restored } = await this.writer.replace({
         connectionId: target.connectionId,
         records: TrackerRecords.from(snapshot),
+        restage: ({ records, transaction }) =>
+          this.statusStageOverrides.apply({
+            connectionId: target.connectionId,
+            provider: target.provider,
+            records,
+            transaction,
+          }),
         truncated: snapshot.truncated,
         droppedKeys: snapshot.droppedKeys ?? [],
         syncedAt: attemptedAt,

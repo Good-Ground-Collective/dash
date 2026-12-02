@@ -4,12 +4,14 @@ import { StubRequest } from '#support/stub-request.ts';
 import { ObjectivesFilterStub } from './objectives-filter-stub.ts';
 import {
   acmeConnectionId,
-  jiraConnectionId,
   ObjectivesItems,
   type StubObjective,
   type StubOverlay,
 } from './objectives-items.ts';
 import { ObjectivesOrphansStub } from './objectives-orphans-stub.ts';
+import type { TaskRestager } from '#support/objectives/stub-objective-types.ts';
+import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
+import { StatusStagesStub } from '#support/objectives/status-stages/status-stages-stub.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
 
 const scenarioSchema = z.enum([
@@ -49,7 +51,8 @@ interface StubJson {
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed, the
  * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
- * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event, and
+ * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
+ * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
  * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
@@ -64,6 +67,7 @@ export class ObjectivesStub {
   private claimed = new Set<string>();
   private readonly orphans = new ObjectivesOrphansStub();
   private readonly filter = new ObjectivesFilterStub();
+  private readonly statusStages: StatusStagesStub;
 
   constructor(props: {
     githubConnected: () => boolean;
@@ -71,6 +75,7 @@ export class ObjectivesStub {
   }) {
     this.githubConnected = props.githubConnected;
     this.publish = props.publish;
+    this.statusStages = new StatusStagesStub({ publish: props.publish });
   }
 
   reset(): void {
@@ -79,6 +84,7 @@ export class ObjectivesStub {
     this.claimed = new Set();
     this.orphans.reset();
     this.filter.reset();
+    this.statusStages.reset();
   }
 
   /** Whether any initiative exists in any status, as the setup checklist asks. */
@@ -131,8 +137,8 @@ export class ObjectivesStub {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
     }
-    const orphaned = this.orphans.hook(url);
-    if (orphaned !== null) return orphaned;
+    const hooked = this.orphans.hook(url) ?? this.statusStages.hook(url);
+    if (hooked !== null) return hooked;
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
@@ -140,6 +146,14 @@ export class ObjectivesStub {
       return { status: 503, body: { code: 'UNAVAILABLE' } };
     }
 
+    if (StatusStagesStub.handles(url.pathname)) {
+      return this.statusStages.answer({
+        method: props.method,
+        url,
+        body: props.body,
+        sources: StatusStagesStub.sources(this.current()),
+      });
+    }
     if (url.pathname === '/objectives/orphans') {
       return { status: 200, body: { orphans: this.orphans.list() } };
     }
@@ -186,31 +200,28 @@ export class ObjectivesStub {
         : [];
     const shown = (wire: { status: string }) => statuses.includes(wire.status);
     const initiatives = items
-      .map((item) => ({
-        ...this.wire(item),
-        tasks: ObjectivesItems.tasks(item),
-        standalone: item.provider === 'jira' && (item.epics ?? []).length === 0,
-        epics: (item.epics ?? [])
-          .map((epic) => ({
-            ...this.wire(epic),
-            tasks: ObjectivesItems.tasks(epic),
-            dueAfterInitiative: epic.dueAfterInitiative ?? false,
-          }))
-          .filter(shown),
-      }))
+      .map((item) => {
+        const restage = this.statusStages.restagerOf(item);
+        return {
+          ...this.wire(item, restage),
+          tasks: ObjectivesItems.tasks(item, restage),
+          standalone:
+            item.provider === 'jira' && (item.epics ?? []).length === 0,
+          epics: (item.epics ?? [])
+            .map((epic) => ({
+              ...this.wire(epic, restage),
+              tasks: ObjectivesItems.tasks(epic, restage),
+              dueAfterInitiative: epic.dueAfterInitiative ?? false,
+            }))
+            .filter(shown),
+        };
+      })
       .filter(shown);
-    const jira = {
-      id: jiraConnectionId,
-      provider: 'jira',
-      accountLogin: 'Ada Example',
-      site: 'acme.atlassian.net',
-      lastSyncedAt: ObjectivesItems.ago(4),
-      lastError: null,
-      truncated: false,
-      droppedKeys: ['DL-99'],
-    };
     return {
-      connections: scenario === 'with-jira' ? [connection, jira] : [connection],
+      connections:
+        scenario === 'with-jira'
+          ? [connection, JiraObjectivesItems.connection()]
+          : [connection],
       initiatives,
     };
   }
@@ -297,11 +308,15 @@ export class ObjectivesStub {
     return { status: 200, body: { id, ...saved } };
   }
 
-  private wire(item: StubObjective) {
-    return ObjectivesItems.wire({
+  private wire(item: StubObjective, restage: TaskRestager) {
+    return StatusStagesRestaging.restaged({
       item,
-      overlay: this.overlays.get(item.id),
-      claimed: this.claimed.has(item.id),
+      restage,
+      wired: ObjectivesItems.wire({
+        item,
+        overlay: this.overlays.get(item.id),
+        claimed: this.claimed.has(item.id),
+      }),
     });
   }
 

@@ -16,6 +16,7 @@ describe('settingsGroups', () => {
       ['Account', ['Profile', 'Security']],
       ['GitHub', ['Connections', 'Watched checks']],
       ['Jira', ['Sites']],
+      ['Objectives', ['Status mapping']],
       ['Agents', ['Service accounts', 'Benches', 'Session summaries']],
       ['Briefings', ['Spend']],
     ]);

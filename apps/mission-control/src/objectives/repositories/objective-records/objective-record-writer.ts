@@ -39,6 +39,12 @@ export interface ObjectiveReplacement {
   restored: RestoredOverlay[];
 }
 
+/** Moves the records of a read to the stages their owner chose, inside the transaction that stores them. */
+export type ObjectiveRestage = (props: {
+  records: ObjectiveRecords;
+  transaction?: Transaction | undefined;
+}) => Promise<ObjectiveRecords>;
+
 export interface ObjectiveRecordWriter {
   /**
    * Upserts what a read found, keyed on tracker node ids, and prunes every row of the
@@ -47,11 +53,14 @@ export interface ObjectiveRecordWriter {
    * last had, and one whose node the read reports again is `restored`.
    * `droppedKeys` are the followed keys the provider said it could not find; each good read replaces them whole.
    * A read that started before the one already stored is dropped, so an overlapping slow
-   * read never brings back rows a newer one pruned.
+   * read never brings back rows a newer one pruned. `restage` runs once the connection's rows
+   * are locked and the read is known to be the newest, so a stage chosen while the read was in
+   * flight is applied to it.
    */
   replace(props: {
     connectionId: string;
     records: ObjectiveRecords;
+    restage?: ObjectiveRestage;
     truncated: boolean;
     droppedKeys: readonly string[];
     syncedAt: Date;
@@ -80,6 +89,7 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
   async replace(props: {
     connectionId: string;
     records: ObjectiveRecords;
+    restage?: ObjectiveRestage;
     truncated: boolean;
     droppedKeys: readonly string[];
     syncedAt: Date;
@@ -103,7 +113,14 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         return { applied: false, orphaned: [], restored: [] };
       }
 
-      await DrizzleObjectiveRecordWriter.upsertAll({ transaction, ...props });
+      const records =
+        (await props.restage?.({ records: props.records, transaction })) ??
+        props.records;
+      await DrizzleObjectiveRecordWriter.upsertAll({
+        transaction,
+        ...props,
+        records,
+      });
       const orphaned = await ObjectiveOrphanRecorder.record({
         transaction,
         connectionId,
@@ -114,16 +131,11 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         connectionId,
         syncedAt,
       });
-      for (const table of prunedTables) {
-        await transaction
-          .delete(table)
-          .where(
-            and(
-              eq(table.connectionId, connectionId),
-              lt(table.syncedAt, syncedAt),
-            ),
-          );
-      }
+      await DrizzleObjectiveRecordWriter.prune({
+        transaction,
+        connectionId,
+        syncedAt,
+      });
       await DrizzleObjectiveRecordWriter.recordSync({ transaction, ...props });
       await JiraSiteCheckRecorder.record({
         transaction,
@@ -196,6 +208,35 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
       });
   }
 
+  private static async prune(props: {
+    transaction: Transaction;
+    connectionId: string;
+    syncedAt: Date;
+  }): Promise<void> {
+    for (const table of prunedTables) {
+      await props.transaction
+        .delete(table)
+        .where(
+          and(
+            eq(table.connectionId, props.connectionId),
+            lt(table.syncedAt, props.syncedAt),
+          ),
+        );
+    }
+  }
+
+  /** Each placement with its place among the placements of its epic, in the order the read gave them. */
+  private static positioned(
+    placements: ObjectiveRecords['placements'],
+  ): (ObjectiveRecords['placements'][number] & { position: number })[] {
+    const counts = new Map<string, number>();
+    return placements.map((placement) => {
+      const position = counts.get(placement.epicNodeId) ?? 0;
+      counts.set(placement.epicNodeId, position + 1);
+      return { ...placement, position };
+    });
+  }
+
   private static async upsertAll(props: {
     transaction: Transaction;
     connectionId: string;
@@ -216,7 +257,12 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
     const writes = [
       { table: objectiveInitiativeTable, rows: records.initiatives.map(dated) },
       { table: objectiveEpicTable, rows: records.epics.map(dated) },
-      { table: objectivePlacementTable, rows: records.placements.map(stamped) },
+      {
+        table: objectivePlacementTable,
+        rows: DrizzleObjectiveRecordWriter.positioned(records.placements).map(
+          stamped,
+        ),
+      },
       { table: objectiveTicketTable, rows: records.tickets.map(dated) },
       {
         table: objectiveActivityTable,

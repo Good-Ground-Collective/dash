@@ -1,4 +1,8 @@
-import type { StubObjective } from './objectives-items.ts';
+import {
+  jiraConnectionId,
+  ObjectivesItems,
+  type StubObjective,
+} from './objectives-items.ts';
 
 const site = 'https://acme.atlassian.net/browse';
 
@@ -45,6 +49,20 @@ export class JiraObjectivesItems {
         tasks: [{ title: 'Loose child', url: `${site}/DL-23` }],
       }),
     ];
+  }
+
+  /** Acme’s Jira site as a connection of the objectives list: read a few minutes ago, with one followed key gone. */
+  static connection() {
+    return {
+      id: jiraConnectionId,
+      provider: 'jira',
+      accountLogin: 'Ada Example',
+      site: 'acme.atlassian.net',
+      lastSyncedAt: ObjectivesItems.ago(4),
+      lastError: null,
+      truncated: false,
+      droppedKeys: ['DL-99'],
+    };
   }
 
   /** A followed Jira item as the tracker has it, open and with nothing set until `overrides` says so. */

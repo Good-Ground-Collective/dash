@@ -4,9 +4,11 @@ import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-m
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
+import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { RecordingObjectiveAttention } from '#src/objectives/__tests__/support/recording-objective-attention.ts';
 import { ObjectiveReconcileNotRegisteredError } from '#src/objectives/errors.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
+import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
 
@@ -20,6 +22,9 @@ describe('ObjectiveReconcileWorkflows', () => {
       writer: records,
       attention,
       pauses: new InMemoryRateLimitPauses(),
+      statusStageOverrides: new TrackedStatusStageOverrides({
+        statusStages: new InMemoryStatusStages({ records }),
+      }),
     }),
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),
