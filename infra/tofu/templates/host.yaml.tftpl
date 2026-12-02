@@ -15,7 +15,7 @@ users:
       - ${jsonencode(key)}
 %{ endfor ~}
 %{ if length(deploy_ssh_public_keys) > 0 ~}
-  - name: ${deploy_username}
+  - name: deploy
     shell: /bin/bash
     lock_passwd: true
     ssh_authorized_keys:
@@ -50,7 +50,7 @@ write_files:
 
 runcmd:
 %{ if length(deploy_ssh_public_keys) > 0 ~}
-  - usermod -aG docker ${deploy_username}
+  - usermod -aG docker deploy
 %{ endif ~}
   - systemctl try-reload-or-restart ssh
   - curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg

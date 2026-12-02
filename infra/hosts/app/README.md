@@ -2,7 +2,7 @@
 
 Scripts for the unprivileged user CI deploys as on `dash-app`. Issue #57 has the decisions behind it; `infra/tofu` creates the box and its cloud-init gives a rebuilt box the same user.
 
-`deploy` has no sudo and no password, and belongs to the `docker` group so Kamal can run `docker` directly. Its only key is the CI deploy key, with the `from=` tailnet restriction from `deploy_key_options` in `infra/tofu/main.tf`. Its `~/.ssh/authorized_keys` is owned by root, so `deploy` cannot add keys to itself. The root README explains why it is in the `docker` group rather than using sudoers or rootless Docker.
+`deploy` has no sudo and no password, and belongs to the `docker` group so Kamal can run `docker` directly. Its only key is the CI deploy key, with the `from=` tailnet restriction from `deploy_key_options` in `infra/tofu/main.tf`. provision.sh makes its `~/.ssh/authorized_keys` root-owned, which only guards against casual edits: `deploy` owns its home directory and can replace `~/.ssh`, and Docker access makes it root-equivalent anyway, so this is not a security boundary. The root README explains why it is in the `docker` group rather than using sudoers or rootless Docker.
 
 ## Running it
 

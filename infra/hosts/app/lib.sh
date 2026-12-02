@@ -1,5 +1,5 @@
 # Shared helpers for provision.sh and revoke-dash-ci-key.sh. Sourced, not run.
-# shellcheck shell=bash disable=SC2034
+# shellcheck shell=bash disable=SC2034 # APP_HOST and DEPLOY_USER are read only by provision.sh and revoke-dash-ci-key.sh, which source this file
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOFU_DIR="${HERE}/../../tofu"

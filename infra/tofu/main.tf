@@ -77,7 +77,6 @@ resource "linode_instance" "host" {
       hostname               = each.value.label
       admin_username         = var.admin_username
       ssh_public_keys        = var.admin_ssh_public_keys
-      deploy_username        = var.deploy_username
       deploy_ssh_public_keys = each.key == "app" ? var.deploy_ssh_public_keys : []
       deploy_key_options     = local.deploy_key_options
       tailscale_auth_key     = var.tailscale_auth_key

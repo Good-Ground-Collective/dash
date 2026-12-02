@@ -24,12 +24,6 @@ variable "admin_ssh_public_keys" {
   ]
 }
 
-variable "deploy_username" {
-  description = "Unprivileged user CI deploys as on dash-app. No sudo, no password. Member of the docker group, which is root-equivalent; see the README."
-  type        = string
-  default     = "deploy"
-}
-
 variable "deploy_ssh_public_keys" {
   description = "SSH public keys CI deploys with. Authorised for the deploy user on dash-app only, usable only from tailnet addresses."
   type        = list(string)

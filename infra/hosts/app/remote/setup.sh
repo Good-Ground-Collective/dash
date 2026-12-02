@@ -11,7 +11,11 @@ command -v docker >/dev/null || { echo "docker is not installed on this box; dep
 getent group docker >/dev/null || { echo "no docker group on this box" >&2; exit 1; }
 
 keys="$(printf '%s' "$KEYS_B64" | base64 -d)"
-grep -q '^from=' <<<"$keys" || { echo "authorized_keys lines lack a from= restriction" >&2; exit 1; }
+[ -n "$(grep -v '^$' <<<"$keys" || true)" ] || { echo "no authorized_keys lines" >&2; exit 1; }
+if grep -v '^$' <<<"$keys" | grep -qv '^from='; then
+  echo "every authorized_keys line must start with a from= restriction" >&2
+  exit 1
+fi
 
 if id "$USERNAME" >/dev/null 2>&1; then
   echo "user ${USERNAME}: exists"
@@ -33,8 +37,14 @@ if ! cmp -s "$tmp" "/home/${USERNAME}/.ssh/authorized_keys"; then
 fi
 rm -f "$tmp"
 
-if sudo -n -l -U "$USERNAME" 2>/dev/null | grep -q 'may run the following'; then
+sudo_status=0
+sudo_out="$(LC_ALL=C sudo -n -l -U "$USERNAME" 2>&1)" || sudo_status=$?
+if grep -q 'may run the following' <<<"$sudo_out"; then
   echo "${USERNAME} has sudo rights; refusing to leave it that way" >&2
+  exit 1
+fi
+if ! grep -q 'is not allowed to run sudo' <<<"$sudo_out"; then
+  echo "could not confirm ${USERNAME} has no sudo rights (sudo -l exit ${sudo_status}): ${sudo_out}" >&2
   exit 1
 fi
 id -nG "$USERNAME" | tr ' ' '\n' | grep -qx docker || { echo "${USERNAME} is not in the docker group" >&2; exit 1; }
