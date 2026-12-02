@@ -143,14 +143,28 @@ describe('Major breaks whose newest run is not failing', () => {
     expect(await AdaReads.open(harness)).toHaveLength(1);
   });
 
-  it('closes the item once 8 days pass (7 plus the margin) with no failing run after the last one', async () => {
+  it('keeps the item open just past 7 days after the last failing run, inside the margin', async () => {
     const harness = await AdaReads.harness([
       { repository: '*', pattern: 'ci' },
     ]);
     await AdaReads.read(harness);
     AdaReads.daysLater(5);
     await AdaReads.read(harness, failingAt(0, 20));
-    AdaReads.daysLater(9);
+    AdaReads.daysLater(7.1);
+
+    await AdaReads.read(harness, { failedRuns: [] });
+
+    expect(await AdaReads.open(harness)).toHaveLength(1);
+  });
+
+  it('closes the item just past 8 days (7 plus the margin) with no failing run after the last one', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    await AdaReads.read(harness);
+    AdaReads.daysLater(5);
+    await AdaReads.read(harness, failingAt(0, 20));
+    AdaReads.daysLater(8.1);
 
     await AdaReads.read(harness, { failedRuns: [] });
 
