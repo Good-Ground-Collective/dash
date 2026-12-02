@@ -2,19 +2,29 @@ import type { Locator } from '@playwright/test';
 
 export interface EpicGeometry {
   title: string;
-  hasChip: boolean;
-  chipInSlot: boolean;
-  chipBesideTitle: boolean;
+  hasBadges: boolean;
+  /** How far the pill row starts to the right of the title's left edge; 0 when they are aligned. */
+  badgesOffset: number | undefined;
   rowHeight: number;
   titleX: number;
-  trackX: number | undefined;
-  countX: number | undefined;
+  ringCentreX: number | undefined;
+  menuX: number | undefined;
+}
+
+/** The columns of one row's grid, in CSS pixels. */
+export interface RowColumns {
+  ringColumn: number;
+  ringSize: number;
+  menuWidth: number;
+  menuHeight: number;
+  columnGap: number;
+  paddingTop: number;
+  paddingBottom: number;
 }
 
 /**
- * Browser-measured layout of the objectives tree: epic rows (chip, title,
- * height), progress tracks, actions-button position, and an initiative's
- * count text.
+ * Browser-measured layout of the objectives tree: epic rows (title, pills,
+ * height), ring and actions-button positions, and a row's grid columns.
  */
 export class EpicGeometries {
   static async measure(
@@ -29,31 +39,24 @@ export class EpicGeometries {
       items.map((item) => {
         const title = item.querySelector('.title');
         const titleBox = title?.getBoundingClientRect();
-        const slotBox = item
-          .querySelector('.priority')
+        const badgesBox = item
+          .querySelector('.badges')
           ?.getBoundingClientRect();
-        const chipBox = item
-          .querySelector('.priority .chip')
+        const ringBox = item
+          .querySelector('.ring svg')
           ?.getBoundingClientRect();
         return {
           title: title?.textContent.trim() ?? '',
-          hasChip: chipBox !== undefined,
-          chipInSlot:
-            chipBox !== undefined &&
-            slotBox !== undefined &&
-            chipBox.left >= slotBox.left &&
-            chipBox.right <= slotBox.right,
-          chipBesideTitle:
-            chipBox !== undefined &&
-            titleBox !== undefined &&
-            titleBox.left >= chipBox.right &&
-            titleBox.top < chipBox.bottom,
+          hasBadges: badgesBox !== undefined,
+          badgesOffset:
+            badgesBox === undefined || titleBox === undefined
+              ? undefined
+              : Math.round(badgesBox.left - titleBox.left),
           rowHeight: Math.round(item.getBoundingClientRect().height),
           titleX: titleBox?.x ?? Number.NaN,
-          trackX: item.querySelector('.track')?.getBoundingClientRect().x,
-          countX: item
-            .querySelector('.progress .counts, .progress .plain')
-            ?.getBoundingClientRect().x,
+          ringCentreX:
+            ringBox === undefined ? undefined : ringBox.x + ringBox.width / 2,
+          menuX: item.querySelector('.trigger')?.getBoundingClientRect().x,
         };
       }),
     );
@@ -94,77 +97,45 @@ export class EpicGeometries {
     return all.find((candidate) => candidate.title === title);
   }
 
-  /** How many progress tracks there are, and how many distinct left edges and widths they have. */
-  static async trackLayout(
+  /** How many rings the epic rows have, and how many distinct centres and sizes they have. */
+  static async ringLayout(
     panel: Locator,
-  ): Promise<{ count: number; lefts: number; widths: number }> {
+  ): Promise<{ count: number; centres: number; sizes: number }> {
     const boxes = await panel
-      .locator('[aria-label^="Epics in"] > li .track')
+      .locator('[aria-label^="Epics in"] > li .ring svg')
       .evaluateAll((nodes) =>
         nodes.map((node) => {
           const box = node.getBoundingClientRect();
-          return { x: box.x, width: box.width };
+          return { centre: box.x + box.width / 2, size: box.width };
         }),
       );
     return {
       count: boxes.length,
-      lefts: new Set(boxes.map((box) => box.x)).size,
-      widths: new Set(boxes.map((box) => box.width)).size,
+      centres: new Set(boxes.map(({ centre }) => centre)).size,
+      sizes: new Set(boxes.map(({ size }) => size)).size,
     };
   }
 
-  /**
-   * Epic rows whose count text runs past the right edge of their progress
-   * column, or into the sibling that follows it (the due chip).
-   */
-  static async countOverflows(
-    panel: Locator,
-  ): Promise<{ title: string; overflow: number }[]> {
-    return panel.locator('[aria-label^="Epics in"] > li').evaluateAll((items) =>
-      items.flatMap((item) => {
-        const meter = item.querySelector('.progress');
-        const parts = Array.from(
-          meter?.querySelectorAll('.count, .plain') ?? [],
-        );
-        if (meter === null || parts.length === 0) return [];
-        const right = Math.max(
-          ...parts.map((part) => part.getBoundingClientRect().right),
-        );
-        const own = meter.getBoundingClientRect();
-        const limits = [own.right];
-        const next = meter.nextElementSibling?.getBoundingClientRect();
-        if (next !== undefined && next.top < own.bottom && next.left > own.left)
-          limits.push(next.left);
-        return [
-          {
-            title: item.querySelector('.title')?.textContent.trim() ?? '',
-            overflow: right - Math.min(...limits),
-          },
-        ];
-      }),
-    );
-  }
-
-  /** Measures whether the count text overflows its own rendered label. */
-  static async initiativeCount(
-    panel: Locator,
-    id: string,
-  ): Promise<{ text: string; fits: boolean }> {
-    return panel
-      .locator(`[data-objective="${id}"] .head .progress`)
-      .evaluate((meter) => {
-        const counts = meter.querySelector('.counts');
-        const right = Math.max(
-          ...Array.from(
-            meter.querySelectorAll('.count'),
-            (part) => part.getBoundingClientRect().right,
-          ),
-        );
-        return {
-          text: counts?.textContent.replace(/\s+/gu, ' ').trim() ?? '',
-          fits: counts !== null && right <= meter.getBoundingClientRect().right,
-        };
-      });
+  /** The grid columns of one row's grid: an initiative's `.head` or an epic's `.summary`. */
+  static async columns(grid: Locator): Promise<RowColumns> {
+    return grid.evaluate((node) => {
+      const ring = node.querySelector('.ring')?.getBoundingClientRect();
+      const svg = node.querySelector('.ring svg')?.getBoundingClientRect();
+      const menu = node.querySelector('.trigger')?.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      if (ring === undefined || svg === undefined || menu === undefined) {
+        throw new Error('the row has no ring or no actions button');
+      }
+      return {
+        ringColumn: ring.width,
+        ringSize: svg.width,
+        menuWidth: menu.width,
+        menuHeight: menu.height,
+        columnGap: menu.left - ring.right,
+        paddingTop: Number.parseFloat(style.paddingTop),
+        paddingBottom: Number.parseFloat(style.paddingBottom),
+      };
+    });
   }
 
   /** The left edge of an epic's actions button. */

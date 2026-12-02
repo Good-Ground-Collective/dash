@@ -23,11 +23,4 @@ describe('ObjectiveSources.label', () => {
       ).toBe('acme');
     });
   });
-
-  describe('ObjectiveSources.chip', () => {
-    it('marks every provider but GitHub', () => {
-      expect(ObjectiveSources.chip('github')).toBeNull();
-      expect(ObjectiveSources.chip('jira')).toBe('Jira');
-    });
-  });
 });

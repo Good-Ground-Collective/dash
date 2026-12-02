@@ -3,7 +3,7 @@
   import type { InitiativeEntry } from '#lib/objectives/objectives-view.ts';
   import ObjectiveBadges from '#lib/objectives-ui/ObjectiveBadges.svelte';
   import OverlayMenu from '#lib/objectives-ui/OverlayMenu.svelte';
-  import ProgressMeter from '#lib/objectives-ui/ProgressMeter.svelte';
+  import ProgressRing from '#lib/objectives-ui/ProgressRing.svelte';
   import ObjectiveEpicRow from '#lib/objectives-ui/ObjectiveEpicRow.svelte';
   import EpicTasks from '#lib/objectives-ui/EpicTasks.svelte';
 
@@ -30,11 +30,9 @@
           </span>
         </a>
       </h3>
-      <div class="meta">
-        <ProgressMeter progress={row.progress} focusable />
-        <ObjectiveBadges {row} />
-      </div>
+      <ObjectiveBadges {row} />
     </div>
+    <ProgressRing ring={row.ring} size="objective" />
     <OverlayMenu
       id={row.id}
       title={row.title}
@@ -58,12 +56,13 @@
     </div>
   {:else if initiative.standalone}
     <p class="no-epics">No tasks yet.</p>
-  {:else if row.sourceChip === null}
+  {:else if !row.hasTrackedWork}
     <p class="no-epics">
-      No epics yet. Label an issue in this Project <code>epic</code> to add one.
+      No epics yet.
+      {#if row.labelsEpics}
+        Label an issue in this Project <code>epic</code> to add one.
+      {/if}
     </p>
-  {:else}
-    <p class="no-epics">No epics yet.</p>
   {/if}
 </li>
 
@@ -73,17 +72,17 @@
   }
 
   .head {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    padding: var(--space-4) var(--space-2) var(--space-2)
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 32px;
+    align-items: center;
+    column-gap: 20px;
+    padding: var(--space-4) var(--space-4) var(--space-4)
       var(--density-row-inline);
   }
 
   .text {
     display: grid;
-    flex: 1;
-    gap: var(--space-1);
+    gap: var(--space-2);
     min-width: 0;
   }
 
@@ -100,13 +99,6 @@
 
   h3 a:hover {
     text-decoration: underline;
-  }
-
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
   }
 
   .epics {
@@ -128,6 +120,13 @@
   code {
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
+  }
+
+  @media (width <= 30rem) {
+    .head {
+      grid-template-columns: minmax(0, 1fr) 30px 20px;
+      column-gap: 12px;
+    }
   }
 
   @media (width < 40rem) {

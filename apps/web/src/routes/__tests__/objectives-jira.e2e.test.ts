@@ -24,49 +24,20 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await objectives.scenario('with-jira');
 });
 
-test('a followed Jira idea shows a Jira chip linking to its issue', async () => {
+test('a followed Jira idea links to its issue from its title and carries no source pill', async () => {
   await objectives.open();
 
   const idea = objectives
     .main()
     .locator('li.initiative')
     .filter({ has: page.getByRole('heading', { name: /Faster onboarding/u }) });
-  const chip = idea.getByRole('link', { name: /on Jira$/u }).first();
-  await expect(chip).toContainText('Jira');
-  await expect(chip).toHaveAttribute(
-    'href',
-    'https://acme.atlassian.net/browse/IDEA-1',
-  );
-});
-
-test('the Jira link on a row has a 44 px hit area on a desktop screen', async () => {
-  await objectives.open();
-
-  const idea = objectives
-    .main()
-    .locator('li.initiative')
-    .filter({ has: page.getByRole('heading', { name: /Faster onboarding/u }) });
-  await TapTargets.expectHitAreaTallEnough(
-    idea.getByRole('link', { name: /on Jira$/u }).first(),
-  );
-});
-
-test('the Jira chip’s hit area leaves the initiative’s title and menu clickable', async () => {
-  await objectives.open();
-
-  const idea = objectives
-    .main()
-    .locator('li.initiative')
-    .filter({ has: page.getByRole('heading', { name: /Faster onboarding/u }) });
-  const chip = idea.getByRole('link', { name: /on Jira$/u }).first();
-  await TapTargets.expectLeavesNeighbourClickable(
-    chip,
+  await expect(
     idea.getByRole('heading', { level: 3 }).getByRole('link'),
-  );
-  await TapTargets.expectLeavesNeighbourClickable(
-    chip,
-    page.getByRole('button', { name: 'Change Faster onboarding' }),
-  );
+  ).toHaveAttribute('href', 'https://acme.atlassian.net/browse/IDEA-1');
+  await expect(idea.getByRole('link', { name: /on Jira$/u })).toHaveCount(0);
+  await expect(
+    idea.locator('.head').getByText('Jira', { exact: true }),
+  ).toHaveCount(0);
 });
 
 test('an epic’s Open on Jira link has a 44 px hit area that leaves the task above it clickable', async () => {
@@ -105,7 +76,7 @@ test('the sync popover names the Jira connection by its site', async () => {
   await page.keyboard.press('Escape');
 });
 
-test('a Jira epic under its initiative carries no source chip, while a standalone Jira epic has exactly one', async () => {
+test('neither a Jira epic under its initiative nor a standalone Jira epic carries a source pill', async () => {
   await objectives.open();
 
   const epic = objectives
@@ -119,7 +90,7 @@ test('a Jira epic under its initiative carries no source chip, while a standalon
     .main()
     .locator('li.initiative')
     .filter({ has: page.getByRole('heading', { name: /Standalone epic/u }) });
-  await expect(standalone.getByText('Jira', { exact: true })).toHaveCount(1);
+  await expect(standalone.getByText('Jira', { exact: true })).toHaveCount(0);
 });
 
 test('a Jira row’s overlay notes name Jira, not GitHub', async () => {

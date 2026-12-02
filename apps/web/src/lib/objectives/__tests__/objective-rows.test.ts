@@ -30,13 +30,24 @@ describe('ObjectiveRows.of', () => {
         segments: [{ stage: 'done', percent: 60 }],
         fromDash: false,
       },
+      ring: {
+        state: 'partial',
+        arcs: [{ stage: 'done', share: 0.6 }],
+        headline: null,
+        lines: [
+          { kind: 'done', figure: '3', label: 'done' },
+          { kind: 'open', figure: '2', label: 'open' },
+        ],
+        label: '3 done, 2 open',
+      },
+      hasTrackedWork: true,
       update: null,
       next: null,
       tasks: { items: [], hiddenCount: 0 },
       hints: [],
       dueAfterInitiative: false,
       sourceLabel: 'GitHub',
-      sourceChip: null,
+      labelsEpics: true,
     });
   });
 
@@ -68,27 +79,20 @@ describe('ObjectiveRows.of source label', () => {
   });
 });
 
-describe('ObjectiveRows.of source chip', () => {
-  it('marks a Jira row with a Jira chip that links where the row does, and leaves GitHub rows bare', () => {
-    const epic = ObjectiveRows.of(
-      SampleObjectives.epic({
-        provider: 'jira',
-        url: 'https://acme.atlassian.net/browse/DL-12',
-      }),
+describe('ObjectiveRows.of epic labelling', () => {
+  it('says GitHub rows label epics and Jira rows do not', () => {
+    expect(ObjectiveRows.of(SampleObjectives.initiative()).labelsEpics).toBe(
+      true,
     );
-
-    expect(epic).toMatchObject({
-      sourceChip: 'Jira',
-      href: 'https://acme.atlassian.net/browse/DL-12',
-    });
     expect(
-      ObjectiveRows.of(SampleObjectives.initiative()).sourceChip,
-    ).toBeNull();
+      ObjectiveRows.of(SampleObjectives.initiative({ provider: 'jira' }))
+        .labelsEpics,
+    ).toBe(false);
   });
 });
 
 describe('ObjectiveRows.of flags and links', () => {
-  it('flags an epic due after its initiative and names the hints', () => {
+  it('flags an epic due after its initiative and names the hints the ring does not already say', () => {
     const row = ObjectiveRows.of(
       SampleObjectives.epic({
         dueAfterInitiative: true,
@@ -97,7 +101,7 @@ describe('ObjectiveRows.of flags and links', () => {
     );
 
     expect(row.dueAfterInitiative).toBe(true);
-    expect(row.hints).toEqual(['All tickets closed', 'No activity in 14 days']);
+    expect(row.hints).toEqual(['No activity in 14 days']);
   });
 
   it('never flags an initiative as due after itself', () => {
@@ -106,7 +110,7 @@ describe('ObjectiveRows.of flags and links', () => {
     );
 
     expect(row.dueAfterInitiative).toBe(false);
-    expect(row.hints).toEqual(['All epics closed']);
+    expect(row.hints).toEqual([]);
     expect(row.priority).toBeNull();
     expect(row.due).toBeNull();
   });

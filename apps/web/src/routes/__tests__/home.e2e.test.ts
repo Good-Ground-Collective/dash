@@ -320,8 +320,13 @@ test('epics start collapsed and expand to show what comes next', async () => {
   const passkeys = Focus.toggle('Sign-in with passkeys');
   await expect(passkeys).toHaveAttribute('aria-expanded', 'false');
   await expect(passkeys).toContainText('P1');
-  await expect(passkeys).toContainText('4 done, 1 in review, 1 open');
   await expect(passkeys).toContainText('Due 4 Dec');
+  await expect(
+    Focus.region().getByRole('button', {
+      name: '4 done, 1 in review, 1 open',
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(Focus.region()).not.toContainText(
     'Next Rate-limit sign-in attempts',
   );

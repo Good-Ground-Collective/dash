@@ -2,23 +2,19 @@
   import type { Snippet } from 'svelte';
   import type { ChipTone } from '#lib/objectives/chip-tones.ts';
 
-  /** A small pill stating one fact about an objective; `dash` marks a value Dash set rather than the tracker. `plain` drops the weight for a quiet hint. `column` makes the chip fill its parent's width, right-aligned, ellipsized and without a tone background, so the parent must set the column width and the font (the chip inherits it). */
+  /** A small pill stating one fact about an objective; `dash` marks a value Dash set rather than the tracker. */
   let {
     tone,
     dash = false,
-    plain = false,
-    column = false,
     children,
   }: {
     tone: ChipTone;
     dash?: boolean;
-    plain?: boolean;
-    column?: boolean;
     children: Snippet;
   } = $props();
 </script>
 
-<span class="chip {tone}" class:dash class:plain class:column>
+<span class="chip {tone}" class:dash>
   {@render children()}
 </span>
 
@@ -58,22 +54,5 @@
   .hint {
     border-color: var(--line);
     color: var(--ink-muted);
-  }
-
-  .hint.plain {
-    font-weight: var(--font-weight-regular);
-  }
-
-  .chip.column {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 1lh;
-    overflow: hidden;
-    padding: 0 var(--space-1);
-    background: transparent;
-    font-weight: var(--font-weight-regular);
-    text-align: right;
-    text-overflow: ellipsis;
   }
 </style>

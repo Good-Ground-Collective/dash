@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
-import { EpicGeometries } from './support/objectives/epic-geometry.ts';
 import { FocusLayoutChecks } from './support/objectives/focus-layout-checks.ts';
 import { HomeLayout } from './support/objectives/home-layout.ts';
 
@@ -167,9 +166,12 @@ test('active initiatives lead home, in Mission Control’s order, with their epi
   await expect(epics.getByRole('listitem').first()).toContainText(
     'Sign-in with passkeys',
   );
-  await expect(epics.getByRole('listitem').first()).toContainText(
-    '4 done, 1 in review, 1 open',
-  );
+  await expect(
+    epics.getByRole('listitem').first().getByRole('button', {
+      name: '4 done, 1 in review, 1 open',
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(Objectives.epicToggle('Billing page')).toHaveAttribute(
     'aria-expanded',
     'false',
@@ -238,10 +240,14 @@ test('Dash sets and clears what the tracker leaves empty, and hides what it owns
   const status = Objectives.epics('Public launch')
     .getByRole('listitem')
     .filter({ hasText: 'Status page' });
-  await expect(status).toContainText('40%');
+  await expect(
+    status.getByRole('button', { name: '40% done, set in Dash', exact: true }),
+  ).toBeVisible();
   const clearing = await Objectives.openMenu('Status page');
   await clearing.getByRole('button', { name: 'Clear progress (%)' }).click();
-  await expect(status).toContainText('No progress yet');
+  await expect(
+    status.getByRole('button', { name: 'No progress yet', exact: true }),
+  ).toBeVisible();
 
   const prioritising = await Objectives.openMenu('Status page');
   await prioritising.getByLabel('Priority').selectOption('P2');
@@ -284,40 +290,27 @@ test('a field the tracker took over since the page loaded is explained, not save
   ).toContainText('P1');
 });
 
-test('progress bars and the actions button line up whatever the count or due date', async () => {
+test('rings, pills and the actions button line up whatever the count or due date', async () => {
   await Objectives.scenario('populated');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
   const docs = Objectives.epics('Docs refresh').getByRole('listitem');
   await expect(docs).toHaveCount(3);
-  await expect(docs.filter({ hasText: 'No progress yet' })).toHaveCount(1);
-  await expect(docs.filter({ hasText: '12 done' })).toHaveCount(1);
-  await expect(docs.filter({ hasText: '3 done, 2 open' })).toHaveCount(1);
-  await expect(docs.filter({ hasText: 'Refresh API reference' })).toHaveCount(
-    1,
-  );
-
-  await FocusLayoutChecks.alignment(Objectives.panel());
-
-  await FocusLayoutChecks.initiativeCountFits(Objectives.panel(), 'PVT_docs');
-
-  for (const width of [1024, 900]) {
-    await page.setViewportSize({ width, height: 800 });
-    expect(
-      await EpicGeometries.rowHeight(docs, 'Publish the changelog'),
-      `no-due row height at ${String(width)}px`,
-    ).toBe(await EpicGeometries.rowHeight(docs, 'Refresh API reference'));
+  const ringNamed = (name: string) =>
+    docs.filter({ has: page.getByRole('button', { name, exact: true }) });
+  for (const name of [
+    'No progress yet',
+    'All tickets closed, 12 done',
+    '3 done, 2 open',
+  ]) {
+    await expect(ringNamed(name)).toHaveCount(1);
   }
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await FocusLayoutChecks.hiddenEmptyDueDates(docs, 2);
-  expect(
-    await EpicGeometries.rowHeight(docs, 'Publish the changelog'),
-    'no-due row height at 390px',
-  ).toBeLessThanOrEqual(
-    (await EpicGeometries.rowHeight(docs, 'Refresh API reference')) ?? 0,
-  );
+  await FocusLayoutChecks.alignment(Objectives.panel());
+  await FocusLayoutChecks.initiativeRing(Objectives.panel(), 'PVT_docs');
+
+  await FocusLayoutChecks.pillRowsAddHeight({ page, rows: docs });
 
   await page.setViewportSize({ width: 1280, height: 800 });
 });

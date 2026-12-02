@@ -1,11 +1,9 @@
 <script lang="ts">
   import type { ObjectiveEntry } from '#lib/objectives/objectives-view.ts';
-  import { ChipTones } from '#lib/objectives/chip-tones.ts';
-  import Chip from '#lib/objectives-ui/Chip.svelte';
+  import ObjectiveBadges from '#lib/objectives-ui/ObjectiveBadges.svelte';
   import EpicTasks from '#lib/objectives-ui/EpicTasks.svelte';
-  import DashFieldLabel from '#lib/objectives-ui/DashFieldLabel.svelte';
   import OverlayMenu from '#lib/objectives-ui/OverlayMenu.svelte';
-  import ProgressMeter from '#lib/objectives-ui/ProgressMeter.svelte';
+  import ProgressRing from '#lib/objectives-ui/ProgressRing.svelte';
 
   let {
     epic,
@@ -27,53 +25,13 @@
       aria-controls={open ? panelId : undefined}
       onclick={ontoggle}
     >
-      <span class="lead">
-        <span class="chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
-        <span class="priority">
-          {#if row.priority !== null}
-            <Chip
-              tone={ChipTones.forPriority(row.priority.label)}
-              dash={row.priority.fromDash}
-            >
-              <DashFieldLabel field={row.priority} />
-            </Chip>
-          {/if}
-        </span>
+      <span class="chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
+      <span class="text">
         <span class="title">{row.title}</span>
-        {#if row.dueAfterInitiative}
-          <Chip tone="warn">Due after its initiative</Chip>
-        {/if}
-        {#each row.hints as hint (hint)}
-          <Chip tone="hint" plain>{hint}</Chip>
-        {/each}
-      </span>
-      <span class="tail">
-        <span class="status">
-          {#if row.status === 'done'}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m5 12.5 4.5 4.5L19 7.5" />
-            </svg>
-            <span class="visually-hidden">Done</span>
-          {:else if row.status === 'parked'}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 6v12M15 6v12" />
-            </svg>
-            <span class="visually-hidden">Parked</span>
-          {/if}
-        </span>
-        <ProgressMeter
-          progress={row.progress}
-          quiet={row.status !== 'active'}
-        />
-        <span class="due" class:empty={row.due === null}>
-          {#if row.due !== null}
-            <Chip tone="neutral" dash={row.due.fromDash} column>
-              <DashFieldLabel field={row.due} />
-            </Chip>
-          {/if}
-        </span>
+        <ObjectiveBadges {row} />
       </span>
     </button>
+    <ProgressRing ring={row.ring} size="epic" quiet={row.status !== 'active'} />
     <OverlayMenu
       id={row.id}
       title={row.title}
@@ -104,26 +62,30 @@
 
 <style>
   .epic {
-    container-type: inline-size;
+    --caret-column: 10px;
+    --column-gap: 12px;
+
     border-top: var(--border-hairline) solid var(--faint);
   }
 
   .summary {
-    display: flex;
+    display: grid;
+    grid-template-columns: var(--caret-column) minmax(0, 1fr) 30px 20px;
     align-items: center;
-    padding-right: var(--space-2);
+    column-gap: var(--column-gap);
+    padding: var(--space-2) var(--space-4) var(--space-2)
+      var(--density-row-inline);
   }
 
   .toggle {
     display: grid;
-    flex: 1;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
+    align-self: stretch;
+    grid-column: 1 / 3;
+    grid-template-columns: subgrid;
+    align-items: start;
     min-width: 0;
     min-height: var(--touch-target);
-    padding: var(--space-2) var(--space-2) var(--space-2)
-      var(--density-row-inline);
+    padding: 0;
     border: 0;
     background: transparent;
     text-align: left;
@@ -134,44 +96,18 @@
     text-decoration: underline;
   }
 
-  .lead {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    min-width: 0;
-  }
-
   .chevron {
-    flex: none;
-    width: 0.875rem;
+    align-self: center;
     font-family: var(--font-mono);
+    font-size: var(--font-size-2xs);
     color: var(--ink-muted);
   }
 
-  .status {
-    display: inline-flex;
-    flex: none;
-    justify-content: center;
-    width: 1rem;
-    color: var(--ink-muted);
-  }
-
-  .status svg {
-    width: 1rem;
-    height: 1rem;
-    fill: none;
-    stroke: currentcolor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .priority {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    width: 2.25rem;
+  .text {
+    display: grid;
+    align-self: center;
+    gap: var(--space-1);
+    min-width: 0;
   }
 
   .quiet .title {
@@ -180,42 +116,24 @@
   }
 
   .title {
-    flex: 1 1 8rem;
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: var(--font-weight-medium);
   }
 
-  .tail {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    min-width: 0;
-    padding-left: calc(0.875rem + var(--space-3));
-  }
+  @media (width > 30rem) {
+    .epic {
+      --caret-column: 14px;
+      --column-gap: 20px;
+    }
 
-  .due {
-    flex: none;
-    width: calc(16ch + 2 * var(--space-1) + 2 * var(--border-hairline));
-    min-height: calc(1lh + 2 * var(--border-hairline));
-    font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
-  }
+    .summary {
+      grid-template-columns: var(--caret-column) minmax(0, 1fr) 44px 32px;
+      padding-block: var(--space-3);
+    }
 
-  @container (width >= 40rem) {
     .toggle {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .tail {
-      padding-left: 0;
-    }
-  }
-
-  @container (width < 26rem) {
-    .due.empty {
-      display: none;
+      min-height: 0;
     }
   }
 
@@ -224,7 +142,7 @@
     gap: var(--space-1);
     min-width: 0;
     padding: 0 var(--density-row-inline) var(--space-3)
-      calc(var(--density-row-inline) + 0.875rem + var(--space-3));
+      calc(var(--density-row-inline) + var(--caret-column) + var(--column-gap));
   }
 
   .line {

@@ -19,9 +19,4 @@ export class ObjectiveSources {
   }): string {
     return connection.site ?? connection.accountLogin;
   }
-
-  /** What marks a row as coming from the provider: its name, or null for GitHub, the tracker every row came from before others joined. */
-  static chip(provider: string): string | null {
-    return provider === 'github' ? null : ObjectiveSources.label(provider);
-  }
 }
