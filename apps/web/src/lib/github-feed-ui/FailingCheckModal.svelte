@@ -90,7 +90,7 @@
           <div {...props} class="modal">
             <header>
               <div class="heading">
-                <span class="badge">Failed</span>
+                <span class="badge" data-part="status-badge">Failed</span>
                 {#if total > 1}
                   <div
                     class="switcher"
@@ -244,7 +244,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-5);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .heading {
@@ -261,7 +261,8 @@
     display: inline-block;
     padding: 2px var(--space-2);
     border-radius: var(--radius-pill);
-    background: var(--bad-surface);
+    border: var(--status-badge-border, none);
+    background: var(--status-badge-bg, var(--bad-surface));
     color: var(--bad);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold);
@@ -349,7 +350,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   footer button,

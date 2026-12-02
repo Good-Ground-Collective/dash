@@ -359,7 +359,7 @@
     display: flex;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-4);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .quiet:disabled {

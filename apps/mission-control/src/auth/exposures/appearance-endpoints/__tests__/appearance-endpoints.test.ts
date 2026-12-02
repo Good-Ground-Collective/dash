@@ -28,25 +28,6 @@ describe('AppearanceEndpoints', () => {
     });
   });
 
-  it('saves the theme and mode, and the session lookup returns them', async () => {
-    const harness = new ServiceAccountHarness();
-    const cookie = await harness.signIn();
-
-    const saved = await harness.post({
-      path: '/appearance/update',
-      cookie,
-      body: { theme: 'characters', mode: 'dark' },
-    });
-    const session = await harness.get({ path: '/get-session', cookie });
-
-    expect(saved.status).toBe(200);
-    expect(await saved.json()).toEqual({ theme: 'characters', mode: 'dark' });
-    expect(sessionAppearanceSchema.parse(await session.json())).toEqual({
-      theme: 'characters',
-      colorMode: 'dark',
-    });
-  });
-
   it('refuses a theme or mode it does not know', async () => {
     const harness = new ServiceAccountHarness();
     const cookie = await harness.signIn();
@@ -88,6 +69,33 @@ describe('AppearanceEndpoints', () => {
       sessionAppearanceSchema.parse(await session.json()).colorMode,
     ).toBeNull();
   });
+});
+
+describe('AppearanceEndpoints saving', () => {
+  it.each([
+    { theme: 'characters', mode: 'dark' },
+    { theme: 'disciplined', mode: 'light' },
+  ])(
+    'saves the $theme theme and $mode mode, and the session lookup returns them',
+    async (input) => {
+      const harness = new ServiceAccountHarness();
+      const cookie = await harness.signIn();
+
+      const saved = await harness.post({
+        path: '/appearance/update',
+        cookie,
+        body: input,
+      });
+      const session = await harness.get({ path: '/get-session', cookie });
+
+      expect(saved.status).toBe(200);
+      expect(await saved.json()).toEqual(input);
+      expect(sessionAppearanceSchema.parse(await session.json())).toEqual({
+        theme: input.theme,
+        colorMode: input.mode,
+      });
+    },
+  );
 });
 
 describe('AppearanceEndpoints for service principals', () => {

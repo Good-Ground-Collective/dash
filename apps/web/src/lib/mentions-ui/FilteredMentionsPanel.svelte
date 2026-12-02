@@ -150,7 +150,7 @@
   }
 
   .mention:not(:first-child) {
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .line {

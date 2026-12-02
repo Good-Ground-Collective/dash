@@ -223,7 +223,7 @@
 
   td {
     padding: var(--density-row-block) var(--space-3);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
     vertical-align: middle;
   }
 

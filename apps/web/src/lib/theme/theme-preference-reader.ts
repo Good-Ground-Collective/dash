@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const themeNameSchema = z.enum(['characters']);
+export const themeNameSchema = z.enum(['characters', 'disciplined']);
 export const colorModeSchema = z.enum(['light', 'dark']);
 
 export type ThemeName = z.infer<typeof themeNameSchema>;

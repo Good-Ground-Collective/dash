@@ -281,7 +281,7 @@
   }
 
   li + li {
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .who {
@@ -311,7 +311,7 @@
     display: grid;
     gap: var(--space-3);
     padding-top: var(--space-3);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .actions {

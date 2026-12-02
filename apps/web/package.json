@@ -14,8 +14,11 @@
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit -p tsconfig.worker.json"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "catalog:",
+    "@fontsource-variable/dm-sans": "catalog:",
     "@fontsource-variable/geist": "catalog:",
     "@fontsource-variable/geist-mono": "catalog:",
+    "@fontsource/dm-mono": "catalog:",
     "@internationalized/date": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "bits-ui": "catalog:",

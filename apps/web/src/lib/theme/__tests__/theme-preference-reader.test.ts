@@ -28,6 +28,16 @@ describe('ThemePreferenceReader', () => {
     });
   });
 
+  it('reads the Loud, disciplined theme cookie', () => {
+    const request = new FakeRequest({
+      cookies: { 'dash-theme': 'disciplined', 'dash-mode': 'light' },
+    });
+    expect(themePreferenceReader.read(request)).toEqual({
+      theme: 'disciplined',
+      mode: 'light',
+    });
+  });
+
   it('falls back to the colour-scheme client hint when there is no mode cookie', () => {
     const request = new FakeRequest({ cookies: {}, hint: 'dark' });
     expect(themePreferenceReader.read(request)).toEqual({

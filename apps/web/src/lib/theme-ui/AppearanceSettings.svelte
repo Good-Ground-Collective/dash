@@ -17,6 +17,7 @@
 
   const themes: readonly { value: ThemeName; label: string }[] = [
     { value: 'characters', label: 'Characters' },
+    { value: 'disciplined', label: 'Loud, disciplined' },
   ];
   const modes: readonly { value: ColorMode; label: string }[] = [
     { value: 'light', label: 'Light' },

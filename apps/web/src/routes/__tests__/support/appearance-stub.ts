@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { ViewerPhotoStub } from './viewer/viewer-photo-stub.ts';
 
 const appearanceSchema = z.object({
-  theme: z.enum(['characters']),
+  theme: z.enum(['characters', 'disciplined']),
   mode: z.enum(['light', 'dark']),
 });
+
+type StubTheme = z.infer<typeof appearanceSchema>['theme'];
 
 export interface AppearanceStubAnswer {
   status: number;
@@ -14,10 +16,12 @@ export interface AppearanceStubAnswer {
 
 /** Mission Control's saved appearance, and the photo, for the e2e tests' one person, in memory. */
 export class AppearanceStub {
+  private theme: StubTheme = 'characters';
   private colorMode: 'light' | 'dark' | null = null;
   private readonly photo = new ViewerPhotoStub();
 
   reset(): void {
+    this.theme = 'characters';
     this.colorMode = null;
     this.photo.reset();
   }
@@ -33,6 +37,7 @@ export class AppearanceStub {
 
   save(body: string): AppearanceStubAnswer {
     const input = appearanceSchema.parse(JSON.parse(body || '{}'));
+    this.theme = input.theme;
     this.colorMode = input.mode;
     return { status: 200, body: input };
   }
@@ -41,13 +46,13 @@ export class AppearanceStub {
   withAppearance<T extends object>(
     person: T,
   ): T & {
-    theme: 'characters';
+    theme: StubTheme;
     colorMode: 'light' | 'dark' | null;
     image: string | null;
   } {
     return {
       ...this.photo.withPhoto(person),
-      theme: 'characters',
+      theme: this.theme,
       colorMode: this.colorMode,
     };
   }

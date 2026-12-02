@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 export const themeNameSchema = z
-  .enum(['characters'])
-  .describe('A web theme. Characters is the first.');
+  .enum(['characters', 'disciplined'])
+  .describe('A web theme.');
 
 export const colorModeSchema = z.enum(['light', 'dark']);
 

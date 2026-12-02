@@ -58,11 +58,15 @@
               onclick={(event) =>
                 inspector.openChecks(set, event.currentTarget)}
             >
-              <span class="badge {badge.tone}">{badge.label}</span>
+              <span class="badge {badge.tone}" data-part="status-badge">
+                {badge.label}
+              </span>
               <span class="visually-hidden"> (shows the failing checks)</span>
             </button>
           {:else}
-            <span class="badge {badge.tone}">{badge.label}</span>
+            <span class="badge {badge.tone}" data-part="status-badge">
+              {badge.label}
+            </span>
           {/if}
         {/each}
       </span>
@@ -76,7 +80,9 @@
       {#if row.badges.length > 0}
         <span class="badges">
           {#each row.badges as badge (badge.label)}
-            <span class="badge {badge.tone}">{badge.label}</span>
+            <span class="badge {badge.tone}" data-part="status-badge">
+              {badge.label}
+            </span>
           {/each}
         </span>
       {/if}
@@ -87,7 +93,7 @@
 
 <style>
   li:not(:first-child) {
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   .row {
@@ -193,25 +199,26 @@
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     white-space: nowrap;
+    border: var(--status-badge-border, none);
   }
 
   .badge.ok {
-    background: var(--ok-surface);
+    background: var(--status-badge-bg, var(--ok-surface));
     color: var(--ok);
   }
 
   .badge.warn {
-    background: var(--warn-surface);
+    background: var(--status-badge-bg, var(--warn-surface));
     color: var(--warn);
   }
 
   .badge.bad {
-    background: var(--bad-surface);
+    background: var(--status-badge-bg, var(--bad-surface));
     color: var(--bad);
   }
 
   .badge.neutral {
-    background: var(--faint);
+    background: var(--status-badge-bg, var(--faint));
     color: var(--ink-muted);
   }
 </style>

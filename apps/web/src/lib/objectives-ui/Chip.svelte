@@ -14,7 +14,7 @@
   } = $props();
 </script>
 
-<span class="chip {tone}" class:dash>
+<span class="chip {tone}" class:dash data-part="objective-chip">
   {@render children()}
 </span>
 

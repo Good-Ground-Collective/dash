@@ -262,7 +262,7 @@
     gap: var(--space-2);
     min-width: 0;
     padding-top: var(--space-3);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
   }
 
   h3 {

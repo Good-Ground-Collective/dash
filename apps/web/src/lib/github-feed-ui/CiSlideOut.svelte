@@ -103,7 +103,10 @@
                           {#if row.badges.length > 0}
                             <span class="badges">
                               {#each row.badges as badge (badge.label)}
-                                <span class="badge {badge.tone}">
+                                <span
+                                  class="badge {badge.tone}"
+                                  data-part="status-badge"
+                                >
                                   {badge.label}
                                 </span>
                               {/each}
@@ -176,7 +179,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .heading {
@@ -244,7 +247,7 @@
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-5);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .text {
@@ -329,25 +332,26 @@
     border-radius: var(--radius-pill);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
+    border: var(--status-badge-border, none);
   }
 
   .badge.ok {
-    background: var(--ok-surface);
+    background: var(--status-badge-bg, var(--ok-surface));
     color: var(--ok);
   }
 
   .badge.warn {
-    background: var(--warn-surface);
+    background: var(--status-badge-bg, var(--warn-surface));
     color: var(--warn);
   }
 
   .badge.bad {
-    background: var(--bad-surface);
+    background: var(--status-badge-bg, var(--bad-surface));
     color: var(--bad);
   }
 
   .badge.neutral {
-    background: var(--faint);
+    background: var(--status-badge-bg, var(--faint));
     color: var(--ink-muted);
   }
 
@@ -379,7 +383,7 @@
 
   footer {
     padding: var(--space-3) var(--space-5);
-    border-top: var(--border-hairline) solid var(--line);
+    border-top: var(--border-divider) solid var(--line-divider);
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
   }

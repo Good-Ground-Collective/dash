@@ -44,7 +44,7 @@
     top: 0;
     z-index: 10;
     background: var(--surface);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
   .topbar-inner {

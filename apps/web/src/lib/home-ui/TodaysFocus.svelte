@@ -31,5 +31,5 @@
       <ObjectivesFilter options={filter.options} />
     {/if}
   {/snippet}
-  <ObjectivesList {objectives} {orphans} {targets} />
+  <ObjectivesList {objectives} {orphans} {targets} lead />
 </HomeSection>

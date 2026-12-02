@@ -164,6 +164,6 @@
 
   .controls {
     padding: var(--space-3) var(--density-row-inline);
-    border-bottom: var(--border-hairline) solid var(--line);
+    border-bottom: var(--border-divider) solid var(--line-divider);
   }
 </style>
