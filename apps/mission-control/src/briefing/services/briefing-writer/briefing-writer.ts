@@ -12,16 +12,11 @@ import {
   type BriefingWritten,
   briefingWrittenTextSchema,
 } from '#src/briefing/contracts/briefing-written.ts';
-import type {
-  OpenAiPrices,
-  OpenAiTokens,
-} from '#src/spend/contracts/openai-spend.ts';
 import { briefingInstructions } from '#src/briefing/definitions/briefing-instructions/briefing-instructions.ts';
 import {
   BriefingWriteFailedError,
   type BriefingWriteFailureReason,
 } from '#src/briefing/errors.ts';
-import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 import { BriefingRefLinks } from '#src/briefing/services/briefing-ref-links/briefing-ref-links.ts';
 import { BriefingLengthTrim } from '#src/briefing/services/briefing-length-trim/briefing-length-trim.ts';
 import { BriefingRepeatTrim } from '#src/briefing/services/briefing-repeat-trim/briefing-repeat-trim.ts';
@@ -29,6 +24,11 @@ import {
   type OpenAiBriefingWriterProps,
   openAiBriefingWriterPropsSchema,
 } from '#src/briefing/services/briefing-writer/briefing-writer-props.ts';
+import type {
+  OpenAiPrices,
+  OpenAiTokens,
+} from '#src/spend/contracts/openai-spend.ts';
+import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 
 const bytesPerToken = 3;
 
