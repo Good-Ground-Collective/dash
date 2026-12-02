@@ -4,9 +4,3 @@ export interface OrphanedOverlay {
   nodeId: string;
   title: string | null;
 }
-
-/** An overlay whose objective was reported again, so it is no longer an orphan. */
-export interface RestoredOverlay {
-  userId: string;
-  nodeId: string;
-}

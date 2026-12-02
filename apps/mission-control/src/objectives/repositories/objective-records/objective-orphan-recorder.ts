@@ -1,10 +1,6 @@
 import { and, eq, inArray, lt, ne, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
-import type {
-  OrphanedOverlay,
-  RestoredOverlay,
-} from '#src/objectives/contracts/objective-orphans.ts';
 import {
   objectiveOverlayOrphanTable,
   objectiveOverlayTable,
@@ -26,8 +22,7 @@ export class ObjectiveOrphanRecorder {
     transaction: Transaction;
     connectionId: string;
     syncedAt: Date;
-  }): Promise<OrphanedOverlay[]> {
-    const orphaned: OrphanedOverlay[] = [];
+  }): Promise<void> {
     const levels = [
       { kind: 'initiative', table: objectiveInitiativeTable },
       { kind: 'epic', table: objectiveEpicTable },
@@ -41,18 +36,11 @@ export class ObjectiveOrphanRecorder {
         continue;
       }
 
-      const inserted = await props.transaction
+      await props.transaction
         .insert(objectiveOverlayOrphanTable)
         .values(pruned.map((row) => ({ ...row, kind })))
-        .onConflictDoNothing()
-        .returning({
-          userId: objectiveOverlayOrphanTable.userId,
-          nodeId: objectiveOverlayOrphanTable.nodeId,
-          title: objectiveOverlayOrphanTable.title,
-        });
-      orphaned.push(...inserted);
+        .onConflictDoNothing();
     }
-    return orphaned;
   }
 
   /** Deletes the orphans of nodes this connection reports again. */
@@ -60,7 +48,7 @@ export class ObjectiveOrphanRecorder {
     transaction: Transaction;
     connectionId: string;
     syncedAt: Date;
-  }): Promise<RestoredOverlay[]> {
+  }): Promise<void> {
     const { transaction, connectionId, syncedAt } = props;
     const reported = (
       table: typeof objectiveInitiativeTable | typeof objectiveEpicTable,
@@ -74,7 +62,7 @@ export class ObjectiveOrphanRecorder {
             eq(table.syncedAt, syncedAt),
           ),
         );
-    return transaction
+    await transaction
       .delete(objectiveOverlayOrphanTable)
       .where(
         inArray(
@@ -83,11 +71,7 @@ export class ObjectiveOrphanRecorder {
             reported(objectiveEpicTable),
           ),
         ),
-      )
-      .returning({
-        userId: objectiveOverlayOrphanTable.userId,
-        nodeId: objectiveOverlayOrphanTable.nodeId,
-      });
+      );
   }
 
   /** The overlaid nodes of `table` this read prunes that no other connection holds. */

@@ -20,12 +20,16 @@ export interface MajorBreakRead {
 
 /** Turns what a read found into the major breaks the person has open. */
 export interface MajorBreakWatch {
-  /** Raises each workflow the person watches whose latest run on its repository's default branch failed, and clears the ones that have passed since, that have not run for 7 days, or that the person no longer watches or whose repository is archived or gone from the read. */
+  /** Raises each workflow the person watches whose latest run on its repository's default branch failed, and clears the ones that have passed since, that have had no failing run for 7 days and a day's margin, or that the person no longer watches or whose repository is archived or gone from the read. */
   settle(read: MajorBreakRead): Promise<void>;
 }
 
-/** How long a watched workflow can go without a run before its major break is closed. */
+/** How long a watched workflow can go without a failing run before its major break is closed. */
 const idleDays = 7;
+
+/** Slack on top of `idleDays`, so a still-broken workflow that runs weekly is not read as idle just before its next run lands (cron start delay, then the sync that reads it). Closing and reopening it would push a fresh notification each week. */
+const idleMarginDays = 1;
+
 const millisecondsPerDay = 86_400_000;
 
 const ruleMajorBreakWatchPropsSchema = z.object({
@@ -39,9 +43,9 @@ const ruleMajorBreakWatchPropsSchema = z.object({
  * the default branch, of a workflow a rule matches in that repository. The next passing run
  * of the workflow on that branch ends it, as does the person ceasing to watch the workflow
  * and the repository being archived or no longer in the read. A workflow with no run on the
- * newest commit, or one still running, ends nothing for the moment. A workflow that has not
- * run for 7 days, as when it was renamed or removed, ends its break too, since nothing is
- * left to pass it.
+ * newest commit, or one still running, ends nothing for the moment. A workflow with no
+ * failing run for 7 days plus a one-day margin, as when it was renamed or removed, ends its
+ * break too, since nothing is left to pass it.
  */
 export class RuleMajorBreakWatch implements MajorBreakWatch {
   private readonly checks: Pick<
@@ -87,7 +91,9 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         passing.has(RuleMajorBreakWatch.keyOf(workflow)) ||
         !watched(workflow) ||
         !readable.has(workflow.repository),
-      idleBefore: new Date(Date.now() - idleDays * millisecondsPerDay),
+      idleBefore: new Date(
+        Date.now() - (idleDays + idleMarginDays) * millisecondsPerDay,
+      ),
     });
   }
 

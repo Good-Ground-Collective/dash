@@ -1,8 +1,4 @@
 import type {
-  OrphanedOverlay,
-  RestoredOverlay,
-} from '#src/objectives/contracts/objective-orphans.ts';
-import type {
   ObjectiveRecords,
   ObjectiveSyncTarget,
 } from '#src/objectives/contracts/objective-records.ts';
@@ -37,9 +33,6 @@ export class InMemoryObjectiveRecords
 {
   readonly targets: ObjectiveSyncTarget[] = [];
   readonly syncs = new Map<string, StoredSync>();
-  /** What the next applied read reports as orphaned and restored. */
-  orphaned: OrphanedOverlay[] = [];
-  restored: RestoredOverlay[] = [];
 
   add(target: ObjectiveSyncTarget): this {
     this.targets.push(target);
@@ -115,7 +108,7 @@ export class InMemoryObjectiveRecords
       stored?.lastSyncedAt !== undefined &&
       stored.lastSyncedAt > props.syncedAt
     ) {
-      return { applied: false, orphaned: [], restored: [] };
+      return { applied: false };
     }
     this.syncs.set(props.connectionId, {
       lastSyncedAt: props.syncedAt,
@@ -127,7 +120,7 @@ export class InMemoryObjectiveRecords
       records:
         (await props.restage?.({ records: props.records })) ?? props.records,
     });
-    return { applied: true, orphaned: this.orphaned, restored: this.restored };
+    return { applied: true };
   }
 
   async recordFailure(props: {

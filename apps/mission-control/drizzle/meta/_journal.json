@@ -393,6 +393,13 @@
       "when": 1796185699738,
       "tag": "0055_major_break_last_run",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796189300000,
+      "tag": "0057_drop_jira_due_sync",
+      "breakpoints": true
     }
   ]
 }
