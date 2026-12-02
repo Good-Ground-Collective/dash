@@ -1,3 +1,5 @@
+import type { SiteMentionReader } from '@dash/integrations-core';
+
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InMemoryMentionTargets } from '#src/mentions/__tests__/support/in-memory-mention-targets.ts';
 import { InMemoryMentions } from '#src/mentions/__tests__/support/in-memory-mentions.ts';
@@ -32,6 +34,7 @@ export class MentionSyncRig {
     props: {
       vaultsOpen?: boolean;
       readable?: readonly MentionTarget['provider'][];
+      jiraReader?: SiteMentionReader;
     } = {},
   ): TrackedMentionSync {
     const opens = props.vaultsOpen !== false;
@@ -48,7 +51,7 @@ export class MentionSyncRig {
                 : null,
           }
         : null,
-      jiraReader: reads('jira') ? this.jira : null,
+      jiraReader: reads('jira') ? (props.jiraReader ?? this.jira) : null,
       jiraVault: reads('jira')
         ? {
             open: async () =>

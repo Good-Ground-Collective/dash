@@ -120,12 +120,21 @@ export class MentionsDatabase {
   }
 
   async linkGithub(props: { userId: string; login: string }): Promise<void> {
+    await this.linkAccount({ ...props, provider: 'github' });
+  }
+
+  /** Links `userId` to an account on `provider`, as the connections module does for a sign-in. */
+  async linkAccount(props: {
+    userId: string;
+    provider: string;
+    login: string;
+  }): Promise<void> {
     await this.database.orm.insert(linkedAccountTable).values({
       userId: props.userId,
-      provider: 'github',
-      externalId: `github-${props.login}`,
+      provider: props.provider,
+      externalId: `${props.provider}-${props.login}`,
       login: props.login,
-      url: `https://github.com/${props.login}`,
+      url: `https://${props.provider}.example.com/${props.login}`,
       sealedAccessToken: 'v1.sealed.for.test',
     });
   }
