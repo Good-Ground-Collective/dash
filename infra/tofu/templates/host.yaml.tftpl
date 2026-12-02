@@ -14,14 +14,23 @@ users:
 %{ for key in ssh_public_keys ~}
       - ${jsonencode(key)}
 %{ endfor ~}
+%{ if length(deploy_ssh_public_keys) > 0 ~}
+  - name: ${deploy_username}
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
 %{ for key in deploy_ssh_public_keys ~}
       - ${jsonencode("${deploy_key_options} ${key}")}
 %{ endfor ~}
+%{ endif ~}
 
 package_update: true
 package_upgrade: true
 packages:
   - unattended-upgrades
+%{ if length(deploy_ssh_public_keys) > 0 ~}
+  - docker.io
+%{ endif ~}
 
 write_files:
   - path: /etc/ssh/sshd_config.d/10-dash.conf
@@ -40,6 +49,9 @@ write_files:
     content: ${jsonencode(tailscale_auth_key)}
 
 runcmd:
+%{ if length(deploy_ssh_public_keys) > 0 ~}
+  - usermod -aG docker ${deploy_username}
+%{ endif ~}
   - systemctl try-reload-or-restart ssh
   - curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
   - curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list

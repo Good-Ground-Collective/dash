@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - run: shellcheck -x infra/hosts/db/*.sh infra/hosts/db/remote/*.sh infra/hosts/db/files/bin/*
+      - run: shellcheck -x infra/hosts/db/*.sh infra/hosts/db/remote/*.sh infra/hosts/db/files/bin/* infra/hosts/app/*.sh infra/hosts/app/remote/*.sh
 
       - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
 
@@ -557,7 +557,7 @@ jobs:
           while IFS= read -r key; do
             [[ -z $key ]] || printf '%s %s\n' "$HOST" "$key" >> ~/.ssh/known_hosts
           done <<<"$HOST_KEY"
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "dash@$HOST" true
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST" true
         env:
           DASH_DEPLOY_SSH_KEY: ${{ secrets.DASH_DEPLOY_SSH_KEY }}
           HOST: ${{ steps.host.outputs.address }}

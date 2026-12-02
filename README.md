@@ -197,7 +197,7 @@ Dash's Needs you count is what Mission Control holds open for a person, less the
 
 ## Deploys
 
-Production is one Linode box, `dash-app`, running both apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio` and Mission Control at `https://api.dash.doublel.studio`. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `dash`.
+Production is one Linode box, `dash-app`, running both apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio` and Mission Control at `https://api.dash.doublel.studio`. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `deploy`, an unprivileged user with no sudo and no password that the CI key alone can log in as (see [`infra/hosts/app`](infra/hosts/app/README.md)).
 
 Images live on GHCR as `ghcr.io/good-ground-collective/dash-web` and `ghcr.io/good-ground-collective/dash-mission-control`, tagged with the commit SHA and, when CI releases them, with the version (`v1.2.0`). They are built for linux/amd64 with Node 24 slim, run as the `node` user, and get the GitHub Packages token only as a BuildKit secret in a build stage that never ships. `bin/image` builds an app's image, then runs `bin/image-secret-scan`, which fails if the image history, config or filesystem holds a token, a private key, a `.npmrc` or `.env` file, or the value of any production secret. Only then does `--push` publish it, with one more tag per `--tag`. Each image carries `APP_VERSION` (the first `--tag`, or `dev`) and `APP_COMMIT` (the commit SHA) as runtime environment: the web app shows them in the account menu and Mission Control adds them to `/healthz`. `bin/test-image-secret-scan` checks the scan itself against a canary image with planted credentials.
 
@@ -233,14 +233,9 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
 2. Create a Tailscale OAuth client with the `auth_keys` write scope and tag `tag:ci`.
 3. Make the deploy key on your laptop, outside the repository: `ssh-keygen -t ed25519 -N '' -C dash-ci-deploy -f dash-ci-deploy`.
-4. Add its public half to the running `dash-app`. The `from` option limits it to tailnet addresses. `dash` has passwordless sudo, so `DASH_DEPLOY_SSH_KEY` is effectively root on `dash-app`; [#57](https://github.com/Good-Ground-Collective/dash/issues/57) tracks a lower-privileged CI deploy user.
+4. Authorise its public half for the `deploy` user on `dash-app`. Add the public key to `deploy_ssh_public_keys` in `infra/tofu/variables.tf`, then run `infra/hosts/app/provision.sh` from an admin machine on the tailnet. It creates `deploy` if it is missing and writes the key with the `from` option from `deploy_key_options` in `infra/tofu/main.tf`, which limits it to tailnet addresses. A rebuilt `dash-app` gets the same user from cloud-init. Running boxes ignore the tofu change, so no apply is needed. Once a CI deploy has succeeded as `deploy`, run `infra/hosts/app/revoke-dash-ci-key.sh` to remove the key from `dash`, which has passwordless sudo.
 
-   ```sh
-   printf 'from="100.64.0.0/10,fd7a:115c:a1e0::/48",no-agent-forwarding,no-port-forwarding,no-X11-forwarding %s\n' "$(cat dash-ci-deploy.pub)" \
-     | ssh dash@dash-app 'cat >> ~/.ssh/authorized_keys'
-   ```
-
-   The prefix must match `deploy_key_options` in `infra/tofu/main.tf`. Also add the public key to `deploy_ssh_public_keys` in `infra/tofu/variables.tf`, so a rebuilt `dash-app` gets it from cloud-init with those options. Running boxes ignore the change, so no apply is needed.
+   Why `deploy` is in the `docker` group. Kamal runs `docker` directly over SSH, with no `sudo` prefix, so a narrow sudoers entry cannot serve it. Rootless Docker would need `net.ipv4.ip_unprivileged_port_start=80` for kamal-proxy to bind 80 and 443, which lets every user on the box bind them, and it would move the existing containers and the `kamal-proxy-config` volume (which holds the certificates) out of the system daemon. So `deploy` is in the `docker` group, which is still root-equivalent on `dash-app` through the Docker socket. What the change buys: the CI key is no longer the admin account and has no `sudo`, so removing it from `dash` leaves the admin key as the only login with sudo, and CI's key works only from tailnet addresses. It does not remove the root-equivalence, because a container can mount the host filesystem. Treat `DASH_DEPLOY_SSH_KEY` as able to run containers as root on `dash-app`, and keep it that way only until the deploy path can run against a rootless daemon.
 
 5. Under Settings, Environments, create `production` and limit its deployment branches to `main`. Give it all five secrets the pipeline reads, then delete the private key file. `images` runs in the environment too and fails without the two `DASH_*` secrets, because its scan must prove neither leaked into an image:
 
@@ -325,13 +320,15 @@ bin/image mission-control --push
 bin/kamal deploy -c deploy/mission-control.yml --skip-push --version "$(git rev-parse HEAD)"
 ```
 
-The first deploy to a fresh box is `kamal setup` instead of `kamal deploy`, which also installs Docker and boots kamal-proxy. `bin/kamal app logs -c deploy/mission-control.yml` shows the logs, including the first boot's setup token.
+`deploy/*.yml` connect as `deploy`, whose only key is CI's. To deploy by hand with your own key as `dash`, set `DASH_DEPLOY_SSH_USER=dash` in the environment, for example `DASH_DEPLOY_SSH_USER=dash bin/kamal deploy -c deploy/web.yml ...`. It is the same Kamal app as CI's (same service, container names, labels and `.kamal/secrets`), so a hand deploy replaces the CI-deployed containers. Only the SSH user changes. Kamal keeps its deploy lock and app state in the SSH user's `~/.kamal`, so a hand deploy as `dash` uses `dash`'s own `~/.kamal` and its lock is separate from CI's: do not run the two at the same time. The first deploy to a fresh box is `kamal setup` instead of `kamal deploy`, which also boots kamal-proxy; cloud-init installs Docker first, because a user without sudo cannot. `bin/kamal app logs -c deploy/mission-control.yml` shows the logs, including the first boot's setup token.
 
 If someone has lost every passkey and every recovery code, print them a one-time sign-in link from the running container. Open it on the device that should get the new passkey within 15 minutes:
 
 ```sh
 bin/kamal app exec -c deploy/mission-control.yml --interactive --reuse 'dash admin recover you@example.com'
 ```
+
+That connects as `deploy`, which only CI's key can do. With your own key, prefix `DASH_DEPLOY_SSH_USER=dash`.
 
 Mission Control migrates its database as the container boots, before it listens. kamal-proxy moves traffic to a new container only once its `/healthz` reports the database and workflows ok, so a failed migration leaves the old container serving. Migrations must therefore stay compatible with the version still running. Server-Sent Events on `/events` pass through kamal-proxy unbuffered: it stops buffering `text/event-stream` responses, and its 30-second response timeout covers only the wait for headers.
 
