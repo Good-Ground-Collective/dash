@@ -38,13 +38,13 @@ export class VerdictsDatabase {
   readonly verdicts: DrizzleMentionVerdictRepository;
   readonly spend: DrizzleMentionSpendRepository;
 
-  private constructor(store: MentionsDatabase) {
-    this.store = store;
+  private constructor(props: { store: MentionsDatabase }) {
+    this.store = props.store;
     this.verdicts = new DrizzleMentionVerdictRepository({
-      database: store.database,
+      database: props.store.database,
     });
     this.spend = new DrizzleMentionSpendRepository({
-      database: store.database,
+      database: props.store.database,
     });
   }
 
@@ -95,7 +95,7 @@ export class VerdictsDatabase {
     serverUrl: string;
     name: string;
   }): Promise<VerdictsDatabase> {
-    return new VerdictsDatabase(await MentionsDatabase.open(props));
+    return new VerdictsDatabase({ store: await MentionsDatabase.open(props) });
   }
 
   /** The database once the suite has opened it. */
