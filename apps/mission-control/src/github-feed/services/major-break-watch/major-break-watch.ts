@@ -87,9 +87,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         passing.has(RuleMajorBreakWatch.keyOf(workflow)) ||
         !watched(workflow) ||
         !readable.has(workflow.repository),
-      idleBefore: new Date(
-        Date.now() - idleDays * millisecondsPerDay,
-      ),
+      idleBefore: new Date(Date.now() - idleDays * millisecondsPerDay),
     });
   }
 
