@@ -5,6 +5,7 @@ import {
   connectFlowCapability,
   customFieldsCapability,
   followableProjectsCapability,
+  pullRequestDetailsCapability,
   sourceControlCapability,
   taskTrackerCapability,
 } from '@dash/integrations-core';
@@ -44,6 +45,10 @@ describe('GithubIntegration', () => {
     expect(withApp.capability(activityFeedCapability)).toBeDefined();
     expect(withApp.capability(taskTrackerCapability)).toBeDefined();
     expect(withApp.capability(checkJobLogsCapability)).toBeDefined();
+    expect(
+      integration.capability(pullRequestDetailsCapability),
+    ).toBeUndefined();
+    expect(withApp.capability(pullRequestDetailsCapability)).toBeDefined();
     expect(
       integration.capability(followableProjectsCapability),
     ).toBeUndefined();

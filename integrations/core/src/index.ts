@@ -24,6 +24,8 @@ export type * from '#src/contracts/mentions/site-mentions.ts';
 export * from '#src/contracts/mentions/site-mentions-records.ts';
 export type * from '#src/contracts/mentions/webhook-mentions.ts';
 export type * from '#src/contracts/projects-token/projects-token.ts';
+export type * from '#src/contracts/pull-request-details/pull-request-details.ts';
+export * from '#src/contracts/pull-request-details/pull-request-details-records.ts';
 export * from '#src/contracts/projects-token/projects-token-records.ts';
 export type * from '#src/contracts/site-credential/site-credential.ts';
 export * from '#src/contracts/site-credential/site-credential-records.ts';

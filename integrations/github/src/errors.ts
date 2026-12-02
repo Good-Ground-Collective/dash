@@ -1,11 +1,17 @@
 /** GitHub answered a GraphQL query with errors instead of data. GitHub's messages never include the token. */
 export class GithubGraphqlError extends Error {
   override name = 'GithubGraphqlError';
+  readonly types: readonly string[];
 
-  constructor(props: { messages: readonly string[] }) {
+  constructor(props: {
+    messages: readonly string[];
+    /** GitHub's `type` of each error that has one, such as `FORBIDDEN`. */
+    types?: readonly string[];
+  }) {
     super(
       `GitHub rejected the GraphQL query: ${props.messages.join('; ') || 'no data returned'}`,
     );
+    this.types = props.types ?? [];
   }
 }
 

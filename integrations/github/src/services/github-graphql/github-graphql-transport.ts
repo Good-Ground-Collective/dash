@@ -63,6 +63,7 @@ export class GithubGraphqlTransport {
     ) {
       throw new GithubGraphqlError({
         messages: fatal.map(({ message }) => message),
+        types: fatal.flatMap(({ type }) => (type === undefined ? [] : [type])),
       });
     }
     return envelope.data;

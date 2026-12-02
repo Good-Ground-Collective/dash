@@ -129,7 +129,41 @@ export class CheckJobLogsRateLimitedError extends Error {
   }
 }
 
-/** The provider has no such installation: the app was uninstalled, so nothing can be read through it any more. */
+/** The provider has no such pull request in that repository, or the credential in use can't see the repository. */
+export class PullRequestNotFoundError extends Error {
+  override name = 'PullRequestNotFoundError';
+
+  constructor(props: { repository: string; number: number }) {
+    super(`${props.repository} has no pull request ${String(props.number)}`);
+  }
+}
+
+/** The provider refused to show a pull request to the credential in use, which lacks the permission to read pull requests. */
+export class PullRequestForbiddenError extends Error {
+  override name = 'PullRequestForbiddenError';
+
+  constructor(props: { repository: string; cause?: unknown }) {
+    super(`The credential may not read pull requests of ${props.repository}`, {
+      cause: props.cause,
+    });
+  }
+}
+
+/** The provider is limiting how fast the credential in use may call it, so the pull request can be read again after `resetAt`. */
+export class PullRequestRateLimitedError extends Error {
+  override name = 'PullRequestRateLimitedError';
+  readonly resetAt: Date;
+
+  constructor(props: { repository: string; resetAt: Date; cause?: unknown }) {
+    super(
+      `The provider is rate-limiting reads of ${props.repository} until ${props.resetAt.toISOString()}`,
+      { cause: props.cause },
+    );
+    this.resetAt = props.resetAt;
+  }
+}
+
+/** The provider has no such installation:the app was uninstalled, so nothing can be read through it any more. */
 export class InstallationNotFoundError extends Error {
   override name = 'InstallationNotFoundError';
 
