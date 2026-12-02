@@ -40,7 +40,7 @@ export class FakeIngest {
   private gate: Promise<void> | undefined;
   private openGate: (() => void) | undefined;
   private requestHeld: (() => void) | undefined;
-  private heldRequest: Promise<void> = Promise.resolve();
+  private heldRequest: Promise<void> | undefined;
   private port = 0;
 
   private constructor() {
@@ -70,8 +70,16 @@ export class FakeIngest {
     this.gate = undefined;
   }
 
-  /** Resolves once a request is waiting on the latest `holdResponses` gate. */
+  /**
+   * Resolves once a request is waiting on the latest `holdResponses` gate. Precondition:
+   * `holdResponses` has been called on this instance, otherwise it rejects.
+   */
   untilRequestHeld(): Promise<void> {
+    if (this.heldRequest === undefined) {
+      return Promise.reject(
+        new Error('untilRequestHeld called without holdResponses'),
+      );
+    }
     return this.heldRequest;
   }
 
