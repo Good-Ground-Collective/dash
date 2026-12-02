@@ -87,6 +87,7 @@ describe('Major breaks of a weekly workflow', () => {
     if (deployRun === undefined) throw new TypeError('Fixture has no run');
     await AdaReads.read(harness);
     const [first] = await AdaReads.open(harness);
+    expect(first).toBeDefined();
     AdaReads.daysLater(7);
 
     await AdaReads.read(harness, { failedRuns: [] });
@@ -103,7 +104,6 @@ describe('Major breaks of a weekly workflow', () => {
       ],
     });
 
-    expect(first).toBeDefined();
     expect(await AdaReads.open(harness)).toMatchObject([{ id: first?.id }]);
     expect(
       harness.published.filter(({ type }) => type === 'needs-you.opened'),
@@ -143,7 +143,7 @@ describe('Major breaks whose newest run is not failing', () => {
     expect(await AdaReads.open(harness)).toHaveLength(1);
   });
 
-  it('closes the item once 7 days pass with no failing run after the last one', async () => {
+  it('closes the item once 8 days pass (7 plus the margin) with no failing run after the last one', async () => {
     const harness = await AdaReads.harness([
       { repository: '*', pattern: 'ci' },
     ]);
