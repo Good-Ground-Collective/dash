@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import { SampleFeed } from '#lib/github-feed/__tests__/support/sample-feed.ts';
+import type { FoundPull } from '#lib/pull-view/found-pull.ts';
+import { PullView } from '#lib/pull-view/pull-view.ts';
+
+const now = new Date('2026-11-27T12:00:00Z');
+
+class Views {
+  static of(found: FoundPull): PullView {
+    return new PullView({ found, now });
+  }
+
+  static review(overrides: Parameters<typeof SampleFeed.pull>[0] = {}) {
+    return Views.of({
+      source: 'review',
+      pull: SampleFeed.pull(overrides),
+    });
+  }
+}
+
+describe('PullView', () => {
+  it('names the pull request, where it lives, who opened it and how long ago', () => {
+    const view = Views.review();
+
+    expect(view.title).toBe('Add rate limits');
+    expect(view.context).toBe('acme-labs/api #42');
+    expect(view.author).toEqual({
+      name: 'grace',
+      avatarUrl: SampleFeed.avatarOf('grace'),
+    });
+    expect(view.opened).toBe('last week');
+    expect(view.githubUrl).toBe('https://github.com/acme-labs/api/pull/42');
+    expect(view.checksUrl).toBe(
+      'https://github.com/acme-labs/api/pull/42/checks',
+    );
+  });
+
+  it('has no author for a pull request GitHub gives none', () => {
+    expect(Views.review({ author: null }).author).toBeNull();
+  });
+
+  it('shows a review request’s chips, with the checks, bot verdict and size', () => {
+    const view = Views.review({
+      draft: true,
+      checks: { state: 'pending', success: 1, failure: 0, pending: 2 },
+      botReview: {
+        state: 'approved',
+        submittedAt: new Date('2026-11-27T09:00:00Z'),
+        current: true,
+      },
+      size: { additions: 3, deletions: 1, changedFiles: 1 },
+    });
+
+    expect(view.badges.map((badge) => badge.label)).toEqual([
+      'Draft',
+      'Checks running',
+      'Bot approved',
+      'XS · 1 file',
+    ]);
+  });
+});
+
+describe('PullView, by where it was found and how its checks stand', () => {
+  it('places a review request in its group with the reason', () => {
+    const view = Views.review({
+      checks: { state: 'failure', success: 3, failure: 1, pending: 0 },
+    });
+
+    expect(view.placement).toEqual({
+      group: 'Needs a human',
+      reason: 'Checks failing',
+    });
+  });
+
+  it('places nothing for a pull request that is not a review request', () => {
+    expect(
+      Views.of({ source: 'mine', pull: SampleFeed.myPull() }).placement,
+    ).toBeNull();
+    expect(
+      Views.of({ source: 'merged', pull: SampleFeed.pull() }).placement,
+    ).toBeNull();
+  });
+});
+
+describe('PullView, by where it was found and how its checks stand', () => {
+  it('shows the person’s own pull request with its review state and size', () => {
+    const view = Views.of({
+      source: 'mine',
+      pull: SampleFeed.myPull({
+        reviewDecision: 'approved',
+        size: { additions: 300, deletions: 10, changedFiles: 4 },
+      }),
+    });
+
+    expect(view.badges.map((badge) => badge.label)).toEqual([
+      'Approved',
+      'M · 4 files',
+    ]);
+  });
+
+  it('marks a merged pull request merged, with its checks', () => {
+    const view = Views.of({
+      source: 'merged',
+      pull: SampleFeed.pull({
+        state: 'merged',
+        checks: { state: 'success', success: 4, failure: 0, pending: 0 },
+      }),
+    });
+
+    expect(view.badges.map((badge) => badge.label)).toEqual([
+      'Merged',
+      'Checks pass',
+    ]);
+  });
+});
+
+describe('PullView, by where it was found and how its checks stand', () => {
+  it('sums up the checks and opens the failing ones, naming them on the person’s own pull request', () => {
+    const view = Views.of({
+      source: 'mine',
+      pull: SampleFeed.myPull({
+        checks: { state: 'failure', success: 3, failure: 1, pending: 0 },
+        failingChecks: [
+          {
+            name: 'test',
+            kind: 'check_run',
+            app: 'github-actions',
+            url: null,
+            description: null,
+            jobId: null,
+          },
+        ],
+      }),
+    });
+
+    expect(view.checks.headline).toBe('1 check failing');
+    expect(view.checks.counts).toEqual([
+      { label: 'Passing', value: 3 },
+      { label: 'Failing', value: 1 },
+      { label: 'Running', value: 0 },
+    ]);
+    expect(view.checks.failing?.checks.map((check) => check.name)).toEqual([
+      'test',
+    ]);
+  });
+
+  it('opens one stand-in check for a failing review request, which carries no per-check detail', () => {
+    const view = Views.review({
+      checks: { state: 'failure', success: 0, failure: 2, pending: 0 },
+    });
+
+    expect(view.checks.failing?.checks).toHaveLength(1);
+    expect(view.checks.failing?.checks[0]?.href).toBe(view.checksUrl);
+  });
+
+  it('offers no failing checks when none fail, and says when there are no checks', () => {
+    const none = Views.review({ checks: null });
+    const passing = Views.review({
+      checks: { state: 'success', success: 2, failure: 0, pending: 0 },
+    });
+
+    expect(none.checks).toEqual({
+      headline: 'No checks reported',
+      counts: [],
+      failing: null,
+    });
+    expect(passing.checks.failing).toBeNull();
+  });
+
+  it('lists the requested reviewers as stored, telling teams from people', () => {
+    const view = Views.review({
+      requestedReviewers: [
+        { kind: 'user', name: 'ada' },
+        { kind: 'team', name: 'acme-labs/platform' },
+      ],
+    });
+
+    expect(view.reviewers).toEqual([
+      { name: 'ada', kind: 'person' },
+      { name: 'acme-labs/platform', kind: 'team' },
+    ]);
+  });
+});

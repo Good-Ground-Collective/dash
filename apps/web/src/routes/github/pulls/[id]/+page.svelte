@@ -1,0 +1,84 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
+  import { PullView } from '#lib/pull-view/pull-view.ts';
+  import PullChecksPanel from '#lib/pull-view-ui/PullChecksPanel.svelte';
+  import PullHeader from '#lib/pull-view-ui/PullHeader.svelte';
+  import PullReviewersPanel from '#lib/pull-view-ui/PullReviewersPanel.svelte';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  let now = $state(new Date());
+  const view = $derived(
+    data.pull.status === 'loaded'
+      ? new PullView({ found: data.pull.found, now })
+      : null,
+  );
+
+  onMount(() =>
+    new ClockRefresh({
+      refresh: () => {
+        now = new Date();
+      },
+      intervalMs: 30_000,
+    }).start(),
+  );
+</script>
+
+<svelte:head>
+  <title>{view?.title ?? 'Pull request'} · GitHub · Dash</title>
+</svelte:head>
+
+<section class="pull" aria-labelledby="pull-title">
+  <a class="back" href="/github?tab=review">← Review requests</a>
+
+  {#if view === null}
+    <div class="notice" role="status">
+      <h1 id="pull-title" class="title">This pull request didn’t load</h1>
+      <p class="body">
+        Mission Control didn’t send your GitHub feed. Reload to try again; the
+        rest of Dash still works.
+      </p>
+    </div>
+  {:else}
+    <PullHeader {view} titleId="pull-title" />
+    <PullChecksPanel {view} />
+    <PullReviewersPanel {view} />
+  {/if}
+</section>
+
+<style>
+  .pull {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    width: fit-content;
+    color: var(--ink-muted);
+  }
+
+  .notice {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--warn-surface);
+  }
+
+  .title {
+    font-size: inherit;
+    font-weight: var(--font-weight-medium);
+    color: var(--warn);
+  }
+
+  .body {
+    font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+  }
+</style>
