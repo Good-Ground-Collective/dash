@@ -293,7 +293,10 @@
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     white-space: nowrap;
-    border: var(--status-badge-border, none);
+    border: var(
+      --status-badge-border,
+      var(--border-hairline) solid var(--line)
+    );
   }
 
   .badge.ok {
@@ -312,7 +315,7 @@
   }
 
   .badge.neutral {
-    background: var(--status-badge-bg, var(--faint));
+    background: var(--status-badge-bg, var(--surface));
     color: var(--ink-muted);
   }
 </style>
