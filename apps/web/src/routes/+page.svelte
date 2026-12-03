@@ -76,7 +76,11 @@
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
-      definitions: [ObjectivesLiveEvents.SYNCED, GithubFeedLiveEvents.SYNCED],
+      definitions: [
+        ObjectivesLiveEvents.SYNCED,
+        GithubFeedLiveEvents.SYNCED,
+        GithubFeedLiveEvents.SNOOZED,
+      ],
       refresh: () => invalidateAll(),
     }).start(),
   );

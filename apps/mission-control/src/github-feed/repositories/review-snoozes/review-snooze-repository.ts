@@ -1,4 +1,4 @@
-import { and, eq, lte } from 'drizzle-orm';
+import { and, eq, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { ReviewSnooze } from '#src/github-feed/contracts/review-snooze.ts';
@@ -13,12 +13,18 @@ const repositoryPropsSchema = z.object({
 export interface ReviewSnoozeRepository {
   /** Deletes the person's snoozes that ended by `now`, then answers the rest. */
   activeFor(props: { userId: string; now: Date }): Promise<ReviewSnooze[]>;
-  /** Replaces the person's earlier snooze of the pull request. */
+  /** Replaces the person's earlier snooze of the pull request, recording `snoozedAt` as when they snoozed. */
   snooze(props: {
     userId: string;
     pullRequestId: string;
     headSha: string;
     until: Date;
+    snoozedAt: Date;
+  }): Promise<void>;
+  /** Deletes the person's snoozes made at the head each names, so one made again at a newer head since is kept. */
+  forgetMoved(props: {
+    userId: string;
+    snoozes: readonly { pullRequestId: string; headSha: string }[];
   }): Promise<void>;
   /** Whether the person had snoozed it. */
   unsnooze(props: { userId: string; pullRequestId: string }): Promise<boolean>;
@@ -60,12 +66,14 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
     pullRequestId: string;
     headSha: string;
     until: Date;
+    snoozedAt: Date;
   }): Promise<void> {
     const values = {
       userId: props.userId,
       pullRequestNodeId: props.pullRequestId,
       headSha: props.headSha,
       snoozedUntil: props.until,
+      snoozedAt: props.snoozedAt,
     };
     await this.database.orm
       .insert(githubReviewSnoozeTable)
@@ -78,9 +86,36 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
         set: {
           headSha: props.headSha,
           snoozedUntil: props.until,
-          snoozedAt: new Date(),
+          snoozedAt: props.snoozedAt,
         },
       });
+  }
+
+  async forgetMoved(props: {
+    userId: string;
+    snoozes: readonly { pullRequestId: string; headSha: string }[];
+  }): Promise<void> {
+    if (props.snoozes.length === 0) {
+      return;
+    }
+    await this.database.orm
+      .delete(githubReviewSnoozeTable)
+      .where(
+        and(
+          eq(githubReviewSnoozeTable.userId, props.userId),
+          or(
+            ...props.snoozes.map((snooze) =>
+              and(
+                eq(
+                  githubReviewSnoozeTable.pullRequestNodeId,
+                  snooze.pullRequestId,
+                ),
+                eq(githubReviewSnoozeTable.headSha, snooze.headSha),
+              ),
+            ),
+          ),
+        ),
+      );
   }
 
   async unsnooze(props: {

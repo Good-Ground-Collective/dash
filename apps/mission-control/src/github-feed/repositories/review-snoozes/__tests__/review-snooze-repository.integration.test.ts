@@ -15,6 +15,7 @@ import {
   graceId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { githubReviewSnoozeTable } from '#src/github-feed/repositories/review-snoozes/review-snoozes-table.ts';
 import { DrizzleReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -65,6 +66,7 @@ describe.skipIf(databaseUrl === null)('DrizzleReviewSnoozeRepository', () => {
       pullRequestId: 'PR_1',
       headSha: 'sha1',
       until: later,
+      snoozedAt: now,
     });
 
     await snoozes.snooze({
@@ -72,6 +74,7 @@ describe.skipIf(databaseUrl === null)('DrizzleReviewSnoozeRepository', () => {
       pullRequestId: 'PR_1',
       headSha: 'sha2',
       until: new Date('2026-11-28T12:00:00.000Z'),
+      snoozedAt: now,
     });
 
     expect(await snoozes.activeFor({ userId: adaId, now })).toEqual([
@@ -90,12 +93,14 @@ describe.skipIf(databaseUrl === null)('DrizzleReviewSnoozeRepository', () => {
       pullRequestId: 'PR_1',
       headSha: 'sha1',
       until: later,
+      snoozedAt: now,
     });
     await snoozes.snooze({
       userId: graceId,
       pullRequestId: 'PR_1',
       headSha: 'sha9',
       until: later,
+      snoozedAt: now,
     });
 
     const byAda = await snoozes.activeFor({ userId: adaId, now });
@@ -116,18 +121,21 @@ describe.skipIf(databaseUrl === null)(
         pullRequestId: 'PR_1',
         headSha: 'sha1',
         until: earlier,
+        snoozedAt: now,
       });
       await snoozes.snooze({
         userId: adaId,
         pullRequestId: 'PR_2',
         headSha: 'sha2',
         until: later,
+        snoozedAt: now,
       });
       await snoozes.snooze({
         userId: graceId,
         pullRequestId: 'PR_1',
         headSha: 'sha1',
         until: earlier,
+        snoozedAt: now,
       });
 
       const active = await snoozes.activeFor({ userId: adaId, now });
@@ -159,6 +167,7 @@ describe.skipIf(databaseUrl === null)(
         pullRequestId: 'PR_1',
         headSha: 'sha1',
         until: later,
+        snoozedAt: now,
       });
 
       const byGrace = await snoozes.unsnooze({
@@ -184,6 +193,7 @@ describe.skipIf(databaseUrl === null)(
         pullRequestId: 'PR_1',
         headSha: 'sha1',
         until: later,
+        snoozedAt: now,
       });
 
       await GithubRecordsDatabase.required(store)
@@ -191,6 +201,86 @@ describe.skipIf(databaseUrl === null)(
         .where(eq(userTable.id, graceId));
 
       expect(await snoozes.activeFor({ userId: graceId, now })).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleReviewSnoozeRepository forgetting moved snoozes',
+  () => {
+    it('deletes a snooze only at the head it names, and only the person’s own', async () => {
+      const snoozes = Repositories.current();
+      const snooze = { until: later, snoozedAt: now };
+      await snoozes.snooze({
+        userId: adaId,
+        pullRequestId: 'PR_1',
+        headSha: 'old',
+        ...snooze,
+      });
+      await snoozes.snooze({
+        userId: adaId,
+        pullRequestId: 'PR_2',
+        headSha: 'new',
+        ...snooze,
+      });
+      await snoozes.snooze({
+        userId: adaId,
+        pullRequestId: 'PR_3',
+        headSha: 'old',
+        ...snooze,
+      });
+      await snoozes.snooze({
+        userId: graceId,
+        pullRequestId: 'PR_1',
+        headSha: 'old',
+        ...snooze,
+      });
+
+      await snoozes.forgetMoved({
+        userId: adaId,
+        snoozes: [
+          { pullRequestId: 'PR_1', headSha: 'old' },
+          { pullRequestId: 'PR_2', headSha: 'old' },
+        ],
+      });
+      await snoozes.forgetMoved({ userId: adaId, snoozes: [] });
+
+      const byAda = await snoozes.activeFor({ userId: adaId, now });
+      const byGrace = await snoozes.activeFor({ userId: graceId, now });
+      expect(byAda.map(({ pullRequestId }) => pullRequestId)).toEqual([
+        'PR_2',
+        'PR_3',
+      ]);
+      expect(byGrace).toHaveLength(1);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleReviewSnoozeRepository snooze times',
+  () => {
+    it('records when the person snoozed on insert and on replace', async () => {
+      const snoozes = Repositories.current();
+      await snoozes.snooze({
+        userId: adaId,
+        pullRequestId: 'PR_1',
+        headSha: 'sha1',
+        until: later,
+        snoozedAt: earlier,
+      });
+      await snoozes.snooze({
+        userId: adaId,
+        pullRequestId: 'PR_1',
+        headSha: 'sha2',
+        until: later,
+        snoozedAt: now,
+      });
+
+      const [row] = await GithubRecordsDatabase.required(store)
+        .database.orm.select({ snoozedAt: githubReviewSnoozeTable.snoozedAt })
+        .from(githubReviewSnoozeTable);
+
+      expect(row?.snoozedAt).toEqual(now);
     });
   },
 );
