@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import { pullDetailsSchema } from '#src/github-feed/contracts/pull-details.ts';
+import { PullRequestSignInRequiredError } from '#src/github-feed/errors.ts';
+import type { PullDetailsReader } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+
+const pullDetailsParamsSchema = z.object({
+  id: z
+    .string()
+    .min(1)
+    .max(100)
+    .describe('GitHub’s node id of the pull request, as the feed reports it.'),
+});
+
+/** `GET /integrations/github/pulls/:id`: a pull request's conversation, reviewers and closing issues, read from GitHub when asked for. */
+export class PullDetailsRoutes {
+  private readonly pulls: PullDetailsReader;
+  private readonly person: SignedInPerson;
+
+  constructor(props: {
+    pulls: PullDetailsReader;
+    identity: Pick<Identity, 'session'>;
+  }) {
+    this.pulls = props.pulls;
+    this.person = new SignedInPerson({ identity: props.identity });
+  }
+
+  register(app: ZodFastifyInstance): void {
+    app.get(
+      '/integrations/github/pulls/:id',
+      {
+        schema: {
+          params: pullDetailsParamsSchema,
+          response: { 200: pullDetailsSchema },
+        },
+      },
+      async (request) => {
+        const userId = await this.person.of(request);
+        if (userId === null) {
+          throw new PullRequestSignInRequiredError();
+        }
+        return this.pulls.read({ userId, id: request.params.id });
+      },
+    );
+  }
+}

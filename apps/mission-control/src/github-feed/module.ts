@@ -3,7 +3,9 @@ import {
   type CheckJobLogs,
   checkJobLogsCapability,
   guestActivityFeedCapability,
+  guestPullRequestDetailsCapability,
   type IntegrationRegistry,
+  pullRequestDetailsCapability,
 } from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -18,12 +20,17 @@ import type { WebhookEventRegistry } from '#src/connections/services/webhook-eve
 import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
 import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-events.ts';
 import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
+import { PullDetailsRoutes } from '#src/github-feed/exposures/pull-details-routes/pull-details-routes.ts';
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
 import {
   type CheckJobRepository,
   DrizzleCheckJobRepository,
 } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
+import {
+  DrizzlePullDetailsRepository,
+  type PullDetailsRepository,
+} from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import {
   DrizzleGithubRecordWriter,
@@ -42,6 +49,7 @@ import {
   type MajorBreakWatch,
   RuleMajorBreakWatch,
 } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
+import { CachedPullDetailsReader } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
 import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
 import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
 import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
@@ -65,6 +73,7 @@ const githubFeedModulePropsSchema = z.object({
   linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
   reader: z.custom<GithubRecordReader>(),
   checkJobs: z.custom<CheckJobRepository>(),
+  pulls: z.custom<PullDetailsRepository>(),
   writer: z.custom<GithubRecordWriter>(),
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
@@ -94,7 +103,7 @@ const githubFeedModulePropsSchema = z.object({
 /**
  * The GitHub feed: tables every kind of connection writes into, a reconcile that keeps
  * them fresh, `GET /integrations/github/feed`, the routes that choose which checks the feed watches, and
- * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked. Owned connections are read through the
+ * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection. Owned connections are read through the
  * GitHub integration's activity feed, and without the App configured there is nothing to read
  * there. Guest connections are read through its guest activity feed with the token their owner gave.
  * Webhook events the feed shows read their connection again within seconds. Each read also
@@ -160,10 +169,12 @@ export class GithubFeedModule
       }),
       identity: props.identity,
     });
+    const pullDetailsRoutes = GithubFeedModule.pullDetailsRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
       watchedCheckRoutes.register(app);
       checkJobRoutes.register(app);
+      pullDetailsRoutes.register(app);
     };
   }
 
@@ -204,10 +215,11 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the record writer, the sync requests and the watched checks. */
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests and the watched checks. */
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),
+      pulls: new DrizzlePullDetailsRepository(props),
       writer: new DrizzleGithubRecordWriter(props),
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
@@ -267,6 +279,27 @@ export class GithubFeedModule
             reviewBotLogin: props.reviewBotLogin,
           }),
       );
+  }
+
+  private static pullDetailsRoutes(
+    props: z.output<typeof githubFeedModulePropsSchema>,
+  ): PullDetailsRoutes {
+    const github = ({ integration }: { integration: { provider: string } }) =>
+      integration.provider === 'github';
+    return new PullDetailsRoutes({
+      pulls: new CachedPullDetailsReader({
+        pulls: props.pulls,
+        owned:
+          props.registry.offering(pullRequestDetailsCapability).find(github)
+            ?.implementation ?? null,
+        guest:
+          props.registry
+            .offering(guestPullRequestDetailsCapability)
+            .find(github)?.implementation ?? null,
+        guestTokens: props.guestTokens,
+      }),
+      identity: props.identity,
+    });
   }
 
   private static checkJobLogs(

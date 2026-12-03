@@ -115,6 +115,80 @@ export class CheckLogsRateLimitedError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. */
+export class PullRequestSignInRequiredError extends Error {
+  override name = 'PullRequestSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to read a pull request.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the signed-in person's connections reads, or GitHub no longer has it. */
+export class PullRequestUnknownError extends Error {
+  override name = 'PullRequestUnknownError';
+  readonly statusCode = 404;
+  readonly code = 'PULL_REQUEST_NOT_FOUND';
+
+  constructor(props: { id: string }) {
+    super(`You have no pull request ${props.id}`);
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. The web app shows the message as it is. */
+export class PullRequestForbiddenError extends Error {
+  override name = 'PullRequestForbiddenError';
+  readonly statusCode = 403;
+  readonly code = 'PULL_REQUEST_FORBIDDEN';
+
+  constructor(props: { cause: unknown }) {
+    super('Dash can’t read pull requests of this repo', {
+      cause: props.cause,
+    });
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. GitHub is limiting how fast Dash may read, so asking again shortly can work. */
+export class PullRequestRateLimitedError extends Error {
+  override name = 'PullRequestRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'PULL_REQUEST_RATE_LIMITED';
+
+  constructor(props: { cause: unknown }) {
+    super('GitHub is rate-limiting Dash; try again shortly', {
+      cause: props.cause,
+    });
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. GitHub refused the token the person gave, so they have to replace it. */
+export class PullRequestGuestTokenRejectedError extends Error {
+  override name = 'PullRequestGuestTokenRejectedError';
+  readonly statusCode = 403;
+  readonly code = 'GUEST_TOKEN_REJECTED';
+
+  constructor(props: { cause: unknown }) {
+    super('GitHub no longer accepts the token you gave Dash for this repo', {
+      cause: props.cause,
+    });
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. Dash can't open the stored token, so the person has to add it again. */
+export class PullRequestGuestTokenUnreadableError extends Error {
+  override name = 'PullRequestGuestTokenUnreadableError';
+  readonly statusCode = 503;
+  readonly code = 'GUEST_TOKEN_UNREADABLE';
+
+  constructor() {
+    super(
+      'Dash can no longer read the token you gave for this repo; add it again',
+    );
+  }
+}
+
 /** The id names no rule of the signed-in person. */
 export class WatchRuleNotFoundError extends Error {
   override name = 'WatchRuleNotFoundError';
