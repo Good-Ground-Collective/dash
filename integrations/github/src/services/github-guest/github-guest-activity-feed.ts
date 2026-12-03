@@ -220,7 +220,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
     return { issues, repositories: [...repositories.values()] };
   }
 
-  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. A refusal (403) is reported as unreadable, never as none, and any statuses read beside it are not taken for the whole picture. A check-runs 404 beside a readable status read of the same commit is the token being hidden from the checks, since the commit exists, so it is unreadable too; a 404 on both means GitHub no longer has the commit and it has none. Neither fails the poll. */
+  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. The checks are readable when the check runs read, or when both reads say GitHub has no such commit (404), which means it has none. Any refusal (403) is unreadable, never none, and so is a 404 on one read beside a refusal or a read on the other, since the commit exists and the token is being hidden from its checks. Statuses read beside an unreadable picture are not taken for the whole of it. Neither fails the poll. */
   private async checks(props: {
     query: GuestActivityQuery;
     fullName: string;
@@ -236,21 +236,22 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         token: props.query.token,
         schema: githubGuestCheckRunsSchema,
       }),
-      this.getOrNothing({
-        query: props.query,
+      this.reads.getOrRefusal({
+        scope: props.query.connectionId,
         route: 'GET /repos/{owner}/{repo}/commits/{ref}/status',
         parameters,
+        token: props.query.token,
         schema: githubGuestCommitStatusSchema,
       }),
     ]);
     return {
       checks: [
         ...(runs.outcome === 'read' ? runs.data : []),
-        ...(statuses ?? []),
+        ...(statuses.outcome === 'read' ? statuses.data : []),
       ],
       readable:
         runs.outcome === 'read' ||
-        (runs.outcome === 'absent' && statuses === null),
+        (runs.outcome === 'absent' && statuses.outcome === 'absent'),
     };
   }
 

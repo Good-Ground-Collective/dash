@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { externalRecordSchema } from '#src/contracts/external-record.ts';
 import { readBudgetFields } from '#src/contracts/read-budget/read-budget-report.ts';
 import { activityMergeStateSchema } from '#src/contracts/activity-pull-request/activity-merge-state.ts';
-import type { activityChecksSchema } from '#src/contracts/activity-pull-request/activity-pull-request-checks-records.ts';
-import { activityPullRequestChecksFields } from '#src/contracts/activity-pull-request/activity-pull-request-checks-records.ts';
+import {
+  type activityChecksSchema,
+  activityPullRequestChecksFields,
+} from '#src/contracts/activity-pull-request/activity-pull-request-checks-records.ts';
 import {
   activityLatestReviewsSchema,
   activityPullRequestSizeSchema,
