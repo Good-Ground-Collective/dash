@@ -5,8 +5,8 @@ import {
   githubGuestClosingIssuesDataSchema,
   githubGuestClosingIssuesQuery,
 } from '#src/contracts/github-guest/github-guest-closing-issues.ts';
-import { nestedClosingIssueForbidden } from '#src/contracts/github-pull-details/github-pull-details-tolerance.ts';
 import { GithubPullDetailsRecords } from '#src/contracts/github-pull-details/github-pull-details-records.ts';
+import { nestedClosingIssueForbidden } from '#src/contracts/github-pull-details/github-pull-details-tolerance.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubGraphqlTransport } from '#src/services/github-graphql/github-graphql-transport.ts';
 import { GithubGuestCalls } from '#src/services/github-guest/github-guest-calls.ts';

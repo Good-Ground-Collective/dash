@@ -4,8 +4,8 @@ import {
   TrackerRateLimitedError,
 } from '@dash/integrations-core';
 
-import { GithubGraphqlError, GithubRateLimitedError } from '#src/errors.ts';
 import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
+import { GithubGraphqlError, GithubRateLimitedError } from '#src/errors.ts';
 import { GithubRateLimitSignal } from '#src/services/github-graphql/github-rate-limit-signal.ts';
 
 /** Calls GitHub with a person's own token, and says in Dash's terms what a refusal means. */

@@ -37,14 +37,16 @@ interface Newest<Item> {
 }
 
 /**
- * A pull request's conversation, reviewers and linked issues, read with a person's own token
- * and rejecting as `GuestPullRequestDetailsReader` says. Comments, reviews and requested
- * reviewers are conditional GETs, so what GitHub says has not changed costs none of the
- * token's rate limit. GitHub lists comments and reviews oldest first, 100 to a page, so the
- * newest 50 comments are on the last page, which is read too, with the page before it when
- * the last holds fewer than 50. Reviews are read from every page, since a reviewer's latest
- * stand may be on any of them, and the newest 50 are kept. The issues the pull request closes come from `GuestGraphql`, which
- * spends GraphQL points on every read, so callers cache the details.
+ * A pull request's conversation, reviewers and linked issues, read with a person's own
+ * token and rejecting as `GuestPullRequestDetailsReader` says. Comments, reviews and
+ * requested reviewers are conditional GETs, so what GitHub says has not changed costs none
+ * of the token's rate limit. GitHub lists comments and reviews oldest first, 100 to a
+ * page, so the newest 50 comments are on the last page, which is read too, with the page
+ * before it when the last holds fewer than 50. Reviews are read from every page, since a
+ * reviewer's latest stand may be on any of them, and the newest 50 are kept. An uncached
+ * read of reviews costs one request per page, up to the last page, and a 304 replay costs
+ * none of the token's rate limit. The issues the pull request closes come from
+ * `GuestGraphql`, which spends GraphQL points on every read, so callers cache the details.
  */
 export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
   private readonly reads: GithubConditionalReads;
@@ -137,7 +139,11 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
     });
   }
 
-  /** Every page, first to last, for a list whose whole history decides the answer, such as each reviewer's latest stand. */
+  /**
+   * Every page, first to last, for a list whose whole history decides the answer, such as
+   * each reviewer's latest stand. Pages are read one at a time, so the first refusal
+   * stops the rest.
+   */
   private async everyPage<Item>(props: {
     query: GuestPullRequestDetailsQuery;
     route: GithubGuestRoute;
@@ -146,16 +152,36 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
   }): Promise<Newest<Item>> {
     const first = await this.page({ ...props, number: 1 });
     const lastPage = GithubGuestPullDetails.lastPageOf(first.headers['link']);
-    const rest = await Promise.all(
-      Array.from({ length: Math.max(lastPage - 1, 0) }, async (_, index) =>
-        this.page({ ...props, number: index + 2 }),
-      ),
-    );
-    const items = [first, ...rest].flatMap(({ data }) => data);
+
+    const rest = await this.pagesFrom({ ...props, number: 2, lastPage });
+
+    const items = [...first.data, ...rest];
     return {
       items,
       truncated: items.length > githubPullDetailsConversationLimit,
     };
+  }
+
+  /**
+   * Pages `number` through `lastPage`, in order, each read only once the one before it
+   * has answered.
+   */
+  private async pagesFrom<Item>(props: {
+    query: GuestPullRequestDetailsQuery;
+    route: GithubGuestRoute;
+    parameters: { owner: string; repo: string; number: number };
+    schema: z.ZodType<Item[]>;
+    number: number;
+    lastPage: number;
+  }): Promise<Item[]> {
+    if (props.number > props.lastPage) {
+      return [];
+    }
+
+    const { data } = await this.page(props);
+    const later = await this.pagesFrom({ ...props, number: props.number + 1 });
+
+    return [...data, ...later];
   }
 
   private async newest<Item>(props: {
@@ -187,7 +213,10 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
     return githubLastPageSchema.safeParse(link).data ?? 1;
   }
 
-  /** Each reviewer's latest review that took a stand, as the owned read's `latestOpinionatedReviews` gives them. */
+  /**
+   * Each reviewer's latest review that took a stand, as the owned read's
+   * `latestOpinionatedReviews` gives them.
+   */
   private static latestOpinionated(
     reviews: readonly PullRequestReview[],
   ): PullRequestReviewer[] {
@@ -204,7 +233,11 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
     return [...latest.values()];
   }
 
-  /** A 403 is the token lacking the permission, and a 404 a pull request the token cannot see. Rate limiting, a rejected token and an unavailable GitHub arrive already translated, and any other failure passes through. */
+  /**
+   * A 403 is the token lacking the permission, and a 404 a pull request the token cannot
+   * see. Rate limiting, a rejected token and an unavailable GitHub arrive already
+   * translated, and any other failure passes through.
+   */
   private static async guarded<T>(
     query: GuestPullRequestDetailsQuery,
     read: () => Promise<T>,
@@ -213,9 +246,11 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
       return await read();
     } catch (error) {
       const status = githubErrorStatusSchema.safeParse(error).data?.status;
+
       if (status === 404) {
         throw new PullRequestNotFoundError(query);
       }
+
       if (
         status === 403 ||
         (error instanceof GithubGraphqlError &&
@@ -226,6 +261,7 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
           cause: error,
         });
       }
+
       throw error;
     }
   }

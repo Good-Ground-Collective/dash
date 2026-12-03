@@ -11,13 +11,13 @@ import {
 import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
-import { nestedClosingIssueForbidden } from '#src/contracts/github-pull-details/github-pull-details-tolerance.ts';
+import { githubFailureStatusSchema } from '#src/contracts/github-failure-status.ts';
 import { githubPullDetailsQuery } from '#src/contracts/github-pull-details/github-pull-details-query.ts';
 import { GithubPullDetailsRecords } from '#src/contracts/github-pull-details/github-pull-details-records.ts';
 import { githubPullDetailsDataSchema } from '#src/contracts/github-pull-details/github-pull-details-response.ts';
+import { nestedClosingIssueForbidden } from '#src/contracts/github-pull-details/github-pull-details-tolerance.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubGraphqlError } from '#src/errors.ts';
-import { githubFailureStatusSchema } from '#src/contracts/github-failure-status.ts';
 import {
   AppGithubGraphql,
   type GithubGraphql,

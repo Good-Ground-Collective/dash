@@ -1,17 +1,11 @@
-import {
-  GuestTokenRejectedError,
-  GuestTokenUnavailableError,
-  PullRequestForbiddenError,
-  PullRequestNotFoundError,
-  pullRequestDetailsSchema,
-  TrackerRateLimitedError,
-} from '@dash/integrations-core';
+import { pullRequestDetailsSchema } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
 import {
   commentsPath,
   GuestPullDetailsFixture,
   guestFailures,
+  guestRefusals,
   guestToken,
   requestedPath,
   reviewsPath,
@@ -287,39 +281,29 @@ describe('GithubGuestPullDetails requests', () => {
 });
 
 describe('GithubGuestPullDetails failures', () => {
-  it.each([
-    {
-      name: 'a 401',
-      reply: guestFailures.rejected,
-      error: GuestTokenRejectedError,
+  it.each(guestRefusals)(
+    'maps $name to its error from every route',
+    async ({ reply, error }) => {
+      for (const path of [commentsPath, reviewsPath, requestedPath]) {
+        const fixture = new GuestPullDetailsFixture().answer({ path, reply });
+
+        await expect(fixture.read()).rejects.toBeInstanceOf(error);
+      }
     },
-    {
-      name: 'a 404',
-      reply: guestFailures.missing,
-      error: PullRequestNotFoundError,
-    },
-    {
-      name: 'a 403',
-      reply: guestFailures.forbidden,
-      error: PullRequestForbiddenError,
-    },
-    {
-      name: 'a spent budget',
-      reply: guestFailures.rateLimited,
-      error: TrackerRateLimitedError,
-    },
-    {
-      name: 'a 5xx',
-      reply: guestFailures.unavailable,
-      error: GuestTokenUnavailableError,
-    },
-  ])('maps $name to its error from every route', async ({ reply, error }) => {
-    for (const path of [commentsPath, reviewsPath, requestedPath]) {
-      const fixture = new GuestPullDetailsFixture().answer({ path, reply });
+  );
+
+  it.each(guestRefusals)(
+    'stops after page 2 of the reviews on $name, never requesting page 3',
+    async ({ reply, error }) => {
+      const fixture = new GuestPullDetailsFixture().pagedReviews(
+        GuestPullDetailsFixture.commentReviews(250),
+        { page: 2, reply },
+      );
 
       await expect(fixture.read()).rejects.toBeInstanceOf(error);
-    }
-  });
+      expect(fixture.pagesRead(reviewsPath)).toEqual(['1', '2']);
+    },
+  );
 
   it('tells when the budget is back', async () => {
     const fixture = new GuestPullDetailsFixture().refuseEverything(

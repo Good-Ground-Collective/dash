@@ -1,4 +1,12 @@
 import {
+  GuestTokenRejectedError,
+  GuestTokenUnavailableError,
+  PullRequestForbiddenError,
+  PullRequestNotFoundError,
+  TrackerRateLimitedError,
+} from '@dash/integrations-core';
+
+import {
   FakeGuestGithub,
   type GuestJson,
   type GuestReply,
@@ -30,6 +38,35 @@ export const guestFailures = {
   rateLimited,
   unavailable: { status: 502, body: { message: 'Bad gateway' } },
 } satisfies Record<string, GuestReply>;
+
+/** Each way GitHub refuses a guest read, with the error a caller sees for it. */
+export const guestRefusals = [
+  {
+    name: 'a 401',
+    reply: guestFailures.rejected,
+    error: GuestTokenRejectedError,
+  },
+  {
+    name: 'a 404',
+    reply: guestFailures.missing,
+    error: PullRequestNotFoundError,
+  },
+  {
+    name: 'a 403',
+    reply: guestFailures.forbidden,
+    error: PullRequestForbiddenError,
+  },
+  {
+    name: 'a spent budget',
+    reply: guestFailures.rateLimited,
+    error: TrackerRateLimitedError,
+  },
+  {
+    name: 'a 5xx',
+    reply: guestFailures.unavailable,
+    error: GuestTokenUnavailableError,
+  },
+];
 
 /** A guest read of pull request 7 of `acme-widgets/storefront`, with GitHub answering an empty pull request unless a test routes otherwise. */
 export class GuestPullDetailsFixture {
@@ -122,13 +159,20 @@ export class GuestPullDetailsFixture {
   }
 
   /** The `reviews` served oldest first a hundred to a page with a `link` header naming the last page. */
-  pagedReviews(reviews: GuestJson[]): this {
+  pagedReviews(
+    reviews: GuestJson[],
+    refusal?: { page: number; reply: GuestReply },
+  ): this {
     const lastPage = Math.ceil(reviews.length / 100);
     this.github.on({
       method: 'GET',
       path: reviewsPath,
       reply: (call) => {
         const page = Number(call.query.get('page'));
+        if (refusal?.page === page) {
+          return refusal.reply;
+        }
+
         return {
           body: reviews.slice((page - 1) * 100, page * 100),
           headers:
