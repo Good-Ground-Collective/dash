@@ -1,10 +1,16 @@
+import type { IntegrationRegistry } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
-import { pullDetailsSchema } from '#src/github-feed/contracts/pull-details.ts';
+import { pullDetailsSchema } from '#src/github-feed/contracts/pull-details/pull-details.ts';
 import { PullRequestSignInRequiredError } from '#src/github-feed/errors.ts';
-import type { PullDetailsReader } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
+import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
+import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
+import {
+  CachedPullDetailsReader,
+  type PullDetailsReader,
+} from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 const pullDetailsParamsSchema = z.object({
@@ -45,5 +51,18 @@ export class PullDetailsRoutes {
         return this.reader.read({ userId, id: request.params.id });
       },
     );
+  }
+
+  /** Reads through whatever the registry offers for GitHub. */
+  static fromRegistry(props: {
+    registry: IntegrationRegistry;
+    targets: PullDetailsRepository;
+    guestTokens: Pick<GithubGuestVault, 'open'> | null;
+    identity: Pick<Identity, 'session'>;
+  }): PullDetailsRoutes {
+    return new PullDetailsRoutes({
+      reader: CachedPullDetailsReader.fromRegistry(props),
+      identity: props.identity,
+    });
   }
 }

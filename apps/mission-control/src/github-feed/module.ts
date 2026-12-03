@@ -3,9 +3,7 @@ import {
   type CheckJobLogs,
   checkJobLogsCapability,
   guestActivityFeedCapability,
-  guestPullRequestDetailsCapability,
   type IntegrationRegistry,
-  pullRequestDetailsCapability,
 } from '@dash/integrations-core';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -66,7 +64,6 @@ import {
   RuleMajorBreakWatch,
 } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
-import { CachedPullDetailsReader } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
 import { PublishingReviewSnoozes } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
@@ -178,13 +175,12 @@ export class GithubFeedModule
       }),
       identity: props.identity,
     });
-    const pullDetailsRoutes = GithubFeedModule.pullDetailsRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
       watchedCheckRoutes.register(app);
       reviewSnoozeRoutes.register(app);
       checkJobRoutes.register(app);
-      pullDetailsRoutes.register(app);
+      PullDetailsRoutes.fromRegistry(props).register(app);
     };
   }
 
@@ -302,27 +298,6 @@ export class GithubFeedModule
             reviewBotLogin: props.reviewBotLogin,
           }),
       );
-  }
-
-  private static pullDetailsRoutes(
-    props: z.output<typeof githubFeedModulePropsSchema>,
-  ): PullDetailsRoutes {
-    const github = ({ integration }: { integration: { provider: string } }) =>
-      integration.provider === 'github';
-    return new PullDetailsRoutes({
-      reader: new CachedPullDetailsReader({
-        targets: props.targets,
-        owned:
-          props.registry.offering(pullRequestDetailsCapability).find(github)
-            ?.implementation ?? null,
-        guest:
-          props.registry
-            .offering(guestPullRequestDetailsCapability)
-            .find(github)?.implementation ?? null,
-        guestTokens: props.guestTokens,
-      }),
-      identity: props.identity,
-    });
   }
 
   private static checkJobLogs(

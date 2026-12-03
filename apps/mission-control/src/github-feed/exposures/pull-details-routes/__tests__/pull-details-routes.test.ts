@@ -20,7 +20,7 @@ import {
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { guestFixtureToken } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
-import { pullDetailsSchema } from '#src/github-feed/contracts/pull-details.ts';
+import { pullDetailsSchema } from '#src/github-feed/contracts/pull-details/pull-details.ts';
 import { pullDetailsLifetimeMs } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
 
 beforeEach(() => {

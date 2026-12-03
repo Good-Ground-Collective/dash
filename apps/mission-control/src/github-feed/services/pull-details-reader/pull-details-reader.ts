@@ -1,5 +1,8 @@
 import {
   type GuestPullRequestDetailsReader,
+  guestPullRequestDetailsCapability,
+  type IntegrationRegistry,
+  pullRequestDetailsCapability,
   GuestTokenRejectedError,
   GuestTokenUnavailableError,
   PullRequestForbiddenError as ProviderForbiddenError,
@@ -12,8 +15,8 @@ import {
 import { z } from 'zod';
 
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
-import type { PullDetails } from '#src/github-feed/contracts/pull-details.ts';
-import type { PullRequestTarget } from '#src/github-feed/contracts/pull-request-target.ts';
+import type { PullDetails } from '#src/github-feed/contracts/pull-details/pull-details.ts';
+import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
 import {
   PullRequestForbiddenError,
   PullRequestGuestTokenRejectedError,
@@ -24,6 +27,14 @@ import {
 } from '#src/github-feed/errors.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
+
+class PullRequestCredential {
+  static of(target: PullRequestTarget): string {
+    return target.kind === 'owned'
+      ? `installation:${target.installationId}`
+      : `connection:${target.connectionId}`;
+  }
+}
 
 export interface PullDetailsReader {
   /** Rejects with `PullRequestUnknownError` for a pull request outside the person's connections or one GitHub no longer has, `PullRequestForbiddenError` when the connection may not read it, `PullRequestRateLimitedError` when GitHub is limiting it, `PullRequestUnavailableError` when GitHub can't be reached for a guest token, and the guest token errors when a guest connection's token can't be used. */
@@ -50,8 +61,8 @@ const cachedPullDetailsReaderPropsSchema = z.object({
  * A pull request's conversation, reviewers and closing issues, read from GitHub when someone
  * opens it. Only pull requests one of the person's own unsuspended connections reaches are
  * read, through an owned connection when one reaches it, and every request is checked that
- * way even when the details are already held. Details are held for one minute by node id
- * alone, since nothing in them depends on who reads.
+ * way even when the details are already held. Closing issues depend on what the credential can
+ * see, so details are held for one minute per installation or guest connection and node id.
  */
 export class CachedPullDetailsReader implements PullDetailsReader {
   private readonly targets: PullDetailsRepository;
@@ -78,14 +89,15 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     }
 
     const connectionKind = target.kind;
-    const held = this.cache.get(props.id);
+    const credential = PullRequestCredential.of(target);
+    const held = this.cache.get({ credential, id: props.id });
     if (held !== null) {
       return { ...held, id: props.id, connectionKind };
     }
 
     try {
       const details = await this.readFromGithub(target, props.id);
-      this.cache.set({ id: props.id, details });
+      this.cache.set({ credential, id: props.id, details });
       return { ...details, id: props.id, connectionKind };
     } catch (error) {
       if (error instanceof ProviderNotFoundError) {
@@ -140,6 +152,25 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       token: opened.token,
       repository,
       number,
+    });
+  }
+
+  static fromRegistry(props: {
+    registry: IntegrationRegistry;
+    targets: PullDetailsRepository;
+    guestTokens: Pick<GithubGuestVault, 'open'> | null;
+  }): CachedPullDetailsReader {
+    const github = ({ integration }: { integration: { provider: string } }) =>
+      integration.provider === 'github';
+    return new CachedPullDetailsReader({
+      targets: props.targets,
+      owned:
+        props.registry.offering(pullRequestDetailsCapability).find(github)
+          ?.implementation ?? null,
+      guest:
+        props.registry.offering(guestPullRequestDetailsCapability).find(github)
+          ?.implementation ?? null,
+      guestTokens: props.guestTokens,
     });
   }
 }

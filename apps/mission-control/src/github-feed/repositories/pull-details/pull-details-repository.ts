@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull, or, sql } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
-import type { PullRequestTarget } from '#src/github-feed/contracts/pull-request-target.ts';
+import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
 import {
   githubPullRequestTable,
   githubRepoTable,

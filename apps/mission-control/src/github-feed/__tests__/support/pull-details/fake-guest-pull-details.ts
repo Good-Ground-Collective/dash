@@ -6,7 +6,7 @@ import type {
 
 import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
 
-/** The same for guest connections, recording the token each read was made with. */
+/** Fakes the guest pull request details reader, recording the token each read was made with. */
 export class FakeGuestPullDetails implements GuestPullRequestDetailsReader {
   readonly queries: GuestPullRequestDetailsQuery[] = [];
   details: PullRequestDetails = FakePullDetails.details();
