@@ -29,15 +29,18 @@ export class OwnedGithubSource implements GithubSource {
   private readonly feed: ActivityFeed;
   private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
   private readonly watchedChecks: Pick<WatchedChecksRepository, 'overridesFor'>;
+  private readonly reviewBotLogin: string;
 
   constructor(props: {
     feed: ActivityFeed;
     linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
     watchedChecks: Pick<WatchedChecksRepository, 'overridesFor'>;
+    reviewBotLogin: string;
   }) {
     this.feed = props.feed;
     this.linkedAccounts = props.linkedAccounts;
     this.watchedChecks = props.watchedChecks;
+    this.reviewBotLogin = props.reviewBotLogin;
   }
 
   async read(target: GithubSyncTarget): Promise<GithubSnapshot> {
@@ -75,7 +78,11 @@ export class OwnedGithubSource implements GithubSource {
     });
     const snapshot: GithubSnapshot = {
       viewerLogin,
-      records: ActivityRecords.from({ activity, viewerLogin }),
+      records: ActivityRecords.from({
+        activity,
+        viewerLogin,
+        reviewBotLogin: this.reviewBotLogin,
+      }),
       releaseReads: ActivityRecords.releaseReads(activity),
       passedWorkflows: ActivityRecords.passedWorkflows(activity),
       truncated: activity.truncated,

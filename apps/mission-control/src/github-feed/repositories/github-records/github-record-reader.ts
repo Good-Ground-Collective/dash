@@ -8,18 +8,11 @@ import type {
 } from '#src/github-feed/contracts/github-records.ts';
 import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
 import {
-  githubAssignmentTable,
-  githubCheckRollupTable,
-  githubCheckTable,
-  githubIssueTable,
-  githubPullRequestTable,
-  githubReleaseTable,
   githubRepoTable,
-  githubReviewRequestTable,
   githubSyncTable,
-  githubWorkflowRunTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
 import { GithubRecordRows } from '#src/github-feed/repositories/github-records/github-record-rows.ts';
+import { StoredGithubRows } from '#src/github-feed/repositories/github-records/stored-github-rows.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 /** A GitHub connection a person made, how its reads went, and what the last good one found. */
@@ -191,7 +184,10 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     if (ids.length === 0) {
       return new Map();
     }
-    const rows = await this.rowsWithin(ids);
+    const rows = await StoredGithubRows.within({
+      database: this.database,
+      ids,
+    });
     const of = <T extends { connectionId: string }>(
       table: readonly T[],
       id: string,
@@ -214,6 +210,9 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
           checkRollups: of(rows.checkRollups, id).map(
             GithubRecordRows.checkRollup,
           ),
+          reviewBotReviews: of(rows.reviewBotReviews, id).map(
+            GithubRecordRows.reviewBotReview,
+          ),
           checks: of(rows.checks, id).map(GithubRecordRows.check),
           workflowRuns: of(rows.workflowRuns, id).map(
             GithubRecordRows.workflowRun,
@@ -225,64 +224,6 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
         },
       ]),
     );
-  }
-
-  private async rowsWithin(ids: readonly string[]) {
-    const orm = this.database.orm;
-    const within = [...ids];
-    const [repositories, pullRequests, reviewRequests, checkRollups] =
-      await Promise.all([
-        orm
-          .select()
-          .from(githubRepoTable)
-          .where(inArray(githubRepoTable.connectionId, within)),
-        orm
-          .select()
-          .from(githubPullRequestTable)
-          .where(inArray(githubPullRequestTable.connectionId, within)),
-        orm
-          .select()
-          .from(githubReviewRequestTable)
-          .where(inArray(githubReviewRequestTable.connectionId, within)),
-        orm
-          .select()
-          .from(githubCheckRollupTable)
-          .where(inArray(githubCheckRollupTable.connectionId, within)),
-      ]);
-    const [releases, workflowRuns, issues, assignments, checks] =
-      await Promise.all([
-        orm
-          .select()
-          .from(githubReleaseTable)
-          .where(inArray(githubReleaseTable.connectionId, within)),
-        orm
-          .select()
-          .from(githubWorkflowRunTable)
-          .where(inArray(githubWorkflowRunTable.connectionId, within)),
-        orm
-          .select()
-          .from(githubIssueTable)
-          .where(inArray(githubIssueTable.connectionId, within)),
-        orm
-          .select()
-          .from(githubAssignmentTable)
-          .where(inArray(githubAssignmentTable.connectionId, within)),
-        orm
-          .select()
-          .from(githubCheckTable)
-          .where(inArray(githubCheckTable.connectionId, within)),
-      ]);
-    return {
-      repositories,
-      pullRequests,
-      releases,
-      reviewRequests,
-      checkRollups,
-      checks,
-      workflowRuns,
-      issues,
-      assignments,
-    };
   }
 
   private static connectionFilter(props: {
@@ -309,6 +250,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       releases: [],
       reviewRequests: [],
       checkRollups: [],
+      reviewBotReviews: [],
       checks: [],
       workflowRuns: [],
       issues: [],

@@ -59,6 +59,8 @@ export class SampleFeed {
       closingIssues: [],
       requestedReviewers: [],
       checks: null,
+      size: null,
+      botReview: null,
       ...overrides,
     };
   }

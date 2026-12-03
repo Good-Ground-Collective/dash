@@ -22,6 +22,7 @@ class Source {
     feed: this.feed,
     linkedAccounts: this.linkedAccounts,
     watchedChecks: this.watchedChecks,
+    reviewBotLogin: 'ggc-flight-rules-review',
   });
 
   async watch(props: {
@@ -86,6 +87,29 @@ describe('OwnedGithubSource', () => {
     expect(snapshot.records.issues.map(({ nodeId }) => nodeId)).toEqual([
       'I_5',
     ]);
+  });
+});
+
+describe('OwnedGithubSource review bot', () => {
+  it('records the review bot’s verdict and each pull request’s size', async () => {
+    const { source, feed } = await new Source().linked('ada');
+    feed.activity = GithubFeedFixtures.reviewedActivity();
+
+    const snapshot = await source.read(GithubFeedFixtures.target());
+
+    expect(snapshot.records.reviewBotReviews).toEqual([
+      {
+        pullRequestNodeId: 'PR_1',
+        headSha: 'sha1',
+        state: 'approved',
+        submittedAt: '2026-11-26T11:00:00.000Z',
+      },
+    ]);
+    expect(snapshot.records.pullRequests[0]).toMatchObject({
+      additions: 12,
+      deletions: 3,
+      changedFiles: 2,
+    });
   });
 });
 

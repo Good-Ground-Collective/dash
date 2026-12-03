@@ -4,6 +4,7 @@ import {
   GithubFeedFixtures,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import type { GithubRecords } from '#src/github-feed/contracts/github-records.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
 import { WatchRules } from '#src/github-feed/services/watched-checks/__tests__/support/watch-rules.ts';
@@ -23,6 +24,7 @@ class Branches {
         lastError: null,
         truncated: false,
         records: ActivityRecords.from({
+          reviewBotLogin: 'ggc-flight-rules-review',
           activity: GithubFeedFixtures.activity(),
           viewerLogin: 'ada',
         }),
@@ -97,5 +99,86 @@ describe('FeedView default branch watching', () => {
     );
 
     expect(branch?.watchedState).toBe('none');
+  });
+});
+
+class Views {
+  static records() {
+    return ActivityRecords.from({
+      reviewBotLogin: 'ggc-flight-rules-review',
+      activity: GithubFeedFixtures.activity(),
+      viewerLogin: 'ada',
+    });
+  }
+
+  static of(overrides: Partial<GithubRecords>) {
+    return new FeedView({
+      policy: new WatchedCheckPolicy(),
+      connection: {
+        connectionId: ownedId,
+        kind: 'owned',
+        accountLogin: 'acme',
+        accountKind: 'organization',
+        viewerLogin: 'ada',
+        lastSyncedAt: '2026-11-26T12:00:00.000Z',
+        lastError: null,
+        truncated: false,
+        records: { ...Views.records(), ...overrides },
+      },
+    });
+  }
+
+  static botReviewOn(headSha: string): GithubRecords['reviewBotReviews'] {
+    return [
+      {
+        pullRequestNodeId: 'PR_1',
+        headSha,
+        state: 'changes_requested',
+        submittedAt: '2026-11-26T11:00:00.000Z',
+      },
+    ];
+  }
+}
+
+describe('FeedView pull request review bot verdict and size', () => {
+  const [pullRequest] = Views.records().pullRequests;
+
+  it('reports the bot review as current when it is on the head commit', () => {
+    const view = Views.of({ reviewBotReviews: Views.botReviewOn('sha1') });
+
+    expect(view.pullRequest(pullRequest!).botReview).toEqual({
+      state: 'changes_requested',
+      submittedAt: '2026-11-26T11:00:00.000Z',
+      current: true,
+    });
+  });
+
+  it('reports the bot review as not current when it is on an older push', () => {
+    const view = Views.of({ reviewBotReviews: Views.botReviewOn('older') });
+
+    expect(view.pullRequest(pullRequest!).botReview?.current).toBe(false);
+  });
+
+  it('has no bot review when the bot left none', () => {
+    expect(Views.of({}).pullRequest(pullRequest!).botReview).toBeNull();
+  });
+
+  it('reports the size, or null when any part of it is unknown', () => {
+    const view = Views.of({});
+    const sized = {
+      ...pullRequest!,
+      additions: 5,
+      deletions: 2,
+      changedFiles: 1,
+    };
+    const partial = { ...sized, changedFiles: null };
+
+    expect(view.pullRequest(sized).size).toEqual({
+      additions: 5,
+      deletions: 2,
+      changedFiles: 1,
+    });
+    expect(view.pullRequest(partial).size).toBeNull();
+    expect(view.pullRequest(pullRequest!).size).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import type {
   GithubPullRequestRecord,
   GithubReleaseRecord,
   GithubRepositoryRecord,
+  GithubReviewBotReviewRecord,
   GithubReviewRequestRecord,
   GithubWorkflowRunRecord,
 } from '#src/github-feed/contracts/github-records.ts';
@@ -17,6 +18,7 @@ import type {
   githubPullRequestTable,
   githubReleaseTable,
   githubRepoTable,
+  githubReviewBotReviewTable,
   githubReviewRequestTable,
   githubWorkflowRunTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
@@ -56,6 +58,9 @@ export class GithubRecordRows {
       authorAvatarUrl: row.authorAvatarUrl,
       headRef: row.headRef,
       headSha: row.headSha,
+      additions: row.additions,
+      deletions: row.deletions,
+      changedFiles: row.changedFiles,
       closingIssues: row.closingIssues,
       mergedAt: row.mergedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
@@ -100,6 +105,17 @@ export class GithubRecordRows {
       successCount: row.successCount,
       failureCount: row.failureCount,
       pendingCount: row.pendingCount,
+    };
+  }
+
+  static reviewBotReview(
+    row: typeof githubReviewBotReviewTable.$inferSelect,
+  ): GithubReviewBotReviewRecord {
+    return {
+      pullRequestNodeId: row.pullRequestNodeId,
+      headSha: row.headSha,
+      state: row.state,
+      submittedAt: row.submittedAt.toISOString(),
     };
   }
 

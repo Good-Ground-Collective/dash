@@ -46,6 +46,9 @@ export class FeedView {
         rollup.pullRequestNodeId === record.nodeId &&
         rollup.headSha === record.headSha,
     );
+    const botReview = this.records.reviewBotReviews.find(
+      (review) => review.pullRequestNodeId === record.nodeId,
+    );
     return {
       ...this.item(record),
       updatedAt: record.updatedAt,
@@ -76,6 +79,15 @@ export class FeedView {
               success: checks.successCount,
               failure: checks.failureCount,
               pending: checks.pendingCount,
+            },
+      size: FeedView.size(record),
+      botReview:
+        botReview === undefined
+          ? null
+          : {
+              state: botReview.state,
+              submittedAt: botReview.submittedAt,
+              current: botReview.headSha === record.headSha,
             },
     };
   }
@@ -222,6 +234,15 @@ export class FeedView {
       },
       url: record.url,
     };
+  }
+
+  private static size(
+    record: GithubPullRequestRecord,
+  ): GithubFeedPullRequest['size'] {
+    const { additions, deletions, changedFiles } = record;
+    return additions === null || deletions === null || changedFiles === null
+      ? null
+      : { additions, deletions, changedFiles };
   }
 
   private static failingFirst(

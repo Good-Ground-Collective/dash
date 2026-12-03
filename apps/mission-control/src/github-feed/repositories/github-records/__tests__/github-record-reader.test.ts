@@ -23,6 +23,7 @@ import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assemb
 
 const databaseUrl = inject('databaseUrl');
 const records = ActivityRecords.from({
+  reviewBotLogin: 'ggc-flight-rules-review',
   activity: GithubFeedFixtures.activity(),
   viewerLogin: 'ada',
 });
@@ -126,6 +127,7 @@ class StoredRepositories {
   ) {
     return {
       ...ActivityRecords.from({
+        reviewBotLogin: 'ggc-flight-rules-review',
         activity: {
           ...GithubFeedFixtures.activity(),
           failedRuns: [],

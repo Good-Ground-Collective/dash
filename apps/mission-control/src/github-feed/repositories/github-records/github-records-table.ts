@@ -81,6 +81,9 @@ export const githubPullRequestTable = pgTable(
     authorAvatarUrl: text('author_avatar_url'),
     headRef: text('head_ref').notNull(),
     headSha: text('head_sha').notNull(),
+    additions: integer('additions'),
+    deletions: integer('deletions'),
+    changedFiles: integer('changed_files'),
     closingIssues: jsonb('closing_issues')
       .$type<ActivityIssueReference[]>()
       .notNull()
@@ -151,6 +154,26 @@ export const githubCheckRollupTable = pgTable(
     successCount: integer('success_count').notNull(),
     failureCount: integer('failure_count').notNull(),
     pendingCount: integer('pending_count').notNull(),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.pullRequestNodeId] }),
+  ],
+);
+
+/** The review bot's latest review of a pull request, with the commit it was left on. The feed shows it as current only while that commit is the head. */
+export const githubReviewBotReviewTable = pgTable(
+  'github_review_bot_review',
+  {
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => connectionTable.id, { onDelete: 'cascade' }),
+    pullRequestNodeId: text('pull_request_node_id').notNull(),
+    headSha: text('head_sha').notNull(),
+    state: text('state', {
+      enum: ['approved', 'changes_requested', 'commented'],
+    }).notNull(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },
   (table) => [

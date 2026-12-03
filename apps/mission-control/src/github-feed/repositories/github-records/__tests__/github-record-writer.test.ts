@@ -22,6 +22,7 @@ import { ActivityRecords } from '#src/github-feed/services/activity-records/acti
 const databaseUrl = inject('databaseUrl');
 const later = new Date(fixedNow.getTime() + 15 * 60_000);
 const records = ActivityRecords.from({
+  reviewBotLogin: 'ggc-flight-rules-review',
   activity: GithubFeedFixtures.activity(),
   viewerLogin: 'ada',
 });
@@ -221,6 +222,7 @@ describe.skipIf(databaseUrl === null)(
 
 const mergedAt = '2026-11-26T09:00:00Z';
 const withRecent = ActivityRecords.from({
+  reviewBotLogin: 'ggc-flight-rules-review',
   activity: {
     ...GithubFeedFixtures.activity(),
     mergedPullRequests: [

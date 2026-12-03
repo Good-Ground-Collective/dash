@@ -25,6 +25,7 @@ class Source {
   readonly source = new GuestGithubSource({
     feed: this.feed,
     tokens: this.tokens,
+    reviewBotLogin: 'ggc-flight-rules-review',
   });
 
   constructor() {
@@ -71,6 +72,32 @@ describe('GuestGithubSource', () => {
       'I_5',
     ]);
     expect(snapshot.truncated).toBe(false);
+  });
+});
+
+describe('GuestGithubSource review bot', () => {
+  it('records the review bot’s verdict and each pull request’s size', async () => {
+    const { source, feed } = new Source();
+    feed.activity = {
+      ...GithubFeedFixtures.reviewedActivity(),
+      viewerLogin: 'ada',
+    };
+
+    const snapshot = await source.read(Source.target());
+
+    expect(snapshot.records.reviewBotReviews).toEqual([
+      {
+        pullRequestNodeId: 'PR_1',
+        headSha: 'sha1',
+        state: 'approved',
+        submittedAt: '2026-11-26T11:00:00.000Z',
+      },
+    ]);
+    expect(snapshot.records.pullRequests[0]).toMatchObject({
+      additions: 12,
+      deletions: 3,
+      changedFiles: 2,
+    });
   });
 });
 

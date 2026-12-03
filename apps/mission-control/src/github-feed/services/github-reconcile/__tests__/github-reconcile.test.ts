@@ -12,7 +12,6 @@ import {
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { SourcedGithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
-import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 
 const unclaimedId = '40000000-0000-4000-8000-000000000001';
 const uninstalledId = '40000000-0000-4000-8000-000000000002';
@@ -313,14 +312,12 @@ describe('GithubReconcile staleConnections eligibility', () => {
 
 describe('GithubReconcile when settling major breaks fails', () => {
   it('still stores the read as synced and logs the error without rethrowing', async () => {
-    const { feed, linkedAccounts, records, watchedChecks } =
-      await Reconciling.linked();
+    const harness = await Reconciling.linked();
+    const { records } = harness;
     const logged = vi
       .spyOn(Object.getPrototypeOf(DBOS.logger), 'error')
       .mockReturnValue(undefined);
-    const sources = [
-      new OwnedGithubSource({ feed, linkedAccounts, watchedChecks }),
-    ];
+    const sources = [harness.ownedSource()];
     const majorBreaks = {
       settle: () => Promise.reject(new Error('Needs you is down')),
     };

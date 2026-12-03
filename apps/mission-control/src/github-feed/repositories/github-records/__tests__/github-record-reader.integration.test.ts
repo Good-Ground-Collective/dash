@@ -1,0 +1,110 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
+
+import {
+  fixedNow,
+  ownedId,
+} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import {
+  GithubRecordWriterFixtures,
+  later,
+  merged,
+} from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
+
+const databaseUrl = inject('databaseUrl');
+let store: GithubRecordsDatabase | undefined;
+
+const botReview = {
+  pullRequestNodeId: 'PR_1',
+  headSha: 'sha1',
+  state: 'approved',
+  submittedAt: '2026-11-26T11:00:00.000Z',
+} as const;
+
+class Stored {
+  static async write(props: { records: typeof merged; at: Date }) {
+    const database = GithubRecordsDatabase.required(store);
+    await database.writer.replace({
+      connectionId: ownedId,
+      viewerLogin: 'ada',
+      truncated: false,
+      releaseReads: [],
+      records: props.records,
+      syncedAt: props.at,
+    });
+    return (await GithubRecordWriterFixtures.owned(database))?.records;
+  }
+}
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    store = await GithubRecordsDatabase.open({
+      serverUrl: databaseUrl,
+      name: 'dash_test_github_record_reader_review_bot',
+    });
+  }
+});
+
+beforeEach(async () => {
+  await store?.reset();
+});
+
+afterAll(async () => {
+  await store?.close();
+});
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader review bot reviews and pull request size',
+  () => {
+    it('stores the bot review and the size and reads them back', async () => {
+      const [first, ...rest] = merged.pullRequests;
+      const stored = await Stored.write({
+        records: {
+          ...merged,
+          pullRequests: [
+            { ...first!, additions: 12, deletions: 3, changedFiles: 2 },
+            ...rest,
+          ],
+          reviewBotReviews: [botReview],
+        },
+        at: fixedNow,
+      });
+
+      expect(stored?.reviewBotReviews).toEqual([botReview]);
+      expect(
+        stored?.pullRequests.find(({ nodeId }) => nodeId === first!.nodeId),
+      ).toMatchObject({ additions: 12, deletions: 3, changedFiles: 2 });
+    });
+
+    it('replaces a bot review left on a newer head and prunes one the read no longer reports', async () => {
+      await Stored.write({
+        records: { ...merged, reviewBotReviews: [botReview] },
+        at: fixedNow,
+      });
+      const replaced = await Stored.write({
+        records: {
+          ...merged,
+          reviewBotReviews: [{ ...botReview, headSha: 'sha9' }],
+        },
+        at: later,
+      });
+      const pruned = await Stored.write({
+        records: { ...merged, reviewBotReviews: [] },
+        at: new Date(later.getTime() + 15 * 60_000),
+      });
+
+      expect(replaced?.reviewBotReviews.map(({ headSha }) => headSha)).toEqual([
+        'sha9',
+      ]);
+      expect(pruned?.reviewBotReviews).toEqual([]);
+    });
+  },
+);

@@ -224,6 +224,7 @@ export class InMemoryGithubRecords
       releases: [],
       reviewRequests: [],
       checkRollups: [],
+      reviewBotReviews: [],
       checks: [],
       workflowRuns: [],
       issues: [],

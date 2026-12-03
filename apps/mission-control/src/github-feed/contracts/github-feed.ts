@@ -6,6 +6,7 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { githubFeedReviewFields } from '#src/github-feed/contracts/github-feed-review.ts';
 import {
   connectionKindSchema,
   githubAccountKindSchema,
@@ -106,6 +107,7 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
     })
     .nullable()
     .describe('The head commit’s checks and statuses. Null when it has none.'),
+  ...githubFeedReviewFields,
 });
 
 export const githubFeedMyPullRequestSchema = githubFeedPullRequestSchema.extend(

@@ -24,18 +24,6 @@ afterEach(async () => {
 });
 
 describe('GET /integrations/github/feed', () => {
-  it('needs a signed-in person', async () => {
-    const harness = new GithubFeedHarness();
-    ServedGithubFeed.track(harness);
-
-    const response = await (
-      await harness.start()
-    ).inject({ url: '/integrations/github/feed' });
-
-    expect(response.statusCode).toBe(401);
-    expect(response.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
-  });
-
   it('gives every item its link, repository and connection', async () => {
     const feed = await ServedGithubFeed.feedOf(
       await ServedGithubFeed.synced(),
@@ -67,7 +55,23 @@ describe('GET /integrations/github/feed', () => {
         { kind: 'team', name: 'platform' },
       ],
       checks: { state: 'failure', success: 3, failure: 1, pending: 0 },
+      size: null,
+      botReview: null,
     });
+  });
+});
+
+describe('GET /integrations/github/feed access', () => {
+  it('needs a signed-in person', async () => {
+    const harness = new GithubFeedHarness();
+    ServedGithubFeed.track(harness);
+
+    const response = await (
+      await harness.start()
+    ).inject({ url: '/integrations/github/feed' });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
   });
 
   it('shows nothing of connections another person made', async () => {
@@ -260,6 +264,7 @@ describe('GET /integrations/github/feed across connection kinds', () => {
       connectionId: guestId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({
+        reviewBotLogin: 'ggc-flight-rules-review',
         activity: GithubFeedFixtures.activity(),
         viewerLogin: 'ada',
       }),

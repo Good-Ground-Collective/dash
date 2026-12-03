@@ -186,6 +186,28 @@ export class GithubFeedFixtures {
     };
   }
 
+  /** `activity()` where the review bot, as REST spells its login, approved pull request 1 on `sha1`, a pull request of 12 added and 3 deleted lines in 2 files. */
+  static reviewedActivity(): Activity {
+    const activity = GithubFeedFixtures.activity();
+    return {
+      ...activity,
+      reviewRequests: [
+        GithubFeedFixtures.pullRequest({
+          number: 1,
+          size: { additions: 12, deletions: 3, changedFiles: 2 },
+          latestReviews: [
+            {
+              login: 'ggc-flight-rules-review[bot]',
+              state: 'APPROVED',
+              commitSha: 'sha1',
+              submittedAt: '2026-11-26T11:00:00Z',
+            },
+          ],
+        }),
+      ],
+    };
+  }
+
   static activity(): Activity {
     return {
       repositories: [

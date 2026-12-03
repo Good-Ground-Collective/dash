@@ -27,10 +27,6 @@ import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
 import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
-import { DrizzleGithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
-import { DrizzleSyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
-import { DrizzleCheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
-import { DrizzleWatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { HealthModule } from '#src/health/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
 import { LiveModule } from '#src/live/module.ts';
@@ -98,15 +94,13 @@ const githubFeed = new GithubFeedModule({
   identity: auth.identity,
   linkedAccounts,
   reader: githubRecords,
-  checkJobs: new DrizzleCheckJobRepository({ database }),
-  writer: new DrizzleGithubRecordWriter({ database }),
+  ...GithubFeedModule.storedIn({ database }),
   connections: connectionRepository,
-  syncRequests: new DrizzleSyncRequestRepository({ database }),
-  watchedChecks: new DrizzleWatchedChecksRepository({ database }),
   webhookEvents,
   liveEvents,
   majorBreakAttention: new NeedsYouMajorBreakAttention(needsYouAttention),
   guestTokens: vaults.githubGuests,
+  reviewBotLogin: config.reviewBotLogin,
 });
 const objectiveRecords = new DrizzleObjectiveRecordReader({ database });
 const objectiveOverlays = new DrizzleObjectiveOverlayRepository({ database });

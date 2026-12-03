@@ -10,6 +10,7 @@ import { ActivityRecords } from '#src/github-feed/services/activity-records/acti
 
 export const mergedAt = '2026-11-26T09:00:00Z';
 export const merged = ActivityRecords.from({
+  reviewBotLogin: 'ggc-flight-rules-review',
   activity: {
     ...GithubFeedFixtures.activity(),
     mergedPullRequests: [

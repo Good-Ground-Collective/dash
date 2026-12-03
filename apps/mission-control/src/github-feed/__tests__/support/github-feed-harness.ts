@@ -30,6 +30,7 @@ import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-mem
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
 import { InMemoryWatchedChecks } from '#src/github-feed/__tests__/support/in-memory-watched-checks.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
+import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -115,6 +116,17 @@ export class GithubFeedHarness {
         liveEvents: this.liveEvents,
       }),
       guestTokens: props.guests === true ? this.guestTokens : null,
+      reviewBotLogin: 'ggc-flight-rules-review',
+    });
+  }
+
+  /** A source that reads the fake provider feed for the linked person, outside the module. */
+  ownedSource(): OwnedGithubSource {
+    return new OwnedGithubSource({
+      feed: this.feed,
+      linkedAccounts: this.linkedAccounts,
+      watchedChecks: this.watchedChecks,
+      reviewBotLogin: 'ggc-flight-rules-review',
     });
   }
 
