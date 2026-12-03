@@ -79,6 +79,7 @@ export class HttpReviewSnoozes implements ReviewSnoozesClient {
     if (props.body !== undefined) {
       headers.set('content-type', 'application/json');
     }
+
     const response = await this.fetcher(this.endpoint.url(path), {
       method: props.method,
       credentials: 'include',
@@ -86,6 +87,7 @@ export class HttpReviewSnoozes implements ReviewSnoozesClient {
       body: props.body === undefined ? null : JSON.stringify(props.body),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
+
     return this.endpoint.read({
       path,
       response,
