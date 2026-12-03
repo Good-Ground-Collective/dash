@@ -38,6 +38,46 @@ class Queue {
     }, html);
   }
 
+  static row(): ReturnType<Page['locator']> {
+    return page.locator('[data-swipe-row]', { hasText: firstPull });
+  }
+
+  /** Drags a finger across the first row with touch events, from the middle of it by `dx` and `dy`. */
+  static async drag(props: {
+    dx: number;
+    dy: number;
+    release: boolean;
+  }): Promise<void> {
+    await Queue.row().evaluate((row, { dx, dy, release }) => {
+      const box = row.getBoundingClientRect();
+      const startX = box.left + box.width / 2;
+      const startY = box.top + box.height / 2;
+      const touchAt = (x: number, y: number): Touch =>
+        new Touch({ identifier: 1, target: row, clientX: x, clientY: y });
+      const fire = (type: string, touches: Touch[]): void => {
+        row.dispatchEvent(
+          new TouchEvent(type, {
+            touches,
+            changedTouches: [touchAt(startX, startY)],
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      };
+      fire('touchstart', [touchAt(startX, startY)]);
+      for (const step of [0.25, 0.5, 1]) {
+        fire('touchmove', [touchAt(startX + dx * step, startY + dy * step)]);
+      }
+      if (release) fire('touchend', []);
+    }, props);
+  }
+
+  static async swipeX(): Promise<number> {
+    return Queue.row().evaluate(
+      (row) => new DOMMatrix(getComputedStyle(row).transform).m41,
+    );
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -198,6 +238,46 @@ test('typing j in a text field does not move the selection', async () => {
 
   await expect(Queue.selected()).toContainText('Drop the legacy export job');
   await expect(page.locator('#probe')).toHaveValue('jk');
+});
+
+test('on a phone a horizontal swipe past the threshold opens the snooze sheet, in either direction, without opening the pull request', async () => {
+  await page.setViewportSize(phone);
+  await page.goto('/github?tab=review');
+  await page.locator('.queue[data-ready]').waitFor();
+
+  await Queue.drag({ dx: 40, dy: 3, release: false });
+  await expect.poll(Queue.swipeX).toBeGreaterThan(30);
+  expect(await Queue.overflow()).toBeLessThanOrEqual(0);
+  await Queue.drag({ dx: 40, dy: 3, release: true });
+  await expect.poll(Queue.swipeX).toBeLessThan(1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await Queue.drag({ dx: -100, dy: 4, release: true });
+  const sheet = page.getByRole('dialog', { name: 'Snooze' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText('Drop the legacy export job');
+  await expect(page).toHaveURL(/tab=review/u);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(Queue.swipeX).toBeLessThan(1);
+
+  await Queue.drag({ dx: 100, dy: 4, release: true });
+  await expect(sheet).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/tab=review/u);
+});
+
+test('on a phone a vertical drag never moves the row or opens the sheet', async () => {
+  await page.setViewportSize(phone);
+  await page.goto('/github?tab=review');
+  await page.locator('.queue[data-ready]').waitFor();
+
+  await Queue.drag({ dx: 6, dy: 120, release: false });
+  expect(await Queue.swipeX()).toBe(0);
+  await Queue.drag({ dx: 6, dy: 120, release: true });
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await Queue.swipeX()).toBe(0);
 });
 
 test('on a phone a tap opens the Dash pull request view, with no sideways scroll', async () => {

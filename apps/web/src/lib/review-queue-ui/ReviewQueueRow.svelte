@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { getCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
   import SnoozePicker from '#lib/review-queue-ui/SnoozePicker.svelte';
   import type { SnoozeOption } from '#lib/review-queue/snooze-times.ts';
+  import { SwipeGesture } from '#lib/review-queue/swipe-gesture.ts';
 
   let {
     row,
@@ -26,10 +28,92 @@
   } = $props();
 
   const inspector = getCheckInspector();
+  const gesture = new SwipeGesture();
+  /** How long after a swipe the browser's trailing click is still ignored. */
+  const clickGraceMs = 400;
+
+  let rowElement = $state<HTMLElement>();
+  let dragging = $state(false);
+  let dragOffset = $state(0);
+  /** Where the row rests while the picker it opened is up. */
+  let heldOffset = $state(0);
+  let swipedAt = 0;
+
+  let swipeOffset = $derived(
+    dragging ? dragOffset : pickerOpen ? heldOffset : 0,
+  );
+
+  onMount(() => {
+    const element = rowElement;
+    if (element === undefined) return;
+
+    const onStart = (event: TouchEvent): void => {
+      swipedAt = 0;
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || touch === undefined) {
+        gesture.cancel();
+        dragging = false;
+        return;
+      }
+      gesture.begin({ x: touch.clientX, y: touch.clientY });
+    };
+    const onMove = (event: TouchEvent): void => {
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || touch === undefined) {
+        gesture.cancel();
+        dragging = false;
+        return;
+      }
+      gesture.move({ x: touch.clientX, y: touch.clientY });
+      dragging = gesture.phase === 'horizontal';
+      dragOffset = gesture.offset;
+    };
+    const onEnd = (): void => {
+      const wasHorizontal = gesture.phase === 'horizontal';
+      const offset = gesture.offset;
+      const snooze = gesture.end();
+      dragging = false;
+      if (wasHorizontal) swipedAt = Date.now();
+      if (snooze) {
+        heldOffset = offset;
+        pickerOpen = true;
+      }
+    };
+    const onCancel = (): void => {
+      gesture.cancel();
+      dragging = false;
+    };
+    const onClick = (event: MouseEvent): void => {
+      if (Date.now() - swipedAt > clickGraceMs) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    element.addEventListener('touchstart', onStart, { passive: true });
+    element.addEventListener('touchmove', onMove, { passive: true });
+    element.addEventListener('touchend', onEnd, { passive: true });
+    element.addEventListener('touchcancel', onCancel, { passive: true });
+    element.addEventListener('click', onClick, { capture: true });
+    return () => {
+      element.removeEventListener('touchstart', onStart);
+      element.removeEventListener('touchmove', onMove);
+      element.removeEventListener('touchend', onEnd);
+      element.removeEventListener('touchcancel', onCancel);
+      element.removeEventListener('click', onClick, { capture: true });
+    };
+  });
 </script>
 
 <li>
-  <div class="row" class:selected aria-current={selected ? 'true' : undefined}>
+  <div
+    class="row"
+    class:selected
+    class:dragging
+    data-swipe-row
+    bind:this={rowElement}
+    aria-current={selected ? 'true' : undefined}
+    style:--swipe-x="{swipeOffset}px"
+  >
     <a class="text" {href}>
       <span class="title">{row.title}</span>
       {#if row.reason}
@@ -99,6 +183,10 @@
 </li>
 
 <style>
+  li {
+    overflow-x: clip;
+  }
+
   li:not(:first-child) {
     border-top: var(--border-divider) solid var(--line-divider);
   }
@@ -112,6 +200,14 @@
     min-height: var(--touch-target);
     padding: var(--density-row-block) var(--density-row-inline);
     color: var(--ink);
+    touch-action: pan-y;
+    transform: translateX(var(--swipe-x, 0));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .row:not(.dragging) {
+      transition: transform 0.2s ease;
+    }
   }
 
   .row:hover {

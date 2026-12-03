@@ -16,6 +16,7 @@ class Contexts {
         scrollTop: 0,
         scrollsHorizontally: false,
         isOverlay: false,
+        isSwipeRow: false,
         ...ancestor,
       })),
     };
@@ -90,6 +91,10 @@ describe('PullToRefreshGesture where a pull may start', () => {
       Contexts.atTop([{ scrollsHorizontally: true }]),
     ],
     ['the touch is inside an overlay', Contexts.atTop([{ isOverlay: true }])],
+    [
+      'the touch is on a swipeable queue row',
+      Contexts.atTop([{}, { isSwipeRow: true }]),
+    ],
   ])('does not start when %s', (_name, context) => {
     const gesture = new PullToRefreshGesture();
 

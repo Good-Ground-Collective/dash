@@ -26,6 +26,8 @@ export interface PullAncestor {
   readonly scrollTop: number;
   readonly scrollsHorizontally: boolean;
   readonly isOverlay: boolean;
+  /** Whether this is a queue row, where a sideways swipe snoozes and a pull must not begin. */
+  readonly isSwipeRow: boolean;
 }
 
 /** What the page looked like under the finger when it landed. */
@@ -122,7 +124,8 @@ export class PullToRefreshGesture {
       (ancestor) =>
         ancestor.scrollTop <= 0 &&
         !ancestor.scrollsHorizontally &&
-        !ancestor.isOverlay,
+        !ancestor.isOverlay &&
+        !ancestor.isSwipeRow,
     );
   }
 }
