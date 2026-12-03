@@ -164,8 +164,7 @@ describe('GithubFeedView account filter', () => {
   it('treats an empty account as no filter', () => {
     const view = new GithubFeedView({ feed, account: '  ' });
 
-    expect(view.unknownAccount).toBeNull();
-    expect(view.account).toBeNull();
+    expect([view.unknownAccount, view.account]).toEqual([null, null]);
   });
 });
 
@@ -193,7 +192,9 @@ describe('GithubFeedView account filter by membership', () => {
 });
 
 describe('GithubFeedView.tabOf', () => {
-  it('falls back to the review tab when the value is missing or unknown', () => {
+  it('reads any tab key, and falls back to review when it is missing or unknown', () => {
+    expect(GithubFeedView.tabOf('ci')).toBe('ci');
+    expect(GithubFeedView.tabOf('assigned')).toBe('assigned');
     expect(GithubFeedView.tabOf(null)).toBe('review');
     expect(GithubFeedView.tabOf('nonsense')).toBe('review');
   });
@@ -242,7 +243,6 @@ describe('GithubFeedView tabs', () => {
   it('defaults to review for a missing or unknown tab', () => {
     expect(new GithubFeedView({ feed }).tab).toBe('review');
     expect(new GithubFeedView({ feed, tab: 'bogus' }).tab).toBe('review');
-    expect(new GithubFeedView({ feed, tab: null }).tab).toBe('review');
   });
 
   it('builds the tab links without an account when none is chosen', () => {

@@ -1,6 +1,6 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
-import { phone } from './support/layout/tap-targets.ts';
+import { desktop, phone } from './support/layout/tap-targets.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
 import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
@@ -34,8 +34,6 @@ const sampleAccounts = [
 test.describe.configure({ mode: 'serial' });
 
 let missionControl = '';
-
-const desktop = { width: 1280, height: 720 };
 
 /** Captures each screen into the test report, for review across every theme and mode. Pixel baselines come later. */
 class Screens {

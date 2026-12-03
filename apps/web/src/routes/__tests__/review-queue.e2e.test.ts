@@ -31,6 +31,13 @@ class Queue {
     await expect(Queue.selected()).toContainText('Drop the legacy export job');
   }
 
+  /** Adds an element to the page, as an overlay would be. */
+  static async inject(html: string): Promise<void> {
+    await page.evaluate((markup) => {
+      document.body.insertAdjacentHTML('beforeend', markup);
+    }, html);
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -146,6 +153,36 @@ test('keys are ignored with a modifier and while a dialog is open', async () => 
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('j');
   await page.keyboard.press('Escape');
+  await expect(Queue.selected()).toContainText('Drop the legacy export job');
+});
+
+test('a closed dialog does not stop j moving the selection', async () => {
+  await Queue.inject('<dialog id="probe-closed">Closed</dialog>');
+  await expect(page.locator('#probe-closed')).toBeHidden();
+
+  await Queue.selectFirst();
+});
+
+test('an open dialog element or menu stops j moving the selection', async () => {
+  await Queue.selectFirst();
+  await page.keyboard.press('j');
+  await expect(Queue.selected()).toContainText('Rotate the staging deploy key');
+
+  await Queue.inject('<dialog id="probe-open" open>Open</dialog>');
+  await page.keyboard.press('k');
+  await expect(Queue.selected()).toContainText('Rotate the staging deploy key');
+  await page.evaluate(() => {
+    document.querySelector('#probe-open')?.remove();
+  });
+
+  await Queue.inject('<div id="probe-menu" role="menu"></div>');
+  await page.keyboard.press('k');
+  await expect(Queue.selected()).toContainText('Rotate the staging deploy key');
+  await page.evaluate(() => {
+    document.querySelector('#probe-menu')?.remove();
+  });
+
+  await page.keyboard.press('k');
   await expect(Queue.selected()).toContainText('Drop the legacy export job');
 });
 

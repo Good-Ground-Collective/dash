@@ -1,9 +1,7 @@
 import { expect } from '@playwright/test';
-import { phone } from '#support/layout/tap-targets.ts';
+import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from './capture-props.ts';
 import { ScreenShot } from './screen-shot.ts';
-
-const desktop = { width: 1280, height: 720 };
 
 /** The CI tab with every square state, a tile's slide-out, and both on a phone. */
 export class CiTabCapture {

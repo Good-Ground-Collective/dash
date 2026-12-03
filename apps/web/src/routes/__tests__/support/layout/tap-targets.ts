@@ -3,6 +3,9 @@ import { expect, type Locator } from '@playwright/test';
 /** The phone width the v1 regression pass looked at. */
 export const phone = { width: 390, height: 844 } as const;
 
+/** The desktop viewport the visual captures and layout checks use. */
+export const desktop = { width: 1280, height: 720 } as const;
+
 /** The smallest height a control can have and still be a comfortable tap. */
 const minimumTapHeight = 44;
 
