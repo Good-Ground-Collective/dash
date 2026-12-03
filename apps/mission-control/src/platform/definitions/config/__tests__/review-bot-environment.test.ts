@@ -34,4 +34,14 @@ describe('ReviewBotEnvironment through AppConfig', () => {
 
     expect(config.reviewBotLogin).toBe('acme-reviewer');
   });
+
+  it.each(['[bot]', '   ', ' [bot] '])(
+    'rejects %j, naming GITHUB_REVIEW_BOT_LOGIN',
+    (login) => {
+      expect(
+        () =>
+          new AppConfig({ ...developmentEnv, GITHUB_REVIEW_BOT_LOGIN: login }),
+      ).toThrow(/GITHUB_REVIEW_BOT_LOGIN/u);
+    },
+  );
 });
