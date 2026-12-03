@@ -38,16 +38,19 @@ export class FeedRoutes {
         if (userId === null) {
           throw new FeedSignInRequiredError();
         }
+
         const [records, rules, overrides, snoozes] = await Promise.all([
           this.reader.recordsFor({ connectedBy: userId }),
           this.checks.rulesFor({ userId }),
           this.checks.overridesFor({ userId }),
           this.snoozes.activeFor({ userId, now: new Date() }),
         ]);
+
         const feed = GithubFeedAssembly.assemble(records, {
           policy: new WatchedCheckPolicy({ rules, overrides }),
           snoozes,
         });
+
         try {
           await this.snoozes.forgetMoved({
             userId,
@@ -62,6 +65,7 @@ export class FeedRoutes {
             'Could not forget review snoozes whose head moved; the feed is unaffected',
           );
         }
+
         return feed;
       },
     );
