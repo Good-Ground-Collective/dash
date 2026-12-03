@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { type SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpReviewSnoozes } from '#lib/api/review-snoozes/review-snoozes.ts';
@@ -19,6 +19,7 @@
     groups: feedGroups,
     fromBots: feedFromBots,
     snoozed: feedSnoozed,
+    overrides,
     now,
     timeZone,
   }: {
@@ -26,13 +27,14 @@
     /** The requests from bot accounts, shown in the collapsed Dependency updates section. */
     fromBots: FeedRow[];
     snoozed: FeedRow[];
+    /** The person's own snoozes and unsnoozes, owned by the page so the tab count follows them too. */
+    overrides: SvelteMap<string, SnoozeOverride>;
     /** The page clock: a snooze ending at or before it has lapsed, and its row is back in its group. */
     now: Date;
     timeZone: string;
   } = $props();
 
   const snoozes = HttpReviewSnoozes.inBrowser({ baseUrl: API_BASE_URL });
-  const overrides = new SvelteMap<string, SnoozeOverride>();
   const snoozeFailures = new SvelteSet<string>();
   const unsnoozeFailures = new SvelteSet<string>();
 

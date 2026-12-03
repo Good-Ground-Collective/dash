@@ -1,5 +1,6 @@
 import type { FeedGroup } from '#lib/github-feed/feed-view.ts';
 import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
+import type { ReviewQueueRowSet } from '#lib/review-queue/review-queue-rows.ts';
 import {
   reviewGroupCopy,
   reviewGroupKeys,
@@ -13,6 +14,12 @@ export interface SnoozeOverride {
   feedSaid: Date | null;
   /** The head the person acted on. A push replaces the head and the server's snooze with it, so a row on another head is no longer the one the person snoozed or unsnoozed. */
   headSha: string;
+}
+
+/** The rows asleep at a clock, soonest to wake first with their wake time, and the rows awake. */
+interface SnoozePartition {
+  asleep: { row: FeedRow; until: Date }[];
+  awake: FeedRow[];
 }
 
 export interface ReviewQueueContents {
@@ -53,7 +60,48 @@ export class ReviewQueueLayout {
     const { queue, overrides, now } = props;
     if (overrides.size === 0) return queue;
 
-    const rows = ReviewQueueLayout.allRows(queue);
+    const { asleep, awake } = ReviewQueueLayout.partition({
+      rows: ReviewQueueLayout.allRows(queue),
+      overrides,
+      now,
+    });
+
+    return {
+      groups: ReviewQueueLayout.groupsOf(
+        awake.filter((row) => row.queue?.fromBot !== true),
+      ),
+      fromBots: ReviewQueueLayout.oldestFirst(
+        awake.filter((row) => row.queue?.fromBot === true),
+      ),
+      snoozed: asleep.map((entry) =>
+        ReviewQueueLayout.withSnooze(entry.row, entry.until),
+      ),
+    };
+  }
+
+  /** How many requests sit in the groups once the overrides are laid over the feed's `queue` at `now`: awake and not from a bot. This is the Review requests tab's count. */
+  static groupedCount(props: {
+    queue: ReviewQueueRowSet;
+    overrides: ReadonlyMap<string, SnoozeOverride>;
+    now: Date;
+  }): number {
+    const { queue, overrides, now } = props;
+    const rows = [
+      ...reviewGroupKeys.flatMap((key) => queue.byGroup[key]),
+      ...queue.fromBots,
+      ...queue.snoozed,
+    ];
+    return ReviewQueueLayout.partition({ rows, overrides, now }).awake.filter(
+      (row) => row.queue?.fromBot !== true,
+    ).length;
+  }
+
+  private static partition(props: {
+    rows: FeedRow[];
+    overrides: ReadonlyMap<string, SnoozeOverride>;
+    now: Date;
+  }): SnoozePartition {
+    const { rows, overrides, now } = props;
     const wakesAt = (row: FeedRow): Date | null => {
       const feedSays = row.queue?.feedSnoozedUntil ?? null;
       const override = overrides.get(row.id);
@@ -70,19 +118,7 @@ export class ReviewQueueLayout {
         (entry): entry is { row: FeedRow; until: Date } => entry.until !== null,
       )
       .toSorted((a, b) => a.until.getTime() - b.until.getTime());
-    const awake = rows.filter((row) => wakesAt(row) === null);
-
-    return {
-      groups: ReviewQueueLayout.groupsOf(
-        awake.filter((row) => row.queue?.fromBot !== true),
-      ),
-      fromBots: ReviewQueueLayout.oldestFirst(
-        awake.filter((row) => row.queue?.fromBot === true),
-      ),
-      snoozed: asleep.map((entry) =>
-        ReviewQueueLayout.withSnooze(entry.row, entry.until),
-      ),
-    };
+    return { asleep, awake: rows.filter((row) => wakesAt(row) === null) };
   }
 
   private static allRows(queue: ReviewQueueContents): FeedRow[] {

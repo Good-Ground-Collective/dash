@@ -257,3 +257,32 @@ describe('ReviewQueueLayout with the person’s own snoozes', () => {
     );
   });
 });
+
+describe('ReviewQueueLayout.groupedCount', () => {
+  const count = (overrides: [string, SnoozeOverride][]): number =>
+    ReviewQueueLayout.groupedCount({
+      queue: new GithubFeedView({ feed, now }).reviewQueue(),
+      overrides: new Map(overrides),
+      now,
+    });
+
+  it('matches the feed with no overrides, which is also what a failed snooze leaves', () => {
+    expect(count([])).toBe(2);
+  });
+
+  it('drops by one the moment a request is snoozed', () => {
+    expect(
+      count([
+        ['first', { snoozedUntil: later, feedSaid: null, headSha: 'abc123' }],
+      ]),
+    ).toBe(1);
+  });
+
+  it('rises by one the moment a request is unsnoozed', () => {
+    expect(
+      count([
+        ['asleep', { snoozedUntil: null, feedSaid: later, headSha: 'abc123' }],
+      ]),
+    ).toBe(3);
+  });
+});
