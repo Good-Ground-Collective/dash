@@ -78,6 +78,34 @@ describe('GithubPullDetails mapping', () => {
   });
 });
 
+describe('GithubPullDetails reviewers', () => {
+  it('names the reviewer ghost when the account is deleted', async () => {
+    const { details } = serving(
+      answering(
+        pullRequest({
+          latestOpinionatedReviews: connection([
+            {
+              state: 'CHANGES_REQUESTED',
+              submittedAt: '2026-12-01T12:00:00Z',
+              author: null,
+            },
+          ]),
+        }),
+      ),
+    );
+
+    const result = await details.read(query);
+
+    expect(result.reviewers).toEqual([
+      {
+        login: 'ghost',
+        state: 'CHANGES_REQUESTED',
+        submittedAt: '2026-12-01T12:00:00Z',
+      },
+    ]);
+  });
+});
+
 describe('GithubPullDetails requests', () => {
   it('sends the named query with variables only, as the installation, selecting rateLimit', async () => {
     const { github, details } = serving(answering(pullRequest()));

@@ -38,8 +38,8 @@ const githubPullDetailsPropsSchema = githubAppConfigSchema
  * FORBIDDEN answer is the App lacking the permission, and a spent budget is rate limiting.
  *
  * These on-demand reads are deliberately exempt from `GithubReadBudget`'s low-budget guard:
- * each is a single query, and the caller caches it (the Mission Control reader, 60 s). The
- * meter here only validates and records `rateLimit`.
+ * each is a single query, so callers are expected to cache the result. The meter here only
+ * validates and records `rateLimit`.
  */
 export class GithubPullDetails implements PullRequestDetailsReader {
   private readonly graphql: GithubGraphql;
