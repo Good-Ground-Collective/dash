@@ -61,6 +61,7 @@ describe('a review request the person snoozed', () => {
       pullRequestId: 'PR_1',
       headSha: 'sha1',
       until: anHourOn,
+      snoozedAt: fixedNow,
     });
 
     const feed = await ServedGithubFeed.feedOf(harness, adaId);
@@ -78,6 +79,7 @@ describe('a review request the person snoozed', () => {
       pullRequestId: 'PR_1',
       headSha: 'sha1',
       until: new Date(fixedNow.getTime() - 1000),
+      snoozedAt: fixedNow,
     });
 
     const feed = await ServedGithubFeed.feedOf(harness, adaId);
@@ -92,10 +94,47 @@ describe('a review request the person snoozed', () => {
       pullRequestId: 'PR_1',
       headSha: 'older',
       until: anHourOn,
+      snoozedAt: fixedNow,
     });
 
     const feed = await ServedGithubFeed.feedOf(harness, adaId);
 
     expect(feed.reviewRequests[0]?.snoozedUntil).toBeNull();
+  });
+});
+
+describe('a push ends a snooze for good', () => {
+  it('forgets the snooze, so going back to the snoozed commit does not bring it back', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.reviewSnoozes.snooze({
+      userId: adaId,
+      pullRequestId: 'PR_1',
+      headSha: 'older',
+      until: new Date(Date.now() + 3_600_000),
+      snoozedAt: fixedNow,
+    });
+
+    await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(
+      await harness.reviewSnoozes.activeFor({ userId: adaId, now: fixedNow }),
+    ).toEqual([]);
+  });
+
+  it('keeps a snooze for a pull request the feed does not show', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.reviewSnoozes.snooze({
+      userId: adaId,
+      pullRequestId: 'PR_GONE',
+      headSha: 'older',
+      until: new Date(Date.now() + 3_600_000),
+      snoozedAt: fixedNow,
+    });
+
+    await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(
+      await harness.reviewSnoozes.activeFor({ userId: adaId, now: fixedNow }),
+    ).toHaveLength(1);
   });
 });

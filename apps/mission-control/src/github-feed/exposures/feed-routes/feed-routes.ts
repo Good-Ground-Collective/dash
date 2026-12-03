@@ -6,6 +6,7 @@ import type { GithubRecordReader } from '#src/github-feed/repositories/github-re
 import type { ReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
+import { SnoozedReviewRequests } from '#src/github-feed/services/review-snoozes/snoozed-review-requests.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
@@ -43,10 +44,18 @@ export class FeedRoutes {
           this.checks.overridesFor({ userId }),
           this.snoozes.activeFor({ userId, now: new Date() }),
         ]);
-        return GithubFeedAssembly.assemble(records, {
+        const feed = GithubFeedAssembly.assemble(records, {
           policy: new WatchedCheckPolicy({ rules, overrides }),
           snoozes,
         });
+        await this.snoozes.forgetMoved({
+          userId,
+          snoozes: SnoozedReviewRequests.moved({
+            requests: feed.reviewRequests,
+            snoozes,
+          }),
+        });
+        return feed;
       },
     );
   }

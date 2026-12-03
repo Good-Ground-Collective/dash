@@ -142,3 +142,25 @@ export class ReconcileOutsideWorkflowError extends Error {
     super('A connection read ran outside a DBOS workflow');
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ReviewSnoozeSignInRequiredError extends Error {
+  override name = 'ReviewSnoozeSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to snooze review requests.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ReviewSnoozeInPastError extends Error {
+  override name = 'ReviewSnoozeInPastError';
+  readonly statusCode = 400;
+  readonly code = 'SNOOZE_IN_PAST';
+
+  constructor() {
+    super('A snooze has to end in the future.');
+  }
+}
