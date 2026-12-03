@@ -80,34 +80,32 @@ describe('GithubFeedView status', () => {
 });
 
 describe('GithubFeedView tab bodies', () => {
-  it('lists review requests oldest first by created time, with each checks state', () => {
+  it('lists review requests oldest first, with each checks state', () => {
     const failing = {
       state: 'failure',
       success: 1,
       failure: 1,
       pending: 0,
     } as const;
-    const view = new GithubFeedView({
+    const [group] = new GithubFeedView({
       feed: SampleFeed.feed({
         reviewRequests: [
           SampleFeed.asked({ id: 'recent', createdAt: new Date('2026-11-26') }),
           SampleFeed.asked({
             id: 'oldest',
             createdAt: new Date('2026-11-01'),
-            updatedAt: new Date('2026-11-27T11:00:00Z'),
             checks: failing,
           }),
         ],
       }),
-    });
+    }).groups;
 
-    expect(view.groups[0]?.rows.map((row) => row.id)).toEqual([
-      'oldest',
-      'recent',
-    ]);
-    const [pill] = view.groups[0]?.rows[0]?.badges ?? [];
+    expect(group?.title).toBe('Needs a human');
+    expect(group?.rows.map((row) => row.id)).toEqual(['oldest', 'recent']);
+    const [pill] = group?.rows[0]?.badges ?? [];
     expect(pill).toMatchObject({ label: '1 check failing', tone: 'bad' });
     expect(pill?.action?.checks).toHaveLength(1);
+    expect(group?.rows[0]?.reason).toBe('Checks failing');
   });
 
   it('titles My PRs groups in order, hiding empty ones, or shows one empty card', () => {

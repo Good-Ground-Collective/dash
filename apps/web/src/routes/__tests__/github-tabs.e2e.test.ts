@@ -146,15 +146,23 @@ test('the account filter and the tab combine, each surviving the other', async (
   const tabs = page.getByRole('navigation', { name: 'GitHub views' });
   await tabs.getByRole('link', { name: /^Review requests/u }).click();
   await expect(page).toHaveURL('/github?account=night-shift&tab=review');
-  await expect(Feed.group('Review requests').getByRole('listitem')).toHaveCount(
+  await expect(Feed.group('Needs a human').getByRole('listitem')).toHaveCount(
     1,
   );
+  await expect(Feed.group('Bot approved / skim')).toHaveCount(0);
+  await expect(Feed.group('Waiting on author')).toHaveCount(0);
 
   await filter.getByRole('link', { name: 'All accounts' }).click();
   await expect(page).toHaveURL('/github?tab=review');
-  await expect(Feed.group('Review requests').getByRole('listitem')).toHaveCount(
-    4,
+  await expect(Feed.group('Needs a human').getByRole('listitem')).toHaveCount(
+    2,
   );
+  await expect(
+    Feed.group('Bot approved / skim').getByRole('listitem'),
+  ).toHaveCount(1);
+  await expect(
+    Feed.group('Waiting on author').getByRole('listitem'),
+  ).toHaveCount(1);
 });
 
 test('the header’s relative time moves on after a minute without a reload', async () => {
