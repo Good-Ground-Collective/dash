@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
 import { GithubPullDetailsStub } from './pull-details/github-pull-details-stub.ts';
-import { GithubReviewBotsStub } from './review-bots/github-review-bots-stub.ts';
+import { GithubConnectionListsStub } from './connection-lists/github-connection-lists-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 import { GithubGuestsStub } from './guests/github-guests-stub.ts';
 import { ProjectsTokenStub } from './projects-token-stub.ts';
@@ -32,7 +32,7 @@ const publicMemberships = ['initech'];
  * to the web app with the `connect=` result Mission Control's callbacks send. Avatars are small
  * SVGs served here, so the page never calls GitHub. `POST /__stub/scenario?name=…` picks
  * whether the person has authorized yet, or whether listing fails. `/accounts/lookup` finds the
- * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, `/pulls/:id` is `GithubPullDetailsStub`, `/watched-checks` is `GithubWatchedChecksStub`, and `/connections/:id/review-bots` is `GithubReviewBotsStub`.
+ * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, `/pulls/:id` is `GithubPullDetailsStub`, `/watched-checks` is `GithubWatchedChecksStub`, and `/connections/:id/review-bots` and `/connections/:id/ticket-links` are `GithubConnectionListsStub`.
  */
 export class GithubStub {
   private readonly webOrigin: () => string;
@@ -41,7 +41,7 @@ export class GithubStub {
   /** Numbers each lookup's install link, standing in for the fresh signed state Mission Control gives it. */
   private lookups = 0;
   private readonly watched = new GithubWatchedChecksStub();
-  private readonly reviewBots = new GithubReviewBotsStub();
+  private readonly connectionLists = new GithubConnectionListsStub();
   private readonly projectsTokens = new ProjectsTokenStub();
   private readonly guests = new GithubGuestsStub();
   private readonly pullDetails = new GithubPullDetailsStub();
@@ -61,7 +61,7 @@ export class GithubStub {
     this.feed.reset();
     this.pullDetails.reset();
     this.watched.reset();
-    this.reviewBots.reset();
+    this.connectionLists.reset();
     this.projectsTokens.reset();
     this.guests.reset();
   }
@@ -172,7 +172,7 @@ export class GithubStub {
     const token =
       this.projectsTokens.reply(call) ??
       this.guests.reply(call) ??
-      this.reviewBots.reply(call);
+      this.connectionLists.reply(call);
     if (token !== null) {
       return token;
     }
