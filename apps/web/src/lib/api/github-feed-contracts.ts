@@ -127,6 +127,8 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
       pending: z.number().int(),
     })
     .nullable(),
+  /** True when GitHub refused to show the checks, so null `checks` is unknown, not none. */
+  checksUnreadable: z.boolean().default(false),
   size: z
     .object({
       additions: z.number().int(),

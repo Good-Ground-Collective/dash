@@ -204,6 +204,7 @@ describe('GithubGuestActivityFeed checks', () => {
       failure: 1,
       pending: 1,
     });
+    expect(activity.authoredPullRequests[0]?.checksUnreadable).toBe(false);
     expect(activity.checks).toEqual([
       expect.objectContaining({
         subjectKind: 'pull_request',
@@ -227,26 +228,6 @@ describe('GithubGuestActivityFeed checks', () => {
         conclusion: 'failure',
       },
     ]);
-  });
-
-  it('shows a pull request with no checks permission as having none', async () => {
-    const acme = new AcmeWidgetsGithub();
-    const refused = {
-      status: 403,
-      body: { message: 'Resource not accessible' },
-    };
-    for (const path of [
-      `${apiRepo}/commits/${headSha}/check-runs`,
-      `${apiRepo}/commits/${headSha}/status`,
-      `${apiRepo}/actions/runs`,
-    ]) {
-      acme.github.on({ method: 'GET', path, reply: refused });
-    }
-
-    const activity = await acme.read();
-
-    expect(activity.authoredPullRequests[0]?.checks).toBeNull();
-    expect(activity.failedRuns).toEqual([]);
   });
 });
 

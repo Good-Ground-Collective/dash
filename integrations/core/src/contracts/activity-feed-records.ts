@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { externalRecordSchema } from '#src/contracts/external-record.ts';
 import { readBudgetFields } from '#src/contracts/read-budget/read-budget-report.ts';
 import { activityMergeStateSchema } from '#src/contracts/activity-pull-request/activity-merge-state.ts';
+import type { activityChecksSchema } from '#src/contracts/activity-pull-request/activity-pull-request-checks-records.ts';
+import { activityPullRequestChecksFields } from '#src/contracts/activity-pull-request/activity-pull-request-checks-records.ts';
 import {
   activityLatestReviewsSchema,
   activityPullRequestSizeSchema,
@@ -54,13 +56,6 @@ export const activityRepositorySchema = externalRecordSchema.extend({
     .nullable()
     .describe('Null for an empty repository.'),
   archived: z.boolean(),
-});
-
-export const activityChecksSchema = z.object({
-  state: checkStateSchema,
-  success: z.int().nonnegative(),
-  failure: z.int().nonnegative(),
-  pending: z.int().nonnegative(),
 });
 
 export const activityCheckStateSchema = z.enum([
@@ -172,9 +167,7 @@ export const activityPullRequestSchema = externalRecordSchema.extend({
   headRef: z.string().min(1),
   headSha: z.string().min(1),
   requestedReviewers: z.array(activityReviewerSchema),
-  checks: activityChecksSchema
-    .nullable()
-    .describe('Null when the head commit has no checks.'),
+  ...activityPullRequestChecksFields,
   size: activityPullRequestSizeSchema
     .nullable()
     .describe('Null when the provider does not report one.'),

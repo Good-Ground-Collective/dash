@@ -188,3 +188,56 @@ describe('EtagGithubConditionalReads refusals', () => {
     });
   });
 });
+
+describe('EtagGithubConditionalReads getOrRefusal', () => {
+  const read = (reading: Reading) =>
+    reading.reads.getOrRefusal({
+      scope: connectionId,
+      route: 'GET /user',
+      token: 'github_pat_fake',
+      schema: userSchema,
+    });
+
+  it('answers what it read', async () => {
+    const reading = new Reading();
+    reading.github.on({
+      method: 'GET',
+      path: '/user',
+      reply: { body: { login: 'ada-example' } },
+    });
+
+    await expect(read(reading)).resolves.toMatchObject({
+      outcome: 'read',
+      data: { login: 'ada-example' },
+    });
+  });
+
+  it('tells a refusal (403) from an absence (404)', async () => {
+    const refused = new Reading();
+    refused.github.on({
+      method: 'GET',
+      path: '/user',
+      reply: { status: 403, body: { message: 'Resource not accessible' } },
+    });
+    const absent = new Reading();
+    absent.github.on({
+      method: 'GET',
+      path: '/user',
+      reply: { status: 404, body: { message: 'Not Found' } },
+    });
+
+    await expect(read(refused)).resolves.toEqual({ outcome: 'refused' });
+    await expect(read(absent)).resolves.toEqual({ outcome: 'absent' });
+  });
+
+  it('still throws a rejected token', async () => {
+    const reading = new Reading();
+    reading.github.on({
+      method: 'GET',
+      path: '/user',
+      reply: { status: 401, body: { message: 'Bad credentials' } },
+    });
+
+    await expect(read(reading)).rejects.toBeInstanceOf(GuestTokenRejectedError);
+  });
+});

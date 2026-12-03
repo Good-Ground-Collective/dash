@@ -147,3 +147,28 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader unreadable checks',
+  () => {
+    it('stores whether a pull request’s checks were unreadable and reads it back', async () => {
+      const [first, ...rest] = merged.pullRequests;
+      const stored = await Stored.write({
+        records: {
+          ...merged,
+          pullRequests: [{ ...first!, checksUnreadable: true }, ...rest],
+        },
+        at: fixedNow,
+      });
+
+      expect(
+        stored?.pullRequests.find(({ nodeId }) => nodeId === first!.nodeId),
+      ).toMatchObject({ checksUnreadable: true });
+      expect(
+        stored?.pullRequests
+          .filter(({ nodeId }) => nodeId !== first!.nodeId)
+          .every(({ checksUnreadable }) => !checksUnreadable),
+      ).toBe(true);
+    });
+  },
+);

@@ -1,0 +1,1 @@
+ALTER TABLE "github_pull_request" ADD COLUMN "checks_unreadable" boolean DEFAULT false NOT NULL;

@@ -80,6 +80,11 @@ export const githubPullRequestRecordSchema = z.object({
   authorIsBot: z.boolean(),
   headRef: z.string().min(1),
   headSha: z.string().min(1),
+  checksUnreadable: z
+    .boolean()
+    .describe(
+      'True when the provider refused to show the head commit’s checks to the connection that read it, so no rollup means unknown rather than none.',
+    ),
   additions: z
     .int()
     .nonnegative()
