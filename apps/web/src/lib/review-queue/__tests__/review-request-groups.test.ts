@@ -222,7 +222,14 @@ describe('ReviewRequestGroups.sizeChip', () => {
 
 describe('the review tab built from ReviewRequestGroups', () => {
   const view = (reviewRequests: GithubFeedPullRequest[]): GithubFeedView =>
-    new GithubFeedView({ feed: SampleFeed.feed({ reviewRequests }) });
+    new GithubFeedView({
+      feed: SampleFeed.feed({
+        reviewRequests: reviewRequests.map((pull) => ({
+          ...pull,
+          snoozedUntil: null,
+        })),
+      }),
+    });
   const at = (day: string): Date => new Date(`2026-11-${day}`);
 
   it('shows the groups in order, oldest first within each, with the count of every request', () => {

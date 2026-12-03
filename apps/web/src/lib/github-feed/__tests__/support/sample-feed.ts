@@ -65,6 +65,12 @@ export class SampleFeed {
     };
   }
 
+  static asked(
+    overrides: Partial<GithubFeed['reviewRequests'][number]> = {},
+  ): GithubFeed['reviewRequests'][number] {
+    return { ...SampleFeed.pull(), snoozedUntil: null, ...overrides };
+  }
+
   static myPull(
     overrides: Partial<GithubFeedMyPullRequest> = {},
   ): GithubFeedMyPullRequest {
