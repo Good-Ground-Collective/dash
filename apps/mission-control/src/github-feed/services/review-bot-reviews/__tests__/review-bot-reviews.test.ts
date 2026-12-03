@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { ReviewBotReviews } from '#src/github-feed/services/review-bot-reviews/review-bot-reviews.ts';
 
-const botLogin = 'ggc-flight-rules-review';
 const review = {
-  login: botLogin,
+  login: 'acme-review-bot',
+  bot: true,
   state: 'APPROVED',
   commitSha: 'sha1',
   submittedAt: '2026-11-26T11:00:00Z',
@@ -16,30 +16,34 @@ class Reviewed {
   static by(latestReviews: ActivityPullRequest['latestReviews']) {
     return ReviewBotReviews.of({
       pullRequest: GithubFeedFixtures.pullRequest({ number: 1, latestReviews }),
-      reviewBotLogin: botLogin,
     });
   }
 }
 
 describe('ReviewBotReviews', () => {
-  it.each([botLogin, `${botLogin}[bot]`, 'GGC-Flight-Rules-Review[bot]'])(
-    'picks the bot’s review out of the reviewers by its login %s',
-    (login) => {
-      const records = Reviewed.by([
-        { ...review, login: 'grace', state: 'CHANGES_REQUESTED' },
-        { ...review, login },
-      ]);
+  it('keeps the review of every bot reviewer, each under its normalised login', () => {
+    const records = Reviewed.by([
+      review,
+      { ...review, login: 'Octo-Review-Bot[bot]', state: 'CHANGES_REQUESTED' },
+    ]);
 
-      expect(records).toEqual([
-        {
-          pullRequestNodeId: 'PR_1',
-          headSha: 'sha1',
-          state: 'approved',
-          submittedAt: '2026-11-26T11:00:00.000Z',
-        },
-      ]);
-    },
-  );
+    expect(records).toEqual([
+      {
+        pullRequestNodeId: 'PR_1',
+        reviewerLogin: 'acme-review-bot',
+        headSha: 'sha1',
+        state: 'approved',
+        submittedAt: '2026-11-26T11:00:00.000Z',
+      },
+      {
+        pullRequestNodeId: 'PR_1',
+        reviewerLogin: 'octo-review-bot',
+        headSha: 'sha1',
+        state: 'changes_requested',
+        submittedAt: '2026-11-26T11:00:00.000Z',
+      },
+    ]);
+  });
 
   it.each([
     ['approved', 'APPROVED'],
@@ -51,8 +55,10 @@ describe('ReviewBotReviews', () => {
     );
   });
 
-  it('ignores reviewers other than the bot', () => {
-    expect(Reviewed.by([{ ...review, login: 'grace' }])).toEqual([]);
+  it('does not store a review by a person, whatever their login', () => {
+    expect(
+      Reviewed.by([{ ...review, login: 'acme-review-bot', bot: false }]),
+    ).toEqual([]);
   });
 
   it('has nothing when no one has reviewed', () => {

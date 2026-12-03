@@ -194,7 +194,7 @@ export const githubGuestPullSchema = z
 export const githubGuestReviewsSchema = z
   .array(
     z.object({
-      user: loginSchema.nullable(),
+      user: loginSchema.extend({ type: z.string().optional() }).nullable(),
       state: z.string(),
       commit_id: z.string().min(1).nullable(),
       submitted_at: z.iso.datetime({ offset: true }).nullish(),
@@ -204,6 +204,7 @@ export const githubGuestReviewsSchema = z
     reviews.flatMap((review) => {
       const parsed = activityReviewSchema.safeParse({
         login: review.user?.login ?? 'ghost',
+        bot: review.user?.type === 'Bot',
         state: review.state,
         commitSha: review.commit_id,
         submittedAt: review.submitted_at ?? undefined,

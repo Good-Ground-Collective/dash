@@ -24,12 +24,15 @@ export class FeedView {
   private readonly records: GithubRecords;
   private readonly repositories: ReadonlyMap<string, GithubRepositoryRecord>;
   private readonly policy: WatchedCheckPolicy;
+  private readonly reviewBots: ReadonlySet<string>;
 
   constructor(props: {
     connection: ConnectionRecords;
     policy: WatchedCheckPolicy;
+    reviewBots: readonly string[];
   }) {
     this.policy = props.policy;
+    this.reviewBots = new Set(props.reviewBots);
     this.connectionId = props.connection.connectionId;
     this.records = props.connection.records;
     this.repositories = new Map(
@@ -46,9 +49,7 @@ export class FeedView {
         rollup.pullRequestNodeId === record.nodeId &&
         rollup.headSha === record.headSha,
     );
-    const botReview = this.records.reviewBotReviews.find(
-      (review) => review.pullRequestNodeId === record.nodeId,
-    );
+    const botReview = this.botReview(record);
     return {
       ...this.item(record),
       updatedAt: record.updatedAt,
@@ -81,14 +82,7 @@ export class FeedView {
               pending: checks.pendingCount,
             },
       size: FeedView.size(record),
-      botReview:
-        botReview === undefined
-          ? null
-          : {
-              state: botReview.state,
-              submittedAt: botReview.submittedAt,
-              current: botReview.headSha === record.headSha,
-            },
+      botReview,
     };
   }
 
@@ -214,6 +208,29 @@ export class FeedView {
       prerelease: record.prerelease,
       publishedAt: record.publishedAt,
     };
+  }
+
+  /** The latest review by a listed bot on the current head, else the latest on an older head, else none. */
+  private botReview(
+    record: GithubPullRequestRecord,
+  ): GithubFeedPullRequest['botReview'] {
+    const [latest] = this.records.reviewBotReviews
+      .filter(
+        (review) =>
+          review.pullRequestNodeId === record.nodeId &&
+          this.reviewBots.has(review.reviewerLogin),
+      )
+      .map((review) => ({
+        state: review.state,
+        submittedAt: review.submittedAt,
+        current: review.headSha === record.headSha,
+      }))
+      .toSorted(
+        (left, right) =>
+          Number(right.current) - Number(left.current) ||
+          Date.parse(right.submittedAt) - Date.parse(left.submittedAt),
+      );
+    return latest ?? null;
   }
 
   /** A repository that went missing from a read still shows, by the URL's own path. */

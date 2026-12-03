@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
+import { GithubReviewBotsStub } from './review-bots/github-review-bots-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 import { GithubGuestsStub } from './guests/github-guests-stub.ts';
 import { ProjectsTokenStub } from './projects-token-stub.ts';
@@ -30,7 +31,7 @@ const publicMemberships = ['initech'];
  * to the web app with the `connect=` result Mission Control's callbacks send. Avatars are small
  * SVGs served here, so the page never calls GitHub. `POST /__stub/scenario?name=…` picks
  * whether the person has authorized yet, or whether listing fails. `/accounts/lookup` finds the
- * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, and `/watched-checks` is `GithubWatchedChecksStub`.
+ * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, and `/watched-checks` is `GithubWatchedChecksStub`, and `/connections/:id/review-bots` is `GithubReviewBotsStub`.
  */
 export class GithubStub {
   private readonly webOrigin: () => string;
@@ -39,6 +40,7 @@ export class GithubStub {
   /** Numbers each lookup's install link, standing in for the fresh signed state Mission Control gives it. */
   private lookups = 0;
   private readonly watched = new GithubWatchedChecksStub();
+  private readonly reviewBots = new GithubReviewBotsStub();
   private readonly projectsTokens = new ProjectsTokenStub();
   private readonly guests = new GithubGuestsStub();
   private readonly feed = new GithubFeedStub({ watched: this.watched });
@@ -56,6 +58,7 @@ export class GithubStub {
     this.lookups = 0;
     this.feed.reset();
     this.watched.reset();
+    this.reviewBots.reset();
     this.projectsTokens.reset();
     this.guests.reset();
   }
@@ -137,23 +140,9 @@ export class GithubStub {
   }): StubJson | null {
     const { page, url, signedIn, returnTo } = props;
     const origin = `http://${props.request.headers.host ?? 'localhost'}`;
-    const token = this.projectsTokens.reply({
-      method: props.request.method ?? 'GET',
-      pathname: url.pathname,
-      body: props.body,
-      signedIn,
-    });
-    if (token !== null) {
-      return token;
-    }
-    const guest = this.guests.reply({
-      method: props.request.method ?? 'GET',
-      pathname: url.pathname,
-      body: props.body,
-      signedIn,
-    });
-    if (guest !== null) {
-      return guest;
+    const connectionScoped = this.connectionScopedReply(props);
+    if (connectionScoped !== null) {
+      return connectionScoped;
     }
 
     if (page === '/check-jobs/123') {
@@ -184,6 +173,34 @@ export class GithubStub {
       });
     }
     return null;
+  }
+
+  /** The answers about one connection: its Projects token, its guest tokens and its review bots. */
+  private connectionScopedReply(props: {
+    request: IncomingMessage;
+    url: URL;
+    body: string;
+    signedIn: boolean;
+    page: string;
+  }): StubJson | null {
+    const { url, signedIn } = props;
+    const method = props.request.method ?? 'GET';
+    const request = {
+      method,
+      pathname: url.pathname,
+      body: props.body,
+      signedIn,
+    };
+    return (
+      this.projectsTokens.reply(request) ??
+      this.guests.reply(request) ??
+      this.reviewBots.serve({
+        method,
+        page: props.page,
+        body: props.body,
+        signedIn,
+      })
+    );
   }
 
   private list(props: {

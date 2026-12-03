@@ -22,7 +22,9 @@ const botReviewSchema = z
       ),
   })
   .nullable()
-  .describe('The review bot’s latest review. Null when it has left none.');
+  .describe(
+    'The latest review by one of the connection’s listed review bots. Null when none of them has left one.',
+  );
 
 /** What a feed pull request says about its size and the review bot's verdict. */
 export const githubFeedReviewFields = {

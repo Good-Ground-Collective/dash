@@ -14,6 +14,7 @@ class Branches {
   static of(policy: WatchedCheckPolicy) {
     const view = new FeedView({
       policy,
+      reviewBots: [],
       connection: {
         connectionId: ownedId,
         kind: 'owned',
@@ -24,7 +25,6 @@ class Branches {
         lastError: null,
         truncated: false,
         records: ActivityRecords.from({
-          reviewBotLogin: 'ggc-flight-rules-review',
           activity: GithubFeedFixtures.activity(),
           viewerLogin: 'ada',
         }),
@@ -105,15 +105,18 @@ describe('FeedView default branch watching', () => {
 class Views {
   static records() {
     return ActivityRecords.from({
-      reviewBotLogin: 'ggc-flight-rules-review',
       activity: GithubFeedFixtures.activity(),
       viewerLogin: 'ada',
     });
   }
 
-  static of(overrides: Partial<GithubRecords>) {
+  static of(props: {
+    reviews?: GithubRecords['reviewBotReviews'];
+    reviewBots?: string[];
+  }) {
     return new FeedView({
       policy: new WatchedCheckPolicy(),
+      reviewBots: props.reviewBots ?? ['acme-review-bot'],
       connection: {
         connectionId: ownedId,
         kind: 'owned',
@@ -123,47 +126,166 @@ class Views {
         lastSyncedAt: '2026-11-26T12:00:00.000Z',
         lastError: null,
         truncated: false,
-        records: { ...Views.records(), ...overrides },
+        records: {
+          ...Views.records(),
+          reviewBotReviews: props.reviews ?? [],
+        },
       },
     });
   }
 
-  static botReviewOn(headSha: string): GithubRecords['reviewBotReviews'] {
-    return [
-      {
-        pullRequestNodeId: 'PR_1',
-        headSha,
-        state: 'changes_requested',
-        submittedAt: '2026-11-26T11:00:00.000Z',
-      },
-    ];
+  /** A review of pull request 1 by `reviewerLogin`, left on `headSha` at `hour` o'clock. */
+  static review(props: {
+    reviewerLogin: string;
+    headSha: string;
+    hour: number;
+    state?: 'approved' | 'changes_requested';
+  }): GithubRecords['reviewBotReviews'][number] {
+    return {
+      pullRequestNodeId: 'PR_1',
+      reviewerLogin: props.reviewerLogin,
+      headSha: props.headSha,
+      state: props.state ?? 'changes_requested',
+      submittedAt: `2026-11-26T${String(props.hour).padStart(2, '0')}:00:00.000Z`,
+    };
+  }
+
+  static verdict(view: FeedView) {
+    return view.pullRequest(Views.records().pullRequests[0]!).botReview;
   }
 }
 
-describe('FeedView pull request review bot verdict and size', () => {
-  const [pullRequest] = Views.records().pullRequests;
+describe('FeedView pull request bot verdict of a listed bot', () => {
+  it('is current when the review is on the head commit', () => {
+    const view = Views.of({
+      reviews: [
+        Views.review({
+          reviewerLogin: 'acme-review-bot',
+          headSha: 'sha1',
+          hour: 11,
+        }),
+      ],
+    });
 
-  it('reports the bot review as current when it is on the head commit', () => {
-    const view = Views.of({ reviewBotReviews: Views.botReviewOn('sha1') });
-
-    expect(view.pullRequest(pullRequest!).botReview).toEqual({
+    expect(Views.verdict(view)).toEqual({
       state: 'changes_requested',
       submittedAt: '2026-11-26T11:00:00.000Z',
       current: true,
     });
   });
 
-  it('reports the bot review as not current when it is on an older push', () => {
-    const view = Views.of({ reviewBotReviews: Views.botReviewOn('older') });
+  it('is not current when the review is on an older push', () => {
+    const view = Views.of({
+      reviews: [
+        Views.review({
+          reviewerLogin: 'acme-review-bot',
+          headSha: 'older',
+          hour: 11,
+        }),
+      ],
+    });
 
-    expect(view.pullRequest(pullRequest!).botReview?.current).toBe(false);
+    expect(Views.verdict(view)?.current).toBe(false);
   });
 
-  it('has no bot review when the bot left none', () => {
-    expect(Views.of({}).pullRequest(pullRequest!).botReview).toBeNull();
+  it('is none when no listed bot left a review', () => {
+    expect(Views.verdict(Views.of({}))).toBeNull();
   });
 
+  it.each([
+    ['a bot that is not on the list', ['acme-review-bot'], 'other-review-bot'],
+    ['any bot when the list is empty', [], 'acme-review-bot'],
+  ])('is none for %s', (_name, reviewBots, reviewerLogin) => {
+    const view = Views.of({
+      reviewBots,
+      reviews: [Views.review({ reviewerLogin, headSha: 'sha1', hour: 11 })],
+    });
+
+    expect(Views.verdict(view)).toBeNull();
+  });
+});
+
+describe('FeedView pull request bot verdict of several listed bots', () => {
+  const bots = ['acme-review-bot', 'octo-review-bot'];
+
+  it('prefers a review on the head over a later one on an older head', () => {
+    const view = Views.of({
+      reviewBots: bots,
+      reviews: [
+        Views.review({
+          reviewerLogin: 'acme-review-bot',
+          headSha: 'sha1',
+          hour: 9,
+          state: 'approved',
+        }),
+        Views.review({
+          reviewerLogin: 'octo-review-bot',
+          headSha: 'older',
+          hour: 11,
+        }),
+      ],
+    });
+
+    expect(Views.verdict(view)).toEqual({
+      state: 'approved',
+      submittedAt: '2026-11-26T09:00:00.000Z',
+      current: true,
+    });
+  });
+
+  it('takes the latest of the reviews on the head', () => {
+    const view = Views.of({
+      reviewBots: bots,
+      reviews: [
+        Views.review({
+          reviewerLogin: 'acme-review-bot',
+          headSha: 'sha1',
+          hour: 9,
+          state: 'approved',
+        }),
+        Views.review({
+          reviewerLogin: 'octo-review-bot',
+          headSha: 'sha1',
+          hour: 11,
+        }),
+      ],
+    });
+
+    expect(Views.verdict(view)?.state).toBe('changes_requested');
+  });
+});
+
+describe('FeedView pull request bot verdict of several bots on older heads', () => {
+  const bots = ['acme-review-bot', 'octo-review-bot'];
+
+  it('takes the latest review on older heads when none is on the head', () => {
+    const view = Views.of({
+      reviewBots: bots,
+      reviews: [
+        Views.review({
+          reviewerLogin: 'acme-review-bot',
+          headSha: 'older',
+          hour: 9,
+          state: 'approved',
+        }),
+        Views.review({
+          reviewerLogin: 'octo-review-bot',
+          headSha: 'oldest',
+          hour: 11,
+        }),
+      ],
+    });
+
+    expect(Views.verdict(view)).toMatchObject({
+      state: 'changes_requested',
+      current: false,
+    });
+  });
+});
+
+describe('FeedView pull request size', () => {
   it('reports the size, or null when any part of it is unknown', () => {
+    const [pullRequest] = Views.records().pullRequests;
     const view = Views.of({});
     const sized = {
       ...pullRequest!,

@@ -1,0 +1,96 @@
+import { z } from 'zod';
+
+import type { ReviewBotListResult } from '#src/github-feed/contracts/review-bot-login.ts';
+import { ReviewBotConnectionUnknownError } from '#src/github-feed/errors.ts';
+import type { ReviewBotRepository } from '#src/github-feed/repositories/review-bots/review-bot-repository.ts';
+
+const seededReviewBotListsPropsSchema = z.object({
+  bots: z.custom<ReviewBotRepository>(),
+  seedLogin: z
+    .string()
+    .min(1)
+    .describe(
+      'The normalised login a connection with no list of its own reviews by.',
+    ),
+});
+
+/** Which logins count as review bots on each GitHub connection. */
+export interface ReviewBotLists {
+  /** The logins of each of `connectionIds`: its saved list, or the seed default when it has none. */
+  forConnections(props: {
+    connectionIds: readonly string[];
+  }): Promise<Map<string, string[]>>;
+  /** The connection's list for the person who made it. Anyone else is told the connection is unknown. */
+  read(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<ReviewBotListResult>;
+  /** Replaces the whole list of a connection the person made. Anyone else is told the connection is unknown. */
+  replace(props: {
+    userId: string;
+    connectionId: string;
+    logins: string[];
+  }): Promise<ReviewBotListResult>;
+}
+
+export class SeededReviewBotLists implements ReviewBotLists {
+  private readonly bots: ReviewBotRepository;
+  private readonly seedLogin: string;
+
+  constructor(props: z.input<typeof seededReviewBotListsPropsSchema>) {
+    const parsed = seededReviewBotListsPropsSchema.parse(props);
+    this.bots = parsed.bots;
+    this.seedLogin = parsed.seedLogin;
+  }
+
+  async forConnections(props: {
+    connectionIds: readonly string[];
+  }): Promise<Map<string, string[]>> {
+    const saved = await this.bots.listsFor(props);
+
+    return new Map(
+      props.connectionIds.map((id) => [id, saved.get(id) ?? [this.seedLogin]]),
+    );
+  }
+
+  async read(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<ReviewBotListResult> {
+    await this.requireMadeBy(props);
+    const saved = (
+      await this.bots.listsFor({
+        connectionIds: [props.connectionId],
+      })
+    ).get(props.connectionId);
+
+    return saved === undefined
+      ? { logins: [this.seedLogin], saved: false }
+      : { logins: saved, saved: true };
+  }
+
+  async replace(props: {
+    userId: string;
+    connectionId: string;
+    logins: string[];
+  }): Promise<ReviewBotListResult> {
+    await this.requireMadeBy(props);
+    await this.bots.replace({
+      connectionId: props.connectionId,
+      logins: props.logins,
+    });
+
+    return { logins: props.logins, saved: true };
+  }
+
+  private async requireMadeBy(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<void> {
+    if (!(await this.bots.madeBy(props))) {
+      throw new ReviewBotConnectionUnknownError({
+        connectionId: props.connectionId,
+      });
+    }
+  }
+}

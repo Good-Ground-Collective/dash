@@ -75,6 +75,7 @@ describe('GithubActivityRecords pull request size and reviews', () => {
       read([
         reviewNode({
           author: 'octo-bot',
+          authorType: 'Bot',
           state: 'APPROVED',
           submittedAt: '2026-11-26T12:00:00Z',
           commitOid: 'abc123',
@@ -83,6 +84,7 @@ describe('GithubActivityRecords pull request size and reviews', () => {
     ).toEqual([
       {
         login: 'octo-bot',
+        bot: true,
         state: 'APPROVED',
         commitSha: 'abc123',
         submittedAt: '2026-11-26T12:00:00Z',
@@ -100,11 +102,18 @@ describe('GithubActivityRecords pull request reviews that are not verdicts', () 
       ),
     );
 
+  it('marks a review by a person as not a bot', () => {
+    expect(
+      read([reviewNode({ author: 'jdoe-reviewer', state: 'APPROVED' })])
+        .latestReviews,
+    ).toMatchObject([{ login: 'jdoe-reviewer', bot: false }]);
+  });
+
   it('has a null commit for a review whose commit GitHub no longer has, and ghost for a deleted reviewer', () => {
     expect(
       read([reviewNode({ author: null, state: 'COMMENTED', commitOid: null })])
         .latestReviews,
-    ).toMatchObject([{ login: 'ghost', commitSha: null }]);
+    ).toMatchObject([{ login: 'ghost', bot: false, commitSha: null }]);
   });
 
   it('drops reviews that are still pending', () => {

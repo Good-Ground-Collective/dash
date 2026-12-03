@@ -265,7 +265,6 @@ describe('GET /integrations/github/feed across connection kinds', () => {
       connectionId: guestId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({
-        reviewBotLogin: 'ggc-flight-rules-review',
         activity: GithubFeedFixtures.activity(),
         viewerLogin: 'ada',
       }),

@@ -52,7 +52,7 @@ class PullRequestFields {
     }
     ${
       props.withLatestReviews
-        ? `latestReviews(first: ${githubLatestReviewCount}) { nodes { author { login } state submittedAt commit { oid } } }`
+        ? `latestReviews(first: ${githubLatestReviewCount}) { nodes { author { __typename login } state submittedAt commit { oid } } }`
         : ''
     }
     reviewRequests(first: 10) {

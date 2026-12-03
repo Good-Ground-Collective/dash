@@ -8,7 +8,6 @@ import { ActivityRecords } from '#src/github-feed/services/activity-records/acti
 class Records {
   static of(activity: Activity = GithubFeedFixtures.activity()) {
     return ActivityRecords.from({
-      reviewBotLogin: 'ggc-flight-rules-review',
       activity,
       viewerLogin: 'ada',
     });
@@ -57,7 +56,6 @@ describe('ActivityRecords closing issues', () => {
       { repository: 'acme/docs', number: 12 },
     ];
     const records = ActivityRecords.from({
-      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...GithubFeedFixtures.activity(),
         mergedPullRequests: [
@@ -124,7 +122,6 @@ describe('ActivityRecords checks', () => {
     const activity = GithubFeedFixtures.activity();
 
     const records = ActivityRecords.from({
-      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...activity,
         defaultBranches: [],
@@ -165,7 +162,6 @@ class Deploys {
 
   static stored(checks: ActivityCheck[]) {
     return ActivityRecords.from({
-      reviewBotLogin: 'ggc-flight-rules-review',
       activity: { ...GithubFeedFixtures.activity(), checks },
       viewerLogin: 'ada',
     }).checks.filter(({ name }) => name === 'deploy');
@@ -216,7 +212,6 @@ describe('ActivityRecords default branch check truncation', () => {
   it('stores whether a default branch head has more checks than were read', () => {
     const activity = GithubFeedFixtures.activity();
     const records = ActivityRecords.from({
-      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...activity,
         defaultBranches: activity.defaultBranches.map((branch) => ({
@@ -264,7 +259,6 @@ describe('ActivityRecords duplicates', () => {
     const shared = GithubFeedFixtures.pullRequest({ number: 1 });
 
     const records = ActivityRecords.from({
-      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...activity,
         reviewRequests: [shared],

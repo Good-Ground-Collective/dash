@@ -6,7 +6,12 @@ import {
   reviewSnoozeResultSchema,
 } from '#src/github-feed/contracts/review-snoozes.ts';
 import { ReviewSnoozeSignInRequiredError } from '#src/github-feed/errors.ts';
-import type { ReviewSnoozes } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
+import type { ReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
+import {
+  PublishingReviewSnoozes,
+  type ReviewSnoozes,
+} from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 const snoozePath = '/integrations/github/review-requests/:pullRequestId/snooze';
@@ -64,5 +69,20 @@ export class ReviewSnoozeRoutes {
       throw new ReviewSnoozeSignInRequiredError();
     }
     return userId;
+  }
+
+  /** Snoozes stored in `snoozes` and announced to the person's devices through `liveEvents`. */
+  static publishing(props: {
+    snoozes: ReviewSnoozeRepository;
+    liveEvents: LiveEvents;
+    identity: Pick<Identity, 'session'>;
+  }): ReviewSnoozeRoutes {
+    return new ReviewSnoozeRoutes({
+      snoozes: new PublishingReviewSnoozes({
+        snoozes: props.snoozes,
+        liveEvents: props.liveEvents,
+      }),
+      identity: props.identity,
+    });
   }
 }

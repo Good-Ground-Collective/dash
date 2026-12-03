@@ -40,7 +40,6 @@ class Pulls {
       connectionId: props.connectionId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({
-        reviewBotLogin: 'ggc-flight-rules-review',
         activity: props.activity ?? GithubFeedFixtures.activity(),
         viewerLogin: 'ada',
       }),

@@ -109,7 +109,8 @@ export class GithubActivityRecords {
           ? []
           : [
               {
-                login: review.author,
+                login: review.author.login,
+                bot: review.author.bot,
                 state: review.state,
                 commitSha: review.commit?.oid ?? null,
                 submittedAt: review.submittedAt,

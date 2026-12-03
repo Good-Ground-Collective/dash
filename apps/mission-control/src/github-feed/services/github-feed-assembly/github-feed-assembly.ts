@@ -19,7 +19,7 @@ interface Item {
  * whatever its kind, and filters by the login each connection was read for. An item two
  * connections both see appears once and names every connection that saw it, so filtering by
  * either connection finds it. The policy says which default-branch checks count; with
- * none given, nothing is watched. Snoozes mark the review requests they cover.
+ * none given, nothing is watched. Snoozes mark the review requests they cover. Each connection's review bots choose its bot verdicts; a connection with none listed has none.
  */
 export class GithubFeedAssembly {
   static assemble(
@@ -27,22 +27,21 @@ export class GithubFeedAssembly {
     options: {
       policy?: WatchedCheckPolicy;
       snoozes?: readonly ReviewSnooze[];
+      reviewBots?: ReadonlyMap<string, readonly string[]>;
     } = {},
   ): GithubFeed {
-    const { policy = new WatchedCheckPolicy(), snoozes = [] } = options;
+    const {
+      policy = new WatchedCheckPolicy(),
+      snoozes = [],
+      reviewBots = new Map(),
+    } = options;
     const groups = connections.map((connection) =>
-      GithubFeedAssembly.groupsOf({ connection, policy }),
+      GithubFeedAssembly.groupsOf({ connection, policy, reviewBots }),
     );
     return {
-      connections: connections.map((connection) => ({
-        id: connection.connectionId,
-        accountLogin: connection.accountLogin,
-        kind: connection.kind,
-        accountKind: connection.accountKind,
-        lastSyncedAt: connection.lastSyncedAt,
-        lastError: connection.lastError,
-        truncated: connection.truncated,
-      })),
+      connections: connections.map((connection) =>
+        GithubFeedAssembly.summary(connection),
+      ),
       reviewRequests: SnoozedReviewRequests.of({
         requests: GithubFeedAssembly.newest({
           items: groups.flatMap((group) => group.reviewRequests),
@@ -81,9 +80,22 @@ export class GithubFeedAssembly {
     };
   }
 
+  private static summary(connection: ConnectionRecords) {
+    return {
+      id: connection.connectionId,
+      accountLogin: connection.accountLogin,
+      kind: connection.kind,
+      accountKind: connection.accountKind,
+      lastSyncedAt: connection.lastSyncedAt,
+      lastError: connection.lastError,
+      truncated: connection.truncated,
+    };
+  }
+
   private static groupsOf(props: {
     connection: ConnectionRecords;
     policy: WatchedCheckPolicy;
+    reviewBots: ReadonlyMap<string, readonly string[]>;
   }) {
     const { connection } = props;
     const { records, viewerLogin } = connection;
@@ -99,7 +111,11 @@ export class GithubFeedAssembly {
       );
     const requested = assigned('review_requested');
     const mine = assigned('assignee');
-    const view = new FeedView({ connection, policy: props.policy });
+    const view = new FeedView({
+      connection,
+      policy: props.policy,
+      reviewBots: props.reviewBots.get(connection.connectionId) ?? [],
+    });
 
     const open = records.pullRequests.filter(
       (pullRequest) => pullRequest.state === 'open',

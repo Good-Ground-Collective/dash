@@ -32,6 +32,7 @@ import {
   FakeGuestTokens,
 } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
+import { InMemoryReviewBots } from '#src/github-feed/repositories/review-bots/__tests__/support/in-memory-review-bots.ts';
 import { InMemoryReviewSnoozes } from '#src/github-feed/repositories/review-snoozes/__tests__/support/in-memory-review-snoozes.ts';
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
 import { InMemoryWatchedChecks } from '#src/github-feed/__tests__/support/in-memory-watched-checks.ts';
@@ -87,6 +88,7 @@ export class GithubFeedHarness {
   readonly syncRequests = new InMemorySyncRequestRepository();
   readonly watchedChecks = new InMemoryWatchedChecks();
   readonly reviewSnoozes = new InMemoryReviewSnoozes();
+  readonly reviewBots = new InMemoryReviewBots({ records: this.records });
   readonly needsYou = new InMemoryNeedsYouItems();
   readonly liveEvents = new InProcessLiveEvents();
   readonly published: LiveEvent[] = [];
@@ -126,6 +128,7 @@ export class GithubFeedHarness {
       syncRequests: this.syncRequests,
       watchedChecks: this.watchedChecks,
       reviewSnoozes: this.reviewSnoozes,
+      reviewBots: this.reviewBots,
       webhookEvents: this.webhookEvents,
       liveEvents: this.liveEvents,
       majorBreakAttention: new NeedsYouMajorBreakAttention({
@@ -143,7 +146,6 @@ export class GithubFeedHarness {
       feed: this.feed,
       linkedAccounts: this.linkedAccounts,
       watchedChecks: this.watchedChecks,
-      reviewBotLogin: 'ggc-flight-rules-review',
     });
   }
 

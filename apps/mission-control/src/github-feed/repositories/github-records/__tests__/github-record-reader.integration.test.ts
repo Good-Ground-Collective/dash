@@ -24,6 +24,7 @@ let store: GithubRecordsDatabase | undefined;
 
 const botReview = {
   pullRequestNodeId: 'PR_1',
+  reviewerLogin: 'acme-review-bot',
   headSha: 'sha1',
   state: 'approved',
   submittedAt: '2026-11-26T11:00:00.000Z',
@@ -82,6 +83,19 @@ describe.skipIf(databaseUrl === null)(
       expect(
         stored?.pullRequests.find(({ nodeId }) => nodeId === first!.nodeId),
       ).toMatchObject({ additions: 12, deletions: 3, changedFiles: 2 });
+    });
+
+    it('keeps the latest review of each bot on the same pull request', async () => {
+      const second = { ...botReview, reviewerLogin: 'octo-review-bot' };
+      const stored = await Stored.write({
+        records: { ...merged, reviewBotReviews: [botReview, second] },
+        at: fixedNow,
+      });
+
+      expect(
+        stored?.reviewBotReviews.map(({ reviewerLogin }) => reviewerLogin),
+      ).toEqual(expect.arrayContaining(['acme-review-bot', 'octo-review-bot']));
+      expect(stored?.reviewBotReviews).toHaveLength(2);
     });
 
     it('replaces a bot review left on a newer head and prunes one the read no longer reports', async () => {
