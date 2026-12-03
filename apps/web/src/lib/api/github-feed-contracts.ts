@@ -3,6 +3,7 @@ import {
   githubAccountKindSchema,
   linkSchema,
 } from '#lib/api/github-account-contracts.ts';
+import { snoozeFields } from '#lib/api/review-snoozes/snooze-contract.ts';
 
 const checkStateSchema = z.enum(['pending', 'success', 'failure']);
 
@@ -281,7 +282,7 @@ export const githubFeedIssueSchema = feedItemSchema.extend({
 /** `GET /integrations/github/feed` on Mission Control. */
 export const githubFeedSchema = z.object({
   connections: z.array(githubFeedConnectionSchema),
-  reviewRequests: z.array(githubFeedPullRequestSchema),
+  reviewRequests: z.array(githubFeedPullRequestSchema.extend(snoozeFields)),
   myPullRequests: z.array(githubFeedMyPullRequestSchema),
   recentMerges: z
     .array(githubFeedPullRequestSchema)

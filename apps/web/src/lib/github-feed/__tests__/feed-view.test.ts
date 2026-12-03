@@ -15,9 +15,9 @@ const night = SampleFeed.connection({
 const feed = SampleFeed.feed({
   connections: [acme, night],
   reviewRequests: [
-    SampleFeed.pull({ id: 'old', updatedAt: new Date('2026-11-20') }),
-    SampleFeed.pull({ id: 'new', updatedAt: new Date('2026-11-26') }),
-    SampleFeed.pull({ id: 'night', connectionIds: ['c-night'] }),
+    SampleFeed.asked({ id: 'old', updatedAt: new Date('2026-11-20') }),
+    SampleFeed.asked({ id: 'new', updatedAt: new Date('2026-11-26') }),
+    SampleFeed.asked({ id: 'night', connectionIds: ['c-night'] }),
   ],
   failedRuns: [SampleFeed.run({ connectionIds: ['c-night'] })],
   assignedIssues: [SampleFeed.issue()],
@@ -90,8 +90,8 @@ describe('GithubFeedView tab bodies', () => {
     const [group] = new GithubFeedView({
       feed: SampleFeed.feed({
         reviewRequests: [
-          SampleFeed.pull({ id: 'recent', createdAt: new Date('2026-11-26') }),
-          SampleFeed.pull({
+          SampleFeed.asked({ id: 'recent', createdAt: new Date('2026-11-26') }),
+          SampleFeed.asked({
             id: 'oldest',
             createdAt: new Date('2026-11-01'),
             checks: failing,
@@ -178,7 +178,7 @@ describe('GithubFeedView account filter by membership', () => {
     const both = ['c-acme', 'c-guest'];
     const shared = SampleFeed.feed({
       connections: [acme, guest],
-      reviewRequests: [SampleFeed.pull({ id: 'both', connectionIds: both })],
+      reviewRequests: [SampleFeed.asked({ id: 'both', connectionIds: both })],
       myPullRequests: [CiSamples.failingPull({ connectionIds: both })],
     });
     const counts = (account: string) =>

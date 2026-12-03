@@ -26,8 +26,14 @@ const passing = {
 const feed = SampleFeed.feed({
   connections: [SampleFeed.connection()],
   reviewRequests: [
-    SampleFeed.pull({ id: 'review-old', updatedAt: Clock.hoursAgo(30) }),
-    SampleFeed.pull({ id: 'review-new', updatedAt: Clock.hoursAgo(1) }),
+    SampleFeed.asked({
+      id: 'review-old',
+      updatedAt: Clock.hoursAgo(30),
+    }),
+    SampleFeed.asked({
+      id: 'review-new',
+      updatedAt: Clock.hoursAgo(1),
+    }),
   ],
   myPullRequests: [
     SampleFeed.myPull({

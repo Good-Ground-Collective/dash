@@ -41,6 +41,10 @@ import {
   type SyncRequestRepository,
 } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
 import {
+  DrizzleReviewSnoozeRepository,
+  type ReviewSnoozeRepository,
+} from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
+import {
   DrizzleWatchedChecksRepository,
   type WatchedChecksRepository,
 } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
@@ -78,6 +82,7 @@ const githubFeedModulePropsSchema = z.object({
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
   watchedChecks: z.custom<WatchedChecksRepository>(),
+  reviewSnoozes: z.custom<ReviewSnoozeRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
   liveEvents: z.custom<LiveEvents>(),
   majorBreakAttention: z
@@ -156,6 +161,7 @@ export class GithubFeedModule
     const routes = new FeedRoutes({
       reader: props.reader,
       checks: props.watchedChecks,
+      snoozes: props.reviewSnoozes,
       identity: props.identity,
     });
     const watchedCheckRoutes = new WatchedCheckRoutes({
@@ -215,7 +221,7 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests and the watched checks. */
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks and the review snoozes. */
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),
@@ -223,6 +229,7 @@ export class GithubFeedModule
       writer: new DrizzleGithubRecordWriter(props),
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
+      reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
     };
   }
 

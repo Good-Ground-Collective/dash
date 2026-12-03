@@ -34,6 +34,7 @@ import {
   FakeGuestTokens,
 } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
+import { InMemoryReviewSnoozes } from '#src/github-feed/repositories/review-snoozes/__tests__/support/in-memory-review-snoozes.ts';
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
 import { InMemoryWatchedChecks } from '#src/github-feed/__tests__/support/in-memory-watched-checks.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
@@ -87,6 +88,7 @@ export class GithubFeedHarness {
   readonly connections = new InMemoryConnectionRepository();
   readonly syncRequests = new InMemorySyncRequestRepository();
   readonly watchedChecks = new InMemoryWatchedChecks();
+  readonly reviewSnoozes = new InMemoryReviewSnoozes();
   readonly needsYou = new InMemoryNeedsYouItems();
   readonly liveEvents = new InProcessLiveEvents();
   readonly published: LiveEvent[] = [];
@@ -125,6 +127,7 @@ export class GithubFeedHarness {
       connections: this.connections,
       syncRequests: this.syncRequests,
       watchedChecks: this.watchedChecks,
+      reviewSnoozes: this.reviewSnoozes,
       webhookEvents: this.webhookEvents,
       liveEvents: this.liveEvents,
       majorBreakAttention: new NeedsYouMajorBreakAttention({

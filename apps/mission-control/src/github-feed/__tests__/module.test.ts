@@ -50,3 +50,52 @@ describe('a pull request merged while the feed shows it open', () => {
     expect(after.recentMerges.map(({ id }) => id)).toEqual(['PR_2']);
   });
 });
+
+describe('a review request the person snoozed', () => {
+  const anHourOn = new Date(fixedNow.getTime() + 3_600_000);
+
+  it('stays in the list with when the snooze ends', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.reviewSnoozes.snooze({
+      userId: adaId,
+      pullRequestId: 'PR_1',
+      headSha: 'sha1',
+      until: anHourOn,
+    });
+
+    const feed = await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(
+      feed.reviewRequests.map(({ id, snoozedUntil }) => [id, snoozedUntil]),
+    ).toEqual([['PR_1', anHourOn.toISOString()]]);
+    expect(feed.myPullRequests[0]).not.toHaveProperty('snoozedUntil');
+  });
+
+  it('shows no snooze once it has ended', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.reviewSnoozes.snooze({
+      userId: adaId,
+      pullRequestId: 'PR_1',
+      headSha: 'sha1',
+      until: new Date(fixedNow.getTime() - 1000),
+    });
+
+    const feed = await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(feed.reviewRequests[0]?.snoozedUntil).toBeNull();
+  });
+
+  it('shows no snooze once the pull request has a new head', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.reviewSnoozes.snooze({
+      userId: adaId,
+      pullRequestId: 'PR_1',
+      headSha: 'older',
+      until: anHourOn,
+    });
+
+    const feed = await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(feed.reviewRequests[0]?.snoozedUntil).toBeNull();
+  });
+});

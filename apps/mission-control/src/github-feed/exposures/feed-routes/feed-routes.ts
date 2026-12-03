@@ -3,24 +3,28 @@ import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-pe
 import { githubFeedSchema } from '#src/github-feed/contracts/github-feed.ts';
 import { FeedSignInRequiredError } from '#src/github-feed/errors.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
+import type { ReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
-/** `GET /integrations/github/feed`: the signed-in person's GitHub work, read from what the last reconcile stored, with their watched checks applied. */
+/** `GET /integrations/github/feed`: the signed-in person's GitHub work, read from what the last reconcile stored, with their watched checks applied and their snoozed review requests marked. */
 export class FeedRoutes {
   private readonly reader: GithubRecordReader;
   private readonly checks: WatchedChecksRepository;
+  private readonly snoozes: ReviewSnoozeRepository;
   private readonly person: SignedInPerson;
 
   constructor(props: {
     reader: GithubRecordReader;
     checks: WatchedChecksRepository;
+    snoozes: ReviewSnoozeRepository;
     identity: Pick<Identity, 'session'>;
   }) {
     this.reader = props.reader;
     this.checks = props.checks;
+    this.snoozes = props.snoozes;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -33,18 +37,16 @@ export class FeedRoutes {
         if (userId === null) {
           throw new FeedSignInRequiredError();
         }
-        const [records, rules, overrides] = await Promise.all([
+        const [records, rules, overrides, snoozes] = await Promise.all([
           this.reader.recordsFor({ connectedBy: userId }),
           this.checks.rulesFor({ userId }),
           this.checks.overridesFor({ userId }),
+          this.snoozes.activeFor({ userId, now: new Date() }),
         ]);
-        return GithubFeedAssembly.assemble(
-          records,
-          new WatchedCheckPolicy({
-            rules,
-            overrides,
-          }),
-        );
+        return GithubFeedAssembly.assemble(records, {
+          policy: new WatchedCheckPolicy({ rules, overrides }),
+          snoozes,
+        });
       },
     );
   }
