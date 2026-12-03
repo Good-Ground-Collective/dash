@@ -19,6 +19,7 @@ import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
 import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-events.ts';
 import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
+import { PullDetailsRoutes } from '#src/github-feed/exposures/pull-details-routes/pull-details-routes.ts';
 import { ReviewSnoozeRoutes } from '#src/github-feed/exposures/review-snooze-routes/review-snooze-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
 import {
@@ -31,37 +32,44 @@ import {
   type GithubRecordWriter,
 } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
 import {
-  DrizzleSyncRequestRepository,
-  type SyncRequestRepository,
-} from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
+  DrizzlePullDetailsRepository,
+  type PullDetailsRepository,
+} from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import {
   DrizzleReviewSnoozeRepository,
   type ReviewSnoozeRepository,
 } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 import {
+  DrizzleSyncRequestRepository,
+  type SyncRequestRepository,
+} from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
+import {
   DrizzleWatchedChecksRepository,
   type WatchedChecksRepository,
 } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
+import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
+import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
+import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
+import { GithubGuestReconcileWorkflows } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
+import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
+import {
+  type GithubReconcile,
+  SourcedGithubReconcile,
+} from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
+import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
 import {
   type MajorBreakWatch,
   RuleMajorBreakWatch,
 } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
-import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
-import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
-import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
-import {
-  type GithubReconcile,
-  SourcedGithubReconcile,
-} from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
-import { GithubGuestReconcileWorkflows } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
-import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
-import { PublishingReviewSnoozes } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
-import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
-import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
+import { PublishingReviewSnoozes } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import type {
+  HttpModule,
+  ZodFastifyInstance,
+} from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -71,6 +79,7 @@ const githubFeedModulePropsSchema = z.object({
   linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
   reader: z.custom<GithubRecordReader>(),
   checkJobs: z.custom<CheckJobRepository>(),
+  targets: z.custom<PullDetailsRepository>(),
   writer: z.custom<GithubRecordWriter>(),
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
@@ -101,7 +110,7 @@ const githubFeedModulePropsSchema = z.object({
 /**
  * The GitHub feed: tables every kind of connection writes into, a reconcile that keeps
  * them fresh, `GET /integrations/github/feed`, the routes that choose which checks the feed watches, and
- * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked. Owned connections are read through the
+ * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection. Owned connections are read through the
  * GitHub integration's activity feed, and without the App configured there is nothing to read
  * there. Guest connections are read through its guest activity feed with the token their owner gave.
  * Webhook events the feed shows read their connection again within seconds. Each read also
@@ -151,29 +160,11 @@ export class GithubFeedModule
         }),
       );
     }
-    const routes = new FeedRoutes({
-      reader: props.reader,
-      checks: props.watchedChecks,
-      snoozes: props.reviewSnoozes,
-      identity: props.identity,
-    });
-    const watchedCheckRoutes = new WatchedCheckRoutes({
-      checks: props.watchedChecks,
-      identity: props.identity,
-    });
-    const reviewSnoozeRoutes = GithubFeedModule.snoozeRoutes(props);
-    const checkJobRoutes = new CheckJobRoutes({
-      jobs: new InstalledCheckJobReader({
-        jobs: props.checkJobs,
-        logs: GithubFeedModule.checkJobLogs(props.registry),
-      }),
-      identity: props.identity,
-    });
+    const routeSets = GithubFeedModule.routeSets(props);
     this.plugin = async (app) => {
-      routes.register(app);
-      watchedCheckRoutes.register(app);
-      reviewSnoozeRoutes.register(app);
-      checkJobRoutes.register(app);
+      for (const routeSet of routeSets) {
+        routeSet.register(app);
+      }
     };
   }
 
@@ -214,15 +205,42 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the record writer, the sync requests, the watched checks and the review snoozes. */
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks and the review snoozes. */
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),
+      targets: new DrizzlePullDetailsRepository(props),
       writer: new DrizzleGithubRecordWriter(props),
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
       reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
     };
+  }
+
+  private static routeSets(
+    props: z.output<typeof githubFeedModulePropsSchema>,
+  ): { register(app: ZodFastifyInstance): void }[] {
+    return [
+      new FeedRoutes({
+        reader: props.reader,
+        checks: props.watchedChecks,
+        snoozes: props.reviewSnoozes,
+        identity: props.identity,
+      }),
+      new WatchedCheckRoutes({
+        checks: props.watchedChecks,
+        identity: props.identity,
+      }),
+      GithubFeedModule.snoozeRoutes(props),
+      new CheckJobRoutes({
+        jobs: new InstalledCheckJobReader({
+          jobs: props.checkJobs,
+          logs: GithubFeedModule.checkJobLogs(props.registry),
+        }),
+        identity: props.identity,
+      }),
+      PullDetailsRoutes.fromRegistry(props),
+    ];
   }
 
   private static snoozeRoutes(
