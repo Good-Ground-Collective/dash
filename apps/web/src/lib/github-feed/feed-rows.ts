@@ -39,7 +39,7 @@ export interface FeedRow {
   person: FeedPerson | null;
   updatedAt: Date;
   badges: FeedBadge[];
-  /** Why a review request needs a human, or `null`. */
+  /** Why a review request needs a human: `null` on a review row that needs no reason; rows outside the review tab leave it out. */
   reason?: string | null;
 }
 
