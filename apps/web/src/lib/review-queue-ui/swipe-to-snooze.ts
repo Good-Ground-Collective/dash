@@ -49,6 +49,7 @@ export class SwipeToSnooze {
       }
       this.gesture.begin({ x: touch.clientX, y: touch.clientY });
     };
+
     const onMove = (event: TouchEvent): void => {
       const touch = event.touches[0];
       if (event.touches.length !== 1 || touch === undefined) {
@@ -60,6 +61,7 @@ export class SwipeToSnooze {
         this.gesture.phase === 'horizontal' ? this.gesture.offset : null,
       );
     };
+
     const onEnd = (): void => {
       const wasHorizontal = this.gesture.phase === 'horizontal';
       const offset = this.gesture.offset;
@@ -68,9 +70,11 @@ export class SwipeToSnooze {
       if (wasHorizontal) this.swipedAt = Date.now();
       if (snooze) this.onSnooze(offset);
     };
+
     const onCancel = (): void => {
       this.drop();
     };
+
     const onClick = (event: MouseEvent): void => {
       if (Date.now() - this.swipedAt > this.clickGraceMs) return;
       event.preventDefault();

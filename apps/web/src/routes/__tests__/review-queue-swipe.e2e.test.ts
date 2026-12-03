@@ -28,6 +28,7 @@ class Queue {
       const box = row.getBoundingClientRect();
       const startX = box.left + box.width / 2;
       const startY = box.top + box.height / 2;
+
       const touchAt = (x: number, y: number): Touch =>
         new Touch({ identifier: 1, target: row, clientX: x, clientY: y });
       const fire = (type: string, touches: Touch[]): void => {
@@ -40,11 +41,13 @@ class Queue {
           }),
         );
       };
+
       fire('touchstart', [touchAt(startX, startY)]);
       for (const step of [0.25, 0.5, 1]) {
         fire('touchmove', [touchAt(startX + dx * step, startY + dy * step)]);
       }
       if (release) fire('touchend', []);
+
       if (release && click === true) {
         const link = row.querySelector('a');
         if (link === null) throw new Error('The row has no link to click.');
