@@ -192,6 +192,13 @@ describe('GithubFeedView account filter by membership', () => {
   });
 });
 
+describe('GithubFeedView.tabOf', () => {
+  it('falls back to the review tab when the value is missing or unknown', () => {
+    expect(GithubFeedView.tabOf(null)).toBe('review');
+    expect(GithubFeedView.tabOf('nonsense')).toBe('review');
+  });
+});
+
 describe('GithubFeedView tabs', () => {
   it('offers each tab with its count, and the account filter kept in every link', () => {
     const view = new GithubFeedView({

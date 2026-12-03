@@ -1,3 +1,5 @@
+import { OpenOverlays } from '#lib/shell/open-overlays.ts';
+
 /** What a key press does in the review queue. */
 export type QueueAction =
   'next' | 'previous' | 'open' | 'openGithub' | 'snooze';
@@ -20,16 +22,6 @@ export interface QueueKeyPress {
 
 const editableSelector =
   'input, textarea, select, pre, [contenteditable]:not([contenteditable="false"])';
-
-const overlaySelector = [
-  '[role="dialog"]',
-  '[role="alertdialog"]',
-  '[role="menu"]',
-  '[role="listbox"]',
-  '[popover]:popover-open',
-  '[data-popover-content]',
-  'dialog[open]',
-].join(',');
 
 const letterActions = new Map<string, QueueAction>([
   ['j', 'next'],
@@ -66,7 +58,7 @@ export class QueueKeys {
       shiftKey: event.shiftKey,
       defaultPrevented: event.defaultPrevented,
       targetIsEditable: target?.closest(editableSelector) != null,
-      overlayOpen: doc.querySelector(overlaySelector) !== null,
+      overlayOpen: OpenOverlays.anyOpen(doc),
       targetIsControl: target?.closest('a, button') != null,
     });
   }

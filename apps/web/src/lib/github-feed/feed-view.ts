@@ -326,6 +326,12 @@ export class GithubFeedView {
     ];
   }
 
+  /** The tab a `tab` query value names, or the default tab when it is missing or unknown. */
+  static tabOf(raw: string | null): GithubTabKey {
+    return githubFeedViewPropsSchema.pick({ tab: true }).parse({ tab: raw })
+      .tab;
+  }
+
   static statusOf(connection: GithubFeedConnection): ConnectionStatus {
     const when = connection.lastSyncedAt;
     return {

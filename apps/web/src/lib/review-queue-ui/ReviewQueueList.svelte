@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import type { FeedGroup } from '#lib/github-feed/feed-view.ts';
   import { QueueKeys } from '#lib/review-queue/queue-keys.ts';
@@ -9,6 +10,12 @@
 
   let selectedId = $state<string | null>(null);
   let list = $state<HTMLElement>();
+  /** Set once the page is interactive, so the keys are live. */
+  let ready = $state(false);
+
+  onMount(() => {
+    ready = true;
+  });
 
   let rows = $derived(groups.flatMap((group) => group.rows));
   let selected = $derived(rows.find((row) => row.id === selectedId) ?? null);
@@ -19,11 +26,11 @@
     const next =
       at === -1 ? 0 : Math.min(Math.max(at + step, 0), rows.length - 1);
     selectedId = rows[next]?.id ?? null;
-    queueMicrotask(() =>
-      list
-        ?.querySelector('[aria-current="true"]')
-        ?.scrollIntoView({ block: 'nearest' }),
-    );
+    void tick().then(() => {
+      const link = list?.querySelector<HTMLElement>('[aria-current="true"] a');
+      link?.focus();
+      link?.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -41,7 +48,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="queue" bind:this={list}>
+<div class="queue" bind:this={list} data-ready={ready ? '' : undefined}>
   {#each groups as group (group.key)}
     {@const headingId = `feed-${group.key}`}
     <section class="group" aria-labelledby={headingId}>

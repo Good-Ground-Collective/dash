@@ -20,6 +20,17 @@ class Queue {
     return page.locator('[aria-current="true"]');
   }
 
+  static selectedLink(): ReturnType<Page['locator']> {
+    return page.locator('[aria-current="true"] a');
+  }
+
+  /** Presses j and shows the first row is selected, so the keys are known to be live. */
+  static async selectFirst(): Promise<void> {
+    await page.keyboard.press('j');
+    await expect(Queue.selected()).toHaveCount(1);
+    await expect(Queue.selected()).toContainText('Drop the legacy export job');
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -46,6 +57,7 @@ test.beforeEach(async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/github?tab=review');
   await expect(Queue.group('Needs a human')).toBeVisible();
+  await page.locator('.queue[data-ready]').waitFor();
 });
 
 test('rows link to the Dash pull request view, with the reason under the title', async () => {
@@ -85,8 +97,10 @@ test('j and k move the selection across groups, and Enter opens the selected pul
 
   await page.keyboard.press('j');
   await expect(Queue.selected()).toContainText('Drop the legacy export job');
+  await expect(Queue.selectedLink()).toBeFocused();
   await page.keyboard.press('j');
   await expect(Queue.selected()).toContainText('Rotate the staging deploy key');
+  await expect(Queue.selectedLink()).toBeFocused();
   await page.keyboard.press('j');
   await expect(Queue.selected()).toContainText('Rate-limit the public search');
   await expect(
@@ -95,18 +109,19 @@ test('j and k move the selection across groups, and Enter opens the selected pul
   await page.keyboard.press('k');
   await expect(Queue.selected()).toContainText('Rotate the staging deploy key');
   await page.keyboard.press('k');
+  await expect(Queue.selected()).toContainText('Drop the legacy export job');
+  await expect(Queue.selectedLink()).toBeFocused();
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(
     /\/github\/pulls\/acme-labs%2Fapi%2Fpull%2F405$/u,
   );
+  await page.goBack();
+  await expect(page).toHaveURL(/\/github\?tab=review$/u);
 });
 
 test('o opens the selected pull request on GitHub in a new tab', async () => {
-  await expect(async () => {
-    await page.keyboard.press('j');
-    await expect(Queue.selected()).toHaveCount(1, { timeout: 500 });
-  }).toPass();
+  await Queue.selectFirst();
   await page
     .context()
     .route('https://github.com/**', (route) =>
@@ -122,18 +137,20 @@ test('o opens the selected pull request on GitHub in a new tab', async () => {
 });
 
 test('keys are ignored with a modifier and while a dialog is open', async () => {
+  await Queue.selectFirst();
   await page.keyboard.press('Shift+J');
   await page.keyboard.press('Control+j');
-  await expect(Queue.selected()).toHaveCount(0);
+  await expect(Queue.selected()).toContainText('Drop the legacy export job');
 
   await page.getByRole('button', { name: /1 check failing/u }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('j');
   await page.keyboard.press('Escape');
-  await expect(Queue.selected()).toHaveCount(0);
+  await expect(Queue.selected()).toContainText('Drop the legacy export job');
 });
 
 test('typing j in a text field does not move the selection', async () => {
+  await Queue.selectFirst();
   await page.evaluate(() => {
     const field = document.createElement('input');
     field.id = 'probe';
@@ -142,7 +159,7 @@ test('typing j in a text field does not move the selection', async () => {
   await page.locator('#probe').focus();
   await page.keyboard.type('jk');
 
-  await expect(Queue.selected()).toHaveCount(0);
+  await expect(Queue.selected()).toContainText('Drop the legacy export job');
   await expect(page.locator('#probe')).toHaveValue('jk');
 });
 

@@ -1,9 +1,8 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
-import {
-  CiTabCapture,
-  ReviewQueueCapture,
-} from './support/visual/github-tab-captures.ts';
+import { phone } from './support/layout/tap-targets.ts';
+import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
+import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -36,19 +35,10 @@ test.describe.configure({ mode: 'serial' });
 
 let missionControl = '';
 
-const phone = { width: 390, height: 844 };
 const desktop = { width: 1280, height: 720 };
 
 /** Captures each screen into the test report, for review across every theme and mode. Pixel baselines come later. */
 class Screens {
-  static async capture(props: {
-    page: Page;
-    name: string;
-    testInfo: TestInfo;
-  }): Promise<void> {
-    await ScreenShot.attach(props);
-  }
-
   /** Under the disciplined theme every status badge sits on the panel colour inside a solid border, whatever its tone. */
   static async expectStatusBadgesOnPanel(props: {
     page: Page;
@@ -77,7 +67,7 @@ class Screens {
     for (const name of ['profile', 'security']) {
       await page.goto(`/settings/${name}`);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await Screens.capture({
+      await ScreenShot.attach({
         page,
         name: `settings-${name}-390-${suffix}.png`,
         testInfo,
@@ -99,7 +89,7 @@ class Screens {
     await page.goto('/settings/watched-checks');
     await edit.click();
     await expect(dialog).toBeVisible();
-    await Screens.capture({
+    await ScreenShot.attach({
       page,
       name: `settings-watched-checks-modal-${suffix}.png`,
       testInfo,
@@ -109,14 +99,14 @@ class Screens {
     await page.setViewportSize(phone);
     await page.goto('/settings/watched-checks');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await Screens.capture({
+    await ScreenShot.attach({
       page,
       name: `settings-watched-checks-390-${suffix}.png`,
       testInfo,
     });
     await edit.click();
     await expect(dialog).toBeVisible();
-    await Screens.capture({
+    await ScreenShot.attach({
       page,
       name: `settings-watched-checks-modal-390-${suffix}.png`,
       testInfo,
@@ -145,7 +135,7 @@ class BusyDay {
   }): Promise<void> {
     const { page, testInfo } = props;
     const shoot = async (view: string) =>
-      Screens.capture({
+      ScreenShot.attach({
         page,
         name: `home-busy-day-${view}-${props.name}.png`,
         testInfo,
@@ -228,7 +218,7 @@ for (const theme of themes) {
         if (theme === 'disciplined' && screen.name === 'github') {
           await Screens.expectStatusBadgesOnPanel({ page, mode });
         }
-        await Screens.capture({
+        await ScreenShot.attach({
           page,
           name: `${screen.name}-${theme}-${mode}.png`,
           testInfo,
@@ -286,13 +276,13 @@ for (const theme of themes) {
       await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-      await Screens.capture({
+      await ScreenShot.attach({
         page,
         name: `sign-in-${theme}-${mode}.png`,
         testInfo,
       });
       await page.goto('/recover');
-      await Screens.capture({
+      await ScreenShot.attach({
         page,
         name: `recover-${theme}-${mode}.png`,
         testInfo,

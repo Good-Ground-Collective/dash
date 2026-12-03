@@ -4,9 +4,7 @@
   import { page } from '$app/state';
   import {
     accountParam,
-    defaultTab,
     GithubFeedView,
-    githubTabKeys,
     tabParam,
   } from '#lib/github-feed/feed-view.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
@@ -41,11 +39,8 @@
   });
 
   let onReviewTab = $derived(
-    (view?.tab ??
-      githubTabKeys.find(
-        (key) => key === page.url.searchParams.get(tabParam),
-      ) ??
-      defaultTab) === 'review',
+    (view?.tab ?? GithubFeedView.tabOf(page.url.searchParams.get(tabParam))) ===
+      'review',
   );
 
   let ci = $derived(
