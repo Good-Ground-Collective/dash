@@ -26,6 +26,8 @@ export interface PullAncestor {
   readonly scrollTop: number;
   readonly scrollsHorizontally: boolean;
   readonly isOverlay: boolean;
+  /** Whether this element handles its own touch gestures, so a pull must not start from it. */
+  readonly claimsTouch: boolean;
 }
 
 /** What the page looked like under the finger when it landed. */
@@ -122,7 +124,8 @@ export class PullToRefreshGesture {
       (ancestor) =>
         ancestor.scrollTop <= 0 &&
         !ancestor.scrollsHorizontally &&
-        !ancestor.isOverlay,
+        !ancestor.isOverlay &&
+        !ancestor.claimsTouch,
     );
   }
 }

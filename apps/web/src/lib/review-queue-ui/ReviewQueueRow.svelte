@@ -4,6 +4,7 @@
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
   import SnoozePicker from '#lib/review-queue-ui/SnoozePicker.svelte';
+  import { SwipeToSnooze } from '#lib/review-queue-ui/swipe-to-snooze.ts';
   import type { SnoozeOption } from '#lib/review-queue/snooze-times.ts';
 
   let {
@@ -26,10 +27,41 @@
   } = $props();
 
   const inspector = getCheckInspector();
+  let dragging = $state(false);
+  let dragOffset = $state(0);
+  /** Where the row rests while a swipe-opened picker is up. */
+  let heldOffset = $state(0);
+
+  const swipe = new SwipeToSnooze({
+    onDrag: (offset) => {
+      dragging = offset !== null;
+      dragOffset = offset ?? 0;
+    },
+    onSnooze: (offset) => {
+      heldOffset = offset;
+      pickerOpen = true;
+    },
+  });
+
+  let swipeOffset = $derived(
+    dragging ? dragOffset : pickerOpen ? heldOffset : 0,
+  );
+
+  $effect(() => {
+    if (!pickerOpen) heldOffset = 0;
+  });
 </script>
 
 <li>
-  <div class="row" class:selected aria-current={selected ? 'true' : undefined}>
+  <div
+    class="row"
+    class:selected
+    class:dragging
+    data-claims-touch
+    {@attach swipe.attach}
+    aria-current={selected ? 'true' : undefined}
+    style:--swipe-x="{swipeOffset}px"
+  >
     <a class="text" {href}>
       <span class="title">{row.title}</span>
       {#if row.reason}
@@ -99,6 +131,10 @@
 </li>
 
 <style>
+  li {
+    overflow-x: clip;
+  }
+
   li:not(:first-child) {
     border-top: var(--border-divider) solid var(--line-divider);
   }
@@ -112,6 +148,14 @@
     min-height: var(--touch-target);
     padding: var(--density-row-block) var(--density-row-inline);
     color: var(--ink);
+    touch-action: pan-y;
+    transform: translateX(var(--swipe-x, 0));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .row:not(.dragging) {
+      transition: transform 0.2s ease;
+    }
   }
 
   .row:hover {
