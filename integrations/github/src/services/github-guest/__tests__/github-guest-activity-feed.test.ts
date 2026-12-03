@@ -80,12 +80,14 @@ describe('GithubGuestActivityFeed size and reviews', () => {
     expect(activity.reviewRequests[0]?.latestReviews).toEqual([
       {
         login: 'Octo-Bot',
+        bot: true,
         state: 'APPROVED',
         commitSha: headSha,
         submittedAt: '2026-12-01T11:00:00Z',
       },
       {
         login: 'ghost',
+        bot: false,
         state: 'CHANGES_REQUESTED',
         commitSha: headSha,
         submittedAt: '2026-12-01T10:30:00Z',

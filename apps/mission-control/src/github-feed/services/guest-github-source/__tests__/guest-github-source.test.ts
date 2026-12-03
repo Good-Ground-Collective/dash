@@ -25,7 +25,6 @@ class Source {
   readonly source = new GuestGithubSource({
     feed: this.feed,
     tokens: this.tokens,
-    reviewBotLogin: 'ggc-flight-rules-review',
   });
 
   constructor() {
@@ -88,6 +87,7 @@ describe('GuestGithubSource review bot', () => {
     expect(snapshot.records.reviewBotReviews).toEqual([
       {
         pullRequestNodeId: 'PR_1',
+        reviewerLogin: 'ggc-flight-rules-review',
         headSha: 'sha1',
         state: 'approved',
         submittedAt: '2026-11-26T11:00:00.000Z',

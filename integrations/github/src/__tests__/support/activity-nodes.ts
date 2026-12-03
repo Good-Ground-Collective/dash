@@ -100,12 +100,16 @@ export class ActivityNodes {
 
   static reviewNode(props: {
     author: string | null;
+    authorType?: 'Bot' | 'User';
     state: string;
     submittedAt?: string | null;
     commitOid?: string | null;
   }): GithubBody {
     return {
-      author: props.author === null ? null : { login: props.author },
+      author:
+        props.author === null
+          ? null
+          : { __typename: props.authorType ?? 'User', login: props.author },
       state: props.state,
       submittedAt:
         props.submittedAt === undefined ? updatedAt : props.submittedAt,

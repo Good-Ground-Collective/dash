@@ -8,6 +8,9 @@ export const activityPullRequestSizeSchema = z.object({
 
 export const activityReviewSchema = z.object({
   login: z.string().min(1),
+  bot: z
+    .boolean()
+    .describe('Whether the reviewer is a GitHub App or other bot account.'),
   state: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED']),
   commitSha: z
     .string()

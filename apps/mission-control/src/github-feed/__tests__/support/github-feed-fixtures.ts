@@ -199,6 +199,7 @@ export class GithubFeedFixtures {
           latestReviews: [
             {
               login: 'ggc-flight-rules-review[bot]',
+              bot: true,
               state: 'APPROVED',
               commitSha: 'sha1',
               submittedAt: '2026-11-26T11:00:00Z',

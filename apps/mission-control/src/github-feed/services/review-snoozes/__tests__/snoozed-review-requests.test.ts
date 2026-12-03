@@ -24,7 +24,6 @@ class Reads {
       lastError: null,
       truncated: false,
       records: ActivityRecords.from({
-        reviewBotLogin: 'ggc-flight-rules-review',
         activity: GithubFeedFixtures.activity(),
         viewerLogin: 'ada',
       }),

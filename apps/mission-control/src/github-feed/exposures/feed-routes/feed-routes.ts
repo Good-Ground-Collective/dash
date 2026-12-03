@@ -5,27 +5,31 @@ import { FeedSignInRequiredError } from '#src/github-feed/errors.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import type { ReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
+import type { ReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 import { SnoozedReviewRequests } from '#src/github-feed/services/review-snoozes/snoozed-review-requests.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
-/** `GET /integrations/github/feed`: the signed-in person's GitHub work, read from what the last reconcile stored, with their watched checks applied and their snoozed review requests marked. */
+/** `GET /integrations/github/feed`: the signed-in person's GitHub work, read from what the last reconcile stored, with their watched checks applied, their snoozed review requests marked and each connection's review bots choosing the bot verdicts. */
 export class FeedRoutes {
   private readonly reader: GithubRecordReader;
   private readonly checks: WatchedChecksRepository;
   private readonly snoozes: ReviewSnoozeRepository;
+  private readonly reviewBots: ReviewBotLists;
   private readonly person: SignedInPerson;
 
   constructor(props: {
     reader: GithubRecordReader;
     checks: WatchedChecksRepository;
     snoozes: ReviewSnoozeRepository;
+    reviewBots: ReviewBotLists;
     identity: Pick<Identity, 'session'>;
   }) {
     this.reader = props.reader;
     this.checks = props.checks;
     this.snoozes = props.snoozes;
+    this.reviewBots = props.reviewBots;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -46,9 +50,14 @@ export class FeedRoutes {
           this.snoozes.activeFor({ userId, now: new Date() }),
         ]);
 
+        const reviewBots = await this.reviewBots.forConnections({
+          connectionIds: records.map(({ connectionId }) => connectionId),
+        });
+
         const feed = GithubFeedAssembly.assemble(records, {
           policy: new WatchedCheckPolicy({ rules, overrides }),
           snoozes,
+          reviewBots,
         });
 
         try {

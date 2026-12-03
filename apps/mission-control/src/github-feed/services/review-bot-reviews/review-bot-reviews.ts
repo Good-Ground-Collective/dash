@@ -1,7 +1,7 @@
 import type { ActivityPullRequest } from '@dash/integrations-core';
 
 import type { GithubReviewBotReviewRecord } from '#src/github-feed/contracts/github-records.ts';
-import { ReviewBotEnvironment } from '#src/platform/definitions/config/review-bot-environment.ts';
+import { normalizedLoginSchema } from '#src/github-feed/contracts/review-bot-login.ts';
 
 const reviewBotStates = {
   APPROVED: 'approved',
@@ -10,35 +10,35 @@ const reviewBotStates = {
 } as const;
 
 /**
- * The review bot's verdict on a pull request: its latest review, matched by login the way
- * GraphQL and REST each spell it. A review that was dismissed, or whose commit the provider
- * no longer has, is no verdict and is left out.
+ * The latest review of a pull request by each Bot account that reviewed it, whichever bots a
+ * connection lists, so the list can change without another read. The login is normalised
+ * the way a listed one is. A review by a person is left out, and so is one that was
+ * dismissed or whose commit the provider no longer has: neither is a verdict.
  */
 export class ReviewBotReviews {
   static of(props: {
     pullRequest: ActivityPullRequest;
-    reviewBotLogin: string;
   }): GithubReviewBotReviewRecord[] {
-    const { pullRequest, reviewBotLogin } = props;
-    const review = pullRequest.latestReviews.find(
-      ({ login }) =>
-        ReviewBotEnvironment.normalizeLogin(login) === reviewBotLogin,
-    );
-    if (
-      review === undefined ||
-      review.commitSha === null ||
-      review.state === 'DISMISSED'
-    ) {
-      return [];
-    }
+    const { pullRequest } = props;
 
-    return [
-      {
-        pullRequestNodeId: pullRequest.externalId,
-        headSha: review.commitSha,
-        state: reviewBotStates[review.state],
-        submittedAt: new Date(review.submittedAt).toISOString(),
-      },
-    ];
+    return pullRequest.latestReviews.flatMap((review) => {
+      if (
+        !review.bot ||
+        review.commitSha === null ||
+        review.state === 'DISMISSED'
+      ) {
+        return [];
+      }
+
+      return [
+        {
+          pullRequestNodeId: pullRequest.externalId,
+          reviewerLogin: normalizedLoginSchema.parse(review.login),
+          headSha: review.commitSha,
+          state: reviewBotStates[review.state],
+          submittedAt: new Date(review.submittedAt).toISOString(),
+        },
+      ];
+    });
   }
 }

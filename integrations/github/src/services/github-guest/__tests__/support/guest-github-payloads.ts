@@ -83,7 +83,13 @@ export class GuestGithubPayloads {
       state: string;
       submittedAt: string | null;
     }): GuestJson => ({
-      user: props.user === null ? null : GuestGithubPayloads.person(props.user),
+      user:
+        props.user === null
+          ? null
+          : {
+              login: props.user,
+              type: props.user.toLowerCase() === 'octo-bot' ? 'Bot' : 'User',
+            },
       state: props.state,
       commit_id: headSha,
       submitted_at: props.submittedAt,

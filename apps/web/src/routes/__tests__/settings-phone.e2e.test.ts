@@ -9,6 +9,7 @@ const headings = {
   '/settings/security': 'Security',
   '/settings/github': 'GitHub connections',
   '/settings/watched-checks': 'Watched checks',
+  '/settings/review-bots': 'Review bots',
   '/settings/jira': 'Jira sites',
   '/settings/status-mapping': 'Status mapping',
   '/settings/service-accounts': 'Service accounts',

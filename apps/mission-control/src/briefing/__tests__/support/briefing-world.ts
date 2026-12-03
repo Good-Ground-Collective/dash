@@ -64,7 +64,6 @@ export class BriefingWorld {
       connectionId: githubConnectionId,
       viewerLogin: 'ada',
       records: ActivityRecords.from({
-        reviewBotLogin: 'ggc-flight-rules-review',
         activity,
         viewerLogin: 'ada',
       }),

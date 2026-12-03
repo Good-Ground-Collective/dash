@@ -10,7 +10,7 @@ const developmentEnv = {
   BETTER_AUTH_URL: 'http://localhost:3000',
 };
 
-describe('ReviewBotEnvironment through AppConfig', () => {
+describe('GITHUB_REVIEW_BOT_LOGIN through AppConfig', () => {
   it('defaults to the Good Ground review bot', () => {
     expect(new AppConfig(developmentEnv).reviewBotLogin).toBe(
       'ggc-flight-rules-review',

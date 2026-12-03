@@ -62,6 +62,7 @@ const baseStubProjects = [
   { name: 'review-queue-snooze', port: 4386 },
   { name: 'review-queue-swipe', port: 4387 },
   { name: 'review-queue-dependency-updates', port: 4388 },
+  { name: 'review-bots', port: 4389 },
 ];
 const basePorts = [
   ...Object.values(baseSingles),
@@ -164,6 +165,7 @@ export default defineConfig({
         '**/review-queue-snooze.e2e.test.ts',
         '**/review-queue-swipe.e2e.test.ts',
         '**/review-queue-dependency-updates.e2e.test.ts',
+        '**/review-bots.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

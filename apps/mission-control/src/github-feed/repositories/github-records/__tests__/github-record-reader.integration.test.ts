@@ -24,6 +24,7 @@ let store: GithubRecordsDatabase | undefined;
 
 const botReview = {
   pullRequestNodeId: 'PR_1',
+  reviewerLogin: 'acme-review-bot',
   headSha: 'sha1',
   state: 'approved',
   submittedAt: '2026-11-26T11:00:00.000Z',
@@ -84,24 +85,17 @@ describe.skipIf(databaseUrl === null)(
       ).toMatchObject({ additions: 12, deletions: 3, changedFiles: 2 });
     });
 
-    it('stores whether the author is a bot and reads it back', async () => {
-      const [first, ...rest] = merged.pullRequests;
+    it('keeps the latest review of each bot on the same pull request', async () => {
+      const second = { ...botReview, reviewerLogin: 'octo-review-bot' };
       const stored = await Stored.write({
-        records: {
-          ...merged,
-          pullRequests: [{ ...first!, authorIsBot: true }, ...rest],
-        },
+        records: { ...merged, reviewBotReviews: [botReview, second] },
         at: fixedNow,
       });
 
       expect(
-        stored?.pullRequests.find(({ nodeId }) => nodeId === first!.nodeId),
-      ).toMatchObject({ authorIsBot: true });
-      expect(
-        stored?.pullRequests
-          .filter(({ nodeId }) => nodeId !== first!.nodeId)
-          .every(({ authorIsBot }) => !authorIsBot),
-      ).toBe(true);
+        stored?.reviewBotReviews.map(({ reviewerLogin }) => reviewerLogin),
+      ).toEqual(expect.arrayContaining(['acme-review-bot', 'octo-review-bot']));
+      expect(stored?.reviewBotReviews).toHaveLength(2);
     });
 
     it('replaces a bot review left on a newer head and prunes one the read no longer reports', async () => {
@@ -125,6 +119,31 @@ describe.skipIf(databaseUrl === null)(
         'sha9',
       ]);
       expect(pruned?.reviewBotReviews).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader pull request author kind',
+  () => {
+    it('stores whether the author is a bot and reads it back', async () => {
+      const [first, ...rest] = merged.pullRequests;
+      const stored = await Stored.write({
+        records: {
+          ...merged,
+          pullRequests: [{ ...first!, authorIsBot: true }, ...rest],
+        },
+        at: fixedNow,
+      });
+
+      expect(
+        stored?.pullRequests.find(({ nodeId }) => nodeId === first!.nodeId),
+      ).toMatchObject({ authorIsBot: true });
+      expect(
+        stored?.pullRequests
+          .filter(({ nodeId }) => nodeId !== first!.nodeId)
+          .every(({ authorIsBot }) => !authorIsBot),
+      ).toBe(true);
     });
   },
 );

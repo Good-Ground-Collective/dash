@@ -114,6 +114,7 @@ export class GithubRecordRows {
   ): GithubReviewBotReviewRecord {
     return {
       pullRequestNodeId: row.pullRequestNodeId,
+      reviewerLogin: row.reviewerLogin,
       headSha: row.headSha,
       state: row.state,
       submittedAt: row.submittedAt.toISOString(),

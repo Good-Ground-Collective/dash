@@ -4,7 +4,7 @@ import type {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import { githubGuestReviewsSchema } from '#src/contracts/github-guest/github-guest-response.ts';
+import { githubGuestReviewsSchema } from '#src/contracts/github-review/github-review-response.ts';
 import { githubLastPageSchema } from '#src/contracts/github-guest/github-response-headers.ts';
 import type {
   ConditionalResponse,

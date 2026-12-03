@@ -251,3 +251,25 @@ export class ReviewSnoozeInPastError extends Error {
     super('A snooze has to end in the future.');
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ReviewBotSignInRequiredError extends Error {
+  override name = 'ReviewBotSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to choose your review bots.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. The connection does not exist or someone else made it, and the answer is the same either way. */
+export class ReviewBotConnectionUnknownError extends Error {
+  override name = 'ReviewBotConnectionUnknownError';
+  readonly statusCode = 404;
+  readonly code = 'CONNECTION_NOT_FOUND';
+
+  constructor(props: { connectionId: string }) {
+    super(`You have no GitHub connection ${props.connectionId}`);
+  }
+}

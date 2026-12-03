@@ -153,6 +153,12 @@ export const reviewBotStateSchema = z.enum([
 
 export const githubReviewBotReviewRecordSchema = z.object({
   pullRequestNodeId: nodeIdSchema,
+  reviewerLogin: z
+    .string()
+    .min(1)
+    .describe(
+      'The Bot account that left the review, normalised so it compares equal to a connection’s listed bots.',
+    ),
   headSha: z
     .string()
     .min(1)

@@ -37,9 +37,8 @@ export class ActivityRecords {
   static from(props: {
     activity: Activity;
     viewerLogin: string;
-    reviewBotLogin: string;
   }): GithubRecords {
-    const { activity, viewerLogin, reviewBotLogin } = props;
+    const { activity, viewerLogin } = props;
     const pullRequests = ActivityRecords.unique(
       [
         ...activity.reviewRequests,
@@ -88,7 +87,7 @@ export class ActivityRecords {
         ActivityRecords.checkRollup(pullRequest),
       ),
       reviewBotReviews: pullRequests.flatMap((pullRequest) =>
-        ReviewBotReviews.of({ pullRequest, reviewBotLogin }),
+        ReviewBotReviews.of({ pullRequest }),
       ),
       checks: ActivityRecords.checks(activity),
       workflowRuns: ActivityRecords.workflowRuns(activity),

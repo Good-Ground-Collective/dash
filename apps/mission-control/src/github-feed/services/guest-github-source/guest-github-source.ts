@@ -22,16 +22,13 @@ export class GuestGithubSource implements GithubSource {
   readonly kind = 'guest';
   private readonly feed: GuestActivityFeed;
   private readonly tokens: Pick<GithubGuestVault, 'open'>;
-  private readonly reviewBotLogin: string;
 
   constructor(props: {
     feed: GuestActivityFeed;
     tokens: Pick<GithubGuestVault, 'open'>;
-    reviewBotLogin: string;
   }) {
     this.feed = props.feed;
     this.tokens = props.tokens;
-    this.reviewBotLogin = props.reviewBotLogin;
   }
 
   async read(target: GithubSyncTarget): Promise<GithubSnapshot> {
@@ -54,11 +51,7 @@ export class GuestGithubSource implements GithubSource {
     });
     return {
       viewerLogin,
-      records: ActivityRecords.from({
-        activity,
-        viewerLogin,
-        reviewBotLogin: this.reviewBotLogin,
-      }),
+      records: ActivityRecords.from({ activity, viewerLogin }),
       releaseReads: ActivityRecords.releaseReads(activity),
       passedWorkflows: [],
       truncated: activity.truncated,

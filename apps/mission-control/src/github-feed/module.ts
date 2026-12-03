@@ -20,6 +20,7 @@ import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-
 import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
 import { PullDetailsRoutes } from '#src/github-feed/exposures/pull-details-routes/pull-details-routes.ts';
+import { ReviewBotRoutes } from '#src/github-feed/exposures/review-bot-routes/review-bot-routes.ts';
 import { ReviewSnoozeRoutes } from '#src/github-feed/exposures/review-snooze-routes/review-snooze-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
 import {
@@ -39,6 +40,10 @@ import {
   DrizzleReviewSnoozeRepository,
   type ReviewSnoozeRepository,
 } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
+import {
+  DrizzleReviewBotRepository,
+  type ReviewBotRepository,
+} from '#src/github-feed/repositories/review-bots/review-bot-repository.ts';
 import {
   DrizzleSyncRequestRepository,
   type SyncRequestRepository,
@@ -64,7 +69,7 @@ import {
   RuleMajorBreakWatch,
 } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
-import { PublishingReviewSnoozes } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
+import { SeededReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type {
   HttpModule,
@@ -85,6 +90,7 @@ const githubFeedModulePropsSchema = z.object({
   syncRequests: z.custom<SyncRequestRepository>(),
   watchedChecks: z.custom<WatchedChecksRepository>(),
   reviewSnoozes: z.custom<ReviewSnoozeRepository>(),
+  reviewBots: z.custom<ReviewBotRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
   liveEvents: z.custom<LiveEvents>(),
   majorBreakAttention: z
@@ -96,7 +102,7 @@ const githubFeedModulePropsSchema = z.object({
     .string()
     .min(1)
     .describe(
-      'The review bot’s normalized login, whose latest review on each pull request’s head the feed reports.',
+      'The normalised login of the review bot a connection with no list of its own reviews by.',
     ),
   guestTokens: z
     .custom<Pick<GithubGuestVault, 'open'>>()
@@ -205,7 +211,7 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks and the review snoozes. */
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks, the review snoozes and the review bots. */
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),
@@ -214,24 +220,35 @@ export class GithubFeedModule
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
       reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
+      reviewBots: new DrizzleReviewBotRepository(props),
     };
   }
 
   private static routeSets(
     props: z.output<typeof githubFeedModulePropsSchema>,
   ): { register(app: ZodFastifyInstance): void }[] {
+    const reviewBots = new SeededReviewBotLists({
+      bots: props.reviewBots,
+      seedLogin: props.reviewBotLogin,
+    });
     return [
       new FeedRoutes({
         reader: props.reader,
         checks: props.watchedChecks,
         snoozes: props.reviewSnoozes,
+        reviewBots,
         identity: props.identity,
       }),
+      new ReviewBotRoutes({ lists: reviewBots, identity: props.identity }),
       new WatchedCheckRoutes({
         checks: props.watchedChecks,
         identity: props.identity,
       }),
-      GithubFeedModule.snoozeRoutes(props),
+      ReviewSnoozeRoutes.publishing({
+        snoozes: props.reviewSnoozes,
+        liveEvents: props.liveEvents,
+        identity: props.identity,
+      }),
       new CheckJobRoutes({
         jobs: new InstalledCheckJobReader({
           jobs: props.checkJobs,
@@ -241,18 +258,6 @@ export class GithubFeedModule
       }),
       PullDetailsRoutes.fromRegistry(props),
     ];
-  }
-
-  private static snoozeRoutes(
-    props: z.output<typeof githubFeedModulePropsSchema>,
-  ): ReviewSnoozeRoutes {
-    return new ReviewSnoozeRoutes({
-      snoozes: new PublishingReviewSnoozes({
-        snoozes: props.reviewSnoozes,
-        liveEvents: props.liveEvents,
-      }),
-      identity: props.identity,
-    });
   }
 
   private static majorBreaks(
@@ -285,7 +290,6 @@ export class GithubFeedModule
             feed: implementation,
             linkedAccounts: props.linkedAccounts,
             watchedChecks: props.watchedChecks,
-            reviewBotLogin: props.reviewBotLogin,
           }),
       );
   }
@@ -305,7 +309,6 @@ export class GithubFeedModule
           new GuestGithubSource({
             feed: implementation,
             tokens: guestTokens,
-            reviewBotLogin: props.reviewBotLogin,
           }),
       );
   }

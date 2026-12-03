@@ -8,7 +8,6 @@ import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-mem
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 
 const records = ActivityRecords.from({
-  reviewBotLogin: 'ggc-flight-rules-review',
   activity: GithubFeedFixtures.activity(),
   viewerLogin: 'ada',
 });
