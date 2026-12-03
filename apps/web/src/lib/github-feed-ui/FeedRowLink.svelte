@@ -189,7 +189,9 @@
 
   .badges {
     display: flex;
+    max-width: 100%;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-1);
   }
 

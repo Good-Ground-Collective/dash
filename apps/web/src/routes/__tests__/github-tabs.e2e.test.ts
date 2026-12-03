@@ -203,6 +203,42 @@ test('the My PRs pill opens the failing checks, and the title still links to Git
   ).toHaveAttribute('href', 'https://github.com/acme-labs/web/pull/90');
 });
 
+test('feed pills keep one line and their natural height, centred beside each other, at 1280 and 390 px', async () => {
+  for (const viewport of [{ width: 1280, height: 720 }, phone]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/github?tab=mine');
+    const badges = page
+      .getByRole('listitem')
+      .filter({ hasText: 'Show sync freshness on the dashboard' })
+      .locator('[data-part="status-badge"]');
+    await expect(badges).toHaveCount(2);
+
+    const boxes = await badges.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { top, height } = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return {
+          height,
+          centre: top + height / 2,
+          lineHeight: Number.parseFloat(style.lineHeight),
+        };
+      }),
+    );
+
+    for (const box of boxes) {
+      expect(box.height).toBeLessThan(box.lineHeight * 2);
+      expect(Math.abs(box.centre - boxes[0]!.centre)).toBeLessThanOrEqual(1);
+    }
+
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
 test('the Review requests pill opens one stand-in check, since the feed names none', async () => {
   await page.goto('/github?tab=review');
   const pill = page.getByRole('button', { name: /1 check failing/u });
