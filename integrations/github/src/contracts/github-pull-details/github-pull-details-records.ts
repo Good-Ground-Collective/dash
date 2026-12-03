@@ -25,6 +25,7 @@ export class GithubPullDetailsRecords {
         (comment) => ({
           author: GithubPullDetailsRecords.person(comment.author),
           body: comment.body,
+          bodyHtml: comment.bodyHTML,
           createdAt: comment.createdAt,
           url: comment.url,
         }),
@@ -38,6 +39,7 @@ export class GithubPullDetailsRecords {
                   author: GithubPullDetailsRecords.person(review.author),
                   state: review.state,
                   body: review.body,
+                  bodyHtml: review.bodyHTML,
                   submittedAt: review.submittedAt,
                   commitSha: review.commit?.oid ?? null,
                   url: review.url,

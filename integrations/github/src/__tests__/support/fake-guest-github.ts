@@ -10,6 +10,7 @@ export interface GuestCall {
   query: URLSearchParams;
   authorization: string | null;
   ifNoneMatch: string | null;
+  accept: string | null;
   body: string | null;
 }
 
@@ -77,6 +78,7 @@ export class FakeGuestGithub {
       query: url.searchParams,
       authorization: headers.get('authorization'),
       ifNoneMatch: headers.get('if-none-match'),
+      accept: headers.get('accept'),
       body: z.string().nullish().parse(body) ?? null,
     };
     this.calls.push(call);

@@ -17,12 +17,16 @@ interface StubJson {
 
 const reviewedPull = 'acme-labs/api/pull/405';
 const unbrokenWord = 'x'.repeat(120);
+const longNote = Array.from(
+  { length: 40 },
+  (_, index) => `note${String(index)}`,
+).join(' ');
 
 /**
  * Mission Control's `GET /integrations/github/pulls/:id` for `GithubStub`. The review request
  * `acme-labs/api/pull/405` closes issue #101 of a stub epic and an issue no epic owns, and has a
- * conversation with a long body, a long unbroken word, markup that must stay text, a requested
- * team, and the review bot's verdict as the feed stores it; any other id of the feed has an empty
+ * conversation with a long unbroken word, GitHub-rendered markdown, hostile markup that must be
+ * stripped, a long bot summary that collapses, a requested team, and the review bot's verdict as the feed stores it; any other id of the feed has an empty
  * one. `POST /integrations/github/__stub/pull-details?name=…` picks `normal`, `truncated`,
  * `failing` (503) or `rate-limited` (429).
  */
@@ -100,6 +104,38 @@ export class GithubPullDetailsStub {
     ];
   }
 
+  /** What GitHub renders for a bot summary: an alert, a table, a list, code and a collapsed section, long enough to collapse, with its hidden state marker already gone. */
+  private static botSummary(): string {
+    const rows = Array.from(
+      { length: 12 },
+      (_, index) =>
+        `<tr><td>src/jobs/exports/scheduled/nightly/ExportJobRunner-${String(index)}.ts</td><td>Removed with no remaining callers in this change set</td><td>${String(index * 3)}</td></tr>`,
+    ).join('');
+    return [
+      '<div class="markdown-alert markdown-alert-tip"><p class="markdown-alert-title">Tip</p><p>Two notes on the removed job.</p></div>',
+      '<h3>Files</h3>',
+      `<table><thead><tr><th>File</th><th>Note</th><th>Lines</th></tr></thead><tbody>${rows}</tbody></table>`,
+      '<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled> Remove the export job</li><li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled checked> Keep the CSV endpoint</li></ul>',
+      '<pre><code>await queue.remove("export-job", { everywhere: true, dryRun: false, reason: "no callers remain" });</code></pre>',
+      '<details><summary>Review details</summary><p>Checked 41 files.</p></details>',
+      '<p>Last line of the summary.</p>',
+    ].join('');
+  }
+
+  /** A comment that is short in a wide page and tall in a narrow one. */
+  private static wrappingComment(origin: string) {
+    return {
+      author: {
+        login: 'grace',
+        avatarUrl: `${origin}/integrations/github/__stub/avatars/grace.svg`,
+      },
+      body: longNote,
+      bodyHtml: `<p>${longNote} ${longNote} ${longNote}</p>`,
+      createdAt: GithubFeedReviews.ago(60),
+      url: 'https://github.com/acme-labs/api/pull/405#issuecomment-3',
+    };
+  }
+
   private static conversation(origin: string) {
     const photo = (login: string) =>
       `${origin}/integrations/github/__stub/avatars/${login}.svg`;
@@ -110,22 +146,26 @@ export class GithubPullDetailsStub {
       comments: [
         {
           author: { login: 'grace', avatarUrl: photo('grace') },
-          body: `Dropping the export job.\nIt has no callers.\n\n<b>not bold</b> ${unbrokenWord}`,
+          body: `Dropping the export job.\nIt has no callers.\n\n**bold** ${unbrokenWord}`,
+          bodyHtml: `<p>Dropping the export job.<br>It has no callers.</p><p><strong>bold</strong> ${unbrokenWord} <a href="https://github.com/acme-labs/api/issues/101">#101</a></p><script>window.__injected = true</script><img src="https://camo.githubusercontent.com/missing.png" onerror="window.__injected = true"><a href="javascript:window.__injected=true">unsafe</a>`,
           createdAt: GithubFeedReviews.ago(1500),
           url: url('issuecomment-1'),
         },
         {
           author: { login: 'ada', avatarUrl: photo('ada') },
           body: 'Can we keep the CSV endpoint for one more release?',
+          bodyHtml: '<p>Can we keep the CSV endpoint for one more release?</p>',
           createdAt: GithubFeedReviews.ago(600),
           url: url('issuecomment-2'),
         },
+        GithubPullDetailsStub.wrappingComment(origin),
       ],
       reviews: [
         {
           author: { login: 'review-bot', avatarUrl: null },
           state: 'COMMENTED',
-          body: 'Two notes on the removed job.',
+          body: `<!-- review-bot:state {"round":2} -->\nTwo notes on the removed job.`,
+          bodyHtml: GithubPullDetailsStub.botSummary(),
           submittedAt: botVerdictAt,
           commitSha: 'a1b2c3d',
           url: url('pullrequestreview-1'),
@@ -134,6 +174,7 @@ export class GithubPullDetailsStub {
           author: { login: 'linus', avatarUrl: photo('linus') },
           state: 'APPROVED',
           body: '',
+          bodyHtml: '',
           submittedAt: GithubFeedReviews.ago(120),
           commitSha: 'a1b2c3d',
           url: url('pullrequestreview-2'),

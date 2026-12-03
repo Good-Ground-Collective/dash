@@ -88,13 +88,13 @@ describe('github guest routes', () => {
       id: expect.any(String),
       organization: 'acme-widgets',
       viewerLogin: 'ada-example',
-      token: { set: true, lastFour: 'wxyz' },
+      token: { set: true, lastFour: 'wxyz', fineGrained: false },
       expiresAt: fakeGuestInspection.expiresAt,
       checkedAt: '2026-11-26T12:00:00.000Z',
       connectedAt: '2026-11-26T12:00:00.000Z',
     };
     expect(added.statusCode).toBe(201);
-    expect(added.json()).toEqual(guest);
+    expect(added.json()).toEqual({ ...guest, warning: null });
     expect(listed.json()).toEqual({ guests: [guest] });
     expect(added.body + listed.body).not.toContain(fakeGuestToken);
     expect(harness.guestTokenInspector.inspected).toEqual([
@@ -172,30 +172,49 @@ describe('github guest routes removing', () => {
 });
 
 describe('github guest routes token refusals', () => {
-  it('answer 422 for a classic token or one made for another owner', async () => {
+  it('answer 422 for a fine-grained token, saying Dash needs a classic token', async () => {
     const { app, harness } = await Guests.started();
-    harness.guestTokenInspector.inspections.set('ghp_classic_synthetic', {
+    harness.guestTokenInspector.inspections.set('github_pat_fine_synthetic', {
       ...fakeGuestInspection,
-      fineGrained: false,
-    });
-    harness.guestTokenInspector.inspections.set('github_pat_elsewhere_fake', {
-      ...fakeGuestInspection,
-      ownedByOrganization: false,
+      fineGrained: true,
+      readsPrivateRepositories: false,
     });
 
-    const refused = await Promise.all([
-      Guests.add({ app, payload: { token: 'ghp_classic_synthetic' } }),
-      Guests.add({ app, payload: { token: 'github_pat_elsewhere_fake' } }),
-    ]);
+    const refused = await Guests.add({
+      app,
+      payload: { token: 'github_pat_fine_synthetic' },
+    });
 
-    expect(refused.map(({ statusCode }) => statusCode)).toEqual([422, 422]);
-    expect(refused[0]?.json()).toMatchObject({
-      message: expect.stringContaining('fine-grained'),
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toMatchObject({
+      message: expect.stringContaining('needs a classic personal access token'),
     });
-    expect(refused[1]?.json()).toMatchObject({
-      message: expect.stringContaining('resource owner'),
-    });
+    expect(refused.json<{ message: string }>().message).toContain(
+      'check results',
+    );
     expect(harness.githubGuestRows.rows.size).toBe(0);
+  });
+});
+
+describe('github guest routes warnings', () => {
+  it('keep a token with extra scopes and warn, naming them', async () => {
+    const { app, harness } = await Guests.started();
+    harness.guestTokenInspector.inspections.set('ghp_broad_synthetic_abcd', {
+      ...fakeGuestInspection,
+      extraScopes: ['workflow', 'gist'],
+    });
+
+    const added = await Guests.add({
+      app,
+      payload: { token: 'ghp_broad_synthetic_abcd' },
+    });
+
+    expect(added.statusCode).toBe(201);
+    expect(added.json()).toMatchObject({
+      warning: expect.stringContaining('workflow, gist'),
+    });
+    expect(added.body).not.toContain('ghp_broad_synthetic_abcd');
+    expect(harness.githubGuestRows.rows.size).toBe(1);
   });
 
   it('answer 422 for a token GitHub rejects and for an organization it does not show', async () => {

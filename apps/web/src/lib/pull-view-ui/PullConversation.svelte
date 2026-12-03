@@ -1,6 +1,7 @@
 <script lang="ts">
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
+  import RenderedBody from '#lib/pull-view-ui/RenderedBody.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
 
   let { view }: { view: PullView } = $props();
@@ -44,8 +45,11 @@
                 </span>
               </a>
             </div>
-            {#if entry.body.trim() !== ''}
-              <p class="text">{entry.body}</p>
+            {#if entry.bodyHtml.trim() !== ''}
+              <RenderedBody
+                cleanHtml={entry.bodyHtml}
+                label={`${entry.author.name}'s ${entry.kind}`}
+              />
             {/if}
           </li>
         {/each}
@@ -123,11 +127,5 @@
     min-height: var(--touch-target);
     margin-left: auto;
     color: var(--ink-muted);
-  }
-
-  .text {
-    margin: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 </style>

@@ -7,14 +7,14 @@ const guest = {
   id: guestId,
   organization: 'acme-widgets',
   viewerLogin: 'ada-example',
-  token: { set: true, lastFour: 'wxyz' },
+  token: { set: true, lastFour: 'wxyz', fineGrained: false },
   expiresAt: '2026-12-31T00:00:00.000Z',
   checkedAt: '2026-11-30T12:00:00.000Z',
   connectedAt: '2026-11-30T12:00:00.000Z',
 };
 const entered = {
   organization: ' acme-widgets ',
-  token: ' github_pat_synthetic_wxyz ',
+  token: ' ghp_synthetic_wxyz ',
 };
 
 interface Sent {
@@ -68,6 +68,7 @@ describe('GithubGuestFlow loading and adding', () => {
       kind: 'guests',
       guests: [guest],
       added: null,
+      warning: null,
     });
     expect(harness.sent).toEqual([
       {
@@ -81,7 +82,7 @@ describe('GithubGuestFlow loading and adding', () => {
   it('adds the trimmed organization and token with a POST, then lists the guest connections', async () => {
     const harness = new Harness({
       answers: [
-        () => Response.json(guest, { status: 201 }),
+        () => Response.json({ ...guest, warning: null }, { status: 201 }),
         () => Response.json({ guests: [guest] }),
       ],
     });
@@ -92,14 +93,33 @@ describe('GithubGuestFlow loading and adding', () => {
       kind: 'guests',
       guests: [guest],
       added: 'acme-widgets',
+      warning: null,
     });
     expect(harness.sent[0]).toEqual({
       url: 'https://api.example.test/api/github/guests',
       method: 'POST',
       body: JSON.stringify({
         organization: 'acme-widgets',
-        token: 'github_pat_synthetic_wxyz',
+        token: 'ghp_synthetic_wxyz',
       }),
+    });
+  });
+});
+
+describe('GithubGuestFlow warning about a token', () => {
+  it('carries the warning Mission Control gives about the token added', async () => {
+    const warning =
+      'This token also carries workflow, which Dash doesn’t need.';
+    const harness = new Harness({
+      answers: [
+        () => Response.json({ ...guest, warning }, { status: 201 }),
+        () => Response.json({ guests: [guest] }),
+      ],
+    });
+
+    expect(await harness.flow.add(entered)).toMatchObject({
+      added: 'acme-widgets',
+      warning,
     });
   });
 
@@ -132,7 +152,7 @@ describe('GithubGuestFlow refusals', () => {
       message: 'That token can change things in GitHub.',
       aboutInput: true,
     });
-    expect(JSON.stringify(outcome)).not.toContain('github_pat_synthetic_wxyz');
+    expect(JSON.stringify(outcome)).not.toContain('ghp_synthetic_wxyz');
   });
 
   it('says a generic thing when Mission Control fails without a message to show', async () => {
@@ -191,6 +211,7 @@ describe('GithubGuestFlow removing', () => {
       kind: 'guests',
       guests: [],
       added: null,
+      warning: null,
     });
     expect(harness.sent[0]).toMatchObject({
       url: `https://api.example.test/api/github/guests/${guestId}`,

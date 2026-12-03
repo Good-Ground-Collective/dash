@@ -10,7 +10,7 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
 /**
- * The fine-grained token a person gave to read one GitHub organization as a guest. One per
+ * The classic token a person gave to read one GitHub organization as a guest. One per
  * `guest` connection of the `github` provider, sealed with the GitHub guest token secret,
  * and deleted with the connection.
  *

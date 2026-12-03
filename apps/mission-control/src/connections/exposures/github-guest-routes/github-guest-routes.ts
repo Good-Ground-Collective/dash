@@ -10,7 +10,7 @@ import type { ConnectListener } from '#src/connections/contracts/connect-listene
 import {
   githubGuestBodySchema,
   githubGuestParamsSchema,
-  githubGuestSchema,
+  githubGuestAddedSchema,
   githubGuestsSchema,
 } from '#src/connections/contracts/github-guests.ts';
 import { SignInRequiredError } from '#src/connections/errors.ts';
@@ -23,9 +23,9 @@ import {
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 
 /**
- * The GitHub organizations a person reads as a guest, with a fine-grained token:
- * - `GET /api/github/guests`: their guest connections, each with its organization, the account the token acts as, whether a token is set, its last four characters and when it expires.
- * - `POST /api/github/guests`: checks the token with GitHub and keeps it, then has the listeners read the new connection. Refuses with 422 a token GitHub rejects, one that isn't a fine-grained token of the organization.
+ * The GitHub organizations a person reads as a guest, with a classic token that has the `repo` and `read:org` scopes:
+ * - `GET /api/github/guests`: their guest connections, each with its organization, the account the token acts as, whether a token is set, its last four characters, whether it is a fine-grained token kept from before and when it expires.
+ * - `POST /api/github/guests`: checks the token with GitHub and keeps it, then has the listeners read the new connection. Refuses with 422 a token GitHub rejects, a fine-grained one, one missing a scope, one not authorized for the organization's single sign-on and one that reaches none of the organization's private repositories. Answers a `warning` for a token with scopes beyond the two.
  * - `DELETE /api/github/guests/:id`: removes the guest connection with its token.
  *
  * Another person's guest connection gets 404. The token is never returned and never logged.
@@ -59,7 +59,7 @@ export class GithubGuestRoutes {
       {
         schema: {
           body: githubGuestBodySchema,
-          response: { 201: githubGuestSchema },
+          response: { 201: githubGuestAddedSchema },
         },
       },
       async (request, reply) => {

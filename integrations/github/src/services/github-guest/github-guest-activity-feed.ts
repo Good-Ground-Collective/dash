@@ -51,7 +51,7 @@ interface HeadChecks {
 }
 
 /**
- * A person's work in one organization, read with their fine-grained token and nothing else:
+ * A person's work in one organization, read with their classic token and nothing else:
  * - the open pull requests that ask for their review (`review-requested:@me`);
  * - their own open pull requests (`author:@me is:open`);
  * - the open issues assigned to them (`assignee:@me is:open`);

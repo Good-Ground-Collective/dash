@@ -13,9 +13,16 @@ export const pullReviewStateSchema = z.enum([
   'DISMISSED',
 ]);
 
+const bodyHtmlSchema = z
+  .string()
+  .describe(
+    'GitHub-rendered HTML of the body. Untrusted until sanitized for display.',
+  );
+
 const commentSchema = z.object({
   author: personSchema,
   body: z.string(),
+  bodyHtml: bodyHtmlSchema,
   createdAt: z.coerce.date(),
   url: webUrlSchema,
 });
@@ -24,6 +31,7 @@ const reviewSchema = z.object({
   author: personSchema,
   state: pullReviewStateSchema,
   body: z.string(),
+  bodyHtml: bodyHtmlSchema,
   submittedAt: z.coerce.date().nullable(),
   url: webUrlSchema,
 });

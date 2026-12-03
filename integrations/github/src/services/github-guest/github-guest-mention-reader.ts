@@ -50,7 +50,7 @@ interface WrittenPage {
 }
 
 /**
- * The text in one organization that names a person, read with their fine-grained token and
+ * The text in one organization that names a person, read with their classic token and
  * nothing else. It searches `mentions:@me` for the issues and pull requests that name them,
  * then reads the body, comments and reviews of each one updated since the read's start, and
  * keeps the pieces whose text names the person. Every read is a GET, and conditional, so what

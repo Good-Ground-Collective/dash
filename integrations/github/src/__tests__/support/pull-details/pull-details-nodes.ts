@@ -75,6 +75,7 @@ export class PullDetailsNodes {
       url: `https://github.com/acme/app/pull/7#issuecomment-${String(props.id)}`,
       createdAt: '2026-12-01T10:00:00Z',
       body: props.body,
+      bodyHTML: props.body === '' ? '' : `<p>${props.body}</p>`,
       author:
         props.author === undefined ? PullDetailsNodes.PERSON : props.author,
     };
@@ -86,6 +87,7 @@ export class PullDetailsNodes {
       url: `https://github.com/acme/app/pull/7#pullrequestreview-${String(props.id)}`,
       state: props.state,
       body: pending ? '' : 'Ship it',
+      bodyHTML: pending ? '' : '<p>Ship it</p>',
       submittedAt: pending ? null : '2026-12-01T12:00:00Z',
       commit: pending ? null : { oid: 'c0ffee2' },
       author: PullDetailsNodes.PERSON,

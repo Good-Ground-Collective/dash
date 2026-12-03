@@ -23,12 +23,14 @@ describe('GithubPullDetails mapping', () => {
       {
         author: person,
         body: 'Looks **good**',
+        bodyHtml: '<p>Looks **good**</p>',
         createdAt: '2026-12-01T10:00:00Z',
         url: 'https://github.com/acme/app/pull/7#issuecomment-1',
       },
       {
         author: { login: 'ghost', avatarUrl: null },
         body: 'Thanks',
+        bodyHtml: '<p>Thanks</p>',
         createdAt: '2026-12-01T10:00:00Z',
         url: 'https://github.com/acme/app/pull/7#issuecomment-2',
       },
@@ -38,6 +40,7 @@ describe('GithubPullDetails mapping', () => {
         author: person,
         state: 'APPROVED',
         body: 'Ship it',
+        bodyHtml: '<p>Ship it</p>',
         submittedAt: '2026-12-01T12:00:00Z',
         commitSha: 'c0ffee2',
         url: 'https://github.com/acme/app/pull/7#pullrequestreview-1',
@@ -46,19 +49,6 @@ describe('GithubPullDetails mapping', () => {
     expect(result.reviewers).toEqual([
       { login: 'alex', state: 'APPROVED', submittedAt: '2026-12-01T12:00:00Z' },
     ]);
-  });
-
-  it('maps requested users, bots, mannequins and teams, and skips a type it does not know', async () => {
-    const { details } = serving(answering(pullRequest()));
-
-    await expect(details.read(query)).resolves.toMatchObject({
-      requestedReviewers: [
-        { kind: 'user', name: 'sam' },
-        { kind: 'user', name: 'lint-bot' },
-        { kind: 'user', name: 'imported' },
-        { kind: 'team', name: 'core-team' },
-      ],
-    });
   });
 
   it('maps the closing issues', async () => {
@@ -103,6 +93,19 @@ describe('GithubPullDetails reviewers', () => {
         submittedAt: '2026-12-01T12:00:00Z',
       },
     ]);
+  });
+
+  it('maps requested users, bots, mannequins and teams, and skips a type it does not know', async () => {
+    const { details } = serving(answering(pullRequest()));
+
+    await expect(details.read(query)).resolves.toMatchObject({
+      requestedReviewers: [
+        { kind: 'user', name: 'sam' },
+        { kind: 'user', name: 'lint-bot' },
+        { kind: 'user', name: 'imported' },
+        { kind: 'team', name: 'core-team' },
+      ],
+    });
   });
 });
 
@@ -272,10 +275,7 @@ const forbiddenPaths = [
   { name: 'at the repository', path: ['repository'] },
   { name: 'at the pull request', path: ['repository', 'pullRequest'] },
   { name: 'with an empty path', path: [] },
-  {
-    name: 'at the nulled closing issues connection',
-    path: issues,
-  },
+  { name: 'at the nulled closing issues connection', path: issues },
   ...[
     'comments',
     'reviews',

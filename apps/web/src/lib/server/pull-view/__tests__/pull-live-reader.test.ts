@@ -101,3 +101,53 @@ describe('MissionControlPullLiveReader', () => {
     expect(state).toEqual({ status: 'failed', message: generic });
   });
 });
+
+describe('MissionControlPullLiveReader bodies', () => {
+  it('strips scripts and event handlers from every comment and review body', async () => {
+    const hostile =
+      '<p>Safe words</p><script>alert(1)</script><img src="x" onerror="alert(2)">';
+
+    const state = await reader.read({
+      fetch: Answer.fetching(() =>
+        Response.json({
+          ...details,
+          comments: [
+            {
+              author: { login: 'ada', avatarUrl: null },
+              body: '',
+              bodyHtml: hostile,
+              createdAt: '2026-11-27T10:00:00Z',
+              url: 'https://example.test/acme-labs/api/pull/42#c-ada',
+            },
+          ],
+          reviews: [
+            {
+              author: { login: 'grace', avatarUrl: null },
+              state: 'COMMENTED',
+              body: '',
+              bodyHtml: hostile,
+              submittedAt: '2026-11-27T09:00:00Z',
+              url: 'https://example.test/acme-labs/api/pull/42#r-grace',
+            },
+          ],
+        }),
+      ),
+      id: 'PR_1',
+    });
+
+    if (state.status !== 'loaded') {
+      throw new Error('expected a loaded state');
+    }
+    const bodies = [
+      state.details.comments[0]?.bodyHtml ?? '',
+      state.details.reviews[0]?.bodyHtml ?? '',
+    ];
+
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) {
+      expect(body).not.toContain('<script');
+      expect(body).not.toContain('onerror');
+      expect(body).toContain('<p>Safe words</p>');
+    }
+  });
+});
