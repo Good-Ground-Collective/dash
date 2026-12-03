@@ -9,6 +9,7 @@ const wire = {
     {
       author: { login: 'ada', avatarUrl: null },
       body: 'Looks good\nto me',
+      bodyHtml: '<p>Looks good<br>to me</p>',
       createdAt: '2026-11-27T08:00:00.000Z',
       url: 'https://github.com/acme/web/pull/1#issuecomment-1',
     },
@@ -18,6 +19,7 @@ const wire = {
       author: { login: 'grace', avatarUrl: 'https://example.test/g.png' },
       state: 'APPROVED',
       body: '',
+      bodyHtml: '',
       submittedAt: null,
       commitSha: 'a1b2c3d',
       url: 'https://github.com/acme/web/pull/1#pullrequestreview-1',

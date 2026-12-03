@@ -17,12 +17,13 @@ class Reading {
     transport: this.github.transport,
   });
 
-  get(props: { scope?: string; token?: string } = {}) {
+  get(props: { scope?: string; token?: string; accept?: string } = {}) {
     return this.reads.get({
       scope: props.scope ?? connectionId,
       route: 'GET /user',
       token: props.token ?? 'github_pat_fake',
       schema: userSchema,
+      accept: props.accept,
     });
   }
 }
@@ -186,6 +187,32 @@ describe('EtagGithubConditionalReads refusals', () => {
       }).name,
       resetAt: new Date(1_798_761_600_000),
     });
+  });
+});
+
+describe('EtagGithubConditionalReads representations', () => {
+  it('asks for the representation it was given and remembers it apart from the default one', async () => {
+    const reading = new Reading();
+    reading.github.on({
+      method: 'GET',
+      path: '/user',
+      reply: { body: { login: 'ada-example' }, headers: { etag: '"v1"' } },
+    });
+
+    await reading.get({ accept: 'application/vnd.github.full+json' });
+    await reading.get();
+    await reading.get({ accept: 'application/vnd.github.full+json' });
+
+    expect(
+      reading.github.calls.map(({ accept, ifNoneMatch }) => [
+        accept,
+        ifNoneMatch,
+      ]),
+    ).toEqual([
+      ['application/vnd.github.full+json', null],
+      ['application/vnd.github.v3+json', null],
+      ['application/vnd.github.full+json', '"v1"'],
+    ]);
   });
 });
 

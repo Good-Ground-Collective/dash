@@ -33,6 +33,7 @@ const githubCommentNodeSchema = z.object({
   url: z.string(),
   createdAt: timeSchema,
   body: z.string(),
+  bodyHTML: z.string(),
   author: nullableActorSchema,
 });
 
@@ -40,6 +41,7 @@ const githubReviewNodeSchema = z.object({
   url: z.string(),
   state: githubSubmittedReviewStateSchema.or(z.literal('PENDING')),
   body: z.string(),
+  bodyHTML: z.string(),
   submittedAt: timeSchema.nullable(),
   commit: z.object({ oid: z.string() }).nullable(),
   author: nullableActorSchema,

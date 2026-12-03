@@ -27,10 +27,11 @@ class Conversations {
     return { login, avatarUrl: null };
   }
 
-  static comment(props: { login: string; body: string; at: string }) {
+  static comment(props: { login: string; bodyHtml?: string; at: string }) {
     return {
       author: Conversations.person(props.login),
-      body: props.body,
+      body: '',
+      bodyHtml: props.bodyHtml ?? '',
       createdAt: new Date(props.at),
       url: `https://example.test/acme-labs/api/pull/42#c-${props.login}`,
     };
@@ -45,6 +46,7 @@ class Conversations {
       author: Conversations.person(props.login),
       state: props.state,
       body: '',
+      bodyHtml: '',
       submittedAt: props.at === null ? null : new Date(props.at),
       url: `https://example.test/acme-labs/api/pull/42#r-${props.login}`,
     };
@@ -52,17 +54,16 @@ class Conversations {
 }
 
 describe('PullConversation', () => {
-  it('merges comments and reviews, oldest first, with plain-text bodies', () => {
+  it('merges comments and reviews, oldest first, with each body as GitHub rendered it', () => {
     const { entries } = Conversations.of({
       comments: [
         Conversations.comment({
           login: 'ada',
-          body: '<b>line one</b>\nline two',
+          bodyHtml: '<p><strong>line one</strong><br>line two</p>',
           at: '2026-11-27T10:00:00Z',
         }),
         Conversations.comment({
           login: 'linus',
-          body: 'first',
           at: '2026-11-26T10:00:00Z',
         }),
       ],
@@ -86,7 +87,9 @@ describe('PullConversation', () => {
       when: '3 hours ago',
     });
     expect(entries[0]?.stateLabel).toBeNull();
-    expect(entries[2]?.body).toBe('<b>line one</b>\nline two');
+    expect(entries[2]).toMatchObject({
+      bodyHtml: '<p><strong>line one</strong><br>line two</p>',
+    });
   });
 });
 
@@ -124,7 +127,6 @@ describe('PullConversation without a time', () => {
       comments: [
         Conversations.comment({
           login: 'ada',
-          body: 'hi',
           at: '2026-11-27T10:00:00Z',
         }),
       ],

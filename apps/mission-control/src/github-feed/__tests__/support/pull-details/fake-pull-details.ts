@@ -26,6 +26,7 @@ export class FakePullDetails implements PullRequestDetailsReader {
         {
           author: { login: 'grace', avatarUrl: null },
           body: 'Looks close.',
+          bodyHtml: '<p>Looks close.</p>',
           createdAt: '2026-11-26T10:00:00Z',
           url: 'https://github.com/acme/app/pull/1#issuecomment-1',
         },

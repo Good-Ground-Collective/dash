@@ -25,6 +25,9 @@ import type { GithubGuestRoute } from '#src/services/github-guest/github-guest-t
 
 const pageSize = 100;
 
+/** Asks GitHub for `body_html` beside the raw `body` on comments and reviews. */
+const fullBodyMediaType = 'application/vnd.github.full+json';
+
 const githubGuestPullDetailsPropsSchema = z.object({
   reads: z.custom<GithubConditionalReads>(),
   graphql: z.custom<GuestGraphql>(),
@@ -136,6 +139,7 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
       },
       token: props.query.token,
       schema: props.schema,
+      accept: fullBodyMediaType,
     });
   }
 

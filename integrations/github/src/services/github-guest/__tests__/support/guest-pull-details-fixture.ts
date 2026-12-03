@@ -229,6 +229,7 @@ export class GuestPullDetailsFixture {
       html_url: `https://github.com/acme-widgets/storefront/pull/7#issuecomment-${String(number)}`,
       user: GuestPullDetailsFixture.person('grace-example'),
       body: `comment ${String(number)}`,
+      body_html: `<p>comment ${String(number)}</p>`,
       created_at: '2026-12-01T10:00:00Z',
       ...overrides,
     };
@@ -246,6 +247,7 @@ export class GuestPullDetailsFixture {
         props.user === null ? null : GuestPullDetailsFixture.person(props.user),
       state: props.state,
       body: props.body ?? 'Looks fine',
+      body_html: `<p>${props.body ?? 'Looks fine'}</p>`,
       submitted_at: props.at,
       commit_id: 'c0ffee2',
     };

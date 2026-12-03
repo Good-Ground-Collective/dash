@@ -46,9 +46,16 @@ export const pullRequestReviewStateSchema = z.enum([
   'DISMISSED',
 ]);
 
+const bodyHtmlSchema = z
+  .string()
+  .describe(
+    'The body as the provider renders it, still to be sanitized by whoever displays it. Empty when the body is.',
+  );
+
 export const pullRequestCommentSchema = z.object({
   author: pullRequestPersonSchema,
   body: z.string().describe('Raw text as written, markdown not rendered.'),
+  bodyHtml: bodyHtmlSchema,
   createdAt: z.iso.datetime({ offset: true }),
   url: webUrlSchema,
 });
@@ -57,6 +64,7 @@ export const pullRequestReviewSchema = z.object({
   author: pullRequestPersonSchema,
   state: pullRequestReviewStateSchema,
   body: z.string().describe('Raw text as written, markdown not rendered.'),
+  bodyHtml: bodyHtmlSchema,
   submittedAt: z.iso
     .datetime({ offset: true })
     .nullable()
