@@ -15,6 +15,8 @@ class WebhookRead {
   }
 }
 
+const anHourOn = new Date(fixedNow.getTime() + 3_600_000);
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
 });
@@ -52,8 +54,6 @@ describe('a pull request merged while the feed shows it open', () => {
 });
 
 describe('a review request the person snoozed', () => {
-  const anHourOn = new Date(fixedNow.getTime() + 3_600_000);
-
   it('stays in the list with when the snooze ends', async () => {
     const harness = await ServedGithubFeed.synced();
     await harness.reviewSnoozes.snooze({
@@ -61,6 +61,7 @@ describe('a review request the person snoozed', () => {
       pullRequestId: 'PR_1',
       headSha: 'sha1',
       until: anHourOn,
+      snoozedAt: fixedNow,
     });
 
     const feed = await ServedGithubFeed.feedOf(harness, adaId);
@@ -78,6 +79,7 @@ describe('a review request the person snoozed', () => {
       pullRequestId: 'PR_1',
       headSha: 'sha1',
       until: new Date(fixedNow.getTime() - 1000),
+      snoozedAt: fixedNow,
     });
 
     const feed = await ServedGithubFeed.feedOf(harness, adaId);
@@ -92,10 +94,62 @@ describe('a review request the person snoozed', () => {
       pullRequestId: 'PR_1',
       headSha: 'older',
       until: anHourOn,
+      snoozedAt: fixedNow,
     });
 
     const feed = await ServedGithubFeed.feedOf(harness, adaId);
 
     expect(feed.reviewRequests[0]?.snoozedUntil).toBeNull();
+  });
+});
+
+describe('a push ends a snooze for good', () => {
+  it('forgets the snooze, so going back to the snoozed commit does not bring it back', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.reviewSnoozes.snooze({
+      userId: adaId,
+      pullRequestId: 'PR_1',
+      headSha: 'older',
+      until: anHourOn,
+      snoozedAt: fixedNow,
+    });
+
+    await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(
+      await harness.reviewSnoozes.activeFor({ userId: adaId, now: fixedNow }),
+    ).toEqual([]);
+  });
+
+  it('keeps a snooze for a pull request the feed does not show', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.reviewSnoozes.snooze({
+      userId: adaId,
+      pullRequestId: 'PR_GONE',
+      headSha: 'older',
+      until: anHourOn,
+      snoozedAt: fixedNow,
+    });
+
+    await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(
+      await harness.reviewSnoozes.activeFor({ userId: adaId, now: fixedNow }),
+    ).toHaveLength(1);
+  });
+});
+
+describe('GET /integrations/github/feed when forgetting moved snoozes fails', () => {
+  it('still serves the assembled feed', async () => {
+    const harness = await ServedGithubFeed.synced();
+    const expected = await ServedGithubFeed.feedOf(harness, adaId);
+    vi.spyOn(harness.reviewSnoozes, 'forgetMoved').mockRejectedValue(
+      new Error('database unavailable'),
+    );
+
+    const feed = await ServedGithubFeed.feedOf(harness, adaId);
+
+    expect(harness.reviewSnoozes.forgetMoved).toHaveBeenCalled();
+    expect(feed).toEqual(expected);
   });
 });

@@ -23,6 +23,7 @@ export class InMemoryReviewSnoozes implements ReviewSnoozeRepository {
     pullRequestId: string;
     headSha: string;
     until: Date;
+    snoozedAt: Date;
   }): Promise<void> {
     const owned = this.snoozes.get(props.userId) ?? new Map();
     owned.set(props.pullRequestId, {
@@ -31,6 +32,18 @@ export class InMemoryReviewSnoozes implements ReviewSnoozeRepository {
       until: props.until,
     });
     this.snoozes.set(props.userId, owned);
+  }
+
+  async forgetMoved(props: {
+    userId: string;
+    snoozes: readonly { pullRequestId: string; headSha: string }[];
+  }): Promise<void> {
+    const owned = this.snoozes.get(props.userId);
+    for (const { pullRequestId, headSha } of props.snoozes) {
+      if (owned?.get(pullRequestId)?.headSha === headSha) {
+        owned.delete(pullRequestId);
+      }
+    }
   }
 
   async unsnooze(props: {

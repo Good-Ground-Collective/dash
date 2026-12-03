@@ -7,6 +7,7 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
+import { SnoozedReviewRequests } from '#src/github-feed/services/review-snoozes/snoozed-review-requests.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
 
 const until = new Date('2026-11-27T09:00:00.000Z');
@@ -100,5 +101,26 @@ describe('SnoozedReviewRequests, as the feed assembles them', () => {
     for (const merge of feed.recentMerges) {
       expect(merge).not.toHaveProperty('snoozedUntil');
     }
+  });
+});
+
+describe('SnoozedReviewRequests.moved', () => {
+  const requests = GithubFeedAssembly.assemble([Reads.owned()]).reviewRequests;
+
+  it('names the snoozes of a request the feed shows at another head', () => {
+    expect(
+      SnoozedReviewRequests.moved({ requests, snoozes: Snoozes.of('older') }),
+    ).toEqual([{ pullRequestId: 'PR_1', headSha: 'older' }]);
+  });
+
+  it('leaves a snooze at the shown head, and one for a request the feed does not show', () => {
+    const absent = [{ pullRequestId: 'PR_404', headSha: 'x', until }];
+
+    expect(
+      SnoozedReviewRequests.moved({
+        requests,
+        snoozes: [...Snoozes.of('sha1'), ...absent],
+      }),
+    ).toEqual([]);
   });
 });
