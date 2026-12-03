@@ -3,16 +3,26 @@
   import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
+  import SnoozePicker from '#lib/review-queue-ui/SnoozePicker.svelte';
+  import type { SnoozeOption } from '#lib/review-queue/snooze-times.ts';
 
   let {
     row,
     href,
     selected,
+    timeZone,
+    pickerOpen = $bindable(false),
+    snoozeFailed,
+    onSnooze,
   }: {
     row: FeedRow;
     /** The Dash pull request view the row opens. */
     href: string;
     selected: boolean;
+    timeZone: string;
+    pickerOpen?: boolean;
+    snoozeFailed: boolean;
+    onSnooze: (option: SnoozeOption) => void;
   } = $props();
 
   const inspector = getCheckInspector();
@@ -46,29 +56,44 @@
         </time>
       </span>
     </a>
-    {#if row.badges.length > 0}
-      <span class="badges">
-        {#each row.badges as badge (badge.label)}
-          {#if badge.action}
-            {@const set = badge.action}
-            <button
-              type="button"
-              class="pill"
-              onclick={(event) =>
-                inspector.openChecks(set, event.currentTarget)}
-            >
+    <span class="trailing">
+      {#if row.badges.length > 0}
+        <span class="badges">
+          {#each row.badges as badge (badge.label)}
+            {#if badge.action}
+              {@const set = badge.action}
+              <button
+                type="button"
+                class="pill"
+                onclick={(event) =>
+                  inspector.openChecks(set, event.currentTarget)}
+              >
+                <span class="badge {badge.tone}" data-part="status-badge">
+                  {badge.label}
+                </span>
+                <span class="visually-hidden"> (shows the failing checks)</span>
+              </button>
+            {:else}
               <span class="badge {badge.tone}" data-part="status-badge">
                 {badge.label}
               </span>
-              <span class="visually-hidden"> (shows the failing checks)</span>
-            </button>
-          {:else}
-            <span class="badge {badge.tone}" data-part="status-badge">
-              {badge.label}
-            </span>
-          {/if}
-        {/each}
+            {/if}
+          {/each}
+        </span>
+      {/if}
+      <span class="snooze">
+        <SnoozePicker
+          bind:open={pickerOpen}
+          title={row.title}
+          {timeZone}
+          onChoose={onSnooze}
+        />
       </span>
+    </span>
+    {#if snoozeFailed}
+      <p class="failure" role="alert">
+        Couldn’t snooze. It’s still here, so try again.
+      </p>
     {/if}
   </div>
 </li>
@@ -158,14 +183,44 @@
     white-space: nowrap;
   }
 
-  .badges {
+  .trailing {
     position: relative;
     z-index: 1;
     display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-start: auto;
+    pointer-events: none;
+  }
+
+  .badges {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
     pointer-events: none;
+  }
+
+  .snooze {
+    flex: none;
+    pointer-events: auto;
+  }
+
+  .failure {
+    position: relative;
+    z-index: 1;
+    flex: 1 0 100%;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--bad-surface);
+    color: var(--bad);
+    font-size: var(--font-size-sm);
   }
 
   .pill {

@@ -115,6 +115,9 @@ export class GithubStub {
     } else if (page === '/__stub/watched-checks-refuse') {
       this.watched.refuseChangesTo(url.searchParams.get('repository') ?? '');
       response.writeHead(204).end();
+    } else if (page === '/__stub/snooze-refuse') {
+      this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
+      response.writeHead(204).end();
     } else if (page === '/__stub/feed') {
       this.feed.choose(url.searchParams.get('name'));
       response.writeHead(204).end();
@@ -156,8 +159,9 @@ export class GithubStub {
     if (page === '/check-jobs/123') {
       return GithubCiJobStub.report();
     }
-    if (page === '/feed') {
-      return this.feed.feed({ signedIn, origin });
+    const feed = this.feed.reply({ ...props, origin });
+    if (feed !== null) {
+      return feed;
     }
     if (page.startsWith('/watched-checks')) {
       return this.watched.serve({

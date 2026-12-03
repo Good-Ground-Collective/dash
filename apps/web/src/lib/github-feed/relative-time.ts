@@ -20,6 +20,20 @@ export class RelativeTime {
     return format.format(-Math.floor(seconds / match.seconds), match.unit);
   }
 
+  /** “in 2 hours”, “tomorrow”, “in 3 days”, or “any moment now” under a minute or once the time has passed. */
+  static until(when: Date, now: Date = new Date()): string {
+    const seconds = Math.max(0, (when.getTime() - now.getTime()) / 1000);
+    const at = units.findIndex((entry) => seconds >= entry.seconds);
+    const match = units[at];
+    if (match === undefined) return 'any moment now';
+    const count = Math.round(seconds / match.seconds);
+    const larger = units[at - 1];
+    if (larger !== undefined && count * match.seconds >= larger.seconds) {
+      return format.format(1, larger.unit);
+    }
+    return format.format(count, match.unit);
+  }
+
   /** Strict: exactly `minutes` ago is not older. */
   static olderThan(props: { when: Date; minutes: number }): boolean {
     return Date.now() - props.when.getTime() > props.minutes * 60 * 1000;

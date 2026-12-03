@@ -137,15 +137,26 @@ describe('ReviewRequestGroups.placementOf bot approved', () => {
   });
 });
 
+const now = new Date('2026-11-27T12:00:00Z');
+
 describe('ReviewRequestGroups.split', () => {
   it('keeps the given order within each group', () => {
-    const groups = ReviewRequestGroups.split([
-      SampleFeed.pull({ id: 'a-human' }),
-      SampleFeed.pull({ id: 'a-draft', draft: true }),
-      SampleFeed.pull({ id: 'b-approved', botReview: Bot.review('approved') }),
-      SampleFeed.pull({ id: 'b-human', checks: failing }),
-      SampleFeed.pull({ id: 'c-approved', botReview: Bot.review('approved') }),
-    ]);
+    const groups = ReviewRequestGroups.split(
+      [
+        SampleFeed.pull({ id: 'a-human' }),
+        SampleFeed.pull({ id: 'a-draft', draft: true }),
+        SampleFeed.pull({
+          id: 'b-approved',
+          botReview: Bot.review('approved'),
+        }),
+        SampleFeed.pull({ id: 'b-human', checks: failing }),
+        SampleFeed.pull({
+          id: 'c-approved',
+          botReview: Bot.review('approved'),
+        }),
+      ],
+      now,
+    );
     const ids = (pulls: { id: string }[]): string[] =>
       pulls.map((pull) => pull.id);
 
@@ -158,6 +169,55 @@ describe('ReviewRequestGroups.split', () => {
       botApproved: ['b-approved', 'c-approved'],
       waitingOnAuthor: ['a-draft'],
     });
+  });
+});
+
+describe('ReviewRequestGroups.split snoozing', () => {
+  it('sets aside the requests whose snooze ends after now', () => {
+    const groups = ReviewRequestGroups.split(
+      [
+        SampleFeed.asked({ id: 'awake' }),
+        SampleFeed.asked({
+          id: 'asleep',
+          snoozedUntil: new Date('2026-11-27T12:00:01Z'),
+        }),
+      ],
+      now,
+    );
+
+    expect(groups.snoozed.map((pull) => pull.id)).toEqual(['asleep']);
+    expect(groups.needsHuman.map((pull) => pull.id)).toEqual(['awake']);
+  });
+
+  it('counts a snooze that ends at or before now as awake', () => {
+    const groups = ReviewRequestGroups.split(
+      [
+        SampleFeed.asked({ id: 'at', snoozedUntil: now }),
+        SampleFeed.asked({
+          id: 'past',
+          snoozedUntil: new Date('2026-11-27T11:00:00Z'),
+        }),
+      ],
+      now,
+    );
+
+    expect(groups.snoozed).toEqual([]);
+    expect(groups.needsHuman.map((pull) => pull.id)).toEqual(['at', 'past']);
+  });
+
+  it('wakes a request as the clock passes its snooze', () => {
+    const pulls = [
+      SampleFeed.asked({
+        id: 'asleep',
+        snoozedUntil: new Date('2026-11-27T12:30:00Z'),
+      }),
+    ];
+
+    expect(ReviewRequestGroups.split(pulls, now).snoozed).toHaveLength(1);
+    expect(
+      ReviewRequestGroups.split(pulls, new Date('2026-11-27T12:30:00Z'))
+        .snoozed,
+    ).toHaveLength(0);
   });
 });
 
