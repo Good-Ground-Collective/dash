@@ -7,7 +7,7 @@ export const reviewSnoozeParamsSchema = z.object({
 export const reviewSnoozeBodySchema = z.object({
   headSha: z
     .string()
-    .min(1)
+    .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/)
     .describe(
       'The head commit the person was looking at, so a push ends the snooze.',
     ),

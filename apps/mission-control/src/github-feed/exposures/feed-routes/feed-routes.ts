@@ -48,13 +48,20 @@ export class FeedRoutes {
           policy: new WatchedCheckPolicy({ rules, overrides }),
           snoozes,
         });
-        await this.snoozes.forgetMoved({
-          userId,
-          snoozes: SnoozedReviewRequests.moved({
-            requests: feed.reviewRequests,
-            snoozes,
-          }),
-        });
+        try {
+          await this.snoozes.forgetMoved({
+            userId,
+            snoozes: SnoozedReviewRequests.moved({
+              requests: feed.reviewRequests,
+              snoozes,
+            }),
+          });
+        } catch (err) {
+          request.log.warn(
+            { err },
+            'Could not forget review snoozes whose head moved; the feed is unaffected',
+          );
+        }
         return feed;
       },
     );

@@ -8,6 +8,7 @@ import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-fee
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
 
 const url = '/integrations/github/review-requests/PR_1/snooze';
+const sha = 'a'.repeat(40);
 const until = '2099-01-01T09:00:00.000Z';
 
 class Snoozing {
@@ -25,7 +26,7 @@ class Snoozing {
       method: 'PUT',
       url,
       headers: Snoozing.headers(props.userId),
-      payload: props.payload ?? { headSha: 'sha1', until },
+      payload: props.payload ?? { headSha: sha, until },
     });
   }
 
@@ -76,7 +77,7 @@ describe('snoozing a review request', () => {
       snoozedUntil: until,
     });
     expect(await Snoozing.activeFor(harness, adaId)).toEqual([
-      { pullRequestId: 'PR_1', headSha: 'sha1', until: new Date(until) },
+      { pullRequestId: 'PR_1', headSha: sha, until: new Date(until) },
     ]);
     expect(harness.published).toMatchObject([
       {
@@ -94,7 +95,7 @@ describe('snoozing a review request', () => {
     const response = await Snoozing.put({
       harness,
       userId: adaId,
-      payload: { headSha: 'sha1', until: '2000-01-01T00:00:00.000Z' },
+      payload: { headSha: sha, until: '2000-01-01T00:00:00.000Z' },
     });
 
     expect(response.statusCode).toBe(400);
@@ -102,7 +103,42 @@ describe('snoozing a review request', () => {
     expect(await Snoozing.activeFor(harness, adaId)).toEqual([]);
     expect(harness.published).toEqual([]);
   });
+});
 
+describe('snoozing with a head that is not a commit hash', () => {
+  it.each([
+    ['an over-long head', 'a'.repeat(65)],
+    ['a head that is not hex', 'z'.repeat(40)],
+    ['a 41-character head', 'a'.repeat(41)],
+  ])('refuses %s', async (_name, headSha) => {
+    const harness = new GithubFeedHarness();
+    ServedGithubFeed.track(harness);
+
+    const response = await Snoozing.put({
+      harness,
+      userId: adaId,
+      payload: { headSha, until },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(await Snoozing.activeFor(harness, adaId)).toEqual([]);
+  });
+
+  it('accepts a 64-character head', async () => {
+    const harness = new GithubFeedHarness();
+    ServedGithubFeed.track(harness);
+
+    const response = await Snoozing.put({
+      harness,
+      userId: adaId,
+      payload: { headSha: 'b'.repeat(64), until },
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+});
+
+describe('snoozing with a malformed body', () => {
   it('refuses a body without a head or a valid time', async () => {
     const harness = new GithubFeedHarness();
     ServedGithubFeed.track(harness);

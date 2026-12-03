@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { githubReviewSnoozeChangedEventType } from '#src/github-feed/contracts/github-feed-live-events.ts';
+import {
+  githubReviewSnoozeChangedEventSchema,
+  githubReviewSnoozeChangedEventType,
+} from '#src/github-feed/contracts/github-feed-live-events.ts';
 import type { ReviewSnoozeResult } from '#src/github-feed/contracts/review-snoozes.ts';
 import { ReviewSnoozeInPastError } from '#src/github-feed/errors.ts';
 import type { ReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
@@ -73,12 +76,12 @@ export class PublishingReviewSnoozes implements ReviewSnoozes {
     pullRequestId: string;
     snoozedUntil: string | null;
   }): ReviewSnoozeResult {
-    const { userId, ...data } = props;
+    const { userId, ...result } = props;
     this.liveEvents.publish({
       type: githubReviewSnoozeChangedEventType,
       audience: { kind: 'person', userId },
-      data,
+      data: githubReviewSnoozeChangedEventSchema.parse(result),
     });
-    return data;
+    return result;
   }
 }
