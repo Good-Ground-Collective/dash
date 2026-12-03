@@ -2,9 +2,9 @@
   import { enhance } from '$app/forms';
   import { page } from '$app/state';
   import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
-  import { OrphanActions } from '#lib/objectives/orphan-actions.ts';
-  import type { OrphanTarget } from '#lib/objectives/orphan-targets.ts';
-  import { OrphanWording } from '#lib/objectives/orphan-wording.ts';
+  import { OrphanActions } from '#lib/objectives/orphans/orphan-actions.ts';
+  import type { OrphanTarget } from '#lib/objectives/orphans/orphan-targets.ts';
+  import { OrphanWording } from '#lib/objectives/orphans/orphan-wording.ts';
   import OrphanMovePicker from '#lib/objectives-ui/OrphanMovePicker.svelte';
 
   let {

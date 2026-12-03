@@ -11,7 +11,7 @@ import { type FeedRow, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import {
   type EpicPlacement,
   TicketEpicLookup,
-} from '#lib/home/ticket-epic-lookup.ts';
+} from '#lib/objectives/ticket-epic-lookup.ts';
 import type {
   SinceYesterdayGroup,
   SinceYesterdaySection,

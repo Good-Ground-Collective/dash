@@ -7,9 +7,9 @@
     type ObjectivesState,
     ObjectivesView,
   } from '#lib/objectives/objectives-view.ts';
-  import { OrphanActions } from '#lib/objectives/orphan-actions.ts';
-  import { OrphanTargets } from '#lib/objectives/orphan-targets.ts';
-  import { OrphanWording } from '#lib/objectives/orphan-wording.ts';
+  import { OrphanActions } from '#lib/objectives/orphans/orphan-actions.ts';
+  import { OrphanTargets } from '#lib/objectives/orphans/orphan-targets.ts';
+  import { OrphanWording } from '#lib/objectives/orphans/orphan-wording.ts';
   import ObjectiveInitiativeRow from '#lib/objectives-ui/ObjectiveInitiativeRow.svelte';
   import ObjectivesNotice from '#lib/objectives-ui/ObjectivesNotice.svelte';
   import OrphanedObjectiveRow from '#lib/objectives-ui/OrphanedObjectiveRow.svelte';

@@ -11,6 +11,7 @@ class Views {
       found,
       now,
       live: { status: 'failed', message: 'not read' },
+      linkedTickets: [],
     });
   }
 
@@ -194,9 +195,11 @@ describe('PullView live details', () => {
           reviews: [],
           reviewers: [],
           requestedReviewers: [{ kind: 'team', name: 'acme-labs/platform' }],
+          closingIssues: [],
           truncated: true,
         },
       },
+      linkedTickets: [],
     });
 
     expect(view.liveFailure).toBeNull();

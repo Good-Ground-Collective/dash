@@ -39,6 +39,13 @@ const requestedReviewerSchema = z.object({
   name: z.string().min(1),
 });
 
+const closingIssueSchema = z.object({
+  repository: z.string().min(1),
+  number: z.number().int(),
+  title: z.string(),
+  url: webUrlSchema,
+});
+
 /** The web's copy of Mission Control's `GET /integrations/github/pulls/:id`, read live and never stored. */
 export const pullDetailsSchema = z.object({
   id: z.string().min(1),
@@ -47,6 +54,7 @@ export const pullDetailsSchema = z.object({
   reviews: z.array(reviewSchema),
   reviewers: z.array(reviewerSchema),
   requestedReviewers: z.array(requestedReviewerSchema),
+  closingIssues: z.array(closingIssueSchema),
   truncated: z
     .boolean()
     .describe(
@@ -57,4 +65,5 @@ export const pullDetailsSchema = z.object({
 export type PullDetails = z.infer<typeof pullDetailsSchema>;
 export type PullReviewState = z.infer<typeof pullReviewStateSchema>;
 export type PullComment = PullDetails['comments'][number];
+export type PullClosingIssue = PullDetails['closingIssues'][number];
 export type PullReview = PullDetails['reviews'][number];
