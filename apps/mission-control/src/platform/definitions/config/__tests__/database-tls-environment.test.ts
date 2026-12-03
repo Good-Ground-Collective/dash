@@ -2,39 +2,65 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { DatabaseTlsEnvironment } from '#src/platform/definitions/config/database-tls-environment.ts';
+import {
+  AppConfig,
+  developmentAuthSecret,
+} from '#src/platform/definitions/config/app-config.ts';
+import { ConfigError } from '#src/platform/errors.ts';
 
-describe('DatabaseTlsEnvironment', () => {
-  it('preserves the supplied URL when there is no trust directory', () => {
-    const url = 'postgres://localhost/test';
-    expect(DatabaseTlsEnvironment.connectionUrl(url)).toBe(url);
+const env = {
+  NODE_ENV: 'development',
+  BETTER_AUTH_SECRET: developmentAuthSecret,
+  BETTER_AUTH_URL: 'http://localhost:3000',
+  DATABASE_URL:
+    'postgres://dash:secret@192.0.2.1:54329/mission_control?host=other.test&sslmode=disable&application_name=dash',
+};
+
+describe('AppConfig database identity', () => {
+  let directory: string;
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'dash-db-tls-'));
   });
-  it('pins the database identity for every production database client', async () => {
-    const trustDirectory = await mkdtemp(join(tmpdir(), 'dash-db-tls-'));
-    try {
-      const databaseUrl =
-        'postgres://dash:secret@192.0.2.1:54329/mission_control?host=other.test&sslmode=disable&application_name=dash';
-      expect(() =>
-        DatabaseTlsEnvironment.connectionUrl(databaseUrl, trustDirectory),
-      ).toThrow();
-      await writeFile(join(trustDirectory, 'hostname'), 'db.example.test\n');
-      const url = new URL(
-        DatabaseTlsEnvironment.connectionUrl(databaseUrl, trustDirectory),
-      );
-      expect(url.hostname).toBe('db.example.test');
-      expect(url.searchParams.has('host')).toBe(false);
-      expect(url.searchParams.get('sslmode')).toBe('verify-full');
-      expect(url.searchParams.get('sslrootcert')).toBe(
-        join(trustDirectory, 'server.pem'),
-      );
-      expect(url.searchParams.get('application_name')).toBe('dash');
-      expect(url.username).toBe('dash');
-      expect(url.port).toBe('54329');
-      expect(url.pathname).toBe('/mission_control');
-    } finally {
-      await rm(trustDirectory, { recursive: true, force: true });
-    }
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('preserves the original URL without a trust directory', () => {
+    expect(new AppConfig(env).databaseUrl).toBe(env.DATABASE_URL);
+  });
+
+  it('identifies missing trust files, invalid hostnames and relative paths as configuration errors', async () => {
+    const read = () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory });
+    expect(read).toThrow(ConfigError);
+    expect(read).toThrow(/DATABASE_TLS_DIR/u);
+
+    await writeFile(join(directory, 'hostname'), 'invalid/hostname');
+    await writeFile(join(directory, 'server.pem'), 'fixture');
+    expect(read).toThrow(/DATABASE_TLS_DIR/u);
+    expect(
+      () => new AppConfig({ ...env, DATABASE_TLS_DIR: 'relative' }),
+    ).toThrow(/DATABASE_TLS_DIR/u);
+  });
+
+  it('uses the pinned DNS name and certificate in the connection URL', async () => {
+    await writeFile(join(directory, 'hostname'), 'db.example.test\n');
+    await writeFile(join(directory, 'server.pem'), 'fixture');
+
+    const url = new URL(
+      new AppConfig({ ...env, DATABASE_TLS_DIR: directory }).databaseUrl,
+    );
+
+    expect(url.hostname).toBe('db.example.test');
+    expect(url.searchParams.has('host')).toBe(false);
+    expect(url.searchParams.get('sslmode')).toBe('verify-full');
+    expect(url.searchParams.get('sslrootcert')).toBe(
+      join(directory, 'server.pem'),
+    );
+    expect(url.searchParams.get('application_name')).toBe('dash');
+    expect(url.username).toBe('dash');
+    expect(url.port).toBe('54329');
+    expect(url.pathname).toBe('/mission_control');
   });
 });

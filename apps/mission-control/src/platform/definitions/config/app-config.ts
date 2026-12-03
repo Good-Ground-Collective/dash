@@ -94,7 +94,7 @@ export const appConfigSchema = z
       .default(3000),
     LOG_LEVEL: logLevelSchema.default('info'),
     DATABASE_URL: postgresUrlSchema,
-    DATABASE_TLS_DIR: z.string().startsWith('/').optional(),
+    DATABASE_TLS_DIR: DatabaseTlsEnvironment.DIRECTORY_SCHEMA,
     DEV_WEB_ORIGIN: webOriginSchema.default('http://localhost:5173'),
     BETTER_AUTH_SECRET: z
       .string()
