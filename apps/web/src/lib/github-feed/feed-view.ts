@@ -11,6 +11,12 @@ import {
   MyPullGroups,
 } from '#lib/github-feed/my-pull-groups.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import {
+  type ReviewGroupKey,
+  reviewGroupCopy,
+  reviewGroupKeys,
+  ReviewRequestGroups,
+} from '#lib/review-queue/review-request-groups.ts';
 
 export const githubPagePath = '/github';
 export const accountParam = 'account';
@@ -26,7 +32,11 @@ export type GithubTabKey = (typeof githubTabKeys)[number];
 export const defaultTab: GithubTabKey = 'review';
 
 export type FeedGroupKey =
-  'reviewRequests' | MyPullGroupKey | 'myPullRequests' | 'assignedIssues';
+  | 'reviewRequests'
+  | ReviewGroupKey
+  | MyPullGroupKey
+  | 'myPullRequests'
+  | 'assignedIssues';
 
 export interface FeedGroup {
   key: FeedGroupKey;
@@ -80,6 +90,7 @@ const groupCopy = {
     title: 'Review requests',
     empty: 'Nothing is waiting on your review.',
   },
+  ...reviewGroupCopy,
   changesRequested: {
     title: 'Changes requested',
     empty: 'No pull requests have changes requested.',
@@ -178,15 +189,15 @@ export class GithubFeedView {
     }));
   }
 
-  /** The groups the active tab shows. Empty My PRs groups are left out, unless all are, which leaves one empty card. */
+  /** The groups the active tab shows. Empty review and My PRs groups are left out, unless all are, which leaves one empty card. */
   get groups(): FeedGroup[] {
     const groups = this.groupsOf(this.tab);
-    if (this.tab !== 'mine') return groups;
+    if (this.tab !== 'mine' && this.tab !== 'review') return groups;
 
     const filled = groups.filter((group) => group.rows.length > 0);
-    return filled.length > 0
-      ? filled
-      : [{ key: 'myPullRequests', ...groupCopy.myPullRequests, rows: [] }];
+    if (filled.length > 0) return filled;
+    const key = this.tab === 'review' ? 'reviewRequests' : 'myPullRequests';
+    return [{ key, ...groupCopy[key], rows: [] }];
   }
 
   /** Where the page goes with no account filter, on the same tab. */
@@ -281,12 +292,18 @@ export class GithubFeedView {
         this.feed.reviewRequests,
         (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
       );
-      return [
+      const pulls = ReviewRequestGroups.split(oldestFirst);
+      return reviewGroupKeys.map((key) =>
         group(
-          'reviewRequests',
-          oldestFirst.map((pull) => FeedRows.reviewRequestWithChecks(pull)),
+          key,
+          pulls[key].map((pull) =>
+            FeedRows.reviewQueueRequest(
+              pull,
+              ReviewRequestGroups.placementOf(pull),
+            ),
+          ),
         ),
-      ];
+      );
     }
 
     if (tab === 'mine') {

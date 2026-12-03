@@ -6,6 +6,10 @@ import type {
 } from '#lib/api/github-feed-contracts.ts';
 import { FailingChecks } from '#lib/github-feed/failing-checks.ts';
 import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
+import {
+  type ReviewRequestPlacement,
+  ReviewRequestGroups,
+} from '#lib/review-queue/review-request-groups.ts';
 
 export type FeedBadgeTone = 'ok' | 'warn' | 'bad' | 'neutral';
 
@@ -35,6 +39,8 @@ export interface FeedRow {
   person: FeedPerson | null;
   updatedAt: Date;
   badges: FeedBadge[];
+  /** Why a review request needs a human: `null` on a review row that needs no reason; rows outside the review tab leave it out. */
+  reason?: string | null;
 }
 
 const reviewBadges = new Map<
@@ -61,6 +67,23 @@ export class FeedRows {
     const row = FeedRows.reviewRequest(pull);
     const checks = FeedRows.pullChecks(pull);
     return checks === null ? row : { ...row, badges: [...row.badges, checks] };
+  }
+
+  /** A review request in the review queue: the checks chip, then the bot verdict and size chips, with the reason it was placed. */
+  static reviewQueueRequest(
+    pull: GithubFeedPullRequest,
+    placement: ReviewRequestPlacement,
+  ): FeedRow {
+    const row = FeedRows.reviewRequestWithChecks(pull);
+    const extra = [
+      ReviewRequestGroups.botChip(pull),
+      ReviewRequestGroups.sizeChip(pull),
+    ].filter((badge): badge is FeedBadge => badge !== null);
+    return {
+      ...row,
+      badges: [...row.badges, ...extra],
+      reason: placement.reason,
+    };
   }
 
   /** Your own pull request: its review state, conflicts and checks. An open one's failing-checks pill opens the failure. */

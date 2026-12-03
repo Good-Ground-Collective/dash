@@ -52,6 +52,49 @@ describe('FeedRows.reviewRequestWithChecks', () => {
   });
 });
 
+describe('FeedRows.reviewQueueRequest', () => {
+  const placement = { group: 'needsHuman', reason: 'Checks failing' } as const;
+
+  it('adds the bot and size chips after the checks chip, with the reason', () => {
+    const row = FeedRows.reviewQueueRequest(
+      SampleFeed.pull({
+        checks: { state: 'success', success: 2, failure: 0, pending: 0 },
+        size: { additions: 3, deletions: 1, changedFiles: 1 },
+        botReview: {
+          state: 'approved',
+          submittedAt: new Date('2026-11-27T09:00:00Z'),
+          current: true,
+        },
+      }),
+      placement,
+    );
+
+    expect(row.badges.map((badge) => badge.label)).toEqual([
+      'Checks pass',
+      'Bot approved',
+      'XS · 1 file',
+    ]);
+    expect(row.reason).toBe('Checks failing');
+  });
+
+  it('keeps the failing-checks action and leaves out chips it has no data for', () => {
+    const row = FeedRows.reviewQueueRequest(
+      SampleFeed.pull({
+        draft: true,
+        checks: { state: 'failure', success: 0, failure: 1, pending: 0 },
+      }),
+      { group: 'waitingOnAuthor', reason: null },
+    );
+
+    expect(row.badges.map((badge) => badge.label)).toEqual([
+      'Draft',
+      '1 check failing',
+    ]);
+    expect(row.badges[1]?.action).toBeDefined();
+    expect(row.reason).toBeNull();
+  });
+});
+
 describe('FeedRows.myPullRequest', () => {
   it('shows review state, conflicts and checks in that order', () => {
     const row = FeedRows.myPullRequest(

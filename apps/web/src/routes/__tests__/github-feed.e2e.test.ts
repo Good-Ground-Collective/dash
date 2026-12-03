@@ -149,12 +149,24 @@ test('Needs you says so when nothing waits on you', async () => {
 test('the GitHub page lists review requests oldest first with checks, freshness and the last error', async () => {
   await page.goto('/github');
 
-  const rows = Feed.group('Review requests').getByRole('listitem');
-  await expect(rows).toHaveCount(4);
-  await expect(rows.first()).toContainText('Drop the legacy export job');
-  await expect(rows.first()).toContainText('1 check failing');
-  await expect(rows.last()).toContainText('Rate-limit the public search');
-  await expect(rows.last()).toContainText('Checks pass');
+  const needsHuman = Feed.group('Needs a human').getByRole('listitem');
+  await expect(needsHuman).toHaveCount(2);
+  await expect(needsHuman.first()).toContainText('Drop the legacy export job');
+  await expect(needsHuman.first()).toContainText('1 check failing');
+  await expect(needsHuman.first()).toContainText('Bot review outdated');
+  await expect(needsHuman.first()).toContainText('L · 9 files');
+  await expect(needsHuman.last()).toContainText(
+    'Rotate the staging deploy key',
+  );
+  const approved = Feed.group('Bot approved / skim').getByRole('listitem');
+  await expect(approved).toHaveCount(1);
+  await expect(approved.first()).toContainText('Rate-limit the public search');
+  await expect(approved.first()).toContainText('Checks pass');
+  await expect(approved.first()).toContainText('Bot approved');
+  const waiting = Feed.group('Waiting on author').getByRole('listitem');
+  await expect(waiting).toHaveCount(1);
+  await expect(waiting.first()).toContainText('Move settings to the new form');
+  await expect(waiting.first()).toContainText('Bot asked for changes');
   await expect(
     page.getByText('3 accounts · reconciled 4 minutes ago'),
   ).toBeVisible();
