@@ -1,4 +1,3 @@
-import type { GithubFeedConnection } from '#lib/api/github-feed-contracts.ts';
 import type { TicketLinkRule } from '#lib/api/ticket-links/ticket-links-contracts.ts';
 
 const numberPlaceholder = '<num>';
@@ -41,11 +40,6 @@ export class TicketLinkEntries {
       return null;
     }
     return `${prefix}${sampleTicketNumber} → ${template.replace(numberPlaceholder, sampleTicketNumber)}`;
-  }
-
-  /** How the connection was made: the GitHub App installed on an organisation or account, or a person's own token. */
-  static kindLabel(kind: GithubFeedConnection['kind']): string {
-    return kind === 'owned' ? 'GitHub App' : 'Guest token';
   }
 
   /** What to tell the person when a change failed, given the status and code Mission Control refused with, or `null` status when it did not answer. */

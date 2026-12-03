@@ -60,7 +60,7 @@ test.beforeEach(async () => {
   await Section.open();
 });
 
-test('lists each connection, owned and guest, with no ticket links to start', async () => {
+test('lists each connection with no ticket links to start', async () => {
   await expect(
     page
       .getByRole('navigation', { name: 'Settings sections' })
@@ -100,7 +100,7 @@ test('previews the address as it is typed, then adds the rule and keeps it acros
   await expect(acme.getByRole('list')).toContainText('ENG_');
 });
 
-test('adds a rule to a guest connection and removes it', async () => {
+test('adds a rule to a user account connection and removes it', async () => {
   await Section.addRule({ login: 'ada', prefix: 'LIN-', urlTemplate: linear });
   const guest = Section.connection('ada');
   await expect(guest.getByRole('list')).toContainText('LIN-');
