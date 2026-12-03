@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import PullPanel from '#lib/pull-view-ui/PullPanel.svelte';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
   import RenderedBody from '#lib/pull-view-ui/RenderedBody.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
@@ -10,7 +10,11 @@
 </script>
 
 {#if conversation !== null}
-  <HomeSection id="pull-conversation-title" title="Conversation">
+  <PullPanel
+    id="pull-conversation-title"
+    panel="conversation"
+    title="Conversation"
+  >
     {#if conversation.truncated}
       <p class="note">
         GitHub has more on this pull request than Dash shows. See the rest on
@@ -55,7 +59,7 @@
         {/each}
       </ol>
     {/if}
-  </HomeSection>
+  </PullPanel>
 {/if}
 
 <style>

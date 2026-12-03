@@ -22,6 +22,10 @@ export class FakePullDetails implements PullRequestDetailsReader {
   /** The details every fake read answers with: one comment, one approval and one closing issue. */
   static details(): PullRequestDetails {
     return {
+      description: {
+        body: 'Fixes the badge.',
+        bodyHtml: '<p>Fixes the badge.</p>',
+      },
       comments: [
         {
           author: { login: 'grace', avatarUrl: null },

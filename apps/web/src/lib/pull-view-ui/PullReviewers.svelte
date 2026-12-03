@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import PullPanel from '#lib/pull-view-ui/PullPanel.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
 
   let { view }: { view: PullView } = $props();
@@ -8,7 +8,7 @@
 </script>
 
 {#if reviewers !== null}
-  <HomeSection id="pull-reviewers-title" title="Reviewers">
+  <PullPanel id="pull-reviewers-title" panel="reviewers" title="Reviewers">
     {#if reviewers.length === 0}
       <p class="empty">No reviewers are requested and nobody has reviewed.</p>
     {:else}
@@ -25,7 +25,7 @@
         {/each}
       </ul>
     {/if}
-  </HomeSection>
+  </PullPanel>
 {/if}
 
 <style>

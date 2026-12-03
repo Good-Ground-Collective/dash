@@ -88,6 +88,8 @@ export const githubClosingIssuesSchema = connectionSchema(
 export type GithubClosingIssues = z.infer<typeof githubClosingIssuesSchema>;
 
 export const githubPullDetailsNodeSchema = z.object({
+  body: z.string(),
+  bodyHTML: z.string(),
   comments: connectionSchema(githubCommentNodeSchema),
   reviews: connectionSchema(githubReviewNodeSchema),
   latestOpinionatedReviews: connectionSchema(githubOpinionatedReviewNodeSchema),

@@ -21,6 +21,7 @@ import { GithubGuestPullDetails } from '#src/services/github-guest/github-guest-
 const connectionId = '5b0e4d1c-0000-4000-8000-000000000001';
 export const guestToken = 'github_pat_acme_widgets_fake';
 export const repoPath = '/repos/acme-widgets/storefront';
+export const pullPath = `${repoPath}/pulls/7`;
 export const commentsPath = `${repoPath}/issues/7/comments`;
 export const reviewsPath = `${repoPath}/pulls/7/reviews`;
 export const requestedPath = `${repoPath}/pulls/7/requested_reviewers`;
@@ -78,7 +79,11 @@ export class GuestPullDetailsFixture {
   });
 
   constructor() {
-    this.answer({ path: commentsPath, reply: { body: [] } })
+    this.answer({
+      path: pullPath,
+      reply: { body: { body: '', body_html: '' } },
+    })
+      .answer({ path: commentsPath, reply: { body: [] } })
       .answer({ path: reviewsPath, reply: { body: [] } })
       .answer({
         path: requestedPath,
@@ -94,7 +99,7 @@ export class GuestPullDetailsFixture {
 
   /** Every route of the pull request refuses the same way. */
   refuseEverything(reply: GuestReply): this {
-    return [commentsPath, reviewsPath, requestedPath].reduce<this>(
+    return [pullPath, commentsPath, reviewsPath, requestedPath].reduce<this>(
       (fixture, path) => fixture.answer({ path, reply }),
       this,
     );

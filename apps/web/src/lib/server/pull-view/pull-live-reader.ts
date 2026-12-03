@@ -19,7 +19,7 @@ const refusalCodes: ReadonlySet<string> = new Set([
   'PULL_REQUEST_UNAVAILABLE',
 ]);
 
-/** Reads a pull request's conversation live, with every body's HTML sanitized so hostile markup never reaches page data or the browser. Whatever goes wrong becomes a state to show, never a thrown error. */
+/** Reads a pull request's conversation live, with every body's HTML, the description's included, sanitized so hostile markup never reaches page data or the browser. Whatever goes wrong becomes a state to show, never a thrown error. */
 export interface PullLiveReader {
   /** `failed` carries Mission Control's own message for a refusal, including 404, 403 and 429. */
   read(props: { fetch: typeof fetch; id: string }): Promise<PullLiveState>;
@@ -45,6 +45,10 @@ export class MissionControlPullLiveReader implements PullLiveReader {
         status: 'loaded',
         details: {
           ...details,
+          description: {
+            ...details.description,
+            bodyHtml: htmlSanitizer.sanitize(details.description.bodyHtml),
+          },
           comments: details.comments.map((comment) => ({
             ...comment,
             bodyHtml: htmlSanitizer.sanitize(comment.bodyHtml),

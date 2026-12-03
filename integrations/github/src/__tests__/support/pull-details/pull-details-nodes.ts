@@ -29,6 +29,8 @@ export class PullDetailsNodes {
   /** A pull request with two comments, an approval and a pending review, one opinionated reviewer, six requests of which two are not people or teams, and one closing issue. */
   static pullRequest(overrides: Record<string, GithubJson> = {}): GithubJson {
     return {
+      body: 'Fixes the **badge**',
+      bodyHTML: '<p>Fixes the <strong>badge</strong></p>',
       comments: PullDetailsNodes.connection([
         PullDetailsNodes.comment({ id: 1, body: 'Looks **good**' }),
         PullDetailsNodes.comment({ id: 2, body: 'Thanks', author: null }),

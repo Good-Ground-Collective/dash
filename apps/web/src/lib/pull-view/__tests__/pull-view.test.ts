@@ -190,6 +190,7 @@ describe('PullView live details', () => {
   it('has no conversation or reviewers, and says why, when the live read failed', () => {
     const view = Views.review();
 
+    expect(view.description).toBeNull();
     expect(view.conversation).toBeNull();
     expect(view.reviewers).toBeNull();
     expect(view.liveFailure).toBe('not read');
@@ -204,6 +205,7 @@ describe('PullView live details', () => {
         details: {
           id: 'PR_1',
           connectionKind: 'guest',
+          description: { body: 'Fixes it', bodyHtml: '<p>Fixes it</p>' },
           comments: [],
           reviews: [],
           reviewers: [],
@@ -216,6 +218,10 @@ describe('PullView live details', () => {
     });
 
     expect(view.liveFailure).toBeNull();
+    expect(view.description).toEqual({
+      pullId: 'PR_1',
+      bodyHtml: '<p>Fixes it</p>',
+    });
     expect(view.conversation).toEqual({ entries: [], truncated: true });
     expect(view.reviewers?.map((reviewer) => reviewer.name)).toEqual([
       'acme-labs/platform',

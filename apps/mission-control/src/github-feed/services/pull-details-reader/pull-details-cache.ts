@@ -3,6 +3,9 @@ import type { PullRequestDetails } from '@dash/integrations-core';
 export const pullDetailsLifetimeMs = 60 * 1000;
 export const maxCachedPulls = 200;
 
+/** Changes whenever `PullRequestDetails` gains or loses a field, so a held answer in the old shape is never served. */
+export const pullDetailsCacheVersion = 2;
+
 interface CachedPull {
   details: PullRequestDetails;
   expiresAt: number;
@@ -46,6 +49,10 @@ export class PullDetailsCache {
   }
 
   private static keyFor(props: { credential: string; id: string }): string {
-    return JSON.stringify([props.credential, props.id]);
+    return JSON.stringify([
+      pullDetailsCacheVersion,
+      props.credential,
+      props.id,
+    ]);
   }
 }

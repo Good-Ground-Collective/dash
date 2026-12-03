@@ -18,6 +18,7 @@ const ada: Viewer = {
 const details = {
   id: 'PR_1',
   connectionKind: 'owned',
+  description: { body: '', bodyHtml: '' },
   comments: [],
   reviews: [],
   reviewers: [],

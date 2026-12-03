@@ -8,6 +8,7 @@ import type {
   LinkedTicket,
   PullChecksSummary,
   PullConversationSummary,
+  PullDescription,
   PullLiveState,
   PullPlacement,
   PullReviewer,
@@ -121,6 +122,13 @@ export class PullView {
   /** Why the live read failed, for the notice that stands in for the conversation and reviewers. `null` when it loaded. */
   get liveFailure(): string | null {
     return this.live.status === 'failed' ? this.live.message : null;
+  }
+
+  /** What the author wrote in the pull request. `null` when the live read failed. */
+  get description(): PullDescription | null {
+    if (this.live.status === 'failed') return null;
+    const { id, description } = this.live.details;
+    return { pullId: id, bodyHtml: description.bodyHtml };
   }
 
   /** Issue comments and submitted reviews, oldest first. `null` when the live read failed. */

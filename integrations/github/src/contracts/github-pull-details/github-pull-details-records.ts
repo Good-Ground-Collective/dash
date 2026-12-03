@@ -21,6 +21,7 @@ interface Counted<Node> {
 export class GithubPullDetailsRecords {
   static details(node: GithubPullDetailsNode): PullRequestDetails {
     return {
+      description: { body: node.body, bodyHtml: node.bodyHTML },
       comments: GithubPullDetailsRecords.nodesOf(node.comments).map(
         (comment) => ({
           author: GithubPullDetailsRecords.person(comment.author),

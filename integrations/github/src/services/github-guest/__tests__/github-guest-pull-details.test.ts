@@ -7,6 +7,7 @@ import {
   guestFailures,
   guestRefusals,
   guestToken,
+  pullPath,
   requestedPath,
   reviewsPath,
 } from '#src/services/github-guest/__tests__/support/guest-pull-details-fixture.ts';
@@ -44,16 +45,15 @@ describe('GithubGuestPullDetails comments', () => {
     expect(result.truncated).toBe(false);
   });
 
-  it('asks GitHub for rendered bodies on comments', async () => {
+  it('asks GitHub for rendered bodies on the pull request and its comments', async () => {
     const fixture = new GuestPullDetailsFixture();
 
     await fixture.read();
 
-    const [sent] = fixture.github.callsTo({
-      method: 'GET',
-      path: commentsPath,
-    });
-    expect(sent?.accept).toBe('application/vnd.github.full+json');
+    for (const path of [pullPath, commentsPath]) {
+      const [sent] = fixture.github.callsTo({ method: 'GET', path });
+      expect(sent?.accept).toBe('application/vnd.github.full+json');
+    }
   });
 
   it('keeps the rendered body empty for a comment that is only a hidden marker', async () => {

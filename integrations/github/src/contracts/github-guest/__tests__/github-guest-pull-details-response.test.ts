@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   githubGuestCommentsSchema,
+  githubGuestPullRequestSchema,
   githubGuestReviewsSchema,
 } from '#src/contracts/github-guest/github-guest-pull-details-response.ts';
 
@@ -45,5 +46,28 @@ describe('githubGuestReviewsSchema body_html', () => {
     ]);
 
     expect(parsed[0]?.bodyHtml).toBe('');
+  });
+});
+
+describe('githubGuestPullRequestSchema', () => {
+  it('reads the body and its rendering', () => {
+    expect(
+      githubGuestPullRequestSchema.parse({
+        body: 'Fixes **it**',
+        body_html: '<p>Fixes <b>it</b></p>',
+      }),
+    ).toEqual({ body: 'Fixes **it**', bodyHtml: '<p>Fixes <b>it</b></p>' });
+  });
+
+  it('shows a pull request with no body as empty', () => {
+    expect(
+      githubGuestPullRequestSchema.parse({ body: null, body_html: null }),
+    ).toEqual({ body: '', bodyHtml: '' });
+  });
+
+  it('rejects a response without body_html', () => {
+    expect(githubGuestPullRequestSchema.safeParse({ body: 'x' }).success).toBe(
+      false,
+    );
   });
 });
