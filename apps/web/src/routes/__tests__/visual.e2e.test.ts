@@ -1,5 +1,10 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
+import {
+  CiTabCapture,
+  ReviewQueueCapture,
+} from './support/visual/github-tab-captures.ts';
+import { ScreenShot } from './support/visual/screen-shot.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -41,14 +46,7 @@ class Screens {
     name: string;
     testInfo: TestInfo;
   }): Promise<void> {
-    await props.page.evaluate(async () => document.fonts.ready);
-    await props.testInfo.attach(props.name, {
-      body: await props.page.screenshot({
-        fullPage: true,
-        animations: 'disabled',
-      }),
-      contentType: 'image/png',
-    });
+    await ScreenShot.attach(props);
   }
 
   /** Under the disciplined theme every status badge sits on the panel colour inside a solid border, whatever its tone. */
@@ -184,46 +182,6 @@ class BusyDay {
   }
 }
 
-/** The CI tab with every square state, a tile's slide-out, and both on a phone. */
-class CiTab {
-  static async capture(props: {
-    page: Page;
-    missionControl: string;
-    name: string;
-    testInfo: TestInfo;
-  }): Promise<void> {
-    const { page, testInfo } = props;
-    const shoot = async (view: string) =>
-      Screens.capture({
-        page,
-        name: `github-ci-${view}-${props.name}.png`,
-        testInfo,
-      });
-    const sheet = page.getByRole('dialog');
-
-    await page.request.post(
-      `${props.missionControl}/integrations/github/__stub/feed?name=ci-states`,
-    );
-    await page.goto('/github?tab=ci');
-    await shoot('dashboard');
-    await page
-      .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
-      .click();
-    await expect(sheet).toBeVisible();
-    await shoot('slide-out');
-    await page.keyboard.press('Escape');
-
-    await page.setViewportSize(phone);
-    await page.goto('/github?tab=ci');
-    await shoot('dashboard-390');
-    await page.getByRole('button', { name: /^Not watched, failing/u }).click();
-    await expect(sheet).toBeVisible();
-    await shoot('slide-out-390');
-    await page.keyboard.press('Escape');
-    await page.setViewportSize(desktop);
-  }
-}
-
 test.beforeAll(async ({ request }, testInfo) => {
   missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
@@ -288,7 +246,24 @@ for (const theme of themes) {
         name: `${theme}-${mode}`,
         testInfo,
       });
-      await CiTab.capture({
+      await CiTabCapture.capture({
+        page,
+        missionControl,
+        name: `${theme}-${mode}`,
+        testInfo,
+      });
+    });
+
+    test(`${theme} ${mode}: review queue`, async ({ page }, testInfo) => {
+      await page.request.post(`${missionControl}/api/auth/__stub/reset`);
+      await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+      await page.request.post(
+        `${missionControl}/integrations/github/__stub/scenario?name=linked`,
+      );
+      await page.request.post(`${missionControl}/api/auth/appearance/update`, {
+        data: { theme, mode },
+      });
+      await ReviewQueueCapture.capture({
         page,
         missionControl,
         name: `${theme}-${mode}`,

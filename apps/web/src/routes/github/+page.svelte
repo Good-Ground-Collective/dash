@@ -4,7 +4,9 @@
   import { page } from '$app/state';
   import {
     accountParam,
+    defaultTab,
     GithubFeedView,
+    githubTabKeys,
     tabParam,
   } from '#lib/github-feed/feed-view.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
@@ -17,6 +19,7 @@
   import FeedGroupCard from '#lib/github-feed-ui/FeedGroupCard.svelte';
   import FeedNotice from '#lib/github-feed-ui/FeedNotice.svelte';
   import GithubTabs from '#lib/github-feed-ui/GithubTabs.svelte';
+  import ReviewQueueList from '#lib/review-queue-ui/ReviewQueueList.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -36,6 +39,14 @@
         })
       : null;
   });
+
+  let onReviewTab = $derived(
+    (view?.tab ??
+      githubTabKeys.find(
+        (key) => key === page.url.searchParams.get(tabParam),
+      ) ??
+      defaultTab) === 'review',
+  );
 
   let ci = $derived(
     view !== null && view.tab === 'ci'
@@ -71,7 +82,8 @@
       {#if view !== null && view.status !== 'not-connected'}
         {view.freshness}
       {:else}
-        Your GitHub work across every connected account. Rows open on GitHub.
+        Your GitHub work across every connected account.
+        {onReviewTab ? 'Rows open in Dash.' : 'Rows open on GitHub.'}
       {/if}
     </p>
   </header>
@@ -97,6 +109,8 @@
       <GithubTabs tabs={view.tabs} />
       {#if ci !== null}
         <CiDashboard {ci} />
+      {:else if view.tab === 'review'}
+        <ReviewQueueList groups={view.groups} />
       {:else}
         <div class="groups">
           {#each view.groups as group (group.key)}
