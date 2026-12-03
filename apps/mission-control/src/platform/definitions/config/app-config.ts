@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { DatabaseTlsEnvironment } from '#src/platform/definitions/config/database-tls-environment.ts';
 import { GithubGuestTokenEnvironment } from '#src/platform/definitions/config/github-guest-token-environment.ts';
 import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
 import {
@@ -93,6 +94,7 @@ export const appConfigSchema = z
       .default(3000),
     LOG_LEVEL: logLevelSchema.default('info'),
     DATABASE_URL: postgresUrlSchema,
+    DATABASE_TLS_DIR: z.string().startsWith('/').optional(),
     DEV_WEB_ORIGIN: webOriginSchema.default('http://localhost:5173'),
     BETTER_AUTH_SECRET: z
       .string()
@@ -187,7 +189,10 @@ export const appConfigSchema = z
     host: env.HOST,
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
-    databaseUrl: env.DATABASE_URL,
+    databaseUrl: DatabaseTlsEnvironment.connectionUrl(
+      env.DATABASE_URL,
+      env.DATABASE_TLS_DIR,
+    ),
     devWebOrigin: env.DEV_WEB_ORIGIN,
     authSecret: env.BETTER_AUTH_SECRET,
     projectsTokenSecret: env.PROJECTS_TOKEN_SECRET ?? null,

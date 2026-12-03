@@ -34,12 +34,8 @@ env:
     BETTER_AUTH_URL: https://api.dash.doublel.studio
     LOG_LEVEL: info
     WEB_PUSH_SUBJECT: https://dash.doublel.studio
-    # dash-db accepts only TLS, and node-postgres otherwise connects in plain text.
-    # There's no CA for dash-db's certificate yet, and the link runs inside
-    # Tailscale's WireGuard, so this encrypts without verifying. An sslmode in
-    # DATABASE_URL takes precedence. Follow-up (#42): pin dash-db's CA with
-    # sslrootcert and switch to verify-full.
-    PGSSLMODE: no-verify
+    PGSSLMODE: verify-full
+    DATABASE_TLS_DIR: /etc/dash/db-tls
   secret:
     - BETTER_AUTH_SECRET
     - PROJECTS_TOKEN_SECRET
@@ -55,6 +51,9 @@ env:
     - OPENAI_API_KEY
     - WEB_PUSH_VAPID_PUBLIC_KEY
     - WEB_PUSH_VAPID_PRIVATE_KEY
+
+volumes:
+  - /etc/dash/db-tls:/etc/dash/db-tls:ro
 
 ssh:
   user: '<%= ENV.fetch(%q(DASH_DEPLOY_SSH_USER), %q()).then { |u| u.empty? ? %q(deploy) : u } %>'
