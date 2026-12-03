@@ -21,10 +21,10 @@ class Queue {
     dx: number;
     dy: number;
     release: boolean;
-    /** Also dispatches a click on the row's link straight after letting go, as a browser does. */
+    /** Also dispatches a click on the row's link straight after letting go, as a browser does. Resolves to whether that click reached the link, where the browser would follow it. */
     click?: boolean;
-  }): Promise<void> {
-    await Queue.row().evaluate((row, { dx, dy, release, click }) => {
+  }): Promise<boolean> {
+    return Queue.row().evaluate((row, { dx, dy, release, click }) => {
       const box = row.getBoundingClientRect();
       const startX = box.left + box.width / 2;
       const startY = box.top + box.height / 2;
@@ -46,12 +46,23 @@ class Queue {
       }
       if (release) fire('touchend', []);
       if (release && click === true) {
-        row
-          .querySelector('a')
-          ?.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, cancelable: true }),
-          );
+        const link = row.querySelector('a');
+        if (link === null) throw new Error('The row has no link to click.');
+        let reached = false;
+        link.addEventListener(
+          'click',
+          (event) => {
+            reached = true;
+            event.preventDefault();
+          },
+          { once: true },
+        );
+        link.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true }),
+        );
+        return reached;
       }
+      return false;
     }, props);
   }
 
@@ -83,6 +94,18 @@ class Queue {
     );
   }
 
+  /** How far the row is from rest, whichever way it is pulled. */
+  static async swipeDistance(): Promise<number> {
+    return Math.abs(await Queue.swipeX());
+  }
+
+  /** Where the row has been told to sit, which the transition then eases toward. */
+  static async targetDistance(): Promise<number> {
+    return Queue.row().evaluate((row) =>
+      Math.abs(Number.parseFloat(row.style.getPropertyValue('--swipe-x'))),
+    );
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -96,7 +119,10 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   const missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
   ).missionControlUrl;
-  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    hasTouch: true,
+  });
   page = await context.newPage();
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
@@ -124,7 +150,7 @@ test('on a phone a horizontal swipe past the threshold opens the snooze sheet, i
   await expect(page).toHaveURL(/tab=review/u);
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet).toHaveCount(0);
-  await expect.poll(Queue.swipeX).toBeLessThan(1);
+  await expect.poll(Queue.swipeDistance).toBeLessThan(1);
 
   await Queue.drag({ dx: 100, dy: 4, release: true });
   await expect(sheet).toBeVisible();
@@ -143,10 +169,9 @@ test('on a phone the row only holds aside for the swipe that opened the sheet', 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet).toHaveCount(0);
 
-  await page.waitForTimeout(450);
-  await page.getByRole('button', { name: /^Snooze Drop the legacy/u }).click();
+  await page.getByRole('button', { name: /^Snooze Drop the legacy/u }).tap();
   await expect(sheet).toBeVisible();
-  expect(await Queue.swipeX()).toBeLessThan(1);
+  expect(await Queue.targetDistance()).toBeLessThan(1);
   await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
@@ -155,8 +180,14 @@ test('on a phone the click that trails a swipe does not open the pull request', 
   await page.goto('/github?tab=review');
   await page.locator('.queue[data-ready]').waitFor();
 
-  await Queue.drag({ dx: 40, dy: 3, release: true, click: true });
+  const reachedLink = await Queue.drag({
+    dx: 40,
+    dy: 3,
+    release: true,
+    click: true,
+  });
 
+  expect(reachedLink).toBe(false);
   await expect(page).toHaveURL(/tab=review/u);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -4,12 +4,14 @@ import { SwipeGesture } from '#lib/review-queue/swipe-gesture.ts';
 
 export const swipeToSnoozePropsSchema = z.object({
   onDrag: z
-    .custom<(offset: number | null) => void>()
+    .custom<(offset: number | null) => void>(
+      (value) => value instanceof Function,
+    )
     .describe(
       'Called as the row follows the finger, with null once the drag ends.',
     ),
   onSnooze: z
-    .custom<(offset: number) => void>()
+    .custom<(offset: number) => void>((value) => value instanceof Function)
     .describe('Called when a drag lets go past the threshold.'),
   clickGraceMs: z
     .number()
