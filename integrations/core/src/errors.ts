@@ -229,6 +229,27 @@ export class GuestTokenScopesMissingError extends Error {
   }
 }
 
+/** The organization refused the token with a 403 that is not a single sign-on or rate-limit refusal, as when it restricts classic tokens or limits access to allowed IP addresses. `reason` is GitHub's message. */
+export class GuestTokenForbiddenByOrganizationError extends Error {
+  override name = 'GuestTokenForbiddenByOrganizationError';
+  readonly organization: string;
+  readonly reason: string;
+
+  constructor(props: {
+    provider: string;
+    organization: string;
+    reason: string;
+    cause?: unknown;
+  }) {
+    super(
+      `${props.provider} organization ${props.organization} forbids the guest token: ${props.reason}`,
+      { cause: props.cause },
+    );
+    this.organization = props.organization;
+    this.reason = props.reason;
+  }
+}
+
 /** The organization enforces single sign-on and the token isn't authorized for it. `authorizeUrl` is where the provider says to authorize it. */
 export class GuestTokenSsoRequiredError extends Error {
   override name = 'GuestTokenSsoRequiredError';

@@ -249,6 +249,7 @@ export type GithubGuestRefusal =
   | 'fine-grained'
   | 'missing-scope'
   | 'sso-required'
+  | 'organization-forbids'
   | 'wrong-organization'
   | 'already-connected';
 

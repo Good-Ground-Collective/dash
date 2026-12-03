@@ -25,7 +25,7 @@ export interface OpenedGithubGuest {
   token: string;
 }
 
-/** Keeps each GitHub guest token sealed at rest, and opens it only to read GitHub. */
+/** Keeps each GitHub guest token sealed at rest, and opens it to read GitHub and to tell a fine-grained token kept from before. */
 export interface GithubGuestVault {
   /** Seals and stores the token as a new connection of `userId`. Null when that organization is already stored. */
   hold(props: {

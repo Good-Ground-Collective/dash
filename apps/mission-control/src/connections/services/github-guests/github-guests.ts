@@ -1,5 +1,6 @@
 import {
   GuestOrganizationNotFoundError,
+  GuestTokenForbiddenByOrganizationError,
   type GuestTokenInspector,
   GuestTokenRejectedError,
   GuestTokenScopesMissingError,
@@ -36,7 +37,7 @@ export interface GithubGuests {
   /**
    * Checks the token with GitHub and keeps it as a new guest connection. Throws
    * `GithubGuestRefusedError` when GitHub rejects the token, it is a fine-grained token,
-   * it lacks `repo` or `read:org`, the organization wants it authorized for single sign-on,
+   * the organization forbids it by token policy or IP restriction, it lacks `repo` or `read:org`, the organization wants it authorized for single sign-on,
    * it reaches none of the organization's private repositories, or the organization is
    * already added, and `GithubGuestUnavailableError` when GitHub gives no usable answer.
    * A token with scopes beyond those two is kept, with a `warning` naming them.
@@ -141,7 +142,7 @@ export class VaultedGithubGuests implements GithubGuests {
       if (error instanceof GuestTokenScopesMissingError) {
         throw new GithubGuestRefusedError({
           reason: 'missing-scope',
-          message: `That token lacks the ${error.missing.join(' and ')} scope. Dash needs repo, to read private repositories and their checks, and read:org, to read team review requests. Make a new token with both.`,
+          message: `That token lacks the ${error.missing.join(' and ')} scope${error.missing.length === 1 ? '' : 's'}. Dash needs repo, to read private repositories and their checks, and read:org, to read team review requests. Make a new token with both.`,
         });
       }
       if (error instanceof GuestTokenSsoRequiredError) {
@@ -150,6 +151,12 @@ export class VaultedGithubGuests implements GithubGuests {
         throw new GithubGuestRefusedError({
           reason: 'sso-required',
           message: `Authorize this token for ${error.organization} single sign-on on GitHub${where}, then add it again.`,
+        });
+      }
+      if (error instanceof GuestTokenForbiddenByOrganizationError) {
+        throw new GithubGuestRefusedError({
+          reason: 'organization-forbids',
+          message: `${error.organization} refused this token: ${error.reason} Its token policy or IP allow list may bar it; ask an organization owner, then add it again.`,
         });
       }
       if (error instanceof GuestTokenUnavailableError) {

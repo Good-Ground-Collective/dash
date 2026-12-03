@@ -2,10 +2,10 @@ import {
   FakeGuestGithub,
   type GuestReply,
 } from '#src/__tests__/support/fake-guest-github.ts';
+import { storefront } from '#src/services/github-guest/__tests__/support/guest-github-payloads.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 
 export const token = 'ghp_acme_widgets_fake';
-export const storefront = 'acme-widgets/storefront';
 
 const userReply: GuestReply = {
   body: { login: 'ada-example' },
@@ -16,7 +16,7 @@ const userReply: GuestReply = {
 };
 
 /** An organization `acme-widgets` with one public and one private repository. */
-export class AcmeWidgets {
+export class AcmeWidgetsOrganization {
   readonly github = new FakeGuestGithub();
   readonly inspector = new GithubGuestTokenInspector({
     transport: this.github.transport,

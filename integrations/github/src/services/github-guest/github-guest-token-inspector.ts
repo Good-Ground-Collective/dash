@@ -1,5 +1,6 @@
 import {
   GuestOrganizationNotFoundError,
+  GuestTokenForbiddenByOrganizationError,
   type GuestTokenInspector,
   GuestTokenScopesMissingError,
   GuestTokenSsoRequiredError,
@@ -7,7 +8,10 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
+import {
+  githubErrorStatusSchema,
+  githubForbiddenSchema,
+} from '#src/contracts/github-error-status/github-error-status.ts';
 import {
   githubGuestOrganizationSchema,
   githubGuestRepositoryListSchema,
@@ -77,7 +81,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
     const fineGrained = token.startsWith(fineGrainedPrefix);
     const extraScopes = fineGrained
       ? []
-      : GithubGuestTokenInspector.requireScopes(user.headers);
+      : GithubGuestTokenInspector.extraScopesOf(user.headers);
 
     const organization = await this.organization(props);
     const expiresAt =
@@ -165,7 +169,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
     organizationId?: string;
     schema: S;
   }) {
-    const { data, headers } = await this.transported(props);
+    const { data, headers } = await this.getRefusingUnauthorizedSso(props);
     const parsedHeaders = githubResponseHeadersSchema.parse(headers);
     GithubGuestTokenInspector.refuseWithheld({
       headers: parsedHeaders,
@@ -175,7 +179,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
     return { data: props.schema.parse(data), headers: parsedHeaders };
   }
 
-  private async transported(props: {
+  private async getRefusingUnauthorizedSso(props: {
     token: string;
     route: GithubGuestRoute;
     parameters?: Record<string, string | number>;
@@ -196,6 +200,15 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
           provider: 'github',
           organization: props.organization,
           authorizeUrl: refusal.data.authorizeUrl,
+          cause: error,
+        });
+      }
+      const forbidden = githubForbiddenSchema.safeParse(error);
+      if (forbidden.success && props.organization !== undefined) {
+        throw new GuestTokenForbiddenByOrganizationError({
+          provider: 'github',
+          organization: props.organization,
+          reason: forbidden.data.message,
           cause: error,
         });
       }
@@ -229,7 +242,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
   }
 
   /** The scopes beyond `repo` and `read:org`, after refusing a token that lacks either. `admin:org` and `write:org` include `read:org`. */
-  private static requireScopes(headers: GithubResponseHeaders): string[] {
+  private static extraScopesOf(headers: GithubResponseHeaders): string[] {
     const scopes =
       githubTokenScopesSchema.safeParse(headers['x-oauth-scopes']).data ?? [];
     const missing = requiredScopes.filter((required) =>

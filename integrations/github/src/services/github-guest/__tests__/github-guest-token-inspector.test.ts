@@ -1,5 +1,6 @@
 import {
   GuestOrganizationNotFoundError,
+  GuestTokenForbiddenByOrganizationError,
   GuestTokenRejectedError,
   GuestTokenScopesMissingError,
   GuestTokenSsoRequiredError,
@@ -8,14 +9,14 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
-  AcmeWidgets,
-  storefront,
+  AcmeWidgetsOrganization,
   token,
 } from '#src/services/github-guest/__tests__/support/acme-widgets-organization.ts';
+import { storefront } from '#src/services/github-guest/__tests__/support/guest-github-payloads.ts';
 
 describe('GithubGuestTokenInspector what the token may do', () => {
   it('reports a classic token with repo and read:org that reaches the organization, with who it acts as and when it expires', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
 
     expect(await acme.inspect()).toEqual({
       viewerLogin: 'ada-example',
@@ -32,7 +33,7 @@ describe('GithubGuestTokenInspector what the token may do', () => {
   });
 
   it('reports a token that never expires with no expiry', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/user',
@@ -46,7 +47,7 @@ describe('GithubGuestTokenInspector what the token may do', () => {
   });
 
   it('only reads, whatever the token may write', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
 
     await acme.inspect();
 
@@ -56,7 +57,7 @@ describe('GithubGuestTokenInspector what the token may do', () => {
   });
 
   it('sends the token only as the authorization of each call', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
 
     await acme.inspect();
 
@@ -72,7 +73,7 @@ describe('GithubGuestTokenInspector reach', () => {
       full_name: `acme-widgets/public-${String(index)}`,
       private: false,
     }));
-    const acme = new AcmeWidgets({
+    const acme = new AcmeWidgetsOrganization({
       repositories: [...publics, { full_name: storefront, private: true }],
     });
 
@@ -87,7 +88,7 @@ describe('GithubGuestTokenInspector reach', () => {
   });
 
   it('does not read the organization when the token reaches only its public repositories', async () => {
-    const acme = new AcmeWidgets({
+    const acme = new AcmeWidgetsOrganization({
       repositories: [{ full_name: 'acme-widgets/website', private: false }],
     });
 
@@ -97,7 +98,7 @@ describe('GithubGuestTokenInspector reach', () => {
   });
 
   it('reports a fine-grained token without reading its scopes or repositories', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/user',
@@ -117,18 +118,23 @@ describe('GithubGuestTokenInspector reach', () => {
 
 describe('GithubGuestTokenInspector scopes', () => {
   it('reports the scopes beyond repo and read:org', async () => {
-    const acme = new AcmeWidgets().withScopes('gist, repo, workflow, read:org');
+    const acme = new AcmeWidgetsOrganization().withScopes(
+      'gist, repo, workflow, read:org',
+    );
 
     expect(await acme.inspect()).toMatchObject({
       extraScopes: ['gist', 'workflow'],
     });
   });
 
-  it('accepts admin:org as reading the organization, and reports it as extra', async () => {
-    const acme = new AcmeWidgets().withScopes('repo, admin:org');
+  it.each(['admin:org', 'write:org'])(
+    'accepts %s as reading the organization, and reports it as extra',
+    async (scope) => {
+      const acme = new AcmeWidgetsOrganization().withScopes(`repo, ${scope}`);
 
-    expect(await acme.inspect()).toMatchObject({ extraScopes: ['admin:org'] });
-  });
+      expect(await acme.inspect()).toMatchObject({ extraScopes: [scope] });
+    },
+  );
 
   it.each([
     ['repo', ['read:org']],
@@ -136,7 +142,7 @@ describe('GithubGuestTokenInspector scopes', () => {
     ['gist', ['repo', 'read:org']],
     ['', ['repo', 'read:org']],
   ])('refuses a token with scopes "%s", naming %j', async (scopes, missing) => {
-    const acme = new AcmeWidgets().withScopes(scopes);
+    const acme = new AcmeWidgetsOrganization().withScopes(scopes);
 
     const refusal = acme.inspect();
 
@@ -147,7 +153,7 @@ describe('GithubGuestTokenInspector scopes', () => {
 
 describe('GithubGuestTokenInspector single sign-on refusals', () => {
   it('refuses a token not authorized for the organization single sign-on, with the link GitHub gives', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/orgs/acme-widgets/repos',
@@ -174,22 +180,30 @@ describe('GithubGuestTokenInspector single sign-on refusals', () => {
   });
 
   it('does not take a plain 403 for a single sign-on refusal', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/orgs/acme-widgets/repos',
       reply: { status: 403, body: { message: 'Forbidden' } },
     });
 
-    await expect(acme.inspect()).rejects.not.toBeInstanceOf(
+    const refusal = acme.inspect();
+
+    await expect(refusal).rejects.not.toBeInstanceOf(
       GuestTokenSsoRequiredError,
     );
+    await expect(refusal).rejects.toBeInstanceOf(
+      GuestTokenForbiddenByOrganizationError,
+    );
+    await expect(refusal).rejects.toMatchObject({
+      organization: 'acme-widgets',
+    });
   });
 });
 
 describe('GithubGuestTokenInspector single sign-on 404s', () => {
   it('refuses a 404 carrying the single sign-on header on the organization lookup, with the link GitHub gives', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/orgs/acme-widgets',
@@ -214,7 +228,7 @@ describe('GithubGuestTokenInspector single sign-on 404s', () => {
   });
 
   it('refuses a 404 carrying the single sign-on header on the repository list', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/orgs/acme-widgets/repos',
@@ -234,7 +248,7 @@ describe('GithubGuestTokenInspector single sign-on 404s', () => {
 
 describe('GithubGuestTokenInspector single sign-on notices', () => {
   it('refuses a 200 repository list whose partial results name the organization', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/orgs/acme-widgets/repos',
@@ -253,7 +267,7 @@ describe('GithubGuestTokenInspector single sign-on notices', () => {
   });
 
   it('refuses a 200 repository list that requires single sign-on, with the link GitHub gives', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/orgs/acme-widgets/repos',
@@ -273,7 +287,7 @@ describe('GithubGuestTokenInspector single sign-on notices', () => {
   });
 
   it('does not refuse partial results that name only other organizations', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/orgs/acme-widgets/repos',
@@ -291,7 +305,7 @@ describe('GithubGuestTokenInspector single sign-on notices', () => {
 
 describe('GithubGuestTokenInspector refusals', () => {
   it('rejects a token GitHub refuses', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/user',
@@ -304,7 +318,7 @@ describe('GithubGuestTokenInspector refusals', () => {
   });
 
   it('names an organization the token cannot see', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
 
     await expect(
       acme.inspector.inspect({ organization: 'acme-gadgets', token }),
@@ -312,7 +326,7 @@ describe('GithubGuestTokenInspector refusals', () => {
   });
 
   it('says GitHub gave no usable answer on a server error', async () => {
-    const acme = new AcmeWidgets();
+    const acme = new AcmeWidgetsOrganization();
     acme.github.on({
       method: 'GET',
       path: '/user',

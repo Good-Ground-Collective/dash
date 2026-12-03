@@ -1,4 +1,5 @@
 import {
+  GuestTokenForbiddenByOrganizationError,
   GuestTokenScopesMissingError,
   GuestTokenSsoRequiredError,
 } from '@dash/integrations-core';
@@ -82,7 +83,7 @@ describe('VaultedGithubGuests refusing a token', () => {
 describe('VaultedGithubGuests refusing a token for its scopes', () => {
   it.each([
     [['read:org'], 'lacks the read:org scope'],
-    [['repo', 'read:org'], 'lacks the repo and read:org scope'],
+    [['repo', 'read:org'], 'lacks the repo and read:org scopes'],
   ])('refuses a token missing %j, naming it', async (missing, message) => {
     const guests = new Guests();
     guests.inspector.failures.set(
@@ -93,6 +94,27 @@ describe('VaultedGithubGuests refusing a token for its scopes', () => {
     await expect(guests.add()).rejects.toMatchObject({
       reason: 'missing-scope',
       message: expect.stringContaining(message),
+    });
+    expect(guests.rows.rows.size).toBe(0);
+  });
+});
+
+describe('VaultedGithubGuests refusing a token the organization turns away', () => {
+  it('refuses a token the organization forbids by policy, naming the organization', async () => {
+    const guests = new Guests();
+    guests.inspector.failures.set(
+      fakeGuestToken,
+      new GuestTokenForbiddenByOrganizationError({
+        provider: 'github',
+        organization: fakeGuestOrganization,
+        reason:
+          'The organization forbids access via a personal access token (classic).',
+      }),
+    );
+
+    await expect(guests.add()).rejects.toMatchObject({
+      reason: 'organization-forbids',
+      message: expect.stringContaining(fakeGuestOrganization),
     });
     expect(guests.rows.rows.size).toBe(0);
   });
