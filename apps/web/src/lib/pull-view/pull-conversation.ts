@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { PullDetails } from '#lib/api/pull-details/pull-details-contracts.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
-import { reviewStateWords } from '#lib/pull-view/review-state-words.ts';
+import { ReviewStateWords } from '#lib/pull-view/review-state-words.ts';
 import type {
   ConversationEntry,
   PullConversationSummary,
@@ -55,8 +55,8 @@ export class PullConversation {
         name: review.author.login,
         avatarUrl: review.author.avatarUrl,
       },
-      stateLabel: reviewStateWords[review.state].label,
-      tone: reviewStateWords[review.state].tone,
+      stateLabel: ReviewStateWords.of(review.state).label,
+      tone: ReviewStateWords.of(review.state).tone,
       body: review.body,
       at: review.submittedAt,
       when:

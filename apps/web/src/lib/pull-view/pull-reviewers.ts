@@ -4,7 +4,7 @@ import type {
   PullReview,
   PullReviewState,
 } from '#lib/api/pull-details/pull-details-contracts.ts';
-import { reviewStateWords } from '#lib/pull-view/review-state-words.ts';
+import { ReviewStateWords } from '#lib/pull-view/review-state-words.ts';
 import type { PullReviewer } from '#lib/pull-view/pull-view-types.ts';
 
 type BotVerdict = {
@@ -12,11 +12,11 @@ type BotVerdict = {
   submittedAt: Date;
 } | null;
 
-const botStates = {
-  approved: 'APPROVED',
-  changes_requested: 'CHANGES_REQUESTED',
-  commented: 'COMMENTED',
-} as const satisfies Record<NonNullable<BotVerdict>['state'], PullReviewState>;
+const botStates = new Map<NonNullable<BotVerdict>['state'], PullReviewState>([
+  ['approved', 'APPROVED'],
+  ['changes_requested', 'CHANGES_REQUESTED'],
+  ['commented', 'COMMENTED'],
+]);
 
 type ReviewStamp = {
   state: PullReviewState;
@@ -75,16 +75,16 @@ export class PullReviewers {
     const reviewed = this.details.reviewers.map((reviewer): PullReviewer => ({
       name: reviewer.login,
       kind: 'person',
-      stateLabel: reviewStateWords[reviewer.state].label,
-      tone: reviewStateWords[reviewer.state].tone,
+      stateLabel: ReviewStateWords.of(reviewer.state).label,
+      tone: ReviewStateWords.of(reviewer.state).tone,
       bot: this.isBot({ login: reviewer.login, own: reviewer }),
     }));
 
     const commented = [...commenters.values()].map((review): PullReviewer => ({
       name: review.author.login,
       kind: 'person',
-      stateLabel: reviewStateWords[review.state].label,
-      tone: reviewStateWords[review.state].tone,
+      stateLabel: ReviewStateWords.of(review.state).label,
+      tone: ReviewStateWords.of(review.state).tone,
       bot: this.isBot({ login: review.author.login, own: review }),
     }));
 
@@ -111,7 +111,7 @@ export class PullReviewers {
     return (
       verdict !== null &&
       entry.submittedAt !== null &&
-      botStates[verdict.state] === entry.state &&
+      botStates.get(verdict.state) === entry.state &&
       verdict.submittedAt.getTime() === entry.submittedAt.getTime()
     );
   }
