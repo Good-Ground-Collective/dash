@@ -122,21 +122,31 @@ export class GithubStub {
         allowed: findable,
       });
       back('connect=requested');
-    } else if (page === '/__stub/watched-checks-refuse') {
-      this.watched.refuseChangesTo(url.searchParams.get('repository') ?? '');
-      response.writeHead(204).end();
-    } else if (page === '/__stub/pull-details') {
-      this.pullDetails.choose(url.searchParams.get('name'));
-      response.writeHead(204).end();
-    } else if (page === '/__stub/snooze-refuse') {
-      this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
-      response.writeHead(204).end();
-    } else if (page === '/__stub/feed') {
-      this.feed.choose(url.searchParams.get('name'));
-      response.writeHead(204).end();
-    } else {
+    } else if (!this.serveSwitch({ page, url, response })) {
       response.writeHead(404).end();
     }
+  }
+
+  /** Answers the `/__stub/` switches that only change a fixture; `false` for any other page. */
+  private serveSwitch(props: {
+    page: string;
+    url: URL;
+    response: ServerResponse;
+  }): boolean {
+    const { page, url } = props;
+    if (page === '/__stub/watched-checks-refuse') {
+      this.watched.refuseChangesTo(url.searchParams.get('repository') ?? '');
+    } else if (page === '/__stub/pull-details') {
+      this.pullDetails.choose(url.searchParams.get('name'));
+    } else if (page === '/__stub/snooze-refuse') {
+      this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
+    } else if (page === '/__stub/feed') {
+      this.feed.choose(url.searchParams.get('name'));
+    } else {
+      return false;
+    }
+    props.response.writeHead(204).end();
+    return true;
   }
 
   /** The JSON answers of the feed, the watched checks and the account lists, or `null` for any other page. */
@@ -150,25 +160,16 @@ export class GithubStub {
   }): StubJson | null {
     const { page, url, signedIn, returnTo } = props;
     const origin = `http://${props.request.headers.host ?? 'localhost'}`;
-    const token = this.projectsTokens.reply({
+    const call = {
       method: props.request.method ?? 'GET',
       pathname: url.pathname,
       body: props.body,
       signedIn,
-    });
+    };
+    const token = this.projectsTokens.reply(call) ?? this.guests.reply(call);
     if (token !== null) {
       return token;
     }
-    const guest = this.guests.reply({
-      method: props.request.method ?? 'GET',
-      pathname: url.pathname,
-      body: props.body,
-      signedIn,
-    });
-    if (guest !== null) {
-      return guest;
-    }
-
     if (page === '/check-jobs/123') {
       return GithubCiJobStub.report();
     }

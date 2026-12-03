@@ -11,7 +11,10 @@
 {#if conversation !== null}
   <HomeSection id="pull-conversation-title" title="Conversation">
     {#if conversation.truncated}
-      <p class="note">Showing the latest 50. See the rest on GitHub.</p>
+      <p class="note">
+        GitHub has more on this pull request than Dash shows. See the rest on
+        GitHub.
+      </p>
     {/if}
     {#if conversation.entries.length === 0}
       <p class="empty">Nobody has commented or reviewed yet.</p>

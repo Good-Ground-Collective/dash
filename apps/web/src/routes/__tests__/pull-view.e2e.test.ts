@@ -186,7 +186,11 @@ test('the conversation lists comments and reviews oldest first, as text', async 
     'href',
     'https://github.com/acme-labs/api/pull/405#issuecomment-1',
   );
-  await expect(conversation.getByText('Showing the latest 50')).toHaveCount(0);
+  await expect(
+    conversation.getByText(
+      'GitHub has more on this pull request than Dash shows',
+    ),
+  ).toHaveCount(0);
 });
 
 test('the reviewers panel shows who is asked and who reviewed, marking the bot', async () => {
@@ -210,7 +214,9 @@ test('a truncated conversation says where to read the rest', async () => {
   await PullPage.open(reviewRequest);
 
   await expect(
-    page.getByText('Showing the latest 50. See the rest on GitHub.'),
+    page.getByText(
+      'GitHub has more on this pull request than Dash shows. See the rest on GitHub.',
+    ),
   ).toBeVisible();
 });
 

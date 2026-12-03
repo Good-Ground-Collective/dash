@@ -49,7 +49,9 @@ export const pullDetailsSchema = z.object({
   requestedReviewers: z.array(requestedReviewerSchema),
   truncated: z
     .boolean()
-    .describe('True when the pull request has more than was returned.'),
+    .describe(
+      'True when any list (comments, reviews, reviewers, requested reviewers, closing issues) was cut, not just the conversation.',
+    ),
 });
 
 export type PullDetails = z.infer<typeof pullDetailsSchema>;
