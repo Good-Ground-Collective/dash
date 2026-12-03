@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
+import { GithubPullDetailsStub } from './pull-details/github-pull-details-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 import { GithubGuestsStub } from './guests/github-guests-stub.ts';
 import { ProjectsTokenStub } from './projects-token-stub.ts';
@@ -30,7 +31,7 @@ const publicMemberships = ['initech'];
  * to the web app with the `connect=` result Mission Control's callbacks send. Avatars are small
  * SVGs served here, so the page never calls GitHub. `POST /__stub/scenario?name=…` picks
  * whether the person has authorized yet, or whether listing fails. `/accounts/lookup` finds the
- * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, and `/watched-checks` is `GithubWatchedChecksStub`.
+ * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, `/pulls/:id` is `GithubPullDetailsStub`, and `/watched-checks` is `GithubWatchedChecksStub`.
  */
 export class GithubStub {
   private readonly webOrigin: () => string;
@@ -41,6 +42,7 @@ export class GithubStub {
   private readonly watched = new GithubWatchedChecksStub();
   private readonly projectsTokens = new ProjectsTokenStub();
   private readonly guests = new GithubGuestsStub();
+  private readonly pullDetails = new GithubPullDetailsStub();
   private readonly feed = new GithubFeedStub({ watched: this.watched });
 
   constructor(props: {
@@ -55,6 +57,7 @@ export class GithubStub {
     this.accounts = GithubStubAccounts.sample();
     this.lookups = 0;
     this.feed.reset();
+    this.pullDetails.reset();
     this.watched.reset();
     this.projectsTokens.reset();
     this.guests.reset();
@@ -105,25 +108,45 @@ export class GithubStub {
       this.scenario = 'linked';
       back('connect=linked');
     } else if (page === '/__stub/install') {
-      this.install(url.searchParams.get('login') ?? '');
+      this.accounts = GithubStubAccounts.installed({
+        accounts: this.accounts,
+        login: url.searchParams.get('login') ?? '',
+      });
       back('connect=installed');
     } else if (page === '/__stub/pick') {
       back('connect=requested');
     } else if (page === '/__stub/request') {
-      this.request(url.searchParams.get('login') ?? '');
+      this.accounts = GithubStubAccounts.requested({
+        accounts: this.accounts,
+        login: url.searchParams.get('login') ?? '',
+        allowed: findable,
+      });
       back('connect=requested');
-    } else if (page === '/__stub/watched-checks-refuse') {
-      this.watched.refuseChangesTo(url.searchParams.get('repository') ?? '');
-      response.writeHead(204).end();
-    } else if (page === '/__stub/snooze-refuse') {
-      this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
-      response.writeHead(204).end();
-    } else if (page === '/__stub/feed') {
-      this.feed.choose(url.searchParams.get('name'));
-      response.writeHead(204).end();
-    } else {
+    } else if (!this.serveSwitch({ page, url, response })) {
       response.writeHead(404).end();
     }
+  }
+
+  /** Answers the `/__stub/` switches that only change a fixture; `false` for any other page. */
+  private serveSwitch(props: {
+    page: string;
+    url: URL;
+    response: ServerResponse;
+  }): boolean {
+    const { page, url } = props;
+    if (page === '/__stub/watched-checks-refuse') {
+      this.watched.refuseChangesTo(url.searchParams.get('repository') ?? '');
+    } else if (page === '/__stub/pull-details') {
+      this.pullDetails.choose(url.searchParams.get('name'));
+    } else if (page === '/__stub/snooze-refuse') {
+      this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
+    } else if (page === '/__stub/feed') {
+      this.feed.choose(url.searchParams.get('name'));
+    } else {
+      return false;
+    }
+    props.response.writeHead(204).end();
+    return true;
   }
 
   /** The JSON answers of the feed, the watched checks and the account lists, or `null` for any other page. */
@@ -137,40 +160,22 @@ export class GithubStub {
   }): StubJson | null {
     const { page, url, signedIn, returnTo } = props;
     const origin = `http://${props.request.headers.host ?? 'localhost'}`;
-    const token = this.projectsTokens.reply({
+    const call = {
       method: props.request.method ?? 'GET',
       pathname: url.pathname,
       body: props.body,
       signedIn,
-    });
+    };
+    const token = this.projectsTokens.reply(call) ?? this.guests.reply(call);
     if (token !== null) {
       return token;
     }
-    const guest = this.guests.reply({
-      method: props.request.method ?? 'GET',
-      pathname: url.pathname,
-      body: props.body,
-      signedIn,
-    });
-    if (guest !== null) {
-      return guest;
-    }
-
     if (page === '/check-jobs/123') {
       return GithubCiJobStub.report();
     }
-    const feed = this.feed.reply({ ...props, origin });
-    if (feed !== null) {
-      return feed;
-    }
-    if (page.startsWith('/watched-checks')) {
-      return this.watched.serve({
-        method: props.request.method ?? 'GET',
-        page,
-        query: url.searchParams,
-        body: props.body,
-        signedIn,
-      });
+    const reply = this.feedAndPullReply({ page, url, signedIn, origin, props });
+    if (reply !== null) {
+      return reply;
     }
     if (page === '/accounts') {
       return this.list({ origin, signedIn, returnTo });
@@ -181,6 +186,38 @@ export class GithubStub {
         signedIn,
         returnTo,
         login: url.searchParams.get('login') ?? '',
+      });
+    }
+    return null;
+  }
+
+  /** The feed, a pull request's live details and the watched checks. */
+  private feedAndPullReply(input: {
+    page: string;
+    url: URL;
+    signedIn: boolean;
+    origin: string;
+    props: { request: IncomingMessage; body: string };
+  }): StubJson | null {
+    const { page, url, signedIn, origin } = input;
+    const feed = this.feed.reply({ ...input.props, page, signedIn, origin });
+    if (feed !== null) {
+      return feed;
+    }
+    if (page.startsWith('/pulls/')) {
+      return this.pullDetails.details({
+        id: decodeURIComponent(page.slice('/pulls/'.length)),
+        signedIn,
+        origin,
+      });
+    }
+    if (page.startsWith('/watched-checks')) {
+      return this.watched.serve({
+        method: input.props.request.method ?? 'GET',
+        page,
+        query: url.searchParams,
+        body: input.props.body,
+        signedIn,
       });
     }
     return null;
@@ -275,32 +312,6 @@ export class GithubStub {
         },
       },
     };
-  }
-
-  private request(login: string): void {
-    if (!findable.includes(login)) return;
-    this.accounts = [
-      ...this.accounts.filter((account) => account.login !== login),
-      {
-        ...GithubStubAccounts.organisation(login),
-        install: { state: 'requested' },
-      },
-    ];
-  }
-
-  private install(login: string): void {
-    this.accounts = this.accounts.map((account) =>
-      account.login === login
-        ? {
-            ...account,
-            install: {
-              state: 'installed',
-              repositorySelection: 'all',
-              repositoryCount: 12,
-            },
-          }
-        : account,
-    );
   }
 
   /** Whether `pathname` is one the stub answers: GitHub's, a connection's Projects token, and the guest tokens. */

@@ -84,6 +84,39 @@ export class GithubStubAccounts {
       install: { state: 'installable' },
     };
   }
+  /** `accounts` with `login` marked as asked of its owners, when `allowed` names it. */
+  static requested(props: {
+    accounts: StubAccount[];
+    login: string;
+    allowed: string[];
+  }): StubAccount[] {
+    if (!props.allowed.includes(props.login)) return props.accounts;
+    return [
+      ...props.accounts.filter((account) => account.login !== props.login),
+      {
+        ...GithubStubAccounts.organisation(props.login),
+        install: { state: 'requested' },
+      },
+    ];
+  }
+  /** `accounts` with `login` installed on all repositories. */
+  static installed(props: {
+    accounts: StubAccount[];
+    login: string;
+  }): StubAccount[] {
+    return props.accounts.map((account) =>
+      account.login === props.login
+        ? {
+            ...account,
+            install: {
+              state: 'installed',
+              repositorySelection: 'all',
+              repositoryCount: 12,
+            },
+          }
+        : account,
+    );
+  }
   static avatar(file: string): string {
     const login = file.replace(/\.svg$/u, '');
     const hue = avatarHues[login.length % avatarHues.length] ?? '#444444';

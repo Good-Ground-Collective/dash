@@ -4,15 +4,16 @@
   import { PullView } from '#lib/pull-view/pull-view.ts';
   import PullChecksPanel from '#lib/pull-view-ui/PullChecksPanel.svelte';
   import PullHeader from '#lib/pull-view-ui/PullHeader.svelte';
-  import PullReviewersPanel from '#lib/pull-view-ui/PullReviewersPanel.svelte';
+  import PullConversation from '#lib/pull-view-ui/PullConversation.svelte';
+  import PullReviewers from '#lib/pull-view-ui/PullReviewers.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
 
   let now = $state(new Date());
   const view = $derived(
-    data.pull.status === 'loaded'
-      ? new PullView({ found: data.pull.found, now })
+    data.pull.status === 'loaded' && data.live !== null
+      ? new PullView({ found: data.pull.found, now, live: data.live })
       : null,
   );
 
@@ -44,7 +45,15 @@
   {:else}
     <PullHeader {view} titleId="pull-title" />
     <PullChecksPanel {view} />
-    <PullReviewersPanel {view} />
+    {#if view.liveFailure !== null}
+      <div class="notice" role="status">
+        <h2 class="title">The conversation didn’t load</h2>
+        <p class="body">{view.liveFailure}</p>
+      </div>
+    {:else}
+      <PullConversation {view} />
+      <PullReviewers {view} />
+    {/if}
   {/if}
 </section>
 
