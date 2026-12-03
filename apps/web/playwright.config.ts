@@ -64,7 +64,7 @@ const baseStubProjects = [
   { name: 'review-queue-swipe', port: 4387 },
   { name: 'review-queue-dependency-updates', port: 4388 },
   { name: 'review-bots', port: 4389 },
-  { name: 'ticket-links', port: 4390 },
+  { name: 'ticket-links', port: 4391 },
 ];
 const basePorts = [
   ...Object.values(baseSingles),
