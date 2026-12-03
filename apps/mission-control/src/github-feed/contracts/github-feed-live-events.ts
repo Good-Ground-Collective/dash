@@ -9,3 +9,15 @@ export const githubFeedSyncedEventSchema = z.object({
     .min(1)
     .describe('The connection whose GitHub records were read'),
 });
+
+/** Sent to the person when they snooze or unsnooze a review request, so their other devices show the feed as it now is. */
+export const githubReviewSnoozeChangedEventType =
+  'github.review-request.snoozed';
+
+export const githubReviewSnoozeChangedEventSchema = z.object({
+  pullRequestId: z.string().min(1),
+  snoozedUntil: z.iso
+    .datetime()
+    .nullable()
+    .describe('Null when the snooze was removed.'),
+});
