@@ -157,30 +157,11 @@ export class GithubFeedModule
         }),
       );
     }
-    const routes = new FeedRoutes({
-      reader: props.reader,
-      checks: props.watchedChecks,
-      snoozes: props.reviewSnoozes,
-      identity: props.identity,
-    });
-    const watchedCheckRoutes = new WatchedCheckRoutes({
-      checks: props.watchedChecks,
-      identity: props.identity,
-    });
-    const reviewSnoozeRoutes = GithubFeedModule.snoozeRoutes(props);
-    const checkJobRoutes = new CheckJobRoutes({
-      jobs: new InstalledCheckJobReader({
-        jobs: props.checkJobs,
-        logs: GithubFeedModule.checkJobLogs(props.registry),
-      }),
-      identity: props.identity,
-    });
+    const routeSets = GithubFeedModule.routeSets(props);
     this.plugin = async (app) => {
-      routes.register(app);
-      watchedCheckRoutes.register(app);
-      reviewSnoozeRoutes.register(app);
-      checkJobRoutes.register(app);
-      PullDetailsRoutes.fromRegistry(props).register(app);
+      for (const routeSet of routeSets) {
+        routeSet.register(app);
+      }
     };
   }
 
@@ -231,6 +212,32 @@ export class GithubFeedModule
       watchedChecks: new DrizzleWatchedChecksRepository(props),
       reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
     };
+  }
+
+  private static routeSets(
+    props: z.output<typeof githubFeedModulePropsSchema>,
+  ): { register: (app: Parameters<FastifyPluginAsyncZod>[0]) => void }[] {
+    return [
+      new FeedRoutes({
+        reader: props.reader,
+        checks: props.watchedChecks,
+        snoozes: props.reviewSnoozes,
+        identity: props.identity,
+      }),
+      new WatchedCheckRoutes({
+        checks: props.watchedChecks,
+        identity: props.identity,
+      }),
+      GithubFeedModule.snoozeRoutes(props),
+      new CheckJobRoutes({
+        jobs: new InstalledCheckJobReader({
+          jobs: props.checkJobs,
+          logs: GithubFeedModule.checkJobLogs(props.registry),
+        }),
+        identity: props.identity,
+      }),
+      PullDetailsRoutes.fromRegistry(props),
+    ];
   }
 
   private static snoozeRoutes(

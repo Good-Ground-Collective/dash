@@ -1,7 +1,7 @@
 import type { PullRequestDetails } from '@dash/integrations-core';
 
 export const pullDetailsLifetimeMs = 60 * 1000;
-const maxCachedPulls = 200;
+export const maxCachedPulls = 200;
 
 interface CachedPull {
   details: PullRequestDetails;
