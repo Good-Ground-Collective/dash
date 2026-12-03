@@ -29,6 +29,24 @@ const feed = SampleFeed.feed({
 });
 
 class Queue {
+  static feedSaying(snoozedUntil: Date | null) {
+    return SampleFeed.feed({
+      connections: [SampleFeed.connection()],
+      reviewRequests: [
+        SampleFeed.asked({
+          id: 'first',
+          createdAt: new Date('2026-11-20T08:00:00Z'),
+          snoozedUntil,
+        }),
+      ],
+    });
+  }
+
+  static contents(source: typeof feed) {
+    const view = new GithubFeedView({ feed: source, now });
+    return { groups: view.groups, snoozed: view.snoozedReviewRequests };
+  }
+
   static of(overrides: [string, SnoozeOverride][]) {
     const view = new GithubFeedView({ feed, now });
     return ReviewQueueLayout.apply({
@@ -111,6 +129,84 @@ describe('ReviewQueueLayout.apply', () => {
 
     expect(Queue.ids(queue.groups.flatMap((group) => group.rows))).toContain(
       'first',
+    );
+  });
+});
+
+describe('ReviewQueueLayout.settledIds', () => {
+  it('does not snooze a woken request again when the feed returns to what it said before the snooze', () => {
+    const override: SnoozeOverride = { snoozedUntil: later, feedSaid: null };
+    const overrides = new Map([['first', override]]);
+    const asleep = ReviewQueueLayout.apply({
+      queue: Queue.contents(Queue.feedSaying(later)),
+      overrides,
+      now,
+    });
+    expect(Queue.ids(asleep.snoozed)).toContain('first');
+
+    for (const id of ReviewQueueLayout.settledIds({
+      queue: Queue.contents(Queue.feedSaying(later)),
+      overrides,
+    })) {
+      overrides.delete(id);
+    }
+    const woken = ReviewQueueLayout.apply({
+      queue: Queue.contents(Queue.feedSaying(null)),
+      overrides,
+      now,
+    });
+
+    expect(Queue.ids(woken.groups.flatMap((group) => group.rows))).toContain(
+      'first',
+    );
+    expect(Queue.ids(woken.snoozed)).not.toContain('first');
+  });
+
+  it('keeps an override while the feed still says what it said when the person acted', () => {
+    expect(
+      ReviewQueueLayout.settledIds({
+        queue: Queue.contents(Queue.feedSaying(null)),
+        overrides: new Map([
+          ['first', { snoozedUntil: later, feedSaid: null }],
+        ]),
+      }),
+    ).toEqual([]);
+  });
+
+  it('spends an override once the feed says something else', () => {
+    expect(
+      ReviewQueueLayout.settledIds({
+        queue: Queue.contents(Queue.feedSaying(later)),
+        overrides: new Map([
+          ['first', { snoozedUntil: later, feedSaid: null }],
+        ]),
+      }),
+    ).toEqual(['first']);
+  });
+});
+
+describe('ReviewQueueLayout with the person’s own snoozes', () => {
+  it('records the feed’s own wake time on a row the person has snoozed ahead of the feed', () => {
+    const snoozed = ReviewQueueLayout.apply({
+      queue: Queue.contents(Queue.feedSaying(null)),
+      overrides: new Map([['first', { snoozedUntil: later, feedSaid: null }]]),
+      now,
+    }).snoozed.find((row) => row.id === 'first');
+
+    expect(snoozed?.queue).toMatchObject({
+      snoozedUntil: later,
+      feedSnoozedUntil: null,
+    });
+  });
+
+  it('puts an unsnoozed row back in its group when the feed has not yet reported its snooze', () => {
+    const queue = Queue.of([
+      ['asleep', { snoozedUntil: null, feedSaid: later }],
+    ]);
+
+    expect(queue.snoozed).toEqual([]);
+    expect(Queue.ids(queue.groups.flatMap((group) => group.rows))).toContain(
+      'asleep',
     );
   });
 });

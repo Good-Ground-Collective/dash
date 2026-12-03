@@ -142,6 +142,8 @@ export class GithubFeedView {
   readonly unknownAccount: string | null;
   private readonly feed: GithubFeed;
   private readonly now: Date | undefined;
+  /** The review queue, built the first time it is asked for: the feed and clock never change on an instance. */
+  private queueRows: ReviewQueueRowSet | null = null;
 
   constructor(props: GithubFeedViewProps) {
     const valid = githubFeedViewPropsSchema.parse(props);
@@ -278,25 +280,27 @@ export class GithubFeedView {
     );
   }
 
-  private inViewOf() {
+  /** The items from the connections in view, most recently updated first. */
+  private inView<T extends { connectionIds: string[]; updatedAt: Date }>(
+    items: readonly T[],
+  ): T[] {
     const ids = new Set(this.connections.map((connection) => connection.id));
-    return <T extends { connectionIds: string[]; updatedAt: Date }>(
-      items: readonly T[],
-    ): T[] =>
-      items
-        .filter((item) => item.connectionIds.some((id) => ids.has(id)))
-        .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    return items
+      .filter((item) => item.connectionIds.some((id) => ids.has(id)))
+      .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   }
 
   private reviewQueue(): ReviewQueueRowSet {
-    const requests = this.inViewOf()(this.feed.reviewRequests);
-    return ReviewQueueRows.of({ requests, now: this.now ?? new Date() });
+    this.queueRows ??= ReviewQueueRows.of({
+      requests: this.inView(this.feed.reviewRequests),
+      now: this.now ?? new Date(),
+    });
+    return this.queueRows;
   }
 
   private groupsOf(tab: GithubTabKey): FeedGroup[] {
     if (tab === 'ci') return [];
 
-    const inView = this.inViewOf();
     const group = (key: FeedGroupKey, rows: FeedRow[]): FeedGroup => ({
       key,
       ...groupCopy[key],
@@ -309,7 +313,7 @@ export class GithubFeedView {
     }
 
     if (tab === 'mine') {
-      const pulls = MyPullGroups.split(inView(this.feed.myPullRequests));
+      const pulls = MyPullGroups.split(this.inView(this.feed.myPullRequests));
       return myPullGroupKeys.map((key) =>
         group(
           key,
@@ -321,7 +325,7 @@ export class GithubFeedView {
     return [
       group(
         'assignedIssues',
-        inView(this.feed.assignedIssues).map((issue) =>
+        this.inView(this.feed.assignedIssues).map((issue) =>
           FeedRows.assignedIssue(issue),
         ),
       ),

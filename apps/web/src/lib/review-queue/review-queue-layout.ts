@@ -9,7 +9,7 @@ import {
 /** A snooze or unsnooze the person just made, before the feed has caught up. */
 export interface SnoozeOverride {
   snoozedUntil: Date | null;
-  /** What the feed said when the person acted. Once the feed says something else, it has caught up or moved on, and the feed is believed again. */
+  /** What the feed said when the person acted. Once the feed says something else, it has caught up or moved on: the override is spent, and `settledIds` names it for removal. */
   feedSaid: Date | null;
 }
 
@@ -20,6 +20,26 @@ export interface ReviewQueueContents {
 
 /** The review queue as the person sees it: the feed's groups and Snoozed section with their own snoozes and unsnoozes laid over them. */
 export class ReviewQueueLayout {
+  /** The ids whose override is spent because the feed no longer says what it said when the person acted. A spent override must be removed, or it would apply again if the feed later returns to that value, such as a snooze cleared by a push. */
+  static settledIds(props: {
+    queue: ReviewQueueContents;
+    overrides: ReadonlyMap<string, SnoozeOverride>;
+  }): string[] {
+    const { queue, overrides } = props;
+    if (overrides.size === 0) return [];
+
+    return [...queue.groups.flatMap((group) => group.rows), ...queue.snoozed]
+      .filter((row) => {
+        const override = overrides.get(row.id);
+        return (
+          override !== undefined &&
+          (row.queue?.feedSnoozedUntil?.getTime() ?? null) !==
+            (override.feedSaid?.getTime() ?? null)
+        );
+      })
+      .map((row) => row.id);
+  }
+
   /** The queue after the overrides at `now`. A row whose snooze has lapsed returns to its group, oldest first. */
   static apply(props: {
     queue: ReviewQueueContents;
@@ -34,7 +54,7 @@ export class ReviewQueueLayout {
       ...queue.snoozed,
     ];
     const wakesAt = (row: FeedRow): Date | null => {
-      const feedSays = row.queue?.snoozedUntil ?? null;
+      const feedSays = row.queue?.feedSnoozedUntil ?? null;
       const override = overrides.get(row.id);
       const applies =
         override !== undefined &&

@@ -22,7 +22,7 @@
   }: {
     groups: FeedGroup[];
     snoozed: FeedRow[];
-    /** The page clock: a snooze that ends before it has lapsed. */
+    /** The page clock: a snooze ending at or before it has lapsed, and its row is back in its group. */
     now: Date;
     timeZone: string;
   } = $props();
@@ -40,6 +40,14 @@
     }),
   );
   let groups = $derived(queue.groups);
+
+  $effect(() => {
+    const settled = ReviewQueueLayout.settledIds({
+      queue: { groups: feedGroups, snoozed: feedSnoozed },
+      overrides,
+    });
+    for (const id of settled) overrides.delete(id);
+  });
 
   let selectedId = $state<string | null>(null);
   let pickerRowId = $state<string | null>(null);
@@ -71,11 +79,11 @@
     focusSelected();
   }
 
-  function selectNeighbourOf(id: string): void {
-    if (selectedId !== id) return;
+  /** The row to select once `id` leaves the queue: the one after it, else the one before, else the current selection. Read before the row is moved. */
+  function selectionWithout(id: string): string | null {
+    if (selectedId !== id) return selectedId;
     const at = rows.findIndex((row) => row.id === id);
-    selectedId = (rows[at + 1] ?? rows[at - 1])?.id ?? null;
-    focusSelected();
+    return (rows[at + 1] ?? rows[at - 1])?.id ?? null;
   }
 
   async function snooze(row: FeedRow, option: SnoozeOption): Promise<void> {
@@ -83,11 +91,16 @@
     if (facts === undefined) return;
 
     snoozeFailures.delete(row.id);
-    overrides.set(row.id, {
+    const mine: SnoozeOverride = {
       snoozedUntil: option.until,
-      feedSaid: facts.snoozedUntil,
-    });
-    selectNeighbourOf(row.id);
+      feedSaid: facts.feedSnoozedUntil,
+    };
+    const neighbour = selectionWithout(row.id);
+    overrides.set(row.id, mine);
+    if (neighbour !== selectedId) {
+      selectedId = neighbour;
+      focusSelected();
+    }
     try {
       await snoozes.snooze({
         pullRequestId: row.id,
@@ -95,21 +108,22 @@
         until: option.until,
       });
     } catch {
-      overrides.delete(row.id);
+      if (overrides.get(row.id) === mine) overrides.delete(row.id);
       snoozeFailures.add(row.id);
     }
   }
 
   async function unsnooze(row: FeedRow): Promise<void> {
     unsnoozeFailures.delete(row.id);
-    overrides.set(row.id, {
+    const mine: SnoozeOverride = {
       snoozedUntil: null,
-      feedSaid: row.queue?.snoozedUntil ?? null,
-    });
+      feedSaid: row.queue?.feedSnoozedUntil ?? null,
+    };
+    overrides.set(row.id, mine);
     try {
       await snoozes.unsnooze({ pullRequestId: row.id });
     } catch {
-      overrides.delete(row.id);
+      if (overrides.get(row.id) === mine) overrides.delete(row.id);
       unsnoozeFailures.add(row.id);
     }
   }

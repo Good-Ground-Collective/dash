@@ -107,9 +107,27 @@ test('s is ignored with no row selected and while the picker is open', async () 
 
   await page.keyboard.press('j');
   await page.keyboard.press('s');
-  await expect(page.getByRole('dialog', { name: /Snooze/u })).toBeVisible();
-  await page.keyboard.press('j');
+  const dialog = page.getByRole('dialog', { name: `Snooze ${firstTitle}` });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('s');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(dialog).toBeVisible();
   await expect(page.locator('[aria-current="true"]')).toContainText(firstTitle);
+});
+
+test('snoozing a selected row that is not first selects the row after it', async () => {
+  await page.keyboard.press('j');
+  await page.keyboard.press('j');
+  await expect(page.locator('[aria-current="true"]')).toContainText(
+    'Rotate the staging deploy key',
+  );
+  await page.keyboard.press('s');
+  await Snooze.choice('2 hours').click();
+
+  await expect(page.locator('[aria-current="true"]')).toContainText(
+    'Rate-limit the public search',
+  );
+  await expect(Snooze.section()).toContainText('1');
 });
 
 test('the Snoozed section is collapsed, shows when each request wakes, and the tab count leaves it out', async () => {

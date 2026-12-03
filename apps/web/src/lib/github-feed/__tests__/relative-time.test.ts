@@ -50,6 +50,34 @@ describe('RelativeTime.since', () => {
   });
 });
 
+describe('RelativeTime.until', () => {
+  class Clock {
+    static ahead(seconds: number): Date {
+      return new Date(now.getTime() + seconds * 1000);
+    }
+  }
+  const hour = 60 * 60;
+
+  it.each([
+    [-300, 'any moment now'],
+    [0, 'any moment now'],
+    [59, 'any moment now'],
+    [60, 'in 1 minute'],
+    [2 * hour, 'in 2 hours'],
+    [59 * 60 + 40, 'in 1 hour'],
+    [23 * hour + 40 * 60, 'tomorrow'],
+    [3 * 24 * hour, 'in 3 days'],
+  ])('reads %i seconds ahead as “%s”', (seconds, words) => {
+    expect(RelativeTime.until(Clock.ahead(seconds))).toBe(words);
+  });
+
+  it('measures against an explicit now instead of the wall clock', () => {
+    expect(RelativeTime.until(Clock.ahead(3 * hour), Clock.ahead(hour))).toBe(
+      'in 2 hours',
+    );
+  });
+});
+
 describe('RelativeTime.olderThan', () => {
   it('is true only past the given minutes', () => {
     expect(

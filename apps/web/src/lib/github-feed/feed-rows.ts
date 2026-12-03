@@ -33,7 +33,10 @@ export interface ReviewQueueFacts {
   group: ReviewGroupKey;
   headSha: string;
   createdAt: Date;
+  /** When the person sees the row wake, which a snooze they just made can move ahead of the feed. */
   snoozedUntil: Date | null;
+  /** What the feed itself says, untouched by the person's own snoozes. */
+  feedSnoozedUntil: Date | null;
 }
 
 /** One feed item as a row shows it. Every row opens the item on GitHub. */
@@ -100,6 +103,7 @@ export class FeedRows {
         headSha: pull.headSha,
         createdAt: pull.createdAt,
         snoozedUntil: pull.snoozedUntil ?? null,
+        feedSnoozedUntil: pull.snoozedUntil ?? null,
       },
     };
   }
