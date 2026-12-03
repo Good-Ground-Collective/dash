@@ -63,6 +63,15 @@
         ),
   );
 
+  $effect(() => {
+    if (view === null) return;
+    const settled = ReviewQueueLayout.settledIds({
+      queue: view.reviewQueue(),
+      overrides,
+    });
+    for (const id of settled) overrides.delete(id);
+  });
+
   let onReviewTab = $derived(
     (view?.tab ?? GithubFeedView.tabOf(page.url.searchParams.get(tabParam))) ===
       'review',

@@ -32,13 +32,13 @@ export interface ReviewQueueContents {
 export class ReviewQueueLayout {
   /** The ids whose override is spent because the feed no longer says what it said when the person acted, or the row has moved to another head. A spent override must be removed, or it would apply again if the feed later returns to that value, such as a snooze cleared by a push. */
   static settledIds(props: {
-    queue: ReviewQueueContents;
+    queue: ReviewQueueContents | ReviewQueueRowSet;
     overrides: ReadonlyMap<string, SnoozeOverride>;
   }): string[] {
     const { queue, overrides } = props;
     if (overrides.size === 0) return [];
 
-    return ReviewQueueLayout.allRows(queue)
+    return ReviewQueueLayout.rowsOf(queue)
       .filter((row) => {
         const override = overrides.get(row.id);
         return (
@@ -61,7 +61,7 @@ export class ReviewQueueLayout {
     if (overrides.size === 0) return queue;
 
     const { asleep, awake } = ReviewQueueLayout.partition({
-      rows: ReviewQueueLayout.allRows(queue),
+      rows: ReviewQueueLayout.rowsOf(queue),
       overrides,
       now,
     });
@@ -86,11 +86,7 @@ export class ReviewQueueLayout {
     now: Date;
   }): number {
     const { queue, overrides, now } = props;
-    const rows = [
-      ...reviewGroupKeys.flatMap((key) => queue.byGroup[key]),
-      ...queue.fromBots,
-      ...queue.snoozed,
-    ];
+    const rows = ReviewQueueLayout.rowsOf(queue);
     return ReviewQueueLayout.partition({ rows, overrides, now }).awake.filter(
       (row) => row.queue?.fromBot !== true,
     ).length;
@@ -121,12 +117,14 @@ export class ReviewQueueLayout {
     return { asleep, awake: rows.filter((row) => wakesAt(row) === null) };
   }
 
-  private static allRows(queue: ReviewQueueContents): FeedRow[] {
-    return [
-      ...queue.groups.flatMap((group) => group.rows),
-      ...queue.fromBots,
-      ...queue.snoozed,
-    ];
+  private static rowsOf(
+    queue: ReviewQueueContents | ReviewQueueRowSet,
+  ): FeedRow[] {
+    const grouped =
+      'byGroup' in queue
+        ? reviewGroupKeys.flatMap((key) => queue.byGroup[key])
+        : queue.groups.flatMap((group) => group.rows);
+    return [...grouped, ...queue.fromBots, ...queue.snoozed];
   }
 
   private static oldestFirst(rows: readonly FeedRow[]): FeedRow[] {

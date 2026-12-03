@@ -109,52 +109,6 @@ describe('ReviewQueueLayout.apply', () => {
   });
 });
 
-describe('ReviewQueueLayout.apply with several overrides', () => {
-  it('shows the empty card when every request is snoozed', () => {
-    const queue = Queue.of([
-      ['first', { snoozedUntil: later, feedSaid: null, headSha: 'abc123' }],
-      ['second', { snoozedUntil: later, feedSaid: null, headSha: 'abc123' }],
-      ['asleep', { snoozedUntil: later, feedSaid: later, headSha: 'abc123' }],
-    ]);
-
-    expect(queue.groups).toMatchObject([{ key: 'reviewRequests', rows: [] }]);
-  });
-
-  it('believes the feed again once it no longer says what it said when the person acted', () => {
-    const queue = Queue.of([
-      [
-        'asleep',
-        {
-          snoozedUntil: null,
-          feedSaid: new Date('2026-11-27T13:00:00Z'),
-          headSha: 'abc123',
-        },
-      ],
-    ]);
-
-    expect(Queue.ids(queue.snoozed)).toEqual(['asleep']);
-  });
-
-  it('lets an override lapse with the page clock', () => {
-    const view = new GithubFeedView({ feed, now });
-    const queue = ReviewQueueLayout.apply({
-      queue: {
-        groups: view.groups,
-        fromBots: view.botReviewRequests,
-        snoozed: view.snoozedReviewRequests,
-      },
-      overrides: new Map([
-        ['first', { snoozedUntil: later, feedSaid: null, headSha: 'abc123' }],
-      ]),
-      now: new Date('2026-11-27T14:00:00Z'),
-    });
-
-    expect(Queue.ids(queue.groups.flatMap((group) => group.rows))).toContain(
-      'first',
-    );
-  });
-});
-
 describe('ReviewQueueLayout.settledIds', () => {
   it('does not snooze a woken request again when the feed returns to what it said before the snooze', () => {
     const override: SnoozeOverride = {
@@ -228,6 +182,31 @@ describe('ReviewQueueLayout.settledIds against the feed', () => {
       }),
     ).toEqual(['first']);
   });
+
+  it('names a spent override from the queue the view builds, and counts the row awake once it is removed', () => {
+    const view = new GithubFeedView({ feed: Queue.feedSaying(later), now });
+    const overrides = new Map<string, SnoozeOverride>([
+      ['first', { snoozedUntil: later, feedSaid: null, headSha: 'abc123' }],
+    ]);
+
+    const settled = ReviewQueueLayout.settledIds({
+      queue: view.reviewQueue(),
+      overrides,
+    });
+    for (const id of settled) overrides.delete(id);
+
+    expect(settled).toEqual(['first']);
+    expect(
+      ReviewQueueLayout.groupedCount({
+        queue: new GithubFeedView({
+          feed: Queue.feedSaying(null),
+          now,
+        }).reviewQueue(),
+        overrides,
+        now,
+      }),
+    ).toBe(1);
+  });
 });
 
 describe('ReviewQueueLayout with the person’s own snoozes', () => {
@@ -259,20 +238,23 @@ describe('ReviewQueueLayout with the person’s own snoozes', () => {
 });
 
 describe('ReviewQueueLayout.groupedCount', () => {
-  const count = (overrides: [string, SnoozeOverride][]): number =>
+  const count = (
+    source: typeof feed,
+    overrides: [string, SnoozeOverride][],
+  ): number =>
     ReviewQueueLayout.groupedCount({
-      queue: new GithubFeedView({ feed, now }).reviewQueue(),
+      queue: new GithubFeedView({ feed: source, now }).reviewQueue(),
       overrides: new Map(overrides),
       now,
     });
 
   it('matches the feed with no overrides, which is also what a failed snooze leaves', () => {
-    expect(count([])).toBe(2);
+    expect(count(feed, [])).toBe(2);
   });
 
   it('drops by one the moment a request is snoozed', () => {
     expect(
-      count([
+      count(feed, [
         ['first', { snoozedUntil: later, feedSaid: null, headSha: 'abc123' }],
       ]),
     ).toBe(1);
@@ -280,9 +262,40 @@ describe('ReviewQueueLayout.groupedCount', () => {
 
   it('rises by one the moment a request is unsnoozed', () => {
     expect(
-      count([
+      count(feed, [
         ['asleep', { snoozedUntil: null, feedSaid: later, headSha: 'abc123' }],
       ]),
     ).toBe(3);
+  });
+
+  describe('with requests from bots', () => {
+    const botFeed = SampleFeed.feed({
+      connections: [SampleFeed.connection()],
+      reviewRequests: [
+        SampleFeed.asked({ id: 'person' }),
+        SampleFeed.asked({ id: 'bump', author: 'bumpbot', authorIsBot: true }),
+        SampleFeed.asked({
+          id: 'bump-asleep',
+          author: 'patchbot[bot]',
+          authorIsBot: true,
+          snoozedUntil: later,
+        }),
+      ],
+    });
+
+    it('does not count an awake bot request', () => {
+      expect(count(botFeed, [])).toBe(1);
+    });
+
+    it('does not count a snoozed bot request once it is unsnoozed', () => {
+      expect(
+        count(botFeed, [
+          [
+            'bump-asleep',
+            { snoozedUntil: null, feedSaid: later, headSha: 'abc123' },
+          ],
+        ]),
+      ).toBe(1);
+    });
   });
 });

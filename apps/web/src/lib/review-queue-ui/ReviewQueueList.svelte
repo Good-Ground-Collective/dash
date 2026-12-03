@@ -52,18 +52,6 @@
   let groups = $derived(queue.groups);
   let dependencyUpdatesOpen = $state(false);
 
-  $effect(() => {
-    const settled = ReviewQueueLayout.settledIds({
-      queue: {
-        groups: feedGroups,
-        fromBots: feedFromBots,
-        snoozed: feedSnoozed,
-      },
-      overrides,
-    });
-    for (const id of settled) overrides.delete(id);
-  });
-
   let selectedId = $state<string | null>(null);
   let pickerRowId = $state<string | null>(null);
   let list = $state<HTMLElement>();
