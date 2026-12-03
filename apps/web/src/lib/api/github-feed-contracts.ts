@@ -128,6 +128,32 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
       pending: z.number().int(),
     })
     .nullable(),
+  size: z
+    .object({
+      additions: z.number().int(),
+      deletions: z.number().int(),
+      changedFiles: z.number().int(),
+    })
+    .nullable()
+    .default(null)
+    .describe(
+      'Null when GitHub reported no size and for older feed responses without one.',
+    ),
+  botReview: z
+    .object({
+      state: z.enum(['approved', 'changes_requested', 'commented']),
+      submittedAt: z.coerce.date(),
+      current: z
+        .boolean()
+        .describe(
+          'False when the review was left on an older push than the pull request’s current head.',
+        ),
+    })
+    .nullable()
+    .default(null)
+    .describe(
+      'The review bot’s latest review. Null when it has left none and for older feed responses without one.',
+    ),
 });
 
 export const githubFeedMyPullRequestSchema = githubFeedPullRequestSchema.extend(

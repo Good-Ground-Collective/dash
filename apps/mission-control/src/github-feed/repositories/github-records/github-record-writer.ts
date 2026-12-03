@@ -14,6 +14,7 @@ import {
   githubPullRequestTable,
   githubReleaseTable,
   githubRepoTable,
+  githubReviewBotReviewTable,
   githubReviewRequestTable,
   githubSyncTable,
   githubWorkflowRunTable,
@@ -28,6 +29,7 @@ const prunedTables = [
   githubRepoTable,
   githubReviewRequestTable,
   githubCheckRollupTable,
+  githubReviewBotReviewTable,
   githubCheckTable,
   githubWorkflowRunTable,
   githubIssueTable,
@@ -262,7 +264,19 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
     records: GithubRecords;
     syncedAt: Date;
   }): Promise<void> {
-    const { transaction, records } = props;
+    const { transaction } = props;
+    for (const { table, rows } of DrizzleGithubRecordWriter.writes(props)) {
+      await ReplacedRows.upsert({ transaction, table, rows });
+    }
+    await DrizzleGithubRecordWriter.upsertChecks(props);
+  }
+
+  private static writes(props: {
+    connectionId: string;
+    records: GithubRecords;
+    syncedAt: Date;
+  }) {
+    const { records } = props;
     const stamp = {
       connectionId: props.connectionId,
       syncedAt: props.syncedAt,
@@ -283,9 +297,14 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
       createdAt: record.createdAt === null ? null : new Date(record.createdAt),
       publishedAt: new Date(record.publishedAt),
     });
-
+    const review = (record: GithubRecords['reviewBotReviews'][number]) => ({
+      ...record,
+      ...stamp,
+      submittedAt: new Date(record.submittedAt),
+    });
     const stamped = <T extends object>(record: T) => ({ ...record, ...stamp });
-    const writes = [
+
+    return [
       { table: githubRepoTable, rows: records.repositories.map(stamped) },
       {
         table: githubPullRequestTable,
@@ -300,14 +319,13 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
         table: githubCheckRollupTable,
         rows: records.checkRollups.map(stamped),
       },
+      {
+        table: githubReviewBotReviewTable,
+        rows: records.reviewBotReviews.map(review),
+      },
       { table: githubWorkflowRunTable, rows: records.workflowRuns.map(dated) },
       { table: githubIssueTable, rows: records.issues.map(dated) },
       { table: githubAssignmentTable, rows: records.assignments.map(stamped) },
     ] as const;
-
-    for (const { table, rows } of writes) {
-      await ReplacedRows.upsert({ transaction, table, rows });
-    }
-    await DrizzleGithubRecordWriter.upsertChecks(props);
   }
 }

@@ -63,7 +63,11 @@ export class BriefingWorld {
     await this.github.replace({
       connectionId: githubConnectionId,
       viewerLogin: 'ada',
-      records: ActivityRecords.from({ activity, viewerLogin: 'ada' }),
+      records: ActivityRecords.from({
+        reviewBotLogin: 'ggc-flight-rules-review',
+        activity,
+        viewerLogin: 'ada',
+      }),
       releaseReads: [],
       truncated: false,
       syncedAt,

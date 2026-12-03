@@ -18,6 +18,7 @@ import type {
   GithubWorkflowRunRecord,
 } from '#src/github-feed/contracts/github-records.ts';
 import type { PassedWorkflow } from '#src/github-feed/contracts/major-break.ts';
+import { ReviewBotReviews } from '#src/github-feed/services/review-bot-reviews/review-bot-reviews.ts';
 
 const checkSeverity = {
   success: 0,
@@ -36,8 +37,9 @@ export class ActivityRecords {
   static from(props: {
     activity: Activity;
     viewerLogin: string;
+    reviewBotLogin: string;
   }): GithubRecords {
-    const { activity, viewerLogin } = props;
+    const { activity, viewerLogin, reviewBotLogin } = props;
     const pullRequests = ActivityRecords.unique(
       [
         ...activity.reviewRequests,
@@ -84,6 +86,9 @@ export class ActivityRecords {
       ),
       checkRollups: pullRequests.flatMap((pullRequest) =>
         ActivityRecords.checkRollup(pullRequest),
+      ),
+      reviewBotReviews: pullRequests.flatMap((pullRequest) =>
+        ReviewBotReviews.of({ pullRequest, reviewBotLogin }),
       ),
       checks: ActivityRecords.checks(activity),
       workflowRuns: ActivityRecords.workflowRuns(activity),
@@ -229,6 +234,9 @@ export class ActivityRecords {
       authorAvatarUrl: pullRequest.authorAvatarUrl,
       headRef: pullRequest.headRef,
       headSha: pullRequest.headSha,
+      additions: pullRequest.size?.additions ?? null,
+      deletions: pullRequest.size?.deletions ?? null,
+      changedFiles: pullRequest.size?.changedFiles ?? null,
       closingIssues: pullRequest.closingIssues,
       mergedAt:
         pullRequest.mergedAt === null

@@ -20,11 +20,23 @@ import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-
 import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
-import type { CheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
+import {
+  type CheckJobRepository,
+  DrizzleCheckJobRepository,
+} from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
-import type { GithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
-import type { SyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
-import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
+import {
+  DrizzleGithubRecordWriter,
+  type GithubRecordWriter,
+} from '#src/github-feed/repositories/github-records/github-record-writer.ts';
+import {
+  DrizzleSyncRequestRepository,
+  type SyncRequestRepository,
+} from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
+import {
+  DrizzleWatchedChecksRepository,
+  type WatchedChecksRepository,
+} from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
 import {
   type MajorBreakWatch,
@@ -45,6 +57,7 @@ import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
 
 const githubFeedModulePropsSchema = z.object({
   registry: z.custom<IntegrationRegistry>(),
@@ -62,6 +75,12 @@ const githubFeedModulePropsSchema = z.object({
     .custom<MajorBreakAttention>()
     .describe(
       'Where a watched workflow failing on its default branch is raised for the person who watches it.',
+    ),
+  reviewBotLogin: z
+    .string()
+    .min(1)
+    .describe(
+      'The review bot’s normalized login, whose latest review on each pull request’s head the feed reports.',
     ),
   guestTokens: z
     .custom<Pick<GithubGuestVault, 'open'>>()
@@ -185,6 +204,16 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the record writer, the sync requests and the watched checks. */
+  static storedIn(props: { database: Database }) {
+    return {
+      checkJobs: new DrizzleCheckJobRepository(props),
+      writer: new DrizzleGithubRecordWriter(props),
+      syncRequests: new DrizzleSyncRequestRepository(props),
+      watchedChecks: new DrizzleWatchedChecksRepository(props),
+    };
+  }
+
   private static majorBreaks(
     props: z.output<typeof githubFeedModulePropsSchema>,
   ): MajorBreakWatch {
@@ -215,6 +244,7 @@ export class GithubFeedModule
             feed: implementation,
             linkedAccounts: props.linkedAccounts,
             watchedChecks: props.watchedChecks,
+            reviewBotLogin: props.reviewBotLogin,
           }),
       );
   }
@@ -231,7 +261,11 @@ export class GithubFeedModule
       .filter(({ integration }) => integration.provider === 'github')
       .map(
         ({ implementation }) =>
-          new GuestGithubSource({ feed: implementation, tokens: guestTokens }),
+          new GuestGithubSource({
+            feed: implementation,
+            tokens: guestTokens,
+            reviewBotLogin: props.reviewBotLogin,
+          }),
       );
   }
 

@@ -222,3 +222,50 @@ describe('HttpGithubFeed against an older Mission Control', () => {
     expect(answer.connections[0]?.accountKind).toBeNull();
   });
 });
+
+describe('HttpGithubFeed pull request size and bot review', () => {
+  it('reads a pull request from an older response as having no size or bot review', async () => {
+    const feed = new HttpGithubFeed({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({ response: () => Response.json(wire) }).fetch,
+    });
+
+    const [pullRequest] = (await feed.get()).myPullRequests;
+
+    expect(pullRequest?.size).toBeNull();
+    expect(pullRequest?.botReview).toBeNull();
+  });
+
+  it('reads the size and the bot review a pull request carries', async () => {
+    const [pullRequest] = wire.myPullRequests;
+    const feed = new HttpGithubFeed({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({
+            ...wire,
+            myPullRequests: [
+              {
+                ...pullRequest,
+                size: { additions: 5, deletions: 2, changedFiles: 1 },
+                botReview: {
+                  state: 'changes_requested',
+                  submittedAt: '2026-11-27T09:00:00.000Z',
+                  current: false,
+                },
+              },
+            ],
+          }),
+      }).fetch,
+    });
+
+    const [read] = (await feed.get()).myPullRequests;
+
+    expect(read?.size).toEqual({ additions: 5, deletions: 2, changedFiles: 1 });
+    expect(read?.botReview).toEqual({
+      state: 'changes_requested',
+      submittedAt: new Date('2026-11-27T09:00:00Z'),
+      current: false,
+    });
+  });
+});

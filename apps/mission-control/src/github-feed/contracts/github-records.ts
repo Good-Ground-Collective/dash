@@ -79,6 +79,13 @@ export const githubPullRequestRecordSchema = z.object({
   authorAvatarUrl: webUrlSchema.nullable(),
   headRef: z.string().min(1),
   headSha: z.string().min(1),
+  additions: z
+    .int()
+    .nonnegative()
+    .nullable()
+    .describe('Null when the provider reported no size.'),
+  deletions: z.int().nonnegative().nullable(),
+  changedFiles: z.int().nonnegative().nullable(),
   closingIssues: z
     .array(activityIssueReferenceSchema)
     .describe(
@@ -135,6 +142,22 @@ export const githubCheckRollupRecordSchema = z.object({
   successCount: z.int().nonnegative(),
   failureCount: z.int().nonnegative(),
   pendingCount: z.int().nonnegative(),
+});
+
+export const reviewBotStateSchema = z.enum([
+  'approved',
+  'changes_requested',
+  'commented',
+]);
+
+export const githubReviewBotReviewRecordSchema = z.object({
+  pullRequestNodeId: nodeIdSchema,
+  headSha: z
+    .string()
+    .min(1)
+    .describe('The commit the review was left on, which may not be the head.'),
+  state: reviewBotStateSchema,
+  submittedAt: timestampSchema,
 });
 
 export const githubCheckRecordSchema = z.object({
@@ -204,6 +227,7 @@ export const githubRecordsSchema = z.object({
   releases: z.array(githubReleaseRecordSchema),
   reviewRequests: z.array(githubReviewRequestRecordSchema),
   checkRollups: z.array(githubCheckRollupRecordSchema),
+  reviewBotReviews: z.array(githubReviewBotReviewRecordSchema),
   checks: z.array(githubCheckRecordSchema),
   workflowRuns: z.array(githubWorkflowRunRecordSchema),
   issues: z.array(githubIssueRecordSchema),
@@ -225,6 +249,9 @@ export type GithubReviewRequestRecord = z.infer<
 >;
 export type GithubCheckRollupRecord = z.infer<
   typeof githubCheckRollupRecordSchema
+>;
+export type GithubReviewBotReviewRecord = z.infer<
+  typeof githubReviewBotReviewRecordSchema
 >;
 export type GithubCheckRecord = z.infer<typeof githubCheckRecordSchema>;
 export type GithubWorkflowRunRecord = z.infer<

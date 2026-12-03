@@ -1,16 +1,23 @@
-import type { ActivityCheck } from '@dash/integrations-core';
+import type { Activity, ActivityCheck } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
 import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { githubRecordsSchema } from '#src/github-feed/contracts/github-records.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 
-describe('ActivityRecords', () => {
-  it('reads an activity as valid rows for every table', () => {
-    const records = ActivityRecords.from({
-      activity: GithubFeedFixtures.activity(),
+class Records {
+  static of(activity: Activity = GithubFeedFixtures.activity()) {
+    return ActivityRecords.from({
+      reviewBotLogin: 'ggc-flight-rules-review',
+      activity,
       viewerLogin: 'ada',
     });
+  }
+}
+
+describe('ActivityRecords', () => {
+  it('reads an activity as valid rows for every table', () => {
+    const records = Records.of();
 
     expect(githubRecordsSchema.parse(records)).toEqual(records);
     expect(records.pullRequests.map(({ nodeId }) => nodeId)).toEqual([
@@ -34,10 +41,7 @@ describe('ActivityRecords', () => {
   });
 
   it('stores when each pull request was opened and its merge state', () => {
-    const records = ActivityRecords.from({
-      activity: GithubFeedFixtures.activity(),
-      viewerLogin: 'ada',
-    });
+    const records = Records.of();
 
     expect(records.pullRequests[0]).toMatchObject({
       createdAt: '2026-11-20T08:00:00.000Z',
@@ -53,6 +57,7 @@ describe('ActivityRecords closing issues', () => {
       { repository: 'acme/docs', number: 12 },
     ];
     const records = ActivityRecords.from({
+      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...GithubFeedFixtures.activity(),
         mergedPullRequests: [
@@ -75,10 +80,7 @@ describe('ActivityRecords closing issues', () => {
 
 describe('ActivityRecords checks', () => {
   it('stores each check against its subject and the default branch head on its repository', () => {
-    const records = ActivityRecords.from({
-      activity: GithubFeedFixtures.activity(),
-      viewerLogin: 'ada',
-    });
+    const records = Records.of();
 
     expect(records.repositories).toEqual([
       expect.objectContaining({
@@ -122,6 +124,7 @@ describe('ActivityRecords checks', () => {
     const activity = GithubFeedFixtures.activity();
 
     const records = ActivityRecords.from({
+      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...activity,
         defaultBranches: [],
@@ -162,6 +165,7 @@ class Deploys {
 
   static stored(checks: ActivityCheck[]) {
     return ActivityRecords.from({
+      reviewBotLogin: 'ggc-flight-rules-review',
       activity: { ...GithubFeedFixtures.activity(), checks },
       viewerLogin: 'ada',
     }).checks.filter(({ name }) => name === 'deploy');
@@ -212,6 +216,7 @@ describe('ActivityRecords default branch check truncation', () => {
   it('stores whether a default branch head has more checks than were read', () => {
     const activity = GithubFeedFixtures.activity();
     const records = ActivityRecords.from({
+      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...activity,
         defaultBranches: activity.defaultBranches.map((branch) => ({
@@ -228,10 +233,7 @@ describe('ActivityRecords default branch check truncation', () => {
 
 describe('ActivityRecords assignments', () => {
   it('assigns review requests to the viewer and issues to each assignee', () => {
-    const records = ActivityRecords.from({
-      activity: GithubFeedFixtures.activity(),
-      viewerLogin: 'ada',
-    });
+    const records = Records.of();
 
     expect(records.assignments).toEqual([
       {
@@ -262,6 +264,7 @@ describe('ActivityRecords duplicates', () => {
     const shared = GithubFeedFixtures.pullRequest({ number: 1 });
 
     const records = ActivityRecords.from({
+      reviewBotLogin: 'ggc-flight-rules-review',
       activity: {
         ...activity,
         reviewRequests: [shared],

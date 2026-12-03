@@ -1,6 +1,7 @@
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedBranches } from './github-feed-branches.ts';
 import { acme, ada, night } from './github-feed-connections.ts';
+import { GithubFeedReviews } from './review-queue/github-feed-reviews.ts';
 
 export { acme, ada, night };
 
@@ -115,7 +116,10 @@ export class GithubFeedItems {
         minutes: 1500,
         checks: { state: 'failure', success: 3, failure: 1, pending: 0 },
       }),
-    ];
+    ].map((item) => ({
+      ...item,
+      ...GithubFeedReviews.of(item.number),
+    }));
   }
 
   private static myPullRequests() {

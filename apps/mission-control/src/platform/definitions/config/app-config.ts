@@ -17,6 +17,7 @@ import {
   ProjectsTokenEnvironment,
   projectsTokenVariableSchemas,
 } from '#src/platform/definitions/config/projects-token-environment.ts';
+import { reviewBotVariableSchemas } from '#src/platform/definitions/config/review-bot-environment.ts';
 import {
   SummaryEnvironment,
   type SummarySettings,
@@ -123,6 +124,7 @@ export const appConfigSchema = z
     ...summaryVariableSchemas,
     ...mentionVariableSchemas,
     ...briefingVariableSchemas,
+    ...reviewBotVariableSchemas,
   })
   .refine(
     (env) => {
@@ -191,6 +193,7 @@ export const appConfigSchema = z
     projectsTokenSecret: env.PROJECTS_TOKEN_SECRET ?? null,
     jiraTokenSecret: env.JIRA_TOKEN_SECRET ?? null,
     githubGuestTokenSecret: env.GITHUB_GUEST_TOKEN_SECRET ?? null,
+    reviewBotLogin: env.GITHUB_REVIEW_BOT_LOGIN,
     authBaseUrl: env.BETTER_AUTH_URL,
     build: {
       version: env.APP_VERSION?.trim() || 'dev',
@@ -257,6 +260,8 @@ export class AppConfig {
   readonly port: number;
   /** Keys the encrypted personal Projects tokens, or null outside production when unset and the tokens are off. */
   readonly projectsTokenSecret: string | null;
+  /** The review bot's login, lowercase without `[bot]`, whose latest review on a pull request's head the GitHub feed reports. */
+  readonly reviewBotLogin: string;
   readonly secureCookies: boolean;
   /** The agent session summaries' OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and summaries are off. */
   readonly summaries: SummarySettings | null;
@@ -285,6 +290,7 @@ export class AppConfig {
     this.projectsTokenSecret = config.projectsTokenSecret;
     this.jiraTokenSecret = config.jiraTokenSecret;
     this.githubGuestTokenSecret = config.githubGuestTokenSecret;
+    this.reviewBotLogin = config.reviewBotLogin;
     this.build = config.build;
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;
