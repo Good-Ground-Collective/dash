@@ -1,5 +1,9 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
+import { desktop, phone } from './support/layout/tap-targets.ts';
+import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
+import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
+import { ScreenShot } from './support/visual/screen-shot.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -31,26 +35,8 @@ test.describe.configure({ mode: 'serial' });
 
 let missionControl = '';
 
-const phone = { width: 390, height: 844 };
-const desktop = { width: 1280, height: 720 };
-
 /** Captures each screen into the test report, for review across every theme and mode. Pixel baselines come later. */
 class Screens {
-  static async capture(props: {
-    page: Page;
-    name: string;
-    testInfo: TestInfo;
-  }): Promise<void> {
-    await props.page.evaluate(async () => document.fonts.ready);
-    await props.testInfo.attach(props.name, {
-      body: await props.page.screenshot({
-        fullPage: true,
-        animations: 'disabled',
-      }),
-      contentType: 'image/png',
-    });
-  }
-
   /** Under the disciplined theme every status badge sits on the panel colour inside a solid border, whatever its tone. */
   static async expectStatusBadgesOnPanel(props: {
     page: Page;
@@ -79,7 +65,7 @@ class Screens {
     for (const name of ['profile', 'security']) {
       await page.goto(`/settings/${name}`);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await Screens.capture({
+      await ScreenShot.attach({
         page,
         name: `settings-${name}-390-${suffix}.png`,
         testInfo,
@@ -101,7 +87,7 @@ class Screens {
     await page.goto('/settings/watched-checks');
     await edit.click();
     await expect(dialog).toBeVisible();
-    await Screens.capture({
+    await ScreenShot.attach({
       page,
       name: `settings-watched-checks-modal-${suffix}.png`,
       testInfo,
@@ -111,14 +97,14 @@ class Screens {
     await page.setViewportSize(phone);
     await page.goto('/settings/watched-checks');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await Screens.capture({
+    await ScreenShot.attach({
       page,
       name: `settings-watched-checks-390-${suffix}.png`,
       testInfo,
     });
     await edit.click();
     await expect(dialog).toBeVisible();
-    await Screens.capture({
+    await ScreenShot.attach({
       page,
       name: `settings-watched-checks-modal-390-${suffix}.png`,
       testInfo,
@@ -147,7 +133,7 @@ class BusyDay {
   }): Promise<void> {
     const { page, testInfo } = props;
     const shoot = async (view: string) =>
-      Screens.capture({
+      ScreenShot.attach({
         page,
         name: `home-busy-day-${view}-${props.name}.png`,
         testInfo,
@@ -181,46 +167,6 @@ class BusyDay {
     await page.reload();
     await shoot('collapsed-mobile');
     await page.setViewportSize({ width: 1280, height: 720 });
-  }
-}
-
-/** The CI tab with every square state, a tile's slide-out, and both on a phone. */
-class CiTab {
-  static async capture(props: {
-    page: Page;
-    missionControl: string;
-    name: string;
-    testInfo: TestInfo;
-  }): Promise<void> {
-    const { page, testInfo } = props;
-    const shoot = async (view: string) =>
-      Screens.capture({
-        page,
-        name: `github-ci-${view}-${props.name}.png`,
-        testInfo,
-      });
-    const sheet = page.getByRole('dialog');
-
-    await page.request.post(
-      `${props.missionControl}/integrations/github/__stub/feed?name=ci-states`,
-    );
-    await page.goto('/github?tab=ci');
-    await shoot('dashboard');
-    await page
-      .getByRole('button', { name: 'acme-labs/web: Deploy to Staging failing' })
-      .click();
-    await expect(sheet).toBeVisible();
-    await shoot('slide-out');
-    await page.keyboard.press('Escape');
-
-    await page.setViewportSize(phone);
-    await page.goto('/github?tab=ci');
-    await shoot('dashboard-390');
-    await page.getByRole('button', { name: /^Not watched, failing/u }).click();
-    await expect(sheet).toBeVisible();
-    await shoot('slide-out-390');
-    await page.keyboard.press('Escape');
-    await page.setViewportSize(desktop);
   }
 }
 
@@ -270,7 +216,7 @@ for (const theme of themes) {
         if (theme === 'disciplined' && screen.name === 'github') {
           await Screens.expectStatusBadgesOnPanel({ page, mode });
         }
-        await Screens.capture({
+        await ScreenShot.attach({
           page,
           name: `${screen.name}-${theme}-${mode}.png`,
           testInfo,
@@ -288,7 +234,24 @@ for (const theme of themes) {
         name: `${theme}-${mode}`,
         testInfo,
       });
-      await CiTab.capture({
+      await CiTabCapture.capture({
+        page,
+        missionControl,
+        name: `${theme}-${mode}`,
+        testInfo,
+      });
+    });
+
+    test(`${theme} ${mode}: review queue`, async ({ page }, testInfo) => {
+      await page.request.post(`${missionControl}/api/auth/__stub/reset`);
+      await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+      await page.request.post(
+        `${missionControl}/integrations/github/__stub/scenario?name=linked`,
+      );
+      await page.request.post(`${missionControl}/api/auth/appearance/update`, {
+        data: { theme, mode },
+      });
+      await ReviewQueueCapture.capture({
         page,
         missionControl,
         name: `${theme}-${mode}`,
@@ -311,13 +274,13 @@ for (const theme of themes) {
       await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-      await Screens.capture({
+      await ScreenShot.attach({
         page,
         name: `sign-in-${theme}-${mode}.png`,
         testInfo,
       });
       await page.goto('/recover');
-      await Screens.capture({
+      await ScreenShot.attach({
         page,
         name: `recover-${theme}-${mode}.png`,
         testInfo,

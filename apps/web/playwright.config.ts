@@ -58,6 +58,7 @@ const baseStubProjects = [
   { name: 'benches', port: 4354 },
   { name: 'bench-updates', port: 4355 },
   { name: 'pull-view', port: 4384 },
+  { name: 'review-queue', port: 4385 },
 ];
 const basePorts = [
   ...Object.values(baseSingles),
@@ -156,6 +157,7 @@ export default defineConfig({
         '**/benches.e2e.test.ts',
         '**/bench-updates.e2e.test.ts',
         '**/pull-view.e2e.test.ts',
+        '**/review-queue.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
