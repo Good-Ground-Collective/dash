@@ -47,7 +47,7 @@
             </div>
             {#if entry.bodyHtml.trim() !== ''}
               <RenderedBody
-                html={entry.bodyHtml}
+                cleanHtml={entry.bodyHtml}
                 label={`${entry.author.name}'s ${entry.kind}`}
               />
             {/if}

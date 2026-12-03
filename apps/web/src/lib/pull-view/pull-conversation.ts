@@ -40,7 +40,6 @@ export class PullConversation {
       },
       stateLabel: null,
       tone: 'neutral',
-      body: comment.body,
       bodyHtml: comment.bodyHtml,
       at: comment.createdAt,
       when: RelativeTime.since(comment.createdAt, this.now),
@@ -58,7 +57,6 @@ export class PullConversation {
       },
       stateLabel: ReviewStateWords.of(review.state).label,
       tone: ReviewStateWords.of(review.state).tone,
-      body: review.body,
       bodyHtml: review.bodyHtml,
       at: review.submittedAt,
       when:

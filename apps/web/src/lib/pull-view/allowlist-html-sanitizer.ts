@@ -1,6 +1,6 @@
 import sanitizeHtml, { type IOptions } from 'sanitize-html';
 
-/** Makes HTML from people Dash does not know safe to put in a page. */
+/** Makes HTML from people Dash does not know safe to put in a page. The server runs it on every body before the page data is built; the browser never sees unsanitized HTML. */
 export interface HtmlSanitizer {
   /** The HTML with everything outside what a rendered comment needs removed. */
   sanitize(html: string): string;
@@ -20,7 +20,23 @@ const markdownClasses = [
 ];
 
 const openableLink = /^(https?:|mailto:)/iu;
-const webAddress = /^https?:\/\//iu;
+
+/** The image hosts GitHub serves a rendered body's pictures from. */
+class GitHubImageHosts {
+  static allows(src: string): boolean {
+    const address = URL.parse(src);
+    if (address === null || address.protocol !== 'https:') {
+      return false;
+    }
+    const host = address.hostname.toLowerCase();
+    return (
+      host === 'githubusercontent.com' ||
+      host.endsWith('.githubusercontent.com') ||
+      (host === 'github.com' &&
+        address.pathname.startsWith('/user-attachments/'))
+    );
+  }
+}
 
 const options: IOptions = {
   allowedTags: [
@@ -123,7 +139,7 @@ const options: IOptions = {
         loading: 'lazy',
         referrerpolicy: 'no-referrer',
       };
-      if (src === undefined || !webAddress.test(src)) {
+      if (src === undefined || !GitHubImageHosts.allows(src)) {
         return { tagName, attribs: attributes };
       }
       return { tagName, attribs: { ...attributes, src } };
@@ -140,7 +156,7 @@ const options: IOptions = {
 /**
  * Keeps the tags, attributes and classes GitHub's rendered markdown uses and nothing else:
  * no scripts, event handlers, `style`, frames or forms, links only to web and mail
- * addresses, and images only from the web. Links open in a new tab without a referrer.
+ * addresses, and images only from GitHub's image hosts (anything else, such as a Dash URL, loses its `src`). Links open in a new tab without a referrer.
  * Comments come from anyone who can comment on a repository, so every body is treated as
  * hostile even though GitHub sanitizes it first.
  */

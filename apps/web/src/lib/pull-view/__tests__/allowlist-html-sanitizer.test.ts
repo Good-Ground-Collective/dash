@@ -12,7 +12,10 @@ describe('AllowlistHtmlSanitizer hostile markup', () => {
 
   it.each([
     ['onclick', '<p onclick="steal()">x</p>'],
-    ['onerror', '<img src="https://example.test/a.png" onerror="steal()">'],
+    [
+      'onerror',
+      '<img src="https://camo.githubusercontent.com/a.png" onerror="steal()">',
+    ],
     [
       'onmouseover',
       '<a href="https://example.test" onmouseover="steal()">x</a>',
@@ -135,6 +138,31 @@ describe('AllowlistHtmlSanitizer links and images', () => {
     expect(clean).not.toContain('/settings');
   });
 
+  it.each([
+    'https://dash.example/settings/sign-out',
+    'https://evil.example/x.png',
+    'http://camo.githubusercontent.com/abc',
+    'https://github.com/acme-labs/api/raw/x.png',
+    'https://githubusercontent.com.evil.example/x.png',
+  ])(
+    'drops the src of an image that is not on a GitHub image host: %s',
+    (src) => {
+      const clean = sanitizer.sanitize(`<img src="${src}" alt="x" width="9">`);
+
+      expect(clean).not.toContain('src=');
+      expect(clean).toContain('alt="x"');
+      expect(clean).toContain('width="9"');
+    },
+  );
+
+  it.each([
+    'https://camo.githubusercontent.com/abc',
+    'https://user-images.githubusercontent.com/1/x.png',
+    'https://github.com/user-attachments/assets/abc',
+  ])('keeps the src of an image on a GitHub image host: %s', (src) => {
+    expect(sanitizer.sanitize(`<img src="${src}">`)).toContain(`src="${src}"`);
+  });
+
   it('keeps web images lazy and without a referrer', () => {
     const clean = sanitizer.sanitize(
       '<img src="https://camo.githubusercontent.com/abc" alt="shot" width="2000">',
@@ -194,7 +222,7 @@ describe('AllowlistHtmlSanitizer inline and definition markup', () => {
 
   it('still drops picture sources that could bypass the image check', () => {
     const clean = sanitizer.sanitize(
-      '<picture><source srcset="javascript:x"><img src="https://example.test/a.png"></picture>',
+      '<picture><source srcset="javascript:x"><img src="https://camo.githubusercontent.com/a.png"></picture>',
     );
 
     expect(clean).not.toContain('srcset');

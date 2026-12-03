@@ -17,6 +17,10 @@ interface StubJson {
 
 const reviewedPull = 'acme-labs/api/pull/405';
 const unbrokenWord = 'x'.repeat(120);
+const longNote = Array.from(
+  { length: 40 },
+  (_, index) => `note${String(index)}`,
+).join(' ');
 
 /**
  * Mission Control's `GET /integrations/github/pulls/:id` for `GithubStub`. The review request
@@ -118,6 +122,20 @@ export class GithubPullDetailsStub {
     ].join('');
   }
 
+  /** A comment that is short in a wide page and tall in a narrow one. */
+  private static wrappingComment(origin: string) {
+    return {
+      author: {
+        login: 'grace',
+        avatarUrl: `${origin}/integrations/github/__stub/avatars/grace.svg`,
+      },
+      body: longNote,
+      bodyHtml: `<p>${longNote} ${longNote} ${longNote}</p>`,
+      createdAt: GithubFeedReviews.ago(60),
+      url: 'https://github.com/acme-labs/api/pull/405#issuecomment-3',
+    };
+  }
+
   private static conversation(origin: string) {
     const photo = (login: string) =>
       `${origin}/integrations/github/__stub/avatars/${login}.svg`;
@@ -129,7 +147,7 @@ export class GithubPullDetailsStub {
         {
           author: { login: 'grace', avatarUrl: photo('grace') },
           body: `Dropping the export job.\nIt has no callers.\n\n**bold** ${unbrokenWord}`,
-          bodyHtml: `<p>Dropping the export job.<br>It has no callers.</p><p><strong>bold</strong> ${unbrokenWord} <a href="https://github.com/acme-labs/api/issues/101">#101</a></p><script>window.__injected = true</script><img src="https://example.test/missing.png" onerror="window.__injected = true"><a href="javascript:window.__injected=true">unsafe</a>`,
+          bodyHtml: `<p>Dropping the export job.<br>It has no callers.</p><p><strong>bold</strong> ${unbrokenWord} <a href="https://github.com/acme-labs/api/issues/101">#101</a></p><script>window.__injected = true</script><img src="https://camo.githubusercontent.com/missing.png" onerror="window.__injected = true"><a href="javascript:window.__injected=true">unsafe</a>`,
           createdAt: GithubFeedReviews.ago(1500),
           url: url('issuecomment-1'),
         },
@@ -140,6 +158,7 @@ export class GithubPullDetailsStub {
           createdAt: GithubFeedReviews.ago(600),
           url: url('issuecomment-2'),
         },
+        GithubPullDetailsStub.wrappingComment(origin),
       ],
       reviews: [
         {

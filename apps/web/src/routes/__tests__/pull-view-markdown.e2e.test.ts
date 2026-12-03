@@ -127,3 +127,21 @@ test('at 390 px a rendered table scrolls inside its own box and Show all is a ta
   expect((await row.boundingBox())?.height ?? 0).toBeLessThan(lineHeight * 2);
   expect(await ConversationPage.overflow()).toBeLessThanOrEqual(0);
 });
+
+test('Show all follows the body as the width changes', async () => {
+  await ConversationPage.open();
+
+  const wrapped = ConversationPage.entry(4);
+  const toggle = wrapped.getByRole('button', { name: /^Show all/u });
+  await expect(wrapped.getByText('note0')).toBeVisible();
+  await expect(toggle).toHaveCount(0);
+
+  await page.setViewportSize(phone);
+  await expect(toggle).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(toggle).toHaveCount(0);
+
+  await page.setViewportSize(phone);
+  await expect(toggle).toBeVisible();
+});

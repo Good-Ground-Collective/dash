@@ -42,9 +42,7 @@ export interface ConversationEntry {
   /** Such as “Approved”. `null` for a comment. */
   stateLabel: string | null;
   tone: 'ok' | 'warn' | 'neutral';
-  /** The text as written, kept for text-only uses. */
-  body: string;
-  /** GitHub's rendering of the body, still to be sanitized. Empty when GitHub shows nothing, such as for a hidden marker. */
+  /** GitHub's rendering of the body, already sanitized by the server that loaded it. Empty when GitHub shows nothing, such as for a hidden marker. */
   bodyHtml: string;
   at: Date | null;
   /** Such as “2 hours ago”. `null` when GitHub gave no time. */

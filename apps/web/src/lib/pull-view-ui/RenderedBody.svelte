@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { htmlSanitizer } from '#lib/pull-view/allowlist-html-sanitizer.ts';
-
   const collapsedRem = 20;
 
-  let { html, label }: { html: string; label: string } = $props();
+  /**
+   * `cleanHtml` was sanitized on the server before it reached the page data, so it is rendered as it is.
+   * This is the one place Dash puts HTML into the page.
+   */
+  let { cleanHtml, label }: { cleanHtml: string; label: string } = $props();
 
-  let clean = $derived(htmlSanitizer.sanitize(html));
   let body: HTMLDivElement | undefined = $state();
   let tall = $state(false);
   let expanded = $state(false);
@@ -21,8 +22,14 @@
   }
 
   $effect(() => {
-    void clean;
+    void cleanHtml;
     measure();
+    if (body === undefined) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
   });
 </script>
 
@@ -33,7 +40,7 @@
     bind:this={body}
     onloadcapture={measure}
   >
-    {@html clean}
+    {@html cleanHtml}
   </div>
   {#if tall}
     <button
