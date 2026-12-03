@@ -5,6 +5,7 @@ import {
 } from '@dash/integrations-core';
 
 import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
+import { GithubGraphqlError, GithubRateLimitedError } from '#src/errors.ts';
 import { GithubRateLimitSignal } from '#src/services/github-graphql/github-rate-limit-signal.ts';
 
 /** Calls GitHub with a person's own token, and says in Dash's terms what a refusal means. */
@@ -12,12 +13,24 @@ export class GithubGuestCalls {
   /**
    * A 401 is the token being revoked, expired or never valid, a spent budget is a
    * `TrackerRateLimitedError`, and a 5xx or a failure that never reached GitHub is
-   * `GuestTokenUnavailableError`. Every other error passes through for the caller to read.
+   * `GuestTokenUnavailableError`. A `GithubRateLimitedError` from the GraphQL transport is
+   * the same spent budget, and a `GithubGraphqlError` is GitHub's own answer, so it passes
+   * through with every other error for the caller to read.
    */
   static async call<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
     } catch (error) {
+      if (error instanceof GithubRateLimitedError) {
+        throw new TrackerRateLimitedError({
+          provider: 'github',
+          resetAt: error.resetAt,
+          cause: error,
+        });
+      }
+      if (error instanceof GithubGraphqlError) {
+        throw error;
+      }
       const resetAt = GithubRateLimitSignal.fromHttpError({
         thrown: error,
         now: new Date(),

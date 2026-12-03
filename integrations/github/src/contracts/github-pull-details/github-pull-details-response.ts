@@ -78,6 +78,13 @@ const githubClosingIssueNodeSchema = z.object({
   repository: z.object({ nameWithOwner: z.string() }),
 });
 
+/** The issues a pull request closes when it merges, as `closingIssuesReferences` gives them. */
+export const githubClosingIssuesSchema = connectionSchema(
+  githubClosingIssueNodeSchema,
+);
+
+export type GithubClosingIssues = z.infer<typeof githubClosingIssuesSchema>;
+
 export const githubPullDetailsNodeSchema = z.object({
   comments: connectionSchema(githubCommentNodeSchema),
   reviews: connectionSchema(githubReviewNodeSchema),
@@ -85,7 +92,7 @@ export const githubPullDetailsNodeSchema = z.object({
   reviewRequests: connectionSchema(
     z.object({ requestedReviewer: githubRequestedReviewerSchema.nullable() }),
   ),
-  closingIssuesReferences: connectionSchema(githubClosingIssueNodeSchema),
+  closingIssuesReferences: githubClosingIssuesSchema,
 });
 
 export const githubPullDetailsDataSchema = z.object({
