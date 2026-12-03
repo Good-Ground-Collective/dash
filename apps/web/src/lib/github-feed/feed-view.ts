@@ -12,10 +12,14 @@ import {
 } from '#lib/github-feed/my-pull-groups.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 import {
+  type ReviewQueueRowSet,
+  ReviewQueueRows,
+} from '#lib/review-queue/review-queue-rows.ts';
+import {
   type ReviewGroupKey,
   reviewGroupCopy,
   reviewGroupKeys,
-  ReviewRequestGroups,
+  reviewQueueEmptyCopy,
 } from '#lib/review-queue/review-request-groups.ts';
 
 export const githubPagePath = '/github';
@@ -86,10 +90,7 @@ const tabCopy = {
 } satisfies Record<GithubTabKey, string>;
 
 const groupCopy = {
-  reviewRequests: {
-    title: 'Review requests',
-    empty: 'Nothing is waiting on your review.',
-  },
+  reviewRequests: reviewQueueEmptyCopy,
   ...reviewGroupCopy,
   changesRequested: {
     title: 'Changes requested',
@@ -127,6 +128,7 @@ export const githubFeedViewPropsSchema = z.object({
     .nullish()
     .transform((value) => value ?? null),
   tab: z.string().nullish().pipe(z.enum(githubTabKeys).catch(defaultTab)),
+  now: z.date().optional(),
 });
 
 export type GithubFeedViewProps = z.input<typeof githubFeedViewPropsSchema>;
@@ -139,11 +141,13 @@ export class GithubFeedView {
   /** The `account` asked for when no connection has that login, so the view shows everything. */
   readonly unknownAccount: string | null;
   private readonly feed: GithubFeed;
+  private readonly now: Date | undefined;
 
   constructor(props: GithubFeedViewProps) {
     const valid = githubFeedViewPropsSchema.parse(props);
     this.feed = valid.feed;
     this.tab = valid.tab;
+    this.now = valid.now;
     const wanted = valid.account;
     const matching = valid.feed.connections.filter(
       (connection) => connection.accountLogin.toLowerCase() === wanted,
@@ -198,6 +202,11 @@ export class GithubFeedView {
     if (filled.length > 0) return filled;
     const key = this.tab === 'review' ? 'reviewRequests' : 'myPullRequests';
     return [{ key, ...groupCopy[key], rows: [] }];
+  }
+
+  /** The review requests snoozed at the view's clock, soonest to wake first, each with the group it returns to. */
+  get snoozedReviewRequests(): FeedRow[] {
+    return this.reviewQueue().snoozed;
   }
 
   /** Where the page goes with no account filter, on the same tab. */
@@ -269,18 +278,25 @@ export class GithubFeedView {
     );
   }
 
-  private groupsOf(tab: GithubTabKey): FeedGroup[] {
-    if (tab === 'ci') return [];
-
+  private inViewOf() {
     const ids = new Set(this.connections.map((connection) => connection.id));
-    const inView = <T extends { connectionIds: string[]; updatedAt: Date }>(
+    return <T extends { connectionIds: string[]; updatedAt: Date }>(
       items: readonly T[],
-      order: (a: T, b: T) => number = (a, b) =>
-        b.updatedAt.getTime() - a.updatedAt.getTime(),
     ): T[] =>
       items
         .filter((item) => item.connectionIds.some((id) => ids.has(id)))
-        .toSorted(order);
+        .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+
+  private reviewQueue(): ReviewQueueRowSet {
+    const requests = this.inViewOf()(this.feed.reviewRequests);
+    return ReviewQueueRows.of({ requests, now: this.now ?? new Date() });
+  }
+
+  private groupsOf(tab: GithubTabKey): FeedGroup[] {
+    if (tab === 'ci') return [];
+
+    const inView = this.inViewOf();
     const group = (key: FeedGroupKey, rows: FeedRow[]): FeedGroup => ({
       key,
       ...groupCopy[key],
@@ -288,22 +304,8 @@ export class GithubFeedView {
     });
 
     if (tab === 'review') {
-      const oldestFirst = inView(
-        this.feed.reviewRequests,
-        (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-      );
-      const pulls = ReviewRequestGroups.split(oldestFirst);
-      return reviewGroupKeys.map((key) =>
-        group(
-          key,
-          pulls[key].map((pull) =>
-            FeedRows.reviewQueueRequest(
-              pull,
-              ReviewRequestGroups.placementOf(pull),
-            ),
-          ),
-        ),
-      );
+      const queue = this.reviewQueue();
+      return reviewGroupKeys.map((key) => group(key, queue.byGroup[key]));
     }
 
     if (tab === 'mine') {

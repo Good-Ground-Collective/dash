@@ -7,7 +7,9 @@ import type {
 import { FailingChecks } from '#lib/github-feed/failing-checks.ts';
 import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
 import {
+  type ReviewGroupKey,
   type ReviewRequestPlacement,
+  type SnoozablePullRequest,
   ReviewRequestGroups,
 } from '#lib/review-queue/review-request-groups.ts';
 
@@ -26,6 +28,14 @@ export interface FeedPerson {
   avatarUrl: string | null;
 }
 
+/** What the review queue needs of a request beyond how it looks: where it sits, which head the person saw, and whether it is snoozed. */
+export interface ReviewQueueFacts {
+  group: ReviewGroupKey;
+  headSha: string;
+  createdAt: Date;
+  snoozedUntil: Date | null;
+}
+
 /** One feed item as a row shows it. Every row opens the item on GitHub. */
 export interface FeedRow {
   id: string;
@@ -41,6 +51,8 @@ export interface FeedRow {
   badges: FeedBadge[];
   /** Why a review request needs a human: `null` on a review row that needs no reason; rows outside the review tab leave it out. */
   reason?: string | null;
+  /** Set on review queue rows only. */
+  queue?: ReviewQueueFacts;
 }
 
 const reviewBadges = new Map<
@@ -71,7 +83,7 @@ export class FeedRows {
 
   /** A review request in the review queue: the checks chip, then the bot verdict and size chips, with the reason it was placed. */
   static reviewQueueRequest(
-    pull: GithubFeedPullRequest,
+    pull: SnoozablePullRequest,
     placement: ReviewRequestPlacement,
   ): FeedRow {
     const row = FeedRows.reviewRequestWithChecks(pull);
@@ -83,6 +95,12 @@ export class FeedRows {
       ...row,
       badges: [...row.badges, ...extra],
       reason: placement.reason,
+      queue: {
+        group: placement.group,
+        headSha: pull.headSha,
+        createdAt: pull.createdAt,
+        snoozedUntil: pull.snoozedUntil ?? null,
+      },
     };
   }
 

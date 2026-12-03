@@ -34,6 +34,7 @@
           feed: data.github.feed,
           account: page.url.searchParams.get(accountParam),
           tab: page.url.searchParams.get(tabParam),
+          now,
         })
       : null;
   });
@@ -105,7 +106,12 @@
       {#if ci !== null}
         <CiDashboard {ci} />
       {:else if view.tab === 'review'}
-        <ReviewQueueList groups={view.groups} />
+        <ReviewQueueList
+          groups={view.groups}
+          snoozed={view.snoozedReviewRequests}
+          {now}
+          timeZone={data.viewer?.timeZone ?? 'UTC'}
+        />
       {:else}
         <div class="groups">
           {#each view.groups as group (group.key)}

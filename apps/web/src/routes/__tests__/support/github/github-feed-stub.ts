@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import { z } from 'zod';
 import { GithubFeedBranches } from './github-feed-branches.ts';
 import { GithubFeedBusyDay } from './github-feed-busy-day.ts';
@@ -20,6 +21,11 @@ const feedScenarioSchema = z.enum([
   'ci-three-failures',
 ]);
 
+const snoozeBodySchema = z.object({
+  headSha: z.string().min(1),
+  until: z.iso.datetime(),
+});
+
 type FeedScenario = z.infer<typeof feedScenarioSchema>;
 
 interface StubJson {
@@ -36,6 +42,8 @@ interface StubJson {
 export class GithubFeedStub {
   private scenario: FeedScenario = 'not-connected';
   private readonly watched: GithubWatchedChecksStub;
+  private readonly snoozes = new Map<string, string>();
+  private snoozeRefused = false;
 
   constructor(props: { watched: GithubWatchedChecksStub }) {
     this.watched = props.watched;
@@ -43,10 +51,43 @@ export class GithubFeedStub {
 
   reset(): void {
     this.scenario = 'not-connected';
+    this.snoozes.clear();
+    this.snoozeRefused = false;
+  }
+
+  /** Makes the next snoozes and unsnoozes fail until `refuse` is turned off, to show the inline alert. */
+  refuseSnoozes(refuse: boolean): void {
+    this.snoozeRefused = refuse;
+  }
+
+  /** The feed and the snoozes of its review requests, or `null` for any other page. */
+  reply(props: {
+    request: IncomingMessage;
+    page: string;
+    body: string;
+    signedIn: boolean;
+    origin: string;
+  }): StubJson | null {
+    if (props.page === '/feed') {
+      return this.feed({ signedIn: props.signedIn, origin: props.origin });
+    }
+
+    const snooze = /^\/review-requests\/([^/]+)\/snooze$/u.exec(props.page);
+    if (snooze?.[1] === undefined) {
+      return null;
+    }
+    return this.snooze({
+      signedIn: props.signedIn,
+      method: props.request.method ?? 'PUT',
+      pullRequestId: decodeURIComponent(snooze[1]),
+      body: props.body,
+    });
   }
 
   choose(name: string | null): void {
     this.scenario = feedScenarioSchema.parse(name);
+    this.snoozes.clear();
+    this.snoozeRefused = false;
   }
 
   feed(props: { signedIn: boolean; origin: string }): StubJson {
@@ -98,7 +139,40 @@ export class GithubFeedStub {
       body: this.populated(),
       origin: props.origin,
     });
+    populated.reviewRequests = populated.reviewRequests.map((pull) => ({
+      ...pull,
+      snoozedUntil: this.snoozes.get(pull.id) ?? null,
+    }));
     return { status: 200, body: { connections, ...populated } };
+  }
+
+  /** `PUT` (with a body) or `DELETE /review-requests/:id/snooze`. */
+  private snooze(props: {
+    signedIn: boolean;
+    method: string;
+    pullRequestId: string;
+    body: string;
+  }): StubJson {
+    if (!props.signedIn) {
+      return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
+    }
+    if (this.snoozeRefused) {
+      return { status: 503, body: { code: 'UNAVAILABLE' } };
+    }
+    if (props.method === 'DELETE') {
+      this.snoozes.delete(props.pullRequestId);
+      return {
+        status: 200,
+        body: { pullRequestId: props.pullRequestId, snoozedUntil: null },
+      };
+    }
+
+    const { until } = snoozeBodySchema.parse(JSON.parse(props.body));
+    this.snoozes.set(props.pullRequestId, until);
+    return {
+      status: 200,
+      body: { pullRequestId: props.pullRequestId, snoozedUntil: until },
+    };
   }
 
   private populated() {

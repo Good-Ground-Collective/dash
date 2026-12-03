@@ -26,16 +26,28 @@ export const reviewGroupCopy = {
   },
 } satisfies Record<ReviewGroupKey, { title: string; empty: string }>;
 
+/** The card the queue shows when no review request is waiting at all. */
+export const reviewQueueEmptyCopy = {
+  title: 'Review requests',
+  empty: 'Nothing is waiting on your review.',
+};
+
 /** Where a review request sits and, on Needs a human, why. */
 export interface ReviewRequestPlacement {
   group: ReviewGroupKey;
   reason: string | null;
 }
 
-export interface ReviewGroupSplit<T extends GithubFeedPullRequest> {
+/** A review request with the viewer's snooze of it, when the feed carries one. */
+export type SnoozablePullRequest = GithubFeedPullRequest & {
+  snoozedUntil?: Date | null;
+};
+
+export interface ReviewGroupSplit<T extends SnoozablePullRequest> {
   needsHuman: T[];
   botApproved: T[];
   waitingOnAuthor: T[];
+  snoozed: T[];
 }
 
 const sizeLimits = [
@@ -73,18 +85,31 @@ export class ReviewRequestGroups {
     return { group: 'botApproved', reason: null };
   }
 
-  /** Every group, each keeping the order given. */
-  static split<T extends GithubFeedPullRequest>(
+  /** Whether the viewer's snooze is still running at `now`. A snooze that ends at or before `now` has lapsed. */
+  static isSnoozed(pull: SnoozablePullRequest, now: Date): boolean {
+    return (
+      pull.snoozedUntil != null && pull.snoozedUntil.getTime() > now.getTime()
+    );
+  }
+
+  /** Every group, each keeping the order given, with the requests snoozed at `now` set apart from them. */
+  static split<T extends SnoozablePullRequest>(
     pulls: readonly T[],
+    now: Date,
   ): ReviewGroupSplit<T> {
+    const snoozed = pulls.filter((pull) =>
+      ReviewRequestGroups.isSnoozed(pull, now),
+    );
+    const awake = pulls.filter((pull) => !snoozed.includes(pull));
     const only = (key: ReviewGroupKey): T[] =>
-      pulls.filter(
+      awake.filter(
         (pull) => ReviewRequestGroups.placementOf(pull).group === key,
       );
     return {
       needsHuman: only('needsHuman'),
       botApproved: only('botApproved'),
       waitingOnAuthor: only('waitingOnAuthor'),
+      snoozed,
     };
   }
 
