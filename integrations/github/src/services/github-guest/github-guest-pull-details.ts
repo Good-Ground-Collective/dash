@@ -41,8 +41,9 @@ interface Newest<Item> {
  * and rejecting as `GuestPullRequestDetailsReader` says. Comments, reviews and requested
  * reviewers are conditional GETs, so what GitHub says has not changed costs none of the
  * token's rate limit. GitHub lists comments and reviews oldest first, 100 to a page, so the
- * newest 50 are on the last page, which is read too, with the page before it when the last
- * holds fewer than 50. The issues the pull request closes come from `GuestGraphql`, which
+ * newest 50 comments are on the last page, which is read too, with the page before it when
+ * the last holds fewer than 50. Reviews are read from every page, since a reviewer's latest
+ * stand may be on any of them, and the newest 50 are kept. The issues the pull request closes come from `GuestGraphql`, which
  * spends GraphQL points on every read, so callers cache the details.
  */
 export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
@@ -69,7 +70,7 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
             parameters: target,
             schema: githubGuestCommentsSchema,
           }),
-          this.newest({
+          this.everyPage({
             query: parsed,
             route: 'GET /repos/{owner}/{repo}/pulls/{number}/reviews',
             parameters: target,
@@ -116,20 +117,54 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
     };
   }
 
+  private async page<Item>(props: {
+    query: GuestPullRequestDetailsQuery;
+    route: GithubGuestRoute;
+    parameters: { owner: string; repo: string; number: number };
+    schema: z.ZodType<Item[]>;
+    number: number;
+  }) {
+    return this.reads.get({
+      scope: props.query.connectionId,
+      route: props.route,
+      parameters: {
+        ...props.parameters,
+        per_page: pageSize,
+        page: props.number,
+      },
+      token: props.query.token,
+      schema: props.schema,
+    });
+  }
+
+  /** Every page, first to last, for a list whose whole history decides the answer, such as each reviewer's latest stand. */
+  private async everyPage<Item>(props: {
+    query: GuestPullRequestDetailsQuery;
+    route: GithubGuestRoute;
+    parameters: { owner: string; repo: string; number: number };
+    schema: z.ZodType<Item[]>;
+  }): Promise<Newest<Item>> {
+    const first = await this.page({ ...props, number: 1 });
+    const lastPage = GithubGuestPullDetails.lastPageOf(first.headers['link']);
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(lastPage - 1, 0) }, async (_, index) =>
+        this.page({ ...props, number: index + 2 }),
+      ),
+    );
+    const items = [first, ...rest].flatMap(({ data }) => data);
+    return {
+      items,
+      truncated: items.length > githubPullDetailsConversationLimit,
+    };
+  }
+
   private async newest<Item>(props: {
     query: GuestPullRequestDetailsQuery;
     route: GithubGuestRoute;
     parameters: { owner: string; repo: string; number: number };
     schema: z.ZodType<Item[]>;
   }): Promise<Newest<Item>> {
-    const page = async (number: number) =>
-      this.reads.get({
-        scope: props.query.connectionId,
-        route: props.route,
-        parameters: { ...props.parameters, per_page: pageSize, page: number },
-        token: props.query.token,
-        schema: props.schema,
-      });
+    const page = async (number: number) => this.page({ ...props, number });
 
     const first = await page(1);
     const lastPage = GithubGuestPullDetails.lastPageOf(first.headers['link']);

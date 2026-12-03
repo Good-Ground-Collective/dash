@@ -121,6 +121,39 @@ export class GuestPullDetailsFixture {
     return this;
   }
 
+  /** The `reviews` served oldest first a hundred to a page with a `link` header naming the last page. */
+  pagedReviews(reviews: GuestJson[]): this {
+    const lastPage = Math.ceil(reviews.length / 100);
+    this.github.on({
+      method: 'GET',
+      path: reviewsPath,
+      reply: (call) => {
+        const page = Number(call.query.get('page'));
+        return {
+          body: reviews.slice((page - 1) * 100, page * 100),
+          headers:
+            lastPage > 1
+              ? {
+                  link: `<https://api.github.com/repositories/1/pulls/7/reviews?per_page=100&page=${String(lastPage)}>; rel="last"`,
+                }
+              : {},
+        };
+      },
+    });
+    return this;
+  }
+
+  /** `count` comment-only reviews, each by a different person. */
+  static commentReviews(count: number): GuestJson[] {
+    return Array.from({ length: count }, (_, index) =>
+      GuestPullDetailsFixture.review({
+        user: `reviewer-${String(index)}`,
+        state: 'COMMENTED',
+        at: '2026-12-01T11:00:00Z',
+      }),
+    );
+  }
+
   static connection(
     nodes: GithubJson[],
     totalCount = nodes.length,

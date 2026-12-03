@@ -59,13 +59,18 @@ export class GithubPullDetailsRecords {
       closingIssues: GithubPullDetailsRecords.closingIssues(
         node.closingIssuesReferences,
       ),
-      truncated: [
-        node.comments,
-        node.reviews,
-        node.latestOpinionatedReviews,
-        node.reviewRequests,
-        node.closingIssuesReferences,
-      ].some((connection) => GithubPullDetailsRecords.isTruncated(connection)),
+      truncated:
+        [
+          node.comments,
+          node.reviews,
+          node.latestOpinionatedReviews,
+          node.reviewRequests,
+        ].some((connection) =>
+          GithubPullDetailsRecords.isTruncated(connection),
+        ) ||
+        GithubPullDetailsRecords.closingIssuesTruncated(
+          node.closingIssuesReferences,
+        ),
     };
   }
 
@@ -79,6 +84,15 @@ export class GithubPullDetailsRecords {
       title: issue.title,
       url: issue.url,
     }));
+  }
+
+  /** More closing issues exist than came back, so a node GitHub nulled counts as missing. */
+  static closingIssuesTruncated(connection: GithubClosingIssues): boolean {
+    return (
+      connection !== null &&
+      connection.totalCount >
+        GithubPullDetailsRecords.nodesOf(connection).length
+    );
   }
 
   /** More exist than came back, counted before pending reviews are dropped. */

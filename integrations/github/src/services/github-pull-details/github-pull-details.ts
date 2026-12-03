@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
+import { nestedClosingIssueForbidden } from '#src/contracts/github-pull-details/github-pull-details-tolerance.ts';
 import { githubPullDetailsQuery } from '#src/contracts/github-pull-details/github-pull-details-query.ts';
 import { GithubPullDetailsRecords } from '#src/contracts/github-pull-details/github-pull-details-records.ts';
 import { githubPullDetailsDataSchema } from '#src/contracts/github-pull-details/github-pull-details-response.ts';
@@ -21,7 +22,6 @@ import {
   AppGithubGraphql,
   type GithubGraphql,
 } from '#src/services/github-graphql/github-graphql.ts';
-import { nestedPullRequestForbidden } from '#src/services/github-graphql/github-nested-tolerance.ts';
 import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
 
 const missingRepositoryErrors = new Set(['NOT_FOUND']);
@@ -65,7 +65,7 @@ export class GithubPullDetails implements PullRequestDetailsReader {
             query: githubPullDetailsQuery,
             variables: { owner, name, number: parsed.number },
             tolerate: missingRepositoryErrors,
-            tolerateNested: nestedPullRequestForbidden,
+            tolerateNested: nestedClosingIssueForbidden,
           }),
         ),
       ),

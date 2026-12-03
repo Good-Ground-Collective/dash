@@ -1,21 +1,15 @@
-import {
-  GuestTokenRejectedError,
-  GuestTokenUnavailableError,
-  type PullRequestClosingIssue,
-  TrackerRateLimitedError,
-} from '@dash/integrations-core';
+import type { PullRequestClosingIssue } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import {
   githubGuestClosingIssuesDataSchema,
   githubGuestClosingIssuesQuery,
 } from '#src/contracts/github-guest/github-guest-closing-issues.ts';
+import { nestedClosingIssueForbidden } from '#src/contracts/github-pull-details/github-pull-details-tolerance.ts';
 import { GithubPullDetailsRecords } from '#src/contracts/github-pull-details/github-pull-details-records.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { GithubGraphqlError, GithubRateLimitedError } from '#src/errors.ts';
 import { GithubGraphqlTransport } from '#src/services/github-graphql/github-graphql-transport.ts';
-import { nestedPullRequestForbidden } from '#src/services/github-graphql/github-nested-tolerance.ts';
+import { GithubGuestCalls } from '#src/services/github-guest/github-guest-calls.ts';
 
 const githubGuestGraphqlPropsSchema = z.object({
   request: z.custom<GithubRequest>((value) => value instanceof Function),
@@ -66,38 +60,15 @@ export class GithubGuestGraphql implements GuestGraphql {
   }): Promise<GuestClosingIssues | null> {
     const [owner = '', name = ''] = props.repository.split('/');
 
-    let data;
-    try {
-      data = await this.transport.send({
+    const data = await GithubGuestCalls.call(async () =>
+      this.transport.send({
         token: props.token,
         query: githubGuestClosingIssuesQuery,
         variables: { owner, name, number: props.number },
         tolerate: missingRepositoryErrors,
-        tolerateNested: nestedPullRequestForbidden,
-      });
-    } catch (error) {
-      if (error instanceof GithubRateLimitedError) {
-        throw new TrackerRateLimitedError({
-          provider: 'github',
-          resetAt: error.resetAt,
-          cause: error,
-        });
-      }
-      const status = githubErrorStatusSchema.safeParse(error).data?.status;
-      if (status === 401) {
-        throw new GuestTokenRejectedError({ provider: 'github', cause: error });
-      }
-      if (
-        !(error instanceof GithubGraphqlError) &&
-        (status === undefined || status >= 500)
-      ) {
-        throw new GuestTokenUnavailableError({
-          provider: 'github',
-          cause: error,
-        });
-      }
-      throw error;
-    }
+        tolerateNested: nestedClosingIssueForbidden,
+      }),
+    );
 
     const pullRequest =
       githubGuestClosingIssuesDataSchema.parse(data).repository?.pullRequest ??
@@ -108,7 +79,7 @@ export class GithubGuestGraphql implements GuestGraphql {
     const connection = pullRequest.closingIssuesReferences;
     return {
       closingIssues: GithubPullDetailsRecords.closingIssues(connection),
-      truncated: GithubPullDetailsRecords.isTruncated(connection),
+      truncated: GithubPullDetailsRecords.closingIssuesTruncated(connection),
     };
   }
 }

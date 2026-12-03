@@ -216,6 +216,29 @@ describe('GithubGuestPullDetails paging reviews', () => {
   });
 });
 
+describe('GithubGuestPullDetails reviewers across pages', () => {
+  it('finds a reviewer whose only stand is on the first of three pages', async () => {
+    const early = { user: 'ada-example', at: '2026-12-01T08:00:00Z' };
+    const fixture = new GuestPullDetailsFixture().pagedReviews([
+      review({ ...early, state: 'APPROVED' }),
+      ...GuestPullDetailsFixture.commentReviews(248),
+      review({ ...early, at: approvedAt, state: 'COMMENTED' }),
+    ]);
+
+    const result = await fixture.read();
+
+    expect(result.reviewers).toEqual([
+      { login: early.user, state: 'APPROVED', submittedAt: early.at },
+    ]);
+    expect(result.reviews).toHaveLength(50);
+    expect(result.truncated).toBe(true);
+    expect(fixture.pagesRead(reviewsPath).sort()).toEqual(['1', '2', '3']);
+    expect(fixture.github.calls.every(({ method }) => method === 'GET')).toBe(
+      true,
+    );
+  });
+});
+
 describe('GithubGuestPullDetails conditional reads', () => {
   it('answers 304 from what it remembered, paging included, and asks GraphQL again', async () => {
     const fixture = new GuestPullDetailsFixture()

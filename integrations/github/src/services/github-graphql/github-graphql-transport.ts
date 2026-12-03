@@ -18,8 +18,9 @@ export class GithubGraphqlTransport {
 
   /**
    * Errors whose `type` is in `tolerate`, or that `tolerateNested` accepts at their depth,
-   * leave the rest of the data usable; any other error throws a `GithubGraphqlError`. An answer or refusal that says the token's budget is spent
-   * throws a `GithubRateLimitedError` carrying when it is back.
+   * leave the rest of the data usable; any other error throws a `GithubGraphqlError`. An
+   * answer or refusal that says the token's budget is spent throws a
+   * `GithubRateLimitedError` carrying when it is back.
    */
   async send(props: {
     token: string;
@@ -60,8 +61,7 @@ export class GithubGraphqlTransport {
         type === undefined ||
         !(
           props.tolerate?.has(type) === true ||
-          (props.tolerateNested?.types.has(type) === true &&
-            (path?.length ?? 0) > props.tolerateNested.deeperThan)
+          props.tolerateNested?.accepts({ type, path }) === true
         ),
     );
     if (

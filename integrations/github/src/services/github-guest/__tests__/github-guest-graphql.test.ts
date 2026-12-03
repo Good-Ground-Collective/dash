@@ -5,9 +5,14 @@ import {
   PullRequestNotFoundError,
   TrackerRateLimitedError,
 } from '@dash/integrations-core';
+import { request } from '@octokit/request';
 import { describe, expect, it } from 'vitest';
 
+import { FakeGithubGraphql } from '#src/__tests__/support/fake-github-graphql.ts';
+import type { GithubJson } from '#src/__tests__/support/fake-github.ts';
 import { GraphqlHttpReply } from '#src/__tests__/support/graphql-http-reply.ts';
+import { GithubGraphqlError } from '#src/errors.ts';
+import { GithubGuestGraphql } from '#src/services/github-guest/github-guest-graphql.ts';
 import {
   commentsPath,
   GuestPullDetailsFixture,
@@ -123,9 +128,27 @@ describe('GithubGuestGraphql HTTP failures', () => {
 });
 
 describe('GithubGuestGraphql root FORBIDDEN', () => {
+  const pullRequestPath = ['repository', 'pullRequest'];
   it.each([
     { name: 'at the repository', path: ['repository'] },
-    { name: 'at the pull request', path: ['repository', 'pullRequest'] },
+    { name: 'at the pull request', path: pullRequestPath },
+    { name: 'with an empty path', path: [] },
+    {
+      name: 'at the nulled closing issues connection',
+      path: nodePath.slice(0, 3),
+    },
+    ...[
+      'comments',
+      'reviews',
+      'latestOpinionatedReviews',
+      'reviewRequests',
+    ].flatMap((field) => [
+      { name: `at ${field}`, path: [...pullRequestPath, field] },
+      {
+        name: `inside ${field}`,
+        path: [...pullRequestPath, field, 'nodes', 0],
+      },
+    ]),
   ])(
     'maps a FORBIDDEN $name to PullRequestForbiddenError',
     async ({ path }) => {
@@ -176,21 +199,15 @@ describe('GithubGuestGraphql nested FORBIDDEN', () => {
 
     expect(result.closingIssues.map(({ number }) => number)).toEqual([3]);
     expect(result.comments).toHaveLength(1);
+    expect(result.truncated).toBe(true);
   });
 
-  it('treats a nulled closing issues connection as having none', async () => {
-    const fixture = new GuestPullDetailsFixture().graphqlAnswer({
-      data: { repository: { pullRequest: { closingIssuesReferences: null } } },
-      errors: [
-        {
-          type: 'FORBIDDEN',
-          message: 'not accessible',
-          path: nodePath.slice(0, 3),
-        },
-      ],
-    });
+  it('is not truncated when every closing issue came back', async () => {
+    const fixture = new GuestPullDetailsFixture().closingIssues(
+      connection([issue(3)], 1),
+    );
 
-    await expect(fixture.read()).resolves.toMatchObject({ closingIssues: [] });
+    await expect(fixture.read()).resolves.toMatchObject({ truncated: false });
   });
 });
 
@@ -221,5 +238,65 @@ describe('GithubGuestGraphql other answers', () => {
     await expect(fixture.read()).rejects.toMatchObject({
       name: 'GithubGraphqlError',
     });
+  });
+});
+
+describe('GithubGuestGraphql.closingIssues directly', () => {
+  const closing = (props: {
+    request: ReturnType<FakeGithubGraphql['request']>;
+  }) =>
+    new GithubGuestGraphql({ request: props.request }).closingIssues({
+      token: guestToken,
+      repository: 'acme-widgets/storefront',
+      number: 7,
+    });
+  const answering = (reply: GithubJson) =>
+    closing({
+      request: new FakeGithubGraphql()
+        .on({ operation: 'DashGuestClosingIssues', reply: () => reply })
+        .request(),
+    });
+
+  it('answers null for a repository GitHub says is not found', async () => {
+    await expect(
+      answering({
+        ...hidden,
+        errors: [{ type: 'NOT_FOUND', message: 'nope', path: ['repository'] }],
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('answers null for a pull request GitHub does not have', async () => {
+    await expect(
+      answering({ data: { repository: { pullRequest: null } } }),
+    ).resolves.toBeNull();
+  });
+
+  it('rejects a FORBIDDEN at the pull request with GithubGraphqlError', async () => {
+    const rejection = answering({
+      ...hidden,
+      errors: [
+        {
+          type: 'FORBIDDEN',
+          message: 'nope',
+          path: ['repository', 'pullRequest'],
+        },
+      ],
+    });
+
+    await expect(rejection).rejects.toBeInstanceOf(GithubGraphqlError);
+    await expect(rejection).rejects.toMatchObject({ types: ['FORBIDDEN'] });
+  });
+
+  it('maps a failure that never reached GitHub to GuestTokenUnavailableError', async () => {
+    const failing = request.defaults({
+      request: {
+        fetch: async () => Promise.reject(new TypeError('fetch failed')),
+      },
+    });
+
+    await expect(closing({ request: failing })).rejects.toBeInstanceOf(
+      GuestTokenUnavailableError,
+    );
   });
 });
