@@ -94,6 +94,7 @@
     const mine: SnoozeOverride = {
       snoozedUntil: option.until,
       feedSaid: facts.feedSnoozedUntil,
+      headSha: facts.headSha,
     };
     const neighbour = selectionWithout(row.id);
     overrides.set(row.id, mine);
@@ -118,6 +119,7 @@
     const mine: SnoozeOverride = {
       snoozedUntil: null,
       feedSaid: row.queue?.feedSnoozedUntil ?? null,
+      headSha: row.queue?.headSha ?? '',
     };
     overrides.set(row.id, mine);
     try {

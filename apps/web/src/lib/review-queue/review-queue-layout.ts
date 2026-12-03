@@ -11,6 +11,8 @@ export interface SnoozeOverride {
   snoozedUntil: Date | null;
   /** What the feed said when the person acted. Once the feed says something else, it has caught up or moved on: the override is spent, and `settledIds` names it for removal. */
   feedSaid: Date | null;
+  /** The head the person acted on. A push replaces the head and the server's snooze with it, so a row on another head is no longer the one the person snoozed or unsnoozed. */
+  headSha: string;
 }
 
 export interface ReviewQueueContents {
@@ -20,7 +22,7 @@ export interface ReviewQueueContents {
 
 /** The review queue as the person sees it: the feed's groups and Snoozed section with their own snoozes and unsnoozes laid over them. */
 export class ReviewQueueLayout {
-  /** The ids whose override is spent because the feed no longer says what it said when the person acted. A spent override must be removed, or it would apply again if the feed later returns to that value, such as a snooze cleared by a push. */
+  /** The ids whose override is spent because the feed no longer says what it said when the person acted, or the row has moved to another head. A spent override must be removed, or it would apply again if the feed later returns to that value, such as a snooze cleared by a push. */
   static settledIds(props: {
     queue: ReviewQueueContents;
     overrides: ReadonlyMap<string, SnoozeOverride>;
@@ -33,8 +35,9 @@ export class ReviewQueueLayout {
         const override = overrides.get(row.id);
         return (
           override !== undefined &&
-          (row.queue?.feedSnoozedUntil?.getTime() ?? null) !==
-            (override.feedSaid?.getTime() ?? null)
+          ((row.queue?.feedSnoozedUntil?.getTime() ?? null) !==
+            (override.feedSaid?.getTime() ?? null) ||
+            row.queue?.headSha !== override.headSha)
         );
       })
       .map((row) => row.id);
