@@ -1,0 +1,129 @@
+import { z } from 'zod';
+import { type FeedBadge, FeedRows } from '#lib/github-feed/feed-rows.ts';
+import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import type {
+  FoundPull,
+  PullChecksSummary,
+  PullPlacement,
+  PullReviewer,
+} from '#lib/pull-view/pull-view-types.ts';
+import {
+  reviewGroupCopy,
+  ReviewRequestGroups,
+} from '#lib/review-queue/review-request-groups.ts';
+
+const viewPropsSchema = z.object({
+  found: z.custom<FoundPull>(),
+  now: z.date(),
+});
+
+/** One pull request as its page words it, from what the feed stored. */
+export class PullView {
+  private readonly found: FoundPull;
+  private readonly now: Date;
+
+  constructor(props: z.input<typeof viewPropsSchema>) {
+    const valid = viewPropsSchema.parse(props);
+    this.found = valid.found;
+    this.now = valid.now;
+  }
+
+  get title(): string {
+    return this.found.pull.title;
+  }
+
+  /** Where it lives, such as “acme/api #42”. */
+  get context(): string {
+    const { pull } = this.found;
+    return `${pull.repository.fullName} #${pull.number}`;
+  }
+
+  get author(): { name: string; avatarUrl: string | null } | null {
+    const { pull } = this.found;
+    if (pull.author === null) return null;
+    return { name: pull.author, avatarUrl: pull.authorAvatarUrl };
+  }
+
+  get openedAt(): Date {
+    return this.found.pull.createdAt;
+  }
+
+  /** Such as “5 days ago”. */
+  get opened(): string {
+    return RelativeTime.since(this.found.pull.createdAt, this.now);
+  }
+
+  /** The chips: draft, checks, bot verdict and size, with the review and conflict states on the person's own pull requests. None opens anything; the failing-checks button is in the Checks panel. */
+  get badges(): FeedBadge[] {
+    const { found } = this;
+    if (found.source === 'review') {
+      return FeedRows.reviewQueueRequest(
+        found.pull,
+        ReviewRequestGroups.placementOf(found.pull),
+      ).badges.map(PullView.withoutAction);
+    }
+    const extras = PullView.botAndSizeChips(found.pull);
+    if (found.source === 'mine') {
+      return [...FeedRows.myPullRequest(found.pull).badges, ...extras].map(
+        PullView.withoutAction,
+      );
+    }
+    const checks = FeedRows.checks(found.pull.checks);
+    return [
+      ...FeedRows.mergedPullRequest(found.pull).badges,
+      ...(checks === null ? [] : [checks]),
+      ...extras,
+    ];
+  }
+
+  /** The review group a review request sits in. `null` for a pull request that is not waiting on the person's review. */
+  get placement(): PullPlacement | null {
+    const { found } = this;
+    if (found.source !== 'review') return null;
+    const { group, reason } = ReviewRequestGroups.placementOf(found.pull);
+    return { group: reviewGroupCopy[group].title, reason };
+  }
+
+  get checks(): PullChecksSummary {
+    const { pull } = this.found;
+    const rollup = pull.checks;
+    return {
+      headline: FeedRows.checks(rollup)?.label ?? 'No checks reported',
+      counts:
+        rollup === null
+          ? []
+          : [
+              { label: 'Passing', value: rollup.success },
+              { label: 'Failing', value: rollup.failure },
+              { label: 'Running', value: rollup.pending },
+            ],
+      failing: FeedRows.pullChecks(pull)?.action ?? null,
+    };
+  }
+
+  get reviewers(): PullReviewer[] {
+    return this.found.pull.requestedReviewers.map(({ kind, name }) => ({
+      name,
+      kind: kind === 'team' ? 'team' : 'person',
+    }));
+  }
+
+  get githubUrl(): string {
+    return this.found.pull.url;
+  }
+
+  get checksUrl(): string {
+    return `${this.found.pull.url}/checks`;
+  }
+
+  private static botAndSizeChips(pull: FoundPull['pull']): FeedBadge[] {
+    return [
+      ReviewRequestGroups.botChip(pull),
+      ReviewRequestGroups.sizeChip(pull),
+    ].filter((badge): badge is FeedBadge => badge !== null);
+  }
+
+  private static withoutAction(badge: FeedBadge): FeedBadge {
+    return { label: badge.label, tone: badge.tone };
+  }
+}
