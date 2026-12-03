@@ -54,13 +54,11 @@ class Snoozes {
   }
 }
 
-describe('GithubFeedAssembly snoozes', () => {
+describe('SnoozedReviewRequests, as the feed assembles them', () => {
   it('marks a review request whose head is the one that was snoozed', () => {
-    const feed = GithubFeedAssembly.assemble(
-      [Reads.owned()],
-      undefined,
-      Snoozes.of('sha1'),
-    );
+    const feed = GithubFeedAssembly.assemble([Reads.owned()], {
+      snoozes: Snoozes.of('sha1'),
+    });
 
     expect(feed.reviewRequests.map(({ snoozedUntil }) => snoozedUntil)).toEqual(
       [until.toISOString()],
@@ -69,11 +67,9 @@ describe('GithubFeedAssembly snoozes', () => {
 
   it('leaves a review request unmarked without a snooze, and after a new push', () => {
     const plain = GithubFeedAssembly.assemble([Reads.owned()]);
-    const pushed = GithubFeedAssembly.assemble(
-      [Reads.owned()],
-      undefined,
-      Snoozes.of('older'),
-    );
+    const pushed = GithubFeedAssembly.assemble([Reads.owned()], {
+      snoozes: Snoozes.of('older'),
+    });
 
     expect(plain.reviewRequests[0]?.snoozedUntil).toBeNull();
     expect(pushed.reviewRequests[0]?.snoozedUntil).toBeNull();
@@ -82,16 +78,12 @@ describe('GithubFeedAssembly snoozes', () => {
   it('compares against the copy that merging two connections keeps', () => {
     const connections = [Reads.guestAfterPush(), Reads.owned()];
 
-    const shownCopy = GithubFeedAssembly.assemble(
-      connections,
-      undefined,
-      Snoozes.of('guest-head'),
-    );
-    const otherCopy = GithubFeedAssembly.assemble(
-      connections,
-      undefined,
-      Snoozes.of('sha1'),
-    );
+    const shownCopy = GithubFeedAssembly.assemble(connections, {
+      snoozes: Snoozes.of('guest-head'),
+    });
+    const otherCopy = GithubFeedAssembly.assemble(connections, {
+      snoozes: Snoozes.of('sha1'),
+    });
 
     expect(shownCopy.reviewRequests).toHaveLength(1);
     expect(shownCopy.reviewRequests[0]?.snoozedUntil).toBe(until.toISOString());
@@ -99,11 +91,9 @@ describe('GithubFeedAssembly snoozes', () => {
   });
 
   it('adds the field to review requests only', () => {
-    const feed = GithubFeedAssembly.assemble(
-      [Reads.owned()],
-      undefined,
-      Snoozes.of('sha1'),
-    );
+    const feed = GithubFeedAssembly.assemble([Reads.owned()], {
+      snoozes: Snoozes.of('sha1'),
+    });
 
     expect(feed.reviewRequests[0]).toHaveProperty('snoozedUntil');
     expect(feed.myPullRequests[0]).not.toHaveProperty('snoozedUntil');

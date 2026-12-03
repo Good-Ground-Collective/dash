@@ -43,14 +43,10 @@ export class FeedRoutes {
           this.checks.overridesFor({ userId }),
           this.snoozes.activeFor({ userId, now: new Date() }),
         ]);
-        return GithubFeedAssembly.assemble(
-          records,
-          new WatchedCheckPolicy({
-            rules,
-            overrides,
-          }),
+        return GithubFeedAssembly.assemble(records, {
+          policy: new WatchedCheckPolicy({ rules, overrides }),
           snoozes,
-        );
+        });
       },
     );
   }

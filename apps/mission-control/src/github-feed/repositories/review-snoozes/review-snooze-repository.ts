@@ -43,6 +43,7 @@ export class DrizzleReviewSnoozeRepository implements ReviewSnoozeRepository {
           lte(githubReviewSnoozeTable.snoozedUntil, props.now),
         ),
       );
+
     return this.database.orm
       .select({
         pullRequestId: githubReviewSnoozeTable.pullRequestNodeId,

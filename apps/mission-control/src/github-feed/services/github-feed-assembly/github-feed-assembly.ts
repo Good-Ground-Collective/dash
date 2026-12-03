@@ -19,14 +19,17 @@ interface Item {
  * whatever its kind, and filters by the login each connection was read for. An item two
  * connections both see appears once and names every connection that saw it, so filtering by
  * either connection finds it. The policy says which default-branch checks count; with
- * none given, nothing is watched.
+ * none given, nothing is watched. Snoozes mark the review requests they cover.
  */
 export class GithubFeedAssembly {
   static assemble(
     connections: readonly ConnectionRecords[],
-    policy: WatchedCheckPolicy = new WatchedCheckPolicy(),
-    snoozes: readonly ReviewSnooze[] = [],
+    options: {
+      policy?: WatchedCheckPolicy;
+      snoozes?: readonly ReviewSnooze[];
+    } = {},
   ): GithubFeed {
+    const { policy = new WatchedCheckPolicy(), snoozes = [] } = options;
     const groups = connections.map((connection) =>
       GithubFeedAssembly.groupsOf({ connection, policy }),
     );
