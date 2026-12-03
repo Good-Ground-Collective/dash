@@ -5,12 +5,15 @@ import type {
 } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 import type { TokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 
+const fineGrainedPrefix = 'github_pat_';
+
 /** What the vault may say about a stored guest connection without opening its token. */
 export interface HeldGithubGuest {
   connectionId: string;
   organization: string;
   viewerLogin: string;
   lastFour: string;
+  fineGrained: boolean;
   expiresAt: string | null;
   checkedAt: string;
   connectedAt: string;
@@ -71,13 +74,11 @@ export class SealedGithubGuestVault implements GithubGuestVault {
       lastFour: props.token.slice(-4),
       expiresAt: props.expiresAt,
     });
-    return stored === null ? null : SealedGithubGuestVault.held(stored);
+    return stored === null ? null : this.held(stored);
   }
 
   async list(props: { userId: string }): Promise<HeldGithubGuest[]> {
-    return (await this.guests.list(props)).map((stored) =>
-      SealedGithubGuestVault.held(stored),
-    );
+    return (await this.guests.list(props)).map((stored) => this.held(stored));
   }
 
   async open(props: {
@@ -110,16 +111,34 @@ export class SealedGithubGuestVault implements GithubGuestVault {
     return this.guests.remove(props);
   }
 
-  private static held(stored: StoredGithubGuest): HeldGithubGuest {
+  private held(stored: StoredGithubGuest): HeldGithubGuest {
     return {
       connectionId: stored.connectionId,
       organization: stored.organization,
       viewerLogin: stored.viewerLogin,
       lastFour: stored.lastFour,
+      fineGrained: this.isFineGrained(stored),
       expiresAt: stored.expiresAt,
       checkedAt: stored.checkedAt,
       connectedAt: stored.connectedAt,
     };
+  }
+
+  /** Read from the token itself, so nothing about its kind is stored beside it. A token that no longer opens reads as classic: it needs adding again for another reason. */
+  private isFineGrained(stored: StoredGithubGuest): boolean {
+    try {
+      return this.cipher
+        .open({
+          sealed: stored.sealedToken,
+          context: SealedGithubGuestVault.context(stored.connectionId),
+        })
+        .startsWith(fineGrainedPrefix);
+    } catch (error) {
+      if (error instanceof SealedTokenError) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   private static context(connectionId: string): string {

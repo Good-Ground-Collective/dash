@@ -216,6 +216,40 @@ export class GuestOrganizationNotFoundError extends Error {
   }
 }
 
+/** A classic guest token lacks scopes Dash needs. `missing` names each one so the person can make a token that has them. */
+export class GuestTokenScopesMissingError extends Error {
+  override name = 'GuestTokenScopesMissingError';
+  readonly missing: readonly string[];
+
+  constructor(props: { provider: string; missing: readonly string[] }) {
+    super(
+      `${props.provider} guest token lacks the ${props.missing.join(', ')} scope`,
+    );
+    this.missing = props.missing;
+  }
+}
+
+/** The organization enforces single sign-on and the token isn't authorized for it. `authorizeUrl` is where the provider says to authorize it. */
+export class GuestTokenSsoRequiredError extends Error {
+  override name = 'GuestTokenSsoRequiredError';
+  readonly organization: string;
+  readonly authorizeUrl: string | null;
+
+  constructor(props: {
+    provider: string;
+    organization: string;
+    authorizeUrl: string | null;
+    cause?: unknown;
+  }) {
+    super(
+      `${props.provider} requires the guest token to be authorized for ${props.organization} single sign-on`,
+      { cause: props.cause },
+    );
+    this.organization = props.organization;
+    this.authorizeUrl = props.authorizeUrl;
+  }
+}
+
 /** The provider gave no usable answer to a guest token check, so the token is neither accepted nor refused. */
 export class GuestTokenUnavailableError extends Error {
   override name = 'GuestTokenUnavailableError';

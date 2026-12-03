@@ -5,12 +5,18 @@ import { MissionControlError } from '#lib/api/mission-control-error.ts';
 
 /**
  * What reading, adding or removing a guest connection gave. `guests` carries every guest
- * connection to show now, and `added` names the organization just added. `problem` is a message
+ * connection to show now, `added` names the organization just added and `warning` says what
+ * to know about the token that was. `problem` is a message
  * to show beside the form, and `aboutInput` says whether it faults the values entered, so the
  * form marks its fields invalid. `signed-out` means the session is gone.
  */
 export type GithubGuestOutcome =
-  | { kind: 'guests'; guests: GithubGuestList['guests']; added: string | null }
+  | {
+      kind: 'guests';
+      guests: GithubGuestList['guests'];
+      added: string | null;
+      warning: string | null;
+    }
   | { kind: 'problem'; message: string; aboutInput: boolean }
   | { kind: 'signed-out' };
 
@@ -37,7 +43,11 @@ export class GithubGuestFlow {
   async load(): Promise<GithubGuestOutcome> {
     return this.attempt({
       failure: 'Dash couldn’t list your guest tokens. Reload to try again.',
-      run: async () => ({ ...(await this.guests.list()), added: null }),
+      run: async () => ({
+        ...(await this.guests.list()),
+        added: null,
+        warning: null,
+      }),
     });
   }
 
@@ -59,7 +69,11 @@ export class GithubGuestFlow {
       failure: 'Dash couldn’t add that token. Try again.',
       run: async () => {
         const added = await this.guests.add({ organization, token });
-        return { ...(await this.guests.list()), added: added.organization };
+        return {
+          ...(await this.guests.list()),
+          added: added.organization,
+          warning: added.warning,
+        };
       },
     });
   }
@@ -67,17 +81,23 @@ export class GithubGuestFlow {
   async remove(props: { id: string }): Promise<GithubGuestOutcome> {
     return this.attempt({
       failure: 'Dash couldn’t remove that token. Try again.',
-      run: async () => ({ ...(await this.guests.remove(props)), added: null }),
+      run: async () => ({
+        ...(await this.guests.remove(props)),
+        added: null,
+        warning: null,
+      }),
     });
   }
 
   private async attempt(props: {
     failure: string;
-    run: () => Promise<GithubGuestList & { added: string | null }>;
+    run: () => Promise<
+      GithubGuestList & { added: string | null; warning: string | null }
+    >;
   }): Promise<GithubGuestOutcome> {
     try {
-      const { guests, added } = await props.run();
-      return { kind: 'guests', guests, added };
+      const { guests, added, warning } = await props.run();
+      return { kind: 'guests', guests, added, warning };
     } catch (cause) {
       if (cause instanceof MissionControlError && cause.status === 401) {
         return { kind: 'signed-out' };

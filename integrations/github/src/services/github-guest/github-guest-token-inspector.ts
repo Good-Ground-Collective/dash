@@ -1,6 +1,8 @@
 import {
   GuestOrganizationNotFoundError,
   type GuestTokenInspector,
+  GuestTokenScopesMissingError,
+  GuestTokenSsoRequiredError,
   type InspectedGuestToken,
 } from '@dash/integrations-core';
 import { z } from 'zod';
@@ -12,7 +14,14 @@ import {
   githubGuestUserSchema,
   githubTokenExpirationSchema,
 } from '#src/contracts/github-guest/github-guest-response.ts';
-import { githubResponseHeadersSchema } from '#src/contracts/github-guest/github-response-headers.ts';
+import {
+  githubSsoRefusalSchema,
+  githubTokenScopesSchema,
+} from '#src/contracts/github-guest/github-guest-token-headers.ts';
+import {
+  type GithubResponseHeaders,
+  githubResponseHeadersSchema,
+} from '#src/contracts/github-guest/github-response-headers.ts';
 import { GithubGuestCalls } from '#src/services/github-guest/github-guest-calls.ts';
 import {
   type GithubGuestRoute,
@@ -21,6 +30,12 @@ import {
 } from '#src/services/github-guest/github-guest-transport.ts';
 
 const fineGrainedPrefix = 'github_pat_';
+const requiredScopes = ['repo', 'read:org'] as const;
+const scopesThatImplyReadOrg: ReadonlySet<string> = new Set([
+  'read:org',
+  'write:org',
+  'admin:org',
+]);
 
 const githubGuestTokenInspectorPropsSchema = z.object({
   transport: z.custom<GithubGuestTransport>(
@@ -29,13 +44,16 @@ const githubGuestTokenInspectorPropsSchema = z.object({
 });
 
 /**
- * Asks GitHub who a fine-grained token acts as and whether it reaches the organization.
+ * Asks GitHub who a guest token acts as, what a classic token may do, and whether it reaches
+ * the organization.
  *
- * The resource owner is told by reach: a fine-grained token reaches the private repositories
- * of its own resource owner and of no other, while public ones are open to any token.
+ * A classic token's scopes come from the `X-OAuth-Scopes` header of `GET /user`; it must carry
+ * `repo` and `read:org`, and scopes beyond them are reported, not refused. A fine-grained token
+ * has no scopes and cannot read check results, so it is reported as such and nothing more is
+ * asked of it. Reach is told by listing the organization's private repositories, which GitHub
+ * refuses with a single sign-on notice until the token is authorized for the organization.
  *
- * Every request is a read. GitHub offers no way to list a token's permissions, so what the
- * token may change is not checked: Dash only ever reads, whatever the token allows.
+ * Every request is a read.
  */
 export class GithubGuestTokenInspector implements GuestTokenInspector {
   private readonly transport: GithubGuestTransport;
@@ -55,8 +73,12 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
       route: 'GET /user',
       schema: githubGuestUserSchema,
     });
-    const organization = await this.organization(props);
     const fineGrained = token.startsWith(fineGrainedPrefix);
+    const extraScopes = fineGrained
+      ? []
+      : GithubGuestTokenInspector.requireScopes(user.headers);
+
+    const organization = await this.organization(props);
     const expiresAt =
       githubTokenExpirationSchema.safeParse(
         user.headers['github-authentication-token-expiration'],
@@ -69,17 +91,21 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
         url: organization.url,
       },
       fineGrained,
+      extraScopes,
       expiresAt,
     };
-    if (!fineGrained) {
-      return { ...summary, ownedByOrganization: false };
+    if (fineGrained) {
+      return { ...summary, readsPrivateRepositories: false };
     }
 
     const privateRepositories = await this.privateRepositories({
       token,
       organization: organization.login,
     });
-    return { ...summary, ownedByOrganization: privateRepositories.length > 0 };
+    return {
+      ...summary,
+      readsPrivateRepositories: privateRepositories.length > 0,
+    };
   }
 
   private async organization(props: { organization: string; token: string }) {
@@ -88,6 +114,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
         token: props.token,
         route: 'GET /orgs/{org}',
         parameters: { org: props.organization },
+        organization: props.organization,
         schema: githubGuestOrganizationSchema,
       });
       return data;
@@ -113,6 +140,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
         token: props.token,
         route: 'GET /orgs/{org}/repos',
         parameters: { org: props.organization, type, per_page: 100 },
+        organization: props.organization,
         schema: githubGuestRepositoryListSchema,
       });
       const found = data
@@ -129,18 +157,58 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
     token: string;
     route: GithubGuestRoute;
     parameters?: Record<string, string | number>;
+    organization?: string;
     schema: S;
   }) {
-    const { data, headers } = await GithubGuestCalls.call(async () =>
-      this.transport.get({
-        route: props.route,
-        parameters: props.parameters,
-        headers: GithubGuestCalls.authorization(props),
-      }),
-    );
+    const { data, headers } = await this.transported(props);
     return {
       data: props.schema.parse(data),
       headers: githubResponseHeadersSchema.parse(headers),
     };
+  }
+
+  private async transported(props: {
+    token: string;
+    route: GithubGuestRoute;
+    parameters?: Record<string, string | number>;
+    organization?: string;
+  }) {
+    try {
+      return await GithubGuestCalls.call(async () =>
+        this.transport.get({
+          route: props.route,
+          parameters: props.parameters,
+          headers: GithubGuestCalls.authorization(props),
+        }),
+      );
+    } catch (error) {
+      const refusal = githubSsoRefusalSchema.safeParse(error);
+      if (refusal.success && props.organization !== undefined) {
+        throw new GuestTokenSsoRequiredError({
+          provider: 'github',
+          organization: props.organization,
+          authorizeUrl: refusal.data.authorizeUrl,
+          cause: error,
+        });
+      }
+      throw error;
+    }
+  }
+
+  /** The scopes beyond `repo` and `read:org`, after refusing a token that lacks either. `admin:org` and `write:org` include `read:org`. */
+  private static requireScopes(headers: GithubResponseHeaders): string[] {
+    const scopes =
+      githubTokenScopesSchema.safeParse(headers['x-oauth-scopes']).data ?? [];
+    const missing = requiredScopes.filter((required) =>
+      required === 'read:org'
+        ? !scopes.some((scope) => scopesThatImplyReadOrg.has(scope))
+        : !scopes.includes(required),
+    );
+    if (missing.length > 0) {
+      throw new GuestTokenScopesMissingError({ provider: 'github', missing });
+    }
+    return scopes.filter(
+      (scope) => !requiredScopes.some((required) => required === scope),
+    );
   }
 }

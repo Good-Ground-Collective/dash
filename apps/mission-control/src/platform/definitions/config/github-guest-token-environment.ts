@@ -14,7 +14,7 @@ const githubGuestTokenVariableSchemas = {
         .optional(),
     )
     .describe(
-      'Encrypts the fine-grained personal access tokens people add to read their work GitHub organizations as guests. Required in production and never another secret Dash holds, so replacing one never disturbs the others. Unset elsewhere, the guest connections are off.',
+      'Encrypts the personal access tokens people add to read their work GitHub organizations as guests. Required in production and never another secret Dash holds, so replacing one never disturbs the others. Unset elsewhere, the guest connections are off.',
     ),
 };
 

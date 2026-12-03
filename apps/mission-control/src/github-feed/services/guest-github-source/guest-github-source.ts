@@ -13,7 +13,7 @@ import {
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 
 /**
- * Reads `guest` connections with the fine-grained token their owner gave, opened from the
+ * Reads `guest` connections with the classic token their owner gave, opened from the
  * vault for the read only. The token acts as the person, so the login it reports decides
  * whose reviews, pull requests and issues count. Only what the person is involved in comes
  * back: no releases, and no default branches the person has no stake in.

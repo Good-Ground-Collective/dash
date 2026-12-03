@@ -5,7 +5,7 @@
   import type { GithubFeedConnection } from '#lib/api/github-feed-contracts.ts';
   import {
     type GithubGuest,
-    githubFineGrainedTokenPageUrl,
+    githubClassicTokenPageUrl,
   } from '#lib/api/github-guests/github-guest-contracts.ts';
   import { HttpGithubGuests } from '#lib/api/github-guests/github-guests.ts';
   import { GithubGuestExpiry } from '#lib/connections/github-guest-expiry.ts';
@@ -30,6 +30,7 @@
   let problem = $state<string | null>(null);
   let inputRefused = $state(false);
   let added = $state<string | null>(null);
+  let warning = $state<string | null>(null);
   let confirming = $state<string | null>(null);
 
   let readStatus = $derived(
@@ -47,6 +48,7 @@
     if (outcome.kind === 'guests') {
       guests = outcome.guests;
       added = outcome.added;
+      warning = outcome.warning;
       if (outcome.added !== null) {
         organization = '';
         token = '';
@@ -65,6 +67,7 @@
     problem = null;
     inputRefused = false;
     added = null;
+    warning = null;
     confirming = null;
     settle(await work());
     busy = false;
@@ -86,10 +89,10 @@
   <header>
     <h3 id="github-guests-title">Guest access</h3>
     <p class="muted">
-      For organizations you can’t install the app on. Add a fine-grained
-      personal access token of yours, one per organization, and Dash shows what
-      you’re involved in there: review requests, your pull requests and assigned
-      issues. Dash only reads, keeps each token encrypted and never shows it
+      For organizations you can’t install the app on. Add a classic personal
+      access token of yours, one per organization, and Dash shows what you’re
+      involved in there: review requests, your pull requests, assigned issues
+      and their checks. Dash keeps each token encrypted and never shows it
       again.
     </p>
   </header>
@@ -101,7 +104,7 @@
   {:else}
     <ul class="list" aria-label="Guest organizations">
       {#each guests as guest (guest.id)}
-        {@const warning = GithubGuestExpiry.warning({
+        {@const expiryWarning = GithubGuestExpiry.warning({
           expiresAt: guest.expiresAt,
         })}
         {@const status = readStatus.get(guest.id)}
@@ -119,9 +122,14 @@
                 <span class="problem">{status.error}</span>
               {/if}
             {/if}
-            {#if warning !== null}
-              <span class="problem expiry" data-expiry={warning.kind}>
-                {warning.message}
+            {#if expiryWarning !== null}
+              <span class="problem expiry" data-expiry={expiryWarning.kind}>
+                {expiryWarning.message}
+              </span>
+            {/if}
+            {#if guest.token.fineGrained}
+              <span class="problem" data-replace-token>
+                Replace with a classic token to see checks
               </span>
             {/if}
           </div>
@@ -185,14 +193,28 @@
     <h4 id="github-guest-add-title">Add a token</h4>
     <a
       class="quiet-link"
-      href={githubFineGrainedTokenPageUrl}
+      href={githubClassicTokenPageUrl}
       target="_blank"
       rel="noreferrer"
     >
-      Create a fine-grained token on GitHub<span class="visually-hidden">
+      Create a classic token on GitHub<span class="visually-hidden">
         (opens GitHub)
       </span>
     </a>
+    <ul class="scopes" aria-label="Scopes the token needs">
+      <li>
+        <code>repo</code>: reads private repositories, their pull requests and
+        their checks.
+      </li>
+      <li>
+        <code>read:org</code>: reads team membership, for review requests made
+        to your teams.
+      </li>
+    </ul>
+    <p class="detail">
+      If the organization uses single sign-on, authorize the token for it on
+      GitHub after creating it.
+    </p>
 
     <div class="auth-field">
       <label for="github-guest-organization">Organization</label>
@@ -225,9 +247,8 @@
         bind:value={token}
       />
       <span class="hint" id="github-guest-token-hint">
-        Make it with the organization as its resource owner. Dash only ever
-        reads, so give it read-only access to Actions, Commit statuses, Issues
-        and Pull requests. GitHub adds Metadata on its own.
+        A classic token with only the repo and read:org scopes, from an account
+        that is a member of the organization.
       </span>
     </div>
     <div class="actions">
@@ -248,6 +269,9 @@
         Added {added}. Dash reads it with your token and shows what you’re
         involved in there.
       </p>
+    {/if}
+    {#if warning !== null}
+      <p class="problem">{warning}</p>
     {/if}
   </div>
 </section>
@@ -351,6 +375,24 @@
 
   .region:empty {
     display: none;
+  }
+
+  .scopes {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-sm);
+  }
+
+  .scopes li {
+    display: block;
+    padding: 0;
+  }
+
+  .scopes li + li {
+    border-top: none;
   }
 
   .quiet-link {

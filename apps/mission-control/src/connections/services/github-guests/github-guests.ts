@@ -2,6 +2,8 @@ import {
   GuestOrganizationNotFoundError,
   type GuestTokenInspector,
   GuestTokenRejectedError,
+  GuestTokenScopesMissingError,
+  GuestTokenSsoRequiredError,
   GuestTokenUnavailableError,
   type InspectedGuestToken,
   TrackerRateLimitedError,
@@ -9,6 +11,7 @@ import {
 
 import type {
   GithubGuest,
+  GithubGuestAdded,
   GithubGuestList,
 } from '#src/connections/contracts/github-guests.ts';
 import {
@@ -23,8 +26,8 @@ import type {
 } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 
 /**
- * The GitHub organizations a person reads as a guest, each with a fine-grained token of
- * their own. A token is checked with GitHub before it is kept, and the web only ever learns
+ * The GitHub organizations a person reads as a guest, each with a classic token of their
+ * own that has the `repo` and `read:org` scopes. A token is checked with GitHub before it is kept, and the web only ever learns
  * the organization, the account the token acts as, the last four characters and when it
  * expires. Adding and removing count against the person's rate limit.
  */
@@ -32,15 +35,17 @@ export interface GithubGuests {
   list(props: { userId: string }): Promise<GithubGuestList>;
   /**
    * Checks the token with GitHub and keeps it as a new guest connection. Throws
-   * `GithubGuestRefusedError` when GitHub rejects the token, it isn't a fine-grained token
-   * of the organization, or the organization is already added, and
-   * `GithubGuestUnavailableError` when GitHub gives no usable answer.
+   * `GithubGuestRefusedError` when GitHub rejects the token, it is a fine-grained token,
+   * it lacks `repo` or `read:org`, the organization wants it authorized for single sign-on,
+   * it reaches none of the organization's private repositories, or the organization is
+   * already added, and `GithubGuestUnavailableError` when GitHub gives no usable answer.
+   * A token with scopes beyond those two is kept, with a `warning` naming them.
    */
   add(props: {
     userId: string;
     organization: string;
     token: string;
-  }): Promise<GithubGuest>;
+  }): Promise<GithubGuestAdded>;
   /** Deletes the guest connection with its token and anything read through it, and answers the guest connections left. Throws `GithubGuestNotFoundError` unless `userId` added it. */
   remove(props: {
     userId: string;
@@ -73,7 +78,7 @@ export class VaultedGithubGuests implements GithubGuests {
     userId: string;
     organization: string;
     token: string;
-  }): Promise<GithubGuest> {
+  }): Promise<GithubGuestAdded> {
     this.throttle.attempt({ userId: props.userId });
     const inspected = await this.inspect(props);
     VaultedGithubGuests.require({ inspected });
@@ -92,7 +97,10 @@ export class VaultedGithubGuests implements GithubGuests {
         message: `${inspected.organization.login} is already connected. Remove it first to add a new token.`,
       });
     }
-    return VaultedGithubGuests.shown(held);
+    return {
+      ...VaultedGithubGuests.shown(held),
+      warning: VaultedGithubGuests.warning({ inspected }),
+    };
   }
 
   async remove(props: {
@@ -130,6 +138,20 @@ export class VaultedGithubGuests implements GithubGuests {
           message: `GitHub shows no organization named ${props.organization}. Use the name in github.com/<name>.`,
         });
       }
+      if (error instanceof GuestTokenScopesMissingError) {
+        throw new GithubGuestRefusedError({
+          reason: 'missing-scope',
+          message: `That token lacks the ${error.missing.join(' and ')} scope. Dash needs repo, to read private repositories and their checks, and read:org, to read team review requests. Make a new token with both.`,
+        });
+      }
+      if (error instanceof GuestTokenSsoRequiredError) {
+        const where =
+          error.authorizeUrl === null ? '' : ` at ${error.authorizeUrl}`;
+        throw new GithubGuestRefusedError({
+          reason: 'sso-required',
+          message: `Authorize this token for ${error.organization} single sign-on on GitHub${where}, then add it again.`,
+        });
+      }
       if (error instanceof GuestTokenUnavailableError) {
         throw new GithubGuestUnavailableError({ cause: error });
       }
@@ -143,23 +165,32 @@ export class VaultedGithubGuests implements GithubGuests {
     }
   }
 
-  /** Refuses a token that isn't a fine-grained one made for the organization. */
+  /** Refuses a fine-grained token, and a classic one that reaches none of the organization's private repositories. */
   private static require(props: { inspected: InspectedGuestToken }): void {
     const { inspected } = props;
     const { login } = inspected.organization;
-    if (!inspected.fineGrained) {
+    if (inspected.fineGrained) {
       throw new GithubGuestRefusedError({
-        reason: 'not-fine-grained',
+        reason: 'fine-grained',
         message:
-          'Dash needs a fine-grained personal access token, which GitHub limits to one organization and to the permissions you pick. A classic token can reach far more than Dash reads.',
+          'Dash needs a classic personal access token. GitHub gives fine-grained tokens no way to read check results, so pull requests would never show their CI state.',
       });
     }
-    if (!inspected.ownedByOrganization) {
+    if (!inspected.readsPrivateRepositories) {
       throw new GithubGuestRefusedError({
         reason: 'wrong-organization',
-        message: `That token doesn’t reach private repositories of ${login}. Create it with ${login} as the resource owner and give it access to the repositories you work in.`,
+        message: `That token doesn’t reach private repositories of ${login}. Use a token from an account that is a member of ${login} and can see its repositories.`,
       });
     }
+  }
+
+  private static warning(props: {
+    inspected: InspectedGuestToken;
+  }): string | null {
+    const { extraScopes } = props.inspected;
+    return extraScopes.length === 0
+      ? null
+      : `This token also carries ${extraScopes.join(', ')}, which Dash doesn’t need. Make a token with only repo and read:org to give it less.`;
   }
 
   private static shown(held: HeldGithubGuest): GithubGuest {
@@ -167,7 +198,11 @@ export class VaultedGithubGuests implements GithubGuests {
       id: held.connectionId,
       organization: held.organization,
       viewerLogin: held.viewerLogin,
-      token: { set: true, lastFour: held.lastFour },
+      token: {
+        set: true,
+        lastFour: held.lastFour,
+        fineGrained: held.fineGrained,
+      },
       expiresAt: held.expiresAt,
       checkedAt: held.checkedAt,
       connectedAt: held.connectedAt,

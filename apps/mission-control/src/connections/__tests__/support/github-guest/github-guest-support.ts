@@ -11,10 +11,10 @@ import type {
 } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 
 /** A token no real GitHub issued. */
-export const fakeGuestToken = 'github_pat_synthetic_wxyz';
+export const fakeGuestToken = 'ghp_synthetic_wxyz';
 export const fakeGuestOrganization = 'acme-widgets';
 
-/** What GitHub says of `fakeGuestToken`: a read-only token owned by the organization, expiring on the last day of 2026. */
+/** What GitHub says of `fakeGuestToken`: a classic token with repo and read:org that reaches the organization, expiring on the last day of 2026. */
 export const fakeGuestInspection: InspectedGuestToken = {
   viewerLogin: 'ada-example',
   organization: {
@@ -22,8 +22,9 @@ export const fakeGuestInspection: InspectedGuestToken = {
     login: fakeGuestOrganization,
     url: `https://github.com/${fakeGuestOrganization}`,
   },
-  fineGrained: true,
-  ownedByOrganization: true,
+  fineGrained: false,
+  extraScopes: [],
+  readsPrivateRepositories: true,
   expiresAt: '2026-12-31T00:00:00.000Z',
 };
 

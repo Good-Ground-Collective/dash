@@ -15,6 +15,11 @@ export const githubGuestSchema = z.object({
       .string()
       .length(4)
       .describe('The last four characters, to tell one token from another.'),
+    fineGrained: z
+      .boolean()
+      .describe(
+        'Whether it is a fine-grained token kept from before. GitHub gives it no way to read checks, so Settings asks to replace it.',
+      ),
   }),
   expiresAt: z.iso
     .datetime({ offset: true })
@@ -31,9 +36,22 @@ export const githubGuestListSchema = z.object({
   guests: z.array(githubGuestSchema),
 });
 
-/** Where GitHub makes a fine-grained personal access token. */
-export const githubFineGrainedTokenPageUrl =
-  'https://github.com/settings/personal-access-tokens/new';
+/** `POST /api/github/guests`: the guest connection added, and a warning about the token when it carries more than Dash needs. */
+export const githubGuestAddedSchema = githubGuestSchema.extend({
+  warning: z
+    .string()
+    .nullable()
+    .describe(
+      'Names the scopes beyond the ones Dash needs. Null when there are none.',
+    ),
+});
+
+/** The scopes Dash needs from a guest token, which the classic token page selects when it opens. */
+export const githubGuestTokenScopes = ['repo', 'read:org'] as const;
+
+/** Where GitHub makes a classic personal access token, with the scopes Dash needs already ticked. */
+export const githubClassicTokenPageUrl = `https://github.com/settings/tokens/new?scopes=${githubGuestTokenScopes.join(',')}&description=Dash`;
 
 export type GithubGuest = z.infer<typeof githubGuestSchema>;
+export type GithubGuestAdded = z.infer<typeof githubGuestAddedSchema>;
 export type GithubGuestList = z.infer<typeof githubGuestListSchema>;
