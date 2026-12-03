@@ -50,6 +50,28 @@ describe('Guest checks the provider refuses', () => {
       checksUnreadable: true,
     });
   });
+
+  it('says the checks are unreadable when the check runs are a 404 but the commit statuses read, since the commit exists', async () => {
+    const acme = new AcmeWidgetsGithub();
+    acme.github
+      .on({
+        method: 'GET',
+        path: `${apiRepo}/commits/${headSha}/check-runs`,
+        reply: { status: 404, body: { message: 'Not Found' } },
+      })
+      .on({
+        method: 'GET',
+        path: `${apiRepo}/commits/${headSha}/status`,
+        reply: { body: { statuses: [] } },
+      });
+
+    const activity = await acme.read();
+
+    expect(activity.authoredPullRequests[0]).toMatchObject({
+      checks: null,
+      checksUnreadable: true,
+    });
+  });
 });
 
 describe('Guest checks the provider has none of', () => {

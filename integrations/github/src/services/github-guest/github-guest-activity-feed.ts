@@ -220,7 +220,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
     return { issues, repositories: [...repositories.values()] };
   }
 
-  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. A refusal (403) is reported as unreadable, never as none, and any statuses read beside it are not taken for the whole picture. A commit GitHub no longer has (404) has none. Neither fails the poll. */
+  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. A refusal (403) is reported as unreadable, never as none, and any statuses read beside it are not taken for the whole picture. A check-runs 404 beside a readable status read of the same commit is the token being hidden from the checks, since the commit exists, so it is unreadable too; a 404 on both means GitHub no longer has the commit and it has none. Neither fails the poll. */
   private async checks(props: {
     query: GuestActivityQuery;
     fullName: string;
@@ -248,7 +248,9 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         ...(runs.outcome === 'read' ? runs.data : []),
         ...(statuses ?? []),
       ],
-      readable: runs.outcome !== 'refused',
+      readable:
+        runs.outcome === 'read' ||
+        (runs.outcome === 'absent' && statuses === null),
     };
   }
 
