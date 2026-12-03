@@ -2,8 +2,10 @@ import type {
   GithubFeed,
   GithubFeedDefaultBranch,
 } from '#src/github-feed/contracts/github-feed.ts';
+import type { ReviewSnooze } from '#src/github-feed/contracts/review-snooze.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
+import { SnoozedReviewRequests } from '#src/github-feed/services/review-snoozes/snoozed-review-requests.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 
 interface Item {
@@ -17,13 +19,17 @@ interface Item {
  * whatever its kind, and filters by the login each connection was read for. An item two
  * connections both see appears once and names every connection that saw it, so filtering by
  * either connection finds it. The policy says which default-branch checks count; with
- * none given, nothing is watched.
+ * none given, nothing is watched. Snoozes mark the review requests they cover.
  */
 export class GithubFeedAssembly {
   static assemble(
     connections: readonly ConnectionRecords[],
-    policy: WatchedCheckPolicy = new WatchedCheckPolicy(),
+    options: {
+      policy?: WatchedCheckPolicy;
+      snoozes?: readonly ReviewSnooze[];
+    } = {},
   ): GithubFeed {
+    const { policy = new WatchedCheckPolicy(), snoozes = [] } = options;
     const groups = connections.map((connection) =>
       GithubFeedAssembly.groupsOf({ connection, policy }),
     );
@@ -37,9 +43,12 @@ export class GithubFeedAssembly {
         lastError: connection.lastError,
         truncated: connection.truncated,
       })),
-      reviewRequests: GithubFeedAssembly.newest({
-        items: groups.flatMap((group) => group.reviewRequests),
-        timeOf: ({ updatedAt }) => updatedAt,
+      reviewRequests: SnoozedReviewRequests.of({
+        requests: GithubFeedAssembly.newest({
+          items: groups.flatMap((group) => group.reviewRequests),
+          timeOf: ({ updatedAt }) => updatedAt,
+        }),
+        snoozes,
       }),
       myPullRequests: GithubFeedAssembly.newest({
         items: groups.flatMap((group) => group.myPullRequests),
