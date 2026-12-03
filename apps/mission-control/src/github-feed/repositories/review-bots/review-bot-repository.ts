@@ -1,7 +1,6 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { githubConnectionReviewBotsTable } from '#src/github-feed/repositories/review-bots/review-bots-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -17,8 +16,6 @@ export interface ReviewBotRepository {
   }): Promise<Map<string, string[]>>;
   /** Saves `logins` as the connection's whole list, an empty one included. */
   replace(props: { connectionId: string; logins: string[] }): Promise<void>;
-  /** Whether `userId` made the GitHub connection, whether it is an installation or a guest token. */
-  madeBy(props: { connectionId: string; userId: string }): Promise<boolean>;
 }
 
 export class DrizzleReviewBotRepository implements ReviewBotRepository {
@@ -62,22 +59,5 @@ export class DrizzleReviewBotRepository implements ReviewBotRepository {
         target: githubConnectionReviewBotsTable.connectionId,
         set: { logins: props.logins, updatedAt: new Date() },
       });
-  }
-
-  async madeBy(props: {
-    connectionId: string;
-    userId: string;
-  }): Promise<boolean> {
-    const rows = await this.database.orm
-      .select({ id: connectionTable.id })
-      .from(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.id, props.connectionId),
-          eq(connectionTable.provider, 'github'),
-          eq(connectionTable.connectedBy, props.userId),
-        ),
-      );
-    return rows.length > 0;
   }
 }

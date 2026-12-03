@@ -42,7 +42,7 @@ export class TicketLinkEntries {
     return `${prefix}${sampleTicketNumber} → ${template.replace(numberPlaceholder, sampleTicketNumber)}`;
   }
 
-  /** What to tell the person when a change failed, given the status and code Mission Control refused with, or `null` status when it did not answer. */
+  /** What to tell the person when loading or saving the list failed, given the status and code Mission Control refused with, or `null` status when it did not answer. */
   static failure(props: {
     status: number | null;
     code: string | null;
@@ -53,10 +53,13 @@ export class TicketLinkEntries {
     if (props.status === 400) {
       return 'Mission Control refused that rule. Check the prefix and that the address starts with https:// and has <num> once.';
     }
+    if (props.status === 401) {
+      return 'Sign in again to see or change ticket links.';
+    }
     if (props.status === 404) {
       return 'This connection or ticket link is no longer there. Reload the page.';
     }
-    return 'Ticket links could not be saved. Try again in a moment.';
+    return 'Ticket links could not be loaded or saved. Try again in a moment.';
   }
 
   /** The line under a connection's list, saying what the rules do. */
@@ -80,8 +83,12 @@ export class TicketLinkEntries {
     if (prefix.length > 40) {
       return 'A prefix can be up to 40 characters.';
     }
-    if (props.existing.some((rule) => rule.prefix === prefix)) {
-      return `${prefix} already has a ticket link on this connection.`;
+    if (
+      props.existing.some(
+        (rule) => rule.prefix.toLowerCase() === prefix.toLowerCase(),
+      )
+    ) {
+      return `${prefix} already has a ticket link on this connection, in any letter case.`;
     }
     return null;
   }

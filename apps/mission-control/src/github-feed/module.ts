@@ -26,6 +26,10 @@ import {
   type CheckJobRepository,
   DrizzleCheckJobRepository,
 } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
+import {
+  DrizzleGithubConnectionOwnership,
+  type GithubConnectionOwnership,
+} from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import {
   DrizzleGithubRecordWriter,
@@ -66,10 +70,7 @@ import {
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
-import {
-  type MajorBreakWatch,
-  RuleMajorBreakWatch,
-} from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
+import { RuleMajorBreakWatch } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 import { SeededReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
 import { OwnedTicketLinkRuleLists } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-lists.ts';
@@ -93,6 +94,7 @@ const githubFeedModulePropsSchema = z.object({
   syncRequests: z.custom<SyncRequestRepository>(),
   watchedChecks: z.custom<WatchedChecksRepository>(),
   reviewSnoozes: z.custom<ReviewSnoozeRepository>(),
+  connectionOwnership: z.custom<GithubConnectionOwnership>(),
   reviewBots: z.custom<ReviewBotRepository>(),
   ticketLinkRules: z.custom<TicketLinkRuleRepository>(),
   webhookEvents: z.custom<WebhookEventRegistry>(),
@@ -142,7 +144,10 @@ export class GithubFeedModule
       sources: GithubFeedModule.sources(props),
       reader: props.reader,
       writer: props.writer,
-      majorBreaks: GithubFeedModule.majorBreaks(props),
+      majorBreaks: new RuleMajorBreakWatch({
+        checks: props.watchedChecks,
+        attention: props.majorBreakAttention,
+      }),
     });
     const syncRequests = new RecordedGithubSyncRequests({
       connections: props.connections,
@@ -215,7 +220,7 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks, the review snoozes, the review bots and the ticket link rules. */
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks, the review snoozes, who made each connection, the review bots and the ticket link rules. */
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),
@@ -224,6 +229,7 @@ export class GithubFeedModule
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
       reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
+      connectionOwnership: new DrizzleGithubConnectionOwnership(props),
       reviewBots: new DrizzleReviewBotRepository(props),
       ticketLinkRules: new DrizzleTicketLinkRuleRepository(props),
     };
@@ -234,6 +240,7 @@ export class GithubFeedModule
   ): { register(app: ZodFastifyInstance): void }[] {
     const reviewBots = new SeededReviewBotLists({
       bots: props.reviewBots,
+      owners: props.connectionOwnership,
       seedLogin: props.reviewBotLogin,
     });
     return [
@@ -246,7 +253,10 @@ export class GithubFeedModule
       }),
       new ReviewBotRoutes({ lists: reviewBots, identity: props.identity }),
       new TicketLinkRuleRoutes({
-        lists: new OwnedTicketLinkRuleLists({ rules: props.ticketLinkRules }),
+        lists: new OwnedTicketLinkRuleLists({
+          rules: props.ticketLinkRules,
+          owners: props.connectionOwnership,
+        }),
         identity: props.identity,
       }),
       new WatchedCheckRoutes({
@@ -265,15 +275,6 @@ export class GithubFeedModule
       }),
       PullDetailsRoutes.fromRegistry(props),
     ];
-  }
-
-  private static majorBreaks(
-    props: z.output<typeof githubFeedModulePropsSchema>,
-  ): MajorBreakWatch {
-    return new RuleMajorBreakWatch({
-      checks: props.watchedChecks,
-      attention: props.majorBreakAttention,
-    });
   }
 
   private static sources(

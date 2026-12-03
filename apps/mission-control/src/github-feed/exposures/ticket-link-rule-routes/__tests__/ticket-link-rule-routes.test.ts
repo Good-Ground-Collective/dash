@@ -147,7 +147,42 @@ describe('ticket link rules of a connection', () => {
 
     expect(response.json().rules[0]).toMatchObject(jira);
   });
+});
 
+describe('ticket link rules saved under earlier rules', () => {
+  it('still lists and removes a stored rule that today’s draft rules would refuse', async () => {
+    const harness = await TicketLinks.harness();
+    const stored = await harness.ticketLinkRules.add({
+      connectionId: ownedId,
+      prefix: 'OLD',
+      urlTemplate: 'http://example.com/<num>',
+    });
+    const ruleId = stored?.id ?? '';
+
+    const listed = await TicketLinks.call({
+      harness,
+      method: 'GET',
+      connectionId: ownedId,
+      userId: adaId,
+    });
+    const removed = await TicketLinks.call({
+      harness,
+      method: 'DELETE',
+      connectionId: ownedId,
+      userId: adaId,
+      ruleId,
+    });
+
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json().rules).toEqual([
+      { id: ruleId, prefix: 'OLD', urlTemplate: 'http://example.com/<num>' },
+    ]);
+    expect(removed.statusCode).toBe(200);
+    expect(removed.json()).toEqual({ rules: [] });
+  });
+});
+
+describe('removing a ticket link', () => {
   it('answers 404 when removing a rule the connection does not have', async () => {
     const harness = await TicketLinks.harness();
     const added = await TicketLinks.add({
@@ -211,6 +246,21 @@ describe('POST ticket link refusals', () => {
     expect(response.json()).toMatchObject({
       code: 'TICKET_LINK_PREFIX_TAKEN',
       message: expect.stringContaining('ABC-'),
+    });
+  });
+
+  it('refuses a prefix that differs from one the connection has only in letter case', async () => {
+    const harness = await TicketLinks.harness();
+    await TicketLinks.add({ harness, payload: jira });
+
+    const response = await TicketLinks.add({
+      harness,
+      payload: { ...jira, prefix: 'abc-' },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: 'TICKET_LINK_PREFIX_TAKEN',
     });
   });
 

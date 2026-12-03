@@ -1,8 +1,15 @@
-import { pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
-/** A ticket key prefix on one GitHub connection and the address template its tickets open at. */
+/** A ticket key prefix on one GitHub connection, unique there whatever its letter case, and the address template its tickets open at. */
 export const ticketLinkRuleTable = pgTable(
   'ticket_link_rule',
   {
@@ -17,9 +24,9 @@ export const ticketLinkRuleTable = pgTable(
       .defaultNow(),
   },
   (table) => [
-    unique('ticket_link_rule_connection_prefix_unique').on(
+    uniqueIndex('ticket_link_rule_connection_prefix_unique').on(
       table.connectionId,
-      table.prefix,
+      sql`lower(${table.prefix})`,
     ),
   ],
 );

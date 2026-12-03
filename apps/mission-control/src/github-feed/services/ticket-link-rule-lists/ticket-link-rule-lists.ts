@@ -4,6 +4,7 @@ import type {
   TicketLinkRuleDraft,
   TicketLinkRules,
 } from '#src/github-feed/contracts/ticket-link-rule/ticket-link-rule.ts';
+import type { GithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
 import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
 import {
   TicketLinkConnectionUnknownError,
@@ -13,6 +14,7 @@ import {
 
 const listsPropsSchema = z.object({
   rules: z.custom<TicketLinkRuleRepository>(),
+  owners: z.custom<GithubConnectionOwnership>(),
 });
 
 /** The ticket link rules of GitHub connections, for the person who made each. Anyone else is told the connection is unknown. Every answer is the connection's whole list afterwards. */
@@ -35,9 +37,12 @@ export interface TicketLinkRuleLists {
 
 export class OwnedTicketLinkRuleLists implements TicketLinkRuleLists {
   private readonly rules: TicketLinkRuleRepository;
+  private readonly owners: GithubConnectionOwnership;
 
   constructor(props: z.input<typeof listsPropsSchema>) {
-    this.rules = listsPropsSchema.parse(props).rules;
+    const parsed = listsPropsSchema.parse(props);
+    this.rules = parsed.rules;
+    this.owners = parsed.owners;
   }
 
   async read(props: {
@@ -89,7 +94,7 @@ export class OwnedTicketLinkRuleLists implements TicketLinkRuleLists {
     userId: string;
     connectionId: string;
   }): Promise<void> {
-    if (!(await this.rules.madeBy(props))) {
+    if (!(await this.owners.madeBy(props))) {
       throw new TicketLinkConnectionUnknownError({
         connectionId: props.connectionId,
       });

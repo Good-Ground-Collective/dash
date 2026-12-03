@@ -12,7 +12,6 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
-  adaId,
   graceId,
   guestId,
   ownedId,
@@ -68,17 +67,17 @@ afterAll(async () => {
 describe.skipIf(databaseUrl === null)('DrizzleTicketLinkRuleRepository', () => {
   it('lists a connection’s rules oldest first and no other connection’s', async () => {
     const rules = Repositories.current();
-    await rules.add({ connectionId: ownedId, ...jira });
     await rules.add({ connectionId: ownedId, ...linear });
+    await rules.add({ connectionId: ownedId, ...jira });
     await rules.add({ connectionId: guestId, ...jira });
 
     const listed = await rules.listFor({ connectionId: ownedId });
 
-    expect(listed.map(({ prefix }) => prefix)).toEqual(['ABC-', 'LIN-']);
-    expect(listed[0]).toEqual({ id: expect.any(String), ...jira });
+    expect(listed.map(({ prefix }) => prefix)).toEqual(['LIN-', 'ABC-']);
+    expect(listed[0]).toEqual({ id: expect.any(String), ...linear });
   });
 
-  it('refuses a second rule for a prefix the connection has, but not another connection’s', async () => {
+  it('refuses a second rule for a prefix the connection has in any letter case, but not another connection’s', async () => {
     const rules = Repositories.current();
     await rules.add({ connectionId: ownedId, ...jira });
 
@@ -87,9 +86,15 @@ describe.skipIf(databaseUrl === null)('DrizzleTicketLinkRuleRepository', () => {
       prefix: 'ABC-',
       urlTemplate: 'https://other.example.com/<num>',
     });
+    const lowercased = await rules.add({
+      connectionId: ownedId,
+      prefix: 'abc-',
+      urlTemplate: 'https://other.example.com/<num>',
+    });
     const elsewhere = await rules.add({ connectionId: guestId, ...jira });
 
     expect(again).toBeNull();
+    expect(lowercased).toBeNull();
     expect(elsewhere).not.toBeNull();
     expect(await rules.listFor({ connectionId: ownedId })).toHaveLength(1);
   });
@@ -105,20 +110,6 @@ describe.skipIf(databaseUrl === null)('DrizzleTicketLinkRuleRepository', () => {
 
     expect([fromOther, fromOwner, again]).toEqual([false, true, false]);
     expect(await rules.listFor({ connectionId: ownedId })).toEqual([]);
-  });
-
-  it('says a connection was made by the person who made it, owned or guest', async () => {
-    const rules = Repositories.current();
-
-    expect(await rules.madeBy({ connectionId: ownedId, userId: adaId })).toBe(
-      true,
-    );
-    expect(await rules.madeBy({ connectionId: guestId, userId: adaId })).toBe(
-      true,
-    );
-    expect(await rules.madeBy({ connectionId: ownedId, userId: graceId })).toBe(
-      false,
-    );
   });
 
   it('drops the rules with their connection', async () => {

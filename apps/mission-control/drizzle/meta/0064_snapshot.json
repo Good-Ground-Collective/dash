@@ -1,5 +1,5 @@
 {
-  "id": "b0f4ed12-84cc-4d62-ae32-13e35f8063ea",
+  "id": "16609021-570b-4b90-8b6f-c0f2e932e3e0",
   "prevId": "14d6f8d1-e986-4260-9ca7-7c9329bd35a1",
   "version": "7",
   "dialect": "postgresql",
@@ -5126,7 +5126,29 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "ticket_link_rule_connection_prefix_unique": {
+          "name": "ticket_link_rule_connection_prefix_unique",
+          "columns": [
+            {
+              "expression": "connection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"prefix\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "ticket_link_rule_connection_id_connection_id_fk": {
           "name": "ticket_link_rule_connection_id_connection_id_fk",
@@ -5143,16 +5165,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ticket_link_rule_connection_prefix_unique": {
-          "name": "ticket_link_rule_connection_prefix_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "connection_id",
-            "prefix"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

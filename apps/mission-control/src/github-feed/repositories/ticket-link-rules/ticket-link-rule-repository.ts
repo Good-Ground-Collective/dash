@@ -1,7 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type {
   TicketLinkRule,
   TicketLinkRuleDraft,
@@ -23,8 +22,6 @@ export interface TicketLinkRuleRepository {
   ): Promise<TicketLinkRule | null>;
   /** Whether the connection had that rule. */
   remove(props: { connectionId: string; ruleId: string }): Promise<boolean>;
-  /** Whether `userId` made the GitHub connection, whether it is an installation or a guest token. */
-  madeBy(props: { connectionId: string; userId: string }): Promise<boolean>;
 }
 
 export class DrizzleTicketLinkRuleRepository implements TicketLinkRuleRepository {
@@ -83,23 +80,6 @@ export class DrizzleTicketLinkRuleRepository implements TicketLinkRuleRepository
       )
       .returning({ id: ticketLinkRuleTable.id });
 
-    return rows.length > 0;
-  }
-
-  async madeBy(props: {
-    connectionId: string;
-    userId: string;
-  }): Promise<boolean> {
-    const rows = await this.database.orm
-      .select({ id: connectionTable.id })
-      .from(connectionTable)
-      .where(
-        and(
-          eq(connectionTable.id, props.connectionId),
-          eq(connectionTable.provider, 'github'),
-          eq(connectionTable.connectedBy, props.userId),
-        ),
-      );
     return rows.length > 0;
   }
 }

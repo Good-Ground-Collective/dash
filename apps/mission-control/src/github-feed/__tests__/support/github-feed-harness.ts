@@ -32,6 +32,7 @@ import {
   FakeGuestTokens,
 } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
+import { InMemoryGithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/__tests__/support/in-memory-github-connection-ownership.ts';
 import { InMemoryReviewBots } from '#src/github-feed/repositories/review-bots/__tests__/support/in-memory-review-bots.ts';
 import { InMemoryTicketLinkRules } from '#src/github-feed/repositories/ticket-link-rules/__tests__/support/in-memory-ticket-link-rules.ts';
 import { InMemoryReviewSnoozes } from '#src/github-feed/repositories/review-snoozes/__tests__/support/in-memory-review-snoozes.ts';
@@ -89,10 +90,11 @@ export class GithubFeedHarness {
   readonly syncRequests = new InMemorySyncRequestRepository();
   readonly watchedChecks = new InMemoryWatchedChecks();
   readonly reviewSnoozes = new InMemoryReviewSnoozes();
-  readonly reviewBots = new InMemoryReviewBots({ records: this.records });
-  readonly ticketLinkRules = new InMemoryTicketLinkRules({
+  readonly connectionOwnership = new InMemoryGithubConnectionOwnership({
     records: this.records,
   });
+  readonly reviewBots = new InMemoryReviewBots();
+  readonly ticketLinkRules = new InMemoryTicketLinkRules();
   readonly needsYou = new InMemoryNeedsYouItems();
   readonly liveEvents = new InProcessLiveEvents();
   readonly published: LiveEvent[] = [];
@@ -132,6 +134,7 @@ export class GithubFeedHarness {
       syncRequests: this.syncRequests,
       watchedChecks: this.watchedChecks,
       reviewSnoozes: this.reviewSnoozes,
+      connectionOwnership: this.connectionOwnership,
       reviewBots: this.reviewBots,
       ticketLinkRules: this.ticketLinkRules,
       webhookEvents: this.webhookEvents,

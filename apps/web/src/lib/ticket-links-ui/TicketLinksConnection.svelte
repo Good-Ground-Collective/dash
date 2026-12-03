@@ -1,10 +1,10 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
+  import { GithubConnectionKinds } from '#lib/api/github-connection-kinds/github-connection-kinds.ts';
   import type { GithubFeedConnection } from '#lib/api/github-feed-contracts.ts';
   import { MissionControlError } from '#lib/api/mission-control-error.ts';
   import type { TicketLinksClient } from '#lib/api/ticket-links/ticket-links.ts';
   import type { TicketLinkRule } from '#lib/api/ticket-links/ticket-links-contracts.ts';
-  import { ReviewBotEntries } from '#lib/review-bots/review-bot-entries.ts';
   import { TicketLinkEntries } from '#lib/ticket-links/ticket-link-entries.ts';
 
   let {
@@ -92,7 +92,7 @@
 <section class="panel" aria-labelledby="ticket-links-{connection.id}">
   <header>
     <h2 id="ticket-links-{connection.id}">{connection.accountLogin}</h2>
-    <p class="muted">{ReviewBotEntries.kindLabel(connection.kind)}</p>
+    <p class="muted">{GithubConnectionKinds.label(connection.kind)}</p>
   </header>
 
   {#if rules === null}

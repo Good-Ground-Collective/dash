@@ -49,6 +49,11 @@ describe('TicketLinkEntries.problems', () => {
     ['a blank prefix', ' ', 'Enter the prefix'],
     ['a prefix with a space', 'AB C-', 'letters, digits'],
     ['a prefix the connection has', ' ABC- ', 'already has a ticket link'],
+    [
+      'a prefix the connection has in another letter case',
+      'abc-',
+      'already has a ticket link',
+    ],
   ])('refuses %s', (_name, prefix, message) => {
     const problems = TicketLinkEntries.problems({
       draft: { prefix, urlTemplate: jira },
@@ -83,6 +88,22 @@ describe('TicketLinkEntries.preview', () => {
 });
 
 describe('TicketLinkEntries.failure', () => {
+  it('asks the person to sign in again on a 401', () => {
+    const message = TicketLinkEntries.failure({ status: 401, code: null });
+
+    expect(message).toContain('Sign in again');
+    expect(message).not.toContain('could not be saved');
+  });
+
+  it.each([
+    ['500', 500],
+    ['no answer', null],
+  ])('words the fallback for a load or a save on %s', (_name, status) => {
+    expect(TicketLinkEntries.failure({ status, code: null })).toBe(
+      'Ticket links could not be loaded or saved. Try again in a moment.',
+    );
+  });
+
   it('names a prefix that is taken, whatever the status', () => {
     expect(
       TicketLinkEntries.failure({

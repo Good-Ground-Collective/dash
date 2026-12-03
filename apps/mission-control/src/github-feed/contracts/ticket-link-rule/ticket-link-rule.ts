@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** The stand-in a ticket link rule's URL template has for the ticket's number. */
 export const ticketNumberPlaceholder = '<num>';
 
-/** The start of a ticket key as a team writes it, such as `ABC-`. */
+/** The start of a ticket key as a team writes it, such as `ABC-`. Ticket keys are matched against a prefix without regard to letter case, and a connection holds each prefix once whatever its case. When prefixes overlap, the longest one that matches a key wins. */
 export const ticketKeyPrefixSchema = z
   .string()
   .trim()
@@ -43,8 +43,11 @@ export const ticketLinkRuleDraftSchema = z.object({
   urlTemplate: ticketUrlTemplateSchema,
 });
 
-export const ticketLinkRuleSchema = ticketLinkRuleDraftSchema.extend({
+/** A saved rule as it is answered. It carries no draft refinements, so a rule saved under earlier rules can still be listed and removed after the rules tighten. */
+export const ticketLinkRuleSchema = z.object({
   id: z.uuid(),
+  prefix: z.string(),
+  urlTemplate: z.string(),
 });
 
 export const ticketLinkRulesSchema = z.object({
