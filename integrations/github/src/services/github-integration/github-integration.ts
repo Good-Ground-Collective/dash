@@ -9,6 +9,7 @@ import {
   followableProjectsCapability,
   guestActivityFeedCapability,
   guestMentionsCapability,
+  guestPullRequestDetailsCapability,
   guestTokenCapability,
   type Integration,
   projectsTokenCapability,
@@ -26,7 +27,9 @@ import { GithubCheckJobLogs } from '#src/services/github-check-job-logs/github-c
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
 import { EtagGithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestActivityFeed } from '#src/services/github-guest/github-guest-activity-feed.ts';
+import { GithubGuestGraphql } from '#src/services/github-guest/github-guest-graphql.ts';
 import { GithubGuestMentionReader } from '#src/services/github-guest/github-guest-mention-reader.ts';
+import { GithubGuestPullDetails } from '#src/services/github-guest/github-guest-pull-details.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
 import { GithubWebhookMentionReader } from '#src/services/github-mentions/github-webhook-mention-reader.ts';
@@ -42,10 +45,11 @@ export const githubIntegrationPropsSchema = z.object({
 });
 
 /**
- * One GitHub connection. Offers source control, Project custom fields, and the guest token
- * check, activity feed and mentions, which need no App; and the App's connect flow,
- * activity feed, webhook mentions, task tracking, the list of Projects to follow and check
- * job logs and pull request details when the App is configured.
+ * One GitHub connection. Offers source control, Project custom fields, and the guest
+ * token check, activity feed, mentions and pull request details, which need no App; and
+ * the App's connect flow, activity feed, webhook mentions, task tracking, the list of
+ * Projects to follow and check job logs and pull request details when the App is
+ * configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;
@@ -59,11 +63,10 @@ export class GithubIntegration implements Integration {
     },
   ) {
     this.id = githubIntegrationPropsSchema.parse(props).id;
-    const guestTransport = new OctokitGithubGuestTransport({
-      request: octokitRequest.defaults({
-        headers: { 'user-agent': 'dash-mission-control' },
-      }),
+    const request = octokitRequest.defaults({
+      headers: { 'user-agent': 'dash-mission-control' },
     });
+    const guestTransport = new OctokitGithubGuestTransport({ request });
     const guestReads = new EtagGithubConditionalReads({
       transport: guestTransport,
     });
@@ -81,6 +84,13 @@ export class GithubIntegration implements Integration {
       .with(
         guestMentionsCapability,
         new GithubGuestMentionReader({ reads: guestReads }),
+      )
+      .with(
+        guestPullRequestDetailsCapability,
+        new GithubGuestPullDetails({
+          reads: guestReads,
+          graphql: new GithubGuestGraphql({ request }),
+        }),
       );
     if (props.app === undefined) {
       this.capabilities = capabilities;
@@ -89,9 +99,7 @@ export class GithubIntegration implements Integration {
     const installation = {
       appId: props.app.appId,
       privateKey: props.app.privateKey,
-      request: octokitRequest.defaults({
-        headers: { 'user-agent': 'dash-mission-control' },
-      }),
+      request,
     };
     this.capabilities = capabilities
       .with(connectFlowCapability, new GithubConnectFlow({ config: props.app }))

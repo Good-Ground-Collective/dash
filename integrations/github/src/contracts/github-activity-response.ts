@@ -293,7 +293,18 @@ const githubGraphqlDataSchema = z.record(z.string(), z.json());
 export const githubGraphqlEnvelopeSchema = z.object({
   data: githubGraphqlDataSchema.nullable().optional(),
   errors: z
-    .array(z.object({ type: z.string().optional(), message: z.string() }))
+    .array(
+      z.object({
+        type: z.string().optional(),
+        message: z.string(),
+        path: z
+          .array(z.union([z.string(), z.int()]))
+          .optional()
+          .describe(
+            'Where in the document the error happened, from the root field down; absent for an error about the whole request.',
+          ),
+      }),
+    )
     .optional(),
 });
 
