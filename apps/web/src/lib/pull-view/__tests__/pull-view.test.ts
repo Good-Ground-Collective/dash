@@ -11,6 +11,7 @@ class Views {
       found,
       now,
       live: { status: 'failed', message: 'not read' },
+      linkedTickets: [],
     });
   }
 
@@ -198,6 +199,7 @@ describe('PullView live details', () => {
           truncated: true,
         },
       },
+      linkedTickets: [],
     });
 
     expect(view.liveFailure).toBeNull();

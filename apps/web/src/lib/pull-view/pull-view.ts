@@ -23,7 +23,6 @@ const viewPropsSchema = z.object({
   live: z.custom<PullLiveState>(),
   linkedTickets: z
     .array(z.custom<LinkedTicket>())
-    .default([])
     .describe(
       'The issues the pull request closes, placed by the page loader, which alone holds the objectives.',
     ),
@@ -34,14 +33,14 @@ export class PullView {
   private readonly found: FoundPull;
   private readonly now: Date;
   private readonly live: PullLiveState;
-  private readonly closing: LinkedTicket[];
+  private readonly tickets: LinkedTicket[];
 
   constructor(props: z.input<typeof viewPropsSchema>) {
     const valid = viewPropsSchema.parse(props);
     this.found = valid.found;
     this.now = valid.now;
     this.live = valid.live;
-    this.closing = valid.linkedTickets;
+    this.tickets = valid.linkedTickets;
   }
 
   get title(): string {
@@ -142,7 +141,7 @@ export class PullView {
 
   /** The issues the pull request closes, read live or from the stored feed, each with the epic and initiative that own it. */
   get linkedTickets(): LinkedTicket[] {
-    return this.closing;
+    return this.tickets;
   }
 
   get githubUrl(): string {
