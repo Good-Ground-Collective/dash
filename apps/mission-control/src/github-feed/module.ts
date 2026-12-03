@@ -66,7 +66,10 @@ import {
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 import { PublishingReviewSnoozes } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import type {
+  HttpModule,
+  ZodFastifyInstance,
+} from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -216,7 +219,7 @@ export class GithubFeedModule
 
   private static routeSets(
     props: z.output<typeof githubFeedModulePropsSchema>,
-  ): { register: (app: Parameters<FastifyPluginAsyncZod>[0]) => void }[] {
+  ): { register(app: ZodFastifyInstance): void }[] {
     return [
       new FeedRoutes({
         reader: props.reader,
