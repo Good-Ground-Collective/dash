@@ -51,8 +51,7 @@ export class BriefingGithubSections {
     feed: GithubFeed,
   ): GithubFeedPullRequest[] {
     return feed.reviewRequests.filter(
-      (pullRequest) =>
-        !pullRequest.authorIsBot && !pullRequest.author?.endsWith('[bot]'),
+      (pullRequest) => !pullRequest.authorIsBot,
     );
   }
 

@@ -141,7 +141,10 @@ test('s snoozes a selected bot request into Snoozed, not back into Dependency up
   await page.getByRole('button', { name: /^2 hours/u }).click();
 
   const snoozed = page.locator('details.snoozed');
-  await expect(snoozed).toContainText('1');
+  await expect(snoozed.locator('summary .count')).toHaveText(/^1\s*in total$/u);
+  const snoozedBox = await snoozed.boundingBox();
+  const updatesBox = await Updates.section().boundingBox();
+  expect(updatesBox?.y ?? 0).toBeGreaterThan(snoozedBox?.y ?? 0);
   await expect(Updates.section().locator('summary .count')).toHaveText(
     /^1\s*in total$/u,
   );

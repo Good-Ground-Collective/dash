@@ -202,19 +202,19 @@
       {/if}
     </section>
   {/each}
-  {#if queue.fromBots.length > 0}
-    <DependencyUpdatesSection
-      rows={queue.fromBots}
-      bind:open={dependencyUpdatesOpen}
-      row={queueRow}
-    />
-  {/if}
   {#if queue.snoozed.length > 0}
     <SnoozedSection
       rows={queue.snoozed}
       {now}
       failedIds={unsnoozeFailures}
       onUnsnooze={unsnooze}
+    />
+  {/if}
+  {#if queue.fromBots.length > 0}
+    <DependencyUpdatesSection
+      rows={queue.fromBots}
+      bind:open={dependencyUpdatesOpen}
+      row={queueRow}
     />
   {/if}
 </div>

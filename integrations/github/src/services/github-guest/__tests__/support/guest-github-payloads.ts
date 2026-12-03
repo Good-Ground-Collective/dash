@@ -5,12 +5,14 @@ export const headSha = 'a'.repeat(40);
 
 /** What GitHub answers for the invented organization `acme-widgets`. */
 export class GuestGithubPayloads {
-  static person(login: string, type = 'User'): GuestJson {
-    return {
-      login,
-      avatar_url: `https://avatars.githubusercontent.com/${login}`,
-      type,
-    };
+  /** A REST user. `type` is left out when not given, as some GitHub payloads leave it out. */
+  static person(login: string, type?: string): GuestJson {
+    const person = new Map<string, GuestJson>([
+      ['login', login],
+      ['avatar_url', `https://avatars.githubusercontent.com/${login}`],
+    ]);
+    if (type !== undefined) person.set('type', type);
+    return Object.fromEntries(person);
   }
 
   static repository(): GuestJson {

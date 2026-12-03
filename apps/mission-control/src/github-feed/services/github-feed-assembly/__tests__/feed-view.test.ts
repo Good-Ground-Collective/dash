@@ -163,6 +163,21 @@ describe('FeedView pull request review bot verdict and size', () => {
     expect(Views.of({}).pullRequest(pullRequest!).botReview).toBeNull();
   });
 
+  it('serves a bot author from the stored flag or, on an older row, the [bot] login', () => {
+    const view = Views.of({});
+    const flagged = { ...pullRequest!, author: 'bumpbot', authorIsBot: true };
+    const suffixOnly = {
+      ...pullRequest!,
+      author: 'patchbot[bot]',
+      authorIsBot: false,
+    };
+    const person = { ...pullRequest!, author: 'grace', authorIsBot: false };
+
+    expect(view.pullRequest(flagged).authorIsBot).toBe(true);
+    expect(view.pullRequest(suffixOnly).authorIsBot).toBe(true);
+    expect(view.pullRequest(person).authorIsBot).toBe(false);
+  });
+
   it('reports the size, or null when any part of it is unknown', () => {
     const view = Views.of({});
     const sized = {

@@ -107,14 +107,17 @@ export class ReviewRequestGroups {
       ReviewRequestGroups.isSnoozed(pull, now),
     );
     const awake = pulls.filter((pull) => !snoozed.includes(pull));
+
     const fromBots = awake.filter((pull) =>
       ReviewRequestGroups.isFromBot(pull),
     );
     const fromPeople = awake.filter((pull) => !fromBots.includes(pull));
+
     const only = (key: ReviewGroupKey): T[] =>
       fromPeople.filter(
         (pull) => ReviewRequestGroups.placementOf(pull).group === key,
       );
+
     return {
       needsHuman: only('needsHuman'),
       botApproved: only('botApproved'),
