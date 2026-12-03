@@ -197,8 +197,10 @@ test('the reviewers panel shows who is asked and who reviewed, marking the bot',
     reviewers.getByRole('listitem').filter({ hasText: name });
   await expect(row('ada')).toContainText('Requested');
   await expect(row('acme-labs/platform')).toContainText('team');
-  await expect(row('linus')).toContainText('Approved');
-  await expect(row('linus')).not.toContainText('bot');
+  await expect(row('linus')).toHaveCount(2);
+  await expect(row('linus').first()).toContainText('Requested');
+  await expect(row('linus').last()).toContainText('Approved');
+  await expect(row('linus').last()).not.toContainText('bot');
   await expect(row('review-bot')).toContainText('bot');
   await expect(row('review-bot')).toContainText('Commented');
 });

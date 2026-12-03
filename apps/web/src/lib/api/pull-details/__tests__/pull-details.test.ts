@@ -86,6 +86,23 @@ describe('HttpPullDetails', () => {
       MissionControlError,
     );
   });
+});
+
+describe('HttpPullDetails contract', () => {
+  it('rejects a comment link that is not http(s)', async () => {
+    const [comment] = wire.comments;
+    const client = new HttpPullDetails({
+      baseUrl,
+      fetch: new Calls().fetching(() =>
+        Response.json({
+          ...wire,
+          comments: [{ ...comment, url: 'javascript:alert(1)' }],
+        }),
+      ),
+    });
+
+    await expect(client.get('PR_1')).rejects.toThrow();
+  });
 
   it('rejects an answer that does not match the contract', async () => {
     const client = new HttpPullDetails({

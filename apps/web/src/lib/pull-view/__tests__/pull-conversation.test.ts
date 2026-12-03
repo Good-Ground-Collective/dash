@@ -14,7 +14,7 @@ const noDetails: PullDetails = {
   truncated: false,
 };
 
-class Talk {
+class Conversations {
   static of(overrides: Partial<PullDetails> = {}) {
     return new PullConversation({
       details: { ...noDetails, ...overrides },
@@ -28,7 +28,7 @@ class Talk {
 
   static comment(props: { login: string; body: string; at: string }) {
     return {
-      author: Talk.person(props.login),
+      author: Conversations.person(props.login),
       body: props.body,
       createdAt: new Date(props.at),
       url: `https://example.test/acme-labs/api/pull/42#c-${props.login}`,
@@ -41,7 +41,7 @@ class Talk {
     at: string | null;
   }) {
     return {
-      author: Talk.person(props.login),
+      author: Conversations.person(props.login),
       state: props.state,
       body: '',
       submittedAt: props.at === null ? null : new Date(props.at),
@@ -52,21 +52,21 @@ class Talk {
 
 describe('PullConversation', () => {
   it('merges comments and reviews, oldest first, with plain-text bodies', () => {
-    const { entries } = Talk.of({
+    const { entries } = Conversations.of({
       comments: [
-        Talk.comment({
+        Conversations.comment({
           login: 'ada',
           body: '<b>line one</b>\nline two',
           at: '2026-11-27T10:00:00Z',
         }),
-        Talk.comment({
+        Conversations.comment({
           login: 'linus',
           body: 'first',
           at: '2026-11-26T10:00:00Z',
         }),
       ],
       reviews: [
-        Talk.review({
+        Conversations.review({
           login: 'grace',
           state: 'CHANGES_REQUESTED',
           at: '2026-11-27T09:00:00Z',
@@ -98,9 +98,9 @@ describe('PullConversation review states', () => {
       'DISMISSED',
     ] as const;
 
-    const { entries } = Talk.of({
+    const { entries } = Conversations.of({
       reviews: states.map((state, index) =>
-        Talk.review({
+        Conversations.review({
           login: `reviewer-${String(index)}`,
           state,
           at: new Date(Date.UTC(2026, 10, 20, index)).toISOString(),
@@ -119,18 +119,24 @@ describe('PullConversation review states', () => {
 
 describe('PullConversation without a time', () => {
   it('puts a review GitHub gave no time first, with no time shown', () => {
-    const { entries } = Talk.of({
+    const { entries } = Conversations.of({
       comments: [
-        Talk.comment({ login: 'ada', body: 'hi', at: '2026-11-27T10:00:00Z' }),
+        Conversations.comment({
+          login: 'ada',
+          body: 'hi',
+          at: '2026-11-27T10:00:00Z',
+        }),
       ],
-      reviews: [Talk.review({ login: 'grace', state: 'APPROVED', at: null })],
+      reviews: [
+        Conversations.review({ login: 'grace', state: 'APPROVED', at: null }),
+      ],
     });
 
     expect(entries[0]).toMatchObject({ kind: 'review', at: null, when: null });
   });
 
   it('carries the truncated flag', () => {
-    expect(Talk.of({ truncated: true }).truncated).toBe(true);
-    expect(Talk.of().truncated).toBe(false);
+    expect(Conversations.of({ truncated: true }).truncated).toBe(true);
+    expect(Conversations.of().truncated).toBe(false);
   });
 });

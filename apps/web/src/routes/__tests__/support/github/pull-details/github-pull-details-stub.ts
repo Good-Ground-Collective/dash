@@ -78,11 +78,11 @@ export class GithubPullDetailsStub {
     }
     return {
       status: 200,
-      body: { ...base, ...GithubPullDetailsStub.talk(props.origin) },
+      body: { ...base, ...GithubPullDetailsStub.conversation(props.origin) },
     };
   }
 
-  private static talk(origin: string) {
+  private static conversation(origin: string) {
     const photo = (login: string) =>
       `${origin}/integrations/github/__stub/avatars/${login}.svg`;
     const url = (anchor: string) =>
@@ -122,7 +122,6 @@ export class GithubPullDetailsStub {
         },
       ],
       reviewers: [
-        { login: 'review-bot', state: 'COMMENTED', submittedAt: botVerdictAt },
         {
           login: 'linus',
           state: 'APPROVED',

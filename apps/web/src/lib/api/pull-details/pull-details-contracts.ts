@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { webUrlSchema } from '#lib/api/web-url/web-url-schema.ts';
 
 const personSchema = z.object({
   login: z.string().min(1),
-  avatarUrl: z.url().nullable(),
+  avatarUrl: webUrlSchema.nullable(),
 });
 
 export const pullReviewStateSchema = z.enum([
@@ -16,7 +17,7 @@ const commentSchema = z.object({
   author: personSchema,
   body: z.string(),
   createdAt: z.coerce.date(),
-  url: z.url(),
+  url: webUrlSchema,
 });
 
 const reviewSchema = z.object({
@@ -24,7 +25,7 @@ const reviewSchema = z.object({
   state: pullReviewStateSchema,
   body: z.string(),
   submittedAt: z.coerce.date().nullable(),
-  url: z.url(),
+  url: webUrlSchema,
 });
 
 const reviewerSchema = z.object({

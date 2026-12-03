@@ -11,15 +11,26 @@ const liveReaderPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
 });
 
+const refusalCodes: ReadonlySet<string> = new Set([
+  'PULL_REQUEST_NOT_FOUND',
+  'PULL_REQUEST_FORBIDDEN',
+  'PULL_REQUEST_RATE_LIMITED',
+  'PULL_REQUEST_UNAVAILABLE',
+]);
+
 /** Reads a pull request's conversation live. Whatever goes wrong becomes a state to show, never a thrown error. */
-export class PullLiveReader {
+export interface PullLiveReader {
+  /** `failed` carries Mission Control's own message for a refusal, including 404, 403 and 429. */
+  read(props: { fetch: typeof fetch; id: string }): Promise<PullLiveState>;
+}
+
+export class MissionControlPullLiveReader implements PullLiveReader {
   private readonly apiBaseUrl: string;
 
   constructor(props: z.input<typeof liveReaderPropsSchema>) {
     this.apiBaseUrl = liveReaderPropsSchema.parse(props).apiBaseUrl;
   }
 
-  /** `failed` carries Mission Control's own message for a refusal, including 404, 403 and 429. */
   async read(props: {
     fetch: typeof fetch;
     id: string;
@@ -37,7 +48,8 @@ export class PullLiveReader {
       return {
         status: 'failed',
         message:
-          failure instanceof MissionControlError
+          failure instanceof MissionControlError &&
+          refusalCodes.has(failure.code)
             ? failure.message
             : liveUnavailable,
       };

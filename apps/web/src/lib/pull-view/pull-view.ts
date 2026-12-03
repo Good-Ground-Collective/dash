@@ -22,7 +22,7 @@ const viewPropsSchema = z.object({
   live: z.custom<PullLiveState>(),
 });
 
-/** One pull request as its page words it, from what the feed stored. */
+/** One pull request as its page words it: the stored facts from the feed, and the live conversation and reviewers when GitHub could be read. */
 export class PullView {
   private readonly found: FoundPull;
   private readonly now: Date;

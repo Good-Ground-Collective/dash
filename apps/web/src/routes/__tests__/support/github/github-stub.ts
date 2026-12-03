@@ -169,9 +169,9 @@ export class GithubStub {
     if (page === '/check-jobs/123') {
       return GithubCiJobStub.report();
     }
-    const stored = this.storedReply({ page, url, signedIn, origin, props });
-    if (stored !== null) {
-      return stored;
+    const reply = this.feedAndPullReply({ page, url, signedIn, origin, props });
+    if (reply !== null) {
+      return reply;
     }
     if (page === '/accounts') {
       return this.list({ origin, signedIn, returnTo });
@@ -188,7 +188,7 @@ export class GithubStub {
   }
 
   /** The feed, a pull request's live details and the watched checks. */
-  private storedReply(input: {
+  private feedAndPullReply(input: {
     page: string;
     url: URL;
     signedIn: boolean;

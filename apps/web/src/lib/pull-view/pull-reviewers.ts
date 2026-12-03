@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import type {
   PullDetails,
+  PullReview,
   PullReviewState,
 } from '#lib/api/pull-details/pull-details-contracts.ts';
-import { reviewStateWords } from '#lib/pull-view/pull-conversation.ts';
+import { reviewStateWords } from '#lib/pull-view/review-state-words.ts';
 import type { PullReviewer } from '#lib/pull-view/pull-view-types.ts';
 
 type BotVerdict = {
@@ -16,6 +17,11 @@ const botStates = {
   changes_requested: 'CHANGES_REQUESTED',
   commented: 'COMMENTED',
 } as const satisfies Record<NonNullable<BotVerdict>['state'], PullReviewState>;
+
+type ReviewStamp = {
+  state: PullReviewState;
+  submittedAt: Date | null;
+};
 
 const reviewersPropsSchema = z.object({
   details: z.custom<PullDetails>(),
@@ -37,43 +43,83 @@ export class PullReviewers {
     this.botVerdict = valid.botVerdict;
   }
 
-  /** Those still asked, then those who reviewed. Someone who has reviewed is listed by their review, not their request; a team stays until it is no longer asked. */
+  /**
+   * Everyone still asked, then everyone who reviewed. Someone asked again after reviewing is listed
+   * twice, as requested and by their earlier review. A reviewer who only commented appears in the
+   * reviews, not the reviewers, and is listed by their latest review.
+   */
   list(): PullReviewer[] {
-    const reviewed = new Set(
-      this.details.reviewers.map((reviewer) => reviewer.login.toLowerCase()),
-    );
-    const requested = this.details.requestedReviewers
-      .filter(
-        ({ kind, name }) =>
-          kind === 'team' || !reviewed.has(name.toLowerCase()),
-      )
-      .map(({ kind, name }): PullReviewer => ({
+    const requested = this.details.requestedReviewers.map(
+      ({ kind, name }): PullReviewer => ({
         name,
         kind: kind === 'team' ? 'team' : 'person',
         stateLabel: null,
         tone: 'neutral',
         bot: false,
-      }));
-    const actual = this.details.reviewers.map((reviewer): PullReviewer => ({
+      }),
+    );
+
+    const listed = new Set(
+      this.details.reviewers.map((reviewer) => reviewer.login.toLowerCase()),
+    );
+    const commenters = new Map<string, PullReview>();
+    for (const review of this.details.reviews) {
+      const login = review.author.login.toLowerCase();
+      if (listed.has(login)) continue;
+      const latest = commenters.get(login);
+      if (latest === undefined || PullReviewers.isLater(review, latest)) {
+        commenters.set(login, review);
+      }
+    }
+
+    const reviewed = this.details.reviewers.map((reviewer): PullReviewer => ({
       name: reviewer.login,
       kind: 'person',
       stateLabel: reviewStateWords[reviewer.state].label,
       tone: reviewStateWords[reviewer.state].tone,
-      bot: this.isBot(reviewer),
+      bot: this.isBot({ login: reviewer.login, own: reviewer }),
     }));
-    return [...requested, ...actual];
+
+    const commented = [...commenters.values()].map((review): PullReviewer => ({
+      name: review.author.login,
+      kind: 'person',
+      stateLabel: reviewStateWords[review.state].label,
+      tone: reviewStateWords[review.state].tone,
+      bot: this.isBot({ login: review.author.login, own: review }),
+    }));
+
+    return [...requested, ...reviewed, ...commented];
   }
 
-  private isBot(reviewer: {
-    state: PullReviewState;
-    submittedAt: Date | null;
-  }): boolean {
+  /** The bot's stored verdict is its latest review, which may sit in `reviews` rather than `reviewers`. */
+  private isBot(props: { login: string; own: ReviewStamp }): boolean {
+    const login = props.login.toLowerCase();
+    const latest = this.details.reviews
+      .filter((review) => review.author.login.toLowerCase() === login)
+      .reduce<PullReview | null>(
+        (best, review) =>
+          best === null || PullReviewers.isLater(review, best) ? review : best,
+        null,
+      );
+    return (
+      this.isVerdict(props.own) || (latest !== null && this.isVerdict(latest))
+    );
+  }
+
+  private isVerdict(entry: ReviewStamp): boolean {
     const verdict = this.botVerdict;
     return (
       verdict !== null &&
-      reviewer.submittedAt !== null &&
-      botStates[verdict.state] === reviewer.state &&
-      verdict.submittedAt.getTime() === reviewer.submittedAt.getTime()
+      entry.submittedAt !== null &&
+      botStates[verdict.state] === entry.state &&
+      verdict.submittedAt.getTime() === entry.submittedAt.getTime()
     );
+  }
+
+  /** A review GitHub gave no time counts as earlier; a tie goes to the one listed later. */
+  private static isLater(candidate: PullReview, other: PullReview): boolean {
+    const at = candidate.submittedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+    const before = other.submittedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+    return at >= before;
   }
 }

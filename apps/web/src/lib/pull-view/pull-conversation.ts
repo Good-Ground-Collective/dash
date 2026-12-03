@@ -1,24 +1,11 @@
 import { z } from 'zod';
-import type {
-  PullDetails,
-  PullReviewState,
-} from '#lib/api/pull-details/pull-details-contracts.ts';
+import type { PullDetails } from '#lib/api/pull-details/pull-details-contracts.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import { reviewStateWords } from '#lib/pull-view/review-state-words.ts';
 import type {
   ConversationEntry,
   PullConversationSummary,
 } from '#lib/pull-view/pull-view-types.ts';
-
-/** How each review state reads, and the tone that marks it. */
-export const reviewStateWords = {
-  APPROVED: { label: 'Approved', tone: 'ok' },
-  CHANGES_REQUESTED: { label: 'Changes requested', tone: 'warn' },
-  COMMENTED: { label: 'Commented', tone: 'neutral' },
-  DISMISSED: { label: 'Dismissed', tone: 'neutral' },
-} as const satisfies Record<
-  PullReviewState,
-  { label: string; tone: ConversationEntry['tone'] }
->;
 
 const conversationPropsSchema = z.object({
   details: z.custom<PullDetails>(),

@@ -8,7 +8,10 @@ import type {
   PullLiveState,
   PullViewState,
 } from '#lib/pull-view/pull-view-types.ts';
-import { PullLiveReader } from '#lib/server/pull-view/pull-live-reader.ts';
+import {
+  MissionControlPullLiveReader,
+  type PullLiveReader,
+} from '#lib/server/pull-view/pull-live-reader.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
@@ -27,7 +30,7 @@ export type PullViewPageEvent = AuthPageLoadEvent &
 
 export interface PullViewPageData {
   pull: PullViewState;
-  /** The conversation, read live. `failed` for any refusal, so the stored facts still render. */
+  /** The conversation, read live. `failed` for any refusal, so the stored facts still render. `null` when the feed did not load. */
   live: PullLiveState | null;
 }
 
@@ -39,9 +42,13 @@ export interface PullViewLoader {
 
 export class MissionControlPullViewLoader implements PullViewLoader {
   private readonly apiBaseUrl: string;
+  private readonly liveReader: PullLiveReader;
 
   constructor(props: PullViewLoaderProps) {
     this.apiBaseUrl = pullViewLoaderPropsSchema.parse(props).apiBaseUrl;
+    this.liveReader = new MissionControlPullLiveReader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
   }
 
   readonly pull = async (
@@ -54,7 +61,7 @@ export class MissionControlPullViewLoader implements PullViewLoader {
 
     const [feed, live] = await Promise.all([
       this.feed(event),
-      new PullLiveReader({ apiBaseUrl: this.apiBaseUrl }).read({
+      this.liveReader.read({
         fetch: event.fetch,
         id,
       }),
