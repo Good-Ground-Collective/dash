@@ -1,5 +1,7 @@
 export type * from '#src/contracts/activity-feed.ts';
 export * from '#src/contracts/activity-feed-records.ts';
+export * from '#src/contracts/activity-pull-request/activity-merge-state.ts';
+export * from '#src/contracts/activity-pull-request/activity-pull-request-review-records.ts';
 export type * from '#src/contracts/check-job/check-job-logs.ts';
 export * from '#src/contracts/check-job/check-job-records.ts';
 export type * from '#src/contracts/connect-flow.ts';

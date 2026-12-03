@@ -82,6 +82,16 @@ export class AcmeWidgetsGithub {
       })
       .on({
         method: 'GET',
+        path: `${apiRepo}/pulls/7/reviews`,
+        reply: { body: GuestGithubPayloads.reviews() },
+      })
+      .on({
+        method: 'GET',
+        path: `${apiRepo}/pulls/12/reviews`,
+        reply: { body: [] },
+      })
+      .on({
+        method: 'GET',
         path: `${apiRepo}/pulls/12`,
         reply: {
           body: GuestGithubPayloads.pull({

@@ -52,3 +52,82 @@ describe('GithubActivityRecords pull request authors', () => {
     expect(read(null)).toMatchObject({ author: null, authorAvatarUrl: null });
   });
 });
+
+describe('GithubActivityRecords pull request size and reviews', () => {
+  const { reviewNode } = ActivityNodes;
+  const read = (latestReviews: ReturnType<typeof reviewNode>[] = []) =>
+    GithubActivityRecords.pullRequest(
+      githubPullRequestNodeSchema.parse(
+        pullRequestNode({ number: 1, latestReviews }),
+      ),
+    );
+
+  it('reports how big the change is', () => {
+    expect(read().size).toEqual({
+      additions: 120,
+      deletions: 30,
+      changedFiles: 6,
+    });
+  });
+
+  it('reports each reviewer’s review with the commit it was left on', () => {
+    expect(
+      read([
+        reviewNode({
+          author: 'octo-bot',
+          state: 'APPROVED',
+          submittedAt: '2026-11-26T12:00:00Z',
+          commitOid: 'abc123',
+        }),
+      ]).latestReviews,
+    ).toEqual([
+      {
+        login: 'octo-bot',
+        state: 'APPROVED',
+        commitSha: 'abc123',
+        submittedAt: '2026-11-26T12:00:00Z',
+      },
+    ]);
+  });
+});
+
+describe('GithubActivityRecords pull request reviews that are not verdicts', () => {
+  const { reviewNode } = ActivityNodes;
+  const read = (latestReviews: ReturnType<typeof reviewNode>[]) =>
+    GithubActivityRecords.pullRequest(
+      githubPullRequestNodeSchema.parse(
+        pullRequestNode({ number: 1, latestReviews }),
+      ),
+    );
+
+  it('has a null commit for a review whose commit GitHub no longer has, and ghost for a deleted reviewer', () => {
+    expect(
+      read([reviewNode({ author: null, state: 'COMMENTED', commitOid: null })])
+        .latestReviews,
+    ).toMatchObject([{ login: 'ghost', commitSha: null }]);
+  });
+
+  it('drops reviews that are still pending', () => {
+    expect(
+      read([
+        reviewNode({ author: 'jdoe-reviewer', state: 'PENDING' }),
+        reviewNode({
+          author: 'jdoe-reviewer',
+          state: 'APPROVED',
+          submittedAt: null,
+        }),
+      ]).latestReviews,
+    ).toEqual([]);
+  });
+
+  it('has no reviews when the selection did not ask for them', () => {
+    expect(
+      GithubActivityRecords.pullRequest(
+        githubPullRequestNodeSchema.parse({
+          ...pullRequestNode({ number: 1 }),
+          latestReviews: undefined,
+        }),
+      ).latestReviews,
+    ).toEqual([]);
+  });
+});

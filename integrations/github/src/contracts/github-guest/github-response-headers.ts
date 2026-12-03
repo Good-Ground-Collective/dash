@@ -7,3 +7,10 @@ export const githubResponseHeadersSchema = z.record(
 );
 
 export type GithubResponseHeaders = z.infer<typeof githubResponseHeadersSchema>;
+
+/** The page number a `link` header names as `rel="last"`, or undefined when it names none. */
+export const githubLastPageSchema = z.string().transform((link) => {
+  const page = /<[^>]*[?&]page=(?<page>\d+)[^>]*>;\s*rel="last"/u.exec(link)
+    ?.groups?.['page'];
+  return page === undefined ? undefined : Number(page);
+});

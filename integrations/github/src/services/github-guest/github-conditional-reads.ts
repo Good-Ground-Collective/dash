@@ -28,6 +28,15 @@ export interface GithubConditionalReads {
     token: string;
     schema: S;
   }): Promise<ConditionalResponse<z.output<S>>>;
+
+  /** Like `get`, but null when GitHub refuses the token the read (403) or has nothing there (404). Any other failure throws. */
+  getOrNothing<S extends z.ZodType>(props: {
+    scope: string;
+    route: GithubGuestRoute;
+    parameters?: Record<string, string | number> | undefined;
+    token: string;
+    schema: S;
+  }): Promise<ConditionalResponse<z.output<S>> | null>;
 }
 
 const etagGithubConditionalReadsPropsSchema = z.object({
@@ -88,6 +97,24 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
       data: props.schema.parse(answer.body),
       headers: answer.headers,
     };
+  }
+
+  async getOrNothing<S extends z.ZodType>(props: {
+    scope: string;
+    route: GithubGuestRoute;
+    parameters?: Record<string, string | number> | undefined;
+    token: string;
+    schema: S;
+  }): Promise<ConditionalResponse<z.output<S>> | null> {
+    try {
+      return await this.get(props);
+    } catch (error) {
+      const status = githubErrorStatusSchema.safeParse(error).data?.status;
+      if (status === 403 || status === 404) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async answer(props: {

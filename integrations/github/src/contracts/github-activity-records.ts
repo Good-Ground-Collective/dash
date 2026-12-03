@@ -99,6 +99,23 @@ export class GithubActivityRecords {
           requestedReviewer === null ? [] : [requestedReviewer],
       ),
       checks: commit?.statusCheckRollup?.summary ?? null,
+      size: {
+        additions: node.additions,
+        deletions: node.deletions,
+        changedFiles: node.changedFiles,
+      },
+      latestReviews: node.latestReviews.nodes.flatMap((review) =>
+        review.state === 'PENDING' || review.submittedAt === null
+          ? []
+          : [
+              {
+                login: review.author,
+                state: review.state,
+                commitSha: review.commit?.oid ?? null,
+                submittedAt: review.submittedAt,
+              },
+            ],
+      ),
       closingIssues: (node.closingIssuesReferences?.nodes ?? []).map(
         (issue) => ({
           repository: issue.repository.nameWithOwner,
