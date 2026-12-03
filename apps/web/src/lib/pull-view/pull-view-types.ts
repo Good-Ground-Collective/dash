@@ -1,4 +1,6 @@
 import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
+import type { PullDetails } from '#lib/api/pull-details/pull-details-contracts.ts';
+import type { ObjectiveProgressView } from '#lib/objectives/objective-rows.ts';
 import type {
   GithubFeedMyPullRequest,
   GithubFeedPullRequest,
@@ -12,6 +14,11 @@ export type FoundPull =
 /** What the pull request page got: the pull request, or `failed` when Mission Control didn't send the feed. */
 export type PullViewState =
   { status: 'loaded'; found: FoundPull } | { status: 'failed' };
+
+/** What the live read of the conversation gave: the details, or `failed` with the message to show. Stored facts render either way. */
+export type PullLiveState =
+  | { status: 'loaded'; details: PullDetails }
+  | { status: 'failed'; message: string };
 
 /** Where a review request sits in the review queue, and why. */
 export interface PullPlacement {
@@ -27,7 +34,70 @@ export interface PullChecksSummary {
   failing: FailingCheckSet | null;
 }
 
+/** One entry of the conversation: an issue comment, or a submitted review. */
+export interface ConversationEntry {
+  kind: 'comment' | 'review';
+  key: string;
+  author: { name: string; avatarUrl: string | null };
+  /** Such as “Approved”. `null` for a comment. */
+  stateLabel: string | null;
+  tone: 'ok' | 'warn' | 'neutral';
+  body: string;
+  at: Date | null;
+  /** Such as “2 hours ago”. `null` when GitHub gave no time. */
+  when: string | null;
+  url: string;
+}
+
+/** The conversation as the page shows it. */
+export interface PullConversationSummary {
+  entries: ConversationEntry[];
+  truncated: boolean;
+}
+
+/** An epic or initiative a closing issue belongs to, worded as an objectives row words it. */
+export interface LinkedObjective {
+  title: string;
+  href: string;
+  progress: ObjectiveProgressView | null;
+  /** The tracker the objective links out to, such as “GitHub”. */
+  sourceLabel: string;
+}
+
+/** One level of the objectives a closing issue sits under. */
+export interface TicketPlacement {
+  kind: 'epic' | 'initiative';
+  /** Such as “Epic”. */
+  label: string;
+  objective: LinkedObjective;
+}
+
+/** An issue the pull request closes, and the epic and initiative that own it when Dash knows them. */
+export interface LinkedTicket {
+  key: string;
+  /** Where it lives, such as “acme-labs/api #12”. */
+  reference: string;
+  /** `null` when only the stored feed named the issue, which carries no title. */
+  title: string | null;
+  url: string;
+  /** The epic, then its initiative. Empty when Dash does not place the issue. */
+  placements: TicketPlacement[];
+}
+
+/** An issue a pull request closes, before Dash looks for its epic. */
+export interface ClosingIssue {
+  repository: string;
+  number: number;
+  title: string | null;
+  url: string;
+}
+
+/** A requested or actual reviewer. */
 export interface PullReviewer {
   name: string;
   kind: 'person' | 'team';
+  /** `null` while the review is still only asked for. */
+  stateLabel: string | null;
+  tone: 'ok' | 'warn' | 'neutral';
+  bot: boolean;
 }

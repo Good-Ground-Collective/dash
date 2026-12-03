@@ -1,9 +1,14 @@
 import { z } from 'zod';
 import { type FeedBadge, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import { PullConversation } from '#lib/pull-view/pull-conversation.ts';
+import { PullReviewers } from '#lib/pull-view/pull-reviewers.ts';
 import type {
   FoundPull,
+  LinkedTicket,
   PullChecksSummary,
+  PullConversationSummary,
+  PullLiveState,
   PullPlacement,
   PullReviewer,
 } from '#lib/pull-view/pull-view-types.ts';
@@ -15,17 +20,27 @@ import {
 const viewPropsSchema = z.object({
   found: z.custom<FoundPull>(),
   now: z.date(),
+  live: z.custom<PullLiveState>(),
+  linkedTickets: z
+    .array(z.custom<LinkedTicket>())
+    .describe(
+      'The issues the pull request closes, placed by the page loader, which alone holds the objectives.',
+    ),
 });
 
-/** One pull request as its page words it, from what the feed stored. */
+/** One pull request as its page words it: the stored facts from the feed, and the live conversation and reviewers when GitHub could be read. */
 export class PullView {
   private readonly found: FoundPull;
   private readonly now: Date;
+  private readonly live: PullLiveState;
+  private readonly tickets: LinkedTicket[];
 
   constructor(props: z.input<typeof viewPropsSchema>) {
     const valid = viewPropsSchema.parse(props);
     this.found = valid.found;
     this.now = valid.now;
+    this.live = valid.live;
+    this.tickets = valid.linkedTickets;
   }
 
   get title(): string {
@@ -101,11 +116,32 @@ export class PullView {
     };
   }
 
-  get reviewers(): PullReviewer[] {
-    return this.found.pull.requestedReviewers.map(({ kind, name }) => ({
-      name,
-      kind: kind === 'team' ? 'team' : 'person',
-    }));
+  /** Why the live read failed, for the notice that stands in for the conversation and reviewers. `null` when it loaded. */
+  get liveFailure(): string | null {
+    return this.live.status === 'failed' ? this.live.message : null;
+  }
+
+  /** Issue comments and submitted reviews, oldest first. `null` when the live read failed. */
+  get conversation(): PullConversationSummary | null {
+    if (this.live.status === 'failed') return null;
+    return new PullConversation({
+      details: this.live.details,
+      now: this.now,
+    }).summary();
+  }
+
+  /** Who is asked to review and who has, with each reviewer's latest state. `null` when the live read failed. */
+  get reviewers(): PullReviewer[] | null {
+    if (this.live.status === 'failed') return null;
+    return new PullReviewers({
+      details: this.live.details,
+      botVerdict: this.found.pull.botReview,
+    }).list();
+  }
+
+  /** The issues the pull request closes, read live or from the stored feed, each with the epic and initiative that own it. */
+  get linkedTickets(): LinkedTicket[] {
+    return this.tickets;
   }
 
   get githubUrl(): string {

@@ -6,7 +6,7 @@ import { HttpObjectives, type ObjectivesClient } from '#lib/api/objectives.ts';
 import {
   OrphanActions,
   type OrphanResult,
-} from '#lib/objectives/orphan-actions.ts';
+} from '#lib/objectives/orphans/orphan-actions.ts';
 
 export const orphanResolutionActionPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,

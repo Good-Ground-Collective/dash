@@ -3,10 +3,21 @@ import { z } from 'zod';
 import type { GithubFeed } from '#lib/api/github-feed-contracts.ts';
 import { HttpGithubFeed } from '#lib/api/github-feed.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { PullLinkedTickets } from '#lib/pull-view/pull-linked-tickets.ts';
 import type {
   FoundPull,
+  LinkedTicket,
+  PullLiveState,
   PullViewState,
 } from '#lib/pull-view/pull-view-types.ts';
+import {
+  MissionControlPullLiveReader,
+  type PullLiveReader,
+} from '#lib/server/pull-view/pull-live-reader.ts';
+import {
+  MissionControlObjectivePageReads,
+  type ObjectivePageReads,
+} from '#lib/server/objectives/objective-page-reads.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
@@ -21,13 +32,17 @@ export const pullViewLoaderPropsSchema = z.object({
 export type PullViewLoaderProps = z.input<typeof pullViewLoaderPropsSchema>;
 
 export type PullViewPageEvent = AuthPageLoadEvent &
-  Pick<ServerLoadEvent, 'params'>;
+  Pick<ServerLoadEvent, 'params' | 'url'>;
 
 export interface PullViewPageData {
   pull: PullViewState;
+  /** The conversation, read live. `failed` for any refusal, so the stored facts still render. `null` when the feed did not load. */
+  live: PullLiveState | null;
+  /** The issues the pull request closes, each with the epic and initiative that own it. A failed or skipped objectives read leaves the issues without placements. */
+  linkedTickets: LinkedTicket[];
 }
 
-/** Reads one pull request for its page from the stored feed. A failed read never fails the page. */
+/** Reads one pull request for its page from the stored feed, and its conversation live. A failed read never fails the page. */
 export interface PullViewLoader {
   /** `/github/pulls/[id]`, for a signed-in person. Answers 404 for a pull request that isn't in their feed. */
   readonly pull: (event: PullViewPageEvent) => Promise<PullViewPageData>;
@@ -35,9 +50,17 @@ export interface PullViewLoader {
 
 export class MissionControlPullViewLoader implements PullViewLoader {
   private readonly apiBaseUrl: string;
+  private readonly liveReader: PullLiveReader;
+  private readonly objectiveReads: ObjectivePageReads;
 
   constructor(props: PullViewLoaderProps) {
     this.apiBaseUrl = pullViewLoaderPropsSchema.parse(props).apiBaseUrl;
+    this.liveReader = new MissionControlPullLiveReader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
+    this.objectiveReads = new MissionControlObjectivePageReads({
+      apiBaseUrl: this.apiBaseUrl,
+    });
   }
 
   readonly pull = async (
@@ -48,13 +71,37 @@ export class MissionControlPullViewLoader implements PullViewLoader {
     const id = event.params['id'];
     if (id === undefined) error(404, notInFeed);
 
-    const feed = await this.feed(event);
-    if (feed === null) return { pull: { status: 'failed' } };
+    const [feed, live] = await Promise.all([
+      this.feed(event),
+      this.liveReader.read({
+        fetch: event.fetch,
+        id,
+      }),
+    ]);
+    if (feed === null) {
+      return { pull: { status: 'failed' }, live: null, linkedTickets: [] };
+    }
 
     const found = MissionControlPullViewLoader.find({ feed, id });
     if (found === null) error(404, notInFeed);
-    return { pull: { status: 'loaded', found } };
+
+    const linkedTickets = await this.linkedTickets({ event, found, live });
+    return { pull: { status: 'loaded', found }, live, linkedTickets };
   };
+
+  /** The objectives are only read when the pull request closes an issue, since nothing else needs them. */
+  private async linkedTickets(props: {
+    event: PullViewPageEvent;
+    found: FoundPull;
+    live: PullLiveState;
+  }): Promise<LinkedTicket[]> {
+    const { event, found, live } = props;
+    const issues = PullLinkedTickets.issuesOf({ found, live });
+    if (issues.length === 0) return [];
+
+    const objectives = await this.objectiveReads.everyObjective(event);
+    return new PullLinkedTickets({ found, live, objectives }).list();
+  }
 
   /** `null` when Mission Control could not send the feed. */
   private async feed(event: AuthPageLoadEvent): Promise<GithubFeed | null> {

@@ -17,6 +17,18 @@ class PullPage {
     );
   }
 
+  static async details(name: string): Promise<void> {
+    await page.request.post(
+      `${missionControl}/integrations/github/__stub/pull-details?name=${name}`,
+    );
+  }
+
+  static async objectives(name: string): Promise<void> {
+    await page.request.post(
+      `${missionControl}/objectives/__stub/scenario?name=${name}`,
+    );
+  }
+
   static async open(id: string): Promise<void> {
     await page.goto(`/github/pulls/${encodeURIComponent(id)}`);
   }
@@ -46,6 +58,8 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
 test.beforeEach(async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await PullPage.scenario('populated');
+  await PullPage.details('normal');
+  await PullPage.objectives('populated');
 });
 
 test('a review request shows its title, chips, group, checks and reviewers', async () => {
@@ -73,9 +87,6 @@ test('a review request shows its title, chips, group, checks and reviewers', asy
 
   const checks = page.getByRole('region', { name: 'Checks', exact: true });
   await expect(checks).toContainText('Passing');
-  await expect(
-    page.getByRole('region', { name: 'Requested reviewers' }),
-  ).toContainText('ada');
   await expect(
     page.getByRole('link', { name: '← Review requests' }),
   ).toHaveAttribute('href', '/github?tab=review');
@@ -157,4 +168,166 @@ test('at 390 px nothing scrolls sideways and the controls are comfortable to tap
   const box = await modal.boundingBox();
   expect(box?.width ?? 0).toBeGreaterThanOrEqual(phone.width - 1);
   await page.keyboard.press('Escape');
+});
+
+test('the conversation lists comments and reviews oldest first, as text', async () => {
+  await PullPage.open(reviewRequest);
+
+  const conversation = page.getByRole('region', { name: 'Conversation' });
+  const entries = conversation.getByRole('listitem');
+  await expect(entries).toHaveCount(4);
+  await expect(entries.nth(0)).toContainText('grace');
+  await expect(entries.nth(0)).toContainText('<b>not bold</b>');
+  await expect(entries.nth(0).locator('b')).toHaveCount(0);
+  await expect(entries.nth(1)).toContainText('review-bot');
+  await expect(entries.nth(1)).toContainText('Commented');
+  await expect(entries.nth(2)).toContainText('ada');
+  await expect(entries.nth(3)).toContainText('Approved');
+  await expect(entries.nth(0).locator('time')).toHaveAttribute(
+    'datetime',
+    /^\d{4}-/u,
+  );
+  await expect(
+    entries.nth(0).getByRole('link', { name: /^Comment on GitHub/u }),
+  ).toHaveAttribute(
+    'href',
+    'https://github.com/acme-labs/api/pull/405#issuecomment-1',
+  );
+  await expect(
+    conversation.getByText(
+      'GitHub has more on this pull request than Dash shows',
+    ),
+  ).toHaveCount(0);
+});
+
+test('the reviewers panel shows who is asked and who reviewed, marking the bot', async () => {
+  await PullPage.open(reviewRequest);
+
+  const reviewers = page.getByRole('region', { name: 'Reviewers' });
+  const row = (name: string) =>
+    reviewers.getByRole('listitem').filter({ hasText: name });
+  await expect(row('ada')).toContainText('Requested');
+  await expect(row('acme-labs/platform')).toContainText('team');
+  await expect(row('linus')).toHaveCount(2);
+  await expect(row('linus').first()).toContainText('Requested');
+  await expect(row('linus').last()).toContainText('Approved');
+  await expect(row('linus').last()).not.toContainText('bot');
+  await expect(row('review-bot')).toContainText('bot');
+  await expect(row('review-bot')).toContainText('Commented');
+});
+
+test('a truncated conversation says where to read the rest', async () => {
+  await PullPage.details('truncated');
+  await PullPage.open(reviewRequest);
+
+  await expect(
+    page.getByText(
+      'GitHub has more on this pull request than Dash shows. See the rest on GitHub.',
+    ),
+  ).toBeVisible();
+});
+
+for (const [name, message] of [
+  ['failing', 'GitHub is not answering right now.'],
+  ['rate-limited', 'GitHub rate-limited the read. Try again in a minute.'],
+] as const) {
+  test(`a live read that is ${name} shows the notice in place of the panels and keeps the stored facts`, async () => {
+    await PullPage.details(name);
+
+    const response = await page.goto(
+      `/github/pulls/${encodeURIComponent(reviewRequest)}`,
+    );
+
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('status')).toContainText(message);
+    await expect(
+      page.getByRole('region', { name: 'Conversation' }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Reviewers' })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Drop the legacy export job',
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Checks', exact: true }),
+    ).toBeVisible();
+  });
+}
+
+test('at 390 px a long word in the conversation does not scroll the page sideways', async () => {
+  await page.setViewportSize(phone);
+  await PullPage.open(reviewRequest);
+
+  await expect(page.getByText('xxxxxxxxxx')).toBeVisible();
+  expect(await PullPage.overflow()).toBeLessThanOrEqual(0);
+  const links = page.getByRole('link', {
+    name: /^(Comment|Review) on GitHub/u,
+  });
+  await expect(links).toHaveCount(4);
+  for (const link of await links.all()) {
+    await TapTargets.expectTallEnough(link);
+  }
+});
+
+test('the linked ticket panel places a closing issue under its epic and initiative, and leaves an unplaced one as a link', async () => {
+  await PullPage.open(reviewRequest);
+
+  const panel = page.getByRole('region', { name: 'Linked ticket' });
+  const placed = panel.locator('[data-ticket="acme-labs/api#101"]');
+  await expect(
+    placed.getByRole('link', { name: /Rate-limit sign-in attempts/u }),
+  ).toHaveAttribute('href', 'https://github.com/acme-labs/api/issues/101');
+  await expect(placed).toContainText('acme-labs/api #101');
+  const epic = placed.locator('[data-kind="epic"]');
+  await expect(
+    epic.getByRole('link', { name: 'Sign-in with passkeys' }),
+  ).toHaveAttribute('href', /\/issues\/10$/u);
+  await expect(
+    epic.getByRole('link', { name: 'Sign-in with passkeys' }),
+  ).toHaveAttribute('target', '_blank');
+  await expect(epic.locator('.visually-hidden')).toHaveText('(opens GitHub)');
+  await expect(epic.locator('[data-count="done"]')).toBeVisible();
+  const initiative = placed.locator('[data-kind="initiative"]');
+  await expect(
+    initiative.getByRole('link', { name: 'Public launch' }),
+  ).toHaveAttribute('href', 'https://github.com/orgs/acme-labs/projects/1');
+
+  const unplaced = panel.locator('[data-ticket="acme-labs/api#9001"]');
+  await expect(unplaced).toContainText('Retire the export job');
+  await expect(unplaced.locator('[data-kind]')).toHaveCount(0);
+});
+
+test('a pull request that closes nothing says there is no linked ticket', async () => {
+  await PullPage.open(myPullRequest);
+
+  await expect(
+    page.getByRole('region', { name: 'Linked ticket' }),
+  ).toContainText('No linked ticket.');
+});
+
+test('objectives that did not load leave the issue links without placements', async () => {
+  await PullPage.objectives('failing');
+  await PullPage.open(reviewRequest);
+
+  const panel = page.getByRole('region', { name: 'Linked ticket' });
+  await expect(
+    panel.getByRole('link', { name: /Rate-limit sign-in attempts/u }),
+  ).toBeVisible();
+  await expect(panel.locator('[data-kind]')).toHaveCount(0);
+});
+
+test('at 390 px the linked ticket panel does not scroll sideways and its links are comfortable to tap', async () => {
+  await page.setViewportSize(phone);
+  await PullPage.open(reviewRequest);
+
+  const panel = page.getByRole('region', { name: 'Linked ticket' });
+  await expect(panel).toContainText('Sign-in with passkeys');
+  expect(await PullPage.overflow()).toBeLessThanOrEqual(0);
+  for (const link of await panel.getByRole('link').all()) {
+    await TapTargets.expectTallEnough(link);
+  }
 });

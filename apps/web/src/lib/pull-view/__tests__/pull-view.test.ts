@@ -7,7 +7,12 @@ const now = new Date('2026-11-27T12:00:00Z');
 
 class Views {
   static of(found: FoundPull): PullView {
-    return new PullView({ found, now });
+    return new PullView({
+      found,
+      now,
+      live: { status: 'failed', message: 'not read' },
+      linkedTickets: [],
+    });
   }
 
   static review(overrides: Parameters<typeof SampleFeed.pull>[0] = {}) {
@@ -166,18 +171,41 @@ describe('PullView checks summary and failing checks', () => {
     });
     expect(passing.checks.failing).toBeNull();
   });
+});
 
-  it('lists the requested reviewers as stored, telling teams from people', () => {
-    const view = Views.review({
-      requestedReviewers: [
-        { kind: 'user', name: 'ada' },
-        { kind: 'team', name: 'acme-labs/platform' },
-      ],
+describe('PullView live details', () => {
+  it('has no conversation or reviewers, and says why, when the live read failed', () => {
+    const view = Views.review();
+
+    expect(view.conversation).toBeNull();
+    expect(view.reviewers).toBeNull();
+    expect(view.liveFailure).toBe('not read');
+  });
+
+  it('words the conversation and reviewers from the live details', () => {
+    const view = new PullView({
+      found: { source: 'review', pull: SampleFeed.pull() },
+      now,
+      live: {
+        status: 'loaded',
+        details: {
+          id: 'PR_1',
+          connectionKind: 'guest',
+          comments: [],
+          reviews: [],
+          reviewers: [],
+          requestedReviewers: [{ kind: 'team', name: 'acme-labs/platform' }],
+          closingIssues: [],
+          truncated: true,
+        },
+      },
+      linkedTickets: [],
     });
 
-    expect(view.reviewers).toEqual([
-      { name: 'ada', kind: 'person' },
-      { name: 'acme-labs/platform', kind: 'team' },
+    expect(view.liveFailure).toBeNull();
+    expect(view.conversation).toEqual({ entries: [], truncated: true });
+    expect(view.reviewers?.map((reviewer) => reviewer.name)).toEqual([
+      'acme-labs/platform',
     ]);
   });
 });
