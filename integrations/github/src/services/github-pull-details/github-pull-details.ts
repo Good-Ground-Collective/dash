@@ -21,6 +21,7 @@ import {
   AppGithubGraphql,
   type GithubGraphql,
 } from '#src/services/github-graphql/github-graphql.ts';
+import { nestedPullRequestForbidden } from '#src/services/github-graphql/github-nested-tolerance.ts';
 import { GithubReadBudget } from '#src/services/github-read-budget/github-read-budget.ts';
 
 const missingRepositoryErrors = new Set(['NOT_FOUND']);
@@ -64,6 +65,7 @@ export class GithubPullDetails implements PullRequestDetailsReader {
             query: githubPullDetailsQuery,
             variables: { owner, name, number: parsed.number },
             tolerate: missingRepositoryErrors,
+            tolerateNested: nestedPullRequestForbidden,
           }),
         ),
       ),

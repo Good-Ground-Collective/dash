@@ -60,6 +60,7 @@ const notModifiedSchema = z.object({
 interface Remembered {
   etag: string;
   body: unknown;
+  headers: GithubResponseHeaders;
 }
 
 interface Answer {
@@ -71,7 +72,8 @@ interface Answer {
  * Sends each read with the `ETag` of the last answer to it as `If-None-Match`, and answers
  * 304 from that remembered answer, which GitHub does not count against the token's rate
  * limit. Answers are remembered in memory under their scope, route and parameters, so a
- * restart only costs one full read of each.
+ * restart only costs one full read of each. A 304 answers with the headers of the answer it
+ * replays, such as `link`, overlaid with the ones it came with.
  */
 export class EtagGithubConditionalReads implements GithubConditionalReads {
   private readonly transport: GithubGuestTransport;
@@ -147,7 +149,10 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
           if (notModified.success && known !== undefined) {
             return {
               body: known.body,
-              headers: notModified.data.response?.headers ?? {},
+              headers: {
+                ...known.headers,
+                ...notModified.data.response?.headers,
+              },
             };
           }
           throw error;
@@ -173,7 +178,11 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
       return;
     }
     this.remembered.delete(props.key);
-    this.remembered.set(props.key, { etag: etag.data, body: props.body });
+    this.remembered.set(props.key, {
+      etag: etag.data,
+      body: props.body,
+      headers: props.headers,
+    });
     for (const oldest of this.remembered.keys()) {
       if (this.remembered.size <= this.maxEntries) {
         break;

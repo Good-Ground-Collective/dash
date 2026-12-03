@@ -7,13 +7,15 @@ import type {
 } from '#src/contracts/github-activity-response.ts';
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
+import type { GithubNestedTolerance } from '#src/services/github-graphql/github-nested-tolerance.ts';
 import { GithubGraphqlTransport } from '#src/services/github-graphql/github-graphql-transport.ts';
 
-/** One GraphQL request. Errors whose `type` is in `tolerate`, such as a missing repository, leave the rest of the data usable. */
+/** One GraphQL request. Errors whose `type` is in `tolerate`, such as a missing repository, leave the rest of the data usable, as do those `tolerateNested` accepts at their depth. */
 export type GraphqlCall = (call: {
   query: string;
   variables: GithubGraphqlVariables;
   tolerate?: ReadonlySet<string>;
+  tolerateNested?: GithubNestedTolerance;
 }) => Promise<GithubGraphqlData>;
 
 export interface GithubGraphql {

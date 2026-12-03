@@ -1,10 +1,14 @@
 import type {
+  PullRequestClosingIssue,
   PullRequestDetails,
   PullRequestPerson,
   PullRequestReviewState,
 } from '@dash/integrations-core';
 
-import type { GithubPullDetailsNode } from '#src/contracts/github-pull-details/github-pull-details-response.ts';
+import type {
+  GithubClosingIssues,
+  GithubPullDetailsNode,
+} from '#src/contracts/github-pull-details/github-pull-details-response.ts';
 
 const ghost = 'ghost';
 
@@ -52,14 +56,9 @@ export class GithubPullDetailsRecords {
       ).flatMap(({ requestedReviewer }) =>
         requestedReviewer === null ? [] : [requestedReviewer],
       ),
-      closingIssues: GithubPullDetailsRecords.nodesOf(
+      closingIssues: GithubPullDetailsRecords.closingIssues(
         node.closingIssuesReferences,
-      ).map((issue) => ({
-        repository: issue.repository.nameWithOwner,
-        number: issue.number,
-        title: issue.title,
-        url: issue.url,
-      })),
+      ),
       truncated: [
         node.comments,
         node.reviews,
@@ -70,16 +69,28 @@ export class GithubPullDetailsRecords {
     };
   }
 
-  private static nodesOf<Node>(connection: Counted<Node> | null): Node[] {
-    return (connection?.nodes ?? []).filter((node) => node !== null);
+  /** The closing issues that came back; a node GitHub nulled, such as an issue in a repository the token cannot read, is dropped. */
+  static closingIssues(
+    connection: GithubClosingIssues,
+  ): PullRequestClosingIssue[] {
+    return GithubPullDetailsRecords.nodesOf(connection).map((issue) => ({
+      repository: issue.repository.nameWithOwner,
+      number: issue.number,
+      title: issue.title,
+      url: issue.url,
+    }));
   }
 
   /** More exist than came back, counted before pending reviews are dropped. */
-  private static isTruncated(connection: Counted<unknown> | null): boolean {
+  static isTruncated(connection: Counted<unknown> | null): boolean {
     return (
       connection !== null &&
       connection.totalCount > (connection.nodes?.length ?? 0)
     );
+  }
+
+  private static nodesOf<Node>(connection: Counted<Node> | null): Node[] {
+    return (connection?.nodes ?? []).filter((node) => node !== null);
   }
 
   private static person(

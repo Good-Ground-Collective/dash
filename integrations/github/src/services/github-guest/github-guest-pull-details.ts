@@ -1,0 +1,197 @@
+import {
+  type GuestPullRequestDetailsQuery,
+  guestPullRequestDetailsQuerySchema,
+  type GuestPullRequestDetailsReader,
+  PullRequestForbiddenError,
+  PullRequestNotFoundError,
+  type PullRequestDetails,
+  type PullRequestReview,
+  type PullRequestReviewer,
+} from '@dash/integrations-core';
+import { z } from 'zod';
+
+import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
+import {
+  githubGuestCommentsSchema,
+  githubGuestRequestedReviewersSchema,
+  githubGuestReviewsSchema,
+} from '#src/contracts/github-guest/github-guest-pull-details-response.ts';
+import { githubLastPageSchema } from '#src/contracts/github-guest/github-response-headers.ts';
+import { githubPullDetailsConversationLimit } from '#src/contracts/github-pull-details/github-pull-details-query.ts';
+import { GithubGraphqlError } from '#src/errors.ts';
+import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
+import type { GuestGraphql } from '#src/services/github-guest/github-guest-graphql.ts';
+import type { GithubGuestRoute } from '#src/services/github-guest/github-guest-transport.ts';
+
+const pageSize = 100;
+
+const githubGuestPullDetailsPropsSchema = z.object({
+  reads: z.custom<GithubConditionalReads>(),
+  graphql: z.custom<GuestGraphql>(),
+});
+
+/** A list as far as the read needed it, and whether GitHub has more of it than that. */
+interface Newest<Item> {
+  items: Item[];
+  truncated: boolean;
+}
+
+/**
+ * A pull request's conversation, reviewers and linked issues, read with a person's own token
+ * and rejecting as `GuestPullRequestDetailsReader` says. Comments, reviews and requested
+ * reviewers are conditional GETs, so what GitHub says has not changed costs none of the
+ * token's rate limit. GitHub lists comments and reviews oldest first, 100 to a page, so the
+ * newest 50 are on the last page, which is read too, with the page before it when the last
+ * holds fewer than 50. The issues the pull request closes come from `GuestGraphql`, which
+ * spends GraphQL points on every read, so callers cache the details.
+ */
+export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
+  private readonly reads: GithubConditionalReads;
+  private readonly graphql: GuestGraphql;
+
+  constructor(props: z.input<typeof githubGuestPullDetailsPropsSchema>) {
+    const parsed = githubGuestPullDetailsPropsSchema.parse(props);
+    this.reads = parsed.reads;
+    this.graphql = parsed.graphql;
+  }
+
+  async read(query: GuestPullRequestDetailsQuery): Promise<PullRequestDetails> {
+    const parsed = guestPullRequestDetailsQuerySchema.parse(query);
+    const [owner = '', repo = ''] = parsed.repository.split('/');
+    const target = { owner, repo, number: parsed.number };
+
+    const [comments, reviews, requested, closing] =
+      await GithubGuestPullDetails.guarded(parsed, async () =>
+        Promise.all([
+          this.newest({
+            query: parsed,
+            route: 'GET /repos/{owner}/{repo}/issues/{number}/comments',
+            parameters: target,
+            schema: githubGuestCommentsSchema,
+          }),
+          this.newest({
+            query: parsed,
+            route: 'GET /repos/{owner}/{repo}/pulls/{number}/reviews',
+            parameters: target,
+            schema: githubGuestReviewsSchema,
+          }),
+          this.requestedReviewers({ query: parsed, parameters: target }),
+          this.graphql.closingIssues({
+            token: parsed.token,
+            repository: parsed.repository,
+            number: parsed.number,
+          }),
+        ]),
+      );
+    if (closing === null) {
+      throw new PullRequestNotFoundError(parsed);
+    }
+
+    return {
+      comments: comments.items.slice(-githubPullDetailsConversationLimit),
+      reviews: reviews.items.slice(-githubPullDetailsConversationLimit),
+      reviewers: GithubGuestPullDetails.latestOpinionated(reviews.items),
+      requestedReviewers: requested.items,
+      closingIssues: closing.closingIssues,
+      truncated: [comments, reviews, requested, closing].some(
+        ({ truncated }) => truncated,
+      ),
+    };
+  }
+
+  private async requestedReviewers(props: {
+    query: GuestPullRequestDetailsQuery;
+    parameters: { owner: string; repo: string; number: number };
+  }) {
+    const { data, headers } = await this.reads.get({
+      scope: props.query.connectionId,
+      route: 'GET /repos/{owner}/{repo}/pulls/{number}/requested_reviewers',
+      parameters: { ...props.parameters, per_page: pageSize },
+      token: props.query.token,
+      schema: githubGuestRequestedReviewersSchema,
+    });
+    return {
+      items: data,
+      truncated: GithubGuestPullDetails.lastPageOf(headers['link']) > 1,
+    };
+  }
+
+  private async newest<Item>(props: {
+    query: GuestPullRequestDetailsQuery;
+    route: GithubGuestRoute;
+    parameters: { owner: string; repo: string; number: number };
+    schema: z.ZodType<Item[]>;
+  }): Promise<Newest<Item>> {
+    const page = async (number: number) =>
+      this.reads.get({
+        scope: props.query.connectionId,
+        route: props.route,
+        parameters: { ...props.parameters, per_page: pageSize, page: number },
+        token: props.query.token,
+        schema: props.schema,
+      });
+
+    const first = await page(1);
+    const lastPage = GithubGuestPullDetails.lastPageOf(first.headers['link']);
+    if (lastPage < 2) {
+      return {
+        items: first.data,
+        truncated: first.data.length > githubPullDetailsConversationLimit,
+      };
+    }
+
+    const last = await page(lastPage);
+    if (last.data.length >= githubPullDetailsConversationLimit) {
+      return { items: last.data, truncated: true };
+    }
+    const before = lastPage === 2 ? first : await page(lastPage - 1);
+    return { items: [...before.data, ...last.data], truncated: true };
+  }
+
+  private static lastPageOf(link: string | number | undefined): number {
+    return githubLastPageSchema.safeParse(link).data ?? 1;
+  }
+
+  /** Each reviewer's latest review that took a stand, as the owned read's `latestOpinionatedReviews` gives them. */
+  private static latestOpinionated(
+    reviews: readonly PullRequestReview[],
+  ): PullRequestReviewer[] {
+    const latest = new Map<string, PullRequestReviewer>();
+    for (const review of reviews) {
+      if (review.state !== 'COMMENTED') {
+        latest.set(review.author.login.toLowerCase(), {
+          login: review.author.login,
+          state: review.state,
+          submittedAt: review.submittedAt,
+        });
+      }
+    }
+    return [...latest.values()];
+  }
+
+  /** A 403 is the token lacking the permission, and a 404 a pull request the token cannot see. Rate limiting, a rejected token and an unavailable GitHub arrive already translated, and any other failure passes through. */
+  private static async guarded<T>(
+    query: GuestPullRequestDetailsQuery,
+    read: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await read();
+    } catch (error) {
+      const status = githubErrorStatusSchema.safeParse(error).data?.status;
+      if (status === 404) {
+        throw new PullRequestNotFoundError(query);
+      }
+      if (
+        status === 403 ||
+        (error instanceof GithubGraphqlError &&
+          error.types.includes('FORBIDDEN'))
+      ) {
+        throw new PullRequestForbiddenError({
+          repository: query.repository,
+          cause: error,
+        });
+      }
+      throw error;
+    }
+  }
+}

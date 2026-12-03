@@ -266,3 +266,54 @@ describe('GithubPullDetails HTTP failures', () => {
     );
   });
 });
+
+describe('GithubPullDetails FORBIDDEN depth', () => {
+  const message = 'Resource not accessible by integration';
+  const issues = ['repository', 'pullRequest', 'closingIssuesReferences'];
+  const rateLimit = PullDetailsNodes.RATE_LIMIT;
+
+  it.each([
+    { name: 'at the repository', path: ['repository'] },
+    { name: 'at the pull request', path: ['repository', 'pullRequest'] },
+  ])('rejects a FORBIDDEN $name as forbidden', async ({ path }) => {
+    const { details } = serving({
+      data: { rateLimit, repository: null },
+      errors: [{ type: 'FORBIDDEN', message, path }],
+    });
+
+    await expect(details.read(query)).rejects.toBeInstanceOf(
+      PullRequestForbiddenError,
+    );
+  });
+
+  it('drops a closing issue the App cannot see and returns the rest', async () => {
+    const closing = connection([PullDetailsNodes.issue(), null], 2);
+    const { details } = serving({
+      data: {
+        rateLimit,
+        repository: {
+          pullRequest: pullRequest({ closingIssuesReferences: closing }),
+        },
+      },
+      errors: [{ type: 'FORBIDDEN', message, path: [...issues, 'nodes', 1] }],
+    });
+
+    const result = await details.read(query);
+
+    expect(result.closingIssues.map(({ number }) => number)).toEqual([3]);
+    expect(result.comments).toHaveLength(2);
+    expect(result.truncated).toBe(false);
+  });
+
+  it('treats a nulled closing issues connection as having none', async () => {
+    const nulled = pullRequest({ closingIssuesReferences: null });
+    const { details } = serving({
+      data: { rateLimit, repository: { pullRequest: nulled } },
+      errors: [{ type: 'FORBIDDEN', message, path: issues }],
+    });
+
+    await expect(details.read(query)).resolves.toMatchObject({
+      closingIssues: [],
+    });
+  });
+});
