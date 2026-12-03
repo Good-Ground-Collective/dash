@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
+  import { SvelteMap } from 'svelte/reactivity';
   import {
     accountParam,
     GithubFeedView,
@@ -17,6 +18,10 @@
   import FeedGroupCard from '#lib/github-feed-ui/FeedGroupCard.svelte';
   import FeedNotice from '#lib/github-feed-ui/FeedNotice.svelte';
   import GithubTabs from '#lib/github-feed-ui/GithubTabs.svelte';
+  import {
+    ReviewQueueLayout,
+    type SnoozeOverride,
+  } from '#lib/review-queue/review-queue-layout.ts';
   import ReviewQueueList from '#lib/review-queue-ui/ReviewQueueList.svelte';
   import type { PageProps } from './$types';
 
@@ -25,6 +30,7 @@
   const liveEvents = getLiveEventStream();
 
   let now = $state(new Date());
+  const overrides = new SvelteMap<string, SnoozeOverride>();
 
   let view = $derived.by(() => {
     // Reading `now` re-derives the view on each clock tick so relative times stay current.
@@ -37,6 +43,33 @@
           now,
         })
       : null;
+  });
+
+  /** The tab links, with the Review requests count following the person's own snoozes before the feed catches up. */
+  let tabs = $derived(
+    view === null
+      ? []
+      : view.tabs.map((tab) =>
+          tab.key === 'review'
+            ? {
+                ...tab,
+                count: ReviewQueueLayout.groupedCount({
+                  queue: view.reviewQueue(),
+                  overrides,
+                  now,
+                }),
+              }
+            : tab,
+        ),
+  );
+
+  $effect(() => {
+    if (view === null) return;
+    const settled = ReviewQueueLayout.settledIds({
+      queue: view.reviewQueue(),
+      overrides,
+    });
+    for (const id of settled) overrides.delete(id);
   });
 
   let onReviewTab = $derived(
@@ -102,7 +135,7 @@
     {#if view.status === 'first-sync'}
       <FeedNotice kind="first-sync" />
     {:else}
-      <GithubTabs tabs={view.tabs} />
+      <GithubTabs {tabs} />
       {#if ci !== null}
         <CiDashboard {ci} />
       {:else if view.tab === 'review'}
@@ -110,6 +143,7 @@
           groups={view.groups}
           fromBots={view.botReviewRequests}
           snoozed={view.snoozedReviewRequests}
+          {overrides}
           {now}
           timeZone={data.viewer?.timeZone ?? 'UTC'}
         />

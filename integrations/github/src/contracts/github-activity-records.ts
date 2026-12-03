@@ -104,6 +104,7 @@ export class GithubActivityRecords {
           requestedReviewer === null ? [] : [requestedReviewer],
       ),
       checks: commit?.statusCheckRollup?.summary ?? null,
+      checksUnreadable: false,
       size: {
         additions: node.additions,
         deletions: node.deletions,

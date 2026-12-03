@@ -59,6 +59,7 @@ export class GithubRecordRows {
       authorIsBot: row.authorIsBot,
       headRef: row.headRef,
       headSha: row.headSha,
+      checksUnreadable: row.checksUnreadable,
       additions: row.additions,
       deletions: row.deletions,
       changedFiles: row.changedFiles,

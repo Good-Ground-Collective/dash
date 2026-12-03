@@ -7,9 +7,12 @@ import {
   authorAvatarUrlSchema,
   authorIsBotSchema,
 } from '#lib/api/github-authors/github-author-contract.ts';
+import {
+  checksUnreadableSchema,
+  checkStateSchema,
+  pullRequestChecksSchema,
+} from '#lib/api/github-pull-request-checks/github-pull-request-checks-contract.ts';
 import { snoozeFields } from '#lib/api/review-snoozes/snooze-contract.ts';
-
-const checkStateSchema = z.enum(['pending', 'success', 'failure']);
 
 const watchSourceSchema = z.enum(['rule', 'repo']);
 
@@ -119,14 +122,8 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
   requestedReviewers: z.array(
     z.object({ kind: z.enum(['user', 'team']), name: z.string() }),
   ),
-  checks: z
-    .object({
-      state: checkStateSchema,
-      success: z.number().int(),
-      failure: z.number().int(),
-      pending: z.number().int(),
-    })
-    .nullable(),
+  checks: pullRequestChecksSchema,
+  checksUnreadable: checksUnreadableSchema,
   size: z
     .object({
       additions: z.number().int(),

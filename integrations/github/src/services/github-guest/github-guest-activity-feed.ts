@@ -44,6 +44,12 @@ interface PullRead {
   checks: GithubGuestCheck[];
 }
 
+/** The checks found on a head commit. `readable` is false when either read is refused, or when the check runs read is absent (404) but the statuses read is not. */
+interface HeadChecks {
+  checks: GithubGuestCheck[];
+  readable: boolean;
+}
+
 /**
  * A person's work in one organization, read with their classic token and nothing else:
  * - the open pull requests that ask for their review (`review-requested:@me`);
@@ -154,13 +160,14 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         repo,
         pullNumber: item.number,
       });
-      const checks = await this.checks({
+      const { checks, readable } = await this.checks({
         query: props.query,
         fullName: pull.repository.fullName,
         sha: pull.headSha,
       });
       const pullRequest = pull.pullRequest({
-        checks: GithubGuestCheckRecords.rollup(checks),
+        checks: readable ? GithubGuestCheckRecords.rollup(checks) : null,
+        checksUnreadable: !readable,
         latestReviews,
       });
       reads.push({
@@ -213,29 +220,40 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
     return { issues, repositories: [...repositories.values()] };
   }
 
-  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs appear only when GitHub lets the token read them; a refusal (403 or 404), or a commit GitHub no longer has, shows none instead of failing the poll. */
+  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. `GithubGuestCheckRecords.readable` decides whether the two reads leave the checks known; a refusal is never taken for none. Neither fails the poll. */
   private async checks(props: {
     query: GuestActivityQuery;
     fullName: string;
     sha: string;
-  }): Promise<GithubGuestCheck[]> {
+  }): Promise<HeadChecks> {
     const [owner = '', repo = ''] = props.fullName.split('/');
     const parameters = { owner, repo, ref: props.sha, per_page: 100 };
     const [runs, statuses] = await Promise.all([
-      this.getOrNothing({
-        query: props.query,
+      this.reads.getOrRefusal({
+        scope: props.query.connectionId,
         route: 'GET /repos/{owner}/{repo}/commits/{ref}/check-runs',
         parameters,
+        token: props.query.token,
         schema: githubGuestCheckRunsSchema,
       }),
-      this.getOrNothing({
-        query: props.query,
+      this.reads.getOrRefusal({
+        scope: props.query.connectionId,
         route: 'GET /repos/{owner}/{repo}/commits/{ref}/status',
         parameters,
+        token: props.query.token,
         schema: githubGuestCommitStatusSchema,
       }),
     ]);
-    return [...(runs ?? []), ...(statuses ?? [])];
+    return {
+      checks: [
+        ...(runs.outcome === 'read' ? runs.data : []),
+        ...(statuses.outcome === 'read' ? statuses.data : []),
+      ],
+      readable: GithubGuestCheckRecords.readable({
+        runs: runs.outcome,
+        statuses: statuses.outcome,
+      }),
+    };
   }
 
   /** The latest run of each workflow on the pull request's head, when it failed. */

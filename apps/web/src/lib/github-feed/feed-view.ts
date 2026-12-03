@@ -249,6 +249,15 @@ export class GithubFeedView {
       : new Date(Math.max(...times.map((time) => time.getTime())));
   }
 
+  /** The review requests as rows: one list per group, the bot requests and the snoozed ones, as of the view's clock. */
+  reviewQueue(): ReviewQueueRowSet {
+    this.queueRows ??= ReviewQueueRows.of({
+      requests: this.inView(this.feed.reviewRequests),
+      now: this.now ?? new Date(),
+    });
+    return this.queueRows;
+  }
+
   /** The CI tab's figures for the accounts in view, read at `timeZone` as of `now`. */
   ci(props: { timeZone?: string; now?: Date } = {}): CiView {
     return new CiView({
@@ -287,14 +296,6 @@ export class GithubFeedView {
     return items
       .filter((item) => item.connectionIds.some((id) => ids.has(id)))
       .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-  }
-
-  private reviewQueue(): ReviewQueueRowSet {
-    this.queueRows ??= ReviewQueueRows.of({
-      requests: this.inView(this.feed.reviewRequests),
-      now: this.now ?? new Date(),
-    });
-    return this.queueRows;
   }
 
   private groupsOf(tab: GithubTabKey): FeedGroup[] {

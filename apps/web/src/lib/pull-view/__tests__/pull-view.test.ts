@@ -171,6 +171,19 @@ describe('PullView checks summary and failing checks', () => {
     });
     expect(passing.checks.failing).toBeNull();
   });
+
+  it('says the checks cannot be read, not that there are none, when GitHub refused them', () => {
+    const view = Views.review({ checks: null, checksUnreadable: true });
+
+    expect(view.checks).toEqual({
+      headline: "Checks can't be read with this token",
+      counts: [],
+      failing: null,
+    });
+    expect(view.badges.map((badge) => badge.label)).toContain(
+      'Checks unreadable',
+    );
+  });
 });
 
 describe('PullView live details', () => {

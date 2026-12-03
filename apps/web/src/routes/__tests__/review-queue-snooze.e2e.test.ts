@@ -150,6 +150,24 @@ test('the Snoozed section is collapsed, shows when each request wakes, and the t
   await expect(Snooze.section()).toContainText(/Wakes in 2 hours/u);
 });
 
+test('the Review requests count follows a snooze and an unsnooze at once, with no reload', async () => {
+  await expect(Snooze.reviewTab()).toHaveText(
+    /^Review requests\s*4\s*in total$/u,
+  );
+
+  await Snooze.snoozeFirstForTwoHours();
+  await expect(Snooze.reviewTab()).toHaveText(
+    /^Review requests\s*3\s*in total$/u,
+  );
+
+  await Snooze.openSection();
+  await page.getByRole('button', { name: `Unsnooze ${firstTitle}` }).click();
+  await expect(Snooze.group('Needs a human')).toContainText(firstTitle);
+  await expect(Snooze.reviewTab()).toHaveText(
+    /^Review requests\s*4\s*in total$/u,
+  );
+});
+
 test('Unsnooze returns the request to its group', async () => {
   await Snooze.snoozeFirstForTwoHours();
   await Snooze.openSection();
@@ -176,6 +194,9 @@ test('a failed snooze leaves the row in place with an alert', async () => {
   );
   await expect(Snooze.group('Needs a human')).toContainText(firstTitle);
   await expect(Snooze.section()).toHaveCount(0);
+  await expect(Snooze.reviewTab()).toHaveText(
+    /^Review requests\s*4\s*in total$/u,
+  );
 
   await page.request.post(
     `${missionControl}/integrations/github/__stub/snooze-refuse?on=false`,

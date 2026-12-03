@@ -73,6 +73,7 @@ export class FeedView {
           kind: request.reviewerKind,
           name: request.reviewer,
         })),
+      checksUnreadable: record.checksUnreadable,
       checks:
         checks === undefined
           ? null
