@@ -6,7 +6,9 @@ import {
   CapabilitySet,
   InMemoryIntegrationRegistry,
   guestActivityFeedCapability,
+  guestPullRequestDetailsCapability,
   type Integration,
+  pullRequestDetailsCapability,
 } from '@dash/integrations-core';
 
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -17,6 +19,9 @@ import {
   InMemoryLinkedAccountRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
+import { FakeGuestPullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-guest-pull-details.ts';
+import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
+import { InMemoryPullDetails } from '#src/github-feed/__tests__/support/pull-details/in-memory-pull-details.ts';
 import { FakeCheckJobLogs } from '#src/github-feed/__tests__/support/fake-check-job-logs.ts';
 import {
   FakeActivityFeed,
@@ -37,7 +42,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
-/** Offers the fake activity feeds and check job logs as the `github` provider. */
+/** Offers the fake activity feeds, check job logs and pull request details as the `github` provider. */
 class FakeIntegration implements Integration {
   readonly id = 'github';
   readonly provider = 'github';
@@ -47,11 +52,15 @@ class FakeIntegration implements Integration {
     feed: FakeActivityFeed;
     jobs: FakeCheckJobLogs;
     guestFeed: FakeGuestActivityFeed;
+    pullDetails: FakePullDetails;
+    guestPullDetails: FakeGuestPullDetails;
   }) {
     this.capabilities = CapabilitySet.empty()
       .with(activityFeedCapability, props.feed)
       .with(checkJobLogsCapability, props.jobs)
-      .with(guestActivityFeedCapability, props.guestFeed);
+      .with(guestActivityFeedCapability, props.guestFeed)
+      .with(pullRequestDetailsCapability, props.pullDetails)
+      .with(guestPullRequestDetailsCapability, props.guestPullDetails);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -68,6 +77,8 @@ export class GithubFeedHarness {
   readonly feed = new FakeActivityFeed();
   readonly jobs = new FakeCheckJobLogs();
   readonly guestFeed = new FakeGuestActivityFeed();
+  readonly pullDetails = new FakePullDetails();
+  readonly guestPullDetails = new FakeGuestPullDetails();
   readonly guestTokens = new FakeGuestTokens();
   readonly records = new InMemoryGithubRecords();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
@@ -91,6 +102,8 @@ export class GithubFeedHarness {
             feed: this.feed,
             jobs: this.jobs,
             guestFeed: this.guestFeed,
+            pullDetails: this.pullDetails,
+            guestPullDetails: this.guestPullDetails,
           }),
         ],
       }),
@@ -107,6 +120,7 @@ export class GithubFeedHarness {
       linkedAccounts: this.linkedAccounts,
       reader: this.records,
       checkJobs: this.records,
+      targets: new InMemoryPullDetails({ records: this.records }),
       writer: this.records,
       connections: this.connections,
       syncRequests: this.syncRequests,
