@@ -39,6 +39,36 @@ describe('ActivityRecords', () => {
     ]);
   });
 
+  it('stores that a pull request’s checks were unreadable, with no rollup, apart from one with none', () => {
+    const records = Records.of({
+      ...GithubFeedFixtures.activity(),
+      reviewRequests: [
+        GithubFeedFixtures.pullRequest({
+          number: 7,
+          checks: null,
+          checksUnreadable: true,
+        }),
+        GithubFeedFixtures.pullRequest({
+          number: 8,
+          checks: null,
+          checksUnreadable: false,
+        }),
+      ],
+      authoredPullRequests: [],
+    });
+
+    expect(
+      records.pullRequests.map(({ number, checksUnreadable }) => [
+        number,
+        checksUnreadable,
+      ]),
+    ).toEqual([
+      [7, true],
+      [8, false],
+    ]);
+    expect(records.checkRollups).toEqual([]);
+  });
+
   it('stores when each pull request was opened and its merge state', () => {
     const records = Records.of();
 

@@ -204,6 +204,7 @@ describe('GithubGuestActivityFeed checks', () => {
       failure: 1,
       pending: 1,
     });
+    expect(activity.authoredPullRequests[0]?.checksUnreadable).toBe(false);
     expect(activity.checks).toEqual([
       expect.objectContaining({
         subjectKind: 'pull_request',
@@ -228,26 +229,49 @@ describe('GithubGuestActivityFeed checks', () => {
       },
     ]);
   });
+});
 
-  it('shows a pull request with no checks permission as having none', async () => {
-    const acme = new AcmeWidgetsGithub();
-    const refused = {
-      status: 403,
-      body: { message: 'Resource not accessible' },
-    };
-    for (const path of [
-      `${apiRepo}/commits/${headSha}/check-runs`,
-      `${apiRepo}/commits/${headSha}/status`,
-      `${apiRepo}/actions/runs`,
-    ]) {
-      acme.github.on({ method: 'GET', path, reply: refused });
-    }
+describe('GithubGuestActivityFeed checks GitHub does not show', () => {
+  it.each([
+    {
+      name: 'refuses the token everything',
+      reply: {
+        status: 403,
+        body: { message: 'Resource not accessible by personal access token' },
+      },
+      unreadable: true,
+    },
+    {
+      name: 'has no such commit',
+      reply: { status: 404, body: { message: 'Not Found' } },
+      unreadable: false,
+    },
+  ])(
+    'when GitHub $name, shows the checks as unreadable: $unreadable',
+    async ({ reply, unreadable }) => {
+      const acme = new AcmeWidgetsGithub();
+      const head = `${apiRepo}/commits/${headSha}`;
+      acme.github
+        .on({ method: 'GET', path: `${head}/check-runs`, reply })
+        .on({ method: 'GET', path: `${head}/status`, reply })
+        .on({ method: 'GET', path: `${apiRepo}/actions/runs`, reply });
 
-    const activity = await acme.read();
+      const activity = await acme.read();
 
-    expect(activity.authoredPullRequests[0]?.checks).toBeNull();
-    expect(activity.failedRuns).toEqual([]);
-  });
+      const pullRequests = [
+        ...activity.authoredPullRequests,
+        ...activity.reviewRequests,
+      ];
+      expect(pullRequests).not.toHaveLength(0);
+      for (const pullRequest of pullRequests) {
+        expect(pullRequest).toMatchObject({
+          checks: null,
+          checksUnreadable: unreadable,
+        });
+      }
+      expect(activity.failedRuns).toEqual([]);
+    },
+  );
 });
 
 describe('GithubGuestActivityFeed conditional requests', () => {

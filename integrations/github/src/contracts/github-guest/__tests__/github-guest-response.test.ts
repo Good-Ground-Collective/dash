@@ -7,7 +7,11 @@ describe('githubGuestPullSchema author', () => {
   const read = (props: { author: string; authorType?: string }) =>
     githubGuestPullSchema
       .parse(GuestGithubPayloads.pull({ nodeId: 'PR_1', number: 1, ...props }))
-      .pullRequest({ checks: null, latestReviews: [] });
+      .pullRequest({
+        checks: null,
+        checksUnreadable: false,
+        latestReviews: [],
+      });
 
   it('marks an author whose user type is Bot', () => {
     expect(read({ author: 'bumpbot', authorType: 'Bot' })).toMatchObject({
