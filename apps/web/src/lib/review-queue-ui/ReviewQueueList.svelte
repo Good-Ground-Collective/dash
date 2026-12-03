@@ -1,14 +1,56 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
+  import { API_BASE_URL } from '$app/env/public';
+  import { HttpReviewSnoozes } from '#lib/api/review-snoozes/review-snoozes.ts';
+  import type { FeedRow } from '#lib/github-feed/feed-rows.ts';
   import type { FeedGroup } from '#lib/github-feed/feed-view.ts';
   import { QueueKeys } from '#lib/review-queue/queue-keys.ts';
+  import { ReviewQueueLayout } from '#lib/review-queue/review-queue-layout.ts';
+  import type { SnoozeOverride } from '#lib/review-queue/review-queue-layout.ts';
   import { ReviewQueueLinks } from '#lib/review-queue/review-queue-links.ts';
+  import type { SnoozeOption } from '#lib/review-queue/snooze-times.ts';
   import ReviewQueueRow from '#lib/review-queue-ui/ReviewQueueRow.svelte';
+  import SnoozedSection from '#lib/review-queue-ui/SnoozedSection.svelte';
 
-  let { groups }: { groups: FeedGroup[] } = $props();
+  let {
+    groups: feedGroups,
+    snoozed: feedSnoozed,
+    now,
+    timeZone,
+  }: {
+    groups: FeedGroup[];
+    snoozed: FeedRow[];
+    /** The page clock: a snooze ending at or before it has lapsed, and its row is back in its group. */
+    now: Date;
+    timeZone: string;
+  } = $props();
+
+  const snoozes = HttpReviewSnoozes.inBrowser({ baseUrl: API_BASE_URL });
+  const overrides = new SvelteMap<string, SnoozeOverride>();
+  const snoozeFailures = new SvelteSet<string>();
+  const unsnoozeFailures = new SvelteSet<string>();
+
+  let queue = $derived(
+    ReviewQueueLayout.apply({
+      queue: { groups: feedGroups, snoozed: feedSnoozed },
+      overrides,
+      now,
+    }),
+  );
+  let groups = $derived(queue.groups);
+
+  $effect(() => {
+    const settled = ReviewQueueLayout.settledIds({
+      queue: { groups: feedGroups, snoozed: feedSnoozed },
+      overrides,
+    });
+    for (const id of settled) overrides.delete(id);
+  });
 
   let selectedId = $state<string | null>(null);
+  let pickerRowId = $state<string | null>(null);
   let list = $state<HTMLElement>();
   /** Set once the page is interactive, so the keys are live. */
   let ready = $state(false);
@@ -20,17 +62,72 @@
   let rows = $derived(groups.flatMap((group) => group.rows));
   let selected = $derived(rows.find((row) => row.id === selectedId) ?? null);
 
+  function focusSelected(): void {
+    void tick().then(() => {
+      const link = list?.querySelector<HTMLElement>('[aria-current="true"] a');
+      link?.focus();
+      link?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   function move(step: 1 | -1): void {
     if (rows.length === 0) return;
     const at = rows.findIndex((row) => row.id === selectedId);
     const next =
       at === -1 ? 0 : Math.min(Math.max(at + step, 0), rows.length - 1);
     selectedId = rows[next]?.id ?? null;
-    void tick().then(() => {
-      const link = list?.querySelector<HTMLElement>('[aria-current="true"] a');
-      link?.focus();
-      link?.scrollIntoView({ block: 'nearest' });
-    });
+    focusSelected();
+  }
+
+  /** The row to select once `id` leaves the queue: the one after it, else the one before, else the current selection. Read before the row is moved. */
+  function selectionWithout(id: string): string | null {
+    if (selectedId !== id) return selectedId;
+    const at = rows.findIndex((row) => row.id === id);
+    return (rows[at + 1] ?? rows[at - 1])?.id ?? null;
+  }
+
+  async function snooze(row: FeedRow, option: SnoozeOption): Promise<void> {
+    const facts = row.queue;
+    if (facts === undefined) return;
+
+    snoozeFailures.delete(row.id);
+    const mine: SnoozeOverride = {
+      snoozedUntil: option.until,
+      feedSaid: facts.feedSnoozedUntil,
+      headSha: facts.headSha,
+    };
+    const neighbour = selectionWithout(row.id);
+    overrides.set(row.id, mine);
+    if (neighbour !== selectedId) {
+      selectedId = neighbour;
+      focusSelected();
+    }
+    try {
+      await snoozes.snooze({
+        pullRequestId: row.id,
+        headSha: facts.headSha,
+        until: option.until,
+      });
+    } catch {
+      if (overrides.get(row.id) === mine) overrides.delete(row.id);
+      snoozeFailures.add(row.id);
+    }
+  }
+
+  async function unsnooze(row: FeedRow): Promise<void> {
+    unsnoozeFailures.delete(row.id);
+    const mine: SnoozeOverride = {
+      snoozedUntil: null,
+      feedSaid: row.queue?.feedSnoozedUntil ?? null,
+      headSha: row.queue?.headSha ?? '',
+    };
+    overrides.set(row.id, mine);
+    try {
+      await snoozes.unsnooze({ pullRequestId: row.id });
+    } catch {
+      if (overrides.get(row.id) === mine) overrides.delete(row.id);
+      unsnoozeFailures.add(row.id);
+    }
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -41,6 +138,8 @@
       void goto(ReviewQueueLinks.pullViewHref(selected.id));
     } else if (action === 'openGithub' && selected !== null) {
       window.open(selected.href, '_blank', 'noreferrer');
+    } else if (action === 'snooze' && selected !== null) {
+      pickerRowId = selected.id;
     } else return;
     event.preventDefault();
   }
@@ -67,12 +166,30 @@
               {row}
               href={ReviewQueueLinks.pullViewHref(row.id)}
               selected={row.id === selected?.id}
+              {timeZone}
+              bind:pickerOpen={
+                () => pickerRowId === row.id,
+                (open) => {
+                  if (open) pickerRowId = row.id;
+                  else if (pickerRowId === row.id) pickerRowId = null;
+                }
+              }
+              snoozeFailed={snoozeFailures.has(row.id)}
+              onSnooze={(option) => snooze(row, option)}
             />
           {/each}
         </ul>
       {/if}
     </section>
   {/each}
+  {#if queue.snoozed.length > 0}
+    <SnoozedSection
+      rows={queue.snoozed}
+      {now}
+      failedIds={unsnoozeFailures}
+      onUnsnooze={unsnooze}
+    />
+  {/if}
 </div>
 
 <style>
