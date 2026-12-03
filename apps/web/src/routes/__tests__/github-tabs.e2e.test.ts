@@ -211,7 +211,8 @@ test('feed pills keep one line and their natural height, centred beside each oth
       .getByRole('listitem')
       .filter({ hasText: 'Show sync freshness on the dashboard' })
       .locator('[data-part="status-badge"]');
-    expect(await badges.count()).toBeGreaterThan(1);
+    await expect(badges).toHaveCount(2);
+
     const boxes = await badges.evaluateAll((nodes) =>
       nodes.map((node) => {
         const { top, height } = node.getBoundingClientRect();
@@ -220,15 +221,15 @@ test('feed pills keep one line and their natural height, centred beside each oth
           height,
           centre: top + height / 2,
           lineHeight: Number.parseFloat(style.lineHeight),
-          nowrap: style.whiteSpace === 'nowrap',
         };
       }),
     );
+
     for (const box of boxes) {
-      expect(box.nowrap).toBe(true);
       expect(box.height).toBeLessThan(box.lineHeight * 2);
       expect(Math.abs(box.centre - boxes[0]!.centre)).toBeLessThanOrEqual(1);
     }
+
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -99,6 +99,23 @@ test('the failing-checks pill still opens the check modal', async () => {
   await expect(page).toHaveURL(/tab=review/u);
 });
 
+test('a hovered row keeps its size chip outlined and filled apart from the row', async () => {
+  const row = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Drop the legacy export job' })
+    .locator('.row');
+  const chip = row
+    .locator('[data-part="status-badge"]')
+    .filter({ hasText: 'files' });
+  await row.hover();
+
+  await expect(chip).toHaveCSS('border-top-width', '1px');
+  const rowFill = await row.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
+  );
+  await expect(chip).not.toHaveCSS('background-color', rowFill);
+});
+
 test('j and k move the selection across groups, and Enter opens the selected pull request', async () => {
   await expect(Queue.selected()).toHaveCount(0);
 
