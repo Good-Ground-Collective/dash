@@ -1,6 +1,7 @@
 import {
   type GuestPullRequestDetailsReader,
   GuestTokenRejectedError,
+  GuestTokenUnavailableError,
   PullRequestForbiddenError as ProviderForbiddenError,
   PullRequestNotFoundError as ProviderNotFoundError,
   PullRequestRateLimitedError as ProviderRateLimitedError,
@@ -18,13 +19,14 @@ import {
   PullRequestGuestTokenRejectedError,
   PullRequestGuestTokenUnreadableError,
   PullRequestRateLimitedError,
+  PullRequestUnavailableError,
   PullRequestUnknownError,
 } from '#src/github-feed/errors.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
 
 export interface PullDetailsReader {
-  /** Rejects with `PullRequestUnknownError` for a pull request outside the person's connections or one GitHub no longer has, `PullRequestForbiddenError` when the connection may not read it, `PullRequestRateLimitedError` when GitHub is limiting it, and the guest token errors when a guest connection's token can't be used. */
+  /** Rejects with `PullRequestUnknownError` for a pull request outside the person's connections or one GitHub no longer has, `PullRequestForbiddenError` when the connection may not read it, `PullRequestRateLimitedError` when GitHub is limiting it, `PullRequestUnavailableError` when GitHub can't be reached for a guest token, and the guest token errors when a guest connection's token can't be used. */
   read(props: { userId: string; id: string }): Promise<PullDetails>;
 }
 
@@ -100,6 +102,9 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       }
       if (error instanceof GuestTokenRejectedError) {
         throw new PullRequestGuestTokenRejectedError({ cause: error });
+      }
+      if (error instanceof GuestTokenUnavailableError) {
+        throw new PullRequestUnavailableError({ cause: error });
       }
       throw error;
     }

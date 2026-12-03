@@ -20,52 +20,52 @@ import type { WebhookEventRegistry } from '#src/connections/services/webhook-eve
 import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
 import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-events.ts';
 import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
-import { PullDetailsRoutes } from '#src/github-feed/exposures/pull-details-routes/pull-details-routes.ts';
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
+import { PullDetailsRoutes } from '#src/github-feed/exposures/pull-details-routes/pull-details-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
 import {
   type CheckJobRepository,
   DrizzleCheckJobRepository,
 } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
-import {
-  DrizzlePullDetailsRepository,
-  type PullDetailsRepository,
-} from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import {
   DrizzleGithubRecordWriter,
   type GithubRecordWriter,
 } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
 import {
-  DrizzleSyncRequestRepository,
-  type SyncRequestRepository,
-} from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
+  DrizzlePullDetailsRepository,
+  type PullDetailsRepository,
+} from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import {
   DrizzleReviewSnoozeRepository,
   type ReviewSnoozeRepository,
 } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 import {
+  DrizzleSyncRequestRepository,
+  type SyncRequestRepository,
+} from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
+import {
   DrizzleWatchedChecksRepository,
   type WatchedChecksRepository,
 } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
+import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
+import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
+import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
+import { GithubGuestReconcileWorkflows } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
+import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
+import {
+  type GithubReconcile,
+  SourcedGithubReconcile,
+} from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
+import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
 import {
   type MajorBreakWatch,
   RuleMajorBreakWatch,
 } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
-import { CachedPullDetailsReader } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
-import { InstalledCheckJobReader } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
-import { GithubFeedEventHandler } from '#src/github-feed/services/github-feed-event-handler/github-feed-event-handler.ts';
-import { LiveGithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
-import {
-  type GithubReconcile,
-  SourcedGithubReconcile,
-} from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
-import { GithubGuestReconcileWorkflows } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
-import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
-import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
-import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
+import { CachedPullDetailsReader } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';

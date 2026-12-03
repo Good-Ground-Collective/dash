@@ -189,6 +189,19 @@ export class PullRequestGuestTokenUnreadableError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. GitHub couldn't be reached for the guest token, so asking again later can work. The web app shows the message as it is. */
+export class PullRequestUnavailableError extends Error {
+  override name = 'PullRequestUnavailableError';
+  readonly statusCode = 503;
+  readonly code = 'PULL_REQUEST_UNAVAILABLE';
+
+  constructor(props: { cause: unknown }) {
+    super('Dash can’t reach GitHub for this pull request; try again shortly', {
+      cause: props.cause,
+    });
+  }
+}
+
 /** The id names no rule of the signed-in person. */
 export class WatchRuleNotFoundError extends Error {
   override name = 'WatchRuleNotFoundError';

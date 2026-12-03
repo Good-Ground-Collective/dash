@@ -1,5 +1,6 @@
 import {
   GuestTokenRejectedError,
+  GuestTokenUnavailableError,
   PullRequestForbiddenError,
   PullRequestNotFoundError,
   PullRequestRateLimitedError,
@@ -219,7 +220,9 @@ describe('GET /integrations/github/pulls/:id failures', () => {
       code: 'PULL_REQUEST_RATE_LIMITED',
     });
   });
+});
 
+describe('GET /integrations/github/pulls/:id guest failures', () => {
   it('answers 429 when GitHub is limiting a guest token', async () => {
     const harness = await Served.guestOnly();
     harness.guestPullDetails.failure = new TrackerRateLimitedError({
@@ -242,6 +245,18 @@ describe('GET /integrations/github/pulls/:id failures', () => {
 
     expect(response.statusCode).toBe(403);
     expect(response.json()).toMatchObject({ code: 'GUEST_TOKEN_REJECTED' });
+  });
+
+  it('answers 503 when GitHub is unavailable for a guest token', async () => {
+    const harness = await Served.guestOnly();
+    harness.guestPullDetails.failure = new GuestTokenUnavailableError({
+      provider: 'github',
+    });
+
+    const response = await Served.pull({ harness });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({ code: 'PULL_REQUEST_UNAVAILABLE' });
   });
 
   it('answers 403 when GitHub says the guest token may not read pull requests', async () => {
