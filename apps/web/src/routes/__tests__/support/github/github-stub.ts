@@ -172,12 +172,7 @@ export class GithubStub {
     const token =
       this.projectsTokens.reply(call) ??
       this.guests.reply(call) ??
-      this.reviewBots.serve({
-        method: call.method,
-        page,
-        body: props.body,
-        signedIn,
-      });
+      this.reviewBots.reply(call);
     if (token !== null) {
       return token;
     }

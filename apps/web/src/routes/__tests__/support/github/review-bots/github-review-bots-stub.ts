@@ -8,7 +8,7 @@ interface StubJson {
 
 const listBodySchema = z.object({ logins: z.array(z.string()) });
 const githubLoginPattern = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/u;
-const reviewBotsPath = /^\/connections\/([^/]+)\/review-bots$/u;
+const reviewBotsPath = /\/connections\/([^/]+)\/review-bots$/u;
 
 /**
  * Mission Control's `GET` and `PUT /integrations/github/connections/:connectionId/review-bots`
@@ -22,14 +22,14 @@ export class GithubReviewBotsStub {
     this.lists.clear();
   }
 
-  /** Answers a `…/review-bots` request, or `null` when the page is not one. */
-  serve(props: {
+  /** Answers a `…/review-bots` request, or `null` when the path is not one. */
+  reply(props: {
     method: string;
-    page: string;
+    pathname: string;
     body: string;
     signedIn: boolean;
   }): StubJson | null {
-    const connectionId = reviewBotsPath.exec(props.page)?.[1];
+    const connectionId = reviewBotsPath.exec(props.pathname)?.[1];
     if (connectionId === undefined) {
       return null;
     }
