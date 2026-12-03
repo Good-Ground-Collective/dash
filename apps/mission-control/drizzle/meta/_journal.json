@@ -439,8 +439,15 @@
     {
       "idx": 63,
       "version": "7",
-      "when": 1796326583732,
-      "tag": "0063_ticket_link_rules",
+      "when": 1796322042853,
+      "tag": "0063_pull_request_checks_unreadable",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796327927483,
+      "tag": "0064_ticket_link_rules",
       "breakpoints": true
     }
   ]

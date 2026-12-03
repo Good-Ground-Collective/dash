@@ -300,6 +300,21 @@ describe('FeedView pull request size', () => {
     expect(view.pullRequest(person).authorIsBot).toBe(false);
   });
 
+  it('serves unreadable checks as such, apart from none', () => {
+    const [, pullRequest] = Views.records().pullRequests;
+    const served = (checksUnreadable: boolean) =>
+      Views.of({}).pullRequest({ ...pullRequest!, checksUnreadable });
+
+    expect(served(true)).toMatchObject({
+      checks: null,
+      checksUnreadable: true,
+    });
+    expect(served(false)).toMatchObject({
+      checks: null,
+      checksUnreadable: false,
+    });
+  });
+
   it('reports the size, or null when any part of it is unknown', () => {
     const [pullRequest] = Views.records().pullRequests;
     const view = Views.of({});

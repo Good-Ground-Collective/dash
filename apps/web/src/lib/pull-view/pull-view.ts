@@ -83,7 +83,7 @@ export class PullView {
         PullView.withoutAction,
       );
     }
-    const checks = FeedRows.checks(found.pull.checks);
+    const checks = FeedRows.checks(found.pull);
     return [
       ...FeedRows.mergedPullRequest(found.pull).badges,
       ...(checks === null ? [] : [checks]),
@@ -103,7 +103,9 @@ export class PullView {
     const { pull } = this.found;
     const rollup = pull.checks;
     return {
-      headline: FeedRows.checks(rollup)?.label ?? 'No checks reported',
+      headline: pull.checksUnreadable
+        ? "Checks can't be read with this token"
+        : (FeedRows.checks(pull)?.label ?? 'No checks reported'),
       counts:
         rollup === null
           ? []

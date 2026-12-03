@@ -141,6 +141,7 @@ export const githubGuestPullSchema = z
     headSha: pull.head.sha,
     pullRequest: (props: {
       checks: ActivityPullRequest['checks'];
+      checksUnreadable: boolean;
       latestReviews: ActivityReview[];
     }): ActivityPullRequest => ({
       provider: 'github',
@@ -173,6 +174,7 @@ export const githubGuestPullSchema = z
         })),
       ],
       checks: props.checks,
+      checksUnreadable: props.checksUnreadable,
       size: {
         additions: pull.additions,
         deletions: pull.deletions,

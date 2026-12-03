@@ -1,5 +1,5 @@
 {
-  "id": "a5a63ebe-cc8f-428e-9ef1-2083102fb23f",
+  "id": "14d6f8d1-e986-4260-9ca7-7c9329bd35a1",
   "prevId": "71b88a23-706c-4cb2-8a3a-b7bfb348e3b1",
   "version": "7",
   "dialect": "postgresql",
@@ -4321,6 +4321,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "checks_unreadable": {
+          "name": "checks_unreadable",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "additions": {
           "name": "additions",
           "type": "integer",
@@ -5078,74 +5085,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ticket_link_rule": {
-      "name": "ticket_link_rule",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prefix": {
-          "name": "prefix",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url_template": {
-          "name": "url_template",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ticket_link_rule_connection_id_connection_id_fk": {
-          "name": "ticket_link_rule_connection_id_connection_id_fk",
-          "tableFrom": "ticket_link_rule",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ticket_link_rule_connection_prefix_unique": {
-          "name": "ticket_link_rule_connection_prefix_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "connection_id",
-            "prefix"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

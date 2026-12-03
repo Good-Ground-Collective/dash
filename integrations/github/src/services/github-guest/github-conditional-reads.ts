@@ -18,6 +18,12 @@ export interface ConditionalResponse<T> {
   headers: GithubResponseHeaders;
 }
 
+/** What a read that tells a refusal from an absence answered. */
+export type ConditionalRead<T> =
+  | ({ outcome: 'read' } & ConditionalResponse<T>)
+  | { outcome: 'refused' }
+  | { outcome: 'absent' };
+
 /** Reads GitHub with a person's token, asking again only for what changed. */
 export interface GithubConditionalReads {
   /** `scope` names whose reads these are, so one person's answer is never replayed for another. The body is parsed with `schema` every time, whether GitHub sent it or Dash remembered it. */
@@ -28,6 +34,15 @@ export interface GithubConditionalReads {
     token: string;
     schema: S;
   }): Promise<ConditionalResponse<z.output<S>>>;
+
+  /** Like `get`, but says `refused` when GitHub refuses the token the read (403) and `absent` when it has nothing there (404). Any other failure throws. */
+  getOrRefusal<S extends z.ZodType>(props: {
+    scope: string;
+    route: GithubGuestRoute;
+    parameters?: Record<string, string | number> | undefined;
+    token: string;
+    schema: S;
+  }): Promise<ConditionalRead<z.output<S>>>;
 
   /** Like `get`, but null when GitHub refuses the token the read (403) or has nothing there (404). Any other failure throws. */
   getOrNothing<S extends z.ZodType>(props: {
@@ -108,12 +123,28 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
     token: string;
     schema: S;
   }): Promise<ConditionalResponse<z.output<S>> | null> {
+    const read = await this.getOrRefusal(props);
+    return read.outcome === 'read'
+      ? { data: read.data, headers: read.headers }
+      : null;
+  }
+
+  async getOrRefusal<S extends z.ZodType>(props: {
+    scope: string;
+    route: GithubGuestRoute;
+    parameters?: Record<string, string | number> | undefined;
+    token: string;
+    schema: S;
+  }): Promise<ConditionalRead<z.output<S>>> {
     try {
-      return await this.get(props);
+      return { outcome: 'read', ...(await this.get(props)) };
     } catch (error) {
       const status = githubErrorStatusSchema.safeParse(error).data?.status;
-      if (status === 403 || status === 404) {
-        return null;
+      if (status === 403) {
+        return { outcome: 'refused' };
+      }
+      if (status === 404) {
+        return { outcome: 'absent' };
       }
       throw error;
     }

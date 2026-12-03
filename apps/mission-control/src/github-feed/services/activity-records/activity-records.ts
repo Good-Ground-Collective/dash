@@ -234,6 +234,7 @@ export class ActivityRecords {
       authorIsBot: pullRequest.authorIsBot,
       headRef: pullRequest.headRef,
       headSha: pullRequest.headSha,
+      checksUnreadable: pullRequest.checksUnreadable,
       additions: pullRequest.size?.additions ?? null,
       deletions: pullRequest.size?.deletions ?? null,
       changedFiles: pullRequest.size?.changedFiles ?? null,
