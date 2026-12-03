@@ -2,7 +2,6 @@ import type {
   PullRequestDetails,
   PullRequestPerson,
   PullRequestReviewState,
-  PullRequestRequestedReviewer,
 } from '@dash/integrations-core';
 
 import type { GithubPullDetailsNode } from '#src/contracts/github-pull-details/github-pull-details-response.ts';
@@ -18,7 +17,7 @@ interface Counted<Node> {
 export class GithubPullDetailsRecords {
   static details(node: GithubPullDetailsNode): PullRequestDetails {
     return {
-      comments: GithubPullDetailsRecords.present(node.comments).map(
+      comments: GithubPullDetailsRecords.nodesOf(node.comments).map(
         (comment) => ({
           author: GithubPullDetailsRecords.person(comment.author),
           body: comment.body,
@@ -26,7 +25,7 @@ export class GithubPullDetailsRecords {
           url: comment.url,
         }),
       ),
-      reviews: GithubPullDetailsRecords.present(node.reviews).flatMap(
+      reviews: GithubPullDetailsRecords.nodesOf(node.reviews).flatMap(
         (review) =>
           review.state === 'PENDING'
             ? []
@@ -41,25 +40,19 @@ export class GithubPullDetailsRecords {
                 },
               ],
       ),
-      reviewers: GithubPullDetailsRecords.present(
+      reviewers: GithubPullDetailsRecords.nodesOf(
         node.latestOpinionatedReviews,
-      ).flatMap((review) =>
-        review.state === 'PENDING'
-          ? []
-          : [
-              {
-                login: review.author?.login ?? ghost,
-                state: review.state satisfies PullRequestReviewState,
-                submittedAt: review.submittedAt,
-              },
-            ],
-      ),
-      requestedReviewers: GithubPullDetailsRecords.present(
+      ).map((review) => ({
+        login: review.author?.login ?? ghost,
+        state: review.state satisfies PullRequestReviewState,
+        submittedAt: review.submittedAt,
+      })),
+      requestedReviewers: GithubPullDetailsRecords.nodesOf(
         node.reviewRequests,
       ).flatMap(({ requestedReviewer }) =>
-        GithubPullDetailsRecords.requested(requestedReviewer),
+        requestedReviewer === null ? [] : [requestedReviewer],
       ),
-      closingIssues: GithubPullDetailsRecords.present(
+      closingIssues: GithubPullDetailsRecords.nodesOf(
         node.closingIssuesReferences,
       ).map((issue) => ({
         repository: issue.repository.nameWithOwner,
@@ -73,16 +66,16 @@ export class GithubPullDetailsRecords {
         node.latestOpinionatedReviews,
         node.reviewRequests,
         node.closingIssuesReferences,
-      ].some((connection) => GithubPullDetailsRecords.cut(connection)),
+      ].some((connection) => GithubPullDetailsRecords.isTruncated(connection)),
     };
   }
 
-  private static present<Node>(connection: Counted<Node> | null): Node[] {
+  private static nodesOf<Node>(connection: Counted<Node> | null): Node[] {
     return (connection?.nodes ?? []).filter((node) => node !== null);
   }
 
   /** More exist than came back, counted before pending reviews are dropped. */
-  private static cut(connection: Counted<unknown> | null): boolean {
+  private static isTruncated(connection: Counted<unknown> | null): boolean {
     return (
       connection !== null &&
       connection.totalCount > (connection.nodes?.length ?? 0)
@@ -95,28 +88,5 @@ export class GithubPullDetailsRecords {
     return actor === null
       ? { login: ghost, avatarUrl: null }
       : { login: actor.login, avatarUrl: actor.avatarUrl ?? null };
-  }
-
-  /** Users, bots and mannequins are people by login and teams by slug; any other kind is left out. */
-  private static requested(
-    reviewer: {
-      __typename: string;
-      login?: string | undefined;
-      slug?: string | undefined;
-    } | null,
-  ): PullRequestRequestedReviewer[] {
-    if (reviewer === null) {
-      return [];
-    }
-    if (reviewer.__typename === 'Team' && reviewer.slug !== undefined) {
-      return [{ kind: 'team', name: reviewer.slug }];
-    }
-    if (
-      ['User', 'Bot', 'Mannequin'].includes(reviewer.__typename) &&
-      reviewer.login !== undefined
-    ) {
-      return [{ kind: 'user', name: reviewer.login }];
-    }
-    return [];
   }
 }

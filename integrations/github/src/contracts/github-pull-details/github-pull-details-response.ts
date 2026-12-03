@@ -1,3 +1,4 @@
+import type { PullRequestRequestedReviewer } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { githubRateLimitSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
@@ -21,12 +22,11 @@ function connectionSchema<Node extends z.ZodType>(node: Node) {
 
 const timeSchema = z.iso.datetime({ offset: true });
 
-const githubReviewStateSchema = z.enum([
+const githubSubmittedReviewStateSchema = z.enum([
   'APPROVED',
   'CHANGES_REQUESTED',
   'COMMENTED',
   'DISMISSED',
-  'PENDING',
 ]);
 
 const githubCommentNodeSchema = z.object({
@@ -38,7 +38,7 @@ const githubCommentNodeSchema = z.object({
 
 const githubReviewNodeSchema = z.object({
   url: z.string(),
-  state: githubReviewStateSchema,
+  state: githubSubmittedReviewStateSchema.or(z.literal('PENDING')),
   body: z.string(),
   submittedAt: timeSchema.nullable(),
   commit: z.object({ oid: z.string() }).nullable(),
@@ -46,18 +46,30 @@ const githubReviewNodeSchema = z.object({
 });
 
 const githubOpinionatedReviewNodeSchema = z.object({
-  state: githubReviewStateSchema,
+  state: githubSubmittedReviewStateSchema,
   submittedAt: timeSchema.nullable(),
   author: z.object({ login: z.string() }).nullable(),
 });
 
-/** A reviewer as GitHub's union gives it. A type this schema doesn't know still parses, and is left out of the details. */
-const githubRequestedReviewerSchema = z.looseObject({
-  __typename: z.string(),
-  login: z.string().optional(),
-  slug: z.string().optional(),
-  name: z.string().optional(),
-});
+/** A reviewer as GitHub's union gives it. A kind this schema doesn't know parses to null, and is left out of the details. */
+const githubRequestedReviewerSchema = z
+  .looseObject({
+    __typename: z.string(),
+    login: z.string().optional(),
+    slug: z.string().optional(),
+  })
+  .transform((reviewer): PullRequestRequestedReviewer | null => {
+    if (reviewer.__typename === 'Team' && reviewer.slug !== undefined) {
+      return { kind: 'team', name: reviewer.slug };
+    }
+    if (
+      ['User', 'Bot', 'Mannequin'].includes(reviewer.__typename) &&
+      reviewer.login !== undefined
+    ) {
+      return { kind: 'user', name: reviewer.login };
+    }
+    return null;
+  });
 
 const githubClosingIssueNodeSchema = z.object({
   number: z.int(),
@@ -76,12 +88,18 @@ export const githubPullDetailsNodeSchema = z.object({
   closingIssuesReferences: connectionSchema(githubClosingIssueNodeSchema),
 });
 
-/** `repository` is null when GitHub hides it from the token, and `pullRequest` when the number has none. */
 export const githubPullDetailsDataSchema = z.object({
   rateLimit: githubRateLimitSchema,
   repository: z
-    .object({ pullRequest: githubPullDetailsNodeSchema.nullable() })
-    .nullable(),
+    .object({
+      pullRequest: githubPullDetailsNodeSchema
+        .nullable()
+        .describe(
+          'Null when the repository has no pull request with that number.',
+        ),
+    })
+    .nullable()
+    .describe('Null when GitHub hides the repository from the token.'),
 });
 
 export type GithubPullDetailsNode = z.infer<typeof githubPullDetailsNodeSchema>;

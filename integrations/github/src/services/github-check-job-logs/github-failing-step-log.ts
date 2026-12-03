@@ -1,12 +1,12 @@
 import type { CheckJobQuery } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import { githubFailureStatusSchema } from '#src/services/github-check-job-logs/github-failure-status.ts';
+import { githubFailureStatusSchema } from '#src/contracts/github-failure-status.ts';
 import type { GithubJobCall } from '#src/services/github-check-job-logs/github-job-call.ts';
 import type {
   GithubJob,
   GithubJobStep,
-} from '#src/contracts/github-job-response.ts';
+} from '#src/contracts/github-check/github-job-response.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubJobLogExcerpt } from '#src/services/github-check-job-logs/github-job-log-excerpt.ts';
 import { GithubWholeJobLogExcerpt } from '#src/services/github-check-job-logs/github-whole-job-log-excerpt.ts';

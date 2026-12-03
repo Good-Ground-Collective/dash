@@ -16,7 +16,7 @@ import { GithubPullDetailsRecords } from '#src/contracts/github-pull-details/git
 import { githubPullDetailsDataSchema } from '#src/contracts/github-pull-details/github-pull-details-response.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubGraphqlError } from '#src/errors.ts';
-import { githubFailureStatusSchema } from '#src/services/github-check-job-logs/github-failure-status.ts';
+import { githubFailureStatusSchema } from '#src/contracts/github-failure-status.ts';
 import {
   AppGithubGraphql,
   type GithubGraphql,
@@ -36,6 +36,10 @@ const githubPullDetailsPropsSchema = githubAppConfigSchema
  * installation with one `DashPullDetails` query by repository and number. Rejects as
  * `PullRequestDetailsReader` says: a missing repository or pull request is not found, a
  * FORBIDDEN answer is the App lacking the permission, and a spent budget is rate limiting.
+ *
+ * These on-demand reads are deliberately exempt from `GithubReadBudget`'s low-budget guard:
+ * each is a single query, and the caller caches it (the Mission Control reader, 60 s). The
+ * meter here only validates and records `rateLimit`.
  */
 export class GithubPullDetails implements PullRequestDetailsReader {
   private readonly graphql: GithubGraphql;

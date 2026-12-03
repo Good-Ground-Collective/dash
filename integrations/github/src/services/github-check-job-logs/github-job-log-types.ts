@@ -1,4 +1,4 @@
-import type { GithubJobStep } from '#src/contracts/github-job-response.ts';
+import type { GithubJobStep } from '#src/contracts/github-check/github-job-response.ts';
 
 export interface LogLine {
   time: number | null;

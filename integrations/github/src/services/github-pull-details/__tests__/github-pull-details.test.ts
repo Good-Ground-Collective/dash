@@ -104,6 +104,14 @@ describe('GithubPullDetails truncation', () => {
       field: 'reviews',
       node: PullDetailsNodes.review({ id: 9, state: 'COMMENTED' }),
     },
+    {
+      field: 'latestOpinionatedReviews',
+      node: {
+        state: 'APPROVED',
+        submittedAt: '2026-12-01T12:00:00Z',
+        author: { login: 'alex' },
+      },
+    },
     { field: 'closingIssuesReferences', node: PullDetailsNodes.issue() },
     {
       field: 'reviewRequests',
