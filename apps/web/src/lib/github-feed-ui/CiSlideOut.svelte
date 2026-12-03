@@ -324,6 +324,7 @@
   .badges {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-1);
   }
 
@@ -332,6 +333,7 @@
     border-radius: var(--radius-pill);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
+    white-space: nowrap;
     border: var(--status-badge-border, none);
   }
 
