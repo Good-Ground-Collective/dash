@@ -55,11 +55,21 @@ export interface PullConversationSummary {
   truncated: boolean;
 }
 
-/** An epic or initiative a closing issue belongs to, as Home's Since yesterday words it. */
+/** An epic or initiative a closing issue belongs to, worded as an objectives row words it. */
 export interface LinkedObjective {
   title: string;
   href: string;
   progress: ObjectiveProgressView | null;
+  /** The tracker the objective links out to, such as “GitHub”. */
+  sourceLabel: string;
+}
+
+/** One level of the objectives a closing issue sits under. */
+export interface TicketPlacement {
+  kind: 'epic' | 'initiative';
+  /** Such as “Epic”. */
+  label: string;
+  objective: LinkedObjective;
 }
 
 /** An issue the pull request closes, and the epic and initiative that own it when Dash knows them. */
@@ -70,8 +80,8 @@ export interface LinkedTicket {
   /** `null` when only the stored feed named the issue, which carries no title. */
   title: string | null;
   url: string;
-  epic: LinkedObjective | null;
-  initiative: LinkedObjective | null;
+  /** The epic, then its initiative. Empty when Dash does not place the issue. */
+  placements: TicketPlacement[];
 }
 
 /** An issue a pull request closes, before Dash looks for its epic. */

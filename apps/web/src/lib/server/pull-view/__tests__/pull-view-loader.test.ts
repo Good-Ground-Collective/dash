@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GithubFeed } from '#lib/api/github-feed-contracts.ts';
 import type { Viewer } from '#lib/api/mission-control.ts';
+import type { PullDetails } from '#lib/api/pull-details/pull-details-contracts.ts';
 import { SampleFeed } from '#lib/github-feed/__tests__/support/sample-feed.ts';
 import type { PullViewPageEvent } from '#lib/server/pull-view/pull-view-loader.ts';
 import { MissionControlPullViewLoader } from '#lib/server/pull-view/pull-view-loader.ts';
@@ -32,7 +33,7 @@ class Visit {
     feed?: GithubFeed;
     down?: boolean;
     calls?: string[];
-    closing?: object[];
+    closing?: PullDetails['closingIssues'];
     objectives?: 'down';
     requested?: string[];
   }): PullViewPageEvent {
@@ -97,7 +98,7 @@ describe('MissionControlPullViewLoader', () => {
     expect(data).toEqual({
       pull: { status: 'failed' },
       live: null,
-      objectives: null,
+      linkedTickets: [],
     });
   });
 
@@ -183,7 +184,7 @@ describe('MissionControlPullViewLoader objectives', () => {
       Visit.of({ viewer: ada, id: 'PR_1', feed, requested }),
     );
 
-    expect(data.objectives).toBeNull();
+    expect(data.linkedTickets).toEqual([]);
     expect(requested.some((url) => url.includes('/objectives'))).toBe(false);
   });
 
@@ -194,7 +195,11 @@ describe('MissionControlPullViewLoader objectives', () => {
       Visit.of({ viewer: ada, id: 'PR_1', feed, closing, requested }),
     );
 
-    expect(data.objectives).toMatchObject({ status: 'loaded' });
+    expect(data.linkedTickets).toMatchObject([
+      { reference: 'acme-labs/api #12', placements: [] },
+    ]);
+    expect(Object.keys(data).sort()).toEqual(['linkedTickets', 'live', 'pull']);
+    expect(JSON.stringify(data)).not.toMatch(/"(initiatives|epics)"/u);
     expect(requested.filter((url) => url.includes('/objectives'))).toHaveLength(
       1,
     );
@@ -208,7 +213,9 @@ describe('MissionControlPullViewLoader objectives', () => {
       Visit.of({ viewer: ada, id: 'PR_1', feed, closing, objectives: 'down' }),
     );
 
-    expect(data.objectives).toEqual({ status: 'failed' });
+    expect(data.linkedTickets).toMatchObject([
+      { title: 'Add rate limits', placements: [] },
+    ]);
   });
 });
 
@@ -235,6 +242,8 @@ describe('MissionControlPullViewLoader objectives after a failed live read', () 
     });
 
     expect(data.live).toMatchObject({ status: 'failed' });
-    expect(data.objectives).toMatchObject({ status: 'loaded' });
+    expect(data.linkedTickets).toMatchObject([
+      { reference: 'acme-labs/api #12', title: null },
+    ]);
   });
 });

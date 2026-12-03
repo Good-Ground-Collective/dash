@@ -21,9 +21,10 @@ const unbrokenWord = 'x'.repeat(120);
 /**
  * Mission Control's `GET /integrations/github/pulls/:id` for `GithubStub`. The review request
  * `acme-labs/api/pull/405` closes issue #101 of a stub epic and an issue no epic owns, and has a
- * conversation with a long body, a long unbroken word, markup that must stay text, a requested team, and the review bot's verdict as the feed stores it; any
- * other id of the feed has an empty one. `POST /integrations/github/__stub/pull-details?name=…`
- * picks `normal`, `truncated`, `failing` (503) or `rate-limited` (429).
+ * conversation with a long body, a long unbroken word, markup that must stay text, a requested
+ * team, and the review bot's verdict as the feed stores it; any other id of the feed has an empty
+ * one. `POST /integrations/github/__stub/pull-details?name=…` picks `normal`, `truncated`,
+ * `failing` (503) or `rate-limited` (429).
  */
 export class GithubPullDetailsStub {
   private scenario: DetailsScenario = 'normal';

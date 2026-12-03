@@ -18,7 +18,7 @@
           found: data.pull.found,
           now,
           live: data.live,
-          objectives: data.objectives,
+          linkedTickets: data.linkedTickets,
         })
       : null,
   );

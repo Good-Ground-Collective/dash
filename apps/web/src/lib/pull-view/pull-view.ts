@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import { type FeedBadge, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
-import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
 import { PullConversation } from '#lib/pull-view/pull-conversation.ts';
-import { PullLinkedTickets } from '#lib/pull-view/pull-linked-tickets.ts';
 import { PullReviewers } from '#lib/pull-view/pull-reviewers.ts';
 import type {
   FoundPull,
@@ -23,11 +21,11 @@ const viewPropsSchema = z.object({
   found: z.custom<FoundPull>(),
   now: z.date(),
   live: z.custom<PullLiveState>(),
-  objectives: z
-    .custom<ObjectivesState | null>()
-    .default(null)
+  linkedTickets: z
+    .array(z.custom<LinkedTicket>())
+    .default([])
     .describe(
-      'Every initiative and epic, or null when the page did not read them because the pull request closes nothing.',
+      'The issues the pull request closes, placed by the page loader, which alone holds the objectives.',
     ),
 });
 
@@ -36,14 +34,14 @@ export class PullView {
   private readonly found: FoundPull;
   private readonly now: Date;
   private readonly live: PullLiveState;
-  private readonly objectives: ObjectivesState | null;
+  private readonly closing: LinkedTicket[];
 
   constructor(props: z.input<typeof viewPropsSchema>) {
     const valid = viewPropsSchema.parse(props);
     this.found = valid.found;
     this.now = valid.now;
     this.live = valid.live;
-    this.objectives = valid.objectives;
+    this.closing = valid.linkedTickets;
   }
 
   get title(): string {
@@ -142,13 +140,9 @@ export class PullView {
     }).list();
   }
 
-  /** The issues the pull request closes, read live, or from the stored feed when the live read failed. */
+  /** The issues the pull request closes, read live or from the stored feed, each with the epic and initiative that own it. */
   get linkedTickets(): LinkedTicket[] {
-    return new PullLinkedTickets({
-      found: this.found,
-      live: this.live,
-      objectives: this.objectives,
-    }).list();
+    return this.closing;
   }
 
   get githubUrl(): string {

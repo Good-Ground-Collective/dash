@@ -3,10 +3,10 @@ import { z } from 'zod';
 import type { GithubFeed } from '#lib/api/github-feed-contracts.ts';
 import { HttpGithubFeed } from '#lib/api/github-feed.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
 import { PullLinkedTickets } from '#lib/pull-view/pull-linked-tickets.ts';
 import type {
   FoundPull,
+  LinkedTicket,
   PullLiveState,
   PullViewState,
 } from '#lib/pull-view/pull-view-types.ts';
@@ -38,8 +38,8 @@ export interface PullViewPageData {
   pull: PullViewState;
   /** The conversation, read live. `failed` for any refusal, so the stored facts still render. `null` when the feed did not load. */
   live: PullLiveState | null;
-  /** Every initiative and epic, read only when the pull request closes an issue, so each can be placed. `null` when none was read. A failed read is `failed`, and the issues then show without placements. */
-  objectives: ObjectivesState | null;
+  /** The issues the pull request closes, each with the epic and initiative that own it. A failed or skipped objectives read leaves the issues without placements. */
+  linkedTickets: LinkedTicket[];
 }
 
 /** Reads one pull request for its page from the stored feed, and its conversation live. A failed read never fails the page. */
@@ -51,14 +51,14 @@ export interface PullViewLoader {
 export class MissionControlPullViewLoader implements PullViewLoader {
   private readonly apiBaseUrl: string;
   private readonly liveReader: PullLiveReader;
-  private readonly reads: ObjectivePageReads;
+  private readonly objectiveReads: ObjectivePageReads;
 
   constructor(props: PullViewLoaderProps) {
     this.apiBaseUrl = pullViewLoaderPropsSchema.parse(props).apiBaseUrl;
     this.liveReader = new MissionControlPullLiveReader({
       apiBaseUrl: this.apiBaseUrl,
     });
-    this.reads = new MissionControlObjectivePageReads({
+    this.objectiveReads = new MissionControlObjectivePageReads({
       apiBaseUrl: this.apiBaseUrl,
     });
   }
@@ -79,31 +79,28 @@ export class MissionControlPullViewLoader implements PullViewLoader {
       }),
     ]);
     if (feed === null) {
-      return { pull: { status: 'failed' }, live: null, objectives: null };
+      return { pull: { status: 'failed' }, live: null, linkedTickets: [] };
     }
 
     const found = MissionControlPullViewLoader.find({ feed, id });
     if (found === null) error(404, notInFeed);
 
-    const objectives = await this.placements({ event, found, live });
-    return { pull: { status: 'loaded', found }, live, objectives };
+    const linkedTickets = await this.linkedTickets({ event, found, live });
+    return { pull: { status: 'loaded', found }, live, linkedTickets };
   };
 
-  /** Only read when the pull request closes an issue, since nothing else needs the objectives. */
-  private async placements(props: {
+  /** The objectives are only read when the pull request closes an issue, since nothing else needs them. */
+  private async linkedTickets(props: {
     event: PullViewPageEvent;
     found: FoundPull;
     live: PullLiveState;
-  }): Promise<ObjectivesState | null> {
+  }): Promise<LinkedTicket[]> {
     const { event, found, live } = props;
-    if (PullLinkedTickets.issuesOf({ found, live }).length === 0) return null;
+    const issues = PullLinkedTickets.issuesOf({ found, live });
+    if (issues.length === 0) return [];
 
-    const objectives = await this.reads.everyObjective(event);
-    return this.reads.withConnection({
-      objectives,
-      checklist: null,
-      github: null,
-    });
+    const objectives = await this.objectiveReads.everyObjective(event);
+    return new PullLinkedTickets({ found, live, objectives }).list();
   }
 
   /** `null` when Mission Control could not send the feed. */

@@ -22,19 +22,22 @@
             {/if}
             <span class="visually-hidden">(opens GitHub)</span>
           </a>
-          {#each [ticket.epic, ticket.initiative] as objective, index (index)}
-            {#if objective !== null}
-              <p
-                class="objective"
-                data-kind={index === 0 ? 'epic' : 'initiative'}
+          {#each ticket.placements as placement (placement.kind)}
+            <p class="objective" data-kind={placement.kind}>
+              <span class="kind">{placement.label}</span>
+              <a
+                class="objective-title"
+                href={placement.objective.href}
+                target="_blank"
+                rel="noreferrer"
               >
-                <span class="kind">{index === 0 ? 'Epic' : 'Initiative'}</span>
-                <a class="objective-title" href={objective.href}>
-                  {objective.title}
-                </a>
-                <ProgressMeter progress={objective.progress} />
-              </p>
-            {/if}
+                {placement.objective.title}
+                <span class="visually-hidden">
+                  (opens {placement.objective.sourceLabel})
+                </span>
+              </a>
+              <ProgressMeter progress={placement.objective.progress} />
+            </p>
           {/each}
         </li>
       {/each}

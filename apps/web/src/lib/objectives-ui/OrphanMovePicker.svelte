@@ -2,8 +2,8 @@
   import { Dialog } from 'bits-ui';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { page } from '$app/state';
-  import { OrphanActions } from '#lib/objectives/orphan-actions.ts';
-  import type { OrphanTarget } from '#lib/objectives/orphan-targets.ts';
+  import { OrphanActions } from '#lib/objectives/orphans/orphan-actions.ts';
+  import type { OrphanTarget } from '#lib/objectives/orphans/orphan-targets.ts';
 
   let {
     nodeId,

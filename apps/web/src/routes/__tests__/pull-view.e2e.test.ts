@@ -286,6 +286,10 @@ test('the linked ticket panel places a closing issue under its epic and initiati
   await expect(
     epic.getByRole('link', { name: 'Sign-in with passkeys' }),
   ).toHaveAttribute('href', /\/issues\/10$/u);
+  await expect(
+    epic.getByRole('link', { name: 'Sign-in with passkeys' }),
+  ).toHaveAttribute('target', '_blank');
+  await expect(epic.locator('.visually-hidden')).toHaveText('(opens GitHub)');
   await expect(epic.locator('[data-count="done"]')).toBeVisible();
   const initiative = placed.locator('[data-kind="initiative"]');
   await expect(

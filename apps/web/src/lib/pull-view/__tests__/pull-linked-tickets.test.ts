@@ -75,11 +75,26 @@ describe('PullLinkedTickets placement', () => {
       reference: 'acme-labs/api #12',
       title: 'Add passkeys',
       url: 'https://github.com/acme-labs/api/issues/12',
-      epic: { title: 'Sign-in with passkeys', href: epic.url },
-      initiative: { title: 'Launch', href: launch.url },
+      placements: [
+        {
+          kind: 'epic',
+          label: 'Epic',
+          objective: {
+            title: 'Sign-in with passkeys',
+            href: epic.url,
+            sourceLabel: 'GitHub',
+          },
+        },
+        {
+          kind: 'initiative',
+          label: 'Initiative',
+          objective: { title: 'Launch', href: launch.url },
+        },
+      ],
     });
-    expect(ticket?.epic?.progress).not.toBeNull();
-    expect(ticket?.initiative?.progress).not.toBeNull();
+    for (const placement of ticket?.placements ?? []) {
+      expect(placement.objective.progress).not.toBeNull();
+    }
   });
 
   it('matches the repository case-insensitively', () => {
@@ -90,7 +105,9 @@ describe('PullLinkedTickets placement', () => {
       objectives: loaded,
     });
 
-    expect(ticket?.epic?.title).toBe('Sign-in with passkeys');
+    expect(ticket?.placements[0]?.objective.title).toBe(
+      'Sign-in with passkeys',
+    );
   });
 
   it('shows an issue no epic owns, or one of another repository, as a plain link', () => {
@@ -104,28 +121,29 @@ describe('PullLinkedTickets placement', () => {
 
     expect(tickets).toHaveLength(2);
     for (const ticket of tickets) {
-      expect(ticket.epic).toBeNull();
-      expect(ticket.initiative).toBeNull();
+      expect(ticket.placements).toEqual([]);
     }
     expect(tickets[1]?.url).toBe('https://github.com/acme-labs/web/issues/12');
   });
+});
 
+describe('PullLinkedTickets for a ticket outside GitHub', () => {
   it('shows a ticket that is not a GitHub issue as a plain link', () => {
     const [ticket] = Tickets.of({
       live: Tickets.live([
         {
           repository: 'acme-labs/api',
-          number: 7,
+          number: 12,
           title: 'Tracked elsewhere',
-          url: 'https://tracker.example.test/browse/ACME-7',
+          url: 'https://tracker.example.test/tickets/12',
         },
       ]),
       objectives: loaded,
     });
 
     expect(ticket).toMatchObject({
-      url: 'https://tracker.example.test/browse/ACME-7',
-      epic: null,
+      url: 'https://tracker.example.test/tickets/12',
+      placements: [],
     });
   });
 });
@@ -139,8 +157,7 @@ describe('PullLinkedTickets without placements', () => {
 
       expect(ticket).toMatchObject({
         title: 'Add',
-        epic: null,
-        initiative: null,
+        placements: [],
       });
     }
   });
@@ -162,7 +179,7 @@ describe('PullLinkedTickets without placements', () => {
       reference: 'acme-labs/api #12',
       title: null,
       url: 'https://github.com/acme-labs/api/issues/12',
-      epic: { title: 'Sign-in with passkeys' },
+      placements: [{ kind: 'epic' }, { kind: 'initiative' }],
     });
   });
 });
