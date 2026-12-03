@@ -48,6 +48,7 @@ class Reviews {
       author: { login: props.login, avatarUrl: null },
       state: props.state,
       body: '',
+      bodyHtml: '',
       submittedAt: props.at === null ? null : new Date(props.at),
       url: `https://github.com/acme/web/pull/1#review-${props.login}-${props.at ?? 'none'}`,
     };

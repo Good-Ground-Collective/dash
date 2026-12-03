@@ -20,13 +20,14 @@ export interface ConditionalResponse<T> {
 
 /** Reads GitHub with a person's token, asking again only for what changed. */
 export interface GithubConditionalReads {
-  /** `scope` names whose reads these are, so one person's answer is never replayed for another. The body is parsed with `schema` every time, whether GitHub sent it or Dash remembered it. */
+  /** `scope` names whose reads these are, so one person's answer is never replayed for another. `accept` asks GitHub for another representation of the resource, remembered apart from the default one. The body is parsed with `schema` every time, whether GitHub sent it or Dash remembered it. */
   get<S extends z.ZodType>(props: {
     scope: string;
     route: GithubGuestRoute;
     parameters?: Record<string, string | number> | undefined;
     token: string;
     schema: S;
+    accept?: string | undefined;
   }): Promise<ConditionalResponse<z.output<S>>>;
 
   /** Like `get`, but null when GitHub refuses the token the read (403) or has nothing there (404). Any other failure throws. */
@@ -36,6 +37,7 @@ export interface GithubConditionalReads {
     parameters?: Record<string, string | number> | undefined;
     token: string;
     schema: S;
+    accept?: string | undefined;
   }): Promise<ConditionalResponse<z.output<S>> | null>;
 }
 
@@ -92,8 +94,14 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
     parameters?: Record<string, string | number> | undefined;
     token: string;
     schema: S;
+    accept?: string | undefined;
   }): Promise<ConditionalResponse<z.output<S>>> {
-    const key = JSON.stringify([props.scope, props.route, props.parameters]);
+    const key = JSON.stringify([
+      props.scope,
+      props.route,
+      props.parameters,
+      props.accept,
+    ]);
     const answer = await this.answer({ key, ...props });
     return {
       data: props.schema.parse(answer.body),
@@ -107,6 +115,7 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
     parameters?: Record<string, string | number> | undefined;
     token: string;
     schema: S;
+    accept?: string | undefined;
   }): Promise<ConditionalResponse<z.output<S>> | null> {
     try {
       return await this.get(props);
@@ -124,13 +133,14 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
     route: GithubGuestRoute;
     parameters?: Record<string, string | number> | undefined;
     token: string;
+    accept?: string | undefined;
   }): Promise<Answer> {
     const known = this.remembered.get(props.key);
-    const authorization = GithubGuestCalls.authorization(props);
-    const headers =
-      known === undefined
-        ? authorization
-        : { ...authorization, 'if-none-match': known.etag };
+    const headers = {
+      ...GithubGuestCalls.authorization(props),
+      ...EtagGithubConditionalReads.accepting(props.accept),
+      ...EtagGithubConditionalReads.unlessChanged(known),
+    };
 
     try {
       const answer = await GithubGuestCalls.call(async () => {
@@ -189,5 +199,15 @@ export class EtagGithubConditionalReads implements GithubConditionalReads {
       }
       this.remembered.delete(oldest);
     }
+  }
+
+  private static accepting(accept: string | undefined): Record<string, string> {
+    return accept === undefined ? {} : { accept };
+  }
+
+  private static unlessChanged(
+    known: Remembered | undefined,
+  ): Record<string, string> {
+    return known === undefined ? {} : { 'if-none-match': known.etag };
   }
 }

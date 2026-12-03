@@ -22,6 +22,7 @@
     "@internationalized/date": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "bits-ui": "catalog:",
+    "sanitize-html": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -32,6 +33,7 @@
     "@sveltejs/kit": "catalog:",
     "@sveltejs/vite-plugin-svelte": "catalog:",
     "@types/node": "catalog:",
+    "@types/sanitize-html": "catalog:",
     "eslint": "catalog:",
     "stylelint": "catalog:",
     "svelte": "catalog:",

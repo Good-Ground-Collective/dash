@@ -170,15 +170,15 @@ test('at 390 px nothing scrolls sideways and the controls are comfortable to tap
   await page.keyboard.press('Escape');
 });
 
-test('the conversation lists comments and reviews oldest first, as text', async () => {
+test('the conversation lists comments and reviews oldest first, rendered as GitHub shows them', async () => {
   await PullPage.open(reviewRequest);
 
   const conversation = page.getByRole('region', { name: 'Conversation' });
-  const entries = conversation.getByRole('listitem');
+  const entries = conversation.locator('li.entry');
   await expect(entries).toHaveCount(4);
   await expect(entries.nth(0)).toContainText('grace');
-  await expect(entries.nth(0)).toContainText('<b>not bold</b>');
-  await expect(entries.nth(0).locator('b')).toHaveCount(0);
+  await expect(entries.nth(0).locator('strong')).toHaveText('bold');
+  await expect(entries.nth(0)).not.toContainText('<');
   await expect(entries.nth(1)).toContainText('review-bot');
   await expect(entries.nth(1)).toContainText('Commented');
   await expect(entries.nth(2)).toContainText('ada');

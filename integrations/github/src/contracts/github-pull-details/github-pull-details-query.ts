@@ -11,8 +11,8 @@ query DashPullDetails($owner: String!, $name: String!, $number: Int!) {
   ${githubRateLimitFields}
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      comments(last: ${String(githubPullDetailsConversationLimit)}) { totalCount nodes { url createdAt body ${author} } }
-      reviews(last: ${String(githubPullDetailsConversationLimit)}) { totalCount nodes { url state body submittedAt commit { oid } ${author} } }
+      comments(last: ${String(githubPullDetailsConversationLimit)}) { totalCount nodes { url createdAt body bodyHTML ${author} } }
+      reviews(last: ${String(githubPullDetailsConversationLimit)}) { totalCount nodes { url state body bodyHTML submittedAt commit { oid } ${author} } }
       latestOpinionatedReviews(first: 20) { totalCount nodes { state submittedAt author { login } } }
       reviewRequests(first: 20) { totalCount nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { slug } } } }
       closingIssuesReferences(first: 10) { totalCount nodes { number title url repository { nameWithOwner } } }

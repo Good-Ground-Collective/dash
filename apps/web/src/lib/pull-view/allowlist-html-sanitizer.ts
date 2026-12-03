@@ -1,0 +1,136 @@
+import sanitizeHtml, { type IOptions } from 'sanitize-html';
+
+/** Makes HTML from people Dash does not know safe to put in a page. */
+export interface HtmlSanitizer {
+  /** The HTML with everything outside what a rendered comment needs removed. */
+  sanitize(html: string): string;
+}
+
+const alertClasses = ['note', 'tip', 'important', 'warning', 'caution'].map(
+  (kind) => `markdown-alert-${kind}`,
+);
+
+const markdownClasses = [
+  'markdown-alert',
+  'markdown-alert-title',
+  ...alertClasses,
+  'contains-task-list',
+  'task-list-item',
+  'task-list-item-checkbox',
+];
+
+const openableLink = /^(https?:|mailto:)/iu;
+const webAddress = /^https?:\/\//iu;
+
+const options: IOptions = {
+  allowedTags: [
+    'a',
+    'blockquote',
+    'br',
+    'code',
+    'del',
+    'details',
+    'div',
+    'em',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'hr',
+    'img',
+    'input',
+    'kbd',
+    'li',
+    'ol',
+    'p',
+    'pre',
+    's',
+    'span',
+    'strong',
+    'sub',
+    'summary',
+    'sup',
+    'table',
+    'tbody',
+    'td',
+    'tfoot',
+    'th',
+    'thead',
+    'tr',
+    'ul',
+  ],
+  allowedAttributes: {
+    a: ['href', 'title', 'target', 'rel'],
+    img: [
+      'src',
+      'alt',
+      'title',
+      'width',
+      'height',
+      'loading',
+      'referrerpolicy',
+    ],
+    input: ['type', 'checked', 'disabled'],
+    details: ['open'],
+    th: ['align', 'colspan', 'rowspan'],
+    td: ['align', 'colspan', 'rowspan'],
+    ol: ['start'],
+    '*': ['class'],
+  },
+  allowedClasses: { '*': markdownClasses },
+  allowedSchemes: ['http', 'https', 'mailto'],
+  allowedSchemesByTag: { img: ['http', 'https'] },
+  allowProtocolRelative: false,
+  transformTags: {
+    a: (tagName, attribs) => {
+      const { href, ...rest } = attribs;
+      if (href === undefined || !openableLink.test(href)) {
+        return { tagName, attribs: rest };
+      }
+      return {
+        tagName,
+        attribs: {
+          ...rest,
+          href,
+          rel: 'noreferrer noopener',
+          target: '_blank',
+        },
+      };
+    },
+    img: (tagName, attribs) => {
+      const { src, ...rest } = attribs;
+      const attributes = {
+        ...rest,
+        loading: 'lazy',
+        referrerpolicy: 'no-referrer',
+      };
+      if (src === undefined || !webAddress.test(src)) {
+        return { tagName, attribs: attributes };
+      }
+      return { tagName, attribs: { ...attributes, src } };
+    },
+    input: (tagName, attribs) => ({
+      tagName,
+      attribs: { ...attribs, disabled: 'disabled' },
+    }),
+  },
+  exclusiveFilter: (frame) =>
+    frame.tag === 'input' && frame.attribs['type'] !== 'checkbox',
+};
+
+/**
+ * Keeps the tags, attributes and classes GitHub's rendered markdown uses and nothing else:
+ * no scripts, event handlers, `style`, frames or forms, links only to web and mail
+ * addresses, and images only from the web. Links open in a new tab without a referrer.
+ * Comments come from anyone who can comment on a repository, so every body is treated as
+ * hostile even though GitHub sanitizes it first.
+ */
+export class AllowlistHtmlSanitizer implements HtmlSanitizer {
+  sanitize(html: string): string {
+    return sanitizeHtml(html, options);
+  }
+}
+
+export const htmlSanitizer: HtmlSanitizer = new AllowlistHtmlSanitizer();

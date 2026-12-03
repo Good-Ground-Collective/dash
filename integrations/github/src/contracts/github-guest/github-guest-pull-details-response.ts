@@ -22,6 +22,7 @@ export const githubGuestCommentsSchema = z
       html_url: webUrlSchema,
       user: personSchema,
       body: z.string().nullable(),
+      body_html: z.string().nullable().optional(),
       created_at: timeSchema,
     }),
   )
@@ -29,6 +30,7 @@ export const githubGuestCommentsSchema = z
     comments.map((comment) => ({
       author: comment.user,
       body: comment.body ?? '',
+      bodyHtml: comment.body_html ?? '',
       createdAt: comment.created_at,
       url: comment.html_url,
     })),
@@ -49,6 +51,7 @@ export const githubGuestReviewsSchema = z
       user: personSchema,
       state: submittedStateSchema.or(z.literal('PENDING')),
       body: z.string().nullable(),
+      body_html: z.string().nullable().optional(),
       submitted_at: timeSchema.nullable(),
       commit_id: z.string().min(1).nullable().optional(),
     }),
@@ -62,6 +65,7 @@ export const githubGuestReviewsSchema = z
               author: review.user,
               state: review.state,
               body: review.body ?? '',
+              bodyHtml: review.body_html ?? '',
               submittedAt: review.submitted_at,
               commitSha: review.commit_id ?? null,
               url: review.html_url,

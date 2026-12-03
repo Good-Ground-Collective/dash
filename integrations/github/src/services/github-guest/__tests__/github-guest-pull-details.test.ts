@@ -17,7 +17,7 @@ const approvedAt = '2026-12-01T11:00:00Z';
 
 describe('GithubGuestPullDetails comments', () => {
   it('maps a comment, with a deleted account as ghost and a null body as empty', async () => {
-    const deleted = comment(2, { user: null, body: null });
+    const deleted = comment(2, { user: null, body: null, body_html: null });
     const fixture = new GuestPullDetailsFixture().answer({
       path: commentsPath,
       reply: { body: [comment(1), deleted] },
@@ -29,17 +29,43 @@ describe('GithubGuestPullDetails comments', () => {
       {
         author: { login: 'grace-example', avatarUrl: `${avatar}grace-example` },
         body: 'comment 1',
+        bodyHtml: '<p>comment 1</p>',
         createdAt: '2026-12-01T10:00:00Z',
         url: 'https://github.com/acme-widgets/storefront/pull/7#issuecomment-1',
       },
       {
         author: { login: 'ghost', avatarUrl: null },
         body: '',
+        bodyHtml: '',
         createdAt: '2026-12-01T10:00:00Z',
         url: 'https://github.com/acme-widgets/storefront/pull/7#issuecomment-2',
       },
     ]);
     expect(result.truncated).toBe(false);
+  });
+
+  it('asks GitHub for rendered bodies on comments', async () => {
+    const fixture = new GuestPullDetailsFixture();
+
+    await fixture.read();
+
+    const [sent] = fixture.github.callsTo({
+      method: 'GET',
+      path: commentsPath,
+    });
+    expect(sent?.accept).toBe('application/vnd.github.full+json');
+  });
+
+  it('keeps the rendered body empty for a comment that is only a hidden marker', async () => {
+    const hidden = comment(3, { body: '<!-- x -->', body_html: '' });
+    const fixture = new GuestPullDetailsFixture().answer({
+      path: commentsPath,
+      reply: { body: [hidden] },
+    });
+
+    const { comments } = pullRequestDetailsSchema.parse(await fixture.read());
+
+    expect(comments[0]?.bodyHtml).toBe('');
   });
 });
 
@@ -62,6 +88,7 @@ describe('GithubGuestPullDetails reviews', () => {
         author: { login: 'ada-example', avatarUrl: `${avatar}ada-example` },
         state: 'APPROVED',
         body: 'Looks fine',
+        bodyHtml: '<p>Looks fine</p>',
         submittedAt: approvedAt,
         commitSha: 'c0ffee2',
         url: 'https://github.com/acme-widgets/storefront/pull/7#review',
