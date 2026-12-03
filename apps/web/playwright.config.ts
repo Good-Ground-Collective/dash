@@ -60,7 +60,9 @@ const baseStubProjects = [
   { name: 'pull-view', port: 4384 },
   { name: 'review-queue', port: 4385 },
   { name: 'review-queue-snooze', port: 4386 },
-  { name: 'review-bots', port: 4387 },
+  { name: 'review-queue-swipe', port: 4387 },
+  { name: 'review-queue-dependency-updates', port: 4388 },
+  { name: 'review-bots', port: 4389 },
 ];
 const basePorts = [
   ...Object.values(baseSingles),
@@ -161,6 +163,8 @@ export default defineConfig({
         '**/pull-view.e2e.test.ts',
         '**/review-queue.e2e.test.ts',
         '**/review-queue-snooze.e2e.test.ts',
+        '**/review-queue-swipe.e2e.test.ts',
+        '**/review-queue-dependency-updates.e2e.test.ts',
         '**/review-bots.e2e.test.ts',
       ],
       use: {

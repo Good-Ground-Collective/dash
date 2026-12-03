@@ -45,14 +45,14 @@ describe('githubActivityQueries check contexts', () => {
     );
   });
 
-  it('asks for each author’s photo at the size the feed draws, on the fields it already reads', () => {
+  it('asks for each author’s account type and photo at the size the feed draws, on the fields it already reads', () => {
     const { search } = githubActivityQueries;
 
     expect(
-      search.match(/author \{ login avatarUrl\(size: 40\) \}/gu),
+      search.match(/author \{ __typename login avatarUrl\(size: 40\) \}/gu),
     ).toHaveLength(4);
     expect(githubActivityQueries.releases(1)).toContain(
-      'author { login avatarUrl(size: 40) }',
+      'author { __typename login avatarUrl(size: 40) }',
     );
   });
 

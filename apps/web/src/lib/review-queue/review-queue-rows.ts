@@ -7,6 +7,8 @@ import {
 
 export interface ReviewQueueRowSet {
   byGroup: Record<ReviewGroupKey, FeedRow[]>;
+  /** The requests from bot accounts, awake at `now`, oldest first. */
+  fromBots: FeedRow[];
   /** The requests snoozed at `now`, soonest to wake first. */
   snoozed: FeedRow[];
 }
@@ -33,6 +35,7 @@ export class ReviewQueueRows {
         botApproved: split.botApproved.map(rowOf),
         waitingOnAuthor: split.waitingOnAuthor.map(rowOf),
       },
+      fromBots: split.fromBots.map(rowOf),
       snoozed: split.snoozed
         .toSorted((a, b) => wakeTime(a) - wakeTime(b))
         .map(rowOf),

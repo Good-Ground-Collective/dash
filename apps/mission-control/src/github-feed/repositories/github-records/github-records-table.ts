@@ -79,6 +79,7 @@ export const githubPullRequestTable = pgTable(
     }),
     author: text('author'),
     authorAvatarUrl: text('author_avatar_url'),
+    authorIsBot: boolean('author_is_bot').notNull().default(false),
     headRef: text('head_ref').notNull(),
     headSha: text('head_sha').notNull(),
     additions: integer('additions'),

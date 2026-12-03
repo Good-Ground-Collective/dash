@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
-import { OrphanWording } from '#lib/objectives/orphan-wording.ts';
+import { OrphanWording } from '#lib/objectives/orphans/orphan-wording.ts';
 
 const orphan: OrphanedObjective = {
   id: 'PVT_gone',

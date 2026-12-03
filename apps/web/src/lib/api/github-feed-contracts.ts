@@ -3,6 +3,10 @@ import {
   githubAccountKindSchema,
   linkSchema,
 } from '#lib/api/github-account-contracts.ts';
+import {
+  authorAvatarUrlSchema,
+  authorIsBotSchema,
+} from '#lib/api/github-authors/github-author-contract.ts';
 import { snoozeFields } from '#lib/api/review-snoozes/snooze-contract.ts';
 
 const checkStateSchema = z.enum(['pending', 'success', 'failure']);
@@ -56,13 +60,6 @@ export const githubFeedConnectionSchema = z.object({
     ),
 });
 
-const authorAvatarUrlSchema = linkSchema
-  .nullable()
-  .default(null)
-  .describe(
-    'The author’s GitHub photo. Null when there is none and for older feed responses without one.',
-  );
-
 const feedItemSchema = z.object({
   id: z.string(),
   connectionIds: z
@@ -90,6 +87,7 @@ export const githubFeedPullRequestSchema = feedItemSchema.extend({
   title: z.string(),
   author: z.string().nullable(),
   authorAvatarUrl: authorAvatarUrlSchema,
+  authorIsBot: authorIsBotSchema,
   state: z.enum(['open', 'closed', 'merged']),
   draft: z.boolean(),
   mergeable: z.enum(['mergeable', 'conflicting', 'unknown']),

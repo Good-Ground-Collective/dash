@@ -47,6 +47,7 @@ export interface ReviewGroupSplit<T extends SnoozablePullRequest> {
   needsHuman: T[];
   botApproved: T[];
   waitingOnAuthor: T[];
+  fromBots: T[];
   snoozed: T[];
 }
 
@@ -92,7 +93,12 @@ export class ReviewRequestGroups {
     );
   }
 
-  /** Every group, each keeping the order given, with the requests snoozed at `now` set apart from them. */
+  /** Whether a bot account opened the request: the feed says so, or the login ends in `[bot]`, which is all an older feed has. */
+  static isFromBot(pull: GithubFeedPullRequest): boolean {
+    return pull.authorIsBot || (pull.author ?? '').endsWith('[bot]');
+  }
+
+  /** Every group, each keeping the order given, with the requests snoozed at `now` set apart from them, and then those from bots, which belong to no group. */
   static split<T extends SnoozablePullRequest>(
     pulls: readonly T[],
     now: Date,
@@ -101,14 +107,22 @@ export class ReviewRequestGroups {
       ReviewRequestGroups.isSnoozed(pull, now),
     );
     const awake = pulls.filter((pull) => !snoozed.includes(pull));
+
+    const fromBots = awake.filter((pull) =>
+      ReviewRequestGroups.isFromBot(pull),
+    );
+    const fromPeople = awake.filter((pull) => !fromBots.includes(pull));
+
     const only = (key: ReviewGroupKey): T[] =>
-      awake.filter(
+      fromPeople.filter(
         (pull) => ReviewRequestGroups.placementOf(pull).group === key,
       );
+
     return {
       needsHuman: only('needsHuman'),
       botApproved: only('botApproved'),
       waitingOnAuthor: only('waitingOnAuthor'),
+      fromBots,
       snoozed,
     };
   }

@@ -67,6 +67,7 @@ export class GithubFeedFixtures {
       title: `Change ${number}`,
       author: 'grace',
       authorAvatarUrl: graceAvatarUrl,
+      authorIsBot: false,
       state: 'open',
       draft: false,
       mergeable: 'mergeable',

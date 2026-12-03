@@ -122,3 +122,28 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader pull request author kind',
+  () => {
+    it('stores whether the author is a bot and reads it back', async () => {
+      const [first, ...rest] = merged.pullRequests;
+      const stored = await Stored.write({
+        records: {
+          ...merged,
+          pullRequests: [{ ...first!, authorIsBot: true }, ...rest],
+        },
+        at: fixedNow,
+      });
+
+      expect(
+        stored?.pullRequests.find(({ nodeId }) => nodeId === first!.nodeId),
+      ).toMatchObject({ authorIsBot: true });
+      expect(
+        stored?.pullRequests
+          .filter(({ nodeId }) => nodeId !== first!.nodeId)
+          .every(({ authorIsBot }) => !authorIsBot),
+      ).toBe(true);
+    });
+  },
+);

@@ -39,7 +39,13 @@ export class GithubFeedAvatars {
     author: string | null;
     origin: string;
   }): string | null {
-    if (props.author === null || props.author === 'margaret') return null;
+    if (
+      props.author === null ||
+      props.author === 'margaret' ||
+      props.author.endsWith('[bot]')
+    ) {
+      return null;
+    }
     return `${props.origin}/integrations/github/__stub/avatars/${props.author}.svg`;
   }
 }

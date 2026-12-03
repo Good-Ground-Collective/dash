@@ -1,5 +1,5 @@
 {
-  "id": "6acf8361-1788-4976-a19f-39827208e6a1",
+  "id": "9e4d2188-6139-40e0-bbde-c11dcdb210ed",
   "prevId": "4cefb974-6be4-4abd-ae79-d64cabb6c936",
   "version": "7",
   "dialect": "postgresql",
@@ -4302,6 +4302,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "author_is_bot": {
+          "name": "author_is_bot",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "head_ref": {
           "name": "head_ref",
           "type": "text",
@@ -4613,12 +4620,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reviewer_login": {
-          "name": "reviewer_login",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "head_sha": {
           "name": "head_sha",
           "type": "text",
@@ -4661,12 +4662,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "github_review_bot_review_connection_id_pull_request_node_id_reviewer_login_pk": {
-          "name": "github_review_bot_review_connection_id_pull_request_node_id_reviewer_login_pk",
+        "github_review_bot_review_connection_id_pull_request_node_id_pk": {
+          "name": "github_review_bot_review_connection_id_pull_request_node_id_pk",
           "columns": [
             "connection_id",
-            "pull_request_node_id",
-            "reviewer_login"
+            "pull_request_node_id"
           ]
         }
       },
@@ -4919,52 +4919,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.github_connection_review_bots": {
-      "name": "github_connection_review_bots",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "logins": {
-          "name": "logins",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "github_connection_review_bots_connection_id_connection_id_fk": {
-          "name": "github_connection_review_bots_connection_id_connection_id_fk",
-          "tableFrom": "github_connection_review_bots",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

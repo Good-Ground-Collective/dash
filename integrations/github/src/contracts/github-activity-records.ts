@@ -9,6 +9,7 @@ import type {
   ActivityRun,
 } from '@dash/integrations-core';
 
+import { GithubAuthorKind } from '#src/contracts/github-author/github-author-kind.ts';
 import { githubReleaseCount } from '#src/contracts/github-activity-queries.ts';
 import type { GithubCheckContext } from '#src/contracts/github-check/github-check-response.ts';
 import type {
@@ -87,6 +88,10 @@ export class GithubActivityRecords {
       title: node.title,
       author: node.author?.login ?? null,
       authorAvatarUrl: node.author?.avatarUrl ?? null,
+      authorIsBot: GithubAuthorKind.isBot({
+        login: node.author?.login,
+        type: node.author?.__typename,
+      }),
       state: node.state,
       draft: node.isDraft,
       mergeable: node.mergeable,

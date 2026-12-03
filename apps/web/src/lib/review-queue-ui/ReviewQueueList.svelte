@@ -11,16 +11,20 @@
   import type { SnoozeOverride } from '#lib/review-queue/review-queue-layout.ts';
   import { ReviewQueueLinks } from '#lib/review-queue/review-queue-links.ts';
   import type { SnoozeOption } from '#lib/review-queue/snooze-times.ts';
+  import DependencyUpdatesSection from '#lib/review-queue-ui/DependencyUpdatesSection.svelte';
   import ReviewQueueRow from '#lib/review-queue-ui/ReviewQueueRow.svelte';
   import SnoozedSection from '#lib/review-queue-ui/SnoozedSection.svelte';
 
   let {
     groups: feedGroups,
+    fromBots: feedFromBots,
     snoozed: feedSnoozed,
     now,
     timeZone,
   }: {
     groups: FeedGroup[];
+    /** The requests from bot accounts, shown in the collapsed Dependency updates section. */
+    fromBots: FeedRow[];
     snoozed: FeedRow[];
     /** The page clock: a snooze ending at or before it has lapsed, and its row is back in its group. */
     now: Date;
@@ -34,16 +38,25 @@
 
   let queue = $derived(
     ReviewQueueLayout.apply({
-      queue: { groups: feedGroups, snoozed: feedSnoozed },
+      queue: {
+        groups: feedGroups,
+        fromBots: feedFromBots,
+        snoozed: feedSnoozed,
+      },
       overrides,
       now,
     }),
   );
   let groups = $derived(queue.groups);
+  let dependencyUpdatesOpen = $state(false);
 
   $effect(() => {
     const settled = ReviewQueueLayout.settledIds({
-      queue: { groups: feedGroups, snoozed: feedSnoozed },
+      queue: {
+        groups: feedGroups,
+        fromBots: feedFromBots,
+        snoozed: feedSnoozed,
+      },
       overrides,
     });
     for (const id of settled) overrides.delete(id);
@@ -59,7 +72,10 @@
     ready = true;
   });
 
-  let rows = $derived(groups.flatMap((group) => group.rows));
+  let rows = $derived([
+    ...groups.flatMap((group) => group.rows),
+    ...(dependencyUpdatesOpen ? queue.fromBots : []),
+  ]);
   let selected = $derived(rows.find((row) => row.id === selectedId) ?? null);
 
   function focusSelected(): void {
@@ -147,6 +163,24 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#snippet queueRow(row: FeedRow)}
+  <ReviewQueueRow
+    {row}
+    href={ReviewQueueLinks.pullViewHref(row.id)}
+    selected={row.id === selected?.id}
+    {timeZone}
+    bind:pickerOpen={
+      () => pickerRowId === row.id,
+      (open) => {
+        if (open) pickerRowId = row.id;
+        else if (pickerRowId === row.id) pickerRowId = null;
+      }
+    }
+    snoozeFailed={snoozeFailures.has(row.id)}
+    onSnooze={(option) => snooze(row, option)}
+  />
+{/snippet}
+
 <div class="queue" bind:this={list} data-ready={ready ? '' : undefined}>
   {#each groups as group (group.key)}
     {@const headingId = `feed-${group.key}`}
@@ -162,21 +196,7 @@
       {:else}
         <ul>
           {#each group.rows as row (row.id)}
-            <ReviewQueueRow
-              {row}
-              href={ReviewQueueLinks.pullViewHref(row.id)}
-              selected={row.id === selected?.id}
-              {timeZone}
-              bind:pickerOpen={
-                () => pickerRowId === row.id,
-                (open) => {
-                  if (open) pickerRowId = row.id;
-                  else if (pickerRowId === row.id) pickerRowId = null;
-                }
-              }
-              snoozeFailed={snoozeFailures.has(row.id)}
-              onSnooze={(option) => snooze(row, option)}
-            />
+            {@render queueRow(row)}
           {/each}
         </ul>
       {/if}
@@ -188,6 +208,13 @@
       {now}
       failedIds={unsnoozeFailures}
       onUnsnooze={unsnooze}
+    />
+  {/if}
+  {#if queue.fromBots.length > 0}
+    <DependencyUpdatesSection
+      rows={queue.fromBots}
+      bind:open={dependencyUpdatesOpen}
+      row={queueRow}
     />
   {/if}
 </div>

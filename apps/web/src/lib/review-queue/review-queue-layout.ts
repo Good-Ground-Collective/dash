@@ -17,10 +17,11 @@ export interface SnoozeOverride {
 
 export interface ReviewQueueContents {
   groups: FeedGroup[];
+  fromBots: FeedRow[];
   snoozed: FeedRow[];
 }
 
-/** The review queue as the person sees it: the feed's groups and Snoozed section with their own snoozes and unsnoozes laid over them. */
+/** The review queue as the person sees it: the feed's groups, Dependency updates and Snoozed section with their own snoozes and unsnoozes laid over them. */
 export class ReviewQueueLayout {
   /** The ids whose override is spent because the feed no longer says what it said when the person acted, or the row has moved to another head. A spent override must be removed, or it would apply again if the feed later returns to that value, such as a snooze cleared by a push. */
   static settledIds(props: {
@@ -30,7 +31,7 @@ export class ReviewQueueLayout {
     const { queue, overrides } = props;
     if (overrides.size === 0) return [];
 
-    return [...queue.groups.flatMap((group) => group.rows), ...queue.snoozed]
+    return ReviewQueueLayout.allRows(queue)
       .filter((row) => {
         const override = overrides.get(row.id);
         return (
@@ -52,10 +53,7 @@ export class ReviewQueueLayout {
     const { queue, overrides, now } = props;
     if (overrides.size === 0) return queue;
 
-    const rows = [
-      ...queue.groups.flatMap((group) => group.rows),
-      ...queue.snoozed,
-    ];
+    const rows = ReviewQueueLayout.allRows(queue);
     const wakesAt = (row: FeedRow): Date | null => {
       const feedSays = row.queue?.feedSnoozedUntil ?? null;
       const override = overrides.get(row.id);
@@ -75,11 +73,32 @@ export class ReviewQueueLayout {
     const awake = rows.filter((row) => wakesAt(row) === null);
 
     return {
-      groups: ReviewQueueLayout.groupsOf(awake),
+      groups: ReviewQueueLayout.groupsOf(
+        awake.filter((row) => row.queue?.fromBot !== true),
+      ),
+      fromBots: ReviewQueueLayout.oldestFirst(
+        awake.filter((row) => row.queue?.fromBot === true),
+      ),
       snoozed: asleep.map((entry) =>
         ReviewQueueLayout.withSnooze(entry.row, entry.until),
       ),
     };
+  }
+
+  private static allRows(queue: ReviewQueueContents): FeedRow[] {
+    return [
+      ...queue.groups.flatMap((group) => group.rows),
+      ...queue.fromBots,
+      ...queue.snoozed,
+    ];
+  }
+
+  private static oldestFirst(rows: readonly FeedRow[]): FeedRow[] {
+    return rows.toSorted(
+      (a, b) =>
+        (a.queue?.createdAt.getTime() ?? 0) -
+        (b.queue?.createdAt.getTime() ?? 0),
+    );
   }
 
   private static withSnooze(row: FeedRow, until: Date): FeedRow {
@@ -89,13 +108,9 @@ export class ReviewQueueLayout {
 
   private static groupsOf(rows: readonly FeedRow[]): FeedGroup[] {
     const groups = reviewGroupKeys.flatMap((key) => {
-      const inGroup = rows
-        .filter((row) => row.queue?.group === key)
-        .toSorted(
-          (a, b) =>
-            (a.queue?.createdAt.getTime() ?? 0) -
-            (b.queue?.createdAt.getTime() ?? 0),
-        );
+      const inGroup = ReviewQueueLayout.oldestFirst(
+        rows.filter((row) => row.queue?.group === key),
+      );
       return inGroup.length === 0
         ? []
         : [{ key, ...reviewGroupCopy[key], rows: inGroup }];

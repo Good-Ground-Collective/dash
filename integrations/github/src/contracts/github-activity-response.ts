@@ -4,10 +4,10 @@ import {
   type ActivityRepository,
   type ActivityReviewer,
   type CheckState,
-  webUrlSchema,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { githubGraphqlAuthorSchema } from '#src/contracts/github-author/github-author-schemas.ts';
 import {
   githubBranchSuiteSchema,
   githubFailedSuiteSchema,
@@ -29,13 +29,6 @@ const failedCheckRuns = new Set([
 ]);
 
 const loginSchema = z.object({ login: z.string().min(1) });
-
-const authorSchema = loginSchema.extend({
-  avatarUrl: webUrlSchema
-    .nullable()
-    .catch(null)
-    .describe('Null when GitHub sends none, so a bad URL never fails a read.'),
-});
 
 export const githubRepositoryNodeSchema = z
   .object({
@@ -185,7 +178,7 @@ export const githubPullRequestNodeSchema = z.object({
   updatedAt: z.iso.datetime({ offset: true }),
   headRefName: z.string().min(1),
   headRefOid: z.string().min(1),
-  author: authorSchema.nullable(),
+  author: githubGraphqlAuthorSchema.nullable(),
   repository: githubRepositoryNodeSchema,
   reviewRequests: z.object({
     nodes: z.array(z.object({ requestedReviewer: reviewerSchema })),
@@ -208,7 +201,7 @@ export const githubIssueNodeSchema = z.object({
   title: z.string(),
   url: z.url(),
   updatedAt: z.iso.datetime({ offset: true }),
-  author: authorSchema.nullable(),
+  author: githubGraphqlAuthorSchema.nullable(),
   repository: githubRepositoryNodeSchema,
   assignees: z.object({ nodes: z.array(loginSchema) }),
 });
@@ -225,7 +218,7 @@ export const githubReleaseNodeSchema = z.object({
   isPrerelease: z.boolean(),
   createdAt: z.iso.datetime({ offset: true }),
   publishedAt: z.iso.datetime({ offset: true }).nullable(),
-  author: authorSchema.nullable(),
+  author: githubGraphqlAuthorSchema.nullable(),
 });
 
 const searchPageSchema = <T extends z.ZodType>(node: T) =>

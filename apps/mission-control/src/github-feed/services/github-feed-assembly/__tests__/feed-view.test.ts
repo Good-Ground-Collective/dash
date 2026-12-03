@@ -284,6 +284,22 @@ describe('FeedView pull request bot verdict of several bots on older heads', () 
 });
 
 describe('FeedView pull request size', () => {
+  it('serves a bot author from the stored flag or, on an older row, the [bot] login', () => {
+    const [pullRequest] = Views.records().pullRequests;
+    const view = Views.of({});
+    const flagged = { ...pullRequest!, author: 'bumpbot', authorIsBot: true };
+    const suffixOnly = {
+      ...pullRequest!,
+      author: 'patchbot[bot]',
+      authorIsBot: false,
+    };
+    const person = { ...pullRequest!, author: 'grace', authorIsBot: false };
+
+    expect(view.pullRequest(flagged).authorIsBot).toBe(true);
+    expect(view.pullRequest(suffixOnly).authorIsBot).toBe(true);
+    expect(view.pullRequest(person).authorIsBot).toBe(false);
+  });
+
   it('reports the size, or null when any part of it is unknown', () => {
     const [pullRequest] = Views.records().pullRequests;
     const view = Views.of({});

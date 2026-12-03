@@ -6,7 +6,11 @@ import { githubPullRequestNodeSchema } from '#src/contracts/github-activity-resp
 
 const { pullRequestNode } = ActivityNodes;
 
-type PullRequestAuthor = { login: string; avatarUrl?: string } | null;
+type PullRequestAuthor = {
+  login: string;
+  avatarUrl?: string;
+  __typename?: string;
+} | null;
 
 describe('GithubActivityRecords pull request authors', () => {
   const photo = 'https://avatars.githubusercontent.com/grace?s=40';
@@ -138,5 +142,35 @@ describe('GithubActivityRecords pull request reviews that are not verdicts', () 
         }),
       ).latestReviews,
     ).toEqual([]);
+  });
+});
+
+describe('GithubActivityRecords pull request author kind', () => {
+  const read = (author: PullRequestAuthor) =>
+    GithubActivityRecords.pullRequest(
+      githubPullRequestNodeSchema.parse({
+        ...pullRequestNode({ number: 1 }),
+        author,
+      }),
+    );
+
+  it('marks an author GraphQL reports as a Bot, though its login has no [bot] suffix', () => {
+    expect(read({ login: 'bumpbot', __typename: 'Bot' })).toMatchObject({
+      author: 'bumpbot',
+      authorIsBot: true,
+    });
+  });
+
+  it('marks a login ending in [bot] when no type came with it', () => {
+    expect(read({ login: 'bumpbot[bot]' })).toMatchObject({
+      authorIsBot: true,
+    });
+  });
+
+  it('does not mark a person or a deleted account', () => {
+    expect(read({ login: 'grace', __typename: 'User' })).toMatchObject({
+      authorIsBot: false,
+    });
+    expect(read(null)).toMatchObject({ author: null, authorIsBot: false });
   });
 });
