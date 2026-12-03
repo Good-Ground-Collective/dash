@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ActivityNodes } from '#src/__tests__/support/activity-nodes.ts';
-import { githubCheckContextSchema } from '#src/contracts/github-check-response.ts';
+import { githubCheckContextSchema } from '#src/contracts/github-check/github-check-response.ts';
 
 const { checkRunNode, statusContextNode } = ActivityNodes;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { FakeGithubActions } from '#src/__tests__/support/fake-github-actions.ts';
-import { githubJobSchema } from '#src/contracts/github-job-response.ts';
+import { githubJobSchema } from '#src/contracts/github-check/github-job-response.ts';
 import { GithubFailingStepLog } from '#src/services/github-check-job-logs/github-failing-step-log.ts';
 
 const query = { installationId: '42', repository: 'acme/app', jobId: 11 };

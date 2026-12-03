@@ -10,7 +10,7 @@ import type {
 } from '@dash/integrations-core';
 
 import { githubReleaseCount } from '#src/contracts/github-activity-queries.ts';
-import type { GithubCheckContext } from '#src/contracts/github-check-response.ts';
+import type { GithubCheckContext } from '#src/contracts/github-check/github-check-response.ts';
 import type {
   GithubDefaultBranchNode,
   GithubFailedSuite,

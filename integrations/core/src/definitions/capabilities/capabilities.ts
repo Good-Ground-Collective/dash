@@ -11,6 +11,10 @@ import type { GuestMentionReader } from '#src/contracts/mentions/guest-mentions.
 import type { SiteMentionReader } from '#src/contracts/mentions/site-mentions.ts';
 import type { WebhookMentionReader } from '#src/contracts/mentions/webhook-mentions.ts';
 import type { ProjectsTokenInspector } from '#src/contracts/projects-token/projects-token.ts';
+import type {
+  GuestPullRequestDetailsReader,
+  PullRequestDetailsReader,
+} from '#src/contracts/pull-request-details/pull-request-details.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
 import type { TaskTracker } from '#src/contracts/task-tracker.ts';
@@ -43,6 +47,16 @@ export const activityFeedCapability = new Capability<ActivityFeed>({
 export const checkJobLogsCapability = new Capability<CheckJobLogs>({
   name: 'check-job-logs',
 });
+
+/** One pull request's conversation, reviewers and linked issues, read on demand through an installation of the provider's app, for `owned` connections. */
+export const pullRequestDetailsCapability =
+  new Capability<PullRequestDetailsReader>({ name: 'pull-request-details' });
+
+/** One pull request's conversation, reviewers and linked issues, read on demand with a token a person gave, for `guest` connections. */
+export const guestPullRequestDetailsCapability =
+  new Capability<GuestPullRequestDetailsReader>({
+    name: 'guest-pull-request-details',
+  });
 
 /** Checking a person's own token for reading the Projects their personal account owns, for `owned` connections. */
 export const projectsTokenCapability = new Capability<ProjectsTokenInspector>({

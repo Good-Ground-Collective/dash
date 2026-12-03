@@ -15,7 +15,7 @@ import {
 import {
   type GithubCheckContext,
   githubCheckContextNodesSchema,
-} from '#src/contracts/github-check-response.ts';
+} from '#src/contracts/github-check/github-check-response.ts';
 
 const successfulCheckRuns = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 const failedCheckRuns = new Set([

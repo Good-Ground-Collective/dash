@@ -12,6 +12,7 @@ import {
   guestTokenCapability,
   type Integration,
   projectsTokenCapability,
+  pullRequestDetailsCapability,
   sourceControlCapability,
   taskTrackerCapability,
   webhookMentionsCapability,
@@ -30,6 +31,7 @@ import { GithubGuestTokenInspector } from '#src/services/github-guest/github-gue
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
 import { GithubWebhookMentionReader } from '#src/services/github-mentions/github-webhook-mention-reader.ts';
 import { GithubFollowableProjects } from '#src/services/github-followable-projects/github-followable-projects.ts';
+import { GithubPullDetails } from '#src/services/github-pull-details/github-pull-details.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
 import { GithubSourceControl } from '#src/services/github-source-control/github-source-control.ts';
@@ -43,7 +45,7 @@ export const githubIntegrationPropsSchema = z.object({
  * One GitHub connection. Offers source control, Project custom fields, and the guest token
  * check, activity feed and mentions, which need no App; and the App's connect flow,
  * activity feed, webhook mentions, task tracking, the list of Projects to follow and check
- * job logs when the App is configured.
+ * job logs and pull request details when the App is configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;
@@ -104,6 +106,7 @@ export class GithubIntegration implements Integration {
         new GithubProjectsTokenInspector({ request: installation.request }),
       )
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
+      .with(pullRequestDetailsCapability, new GithubPullDetails(installation))
       .with(webhookMentionsCapability, new GithubWebhookMentionReader());
   }
 

@@ -11,7 +11,7 @@ import { createAppAuth } from '@octokit/auth-app';
 import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
-import { githubFailureStatusSchema } from '#src/services/github-check-job-logs/github-failure-status.ts';
+import { githubFailureStatusSchema } from '#src/contracts/github-failure-status.ts';
 import { GithubRateLimitSignal } from '#src/services/github-graphql/github-rate-limit-signal.ts';
 import type { GithubJobCall } from '#src/services/github-check-job-logs/github-job-call.ts';
 import {
@@ -20,7 +20,7 @@ import {
   type GithubJobStep,
   type GithubWorkflowRun,
   githubWorkflowRunSchema,
-} from '#src/contracts/github-job-response.ts';
+} from '#src/contracts/github-check/github-job-response.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubFailingStepLog } from '#src/services/github-check-job-logs/github-failing-step-log.ts';
 
