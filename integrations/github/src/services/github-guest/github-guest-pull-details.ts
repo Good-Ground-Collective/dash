@@ -42,7 +42,8 @@ interface Newest<Item> {
 
 /**
  * A pull request's description, conversation, reviewers and linked issues, read with a person's own
- * token and rejecting as `GuestPullRequestDetailsReader` says. Comments, reviews and
+ * token and rejecting as `GuestPullRequestDetailsReader` says. The pull request read
+ * (`GET /repos/{owner}/{repo}/pulls/{number}`), comments, reviews and
  * requested reviewers are conditional GETs, so what GitHub says has not changed costs none
  * of the token's rate limit. GitHub lists comments and reviews oldest first, 100 to a
  * page, so the newest 50 comments are on the last page, which is read too, with the page
