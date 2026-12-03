@@ -260,6 +260,7 @@
   .badge {
     display: inline-block;
     padding: 2px var(--space-2);
+    white-space: nowrap;
     border-radius: var(--radius-pill);
     border: var(--status-badge-border, none);
     background: var(--status-badge-bg, var(--bad-surface));

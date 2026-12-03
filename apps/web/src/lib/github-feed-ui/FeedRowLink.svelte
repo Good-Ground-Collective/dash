@@ -189,11 +189,15 @@
 
   .badges {
     display: flex;
+    flex: 0 1 auto;
+    max-width: 100%;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-1);
   }
 
   .badge {
+    display: inline-block;
     padding: 2px var(--space-2);
     border-radius: var(--radius-pill);
     font-size: var(--font-size-xs);
