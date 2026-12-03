@@ -22,12 +22,16 @@ class Held {
     });
   }
 
-  static async hold(vault: SealedGithubGuestVault, userId = ada) {
+  static async hold(
+    vault: SealedGithubGuestVault,
+    userId = ada,
+    token = fakeGuestToken,
+  ) {
     const held = await vault.hold({
       userId,
       organization: fakeGuestInspection.organization,
       viewerLogin: fakeGuestInspection.viewerLogin,
-      token: fakeGuestToken,
+      token,
       expiresAt: new Date('2026-12-31T00:00:00Z'),
     });
     if (held === null) {
@@ -53,6 +57,7 @@ describe('SealedGithubGuestVault', () => {
         organization: 'acme-widgets',
         viewerLogin: 'ada-example',
         lastFour: 'wxyz',
+        fineGrained: false,
         expiresAt: '2026-12-31T00:00:00.000Z',
         checkedAt: expect.any(String),
         connectedAt: expect.any(String),
@@ -86,6 +91,33 @@ describe('SealedGithubGuestVault', () => {
     expect(await Held.hold(vault, grace)).toMatchObject({
       organization: 'acme-widgets',
     });
+  });
+});
+
+describe('SealedGithubGuestVault token kind', () => {
+  it('lists a fine-grained token kept from before as fine-grained', async () => {
+    const guests = new InMemoryGithubGuestRepository();
+    const held = await Held.hold(
+      Held.vault({ guests }),
+      ada,
+      'github_pat_synthetic_old',
+    );
+
+    expect(await Held.vault({ guests }).list({ userId: ada })).toMatchObject([
+      { fineGrained: true },
+    ]);
+    expect(held.fineGrained).toBe(true);
+  });
+
+  it('lists a token that no longer opens as classic', async () => {
+    const guests = new InMemoryGithubGuestRepository();
+    await Held.hold(Held.vault({ guests }), ada, 'github_pat_synthetic_old');
+
+    expect(
+      await Held.vault({ guests, secret: `${secret}-rotated` }).list({
+        userId: ada,
+      }),
+    ).toMatchObject([{ fineGrained: false }]);
   });
 });
 

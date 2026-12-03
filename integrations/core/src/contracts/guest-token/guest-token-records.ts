@@ -23,12 +23,17 @@ export const inspectedGuestTokenSchema = z.object({
   fineGrained: z
     .boolean()
     .describe(
-      'Whether the token is a fine-grained one, which a provider scopes to a single resource owner and to the permissions it lists. Anything else can reach more than Dash needs.',
+      'Whether the token is a fine-grained one, which a provider scopes to a single resource owner and gives no way to read check results with.',
     ),
-  ownedByOrganization: z
+  extraScopes: z
+    .array(z.string())
+    .describe(
+      'The scopes a classic token carries beyond the ones Dash asks for. Empty for a fine-grained token, which has no scopes.',
+    ),
+  readsPrivateRepositories: z
     .boolean()
     .describe(
-      'Whether the token’s resource owner is the organization, which a provider shows by letting it reach the organization’s private repositories.',
+      'Whether the token reaches the organization’s private repositories, which a provider shows by listing at least one of them.',
     ),
   expiresAt: z.iso
     .datetime({ offset: true })

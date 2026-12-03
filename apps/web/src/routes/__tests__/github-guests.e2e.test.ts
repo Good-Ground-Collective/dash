@@ -4,7 +4,7 @@ import { z } from 'zod';
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const sentTokensSchema = z.object({ tokens: z.array(z.string()) });
 
-const goodToken = 'github_pat_synthetic_read_only_wxyz';
+const goodToken = 'ghp_synthetic_read_only_wxyz';
 const mobile = { width: 390, height: 844 };
 
 test.describe.configure({ mode: 'serial' });
@@ -98,18 +98,68 @@ test('Settings › GitHub offers guest access instead of saying it is on its way
   );
   await expect(
     Settings.section().getByRole('link', {
-      name: /Create a fine-grained token on GitHub/u,
+      name: /Create a classic token on GitHub/u,
     }),
   ).toHaveAttribute(
     'href',
-    'https://github.com/settings/personal-access-tokens/new',
+    'https://github.com/settings/tokens/new?scopes=repo,read:org&description=Dash',
   );
-  const hint = Settings.section().locator('#github-guest-token-hint');
-  await expect(hint).toContainText('Dash only ever reads');
-  await expect(hint).toContainText('read-only access to Actions');
-  await expect(hint).toContainText('Commit statuses, Issues');
-  await expect(hint).toContainText('Pull requests');
-  await expect(hint).not.toContainText('Checks');
+  const scopes = Settings.section().getByRole('list', {
+    name: 'Scopes the token needs',
+  });
+  await expect(scopes).toContainText('repo');
+  await expect(scopes).toContainText('read:org');
+  await expect(Settings.section()).toContainText('single sign-on');
+  await expect(Settings.section()).not.toContainText('Dash only ever reads');
+});
+
+test('a token with extra scopes is added with a warning naming them', async () => {
+  await Settings.open();
+
+  await Settings.add({
+    organization: 'acme-extras',
+    token: 'ghp_broad_token_0001',
+  });
+
+  await expect(
+    Settings.section().getByRole('status').filter({ hasText: 'workflow' }),
+  ).toBeVisible();
+  await Settings.guests()
+    .filter({ hasText: 'acme-extras' })
+    .getByRole('button', { name: /^Remove token/u })
+    .click();
+  await Settings.guests()
+    .filter({ hasText: 'acme-extras' })
+    .getByRole('button', { name: /^Remove acme-extras/u })
+    .click();
+});
+
+test('a fine-grained guest kept from before says to replace it with a classic token', async () => {
+  await Settings.open();
+
+  await Settings.add({
+    organization: 'acme-legacy',
+    token: 'github_pat_legacy_token_0001',
+  });
+
+  await expect(
+    Settings.guests()
+      .filter({ hasText: 'acme-legacy' })
+      .locator('[data-replace-token]'),
+  ).toHaveText('Replace with a classic token to see checks');
+  await expect(
+    Settings.guests()
+      .filter({ hasText: 'acme-widgets' })
+      .locator('[data-replace-token]'),
+  ).toHaveCount(0);
+  await Settings.guests()
+    .filter({ hasText: 'acme-legacy' })
+    .getByRole('button', { name: /^Remove token/u })
+    .click();
+  await Settings.guests()
+    .filter({ hasText: 'acme-legacy' })
+    .getByRole('button', { name: /^Remove acme-legacy/u })
+    .click();
 });
 
 test('adding a token lists the organization with the account and the last four characters, never the token', async () => {
@@ -142,12 +192,12 @@ test('a token that expires within 14 days shows a warning, and an expired one sa
 
   await Settings.add({
     organization: 'acme-gadgets',
-    token: 'github_pat_expires_soon_abcd',
+    token: 'ghp_expires_soon_abcd',
   });
   await expect(Settings.guests()).toHaveCount(2);
   await Settings.add({
     organization: 'acme-gizmos',
-    token: 'github_pat_lapsed_token_efgh',
+    token: 'ghp_lapsed_token_efgh',
   });
 
   await expect(Settings.guests()).toHaveCount(3);
@@ -169,28 +219,40 @@ test('a refused token is announced as an alert with a message for each reason an
 
   await Settings.add({
     organization: 'acme-widgets',
-    token: 'ghp_classic_token_0001',
+    token: 'github_pat_fine_token_0001',
   });
-  await expect(alert).toContainText('fine-grained personal access token');
+  await expect(alert).toContainText('needs a classic personal access token');
   await expect(
     Settings.section().getByLabel('Token', { exact: true }),
   ).toHaveAttribute('aria-invalid', 'true');
 
   await Settings.add({
     organization: 'acme-widgets',
-    token: 'github_pat_elsewhere_01',
+    token: 'ghp_noscope_000001',
+  });
+  await expect(alert).toContainText('lacks the read:org scope');
+
+  await Settings.add({
+    organization: 'acme-widgets',
+    token: 'ghp_sso_unauthorized_1',
+  });
+  await expect(alert).toContainText('Authorize this token for acme-widgets');
+
+  await Settings.add({
+    organization: 'acme-widgets',
+    token: 'ghp_elsewhere_01',
   });
   await expect(alert).toContainText('doesn’t reach private repositories');
 
   await Settings.add({
     organization: 'acme-widgets',
-    token: 'github_pat_revoked_0001',
+    token: 'ghp_revoked_0001',
   });
   await expect(alert).toContainText('rejected that token');
 
   await Settings.add({
     organization: 'acme-widgets',
-    token: 'github_pat_down_00001',
+    token: 'ghp_down_00001',
   });
   await expect(alert).toContainText('GitHub didn’t answer');
   await expect(
@@ -198,7 +260,7 @@ test('a refused token is announced as an alert with a message for each reason an
   ).not.toHaveAttribute('aria-invalid', 'true');
 
   await expect(Settings.guests()).toHaveCount(3);
-  expect(await Settings.sentTokens()).toContain('ghp_classic_token_0001');
+  expect(await Settings.sentTokens()).toContain('github_pat_fine_token_0001');
 });
 
 test('removing a token asks first, then drops it', async () => {
@@ -236,7 +298,7 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
     await Settings.add({
       organization: `mobile-${mode}-org`,
-      token: `github_pat_mobile_soon_${mode}`,
+      token: `ghp_mobile_soon_${mode}`,
     });
     await expect(Settings.guests().last()).toContainText(`mobile-${mode}-org`);
     await expect(
@@ -244,7 +306,7 @@ for (const mode of ['light', 'dark'] as const) {
     ).toBeVisible();
     await Settings.add({
       organization: 'mobile-org',
-      token: 'github_pat_elsewhere_mobile',
+      token: 'ghp_elsewhere_mobile',
     });
     await expect(Settings.section().getByRole('alert')).toContainText(
       'doesn’t reach private repositories',

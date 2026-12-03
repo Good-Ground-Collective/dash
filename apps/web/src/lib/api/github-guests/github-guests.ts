@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import {
-  type GithubGuest,
+  type GithubGuestAdded,
   type GithubGuestList,
+  githubGuestAddedSchema,
   githubGuestListSchema,
-  githubGuestSchema,
 } from '#lib/api/github-guests/github-guest-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
@@ -27,7 +27,10 @@ export type HttpGithubGuestsProps = z.input<typeof httpGithubGuestsPropsSchema>;
 export interface GithubGuestChanges {
   list(): Promise<GithubGuestList>;
   /** Mission Control checks the token with GitHub before keeping it, and refuses with code `GITHUB_GUEST_REFUSED` and a message to show. */
-  add(props: { organization: string; token: string }): Promise<GithubGuest>;
+  add(props: {
+    organization: string;
+    token: string;
+  }): Promise<GithubGuestAdded>;
   /** Answers the guest connections left. */
   remove(props: { id: string }): Promise<GithubGuestList>;
 }
@@ -56,12 +59,12 @@ export class HttpGithubGuests implements GithubGuestChanges {
   async add(props: {
     organization: string;
     token: string;
-  }): Promise<GithubGuest> {
+  }): Promise<GithubGuestAdded> {
     return this.call({
       method: 'POST',
       path: 'api/github/guests',
       body: { organization: props.organization, token: props.token },
-      schema: githubGuestSchema,
+      schema: githubGuestAddedSchema,
     });
   }
 
