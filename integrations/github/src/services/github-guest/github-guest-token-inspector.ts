@@ -15,6 +15,7 @@ import {
   githubTokenExpirationSchema,
 } from '#src/contracts/github-guest/github-guest-response.ts';
 import {
+  githubSsoNoticeSchema,
   githubSsoRefusalSchema,
   githubTokenScopesSchema,
 } from '#src/contracts/github-guest/github-guest-token-headers.ts';
@@ -101,6 +102,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
     const privateRepositories = await this.privateRepositories({
       token,
       organization: organization.login,
+      organizationId: String(organization.id),
     });
     return {
       ...summary,
@@ -134,6 +136,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
   private async privateRepositories(props: {
     token: string;
     organization: string;
+    organizationId: string;
   }): Promise<string[]> {
     for (const type of ['private', 'internal']) {
       const { data } = await this.read({
@@ -141,6 +144,7 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
         route: 'GET /orgs/{org}/repos',
         parameters: { org: props.organization, type, per_page: 100 },
         organization: props.organization,
+        organizationId: props.organizationId,
         schema: githubGuestRepositoryListSchema,
       });
       const found = data
@@ -158,13 +162,17 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
     route: GithubGuestRoute;
     parameters?: Record<string, string | number>;
     organization?: string;
+    organizationId?: string;
     schema: S;
   }) {
     const { data, headers } = await this.transported(props);
-    return {
-      data: props.schema.parse(data),
-      headers: githubResponseHeadersSchema.parse(headers),
-    };
+    const parsedHeaders = githubResponseHeadersSchema.parse(headers);
+    GithubGuestTokenInspector.refuseWithheld({
+      headers: parsedHeaders,
+      organization: props.organization,
+      organizationId: props.organizationId,
+    });
+    return { data: props.schema.parse(data), headers: parsedHeaders };
   }
 
   private async transported(props: {
@@ -192,6 +200,31 @@ export class GithubGuestTokenInspector implements GuestTokenInspector {
         });
       }
       throw error;
+    }
+  }
+
+  /** GitHub may answer a list with 200 and leave out an organization the token is not authorized for, saying so in `x-github-sso`. Partial results naming only other organizations are not a refusal. */
+  private static refuseWithheld(props: {
+    headers: GithubResponseHeaders;
+    organization: string | undefined;
+    organizationId: string | undefined;
+  }): void {
+    const notice = githubSsoNoticeSchema.safeParse(
+      props.headers['x-github-sso'],
+    ).data;
+    if (props.organization === undefined || notice === undefined) {
+      return;
+    }
+    const names =
+      notice.partialOrganizationIds === null ||
+      props.organizationId === undefined ||
+      notice.partialOrganizationIds.includes(props.organizationId);
+    if (names) {
+      throw new GuestTokenSsoRequiredError({
+        provider: 'github',
+        organization: props.organization,
+        authorizeUrl: notice.authorizeUrl,
+      });
     }
   }
 

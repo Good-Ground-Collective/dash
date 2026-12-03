@@ -8,82 +8,10 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
-  FakeGuestGithub,
-  type GuestReply,
-} from '#src/__tests__/support/fake-guest-github.ts';
-import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
-
-const token = 'ghp_acme_widgets_fake';
-const storefront = 'acme-widgets/storefront';
-
-const userReply: GuestReply = {
-  body: { login: 'ada-example' },
-  headers: {
-    'github-authentication-token-expiration': '2027-01-31 00:00:00 UTC',
-    'x-oauth-scopes': 'repo, read:org',
-  },
-};
-
-/** An organization `acme-widgets` with one public and one private repository. */
-class AcmeWidgets {
-  readonly github = new FakeGuestGithub();
-  readonly inspector = new GithubGuestTokenInspector({
-    transport: this.github.transport,
-  });
-
-  constructor(
-    props: {
-      repositories?: { full_name: string; private: boolean }[];
-    } = {},
-  ) {
-    const repositories = props.repositories ?? [
-      { full_name: 'acme-widgets/website', private: false },
-      { full_name: storefront, private: true },
-    ];
-    this.github
-      .on({ method: 'GET', path: '/user', reply: userReply })
-      .on({
-        method: 'GET',
-        path: '/orgs/acme-widgets',
-        reply: {
-          body: {
-            id: 4242,
-            login: 'acme-widgets',
-            html_url: 'https://github.com/acme-widgets',
-          },
-        },
-      })
-      .on({
-        method: 'GET',
-        path: '/orgs/acme-widgets/repos',
-        reply: (call) => ({
-          body:
-            call.query.get('type') === 'private'
-              ? repositories.filter(({ private: hidden }) => hidden)
-              : repositories,
-        }),
-      });
-  }
-
-  withScopes(scopes: string): this {
-    this.github.on({
-      method: 'GET',
-      path: '/user',
-      reply: {
-        ...userReply,
-        headers: { ...userReply.headers, 'x-oauth-scopes': scopes },
-      },
-    });
-    return this;
-  }
-
-  inspect(candidate = token) {
-    return this.inspector.inspect({
-      organization: 'acme-widgets',
-      token: candidate,
-    });
-  }
-}
+  AcmeWidgets,
+  storefront,
+  token,
+} from '#src/services/github-guest/__tests__/support/acme-widgets-organization.ts';
 
 describe('GithubGuestTokenInspector what the token may do', () => {
   it('reports a classic token with repo and read:org that reaches the organization, with who it acts as and when it expires', async () => {
@@ -215,7 +143,9 @@ describe('GithubGuestTokenInspector scopes', () => {
     await expect(refusal).rejects.toBeInstanceOf(GuestTokenScopesMissingError);
     await expect(refusal).rejects.toMatchObject({ missing });
   });
+});
 
+describe('GithubGuestTokenInspector single sign-on refusals', () => {
   it('refuses a token not authorized for the organization single sign-on, with the link GitHub gives', async () => {
     const acme = new AcmeWidgets();
     acme.github.on({
@@ -254,6 +184,108 @@ describe('GithubGuestTokenInspector scopes', () => {
     await expect(acme.inspect()).rejects.not.toBeInstanceOf(
       GuestTokenSsoRequiredError,
     );
+  });
+});
+
+describe('GithubGuestTokenInspector single sign-on 404s', () => {
+  it('refuses a 404 carrying the single sign-on header on the organization lookup, with the link GitHub gives', async () => {
+    const acme = new AcmeWidgets();
+    acme.github.on({
+      method: 'GET',
+      path: '/orgs/acme-widgets',
+      reply: {
+        status: 404,
+        headers: {
+          'x-github-sso':
+            'required; url=https://github.com/orgs/acme-widgets/sso?authorization_request=fake',
+        },
+        body: { message: 'Not Found' },
+      },
+    });
+
+    const refusal = acme.inspect();
+
+    await expect(refusal).rejects.toBeInstanceOf(GuestTokenSsoRequiredError);
+    await expect(refusal).rejects.toMatchObject({
+      organization: 'acme-widgets',
+      authorizeUrl:
+        'https://github.com/orgs/acme-widgets/sso?authorization_request=fake',
+    });
+  });
+
+  it('refuses a 404 carrying the single sign-on header on the repository list', async () => {
+    const acme = new AcmeWidgets();
+    acme.github.on({
+      method: 'GET',
+      path: '/orgs/acme-widgets/repos',
+      reply: {
+        status: 404,
+        headers: { 'x-github-sso': 'required' },
+        body: { message: 'Not Found' },
+      },
+    });
+
+    const refusal = acme.inspect();
+
+    await expect(refusal).rejects.toBeInstanceOf(GuestTokenSsoRequiredError);
+    await expect(refusal).rejects.toMatchObject({ authorizeUrl: null });
+  });
+});
+
+describe('GithubGuestTokenInspector single sign-on notices', () => {
+  it('refuses a 200 repository list whose partial results name the organization', async () => {
+    const acme = new AcmeWidgets();
+    acme.github.on({
+      method: 'GET',
+      path: '/orgs/acme-widgets/repos',
+      reply: {
+        headers: { 'x-github-sso': 'partial-results; organizations=1111,4242' },
+        body: [],
+      },
+    });
+
+    const refusal = acme.inspect();
+
+    await expect(refusal).rejects.toBeInstanceOf(GuestTokenSsoRequiredError);
+    await expect(refusal).rejects.toMatchObject({
+      organization: 'acme-widgets',
+    });
+  });
+
+  it('refuses a 200 repository list that requires single sign-on, with the link GitHub gives', async () => {
+    const acme = new AcmeWidgets();
+    acme.github.on({
+      method: 'GET',
+      path: '/orgs/acme-widgets/repos',
+      reply: {
+        headers: {
+          'x-github-sso':
+            'required; url=https://github.com/orgs/acme-widgets/sso?authorization_request=fake',
+        },
+        body: [],
+      },
+    });
+
+    await expect(acme.inspect()).rejects.toMatchObject({
+      authorizeUrl:
+        'https://github.com/orgs/acme-widgets/sso?authorization_request=fake',
+    });
+  });
+
+  it('does not refuse partial results that name only other organizations', async () => {
+    const acme = new AcmeWidgets();
+    acme.github.on({
+      method: 'GET',
+      path: '/orgs/acme-widgets/repos',
+      reply: {
+        headers: { 'x-github-sso': 'partial-results; organizations=1111,2222' },
+        body: [{ full_name: storefront, private: true }],
+      },
+    });
+
+    expect(await acme.inspect()).toMatchObject({
+      readsPrivateRepositories: true,
+    });
   });
 });
 

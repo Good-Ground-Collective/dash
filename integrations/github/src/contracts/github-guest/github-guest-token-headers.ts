@@ -8,16 +8,33 @@ export const githubTokenScopesSchema = z.string().transform((header) =>
     .filter((scope) => scope.length > 0),
 );
 
-/** GitHub's refusal of a token its organization has not authorized for single sign-on: a 403 whose `x-github-sso` header may name where to authorize it. */
+const ssoAuthorizeUrlPattern = /url=(?<url>https:\/\/\S+)/u;
+const ssoPartialPattern = /^partial-results;\s*organizations=(?<ids>[\d,\s]*)/u;
+
+/**
+ * What an `x-github-sso` header says: where to authorize the token, when it names a place, and
+ * which organizations (by numeric id) GitHub left out when it answered only in part.
+ * `partialOrganizationIds` is null for a header that is not a `partial-results` notice.
+ */
+export const githubSsoNoticeSchema = z.string().transform((header) => ({
+  authorizeUrl: ssoAuthorizeUrlPattern.exec(header)?.groups?.['url'] ?? null,
+  partialOrganizationIds:
+    ssoPartialPattern
+      .exec(header)
+      ?.groups?.['ids']?.split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0) ?? null,
+}));
+
+/** GitHub's refusal of a token its organization has not authorized for single sign-on: a 403 or a 404 whose `x-github-sso` header may name where to authorize it. */
 export const githubSsoRefusalSchema = z
   .object({
-    status: z.literal(403),
+    status: z.union([z.literal(403), z.literal(404)]),
     response: z.object({
       headers: z.object({ 'x-github-sso': z.string() }),
     }),
   })
   .transform(({ response }) => ({
-    authorizeUrl:
-      /url=(?<url>https:\/\/\S+)/u.exec(response.headers['x-github-sso'])
-        ?.groups?.['url'] ?? null,
+    authorizeUrl: githubSsoNoticeSchema.parse(response.headers['x-github-sso'])
+      .authorizeUrl,
   }));

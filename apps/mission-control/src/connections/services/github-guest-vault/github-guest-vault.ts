@@ -7,7 +7,7 @@ import type { TokenCipher } from '#src/connections/services/token-cipher/token-c
 
 const fineGrainedPrefix = 'github_pat_';
 
-/** What the vault may say about a stored guest connection without opening its token. */
+/** What the vault may say about a stored guest connection: it opens the token only to read its kind, and exposes no token material. */
 export interface HeldGithubGuest {
   connectionId: string;
   organization: string;
