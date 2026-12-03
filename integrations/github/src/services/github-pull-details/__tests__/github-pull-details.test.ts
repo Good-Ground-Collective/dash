@@ -56,7 +56,12 @@ describe('GithubPullDetails mapping', () => {
 
     await expect(details.read(query)).resolves.toMatchObject({
       closingIssues: [
-        { repository: 'acme/app', number: 3, title: 'Fix login' },
+        {
+          repository: 'acme/app',
+          number: 3,
+          title: 'Fix login',
+          url: 'https://github.com/acme/app/issues/3',
+        },
       ],
       truncated: false,
     });
@@ -270,10 +275,7 @@ const forbiddenPaths = [
   { name: 'at the repository', path: ['repository'] },
   { name: 'at the pull request', path: ['repository', 'pullRequest'] },
   { name: 'with an empty path', path: [] },
-  {
-    name: 'at the nulled closing issues connection',
-    path: issues,
-  },
+  { name: 'at the nulled closing issues connection', path: issues },
   ...[
     'comments',
     'reviews',

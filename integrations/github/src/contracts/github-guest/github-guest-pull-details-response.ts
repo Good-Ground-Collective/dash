@@ -22,7 +22,7 @@ export const githubGuestCommentsSchema = z
       html_url: webUrlSchema,
       user: personSchema,
       body: z.string().nullable(),
-      body_html: z.string().nullable().optional(),
+      body_html: z.string().nullable(),
       created_at: timeSchema,
     }),
   )
@@ -51,7 +51,7 @@ export const githubGuestReviewsSchema = z
       user: personSchema,
       state: submittedStateSchema.or(z.literal('PENDING')),
       body: z.string().nullable(),
-      body_html: z.string().nullable().optional(),
+      body_html: z.string().nullable(),
       submitted_at: timeSchema.nullable(),
       commit_id: z.string().min(1).nullable().optional(),
     }),

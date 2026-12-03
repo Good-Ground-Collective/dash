@@ -188,6 +188,7 @@
 
   .body :global(table) {
     display: block;
+    width: max-content;
     max-width: 100%;
     overflow-x: auto;
     border-collapse: collapse;
@@ -199,6 +200,20 @@
     border: var(--border-divider) solid var(--line-divider);
     text-align: start;
     overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  .body :global(td code),
+  .body :global(th code) {
+    overflow-wrap: normal;
+  }
+
+  .body :global(dt) {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .body :global(dd) {
+    margin-inline-start: var(--space-4);
   }
 
   .body :global(th) {

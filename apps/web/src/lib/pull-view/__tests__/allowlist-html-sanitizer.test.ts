@@ -178,3 +178,26 @@ describe('AllowlistHtmlSanitizer GitHub markdown', () => {
     expect(clean).toBe('moving 1 &lt; 2');
   });
 });
+
+describe('AllowlistHtmlSanitizer inline and definition markup', () => {
+  it('keeps bold and italic text', () => {
+    const clean = sanitizer.sanitize('<p><b>bold</b> and <i>italic</i></p>');
+
+    expect(clean).toBe('<p><b>bold</b> and <i>italic</i></p>');
+  });
+
+  it('keeps a definition list', () => {
+    const html = '<dl><dt>Term</dt><dd>Meaning</dd></dl>';
+
+    expect(sanitizer.sanitize(html)).toBe(html);
+  });
+
+  it('still drops picture sources that could bypass the image check', () => {
+    const clean = sanitizer.sanitize(
+      '<picture><source srcset="javascript:x"><img src="https://example.test/a.png"></picture>',
+    );
+
+    expect(clean).not.toContain('srcset');
+    expect(clean).not.toContain('<source');
+  });
+});

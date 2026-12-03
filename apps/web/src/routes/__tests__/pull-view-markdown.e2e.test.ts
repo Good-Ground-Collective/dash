@@ -119,5 +119,11 @@ test('at 390 px a rendered table scrolls inside its own box and Show all is a ta
   expect(
     await table.evaluate((node) => node.scrollWidth > node.clientWidth),
   ).toBe(true);
+  const row = table.locator('tbody tr').first();
+  const lineHeight = await row
+    .locator('td')
+    .first()
+    .evaluate((cell) => Number.parseFloat(getComputedStyle(cell).lineHeight));
+  expect((await row.boundingBox())?.height ?? 0).toBeLessThan(lineHeight * 2);
   expect(await ConversationPage.overflow()).toBeLessThanOrEqual(0);
 });
