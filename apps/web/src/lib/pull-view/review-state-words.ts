@@ -6,19 +6,21 @@ interface ReviewStateWording {
   tone: ConversationEntry['tone'];
 }
 
-const wordsByState = new Map<PullReviewState, ReviewStateWording>([
-  ['APPROVED', { label: 'Approved', tone: 'ok' }],
-  ['CHANGES_REQUESTED', { label: 'Changes requested', tone: 'warn' }],
-  ['COMMENTED', { label: 'Commented', tone: 'neutral' }],
-  ['DISMISSED', { label: 'Dismissed', tone: 'neutral' }],
-]);
-
 /**
- * How a review state reads, and the tone that marks it. The map covers every state the contract
- * knows; the fallback only guards a state GitHub adds before the contract learns it.
+ * How a review state reads, and the tone that marks it. The switch is exhaustive with no default,
+ * so a state added to the contract fails the typecheck until it is worded here.
  */
 export class ReviewStateWords {
   static of(state: PullReviewState): ReviewStateWording {
-    return wordsByState.get(state) ?? { label: state, tone: 'neutral' };
+    switch (state) {
+      case 'APPROVED':
+        return { label: 'Approved', tone: 'ok' };
+      case 'CHANGES_REQUESTED':
+        return { label: 'Changes requested', tone: 'warn' };
+      case 'COMMENTED':
+        return { label: 'Commented', tone: 'neutral' };
+      case 'DISMISSED':
+        return { label: 'Dismissed', tone: 'neutral' };
+    }
   }
 }
