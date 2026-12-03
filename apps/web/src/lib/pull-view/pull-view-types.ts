@@ -1,5 +1,6 @@
 import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
 import type { PullDetails } from '#lib/api/pull-details/pull-details-contracts.ts';
+import type { ObjectiveProgressView } from '#lib/objectives/objective-rows.ts';
 import type {
   GithubFeedMyPullRequest,
   GithubFeedPullRequest,
@@ -52,6 +53,33 @@ export interface ConversationEntry {
 export interface PullConversationSummary {
   entries: ConversationEntry[];
   truncated: boolean;
+}
+
+/** An epic or initiative a closing issue belongs to, as Home's Since yesterday words it. */
+export interface LinkedObjective {
+  title: string;
+  href: string;
+  progress: ObjectiveProgressView | null;
+}
+
+/** An issue the pull request closes, and the epic and initiative that own it when Dash knows them. */
+export interface LinkedTicket {
+  key: string;
+  /** Where it lives, such as “acme-labs/api #12”. */
+  reference: string;
+  /** `null` when only the stored feed named the issue, which carries no title. */
+  title: string | null;
+  url: string;
+  epic: LinkedObjective | null;
+  initiative: LinkedObjective | null;
+}
+
+/** An issue a pull request closes, before Dash looks for its epic. */
+export interface ClosingIssue {
+  repository: string;
+  number: number;
+  title: string | null;
+  url: string;
 }
 
 /** A requested or actual reviewer. */

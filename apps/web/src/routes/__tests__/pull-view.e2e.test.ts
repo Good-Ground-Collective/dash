@@ -23,6 +23,12 @@ class PullPage {
     );
   }
 
+  static async objectives(name: string): Promise<void> {
+    await page.request.post(
+      `${missionControl}/objectives/__stub/scenario?name=${name}`,
+    );
+  }
+
   static async open(id: string): Promise<void> {
     await page.goto(`/github/pulls/${encodeURIComponent(id)}`);
   }
@@ -53,6 +59,7 @@ test.beforeEach(async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await PullPage.scenario('populated');
   await PullPage.details('normal');
+  await PullPage.objectives('populated');
 });
 
 test('a review request shows its title, chips, group, checks and reviewers', async () => {
@@ -262,6 +269,61 @@ test('at 390 px a long word in the conversation does not scroll the page sideway
   });
   await expect(links).toHaveCount(4);
   for (const link of await links.all()) {
+    await TapTargets.expectTallEnough(link);
+  }
+});
+
+test('the linked ticket panel places a closing issue under its epic and initiative, and leaves an unplaced one as a link', async () => {
+  await PullPage.open(reviewRequest);
+
+  const panel = page.getByRole('region', { name: 'Linked ticket' });
+  const placed = panel.locator('[data-ticket="acme-labs/api#101"]');
+  await expect(
+    placed.getByRole('link', { name: /Rate-limit sign-in attempts/u }),
+  ).toHaveAttribute('href', 'https://github.com/acme-labs/api/issues/101');
+  await expect(placed).toContainText('acme-labs/api #101');
+  const epic = placed.locator('[data-kind="epic"]');
+  await expect(
+    epic.getByRole('link', { name: 'Sign-in with passkeys' }),
+  ).toHaveAttribute('href', /\/issues\/10$/u);
+  await expect(epic.locator('[data-count="done"]')).toBeVisible();
+  const initiative = placed.locator('[data-kind="initiative"]');
+  await expect(
+    initiative.getByRole('link', { name: 'Public launch' }),
+  ).toHaveAttribute('href', 'https://github.com/orgs/acme-labs/projects/1');
+
+  const unplaced = panel.locator('[data-ticket="acme-labs/api#9001"]');
+  await expect(unplaced).toContainText('Retire the export job');
+  await expect(unplaced.locator('[data-kind]')).toHaveCount(0);
+});
+
+test('a pull request that closes nothing says there is no linked ticket', async () => {
+  await PullPage.open(myPullRequest);
+
+  await expect(
+    page.getByRole('region', { name: 'Linked ticket' }),
+  ).toContainText('No linked ticket.');
+});
+
+test('objectives that did not load leave the issue links without placements', async () => {
+  await PullPage.objectives('failing');
+  await PullPage.open(reviewRequest);
+
+  const panel = page.getByRole('region', { name: 'Linked ticket' });
+  await expect(
+    panel.getByRole('link', { name: /Rate-limit sign-in attempts/u }),
+  ).toBeVisible();
+  await expect(panel.locator('[data-kind]')).toHaveCount(0);
+});
+
+test('at 390 px the linked ticket panel does not scroll sideways and its links are comfortable to tap', async () => {
+  await page.setViewportSize(phone);
+  await PullPage.open(reviewRequest);
+
+  const panel = page.getByRole('region', { name: 'Linked ticket' });
+  await expect(panel).toContainText('Sign-in with passkeys');
+  expect(await PullPage.overflow()).toBeLessThanOrEqual(0);
+  for (const link of await panel.getByRole('link').all()) {
     await TapTargets.expectTallEnough(link);
   }
 });

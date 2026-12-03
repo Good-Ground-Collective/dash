@@ -194,6 +194,7 @@ describe('PullView live details', () => {
           reviews: [],
           reviewers: [],
           requestedReviewers: [{ kind: 'team', name: 'acme-labs/platform' }],
+          closingIssues: [],
           truncated: true,
         },
       },

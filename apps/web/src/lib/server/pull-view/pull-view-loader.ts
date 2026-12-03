@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type { GithubFeed } from '#lib/api/github-feed-contracts.ts';
 import { HttpGithubFeed } from '#lib/api/github-feed.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
+import { PullLinkedTickets } from '#lib/pull-view/pull-linked-tickets.ts';
 import type {
   FoundPull,
   PullLiveState,
@@ -12,6 +14,10 @@ import {
   MissionControlPullLiveReader,
   type PullLiveReader,
 } from '#lib/server/pull-view/pull-live-reader.ts';
+import {
+  MissionControlObjectivePageReads,
+  type ObjectivePageReads,
+} from '#lib/server/objectives/objective-page-reads.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
@@ -26,12 +32,14 @@ export const pullViewLoaderPropsSchema = z.object({
 export type PullViewLoaderProps = z.input<typeof pullViewLoaderPropsSchema>;
 
 export type PullViewPageEvent = AuthPageLoadEvent &
-  Pick<ServerLoadEvent, 'params'>;
+  Pick<ServerLoadEvent, 'params' | 'url'>;
 
 export interface PullViewPageData {
   pull: PullViewState;
   /** The conversation, read live. `failed` for any refusal, so the stored facts still render. `null` when the feed did not load. */
   live: PullLiveState | null;
+  /** Every initiative and epic, read only when the pull request closes an issue, so each can be placed. `null` when none was read. A failed read is `failed`, and the issues then show without placements. */
+  objectives: ObjectivesState | null;
 }
 
 /** Reads one pull request for its page from the stored feed, and its conversation live. A failed read never fails the page. */
@@ -43,10 +51,14 @@ export interface PullViewLoader {
 export class MissionControlPullViewLoader implements PullViewLoader {
   private readonly apiBaseUrl: string;
   private readonly liveReader: PullLiveReader;
+  private readonly reads: ObjectivePageReads;
 
   constructor(props: PullViewLoaderProps) {
     this.apiBaseUrl = pullViewLoaderPropsSchema.parse(props).apiBaseUrl;
     this.liveReader = new MissionControlPullLiveReader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
+    this.reads = new MissionControlObjectivePageReads({
       apiBaseUrl: this.apiBaseUrl,
     });
   }
@@ -66,12 +78,33 @@ export class MissionControlPullViewLoader implements PullViewLoader {
         id,
       }),
     ]);
-    if (feed === null) return { pull: { status: 'failed' }, live: null };
+    if (feed === null) {
+      return { pull: { status: 'failed' }, live: null, objectives: null };
+    }
 
     const found = MissionControlPullViewLoader.find({ feed, id });
     if (found === null) error(404, notInFeed);
-    return { pull: { status: 'loaded', found }, live };
+
+    const objectives = await this.placements({ event, found, live });
+    return { pull: { status: 'loaded', found }, live, objectives };
   };
+
+  /** Only read when the pull request closes an issue, since nothing else needs the objectives. */
+  private async placements(props: {
+    event: PullViewPageEvent;
+    found: FoundPull;
+    live: PullLiveState;
+  }): Promise<ObjectivesState | null> {
+    const { event, found, live } = props;
+    if (PullLinkedTickets.issuesOf({ found, live }).length === 0) return null;
+
+    const objectives = await this.reads.everyObjective(event);
+    return this.reads.withConnection({
+      objectives,
+      checklist: null,
+      github: null,
+    });
+  }
 
   /** `null` when Mission Control could not send the feed. */
   private async feed(event: AuthPageLoadEvent): Promise<GithubFeed | null> {

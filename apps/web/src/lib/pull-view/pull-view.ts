@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { type FeedBadge, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import type { ObjectivesState } from '#lib/objectives/objectives-view.ts';
 import { PullConversation } from '#lib/pull-view/pull-conversation.ts';
+import { PullLinkedTickets } from '#lib/pull-view/pull-linked-tickets.ts';
 import { PullReviewers } from '#lib/pull-view/pull-reviewers.ts';
 import type {
   FoundPull,
+  LinkedTicket,
   PullChecksSummary,
   PullConversationSummary,
   PullLiveState,
@@ -20,6 +23,12 @@ const viewPropsSchema = z.object({
   found: z.custom<FoundPull>(),
   now: z.date(),
   live: z.custom<PullLiveState>(),
+  objectives: z
+    .custom<ObjectivesState | null>()
+    .default(null)
+    .describe(
+      'Every initiative and epic, or null when the page did not read them because the pull request closes nothing.',
+    ),
 });
 
 /** One pull request as its page words it: the stored facts from the feed, and the live conversation and reviewers when GitHub could be read. */
@@ -27,12 +36,14 @@ export class PullView {
   private readonly found: FoundPull;
   private readonly now: Date;
   private readonly live: PullLiveState;
+  private readonly objectives: ObjectivesState | null;
 
   constructor(props: z.input<typeof viewPropsSchema>) {
     const valid = viewPropsSchema.parse(props);
     this.found = valid.found;
     this.now = valid.now;
     this.live = valid.live;
+    this.objectives = valid.objectives;
   }
 
   get title(): string {
@@ -128,6 +139,15 @@ export class PullView {
     return new PullReviewers({
       details: this.live.details,
       botVerdict: this.found.pull.botReview,
+    }).list();
+  }
+
+  /** The issues the pull request closes, read live, or from the stored feed when the live read failed. */
+  get linkedTickets(): LinkedTicket[] {
+    return new PullLinkedTickets({
+      found: this.found,
+      live: this.live,
+      objectives: this.objectives,
     }).list();
   }
 

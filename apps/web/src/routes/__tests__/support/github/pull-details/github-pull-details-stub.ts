@@ -20,8 +20,8 @@ const unbrokenWord = 'x'.repeat(120);
 
 /**
  * Mission Control's `GET /integrations/github/pulls/:id` for `GithubStub`. The review request
- * `acme-labs/api/pull/405` has a conversation with a long body, a long unbroken word, markup that
- * must stay text, a requested team, and the review bot's verdict as the feed stores it; any
+ * `acme-labs/api/pull/405` closes issue #101 of a stub epic and an issue no epic owns, and has a
+ * conversation with a long body, a long unbroken word, markup that must stay text, a requested team, and the review bot's verdict as the feed stores it; any
  * other id of the feed has an empty one. `POST /integrations/github/__stub/pull-details?name=…`
  * picks `normal`, `truncated`, `failing` (503) or `rate-limited` (429).
  */
@@ -61,7 +61,6 @@ export class GithubPullDetailsStub {
     const base = {
       id: props.id,
       connectionKind: 'owned',
-      closingIssues: [],
       truncated: this.scenario === 'truncated',
     };
     if (props.id !== reviewedPull) {
@@ -69,6 +68,7 @@ export class GithubPullDetailsStub {
         status: 200,
         body: {
           ...base,
+          closingIssues: [],
           comments: [],
           reviews: [],
           reviewers: [],
@@ -78,8 +78,25 @@ export class GithubPullDetailsStub {
     }
     return {
       status: 200,
-      body: { ...base, ...GithubPullDetailsStub.conversation(props.origin) },
+      body: {
+        ...base,
+        closingIssues: GithubPullDetailsStub.closingIssues(),
+        ...GithubPullDetailsStub.conversation(props.origin),
+      },
     };
+  }
+
+  private static closingIssues() {
+    const issue = (number: number, title: string) => ({
+      repository: 'acme-labs/api',
+      number,
+      title,
+      url: `https://github.com/acme-labs/api/issues/${String(number)}`,
+    });
+    return [
+      issue(101, 'Rate-limit sign-in attempts'),
+      issue(9001, 'Retire the export job'),
+    ];
   }
 
   private static conversation(origin: string) {

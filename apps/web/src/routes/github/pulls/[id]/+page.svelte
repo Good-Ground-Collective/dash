@@ -4,6 +4,7 @@
   import { PullView } from '#lib/pull-view/pull-view.ts';
   import PullChecksPanel from '#lib/pull-view-ui/PullChecksPanel.svelte';
   import PullHeader from '#lib/pull-view-ui/PullHeader.svelte';
+  import PullLinkedTicket from '#lib/pull-view-ui/PullLinkedTicket.svelte';
   import PullConversation from '#lib/pull-view-ui/PullConversation.svelte';
   import PullReviewers from '#lib/pull-view-ui/PullReviewers.svelte';
   import type { PageProps } from './$types';
@@ -13,7 +14,12 @@
   let now = $state(new Date());
   const view = $derived(
     data.pull.status === 'loaded' && data.live !== null
-      ? new PullView({ found: data.pull.found, now, live: data.live })
+      ? new PullView({
+          found: data.pull.found,
+          now,
+          live: data.live,
+          objectives: data.objectives,
+        })
       : null,
   );
 
@@ -44,6 +50,7 @@
     </div>
   {:else}
     <PullHeader {view} titleId="pull-title" />
+    <PullLinkedTicket {view} />
     <PullChecksPanel {view} />
     {#if view.liveFailure !== null}
       <div class="notice" role="status">
