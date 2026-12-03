@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
 import { type FeedBadge, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
-import type { FoundPull } from '#lib/pull-view/found-pull.ts';
+import type {
+  FoundPull,
+  PullChecksSummary,
+  PullPlacement,
+  PullReviewer,
+} from '#lib/pull-view/pull-view-types.ts';
 import {
   reviewGroupCopy,
   ReviewRequestGroups,
@@ -12,25 +16,6 @@ const viewPropsSchema = z.object({
   found: z.custom<FoundPull>(),
   now: z.date(),
 });
-
-/** Where a review request sits in the review queue, and why. */
-export interface PullPlacement {
-  group: string;
-  reason: string | null;
-}
-
-/** How the pull request's checks add up. */
-export interface PullChecksSummary {
-  headline: string;
-  counts: { label: string; value: number }[];
-  /** What the failing-checks button opens. `null` unless an open pull request has failing checks. */
-  failing: FailingCheckSet | null;
-}
-
-export interface PullReviewer {
-  name: string;
-  kind: 'person' | 'team';
-}
 
 /** One pull request as its page words it, from what the feed stored. */
 export class PullView {
@@ -71,17 +56,13 @@ export class PullView {
   /** The chips: draft, checks, bot verdict and size, with the review and conflict states on the person's own pull requests. None opens anything; the failing-checks button is in the Checks panel. */
   get badges(): FeedBadge[] {
     const { found } = this;
-    const extras = [
-      ReviewRequestGroups.botChip(found.pull),
-      ReviewRequestGroups.sizeChip(found.pull),
-    ].filter((badge): badge is FeedBadge => badge !== null);
-
     if (found.source === 'review') {
       return FeedRows.reviewQueueRequest(
         found.pull,
         ReviewRequestGroups.placementOf(found.pull),
       ).badges.map(PullView.withoutAction);
     }
+    const extras = PullView.botAndSizeChips(found.pull);
     if (found.source === 'mine') {
       return [...FeedRows.myPullRequest(found.pull).badges, ...extras].map(
         PullView.withoutAction,
@@ -133,6 +114,13 @@ export class PullView {
 
   get checksUrl(): string {
     return `${this.found.pull.url}/checks`;
+  }
+
+  private static botAndSizeChips(pull: FoundPull['pull']): FeedBadge[] {
+    return [
+      ReviewRequestGroups.botChip(pull),
+      ReviewRequestGroups.sizeChip(pull),
+    ].filter((badge): badge is FeedBadge => badge !== null);
   }
 
   private static withoutAction(badge: FeedBadge): FeedBadge {

@@ -3,7 +3,10 @@ import { z } from 'zod';
 import type { GithubFeed } from '#lib/api/github-feed-contracts.ts';
 import { HttpGithubFeed } from '#lib/api/github-feed.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import type { FoundPull, PullViewState } from '#lib/pull-view/found-pull.ts';
+import type {
+  FoundPull,
+  PullViewState,
+} from '#lib/pull-view/pull-view-types.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,

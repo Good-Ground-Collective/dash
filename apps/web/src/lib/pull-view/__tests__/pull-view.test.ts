@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SampleFeed } from '#lib/github-feed/__tests__/support/sample-feed.ts';
-import type { FoundPull } from '#lib/pull-view/found-pull.ts';
+import type { FoundPull } from '#lib/pull-view/pull-view-types.ts';
 import { PullView } from '#lib/pull-view/pull-view.ts';
 
 const now = new Date('2026-11-27T12:00:00Z');
@@ -60,7 +60,7 @@ describe('PullView', () => {
   });
 });
 
-describe('PullView, by where it was found and how its checks stand', () => {
+describe('PullView placement in the review queue', () => {
   it('places a review request in its group with the reason', () => {
     const view = Views.review({
       checks: { state: 'failure', success: 3, failure: 1, pending: 0 },
@@ -82,7 +82,7 @@ describe('PullView, by where it was found and how its checks stand', () => {
   });
 });
 
-describe('PullView, by where it was found and how its checks stand', () => {
+describe('PullView chips by where it was found', () => {
   it('shows the person’s own pull request with its review state and size', () => {
     const view = Views.of({
       source: 'mine',
@@ -114,7 +114,7 @@ describe('PullView, by where it was found and how its checks stand', () => {
   });
 });
 
-describe('PullView, by where it was found and how its checks stand', () => {
+describe('PullView checks summary and failing checks', () => {
   it('sums up the checks and opens the failing ones, naming them on the person’s own pull request', () => {
     const view = Views.of({
       source: 'mine',
