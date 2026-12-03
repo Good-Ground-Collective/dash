@@ -23,7 +23,7 @@ export const githubGuestBodySchema = z.object({
       'Expected the token exactly as GitHub shows it, with nothing around it.',
     )
     .describe(
-      'A fine-grained personal access token whose resource owner is the organization, with read-only access. Mission Control stores it encrypted and never returns it.',
+      'A classic personal access token with the `repo` and `read:org` scopes, authorized for the organization’s single sign-on if it uses one. Mission Control stores it encrypted and never returns it.',
     ),
 });
 
@@ -40,6 +40,11 @@ export const githubGuestSchema = z.object({
       .string()
       .length(4)
       .describe('The last four characters of the token, to tell tokens apart.'),
+    fineGrained: z
+      .boolean()
+      .describe(
+        'Whether it is a fine-grained token, kept from before guest connections took classic tokens. GitHub gives it no way to read checks, so the person is asked to replace it.',
+      ),
   }),
   expiresAt: z.iso
     .datetime({ offset: true })
@@ -57,5 +62,16 @@ export const githubGuestsSchema = z.object({
   guests: z.array(githubGuestSchema),
 });
 
+/** A guest connection just added, with what GitHub showed about the token that the person should know. */
+export const githubGuestAddedSchema = githubGuestSchema.extend({
+  warning: z
+    .string()
+    .nullable()
+    .describe(
+      'Names the scopes the token carries beyond the ones Dash needs. Null when it carries no more.',
+    ),
+});
+
 export type GithubGuest = z.infer<typeof githubGuestSchema>;
+export type GithubGuestAdded = z.infer<typeof githubGuestAddedSchema>;
 export type GithubGuestList = z.infer<typeof githubGuestsSchema>;

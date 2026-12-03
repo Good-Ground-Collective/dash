@@ -10,6 +10,8 @@ interface HeldGuest {
   id: string;
   organization: string;
   lastFour: string;
+  fineGrained: boolean;
+  warning: string | null;
   expiresAt: string | null;
   checkedAt: string;
   connectedAt: string;
@@ -27,9 +29,11 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 /**
  * Mission Control's `/api/github/guests` for the e2e tests, in memory. A token containing
- * `revoked` is refused as rejected by GitHub, `classic` as not fine-grained, `elsewhere` as
- * made for another owner, and `down` as GitHub not answering. A
- * token containing `soon` is kept with 9 days left and `lapsed` with none; any other is kept
+ * `revoked` is refused as rejected by GitHub, a `github_pat_` token as fine-grained,
+ * `noscope` as lacking `read:org`, `sso` as not authorized for single sign-on, `elsewhere` as
+ * reaching no private repository, and `down` as GitHub not answering. A token containing
+ * `broad` is kept with a warning about extra scopes, and `legacy` is kept as a fine-grained
+ * token added before guest connections took classic ones. A token containing `soon` is kept with 9 days left and `lapsed` with none; any other is kept
  * with 120 days left, on the synthetic account `ada-example`. `GET /__stub/github-guests`
  * lists the tokens browsers sent, so a test can prove what reached Mission Control.
  */
@@ -93,12 +97,19 @@ export class GithubGuestsStub {
       id: randomUUID(),
       organization,
       lastFour: token.slice(-4),
+      fineGrained: token.includes('legacy'),
+      warning: token.includes('broad')
+        ? 'This token also carries workflow, which Dash doesn’t need. Make a token with only repo and read:org to give it less.'
+        : null,
       expiresAt: new Date(now.getTime() + days * dayMs - 1000).toISOString(),
       checkedAt: now.toISOString(),
       connectedAt: now.toISOString(),
     };
     this.held.push(added);
-    return { status: 201, body: GithubGuestsStub.shown(added) };
+    return {
+      status: 201,
+      body: { ...GithubGuestsStub.shown(added), warning: added.warning },
+    };
   }
 
   /** Whether the stub answers `pathname`. */
@@ -117,14 +128,24 @@ export class GithubGuestsStub {
         'GitHub rejected that token. Check that you copied all of it and that it hasn’t expired or been revoked.',
       );
     }
-    if (token.includes('classic')) {
+    if (token.startsWith('github_pat_') && !token.includes('legacy')) {
       return GithubGuestsStub.refused(
-        'Dash needs a fine-grained personal access token, which GitHub limits to one organization and to the permissions you pick. A classic token can reach far more than Dash reads.',
+        'Dash needs a classic personal access token. GitHub gives fine-grained tokens no way to read check results, so pull requests would never show their CI state.',
+      );
+    }
+    if (token.includes('noscope')) {
+      return GithubGuestsStub.refused(
+        'That token lacks the read:org scope. Dash needs repo, to read private repositories and their checks, and read:org, to read team review requests. Make a new token with both.',
+      );
+    }
+    if (token.includes('sso')) {
+      return GithubGuestsStub.refused(
+        'Authorize this token for acme-widgets single sign-on on GitHub at https://github.com/orgs/acme-widgets/sso?authorization_request=fake, then add it again.',
       );
     }
     if (token.includes('elsewhere')) {
       return GithubGuestsStub.refused(
-        'That token doesn’t reach private repositories of acme-widgets. Create it with acme-widgets as the resource owner and give it access to the repositories you work in.',
+        'That token doesn’t reach private repositories of acme-widgets. Use a token from an account that is a member of acme-widgets and can see its repositories.',
       );
     }
     if (token.includes('down')) {
@@ -145,7 +166,11 @@ export class GithubGuestsStub {
       id: guest.id,
       organization: guest.organization,
       viewerLogin: 'ada-example',
-      token: { set: true, lastFour: guest.lastFour },
+      token: {
+        set: true,
+        lastFour: guest.lastFour,
+        fineGrained: guest.fineGrained,
+      },
       expiresAt: guest.expiresAt,
       checkedAt: guest.checkedAt,
       connectedAt: guest.connectedAt,
