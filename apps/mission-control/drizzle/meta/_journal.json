@@ -421,6 +421,13 @@
       "when": 1796264946627,
       "tag": "0060_review_snoozes",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796307456358,
+      "tag": "0061_pull_request_author_is_bot",
+      "breakpoints": true
     }
   ]
 }

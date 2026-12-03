@@ -24,8 +24,13 @@ const botReviewSchema = z
   .nullable()
   .describe('The review bot’s latest review. Null when it has left none.');
 
-/** What a feed pull request says about its size and the review bot's verdict. */
+/** What the review queue reads of a feed pull request beyond the common fields: its size, the review bot's verdict, and whether a bot opened it. */
 export const githubFeedReviewFields = {
   size: sizeSchema,
   botReview: botReviewSchema,
+  authorIsBot: z
+    .boolean()
+    .describe(
+      'True when GitHub reports the author as a bot or its login ends in `[bot]`, such as a dependency bot.',
+    ),
 };

@@ -45,13 +45,21 @@ class Queue {
 
   static contents(source: typeof feed) {
     const view = new GithubFeedView({ feed: source, now });
-    return { groups: view.groups, snoozed: view.snoozedReviewRequests };
+    return {
+      groups: view.groups,
+      fromBots: view.botReviewRequests,
+      snoozed: view.snoozedReviewRequests,
+    };
   }
 
   static of(overrides: [string, SnoozeOverride][]) {
     const view = new GithubFeedView({ feed, now });
     return ReviewQueueLayout.apply({
-      queue: { groups: view.groups, snoozed: view.snoozedReviewRequests },
+      queue: {
+        groups: view.groups,
+        fromBots: view.botReviewRequests,
+        snoozed: view.snoozedReviewRequests,
+      },
       overrides: new Map(overrides),
       now,
     });
@@ -67,6 +75,7 @@ describe('ReviewQueueLayout.apply', () => {
     const view = new GithubFeedView({ feed, now });
     const queue = {
       groups: view.groups,
+      fromBots: view.botReviewRequests,
       snoozed: view.snoozedReviewRequests,
     };
 
@@ -129,7 +138,11 @@ describe('ReviewQueueLayout.apply with several overrides', () => {
   it('lets an override lapse with the page clock', () => {
     const view = new GithubFeedView({ feed, now });
     const queue = ReviewQueueLayout.apply({
-      queue: { groups: view.groups, snoozed: view.snoozedReviewRequests },
+      queue: {
+        groups: view.groups,
+        fromBots: view.botReviewRequests,
+        snoozed: view.snoozedReviewRequests,
+      },
       overrides: new Map([
         ['first', { snoozedUntil: later, feedSaid: null, headSha: 'abc123' }],
       ]),

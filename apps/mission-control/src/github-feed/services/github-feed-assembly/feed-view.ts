@@ -58,6 +58,7 @@ export class FeedView {
       title: record.title,
       author: record.author,
       authorAvatarUrl: record.authorAvatarUrl,
+      authorIsBot: FeedView.isFromBot(record),
       state: record.state,
       draft: record.draft,
       mergeable: record.mergeable,
@@ -243,6 +244,11 @@ export class FeedView {
     return additions === null || deletions === null || changedFiles === null
       ? null
       : { additions, deletions, changedFiles };
+  }
+
+  /** The stored flag, or a `[bot]` login for a row read before the flag existed, so every feed consumer reads `authorIsBot` alone. */
+  private static isFromBot(record: GithubPullRequestRecord): boolean {
+    return record.authorIsBot || (record.author ?? '').endsWith('[bot]');
   }
 
   private static failingFirst(

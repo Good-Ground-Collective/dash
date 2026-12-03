@@ -4,6 +4,7 @@ import { GithubFeedBranches } from './github-feed-branches.ts';
 import { GithubFeedBusyDay } from './github-feed-busy-day.ts';
 import { GithubFeedAvatars } from './avatars/github-feed-avatars.ts';
 import { GithubFeedCiDay } from './github-feed-ci-day.ts';
+import { GithubFeedBotRequests } from './review-queue/github-feed-bot-requests.ts';
 import { acme, ada, GithubFeedItems, night } from './github-feed-items.ts';
 import type { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 
@@ -12,6 +13,7 @@ const feedScenarioSchema = z.enum([
   'first-sync',
   'empty',
   'populated',
+  'dependency-updates',
   'many-repos',
   'failing',
   'truncated',
@@ -187,8 +189,19 @@ export class GithubFeedStub {
     const ciDay = this.scenario.startsWith('ci-')
       ? { releases: GithubFeedCiDay.releases() }
       : {};
+    const items = GithubFeedItems.all();
+    const botRequests =
+      this.scenario === 'dependency-updates'
+        ? {
+            reviewRequests: [
+              ...items.reviewRequests,
+              ...GithubFeedBotRequests.all(),
+            ],
+          }
+        : {};
     return {
-      ...GithubFeedItems.all(),
+      ...items,
+      ...botRequests,
       defaultBranches: this.watched.decorate(branches),
       ...busyDay,
       ...ciDay,

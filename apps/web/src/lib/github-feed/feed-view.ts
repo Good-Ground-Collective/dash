@@ -5,6 +5,7 @@ import type {
 } from '#lib/api/github-feed-contracts.ts';
 import { CiView } from '#lib/github-feed/ci-view.ts';
 import { type FeedRow, FeedRows } from '#lib/github-feed/feed-rows.ts';
+import { tabCopy } from '#lib/github-feed/feed-tab-copy.ts';
 import {
   type MyPullGroupKey,
   myPullGroupKeys,
@@ -81,13 +82,6 @@ export interface GithubTab {
   href: string;
   current: boolean;
 }
-
-const tabCopy = {
-  review: 'Review requests',
-  mine: 'My PRs',
-  assigned: 'Assigned',
-  ci: 'CI',
-} satisfies Record<GithubTabKey, string>;
 
 const groupCopy = {
   reviewRequests: reviewQueueEmptyCopy,
@@ -209,6 +203,11 @@ export class GithubFeedView {
   /** The review requests snoozed at the view's clock, soonest to wake first, each with the group it returns to. */
   get snoozedReviewRequests(): FeedRow[] {
     return this.reviewQueue().snoozed;
+  }
+
+  /** The review requests opened by bot accounts and not snoozed, oldest first. They sit in no group and are not in the tab's count. */
+  get botReviewRequests(): FeedRow[] {
+    return this.reviewQueue().fromBots;
   }
 
   /** Where the page goes with no account filter, on the same tab. */

@@ -108,6 +108,7 @@
       {:else if view.tab === 'review'}
         <ReviewQueueList
           groups={view.groups}
+          fromBots={view.botReviewRequests}
           snoozed={view.snoozedReviewRequests}
           {now}
           timeZone={data.viewer?.timeZone ?? 'UTC'}

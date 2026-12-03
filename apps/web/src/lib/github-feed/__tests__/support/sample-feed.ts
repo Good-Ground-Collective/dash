@@ -50,6 +50,7 @@ export class SampleFeed {
       title: 'Add rate limits',
       author: 'grace',
       authorAvatarUrl: SampleFeed.avatarOf('grace'),
+      authorIsBot: false,
       state: 'open',
       draft: false,
       mergeable: 'mergeable',

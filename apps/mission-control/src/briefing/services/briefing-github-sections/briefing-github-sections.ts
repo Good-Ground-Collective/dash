@@ -18,12 +18,12 @@ type GithubSections = Pick<
   'reviewRequests' | 'myPullRequests' | 'failedRuns' | 'assignedIssues'
 >;
 
-/** The feed `GET /integrations/github/feed` returns, cut to what a snapshot keeps. The feed's order, newest first, is kept. Commit ids and connection ids are left out. */
+/** The feed `GET /integrations/github/feed` returns, cut to what a snapshot keeps. The feed's order, newest first, is kept. Review requests from bot accounts are left out, since a person has nothing to do with them. Commit ids and connection ids are left out. */
 export class BriefingGithubSections {
   static sections(feed: GithubFeed): GithubSections {
     const limit = briefingLimits.githubItems;
     return {
-      reviewRequests: feed.reviewRequests
+      reviewRequests: BriefingGithubSections.peopleReviewRequests(feed)
         .slice(0, limit)
         .map((pullRequest) => BriefingGithubSections.pullRequest(pullRequest)),
       myPullRequests: feed.myPullRequests
@@ -40,11 +40,19 @@ export class BriefingGithubSections {
 
   static counts(feed: GithubFeed) {
     return {
-      reviewRequests: feed.reviewRequests.length,
+      reviewRequests: BriefingGithubSections.peopleReviewRequests(feed).length,
       myPullRequests: feed.myPullRequests.length,
       failedRuns: feed.failedRuns.length,
       assignedIssues: feed.assignedIssues.length,
     };
+  }
+
+  private static peopleReviewRequests(
+    feed: GithubFeed,
+  ): GithubFeedPullRequest[] {
+    return feed.reviewRequests.filter(
+      (pullRequest) => !pullRequest.authorIsBot,
+    );
   }
 
   private static pullRequest(
