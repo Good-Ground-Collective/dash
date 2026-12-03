@@ -26,7 +26,7 @@ const botReviewSchema = z
     'The latest review by one of the connection’s listed review bots. Null when none of them has left one.',
   );
 
-/** What the review queue reads of a feed pull request beyond the common fields: its size, the review bot's verdict, and whether a bot opened it. */
+/** What the review queue reads of a feed pull request beyond the common fields: its size, the review bot's verdict, whether a bot opened it, and whether its checks could be read. */
 export const githubFeedReviewFields = {
   size: sizeSchema,
   botReview: botReviewSchema,
@@ -34,5 +34,10 @@ export const githubFeedReviewFields = {
     .boolean()
     .describe(
       'True when GitHub reports the author as a bot or its login ends in `[bot]`, such as a dependency bot.',
+    ),
+  checksUnreadable: z
+    .boolean()
+    .describe(
+      'True when GitHub refused to show the head commit’s checks to the connection that read them, so null `checks` means unknown rather than none.',
     ),
 };

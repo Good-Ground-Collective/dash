@@ -146,11 +146,22 @@ describe('FeedRows.checks', () => {
       '1 check failing',
     ],
   ] as const)('reads %o as “%s”', (checks, label) => {
-    expect(FeedRows.checks(checks)?.label).toBe(label);
+    expect(FeedRows.checks({ checks, checksUnreadable: false })?.label).toBe(
+      label,
+    );
   });
 
   it('is null when the head has no checks', () => {
-    expect(FeedRows.checks(null)).toBeNull();
+    expect(
+      FeedRows.checks({ checks: null, checksUnreadable: false }),
+    ).toBeNull();
+  });
+
+  it('says the checks are unreadable, not passing or none, when GitHub refused them', () => {
+    expect(FeedRows.checks({ checks: null, checksUnreadable: true })).toEqual({
+      label: 'Checks unreadable',
+      tone: 'neutral',
+    });
   });
 });
 

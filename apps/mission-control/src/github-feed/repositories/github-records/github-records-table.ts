@@ -82,6 +82,7 @@ export const githubPullRequestTable = pgTable(
     authorIsBot: boolean('author_is_bot').notNull().default(false),
     headRef: text('head_ref').notNull(),
     headSha: text('head_sha').notNull(),
+    checksUnreadable: boolean('checks_unreadable').notNull().default(false),
     additions: integer('additions'),
     deletions: integer('deletions'),
     changedFiles: integer('changed_files'),

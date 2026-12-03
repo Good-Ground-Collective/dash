@@ -179,14 +179,20 @@ export class FeedRows {
   static pullChecks(
     pull: GithubFeedPullRequest | GithubFeedMyPullRequest,
   ): FeedBadge | null {
-    const checks = FeedRows.checks(pull.checks);
+    const checks = FeedRows.checks(pull);
     const failing = pull.state === 'open' && pull.checks?.state === 'failure';
     if (checks === null || !failing) return checks;
     return { ...checks, action: FailingChecks.forPull(pull) };
   }
 
-  /** “Checks pass”, “2 checks failing” or “Checks running”, or `null` when the head has none. */
-  static checks(checks: GithubFeedPullRequest['checks']): FeedBadge | null {
+  /** “Checks pass”, “2 checks failing” or “Checks running”, “Checks unreadable” when GitHub refused to show them to the connection that read them, or `null` when the head has none. */
+  static checks(
+    pull: Pick<GithubFeedPullRequest, 'checks' | 'checksUnreadable'>,
+  ): FeedBadge | null {
+    if (pull.checksUnreadable) {
+      return { label: 'Checks unreadable', tone: 'neutral' };
+    }
+    const { checks } = pull;
     if (checks === null) return null;
     if (checks.state === 'failure') {
       const count = Math.max(checks.failure, 1);
