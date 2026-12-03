@@ -77,7 +77,7 @@ const githubFeedModulePropsSchema = z.object({
   linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
   reader: z.custom<GithubRecordReader>(),
   checkJobs: z.custom<CheckJobRepository>(),
-  pulls: z.custom<PullDetailsRepository>(),
+  targets: z.custom<PullDetailsRepository>(),
   writer: z.custom<GithubRecordWriter>(),
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
@@ -225,7 +225,7 @@ export class GithubFeedModule
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),
-      pulls: new DrizzlePullDetailsRepository(props),
+      targets: new DrizzlePullDetailsRepository(props),
       writer: new DrizzleGithubRecordWriter(props),
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
@@ -294,8 +294,8 @@ export class GithubFeedModule
     const github = ({ integration }: { integration: { provider: string } }) =>
       integration.provider === 'github';
     return new PullDetailsRoutes({
-      pulls: new CachedPullDetailsReader({
-        pulls: props.pulls,
+      reader: new CachedPullDetailsReader({
+        targets: props.targets,
         owned:
           props.registry.offering(pullRequestDetailsCapability).find(github)
             ?.implementation ?? null,

@@ -8,7 +8,7 @@ import {
 } from '@dash/integrations-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PullDetailsFixtures } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
+import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
 import {
   adaId,
   fixedNow,
@@ -102,7 +102,7 @@ describe('GET /integrations/github/pulls/:id', () => {
 
     expect(response.statusCode).toBe(200);
     expect(pullDetailsSchema.parse(response.json())).toEqual({
-      ...PullDetailsFixtures.details(),
+      ...FakePullDetails.details(),
       id: 'PR_1',
       connectionKind: 'owned',
     });
@@ -233,6 +233,9 @@ describe('GET /integrations/github/pulls/:id guest failures', () => {
     const response = await Served.pull({ harness });
 
     expect(response.statusCode).toBe(429);
+    expect(response.json()).toMatchObject({
+      code: 'PULL_REQUEST_RATE_LIMITED',
+    });
   });
 
   it('answers 403 when GitHub rejects the guest token', async () => {

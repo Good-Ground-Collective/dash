@@ -25,6 +25,7 @@ export class InMemoryPullDetails implements PullDetailsRepository {
         (left, right) =>
           Number(right.kind === 'owned') - Number(left.kind === 'owned'),
       );
+
     for (const target of reaching) {
       const stored = this.records.syncs.get(target.connectionId)?.records;
       const pullRequest = stored?.pullRequests.find(

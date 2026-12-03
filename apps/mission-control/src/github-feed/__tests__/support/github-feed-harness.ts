@@ -19,10 +19,8 @@ import {
   InMemoryLinkedAccountRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
-import {
-  FakeGuestPullDetails,
-  FakePullDetails,
-} from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
+import { FakeGuestPullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-guest-pull-details.ts';
+import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
 import { InMemoryPullDetails } from '#src/github-feed/__tests__/support/pull-details/in-memory-pull-details.ts';
 import { FakeCheckJobLogs } from '#src/github-feed/__tests__/support/fake-check-job-logs.ts';
 import {
@@ -122,7 +120,7 @@ export class GithubFeedHarness {
       linkedAccounts: this.linkedAccounts,
       reader: this.records,
       checkJobs: this.records,
-      pulls: new InMemoryPullDetails({ records: this.records }),
+      targets: new InMemoryPullDetails({ records: this.records }),
       writer: this.records,
       connections: this.connections,
       syncRequests: this.syncRequests,

@@ -17,14 +17,14 @@ const pullDetailsParamsSchema = z.object({
 
 /** `GET /integrations/github/pulls/:id`: a pull request's conversation, reviewers and closing issues, read from GitHub when asked for. */
 export class PullDetailsRoutes {
-  private readonly pulls: PullDetailsReader;
+  private readonly reader: PullDetailsReader;
   private readonly person: SignedInPerson;
 
   constructor(props: {
-    pulls: PullDetailsReader;
+    reader: PullDetailsReader;
     identity: Pick<Identity, 'session'>;
   }) {
-    this.pulls = props.pulls;
+    this.reader = props.reader;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -42,7 +42,7 @@ export class PullDetailsRoutes {
         if (userId === null) {
           throw new PullRequestSignInRequiredError();
         }
-        return this.pulls.read({ userId, id: request.params.id });
+        return this.reader.read({ userId, id: request.params.id });
       },
     );
   }

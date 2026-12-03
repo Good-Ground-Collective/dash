@@ -31,7 +31,7 @@ export interface PullDetailsReader {
 }
 
 const cachedPullDetailsReaderPropsSchema = z.object({
-  pulls: z.custom<PullDetailsRepository>(),
+  targets: z.custom<PullDetailsRepository>(),
   owned: z
     .custom<PullRequestDetailsReader>()
     .nullable()
@@ -54,7 +54,7 @@ const cachedPullDetailsReaderPropsSchema = z.object({
  * alone, since nothing in them depends on who reads.
  */
 export class CachedPullDetailsReader implements PullDetailsReader {
-  private readonly pulls: PullDetailsRepository;
+  private readonly targets: PullDetailsRepository;
   private readonly owned: PullRequestDetailsReader | null;
   private readonly guest: GuestPullRequestDetailsReader | null;
   private readonly guestTokens: Pick<GithubGuestVault, 'open'> | null;
@@ -62,14 +62,14 @@ export class CachedPullDetailsReader implements PullDetailsReader {
 
   constructor(props: z.input<typeof cachedPullDetailsReaderPropsSchema>) {
     const valid = cachedPullDetailsReaderPropsSchema.parse(props);
-    this.pulls = valid.pulls;
+    this.targets = valid.targets;
     this.owned = valid.owned;
     this.guest = valid.guest;
     this.guestTokens = valid.guestTokens;
   }
 
   async read(props: { userId: string; id: string }): Promise<PullDetails> {
-    const target = await this.pulls.pullRequestFor({
+    const target = await this.targets.pullRequestFor({
       connectedBy: props.userId,
       nodeId: props.id,
     });
@@ -77,14 +77,14 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       throw new PullRequestUnknownError({ id: props.id });
     }
 
-    const connectionKind = target.kind === 'owned' ? 'owned' : 'guest';
+    const connectionKind = target.kind;
     const held = this.cache.get(props.id);
     if (held !== null) {
       return { ...held, id: props.id, connectionKind };
     }
 
     try {
-      const details = await this.fetch(target, props.id);
+      const details = await this.readFromGithub(target, props.id);
       this.cache.set({ id: props.id, details });
       return { ...details, id: props.id, connectionKind };
     } catch (error) {
@@ -110,7 +110,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     }
   }
 
-  private async fetch(
+  private async readFromGithub(
     target: PullRequestTarget,
     id: string,
   ): Promise<PullRequestDetails> {

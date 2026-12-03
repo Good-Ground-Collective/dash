@@ -1,13 +1,25 @@
 import type {
-  GuestPullRequestDetailsQuery,
-  GuestPullRequestDetailsReader,
   PullRequestDetails,
   PullRequestDetailsQuery,
   PullRequestDetailsReader,
 } from '@dash/integrations-core';
 
-/** The details every fake read answers with: one comment, one approval and one closing issue. */
-export class PullDetailsFixtures {
+/** An owned pull request reader that answers every query with set details, or fails, and records each query. */
+export class FakePullDetails implements PullRequestDetailsReader {
+  readonly queries: PullRequestDetailsQuery[] = [];
+  details: PullRequestDetails = FakePullDetails.details();
+  failure: Error | null = null;
+
+  async read(query: PullRequestDetailsQuery): Promise<PullRequestDetails> {
+    this.queries.push(query);
+    await Promise.resolve();
+    if (this.failure !== null) {
+      throw this.failure;
+    }
+    return this.details;
+  }
+
+  /** The details every fake read answers with: one comment, one approval and one closing issue. */
   static details(): PullRequestDetails {
     return {
       comments: [
@@ -37,37 +49,5 @@ export class PullDetailsFixtures {
       ],
       truncated: false,
     };
-  }
-}
-
-/** An owned pull request reader that answers every query with set details, or fails, and records each query. */
-export class FakePullDetails implements PullRequestDetailsReader {
-  readonly queries: PullRequestDetailsQuery[] = [];
-  details: PullRequestDetails = PullDetailsFixtures.details();
-  failure: Error | null = null;
-
-  async read(query: PullRequestDetailsQuery): Promise<PullRequestDetails> {
-    this.queries.push(query);
-    await Promise.resolve();
-    if (this.failure !== null) {
-      throw this.failure;
-    }
-    return this.details;
-  }
-}
-
-/** The same for guest connections, recording the token each read was made with. */
-export class FakeGuestPullDetails implements GuestPullRequestDetailsReader {
-  readonly queries: GuestPullRequestDetailsQuery[] = [];
-  details: PullRequestDetails = PullDetailsFixtures.details();
-  failure: Error | null = null;
-
-  async read(query: GuestPullRequestDetailsQuery): Promise<PullRequestDetails> {
-    this.queries.push(query);
-    await Promise.resolve();
-    if (this.failure !== null) {
-      throw this.failure;
-    }
-    return this.details;
   }
 }
