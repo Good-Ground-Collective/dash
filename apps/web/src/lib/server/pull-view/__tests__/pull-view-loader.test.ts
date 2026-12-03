@@ -49,7 +49,7 @@ describe('MissionControlPullViewLoader', () => {
 
   it('answers 404 for an id that is in none of the person’s lists', async () => {
     const feed = SampleFeed.feed({
-      reviewRequests: [SampleFeed.pull({ id: 'PR_1' })],
+      reviewRequests: [SampleFeed.asked({ id: 'PR_1' })],
     });
 
     await expect(
@@ -69,7 +69,7 @@ describe('MissionControlPullViewLoader', () => {
 
   it('finds a review request', async () => {
     const feed = SampleFeed.feed({
-      reviewRequests: [SampleFeed.pull({ id: 'PR_1', title: 'Review me' })],
+      reviewRequests: [SampleFeed.asked({ id: 'PR_1', title: 'Review me' })],
     });
 
     const { pull } = await loader.pull(
@@ -96,7 +96,7 @@ describe('MissionControlPullViewLoader', () => {
 
   it('prefers the person’s own copy, which names the failing checks', async () => {
     const feed = SampleFeed.feed({
-      reviewRequests: [SampleFeed.pull({ id: 'PR_1' })],
+      reviewRequests: [SampleFeed.asked({ id: 'PR_1' })],
       myPullRequests: [SampleFeed.myPull({ id: 'PR_1' })],
     });
 
