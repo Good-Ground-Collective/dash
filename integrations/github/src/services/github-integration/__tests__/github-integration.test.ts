@@ -5,6 +5,7 @@ import {
   connectFlowCapability,
   customFieldsCapability,
   followableProjectsCapability,
+  guestPullRequestDetailsCapability,
   pullRequestDetailsCapability,
   sourceControlCapability,
   taskTrackerCapability,
@@ -53,6 +54,15 @@ describe('GithubIntegration', () => {
       integration.capability(followableProjectsCapability),
     ).toBeUndefined();
     expect(withApp.capability(followableProjectsCapability)).toBeDefined();
+  });
+
+  it('offers guest pull request details with or without the App', () => {
+    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
+
+    expect(
+      integration.capability(guestPullRequestDetailsCapability),
+    ).toBeDefined();
+    expect(withApp.capability(guestPullRequestDetailsCapability)).toBeDefined();
   });
 
   it('offers nothing else', () => {

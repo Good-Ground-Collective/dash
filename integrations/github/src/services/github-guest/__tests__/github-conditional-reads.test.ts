@@ -47,6 +47,28 @@ describe('EtagGithubConditionalReads', () => {
     ]);
   });
 
+  it('answers 304 with the headers of the answer it replays, such as link', async () => {
+    const reading = new Reading();
+    reading.github.on({
+      method: 'GET',
+      path: '/user',
+      reply: {
+        body: { login: 'ada-example' },
+        headers: {
+          etag: '"v1"',
+          link: '<https://api.github.com/user?page=3>; rel="last"',
+        },
+      },
+    });
+
+    await reading.get();
+    const replayed = await reading.get();
+
+    expect(replayed.headers['link']).toBe(
+      '<https://api.github.com/user?page=3>; rel="last"',
+    );
+  });
+
   it('answers the new body when it changed and remembers its ETag instead', async () => {
     const reading = new Reading();
     let version = 1;

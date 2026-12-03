@@ -266,3 +266,76 @@ describe('GithubPullDetails HTTP failures', () => {
     );
   });
 });
+
+const issues = ['repository', 'pullRequest', 'closingIssuesReferences'];
+const forbiddenPaths = [
+  { name: 'at the repository', path: ['repository'] },
+  { name: 'at the pull request', path: ['repository', 'pullRequest'] },
+  { name: 'with an empty path', path: [] },
+  {
+    name: 'at the nulled closing issues connection',
+    path: issues,
+  },
+  ...[
+    'comments',
+    'reviews',
+    'latestOpinionatedReviews',
+    'reviewRequests',
+  ].flatMap((field) => [
+    {
+      name: `at ${field}`,
+      path: ['repository', 'pullRequest', field],
+    },
+    {
+      name: `inside ${field}`,
+      path: ['repository', 'pullRequest', field, 'nodes', 0],
+    },
+  ]),
+];
+
+describe('GithubPullDetails FORBIDDEN depth', () => {
+  const message = 'Resource not accessible by integration';
+  const rateLimit = PullDetailsNodes.RATE_LIMIT;
+
+  it.each(forbiddenPaths)(
+    'rejects a FORBIDDEN $name as forbidden',
+    async ({ path }) => {
+      const { details } = serving({
+        data: { rateLimit, repository: null },
+        errors: [{ type: 'FORBIDDEN', message, path }],
+      });
+
+      await expect(details.read(query)).rejects.toBeInstanceOf(
+        PullRequestForbiddenError,
+      );
+    },
+  );
+
+  it('drops a closing issue the App cannot see and returns the rest', async () => {
+    const closing = connection([PullDetailsNodes.issue(), null], 2);
+    const { details } = serving({
+      data: {
+        rateLimit,
+        repository: {
+          pullRequest: pullRequest({ closingIssuesReferences: closing }),
+        },
+      },
+      errors: [{ type: 'FORBIDDEN', message, path: [...issues, 'nodes', 1] }],
+    });
+
+    const result = await details.read(query);
+
+    expect(result.closingIssues.map(({ number }) => number)).toEqual([3]);
+    expect(result.comments).toHaveLength(2);
+    expect(result.truncated).toBe(true);
+  });
+
+  it('is not truncated when every closing issue came back', async () => {
+    const closing = connection([PullDetailsNodes.issue()], 1);
+    const { details } = serving(
+      answering(pullRequest({ closingIssuesReferences: closing })),
+    );
+
+    expect(await details.read(query)).toMatchObject({ truncated: false });
+  });
+});
