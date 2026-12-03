@@ -44,7 +44,7 @@ interface PullRead {
   checks: GithubGuestCheck[];
 }
 
-/** The checks found on a head commit. `readable` is false when GitHub refused the token the check runs, which leaves any statuses a part of the picture, not all of it. */
+/** The checks found on a head commit. `readable` is false when either read is refused, or when the check runs read is absent (404) but the statuses read is not. */
 interface HeadChecks {
   checks: GithubGuestCheck[];
   readable: boolean;
@@ -220,7 +220,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
     return { issues, repositories: [...repositories.values()] };
   }
 
-  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. The checks are readable when the check runs read, or when both reads say GitHub has no such commit (404), which means it has none. Any refusal (403) is unreadable, never none, and so is a 404 on one read beside a refusal or a read on the other, since the commit exists and the token is being hidden from its checks. Statuses read beside an unreadable picture are not taken for the whole of it. Neither fails the poll. */
+  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. `GithubGuestCheckRecords.readable` decides whether the two reads leave the checks known; a refusal is never taken for none. Neither fails the poll. */
   private async checks(props: {
     query: GuestActivityQuery;
     fullName: string;
@@ -249,9 +249,10 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         ...(runs.outcome === 'read' ? runs.data : []),
         ...(statuses.outcome === 'read' ? statuses.data : []),
       ],
-      readable:
-        runs.outcome === 'read' ||
-        (runs.outcome === 'absent' && statuses.outcome === 'absent'),
+      readable: GithubGuestCheckRecords.readable({
+        runs: runs.outcome,
+        statuses: statuses.outcome,
+      }),
     };
   }
 

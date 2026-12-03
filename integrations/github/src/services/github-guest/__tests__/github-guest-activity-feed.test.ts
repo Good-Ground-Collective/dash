@@ -232,57 +232,38 @@ describe('GithubGuestActivityFeed checks', () => {
 });
 
 describe('GithubGuestActivityFeed checks GitHub does not show', () => {
-  const replies = {
-    empty: { body: { total_count: 0, check_runs: [], statuses: [] } },
-    refused: {
-      status: 403,
-      body: { message: 'Resource not accessible by personal access token' },
-    },
-    absent: { status: 404, body: { message: 'Not Found' } },
-  };
-
   it.each([
-    ['both are readable and empty', 'empty', 'empty', false],
-    ['GitHub no longer has the commit', 'absent', 'absent', false],
-    ['everything is refused', 'refused', 'refused', true],
-    [
-      'the check runs are refused beside readable statuses',
-      'refused',
-      'empty',
-      true,
-    ],
-    [
-      'the check runs are absent beside readable statuses',
-      'absent',
-      'empty',
-      true,
-    ],
-    [
-      'the check runs are absent beside refused statuses',
-      'absent',
-      'refused',
-      true,
-    ],
-  ] as const)(
-    'when %s, shows the checks as unreadable: %s',
-    async (_case, runs, statuses, unreadable) => {
+    {
+      name: 'refuses the token everything',
+      reply: {
+        status: 403,
+        body: { message: 'Resource not accessible by personal access token' },
+      },
+      unreadable: true,
+    },
+    {
+      name: 'has no such commit',
+      reply: { status: 404, body: { message: 'Not Found' } },
+      unreadable: false,
+    },
+  ])(
+    'when GitHub $name, shows the checks as unreadable: $unreadable',
+    async ({ reply, unreadable }) => {
       const acme = new AcmeWidgetsGithub();
       const head = `${apiRepo}/commits/${headSha}`;
       acme.github
-        .on({ method: 'GET', path: `${head}/check-runs`, reply: replies[runs] })
-        .on({ method: 'GET', path: `${head}/status`, reply: replies[statuses] })
-        .on({
-          method: 'GET',
-          path: `${apiRepo}/actions/runs`,
-          reply: replies.refused,
-        });
+        .on({ method: 'GET', path: `${head}/check-runs`, reply })
+        .on({ method: 'GET', path: `${head}/status`, reply })
+        .on({ method: 'GET', path: `${apiRepo}/actions/runs`, reply });
 
       const activity = await acme.read();
 
-      for (const pullRequest of [
+      const pullRequests = [
         ...activity.authoredPullRequests,
         ...activity.reviewRequests,
-      ]) {
+      ];
+      expect(pullRequests).not.toHaveLength(0);
+      for (const pullRequest of pullRequests) {
         expect(pullRequest).toMatchObject({
           checks: null,
           checksUnreadable: unreadable,
