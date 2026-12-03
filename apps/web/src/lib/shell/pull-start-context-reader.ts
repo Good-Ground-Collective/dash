@@ -32,7 +32,7 @@ export class PullStartContextReader {
       scrollsHorizontally:
         scrollableX && element.scrollWidth > element.clientWidth,
       isOverlay: OpenOverlays.isOverlay(element),
-      isSwipeRow: element.hasAttribute('data-swipe-row'),
+      claimsTouch: element.hasAttribute('data-claims-touch'),
     };
   }
 }

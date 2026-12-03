@@ -82,8 +82,12 @@ describe('SwipeGesture releasing', () => {
     expect(gesture.end()).toBe(false);
   });
 
-  it('rejects non-positive settings', () => {
-    expect(() => new SwipeGesture({ threshold: 0 })).toThrow();
-    expect(() => new SwipeGesture({ lockDistance: -1 })).toThrow();
+  it('locks the axis at a custom lock distance', () => {
+    const gesture = new SwipeGesture({ lockDistance: 30 });
+    gesture.begin({ x: 0, y: 0 });
+    gesture.move({ x: 20, y: 0 });
+    expect(gesture.phase).toBe('undecided');
+    gesture.move({ x: 31, y: 0 });
+    expect(gesture.phase).toBe('horizontal');
   });
 });

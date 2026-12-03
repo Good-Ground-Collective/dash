@@ -52,7 +52,7 @@ export class SwipeGesture {
     return this.currentOffset;
   }
 
-  /** Starts tracking a finger. */
+  /** Starts tracking a finger, discarding any drag already in progress. */
   begin(point: { x: number; y: number }): void {
     this.startX = point.x;
     this.startY = point.y;
