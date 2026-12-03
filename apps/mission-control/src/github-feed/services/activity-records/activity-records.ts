@@ -232,6 +232,7 @@ export class ActivityRecords {
       reviewDecision: pullRequest.reviewDecision,
       author: pullRequest.author,
       authorAvatarUrl: pullRequest.authorAvatarUrl,
+      authorIsBot: pullRequest.authorIsBot,
       headRef: pullRequest.headRef,
       headSha: pullRequest.headSha,
       additions: pullRequest.size?.additions ?? null,

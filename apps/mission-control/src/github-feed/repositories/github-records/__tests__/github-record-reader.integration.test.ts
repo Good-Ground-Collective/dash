@@ -84,6 +84,26 @@ describe.skipIf(databaseUrl === null)(
       ).toMatchObject({ additions: 12, deletions: 3, changedFiles: 2 });
     });
 
+    it('stores whether the author is a bot and reads it back', async () => {
+      const [first, ...rest] = merged.pullRequests;
+      const stored = await Stored.write({
+        records: {
+          ...merged,
+          pullRequests: [{ ...first!, authorIsBot: true }, ...rest],
+        },
+        at: fixedNow,
+      });
+
+      expect(
+        stored?.pullRequests.find(({ nodeId }) => nodeId === first!.nodeId),
+      ).toMatchObject({ authorIsBot: true });
+      expect(
+        stored?.pullRequests
+          .filter(({ nodeId }) => nodeId !== first!.nodeId)
+          .every(({ authorIsBot }) => !authorIsBot),
+      ).toBe(true);
+    });
+
     it('replaces a bot review left on a newer head and prunes one the read no longer reports', async () => {
       await Stored.write({
         records: { ...merged, reviewBotReviews: [botReview] },

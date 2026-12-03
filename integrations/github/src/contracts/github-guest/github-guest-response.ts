@@ -11,14 +11,10 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { GithubAuthorKind } from '#src/contracts/github-author/github-author-kind.ts';
+import { githubRestPersonSchema } from '#src/contracts/github-author/github-author-schemas.ts';
+
 const loginSchema = z.object({ login: z.string().min(1) });
-
-const avatarUrlSchema = webUrlSchema
-  .nullable()
-  .catch(null)
-  .describe('Null when GitHub sends none, so a bad URL never fails a read.');
-
-const personSchema = loginSchema.extend({ avatar_url: avatarUrlSchema });
 
 /** `Github-Authentication-Token-Expiration`, such as `2026-12-31 00:00:00 UTC`, read as an instant. */
 export const githubTokenExpirationSchema = z
@@ -82,7 +78,7 @@ const searchItemSchema = z.object({
     .string()
     .regex(/\/repos\/[^/]+\/[^/]+$/u)
     .transform((url) => url.split('/repos/')[1] ?? ''),
-  user: personSchema.nullable(),
+  user: githubRestPersonSchema.nullable(),
   assignees: z.array(loginSchema).default([]),
   updated_at: z.iso.datetime({ offset: true }),
 });
@@ -130,7 +126,7 @@ export const githubGuestPullSchema = z
     draft: z.boolean().default(false),
     mergeable: mergeableSchema,
     mergeable_state: activityMergeStateSchema.catch('unknown'),
-    user: personSchema.nullable(),
+    user: githubRestPersonSchema.nullable(),
     head: z.object({ ref: z.string().min(1), sha: z.string().min(1) }),
     base: z.object({ repo: githubGuestRepositorySchema }),
     additions: z.int().nonnegative(),
@@ -156,6 +152,10 @@ export const githubGuestPullSchema = z
       title: pull.title,
       author: pull.user?.login ?? null,
       authorAvatarUrl: pull.user?.avatar_url ?? null,
+      authorIsBot: GithubAuthorKind.isBot({
+        login: pull.user?.login,
+        type: pull.user?.type,
+      }),
       state: pull.merged ? 'merged' : pull.state,
       draft: pull.draft,
       mergeable: pull.mergeable,

@@ -9,7 +9,7 @@ const repositoryFields = 'id nameWithOwner url isArchived';
 /** Twice the 20 px avatar the feed draws, so it stays sharp on a dense screen. */
 const githubAvatarSize = 40;
 
-const authorFields = `author { login avatarUrl(size: ${githubAvatarSize}) }`;
+const authorFields = `author { __typename login avatarUrl(size: ${githubAvatarSize}) }`;
 
 const failedSuiteFields = `conclusion workflowRun { id runNumber url event updatedAt workflow { name } }`;
 

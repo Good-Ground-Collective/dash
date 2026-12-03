@@ -58,6 +58,7 @@ export class FeedView {
       title: record.title,
       author: record.author,
       authorAvatarUrl: record.authorAvatarUrl,
+      authorIsBot: record.authorIsBot,
       state: record.state,
       draft: record.draft,
       mergeable: record.mergeable,

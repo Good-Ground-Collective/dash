@@ -48,6 +48,7 @@ export class GithubFeedItems {
     title: string;
     minutes: number;
     author?: string;
+    authorIsBot?: boolean;
     draft?: boolean;
     review?: 'approved' | 'changes_requested' | 'review_required';
     mergeable?: 'mergeable' | 'conflicting';
@@ -65,6 +66,7 @@ export class GithubFeedItems {
       number: props.number,
       title: props.title,
       author: props.author ?? 'ada',
+      authorIsBot: props.authorIsBot ?? false,
       state: props.state ?? 'open',
       draft: props.draft ?? false,
       mergeable: props.mergeable ?? 'mergeable',

@@ -43,6 +43,7 @@ describe('GET /integrations/github/feed', () => {
       title: 'Change 1',
       author: 'grace',
       authorAvatarUrl: graceAvatarUrl,
+      authorIsBot: false,
       state: 'open',
       draft: false,
       mergeable: 'mergeable',

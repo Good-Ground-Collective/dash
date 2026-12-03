@@ -5,10 +5,11 @@ export const headSha = 'a'.repeat(40);
 
 /** What GitHub answers for the invented organization `acme-widgets`. */
 export class GuestGithubPayloads {
-  static person(login: string): GuestJson {
+  static person(login: string, type = 'User'): GuestJson {
     return {
       login,
       avatar_url: `https://avatars.githubusercontent.com/${login}`,
+      type,
     };
   }
 
@@ -48,6 +49,7 @@ export class GuestGithubPayloads {
     nodeId: string;
     number: number;
     author: string;
+    authorType?: string;
   }): GuestJson {
     return {
       node_id: props.nodeId,
@@ -59,7 +61,7 @@ export class GuestGithubPayloads {
       draft: false,
       mergeable: true,
       mergeable_state: 'blocked',
-      user: GuestGithubPayloads.person(props.author),
+      user: GuestGithubPayloads.person(props.author, props.authorType),
       head: { ref: `feature-${String(props.number)}`, sha: headSha },
       base: { repo: GuestGithubPayloads.repository() },
       additions: 120,

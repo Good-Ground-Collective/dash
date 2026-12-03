@@ -159,6 +159,7 @@ export const activityPullRequestSchema = externalRecordSchema.extend({
   authorAvatarUrl: webUrlSchema
     .nullable()
     .describe('Null when the author has none or the account is deleted.'),
+  authorIsBot: z.boolean().describe('True when a bot account opened it.'),
   state: z.enum(['open', 'closed', 'merged']),
   draft: z.boolean(),
   mergeable: z.enum(['mergeable', 'conflicting', 'unknown']),

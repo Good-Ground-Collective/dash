@@ -56,6 +56,7 @@ export class GithubRecordRows {
       reviewDecision: row.reviewDecision,
       author: row.author,
       authorAvatarUrl: row.authorAvatarUrl,
+      authorIsBot: row.authorIsBot,
       headRef: row.headRef,
       headSha: row.headSha,
       additions: row.additions,

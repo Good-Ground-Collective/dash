@@ -37,6 +37,8 @@ export interface ReviewQueueFacts {
   snoozedUntil: Date | null;
   /** What the feed itself says, untouched by the person's own snoozes. */
   feedSnoozedUntil: Date | null;
+  /** A bot account opened it, so once awake it returns to Dependency updates and not to its group. */
+  fromBot: boolean;
 }
 
 /** One feed item as a row shows it. Every row opens the item on GitHub. */
@@ -104,6 +106,7 @@ export class FeedRows {
         createdAt: pull.createdAt,
         snoozedUntil: pull.snoozedUntil ?? null,
         feedSnoozedUntil: pull.snoozedUntil ?? null,
+        fromBot: ReviewRequestGroups.isFromBot(pull),
       },
     };
   }
