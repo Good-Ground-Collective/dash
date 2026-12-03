@@ -5,8 +5,10 @@ import { HttpGithubFeed } from '#lib/api/github-feed.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import type {
   FoundPull,
+  PullLiveState,
   PullViewState,
 } from '#lib/pull-view/pull-view-types.ts';
+import { PullLiveReader } from '#lib/server/pull-view/pull-live-reader.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
@@ -25,9 +27,11 @@ export type PullViewPageEvent = AuthPageLoadEvent &
 
 export interface PullViewPageData {
   pull: PullViewState;
+  /** The conversation, read live. `failed` for any refusal, so the stored facts still render. */
+  live: PullLiveState | null;
 }
 
-/** Reads one pull request for its page from the stored feed. A failed read never fails the page. */
+/** Reads one pull request for its page from the stored feed, and its conversation live. A failed read never fails the page. */
 export interface PullViewLoader {
   /** `/github/pulls/[id]`, for a signed-in person. Answers 404 for a pull request that isn't in their feed. */
   readonly pull: (event: PullViewPageEvent) => Promise<PullViewPageData>;
@@ -48,12 +52,18 @@ export class MissionControlPullViewLoader implements PullViewLoader {
     const id = event.params['id'];
     if (id === undefined) error(404, notInFeed);
 
-    const feed = await this.feed(event);
-    if (feed === null) return { pull: { status: 'failed' } };
+    const [feed, live] = await Promise.all([
+      this.feed(event),
+      new PullLiveReader({ apiBaseUrl: this.apiBaseUrl }).read({
+        fetch: event.fetch,
+        id,
+      }),
+    ]);
+    if (feed === null) return { pull: { status: 'failed' }, live: null };
 
     const found = MissionControlPullViewLoader.find({ feed, id });
     if (found === null) error(404, notInFeed);
-    return { pull: { status: 'loaded', found } };
+    return { pull: { status: 'loaded', found }, live };
   };
 
   /** `null` when Mission Control could not send the feed. */

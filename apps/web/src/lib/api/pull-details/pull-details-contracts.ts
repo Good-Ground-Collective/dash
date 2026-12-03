@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+const personSchema = z.object({
+  login: z.string().min(1),
+  avatarUrl: z.url().nullable(),
+});
+
+export const pullReviewStateSchema = z.enum([
+  'APPROVED',
+  'CHANGES_REQUESTED',
+  'COMMENTED',
+  'DISMISSED',
+]);
+
+const commentSchema = z.object({
+  author: personSchema,
+  body: z.string(),
+  createdAt: z.coerce.date(),
+  url: z.url(),
+});
+
+const reviewSchema = z.object({
+  author: personSchema,
+  state: pullReviewStateSchema,
+  body: z.string(),
+  submittedAt: z.coerce.date().nullable(),
+  url: z.url(),
+});
+
+const reviewerSchema = z.object({
+  login: z.string().min(1),
+  state: pullReviewStateSchema,
+  submittedAt: z.coerce.date().nullable(),
+});
+
+const requestedReviewerSchema = z.object({
+  kind: z.enum(['user', 'team']),
+  name: z.string().min(1),
+});
+
+/** The web's copy of Mission Control's `GET /integrations/github/pulls/:id`, read live and never stored. */
+export const pullDetailsSchema = z.object({
+  id: z.string().min(1),
+  connectionKind: z.enum(['owned', 'guest']),
+  comments: z.array(commentSchema),
+  reviews: z.array(reviewSchema),
+  reviewers: z.array(reviewerSchema),
+  requestedReviewers: z.array(requestedReviewerSchema),
+  truncated: z
+    .boolean()
+    .describe('True when the pull request has more than was returned.'),
+});
+
+export type PullDetails = z.infer<typeof pullDetailsSchema>;
+export type PullReviewState = z.infer<typeof pullReviewStateSchema>;
+export type PullComment = PullDetails['comments'][number];
+export type PullReview = PullDetails['reviews'][number];
