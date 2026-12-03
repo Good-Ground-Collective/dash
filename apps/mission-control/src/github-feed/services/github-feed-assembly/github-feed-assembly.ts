@@ -2,8 +2,10 @@ import type {
   GithubFeed,
   GithubFeedDefaultBranch,
 } from '#src/github-feed/contracts/github-feed.ts';
+import type { ReviewSnooze } from '#src/github-feed/contracts/review-snooze.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
+import { SnoozedReviewRequests } from '#src/github-feed/services/review-snoozes/snoozed-review-requests.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 
 interface Item {
@@ -23,6 +25,7 @@ export class GithubFeedAssembly {
   static assemble(
     connections: readonly ConnectionRecords[],
     policy: WatchedCheckPolicy = new WatchedCheckPolicy(),
+    snoozes: readonly ReviewSnooze[] = [],
   ): GithubFeed {
     const groups = connections.map((connection) =>
       GithubFeedAssembly.groupsOf({ connection, policy }),
@@ -37,9 +40,12 @@ export class GithubFeedAssembly {
         lastError: connection.lastError,
         truncated: connection.truncated,
       })),
-      reviewRequests: GithubFeedAssembly.newest({
-        items: groups.flatMap((group) => group.reviewRequests),
-        timeOf: ({ updatedAt }) => updatedAt,
+      reviewRequests: SnoozedReviewRequests.of({
+        requests: GithubFeedAssembly.newest({
+          items: groups.flatMap((group) => group.reviewRequests),
+          timeOf: ({ updatedAt }) => updatedAt,
+        }),
+        snoozes,
       }),
       myPullRequests: GithubFeedAssembly.newest({
         items: groups.flatMap((group) => group.myPullRequests),

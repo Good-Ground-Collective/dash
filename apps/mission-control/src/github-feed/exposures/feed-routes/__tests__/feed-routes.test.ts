@@ -57,6 +57,7 @@ describe('GET /integrations/github/feed', () => {
       checks: { state: 'failure', success: 3, failure: 1, pending: 0 },
       size: null,
       botReview: null,
+      snoozedUntil: null,
     });
   });
 });

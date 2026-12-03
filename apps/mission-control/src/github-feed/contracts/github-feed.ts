@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 
 import { githubFeedReviewFields } from '#src/github-feed/contracts/github-feed-review.ts';
+import { githubFeedSnoozeFields } from '#src/github-feed/contracts/github-feed-snooze.ts';
 import {
   connectionKindSchema,
   githubAccountKindSchema,
@@ -268,7 +269,7 @@ export const githubFeedIssueSchema = feedItemSchema.extend({
 export const githubFeedSchema = z.object({
   connections: z.array(githubFeedConnectionSchema),
   reviewRequests: z
-    .array(githubFeedPullRequestSchema)
+    .array(githubFeedPullRequestSchema.extend(githubFeedSnoozeFields))
     .describe(
       'Open pull requests waiting on your review, directly or through a team.',
     ),
