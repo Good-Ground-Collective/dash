@@ -220,8 +220,12 @@ class Reruns {
     }, settle);
   }
 
-  static async ask(nodeId: string, headSha = 'abc123'): Promise<void> {
-    await workflows.rerun({ userId: adaId, nodeId, headSha });
+  static async ask(
+    nodeId: string,
+    headSha = 'abc123',
+    userId = adaId,
+  ): Promise<void> {
+    await workflows.rerun({ userId, nodeId, headSha });
   }
 }
 
@@ -243,6 +247,28 @@ describe.skipIf(databaseUrl === null)('review pick reruns on DBOS', () => {
 
     expect(await ReviewPickRuntime.runsOf('PR_rerun')).toHaveLength(2);
     expect(Judgments.judgedOf('PR_rerun')).toHaveLength(2);
+  }, 30_000);
+
+  it('tells everyone who asked for the same pull request and head while its run waited, once each, with one judgment', async () => {
+    await Reruns.holdBehindBlocker('PR_blocker_shared');
+
+    await Reruns.ask('PR_shared', 'abc123', adaId);
+    await Reruns.ask('PR_shared', 'abc123', graceId);
+    await Reruns.ask('PR_shared', 'abc123', graceId);
+
+    expect(await ReviewPickRuntime.runsOf('PR_shared')).toHaveLength(1);
+    picking.release();
+    await ReviewPickRuntime.settled('PR_shared');
+
+    expect(Judgments.judgedOf('PR_shared')).toHaveLength(1);
+    expect(
+      Judgments.eventsOf('PR_shared')
+        .map(({ audience }) => audience)
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+    ).toEqual([
+      { kind: 'person', userId: adaId },
+      { kind: 'person', userId: graceId },
+    ]);
   }, 30_000);
 
   it('queues a new run for a newer head while a run for the older head is still waiting', async () => {

@@ -65,6 +65,14 @@ describe('review picks routes for a pull request the person cannot read', () => 
       { connectedBy: graceId, nodeId },
     ]);
     expect(served.reruns.asked).toEqual([]);
+    for (const body of [read.json(), reevaluation.json()]) {
+      expect(body).not.toHaveProperty('picks');
+      expect(body).not.toHaveProperty('budget');
+      expect(body).not.toHaveProperty('configured');
+    }
+    expect(served.pickSets.latestCalls).toBe(0);
+    expect(served.budget.standingCalls).toBe(0);
+    expect(served.throttle.attempts).toBe(0);
   });
 
   it('does not count a refused person’s clicks against their re-evaluations', async () => {

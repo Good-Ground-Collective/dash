@@ -16,7 +16,11 @@ import type {
   ReviewPickBudget,
   ReviewPickBudgetStanding,
 } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
-import { WindowReviewPickReevaluationThrottle } from '#src/review-picks/services/review-pick-reevaluation-throttle/review-pick-reevaluation-throttle.ts';
+import type { ReviewPickSet } from '#src/review-picks/contracts/review-pick-set.ts';
+import {
+  type ReviewPickReevaluationThrottle,
+  WindowReviewPickReevaluationThrottle,
+} from '#src/review-picks/services/review-pick-reevaluation-throttle/review-pick-reevaluation-throttle.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 
 class ReadablePulls implements Pick<PullDetailsRepository, 'pullRequestFor'> {
@@ -33,10 +37,37 @@ class ReadablePulls implements Pick<PullDetailsRepository, 'pullRequestFor'> {
   }
 }
 
+class CountedPickSets extends InMemoryReviewPickSets {
+  latestCalls = 0;
+
+  override async latest(props: {
+    nodeId: string;
+  }): Promise<ReviewPickSet | null> {
+    this.latestCalls += 1;
+    return super.latest(props);
+  }
+}
+
+class CountedThrottle implements ReviewPickReevaluationThrottle {
+  attempts = 0;
+  private readonly window: ReviewPickReevaluationThrottle;
+
+  constructor(window: ReviewPickReevaluationThrottle) {
+    this.window = window;
+  }
+
+  attempt(props: { userId: string }): void {
+    this.attempts += 1;
+    this.window.attempt(props);
+  }
+}
+
 class FlippableBudget implements ReviewPickBudget {
   reached = false;
+  standingCalls = 0;
 
   async standing(): Promise<ReviewPickBudgetStanding> {
+    this.standingCalls += 1;
     return {
       month: '2026-11',
       spentMicroUsd: this.reached ? 9_990_000 : 2_500_000,
@@ -66,13 +97,20 @@ class RecordingReruns {
 export class ServedReviewPicks {
   readonly pulls = new ReadablePulls();
   readonly budget = new FlippableBudget();
-  readonly pickSets = new InMemoryReviewPickSets();
+  readonly pickSets = new CountedPickSets();
+  readonly throttle: CountedThrottle;
   readonly reruns = new RecordingReruns();
   private app: ZodFastifyInstance | undefined;
   private readonly props: { configured: boolean; perPerson: number };
 
   constructor(props: { configured: boolean; perPerson: number }) {
     this.props = props;
+    this.throttle = new CountedThrottle(
+      new WindowReviewPickReevaluationThrottle({
+        windowSeconds: 600,
+        perPerson: props.perPerson,
+      }),
+    );
   }
 
   async start(): Promise<ZodFastifyInstance> {
@@ -82,10 +120,7 @@ export class ServedReviewPicks {
       ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'UTC' }),
       pullDetails: this.pulls,
       workflows: this.reruns,
-      throttle: new WindowReviewPickReevaluationThrottle({
-        windowSeconds: 600,
-        perPerson: this.props.perPerson,
-      }),
+      throttle: this.throttle,
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {
           const userId = /session=(?<id>[\w-]+)/u.exec(

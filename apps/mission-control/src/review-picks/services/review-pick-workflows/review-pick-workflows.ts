@@ -12,6 +12,7 @@ import { ReviewPickWorkflowsNotRegisteredError } from '#src/review-picks/errors.
 import type { ReviewPicking } from '#src/review-picks/services/review-picking/review-picking.ts';
 
 const queueName = 'review-picks';
+const requesterTopic = 'review-picks-requester';
 
 /** Settling repeats safely, because spend is recorded once for each pull request, head and moment, and the set is stored only over an older run. */
 const settleStepRetries = {
@@ -37,7 +38,7 @@ type RunWorkflow = (userId: string, nodeId: string) => Promise<void>;
 export interface ReviewPickWorkflows {
   /** Starts the first run for each pull request, once for each person and pull request however often it is asked. */
   first(props: { userId: string; nodeIds: readonly string[] }): Promise<void>;
-  /** Starts a new run for the pull request at `headSha`, unless one for that head is already waiting in the queue. */
+  /** Starts a new run for the pull request at `headSha`, unless one for that head is already waiting in the queue, and then the person is told when that run ends too. */
   rerun(props: {
     userId: string;
     nodeId: string;
@@ -82,14 +83,17 @@ export class DbosReviewPickWorkflows
         try {
           outcome = await this.pick({ userId, nodeId, now });
         } finally {
-          this.liveEvents.publish({
-            type: reviewPicksReadyEventType,
-            audience: { kind: 'person', userId },
-            data: reviewPicksReadyEventSchema.parse({
-              pullRequestNodeId: nodeId,
-              outcome,
-            }),
-          });
+          const requesters = await this.requesters(userId);
+          for (const requester of requesters) {
+            this.liveEvents.publish({
+              type: reviewPicksReadyEventType,
+              audience: { kind: 'person', userId: requester },
+              data: reviewPicksReadyEventSchema.parse({
+                pullRequestNodeId: nodeId,
+                outcome,
+              }),
+            });
+          }
         }
       },
       { name: 'reviewPicksRun' },
@@ -116,7 +120,7 @@ export class DbosReviewPickWorkflows
     headSha: string;
   }): Promise<void> {
     const run = this.registeredRun();
-    await DBOS.startWorkflow(run, {
+    const handle = await DBOS.startWorkflow(run, {
       workflowID: `review-picks-${props.nodeId}-${await DBOS.now()}`,
       queueName,
       enqueueOptions: {
@@ -124,6 +128,24 @@ export class DbosReviewPickWorkflows
       },
       duplicationPolicy: 'return-existing',
     })(props.userId, props.nodeId);
+    await DBOS.send(handle.workflowID, props.userId, requesterTopic);
+  }
+
+  /**
+   * The person the run was started for, then everyone else who asked for the same pull request
+   * and head while it waited. Their asks are DBOS messages to the run, so they survive a restart,
+   * and a person who asks after the run has taken its last message still sees the shared set on
+   * their next read.
+   */
+  private async requesters(first: string): Promise<Set<string>> {
+    const everyone = new Set([first]);
+    for (;;) {
+      const next = await DBOS.recv<string>(requesterTopic, 0);
+      if (next === null) {
+        return everyone;
+      }
+      everyone.add(next);
+    }
   }
 
   private async pick(props: {
