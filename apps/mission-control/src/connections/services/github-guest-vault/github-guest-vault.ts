@@ -128,7 +128,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
       ? null
       : {
           viewerLogin: stored.viewerLogin,
-          reviewAccess: stored.reviewAccess ?? 'unknown',
+          reviewAccess: SealedGithubGuestVault.reviewAccessOf(stored),
         };
   }
 
@@ -153,7 +153,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
       viewerLogin: stored.viewerLogin,
       lastFour: stored.lastFour,
       fineGrained: this.isFineGrained(stored),
-      reviewAccess: stored.reviewAccess ?? 'unknown',
+      reviewAccess: SealedGithubGuestVault.reviewAccessOf(stored),
       expiresAt: stored.expiresAt,
       checkedAt: stored.checkedAt,
       connectedAt: stored.connectedAt,
@@ -175,6 +175,10 @@ export class SealedGithubGuestVault implements GithubGuestVault {
       }
       throw error;
     }
+  }
+
+  private static reviewAccessOf(stored: StoredGithubGuest): ReviewAccess {
+    return stored.reviewAccess ?? 'unknown';
   }
 
   private static context(connectionId: string): string {

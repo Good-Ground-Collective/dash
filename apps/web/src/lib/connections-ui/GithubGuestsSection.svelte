@@ -129,8 +129,10 @@
             {/if}
             {#if guest.token.fineGrained}
               <span class="problem" data-replace-token>
-                Replace with a classic token to see checks. This token can’t
-                post reviews either.
+                Replace with a classic token to see checks.
+                {#if guest.reviewAccess !== 'granted'}
+                  This token can’t post reviews either.
+                {/if}
               </span>
             {:else if guest.reviewAccess === 'missing'}
               <span class="problem" data-review-access-missing>

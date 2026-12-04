@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { z } from 'zod';
+import { TapTargets } from '#support/layout/tap-targets.ts';
 
 const sentTokensSchema = z.object({ tokens: z.array(z.string()) });
 
@@ -60,8 +61,7 @@ export class GuestsSettingsPage {
       'a, button, input:not([type="hidden"])',
     );
     for (const control of await controls.all()) {
-      const box = await control.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await TapTargets.expectTallEnough(control);
     }
   }
 }

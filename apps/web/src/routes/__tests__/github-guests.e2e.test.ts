@@ -2,7 +2,6 @@ import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 
 import { GuestsSettingsPage } from './support/github/guests/guests-settings-page.ts';
-import { TapTargets } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -126,6 +125,24 @@ test('a fine-grained guest kept from before says to replace it with a classic to
     .filter({ hasText: 'acme-legacy' })
     .getByRole('button', { name: /^Remove acme-legacy/u })
     .click();
+});
+
+test('a fine-grained guest Dash learned can post reviews keeps only the replace notice', async () => {
+  await settings.open();
+
+  await settings.add({
+    organization: 'acme-granted',
+    token: 'github_pat_legacy_granted_0001',
+  });
+
+  const row = settings.guests().filter({ hasText: 'acme-granted' });
+  await expect(row.locator('[data-replace-token]')).toHaveText(
+    'Replace with a classic token to see checks.',
+  );
+  await expect(row.locator('[data-review-access-missing]')).toHaveCount(0);
+  await row.getByRole('button', { name: /^Remove token/u }).click();
+  await row.getByRole('button', { name: /^Remove acme-granted/u }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test('a guest token Dash learned cannot post reviews says how to fix it', async () => {
@@ -314,9 +331,6 @@ for (const mode of ['light', 'dark'] as const) {
     });
     const missing = settings.guests().last();
     await expect(missing.locator('[data-review-access-missing]')).toBeVisible();
-    await TapTargets.expectTallEnough(
-      missing.getByRole('button', { name: /^Remove token/u }),
-    );
 
     expect(await settings.overflow()).toBeLessThanOrEqual(0);
     await settings.assertTapTargets();
