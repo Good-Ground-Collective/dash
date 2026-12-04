@@ -210,6 +210,7 @@ export class VaultedGithubGuests implements GithubGuests {
         lastFour: held.lastFour,
         fineGrained: held.fineGrained,
       },
+      reviewAccess: held.reviewAccess,
       expiresAt: held.expiresAt,
       checkedAt: held.checkedAt,
       connectedAt: held.connectedAt,

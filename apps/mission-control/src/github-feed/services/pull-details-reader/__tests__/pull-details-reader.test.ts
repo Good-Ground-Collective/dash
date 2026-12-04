@@ -65,7 +65,12 @@ class Reading {
       owned,
       guest,
       guestTokens: {
-        open: () => Promise.resolve({ token: 'token', organization: 'acme' }),
+        open: () =>
+          Promise.resolve({
+            token: 'token',
+            organization: 'acme',
+            viewerLogin: 'ada',
+          }),
       },
     });
     return { reader, owned, guest };

@@ -8,6 +8,7 @@ const guest = {
   organization: 'acme-widgets',
   viewerLogin: 'ada-example',
   token: { set: true, lastFour: 'wxyz', fineGrained: false },
+  reviewAccess: 'unknown',
   expiresAt: '2026-12-31T00:00:00.000Z',
   checkedAt: '2026-11-30T12:00:00.000Z',
   connectedAt: '2026-11-30T12:00:00.000Z',

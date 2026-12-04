@@ -84,6 +84,7 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubGuestRepository', () => {
       sealedToken: 'v1.first',
       lastFour: 'wxyz',
       expiresAt: '2026-12-31T00:00:00.000Z',
+      reviewAccess: null,
       checkedAt: expect.any(String),
       connectedAt: expect.any(String),
     });
@@ -200,6 +201,69 @@ describe.skipIf(databaseUrl === null)(
       expect(
         await Stored.guests().remove({ connectionId: ownedId, userId: adaId }),
       ).toBe(false);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubGuestRepository review access',
+  () => {
+    it('starts unknown, records what a review attempt showed, and reads it back', async () => {
+      await Stored.save();
+      const { orm } = GithubRecordsDatabase.required(store).database;
+
+      const recorded = await Stored.guests().recordReviewAccess({
+        connectionId: firstId,
+        access: 'missing',
+        at: new Date('2026-12-04T10:00:00Z'),
+      });
+
+      const [row] = await orm
+        .select()
+        .from(connectionGithubGuestCredentialTable)
+        .where(eq(connectionGithubGuestCredentialTable.connectionId, firstId));
+      expect(recorded).toBe(true);
+      expect(row?.reviewAccessCheckedAt?.toISOString()).toBe(
+        '2026-12-04T10:00:00.000Z',
+      );
+      expect(
+        (await Stored.guests().find({ connectionId: firstId }))?.reviewAccess,
+      ).toBe('missing');
+    });
+
+    it('answers false for a connection it does not hold', async () => {
+      expect(
+        await Stored.guests().recordReviewAccess({
+          connectionId: secondId,
+          access: 'granted',
+          at: new Date(),
+        }),
+      ).toBe(false);
+    });
+
+    it('refuses a value other than granted or missing', async () => {
+      await Stored.save();
+      const { orm } = GithubRecordsDatabase.required(store).database;
+
+      await expect(
+        orm
+          .update(connectionGithubGuestCredentialTable)
+          .set({ reviewAccess: 'maybe' }),
+      ).rejects.toThrow();
+    });
+
+    it('starts a token stored again unknown', async () => {
+      await Stored.save();
+      await Stored.guests().recordReviewAccess({
+        connectionId: firstId,
+        access: 'granted',
+        at: new Date(),
+      });
+
+      await Stored.guests().remove({ connectionId: firstId, userId: adaId });
+      const again = await Stored.save({ connectionId: secondId });
+
+      expect(again?.reviewAccess).toBeNull();
     });
   },
 );

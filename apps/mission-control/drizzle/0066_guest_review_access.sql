@@ -1,0 +1,3 @@
+ALTER TABLE "connection_github_guest_credential" ADD COLUMN "review_access" text;--> statement-breakpoint
+ALTER TABLE "connection_github_guest_credential" ADD COLUMN "review_access_checked_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "connection_github_guest_credential" ADD CONSTRAINT "connection_github_guest_credential_review_access_check" CHECK ("connection_github_guest_credential"."review_access" is null or "connection_github_guest_credential"."review_access" in ('granted', 'missing'));

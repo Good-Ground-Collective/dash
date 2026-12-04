@@ -47,7 +47,11 @@ export class MentionSyncRig {
         ? {
             open: async () =>
               opens
-                ? { organization: 'acme-widgets', token: 'synthetic-pat' }
+                ? {
+                    organization: 'acme-widgets',
+                    viewerLogin: 'ada',
+                    token: 'synthetic-pat',
+                  }
                 : null,
           }
         : null,

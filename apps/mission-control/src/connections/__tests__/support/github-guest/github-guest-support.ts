@@ -7,6 +7,7 @@ import {
 import type {
   GithubGuestRepository,
   NewGithubGuest,
+  RecordedReviewAccess,
   StoredGithubGuest,
 } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 
@@ -53,6 +54,7 @@ export class InMemoryGithubGuestRepository implements GithubGuestRepository {
       sealedToken: props.sealedToken,
       lastFour: props.lastFour,
       expiresAt: props.expiresAt?.toISOString() ?? null,
+      reviewAccess: null,
       checkedAt: now,
       connectedAt: now,
     };
@@ -72,6 +74,19 @@ export class InMemoryGithubGuestRepository implements GithubGuestRepository {
     connectionId: string;
   }): Promise<StoredGithubGuest | null> {
     return this.rows.get(props.connectionId) ?? null;
+  }
+
+  async recordReviewAccess(props: {
+    connectionId: string;
+    access: RecordedReviewAccess;
+    at: Date;
+  }): Promise<boolean> {
+    const row = this.rows.get(props.connectionId);
+    if (row === undefined) {
+      return false;
+    }
+    row.reviewAccess = props.access;
+    return true;
   }
 
   async remove(props: {
