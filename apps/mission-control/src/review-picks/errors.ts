@@ -47,3 +47,66 @@ export class ReviewPickFailedError extends Error {
     this.costMicroUsd = props.costMicroUsd;
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ReviewPicksSignInRequiredError extends Error {
+  override name = 'ReviewPicksSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to read the lines picked for review.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. The pull request is not in a repository one of the signed-in person's connections reads, or GitHub no longer has it. */
+export class ReviewPicksPullRequestUnknownError extends Error {
+  override name = 'ReviewPicksPullRequestUnknownError';
+  readonly statusCode = 404;
+  readonly code = 'PULL_REQUEST_NOT_FOUND';
+
+  constructor(props: { id: string }) {
+    super(`You have no pull request ${props.id}`);
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`; the route adds `resetsAt` to the body. */
+export class ReviewPicksBudgetUsedError extends Error {
+  override name = 'ReviewPicksBudgetUsedError';
+  readonly statusCode = 409;
+  readonly code = 'REVIEW_PICKS_BUDGET_USED';
+  readonly resetsAt: Date;
+
+  constructor(props: { resetsAt: Date }) {
+    super(
+      `The month’s budget for picking lines is used up. Picking resumes ${props.resetsAt.toISOString()}.`,
+    );
+    this.resetsAt = props.resetsAt;
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ReviewPicksNotConfiguredError extends Error {
+  override name = 'ReviewPicksNotConfiguredError';
+  readonly statusCode = 503;
+  readonly code = 'REVIEW_PICKS_NOT_CONFIGURED';
+
+  constructor() {
+    super('This Dash has no OpenAI key, so it cannot pick lines.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`; the route adds `retry-after`. */
+export class ReviewPicksRateLimitedError extends Error {
+  override name = 'ReviewPicksRateLimitedError';
+  readonly statusCode = 429;
+  readonly code = 'REVIEW_PICKS_RATE_LIMITED';
+  readonly retryAfterSeconds: number;
+
+  constructor(props: { retryAfterSeconds: number }) {
+    super(
+      `You have asked for picks again many times in a short while. Try again in ${String(props.retryAfterSeconds)} seconds.`,
+    );
+    this.retryAfterSeconds = props.retryAfterSeconds;
+  }
+}

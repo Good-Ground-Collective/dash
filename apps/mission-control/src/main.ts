@@ -190,6 +190,7 @@ const benches = new BenchesModule({
   ...DrizzleBenchRepositories.on(database),
   principals: servicePrincipals,
 });
+
 const briefings = new DrizzleBriefingRepository({ database });
 const briefing = new BriefingModule({
   briefings,
@@ -238,6 +239,14 @@ const mentions = MentionsModule.on({
   settings: config.mentions,
 });
 
+const reviewPicks = ReviewPicksModule.on({
+  database,
+  config,
+  liveEvents,
+  feed: githubFeed,
+  identity: auth.identity,
+});
+
 const platform = new PlatformModule({
   config,
   database,
@@ -269,6 +278,7 @@ const platform = new PlatformModule({
     summaries,
     mentions,
     NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
+    reviewPicks,
   ],
   workflowModules: [
     agents,
@@ -281,7 +291,7 @@ const platform = new PlatformModule({
     summaries,
     jiraDue,
     mentions,
-    ReviewPicksModule.on({ database, config, liveEvents, feed: githubFeed }),
+    reviewPicks,
   ],
 });
 
