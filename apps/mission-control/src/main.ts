@@ -50,15 +50,11 @@ import { StrandedWorkflowGauge } from '#src/platform/services/workflows/stranded
 import { UnregisteredStrandedWorkflowGauge } from '#src/platform/services/workflows/unregistered-stranded-workflow-gauge.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
+import { PresenceModule } from '#src/presence/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
-import { DrizzleSummarySettingsRepository } from '#src/summaries/repositories/summary-settings/summary-settings-repository.ts';
-import { DrizzleSummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';
-import { OpenAiSessionSummarizer } from '#src/summaries/services/session-summarizer/session-summarizer.ts';
-import { DbosSessionSummaryWorkflows } from '#src/summaries/services/session-summary-workflows/session-summary-workflows.ts';
-import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
 
 const config = AppConfig.fromEnvironment();
 const database = new PostgresDatabase({ url: config.databaseUrl });
@@ -137,38 +133,14 @@ const connections = new ConnectionsModule({
   listeners: [githubFeed, objectives],
 });
 const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
-const summarySettings = new DrizzleSummarySettingsRepository({ database });
-const summarySpend = new DrizzleSummarySpendRepository({ database });
-const summarizer =
-  config.summaries === null
-    ? null
-    : OpenAiSessionSummarizer.fromSettings(config.summaries);
-const summaryBudget =
-  config.summaries === null || summarizer === null
-    ? null
-    : new SpendSummaryBudget({
-        spend: summarySpend,
-        ownerTimeZone,
-        settings: config.summaries,
-        worstCaseMicroUsd: summarizer.worstCaseCostMicroUsd(),
-      });
-const summaries = new SummariesModule({
-  settings: summarySettings,
-  spend: summarySpend,
-  budget: summaryBudget,
+const summaries = SummariesModule.on({
+  database,
+  config,
   ownerTimeZone,
   identity: auth.identity,
-  workflows: new DbosSessionSummaryWorkflows({
-    sessions: agentSessions,
-    principals: servicePrincipals,
-    settings: summarySettings,
-    spend: summarySpend,
-    liveEvents,
-    generation:
-      summarizer === null || summaryBudget === null
-        ? null
-        : { summarizer, budget: summaryBudget },
-  }),
+  sessions: agentSessions,
+  principals: servicePrincipals,
+  liveEvents,
 });
 const agents = new AgentsModule({
   authentication: auth.agentAuthentication,
@@ -275,6 +247,13 @@ const platform = new PlatformModule({
     mentions,
     NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
     reviewPicks,
+    PresenceModule.on({
+      database,
+      liveEvents,
+      auth,
+      servicePrincipals,
+      config,
+    }),
     QuestionsModule.on({ database, auth, liveEvents }),
   ],
   workflowModules: [
