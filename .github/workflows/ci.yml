@@ -564,35 +564,14 @@ jobs:
             echo "go=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Read host
-        id: host
+      - name: Verify deploy SSH
         if: steps.gate.outputs.go == 'true'
-        run: echo "address=$(yq '.servers.web.hosts[0]' deploy/web.yml)" >> "$GITHUB_OUTPUT"
-
-      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
-        if: steps.gate.outputs.go == 'true'
+        uses: ./.github/actions/deploy-ssh
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:ci
-          ping: ${{ steps.host.outputs.address }}
-
-      - name: Load deploy key
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          export SSH_AUTH_SOCK=$RUNNER_TEMP/ssh-agent.sock
-          ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
-          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
-          ssh-add -q - <<<"$DASH_DEPLOY_SSH_KEY"
-          mkdir -p ~/.ssh
-          while IFS= read -r key; do
-            [[ -z $key ]] || printf '%s %s\n' "$HOST" "$key" >> ~/.ssh/known_hosts
-          done <<<"$HOST_KEY"
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST" true
-        env:
-          DASH_DEPLOY_SSH_KEY: ${{ secrets.DASH_DEPLOY_SSH_KEY }}
-          HOST: ${{ steps.host.outputs.address }}
-          HOST_KEY: ${{ vars.DASH_APP_SSH_HOST_KEY }}
+          deploy-key: ${{ secrets.DASH_DEPLOY_SSH_KEY }}
+          host-key: ${{ vars.DASH_APP_SSH_HOST_KEY }}
 
       - name: Deploy Mission Control
         if: steps.gate.outputs.go == 'true'
