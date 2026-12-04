@@ -73,7 +73,30 @@ describe('HttpNeedsYouDiagnostics refusing answers', () => {
     await expect(client.read()).rejects.toBeInstanceOf(Error);
   });
 
-  it('refuses a candidate link that is not https, which the page would otherwise open', async () => {
+  it('accepts a candidate link that is plain http, as a self-hosted provider can give', async () => {
+    const body = DiagnosticsFixtures.body();
+    const [mention] = body.candidates;
+    const client = new HttpNeedsYouDiagnostics({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({
+            ...body,
+            candidates: [
+              { ...mention, url: 'http://jira.example.test/browse/ACME-1' },
+            ],
+          }),
+      }).fetch,
+    });
+
+    const diagnostics = await client.read();
+
+    expect(diagnostics.candidates[0]?.url).toBe(
+      'http://jira.example.test/browse/ACME-1',
+    );
+  });
+
+  it('refuses a candidate link that is not http or https, which the page would otherwise open', async () => {
     const body = DiagnosticsFixtures.body();
     const [mention] = body.candidates;
     const client = new HttpNeedsYouDiagnostics({

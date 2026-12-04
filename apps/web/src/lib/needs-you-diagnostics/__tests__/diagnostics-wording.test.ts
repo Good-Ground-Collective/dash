@@ -76,6 +76,25 @@ describe('DiagnosticsWording a candidate', () => {
     );
   });
 
+  it('never shows a probability below the threshold as equal to it', () => {
+    const detail = DiagnosticsWording.mentionDetail(
+      Candidates.mention({ probability: 0.699 }),
+    );
+
+    expect(detail).toBe('Probability 69% · threshold 70%');
+  });
+
+  it('does not promise a retry after a failed call', () => {
+    const detail = DiagnosticsWording.mentionDetail(
+      Candidates.mention({ probability: null, fallbackReason: 'failed' }),
+    );
+
+    expect(detail).toBe(
+      'Not judged: the model call failed; Dash retries a few times before giving up',
+    );
+    expect(detail).not.toContain('will try again');
+  });
+
   it('shows why a mention was not judged, and the person’s choice', () => {
     expect(
       DiagnosticsWording.mentionDetail(

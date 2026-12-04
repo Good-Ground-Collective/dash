@@ -23,6 +23,20 @@ class Diagnostics {
       .filter({ hasText: text });
   }
 
+  /** Every request the page makes to Mission Control, by method and path, from the moment it is called. */
+  static recordMissionControl(page: Page): { method: string; path: string }[] {
+    const requests: { method: string; path: string }[] = [];
+    page.on('request', (request) => {
+      if (request.url().startsWith(missionControl)) {
+        requests.push({
+          method: request.method(),
+          path: new URL(request.url()).pathname,
+        });
+      }
+    });
+    return requests;
+  }
+
   static async scrollsSideways(page: Page): Promise<boolean> {
     return page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -36,18 +50,31 @@ test.beforeAll(async ({}, testInfo) => {
   ).missionControlUrl;
 });
 
-test('shows considered against raised for each source at the top', async ({
+test('shows considered against raised for each source at the top, matching the candidates listed', async ({
   page,
 }) => {
   await Diagnostics.signIn(page);
   await page.goto('/settings/needs-you-diagnostics');
 
+  const candidates = Diagnostics.panel(page).getByRole('list', {
+    name: 'Candidates, newest first',
+  });
+  await expect(candidates.getByRole('listitem')).toHaveCount(7);
+  await expect(
+    candidates.getByRole('listitem').filter({ hasText: 'Agent question' }),
+  ).toHaveCount(2);
+  await expect(
+    candidates.getByRole('listitem').filter({ hasText: 'Mention' }),
+  ).toHaveCount(2);
+  await expect(
+    candidates.getByRole('listitem').filter({ hasText: 'Major break' }),
+  ).toHaveCount(3);
   const summary = page.getByRole('list', {
     name: 'Considered and raised, by source',
   });
   await expect(summary.getByRole('listitem')).toHaveText([
     /Agent questions\s*2 considered, 2 raised/u,
-    /Mentions\s*3 considered, 1 raised/u,
+    /Mentions\s*2 considered, 1 raised/u,
     /Major breaks\s*3 considered, 1 raised/u,
   ]);
 });
@@ -87,7 +114,7 @@ test('lists each candidate newest first with its outcome and reason in plain wor
   ).toContainText('Closed: the agent’s session ended');
   await expect(
     Diagnostics.row(page, 'acme-widgets/storefront · deploy'),
-  ).toContainText('still running or skipped');
+  ).toContainText('(still running, skipped or cancelled)');
 });
 
 test('shows a mention’s probability against the threshold, or why it was not judged', async ({
@@ -150,12 +177,20 @@ test('is read-only: nothing on the page changes what Needs you holds', async ({
   page,
 }) => {
   await Diagnostics.signIn(page);
+  const requests = Diagnostics.recordMissionControl(page);
   await page.goto('/settings/needs-you-diagnostics');
   await expect(
     Diagnostics.panel(page).getByRole('listitem').first(),
   ).toBeVisible();
 
   await expect(Diagnostics.panel(page).getByRole('button')).toHaveCount(0);
+  await Diagnostics.row(page, 'acme-widgets/storefront#3 Fix the cart')
+    .getByRole('link', { name: 'Filtered mentions' })
+    .click();
+  await expect(page).toHaveURL('/settings/filtered-mentions');
+
+  expect(requests.map(({ path }) => path)).toContain('/needs-you/diagnostics');
+  expect(requests.filter(({ method }) => method !== 'GET')).toEqual([]);
 });
 
 test('tells nothing considered apart from considered and not raised', async ({

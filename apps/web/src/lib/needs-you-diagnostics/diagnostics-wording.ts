@@ -17,7 +17,7 @@ const decidedFormat = new Intl.DateTimeFormat('en', {
 const fallbacks = {
   not_configured: 'Dash has no OpenAI key',
   budget_reached: 'the monthly budget was used up',
-  failed: 'the model call failed and Dash will try again',
+  failed: 'the model call failed; Dash retries a few times before giving up',
 } as const;
 
 /** How the Needs you diagnostics page words what Dash considered: the summary, each candidate's detail and where the kinds Needs you no longer raises live now. */
@@ -65,7 +65,7 @@ export class DiagnosticsWording {
     const verdict =
       mention.probability === null
         ? `Not judged: ${fallbacks[mention.fallbackReason ?? 'failed']}`
-        : `Probability ${DiagnosticsWording.percent(mention.probability)} · threshold ${DiagnosticsWording.percent(mention.threshold)}`;
+        : `Probability ${DiagnosticsWording.probability({ probability: mention.probability, threshold: mention.threshold })} · threshold ${DiagnosticsWording.percent(mention.threshold)}`;
     if (mention.override === null) return verdict;
     return `${verdict} · you chose ${mention.override === 'show' ? 'Show anyway' : 'Hide'}`;
   }
@@ -88,6 +88,19 @@ export class DiagnosticsWording {
 
   static unavailable(): string {
     return 'Needs you diagnostics could not be loaded. Try again in a moment.';
+  }
+
+  /** Rounded to a whole percent, but never as much as the threshold when below it. */
+  private static probability(props: {
+    probability: number;
+    threshold: number;
+  }): string {
+    const rounded = Math.round(props.probability * 100);
+    const shown =
+      props.probability < props.threshold
+        ? Math.min(rounded, Math.ceil(props.threshold * 100) - 1)
+        : rounded;
+    return `${String(shown)}%`;
   }
 
   private static percent(probability: number): string {

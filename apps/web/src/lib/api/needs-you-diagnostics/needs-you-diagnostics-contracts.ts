@@ -13,7 +13,7 @@ const candidateBaseSchema = z.object({
       'What the candidate is about, which is untrusted text to show as plain text.',
     ),
   url: z
-    .url({ protocol: /^https$/u })
+    .url({ protocol: /^https?$/u })
     .nullable()
     .describe('Where the candidate is on its provider. `null` for none.'),
   decidedAt: timestampSchema.describe('When Dash first reached the decision.'),
@@ -85,6 +85,7 @@ export const majorBreakCandidateSchema = candidateBaseSchema.extend({
       'no_rule',
       'repository_ignored',
       'too_old',
+      'already_open',
       'in_progress',
     ]),
   }),
