@@ -4,15 +4,17 @@ import { AgentsStub } from './agents/agents-stub.ts';
 import { BriefingsStub } from './briefings/briefings-stub.ts';
 import { EventStreamStub } from './event-stream-stub.ts';
 import { MentionsStub } from './mentions/mentions-stub.ts';
+import { NeedsYouDiagnosticsStub } from './needs-you-diagnostics/needs-you-diagnostics-stub.ts';
 import { NeedsYouStub } from './needs-you/needs-you-stub.ts';
 import { SummariesStub } from './summaries/summaries-stub.ts';
 
-/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `SummariesStub` and `MentionsStub` beside them. */
+/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `SummariesStub`, `MentionsStub` and `NeedsYouDiagnosticsStub` beside them. */
 export class LiveStubs {
   private readonly events = new EventStreamStub();
   private readonly briefings = new BriefingsStub({ events: this.events });
   private readonly needsYou = new NeedsYouStub({ events: this.events });
   private readonly summaries = new SummariesStub();
+  private readonly diagnostics = new NeedsYouDiagnosticsStub();
   private readonly mentions = new MentionsStub({
     dismissed: (mention) => {
       this.needsYou.dismissMention(mention);
@@ -56,6 +58,8 @@ export class LiveStubs {
       pathname.startsWith('/api/agents/__stub')
     ) {
       this.agents.serve(props);
+    } else if (NeedsYouDiagnosticsStub.serves(pathname)) {
+      this.diagnostics.serve(props);
     } else if (SummariesStub.serves(pathname)) {
       void this.summaries.serve(props);
     } else if (MentionsStub.serves(pathname)) {
@@ -72,6 +76,7 @@ export class LiveStubs {
     this.agents.reset();
     this.summaries.reset();
     this.mentions.reset();
+    this.diagnostics.reset();
     this.events.drop();
   }
 }
