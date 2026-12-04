@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { InMemoryReviewPickSpend } from '#src/review-picks/__tests__/support/in-memory-review-pick-spend.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
+import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { SpendReviewPickBudget } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
+import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
+import { FakeOpenAi } from '#src/spend/__tests__/support/fake-open-ai.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
 
 const defaultSettings = {
+  model: 'gpt-test',
   prices: {
     inputUsdPerMTok: 0.1,
     cachedInputUsdPerMTok: 0.01,
@@ -15,7 +19,20 @@ const defaultSettings = {
   maxOutputTokens: 1_000,
 };
 
+const reviewPickSettings = {
+  ...defaultSettings,
+  apiKey: 'test',
+  monthlyBudgetUsd: 10,
+};
+
 class Budgets {
+  static worstCase(): number {
+    return new OpenAiReviewPicker({
+      client: new FakeOpenAi().client(),
+      settings: defaultSettings,
+    }).worstCaseCostMicroUsd();
+  }
+
   static async standingAfter(props: { spentMicroUsd: number }) {
     const spend = new InMemoryReviewPickSpend();
     await spend.record({
@@ -31,26 +48,52 @@ class Budgets {
       spend,
       ownerTimeZone: new FixedOwnerTimeZone({ timeZone: 'America/New_York' }),
       settings: { monthlyBudgetUsd: 10 },
-      worstCaseMicroUsd:
-        ReviewPicksModule.interimWorstCaseMicroUsd(defaultSettings),
+      worstCaseMicroUsd: Budgets.worstCase(),
     });
     return budget.standing({ now: new Date('2026-11-26T12:00:00.000Z') });
   }
 }
 
-describe('ReviewPicksModule.interimWorstCaseMicroUsd', () => {
-  it('bounds a call at the diff cap as input tokens plus the output ceiling', () => {
-    expect(ReviewPicksModule.interimWorstCaseMicroUsd(defaultSettings)).toBe(
-      12_500,
-    );
+class Modules {
+  static on(reviewPicks: typeof reviewPickSettings | null) {
+    return ReviewPicksModule.on({
+      database: new PostgresDatabase({
+        url: 'postgres://dash:dash@127.0.0.1:1/dash',
+      }),
+      config: { reviewPicks },
+      diffs: { read: () => Promise.reject(new Error('Not read in this test')) },
+    });
+  }
+}
+
+describe('ReviewPicksModule.on', () => {
+  it('has no picking and no budget without settings', () => {
+    const module = Modules.on(null);
+
+    expect([module.picking, module.budget]).toEqual([null, null]);
+  });
+
+  it('picks within a budget once there are settings', () => {
+    const module = Modules.on(reviewPickSettings);
+
+    expect(module.picking).not.toBeNull();
+    expect(module.budget).not.toBeNull();
+  });
+});
+
+describe('the budget at the picker’s worst case', () => {
+  it('prices a call from the picker’s own input cap, below the old one-token-a-byte stand-in', () => {
+    expect(Budgets.worstCase()).toBeGreaterThan(0);
+    expect(Budgets.worstCase()).toBeLessThan(12_500);
   });
 
   it('leaves room in a default budget until one more worst-case call could pass the cap', async () => {
+    const worstCase = Budgets.worstCase();
     const room = await Budgets.standingAfter({
-      spentMicroUsd: 10_000_000 - 12_500,
+      spentMicroUsd: 10_000_000 - worstCase,
     });
     const over = await Budgets.standingAfter({
-      spentMicroUsd: 10_000_000 - 12_500 + 1,
+      spentMicroUsd: 10_000_000 - worstCase + 1,
     });
 
     expect([room.reached, over.reached]).toEqual([false, true]);
