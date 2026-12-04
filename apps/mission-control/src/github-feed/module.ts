@@ -119,7 +119,7 @@ const githubFeedModulePropsSchema = z.object({
 /**
  * The GitHub feed: tables every kind of connection writes into, a reconcile that keeps
  * them fresh, `GET /integrations/github/feed`, the routes that choose which checks the feed watches, and
- * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection. Owned connections are read through the
+ * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection, and `GET /integrations/github/pulls/:id/review-state`, which answers whether the person can review it and as which login. Owned connections are read through the
  * GitHub integration's activity feed, and without the App configured there is nothing to read
  * there. Guest connections are read through its guest activity feed with the token their owner gave.
  * Webhook events the feed shows read their connection again within seconds. Each read also

@@ -1,80 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
-import { FakeGuestTokens } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import { FakeInstallationPermissions } from '#src/github-feed/__tests__/support/pull-reviews/fake-installation-permissions.ts';
-import { FakeOwnedGrants } from '#src/github-feed/__tests__/support/pull-reviews/fake-owned-grants.ts';
-import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
+import {
+  connectionId,
+  Setup,
+} from '#src/github-feed/__tests__/support/pull-reviews/pull-review-state-setup.ts';
 import { PullRequestUnknownError } from '#src/github-feed/errors.ts';
 import {
   installationPermissionsLifetimeMs,
   ReadPullReviewState,
 } from '#src/github-feed/services/pull-review-state/pull-review-state.ts';
-
-const connectionId = '10000000-0000-4000-8000-000000000009';
-
-class Setup {
-  readonly permissions = new FakeInstallationPermissions();
-  readonly grants = new FakeOwnedGrants();
-  readonly guestTokens = new FakeGuestTokens();
-  target: ReviewTarget | null = Setup.owned();
-
-  async reader(
-    props: { permissions?: boolean } = {},
-  ): Promise<ReadPullReviewState> {
-    const linkedAccounts = new InMemoryLinkedAccountRepository();
-    await linkedAccounts.save({
-      userId: adaId,
-      account: {
-        provider: 'github',
-        externalId: 'id-ada-example',
-        url: 'https://github.com/ada-example',
-        login: 'ada-example',
-        kind: 'user',
-      },
-      sealedAccessToken: 'sealed',
-      accessTokenExpiresAt: null,
-      sealedRefreshToken: null,
-      refreshTokenExpiresAt: null,
-    });
-    return new ReadPullReviewState({
-      targets: { reviewTargetFor: async () => this.target },
-      linkedAccounts,
-      guestTokens: this.guestTokens,
-      ownedGithub: () => this.grants,
-      permissions: props.permissions === false ? null : this.permissions,
-    });
-  }
-
-  addGuestToken(): void {
-    this.guestTokens.tokens.set(connectionId, {
-      organization: 'acme-labs',
-      viewerLogin: 'ada-example',
-      token: 'synthetic',
-    });
-  }
-
-  static owned(overrides: Partial<ReviewTarget> = {}): ReviewTarget {
-    return {
-      connectionId,
-      kind: 'owned',
-      installationId: '42',
-      repository: 'acme-labs/app',
-      number: 7,
-      title: 'Change 7',
-      nodeId: 'PR_7',
-      headSha: 'sha7',
-      author: 'grace-example',
-      state: 'open',
-      ...overrides,
-    };
-  }
-
-  static guest(overrides: Partial<ReviewTarget> = {}): ReviewTarget {
-    return Setup.owned({ kind: 'guest', installationId: null, ...overrides });
-  }
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -172,6 +108,49 @@ describe('ReadPullReviewState reasons', () => {
       expect(actions.comment.reason?.message).toContain('acme-labs');
     },
   );
+});
+
+describe('ReadPullReviewState when the grant can’t be read', () => {
+  it('keeps the actions allowed when the grant lookup rejects and the installation may write', async () => {
+    const setup = new Setup();
+    setup.grants.failure = new Error('store is down');
+
+    const { actions } = await (
+      await setup.reader()
+    ).read({ userId: adaId, id: 'PR_7' });
+
+    expect(actions.approve).toEqual({ allowed: true, reason: null });
+    expect(actions.comment).toEqual({ allowed: true, reason: null });
+  });
+
+  it('still checks the installation when the grant lookup rejects', async () => {
+    const setup = new Setup();
+    setup.grants.failure = new Error('store is down');
+    setup.permissions.permissions = { pullRequests: 'read' };
+
+    const { actions } = await (
+      await setup.reader()
+    ).read({ userId: adaId, id: 'PR_7' });
+
+    expect(actions.comment.reason?.code).toBe(
+      'installation-missing-permission',
+    );
+  });
+
+  it('keeps the actions allowed when GitHub owned connections are not there yet', async () => {
+    const setup = new Setup();
+    const reader = new ReadPullReviewState({
+      targets: { reviewTargetFor: async () => setup.target },
+      linkedAccounts: new InMemoryLinkedAccountRepository(),
+      guestTokens: null,
+      ownedGithub: () => undefined,
+      permissions: setup.permissions,
+    });
+
+    const { actions } = await reader.read({ userId: adaId, id: 'PR_7' });
+
+    expect(actions.comment).toEqual({ allowed: true, reason: null });
+  });
 });
 
 describe('ReadPullReviewState on the person’s own pull request', () => {
@@ -294,7 +273,40 @@ describe('ReadPullReviewState for guest connections', () => {
     });
 
     expect(state.postsAs).toBeNull();
-    expect(state.actions.comment.reason?.code).toBe('guest-token-unreadable');
+    for (const action of Object.values(state.actions)) {
+      expect(action.reason?.code).toBe('guest-token-unreadable');
+    }
+  });
+});
+
+describe('ReadPullReviewState for guest tokens that can’t be used', () => {
+  it('blocks every action of a stored guest token that no longer opens, though its review access is known', async () => {
+    const setup = new Setup();
+    setup.target = Setup.guest();
+    setup.guestTokens.unopenable.add(connectionId);
+    setup.guestTokens.reviewAccesses.set(connectionId, 'granted');
+
+    const state = await (
+      await setup.reader()
+    ).read({ userId: adaId, id: 'PR_7' });
+
+    expect(state.postsAs).toBeNull();
+    for (const action of Object.values(state.actions)) {
+      expect(action.reason?.code).toBe('guest-token-unreadable');
+    }
+  });
+
+  it('allows the actions of a guest token that opens with unknown review access', async () => {
+    const setup = new Setup();
+    setup.target = Setup.guest();
+    setup.addGuestToken();
+    setup.guestTokens.reviewAccesses.set(connectionId, 'unknown');
+
+    const { actions } = await (
+      await setup.reader()
+    ).read({ userId: adaId, id: 'PR_7' });
+
+    expect(actions.approve).toEqual({ allowed: true, reason: null });
   });
 
   it('blocks approving the guest viewer’s own pull request', async () => {

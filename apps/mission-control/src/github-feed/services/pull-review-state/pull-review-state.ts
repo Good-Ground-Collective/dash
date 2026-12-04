@@ -2,6 +2,7 @@ import {
   type IntegrationRegistry,
   type InstallationPermissions,
   type InstallationPermissionsReader,
+  type UserGrant,
   installationPermissionsCapability,
 } from '@dash/integrations-core';
 import { z } from 'zod';
@@ -39,7 +40,7 @@ const readPullReviewStatePropsSchema = z.object({
   targets: z.custom<ReviewTargetRepository>(),
   linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
   guestTokens: z
-    .custom<Pick<GithubGuestVault, 'reviewAccess'>>()
+    .custom<Pick<GithubGuestVault, 'open' | 'reviewAccess'>>()
     .nullable()
     .describe('Null leaves guest connections unreadable.'),
   ownedGithub:
@@ -63,7 +64,10 @@ const readPullReviewStatePropsSchema = z.object({
 export class ReadPullReviewState implements PullReviewStateReader {
   private readonly targets: ReviewTargetRepository;
   private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
-  private readonly guestTokens: Pick<GithubGuestVault, 'reviewAccess'> | null;
+  private readonly guestTokens: Pick<
+    GithubGuestVault,
+    'open' | 'reviewAccess'
+  > | null;
   private readonly ownedGithub: () =>
     Pick<OwnedConnections, 'userGrant'> | undefined;
   private readonly permissions: InstallationPermissionsReader | null;
@@ -125,13 +129,16 @@ export class ReadPullReviewState implements PullReviewStateReader {
       return { postsAs: linked?.account.login ?? null, guestAccess: null };
     }
 
-    const held = await this.guestTokens?.reviewAccess({
-      connectionId: target.connectionId,
-    });
+    const props = { connectionId: target.connectionId };
+    const opened = await this.guestTokens?.open(props);
+    if (opened === null || opened === undefined) {
+      return { postsAs: null, guestAccess: 'unreadable' };
+    }
+    const held = await this.guestTokens?.reviewAccess(props);
     if (held === null || held === undefined) {
       return { postsAs: null, guestAccess: 'unreadable' };
     }
-    return { postsAs: held.viewerLogin, guestAccess: held.reviewAccess };
+    return { postsAs: opened.viewerLogin, guestAccess: held.reviewAccess };
   }
 
   private async blockOf(
@@ -152,8 +159,7 @@ export class ReadPullReviewState implements PullReviewStateReader {
       return null;
     }
 
-    const grant = await this.ownedGithub()?.userGrant({ userId });
-    if (grant === null) {
+    if ((await this.grantOf(userId)) === null) {
       return 'authorize-again';
     }
     const permission = await this.installationPullRequests(
@@ -162,6 +168,15 @@ export class ReadPullReviewState implements PullReviewStateReader {
     return permission === 'none' || permission === 'read'
       ? 'installation-missing-permission'
       : null;
+  }
+
+  /** Null when the person has no grant; undefined when that can't be told, which leaves the grant unknown. */
+  private async grantOf(userId: string): Promise<UserGrant | null | undefined> {
+    try {
+      return await this.ownedGithub()?.userGrant({ userId });
+    } catch {
+      return undefined;
+    }
   }
 
   private async installationPullRequests(
@@ -206,7 +221,7 @@ export class ReadPullReviewState implements PullReviewStateReader {
     registry: IntegrationRegistry;
     targets: ReviewTargetRepository;
     linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
-    guestTokens: Pick<GithubGuestVault, 'reviewAccess'> | null;
+    guestTokens: Pick<GithubGuestVault, 'open' | 'reviewAccess'> | null;
     ownedGithub: () => Pick<OwnedConnections, 'userGrant'> | undefined;
   }): ReadPullReviewState {
     return new ReadPullReviewState({
