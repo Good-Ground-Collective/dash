@@ -35,6 +35,8 @@ const requests = new ReviewPickRequests({
   workflows,
 });
 let runtime: DbosWorkflowRuntime | undefined;
+type StartsFirstRuns = (nodeId: string) => Promise<void>;
+let startsFirstRuns: StartsFirstRuns | undefined;
 
 class Judgments {
   static empty() {
@@ -77,6 +79,10 @@ beforeAll(async () => {
   if (databaseUrl === null) {
     return;
   }
+  startsFirstRuns = DBOS.registerWorkflow(
+    (nodeId: string) => workflows.first({ userId: adaId, nodeIds: [nodeId] }),
+    { name: 'startsFirstReviewPickRuns' },
+  );
   runtime = await ReviewPickRuntime.launch({
     serverUrl: databaseUrl,
     name: 'dash_test_review_pick_workflows',
@@ -254,6 +260,39 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         budgeted.pickSets.latest({ nodeId: 'PR_budget_two' }),
       ).resolves.toBeNull();
+    }, 30_000);
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'review pick first runs started from a workflow with a deadline on DBOS',
+  () => {
+    it('runs once the queue frees up after the starting workflow deadline has passed, without a deadline of its own', async () => {
+      picking.answer(Judgments.empty()).answer(Judgments.empty()).holdJudging();
+      await workflows.first({
+        userId: adaId,
+        nodeIds: ['PR_deadline_blocker'],
+      });
+      await vi.waitFor(() => {
+        expect(Judgments.judgedOf('PR_deadline_blocker')).toHaveLength(1);
+      }, settle);
+      const starter = DBOS.startWorkflow(
+        startsFirstRuns ?? (async () => undefined),
+        { timeoutMS: 1_000 },
+      );
+      await (await starter('PR_deadline')).getResult();
+
+      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      picking.release();
+      await ReviewPickRuntime.settled('PR_deadline');
+
+      const [run] = await ReviewPickRuntime.runsOf('PR_deadline');
+      expect(run?.status).toBe('SUCCESS');
+      expect(run?.deadlineEpochMS).toBeUndefined();
+      expect(Judgments.eventsOf('PR_deadline')[0]?.data).toEqual({
+        pullRequestNodeId: 'PR_deadline',
+        outcome: 'empty',
+      });
     }, 30_000);
   },
 );

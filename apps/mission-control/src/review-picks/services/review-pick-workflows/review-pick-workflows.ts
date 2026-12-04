@@ -101,6 +101,7 @@ export class DbosReviewPickWorkflows
       await DBOS.startWorkflow(run, {
         workflowID: `review-picks-first-${props.userId}-${nodeId}`,
         queueName,
+        timeoutMS: null,
       })(props.userId, nodeId);
     }
   }

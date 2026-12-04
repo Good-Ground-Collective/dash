@@ -1,4 +1,4 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { DBOS, Error as DbosErrors } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import type { GithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
@@ -17,7 +17,7 @@ const reviewRequestReportPropsSchema = z.object({
 
 /** What a read of a connection tells the watch once it has stored its pull requests. */
 export interface ReviewRequestReport {
-  /** Looks up the open pull requests the connection's owner is asked to review, in a step, and tells the watch. Runs from a workflow body, never inside the read step, because the watch may start workflows. */
+  /** Looks up the open pull requests the connection's owner is asked to review, in a step, and tells the watch. Runs from a workflow body, never inside the read step, because the watch may start workflows. A failure is logged and never thrown, so it cannot fail the read; only cancellation of the workflow is rethrown. Does nothing while the watch is not listening. */
   after(props: { connectionId: string; userId: string }): Promise<void>;
 }
 
@@ -35,11 +35,26 @@ export class SteppedReviewRequestReport implements ReviewRequestReport {
   }
 
   async after(props: { connectionId: string; userId: string }): Promise<void> {
+    if (this.watch.listening === false) {
+      return;
+    }
     const { connectionId } = props;
-    const pullRequestNodeIds = await DBOS.runStep(
-      () => this.reconcile.reviewRequestedPullRequestIds({ connectionId }),
-      { name: 'githubReviewRequestsOf' },
-    );
-    await this.watch.seen({ ...props, pullRequestNodeIds });
+    try {
+      const pullRequestNodeIds = await DBOS.runStep(
+        () => this.reconcile.reviewRequestedPullRequestIds({ connectionId }),
+        { name: 'githubReviewRequestsOf' },
+      );
+      await this.watch.seen({ ...props, pullRequestNodeIds });
+    } catch (error) {
+      if (
+        error instanceof DbosErrors.DBOSWorkflowCancelledError ||
+        error instanceof DbosErrors.DBOSAwaitedWorkflowCancelledError
+      ) {
+        throw error;
+      }
+      DBOS.logger.warn(
+        `Telling the review request watch about connection ${connectionId} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

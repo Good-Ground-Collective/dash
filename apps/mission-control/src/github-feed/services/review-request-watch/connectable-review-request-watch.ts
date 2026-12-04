@@ -7,6 +7,10 @@ import {
 export class ConnectableReviewRequestWatch implements ReviewRequestWatch {
   private target: ReviewRequestWatch = new IgnoringReviewRequestWatch();
 
+  get listening(): boolean {
+    return this.target.listening !== false;
+  }
+
   connect(watch: ReviewRequestWatch): void {
     this.target = watch;
   }

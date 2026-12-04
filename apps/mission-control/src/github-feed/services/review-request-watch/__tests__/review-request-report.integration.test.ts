@@ -19,19 +19,24 @@ const adaId = '00000000-0000-4000-8000-00000000000a';
 
 class RecordingReviewRequestWatch implements ReviewRequestWatch {
   readonly heard: Parameters<ReviewRequestWatch['seen']>[0][] = [];
+  failure: Error | null = null;
 
   async seen(props: Parameters<ReviewRequestWatch['seen']>[0]): Promise<void> {
+    if (this.failure !== null) {
+      throw this.failure;
+    }
     this.heard.push(props);
   }
 }
 
 const reconcile = new HeldReconcile();
 const watch = new RecordingReviewRequestWatch();
+const requests = new InMemorySyncRequestRepository();
 const workflows = new GithubReconcileWorkflows({
   reconcile,
   syncRequests: new RecordedGithubSyncRequests({
     connections: new InMemoryConnectionRepository(),
-    requests: new InMemorySyncRequestRepository(),
+    requests,
   }),
   reviewRequests: watch,
   announcement: new LiveGithubFeedAnnouncement({
@@ -47,6 +52,8 @@ class Reads {
     connectionId: string;
     connectedBy: string | null;
     ending: 'synced' | 'skipped' | 'failed';
+    /** Runs while the read is held. */
+    during?: () => Promise<void>;
   }): Promise<void> {
     reconcile.connectedBy = props.connectedBy;
     reconcile.ending = props.ending;
@@ -55,6 +62,7 @@ class Reads {
     await vi.waitFor(() => {
       expect(reconcile.synced).toContain(props.connectionId);
     }, settle);
+    await props.during?.();
     reconcile.release();
     await vi.waitFor(async () => {
       const finished = await DBOS.listWorkflows({
@@ -64,6 +72,48 @@ class Reads {
       expect(finished.length).toBe(finishedReads + 1);
     }, settle);
     finishedReads += 1;
+  }
+
+  /** Reads a connection with `fail` applied and a change requested during the read, then waits for the follow-up to enqueue another read. */
+  static async failingThenFollowedUp(fail: () => void): Promise<void> {
+    const connectionId = `acme-broken-${requests.requested.size}`;
+    watch.heard.length = 0;
+    const waitingBefore = (await Reads.waiting()).length;
+    fail();
+    try {
+      await Reads.run({
+        connectionId,
+        connectedBy: adaId,
+        ending: 'synced',
+        during: () =>
+          requests.request({ connectionId, requestedAt: new Date() }),
+      });
+    } finally {
+      reconcile.reviewRequestedFailure = null;
+      watch.failure = null;
+    }
+
+    await vi.waitFor(async () => {
+      const reads = await DBOS.listWorkflows({
+        workflowName: 'githubReconcileConnection',
+        status: 'SUCCESS',
+      });
+      const followUps = await DBOS.listWorkflows({
+        workflowName: 'githubReconcileFollowUp',
+        status: 'SUCCESS',
+      });
+      expect(followUps).toHaveLength(reads.length);
+      expect(await Reads.waiting()).toHaveLength(waitingBefore + 1);
+    }, settle);
+    expect(watch.heard).toEqual([]);
+  }
+
+  /** Reads waiting out the gap or queued. */
+  static async waiting() {
+    return DBOS.listWorkflows({
+      workflowName: 'githubReconcileConnection',
+      status: ['DELAYED', 'ENQUEUED'],
+    });
   }
 }
 
@@ -143,5 +193,26 @@ describe.skipIf(databaseUrl === null)(
 
       expect(watch.heard).toEqual([]);
     }, 60_000);
+
+    it.each([
+      {
+        failing: 'the look-up of review requests',
+        fail: () => {
+          reconcile.reviewRequestedFailure = new Error('database is down');
+        },
+      },
+      {
+        failing: 'the watch',
+        fail: () => {
+          watch.failure = new Error('watch is broken');
+        },
+      },
+    ])(
+      'ends the read in success and still follows it up when $failing fails',
+      async ({ fail }) => {
+        await Reads.failingThenFollowedUp(fail);
+      },
+      60_000,
+    );
   },
 );

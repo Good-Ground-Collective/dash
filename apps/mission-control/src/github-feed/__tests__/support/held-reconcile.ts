@@ -13,6 +13,10 @@ export class HeldReconcile implements GithubReconcile {
   guestIds: string[] = [];
   connectedBy: string | null = null;
   reviewRequested: string[] = [];
+  /** Thrown by each look-up of review requests while set. */
+  reviewRequestedFailure: Error | null = null;
+  /** How often review requests were looked up. */
+  reviewRequestedCalls = 0;
   /** How each read ends once released. */
   ending: 'synced' | 'skipped' | 'failed' = 'synced';
   stale: StaleConnection[] = [];
@@ -44,6 +48,10 @@ export class HeldReconcile implements GithubReconcile {
   }
 
   async reviewRequestedPullRequestIds(): Promise<string[]> {
+    this.reviewRequestedCalls += 1;
+    if (this.reviewRequestedFailure !== null) {
+      throw this.reviewRequestedFailure;
+    }
     return this.reviewRequested;
   }
 

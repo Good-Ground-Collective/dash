@@ -24,6 +24,15 @@ describe('ConnectableReviewRequestWatch', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('is not listening until it is connected', () => {
+    const watch = new ConnectableReviewRequestWatch();
+    expect(watch.listening).toBe(false);
+
+    watch.connect(new RecordingWatch());
+
+    expect(watch.listening).toBe(true);
+  });
+
   it('passes what it hears to the watch it is connected to', async () => {
     const watch = new ConnectableReviewRequestWatch();
     const recording = new RecordingWatch();
