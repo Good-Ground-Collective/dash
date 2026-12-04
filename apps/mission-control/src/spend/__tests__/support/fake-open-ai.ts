@@ -86,6 +86,33 @@ export class FakeOpenAi {
     });
   }
 
+  /** A completed answer whose body carries no `usage`. */
+  replyWithoutUsage(props: { draft: unknown }): this {
+    return this.reply(() => {
+      const { usage: _usage, ...body } = FakeOpenAi.body({
+        status: 'completed',
+        output: [
+          FakeOpenAi.message({
+            type: 'output_text',
+            text: JSON.stringify(props.draft),
+          }),
+        ],
+      });
+      return Response.json(body);
+    });
+  }
+
+  /** A success status whose body is not JSON. */
+  replyWithMalformedBody(): this {
+    return this.reply(
+      () =>
+        new Response('<html>gateway</html>', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+  }
+
   replyIncomplete(props: {
     reason: string;
     usage?: FakeOpenAiUsage | undefined;

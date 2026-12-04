@@ -280,7 +280,7 @@ const platform = new PlatformModule({
     summaries,
     jiraDue,
     mentions,
-    ReviewPicksModule.on({ database, settings: config.reviewPicks }),
+    ReviewPicksModule.on({ database, config, diffs: githubFeed.pullDiffs }),
   ],
 });
 
