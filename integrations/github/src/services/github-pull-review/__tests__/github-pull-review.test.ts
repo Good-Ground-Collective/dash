@@ -278,4 +278,19 @@ describe('GithubPullReview submit when GitHub posts a review it cannot read', ()
     expect(error).toMatchObject({ repository: 'acme-labs/api' });
     expect(reviews.posts).toHaveLength(1);
   });
+
+  it('rejects a 200 answering a pending review, and posts once', async () => {
+    const reviews = new FakeGithubReviews({
+      status: 200,
+      body: { ...postedReview, state: 'PENDING' },
+    });
+
+    const error = await reviews
+      .writer()
+      .submit(submission)
+      .catch((thrown: Error) => thrown);
+
+    expect(error).toBeInstanceOf(PullRequestReviewUnreadableError);
+    expect(reviews.posts).toHaveLength(1);
+  });
 });

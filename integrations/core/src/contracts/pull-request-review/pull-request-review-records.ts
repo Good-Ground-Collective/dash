@@ -49,7 +49,11 @@ export const pullRequestReviewSubmissionSchema = z
 
 export const submittedPullRequestReviewSchema = z.object({
   id: z.string().min(1),
-  state: pullRequestReviewStateSchema.exclude(['DISMISSED']),
+  state: pullRequestReviewStateSchema.extract([
+    'APPROVED',
+    'CHANGES_REQUESTED',
+    'COMMENTED',
+  ]),
   url: z.url(),
   submittedAt: z.iso.datetime({ offset: true }),
 });
