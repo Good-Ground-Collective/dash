@@ -15,10 +15,11 @@ const githubGuestOrganizationRepositoriesPropsSchema = z.object({
   reads: z.custom<GithubConditionalReads>(),
 });
 
-/** The repositories an organization lists to a token, and whether that is all of them. */
+/** The repositories an organization lists to a token, and whether that is all of them. `refused` is true when GitHub would not list them to the token, at all or part way, as opposed to the list running longer than the pages read. */
 export interface OrganizationRepositoryList {
   repositories: ActivityRepository[];
   complete: boolean;
+  refused: boolean;
 }
 
 /** Lists an organization's repositories with a person's own token. */
@@ -64,15 +65,15 @@ export class GithubGuestOrganizationRepositories implements GuestOrganizationRep
         schema: githubGuestOrganizationRepositoriesSchema,
       });
       if (read.outcome !== 'read') {
-        return { repositories, complete: false };
+        return { repositories, complete: false, refused: true };
       }
       repositories.push(...read.data);
       const more =
         githubHasNextPageSchema.safeParse(read.headers['link']).data ?? false;
       if (!more) {
-        return { repositories, complete: true };
+        return { repositories, complete: true, refused: false };
       }
     }
-    return { repositories, complete: false };
+    return { repositories, complete: false, refused: false };
   }
 }

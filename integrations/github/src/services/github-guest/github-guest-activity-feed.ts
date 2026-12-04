@@ -132,6 +132,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         ...branches.checks,
       ],
       assignedIssues: issues.issues,
+      defaultBranchNotice: branches.notice,
       truncated:
         [review, authored, assigned].some(
           ({ totalCount, items }) => totalCount > items.length,

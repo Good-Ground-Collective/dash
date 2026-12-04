@@ -15,6 +15,8 @@ import {
 } from '#src/contracts/github-guest/github-guest-response.ts';
 import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestCheckRecords } from '#src/services/github-guest/github-guest-check-records.ts';
+import { DefaultBranchNotice } from '#src/services/github-guest/default-branches/default-branch-notice.ts';
+import { UnreadableDefaultBranch } from '#src/services/github-guest/default-branches/unreadable-default-branch.ts';
 import type { GuestOrganizationRepositories } from '#src/services/github-guest/default-branches/github-guest-organization-repositories.ts';
 import type { GuestHeadChecks } from '#src/services/github-guest/head-checks/github-guest-head-checks.ts';
 
@@ -36,6 +38,7 @@ export interface DefaultBranchesRead {
   checks: ActivityCheck[];
   runs: ActivityRun[];
   truncated: boolean;
+  notice: string | null;
 }
 
 /** Reads the default branches of the repositories a person watches, with their own token. */
@@ -79,6 +82,7 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
       checks: [],
       runs: [],
       truncated: false,
+      notice: null,
     };
     const watch = query.defaultBranches;
     if (watch === undefined) {
@@ -102,36 +106,74 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
     read.truncated =
       names.length > defaultBranchRepositoryCap ||
       (listed !== null && !listed.complete);
+    read.notice = DefaultBranchNotice.of({
+      organization: query.organization,
+      cap: defaultBranchRepositoryCap,
+      matched: names.length,
+      listed,
+    });
 
     const covered = GithubGuestDefaultBranches.coveredBy(watch);
     for (const fullName of names.slice(0, defaultBranchRepositoryCap)) {
-      const repository =
-        known.get(fullName.toLowerCase()) ??
-        (await this.repository({ query, fullName }));
-      if (
-        repository !== null &&
-        !repository.archived &&
-        GithubGuestDefaultBranches.stillInScope({
-          repository,
-          organization: query.organization,
-          covered,
-        })
-      ) {
-        read.repositories.push(repository);
-        await this.readBranch({ query, repository, read });
-      }
+      await this.readWatched({
+        query,
+        fullName,
+        listed: known.get(fullName.toLowerCase()),
+        covered,
+        read,
+      });
     }
     return read;
+  }
+
+  private async readWatched(props: {
+    query: GuestActivityQuery;
+    fullName: string;
+    listed: ActivityRepository | undefined;
+    covered: (name: string) => boolean;
+    read: DefaultBranchesRead;
+  }): Promise<void> {
+    const { query, fullName, read } = props;
+    const lookup =
+      props.listed === undefined
+        ? await this.repository({ query, fullName })
+        : { repository: props.listed };
+    if ('refusal' in lookup) {
+      read.repositories.push(
+        UnreadableDefaultBranch.repository({
+          fullName,
+          refusal: lookup.refusal,
+        }),
+      );
+      return;
+    }
+
+    const { repository } = lookup;
+    if (
+      !repository.archived &&
+      GithubGuestDefaultBranches.stillInScope({
+        repository,
+        organization: query.organization,
+        covered: props.covered,
+      })
+    ) {
+      const unreadableReason = await this.readBranch({
+        query,
+        repository,
+        read,
+      });
+      read.repositories.push({ ...repository, unreadableReason });
+    }
   }
 
   private async readBranch(props: {
     query: GuestActivityQuery;
     repository: ActivityRepository;
     read: DefaultBranchesRead;
-  }): Promise<void> {
+  }): Promise<string | null> {
     const { query, repository, read } = props;
     if (repository.defaultBranch === null) {
-      return;
+      return null;
     }
     const [owner = '', repo = ''] = repository.fullName.split('/');
     const head = await this.reads.getOrNothing({
@@ -142,7 +184,7 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
       schema: githubGuestBranchSchema,
     });
     if (head === null) {
-      return;
+      return UnreadableDefaultBranch.branchHidden();
     }
 
     const headSha = head.data;
@@ -181,6 +223,7 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
     read.runs.push(
       ...GithubGuestCheckRecords.defaultBranchRuns({ repository, runs }),
     );
+    return UnreadableDefaultBranch.checksReason({ readable, failing, checks });
   }
 
   private async workflowRuns(props: {
@@ -209,16 +252,20 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
   private async repository(props: {
     query: GuestActivityQuery;
     fullName: string;
-  }): Promise<ActivityRepository | null> {
+  }): Promise<
+    { repository: ActivityRepository } | { refusal: 'refused' | 'absent' }
+  > {
     const [owner = '', repo = ''] = props.fullName.split('/');
-    const read = await this.reads.getOrNothing({
+    const read = await this.reads.getOrRefusal({
       scope: props.query.connectionId,
       route: 'GET /repos/{owner}/{repo}',
       parameters: { owner, repo },
       token: props.query.token,
       schema: githubGuestRepositorySchema,
     });
-    return read?.data ?? null;
+    return read.outcome === 'read'
+      ? { repository: read.data }
+      : { refusal: read.outcome };
   }
 
   private static coveredBy(

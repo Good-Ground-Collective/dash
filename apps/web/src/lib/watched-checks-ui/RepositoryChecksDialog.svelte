@@ -12,11 +12,13 @@
 
   let {
     branch,
+    unreadableReason = null,
     chosen,
     message,
     onClose,
   }: {
     branch: GithubFeedDefaultBranch;
+    unreadableReason?: string | null;
     chosen: WatchedChecks;
     message: string | null;
     onClose: () => void;
@@ -73,8 +75,13 @@
               <Dialog.Description>
                 {#snippet child({ props: descriptionProps })}
                   <p {...descriptionProps}>
-                    Checks from the latest run on <code>{branch.branch}</code>.
-                    “Rules” follows the rules for every repo.
+                    {#if unreadableReason === null}
+                      Checks from the latest run on <code>
+                        {branch.branch}
+                      </code>. “Rules” follows the rules for every repo.
+                    {:else}
+                      Dash can’t read this repo’s checks: {unreadableReason}
+                    {/if}
                   </p>
                 {/snippet}
               </Dialog.Description>
@@ -83,7 +90,9 @@
             <div class="checks">
               {#if rows.length === 0}
                 <p class="empty">
-                  The latest run on this branch has no checks to choose from.
+                  {unreadableReason === null
+                    ? 'The latest run on this branch has no checks to choose from.'
+                    : 'There are no checks to choose from until Dash can read them.'}
                 </p>
               {:else}
                 <ul>

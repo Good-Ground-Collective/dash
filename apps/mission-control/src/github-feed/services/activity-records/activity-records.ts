@@ -65,6 +65,7 @@ export class ActivityRecords {
             branches.get(repository.externalId)?.state ?? null,
           defaultBranchChecksTruncated:
             branches.get(repository.externalId)?.checksTruncated ?? false,
+          defaultBranchUnreadableReason: repository.unreadableReason ?? null,
           archived: repository.archived,
         })),
         (repository) => repository.nodeId,

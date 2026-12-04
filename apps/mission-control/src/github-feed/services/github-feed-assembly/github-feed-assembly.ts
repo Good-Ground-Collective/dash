@@ -5,6 +5,10 @@ import type {
 import type { ReviewSnooze } from '#src/github-feed/contracts/review-snooze.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
+import {
+  type ConnectionReach,
+  UnreadableRepositories,
+} from '#src/github-feed/services/github-feed-assembly/unreadable-repositories.ts';
 import { SnoozedReviewRequests } from '#src/github-feed/services/review-snoozes/snoozed-review-requests.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 
@@ -73,6 +77,9 @@ export class GithubFeedAssembly {
           })),
         ),
       ),
+      unreadableRepositories: UnreadableRepositories.merge(
+        groups.map((group) => group.reach),
+      ),
       assignedIssues: GithubFeedAssembly.newest({
         items: groups.flatMap((group) => group.assignedIssues),
         timeOf: ({ updatedAt }) => updatedAt,
@@ -89,6 +96,7 @@ export class GithubFeedAssembly {
       lastSyncedAt: connection.lastSyncedAt,
       lastError: connection.lastError,
       truncated: connection.truncated,
+      defaultBranchNotice: connection.defaultBranchNotice,
     };
   }
 
@@ -140,9 +148,26 @@ export class GithubFeedAssembly {
       releases: records.releases.map((release) => view.release(release)),
       failedRuns: records.workflowRuns.map((run) => view.run(run)),
       defaultBranches: view.defaultBranches(),
+      reach: GithubFeedAssembly.reachOf(view),
       assignedIssues: records.issues
         .filter((issue) => mine.has(issue.nodeId))
         .map((issue) => view.issue(issue)),
+    };
+  }
+
+  private static reachOf(view: FeedView): ConnectionReach {
+    const unreadable = view.unreadableRepositories();
+    const unreadableNames = new Set(
+      unreadable.map(({ repository }) => repository.fullName),
+    );
+    return {
+      unreadable,
+      readInFull: new Set(
+        view
+          .defaultBranches()
+          .map(({ repository }) => repository.fullName)
+          .filter((fullName) => !unreadableNames.has(fullName)),
+      ),
     };
   }
 

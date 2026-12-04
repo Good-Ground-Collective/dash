@@ -42,6 +42,7 @@ const feed = {
   releases: [],
   failedRuns: [],
   defaultBranches: [],
+  unreadableRepositories: [],
   assignedIssues: [],
 };
 

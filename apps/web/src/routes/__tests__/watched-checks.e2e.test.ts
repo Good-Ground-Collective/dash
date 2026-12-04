@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { TapTargets } from './support/layout/tap-targets.ts';
+import { Section } from './support/settings/watched-checks-section.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -9,66 +10,13 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 let missionControl = '';
 
-/** Finds the pieces of Settings → Watched checks and drives the stub's feed. */
-class Section {
-  static async open(scenario = 'populated'): Promise<void> {
-    await page.request.post(`${missionControl}/api/auth/__stub/reset`);
-    await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
-    await page.request.post(
-      `${missionControl}/integrations/github/__stub/feed?name=${scenario}`,
-    );
-    await page.goto('/settings/watched-checks');
-  }
-
-  static rules() {
-    return page.getByRole('region', { name: 'Watch rules' });
-  }
-
-  static repos() {
-    return page.getByRole('region', { name: 'Repos', exact: true });
-  }
-
-  static row(repository: string) {
-    return Section.repos().getByRole('row', {
-      name: new RegExp(repository, 'u'),
-    });
-  }
-
-  static dialog() {
-    return page.getByRole('dialog');
-  }
-
-  static choice(props: {
-    check: string;
-    answer: 'Rules' | 'Watch' | 'Ignore';
-  }) {
-    return Section.dialog()
-      .getByRole('group', { name: `Watching ${props.check}` })
-      .getByRole('radio', { name: props.answer });
-  }
-
-  static async edit(repository: string): Promise<void> {
-    await Section.row(repository)
-      .getByRole('button', { name: `Edit ${repository}` })
-      .click();
-    await expect(Section.dialog()).toBeVisible();
-  }
-
-  static async overflow(): Promise<number> {
-    return page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-  }
-}
-
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
   ).missionControlUrl;
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   page = await context.newPage();
+  Section.use({ page, missionControl });
 });
 
 test.beforeEach(async () => {
@@ -81,11 +29,86 @@ test('the sidebar marks Watched checks current and the page lists the rules and 
     page.getByRole('link', { name: 'Watched checks' }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(Section.rules()).toContainText('Deploy*');
-  await expect(Section.rules()).toContainText('matches in 3 repos');
-  await expect(Section.repos()).toContainText('3 of 3 · across 2 accounts');
+  await expect(Section.rules()).toContainText('matches in 5 repos');
+  await expect(Section.repos()).toContainText('6 of 6 · across 3 accounts');
   await expect(Section.row('acme-labs/web')).toContainText('custom');
   await expect(Section.row('acme-labs/web')).toContainText('Failing');
   await expect(Section.row('night-shift/ops')).toContainText('Pending');
+});
+
+test('guest repos sit in the list labelled with their connection, beside the App’s', async () => {
+  await expect(Section.row('quiet-harbor/gateway')).toContainText(
+    'Guest · quiet-harbor',
+  );
+  await expect(Section.row('quiet-harbor/gateway')).toContainText('Failing');
+  await expect(Section.row('quiet-harbor/portal')).toContainText(
+    'Guest · quiet-harbor',
+  );
+  await expect(Section.row('quiet-harbor/portal')).toContainText('Passing');
+  await expect(Section.row('acme-labs/api')).toContainText('App · acme-labs');
+  await expect(Section.row('acme-labs/api')).not.toContainText('Guest');
+});
+
+test('a repo the guest token can’t read shows Can’t read with the reason, never passing', async () => {
+  const ledger = Section.row('quiet-harbor/ledger');
+
+  await expect(ledger).toContainText('Can’t read');
+  await expect(ledger).toContainText('single sign-on');
+  await expect(ledger).toContainText('Guest · quiet-harbor');
+  await expect(ledger).not.toContainText('Passing');
+
+  await Section.filter('Can’t read').click();
+  await expect(Section.repos()).toContainText('1 of 6');
+  await expect(Section.repos().getByRole('row')).toHaveCount(2);
+  await expect(ledger).toBeVisible();
+});
+
+test('the page says when a rule matched more repos than Dash reads per sync', async () => {
+  await expect(Section.notice()).toContainText(
+    'Dash reads at most 30 repositories per sync for quiet-harbor; 12 more matched your watch rules.',
+  );
+  await expect(Section.notice()).toContainText('Guest · quiet-harbor');
+});
+
+test('the filters and Edit work on a guest repo, which offers no job log', async () => {
+  await Section.filter('Failing').click();
+  await expect(Section.repos()).toContainText('2 of 6');
+  await expect(Section.row('quiet-harbor/gateway')).toBeVisible();
+  await expect(Section.row('quiet-harbor/portal')).toHaveCount(0);
+
+  await Section.edit('quiet-harbor/gateway');
+  await expect(Section.dialog().getByRole('link')).toHaveCount(0);
+  await Section.choice({ check: 'build', answer: 'Watch' }).check();
+  await Section.dialog().getByRole('button', { name: 'Save' }).click();
+
+  await expect(Section.dialog()).toBeHidden();
+  await expect(Section.row('quiet-harbor/gateway')).toContainText('custom');
+  await expect(Section.row('quiet-harbor/gateway')).toContainText(
+    'build, Deploy to Staging',
+  );
+
+  await Section.filter('Custom').click();
+  await expect(Section.row('quiet-harbor/gateway')).toBeVisible();
+  await expect(Section.row('quiet-harbor/portal')).toHaveCount(0);
+
+  await page.getByLabel('Search repos').fill('portal');
+  await Section.filter('All').click();
+  await expect(Section.repos()).toContainText('1 of 6');
+  await expect(Section.row('quiet-harbor/portal')).toBeVisible();
+});
+
+test('Edit on a repo that can’t be read says why instead of offering checks', async () => {
+  await Section.edit('quiet-harbor/ledger');
+
+  await expect(Section.dialog()).toContainText(
+    'Dash can’t read this repo’s checks',
+  );
+  await expect(Section.dialog()).toContainText('single sign-on');
+  await expect(Section.dialog()).toContainText(
+    'There are no checks to choose from until Dash can read them.',
+  );
+  await Section.dialog().getByRole('button', { name: 'Cancel' }).click();
+  await expect(Section.dialog()).toBeHidden();
 });
 
 test('adding a rule watches the checks it matches, and removing it stops', async () => {
@@ -291,5 +314,29 @@ test('at 390 px the rules and repos reflow, and the modal fills the screen with 
     expect(target?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(target?.width ?? 0).toBeGreaterThanOrEqual(44);
   }
+  expect(await Section.overflow()).toBeLessThanOrEqual(0);
+});
+
+test('at 390 px the guest rows, the Can’t read reason and the cap notice fit without sideways scroll', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await Section.open();
+
+  await expect(Section.notice()).toBeVisible();
+  await expect(Section.row('quiet-harbor/ledger')).toContainText(
+    'single sign-on',
+  );
+  expect(await Section.overflow()).toBeLessThanOrEqual(0);
+
+  await TapTargets.expectTallEnough(Section.filter('Can’t read'));
+  await TapTargets.expectTallEnough(
+    page.getByRole('button', { name: /^Edit\s+quiet-harbor\/gateway/u }),
+  );
+  await TapTargets.expectTallEnough(
+    page.getByRole('button', { name: /^Edit\s+quiet-harbor\/ledger/u }),
+  );
+
+  await Section.edit('quiet-harbor/ledger');
+  const box = await Section.dialog().boundingBox();
+  expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
   expect(await Section.overflow()).toBeLessThanOrEqual(0);
 });

@@ -54,6 +54,7 @@ export class GuestServedFeed {
       })),
       checks,
       viewerLogin: 'ada',
+      defaultBranchNotice: null,
       truncated: props.truncated ?? false,
     };
     vi.setSystemTime(new Date(Date.now() + 15 * 60_000));

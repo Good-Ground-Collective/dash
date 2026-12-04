@@ -1,10 +1,17 @@
 import { z } from 'zod';
 import type {
   GithubFeed,
+  GithubFeedConnection,
   GithubFeedDefaultBranch,
   WatchedState,
 } from '#lib/api/github-feed-contracts.ts';
 import type { WatchedChecks } from '#lib/api/watched-checks/watched-checks-contracts.ts';
+import {
+  type ConnectionLabel,
+  type EditableRepository,
+  type RepositorySource,
+  RepositorySources,
+} from '#lib/watched-checks/repository-sources.ts';
 import { WatchPattern } from '#lib/watched-checks/watch-pattern.ts';
 
 export const repositoryFilters = [
@@ -12,6 +19,7 @@ export const repositoryFilters = [
   'custom',
   'failing',
   'nothing-watched',
+  'cant-read',
 ] as const;
 
 export type RepositoryFilter = (typeof repositoryFilters)[number];
@@ -37,10 +45,25 @@ export interface RepositoryRow {
   name: string;
   /** The names of the watched checks, or “Nothing watched”. */
   watching: string;
-  watchedState: WatchedState;
+  watchedState: WatchedState | 'unreadable';
   stateLabel: string;
+  /** Why the token could not read the repository, or null when it could. */
+  unreadableReason: string | null;
   /** The repository has exceptions of its own to the rules. */
   custom: boolean;
+  connections: ConnectionLabel[];
+}
+
+/** What a connection says about how far its last read reached into the repositories the rules cover. */
+export interface ReachNotice {
+  connection: ConnectionLabel;
+  text: string;
+}
+
+/** What a connection says about how far its last read reached into the repositories the rules cover. */
+export interface ReachNotice {
+  connection: ConnectionLabel;
+  text: string;
 }
 
 export interface FilterOption {
@@ -54,13 +77,15 @@ const stateLabels = {
   pending: 'Pending',
   passing: 'Passing',
   none: 'Nothing watched',
-} satisfies Record<WatchedState, string>;
+  unreadable: 'Can’t read',
+} satisfies Record<WatchedState | 'unreadable', string>;
 
 const filterLabels = {
   all: 'All',
   custom: 'Custom',
   failing: 'Failing',
   'nothing-watched': 'Nothing watched',
+  'cant-read': 'Can’t read',
 } satisfies Record<RepositoryFilter, string>;
 
 export const watchedChecksViewPropsSchema = z.object({
@@ -77,6 +102,8 @@ export type WatchedChecksViewProps = z.input<
 /** The rules and the repositories Dash reads, as Settings shows them: the rules with their reach, and the repositories narrowed by what was typed and the filter picked. */
 export class WatchedChecksView {
   private readonly branches: readonly GithubFeedDefaultBranch[];
+  private readonly connections: readonly GithubFeedConnection[];
+  private readonly sources: readonly RepositorySource[];
   private readonly chosen: WatchedChecks;
   private readonly search: string;
   private readonly filter: RepositoryFilter;
@@ -85,6 +112,8 @@ export class WatchedChecksView {
   constructor(props: WatchedChecksViewProps) {
     const valid = watchedChecksViewPropsSchema.parse(props);
     this.branches = valid.feed.defaultBranches;
+    this.connections = valid.feed.connections;
+    this.sources = RepositorySources.of(valid.feed);
     this.chosen = valid.chosen;
     this.search = valid.search;
     this.filter = valid.filter;
@@ -114,21 +143,32 @@ export class WatchedChecksView {
     }));
   }
 
-  /** Every repository Dash read the default branch of, whatever is typed or picked. */
+  /** Every repository Dash read the default branch of or tried to, whatever is typed or picked. */
   get repositoryCount(): number {
-    return this.branches.length;
+    return this.sources.length;
   }
 
   /** How many accounts own the repositories. */
   get accountCount(): number {
-    return new Set(this.branches.map((branch) => this.rowOf(branch).owner))
-      .size;
+    return new Set(this.rows.map((row) => row.owner)).size;
+  }
+
+  /** What each connection says about how far it reached, for the ones that fell short. */
+  get notices(): ReachNotice[] {
+    return this.connections.flatMap((connection) =>
+      connection.defaultBranchNotice === null
+        ? []
+        : [
+            {
+              connection: RepositorySources.label(connection),
+              text: connection.defaultBranchNotice,
+            },
+          ],
+    );
   }
 
   get filters(): FilterOption[] {
-    const rows = this.branches
-      .map((branch) => this.rowOf(branch))
-      .filter((row) => this.matchesSearch(row));
+    const rows = this.rows.filter((row) => this.matchesSearch(row));
     return repositoryFilters.map((filter) => ({
       filter,
       label: filterLabels[filter],
@@ -139,30 +179,49 @@ export class WatchedChecksView {
 
   /** The repositories that match the search and the filter, by name. */
   get repositories(): RepositoryRow[] {
-    return this.branches
-      .map((branch) => this.rowOf(branch))
-      .filter(
-        (row) =>
-          this.matchesSearch(row) &&
-          WatchedChecksView.passes({ filter: this.filter, row }),
-      );
+    return this.rows.filter(
+      (row) =>
+        this.matchesSearch(row) &&
+        WatchedChecksView.passes({ filter: this.filter, row }),
+    );
   }
 
-  private rowOf(branch: GithubFeedDefaultBranch): RepositoryRow {
-    const { fullName } = branch.repository;
+  private get rows(): RepositoryRow[] {
+    return this.sources.map((source) => this.rowOf(source));
+  }
+
+  /** The repository as the edit dialog needs it, whether Dash read its checks or not. */
+  editable(fullName: string): EditableRepository | undefined {
+    const source = this.sources.find(
+      (candidate) => candidate.fullName === fullName,
+    );
+    return source === undefined
+      ? undefined
+      : RepositorySources.editable(source);
+  }
+
+  private rowOf(source: RepositorySource): RepositoryRow {
+    const { fullName } = source;
     const [owner = '', name = ''] = fullName.split('/');
-    const watched = branch.checks.filter((check) => check.watched);
+    const unreadableReason = source.unreadable?.reason ?? null;
+    const watchedState =
+      unreadableReason === null
+        ? (source.branch?.watchedState ?? 'none')
+        : 'unreadable';
+    const connectionIds =
+      source.branch?.connectionIds ?? source.unreadable?.connectionIds ?? [];
     return {
       fullName,
       owner,
       name,
-      watching:
-        watched.length === 0
-          ? 'Nothing watched'
-          : watched.map((check) => check.name).join(', '),
-      watchedState: branch.watchedState,
-      stateLabel: stateLabels[branch.watchedState],
+      watching: RepositorySources.watching(source),
+      watchedState,
+      stateLabel: stateLabels[watchedState],
+      unreadableReason,
       custom: this.customRepositories.has(fullName),
+      connections: this.connections
+        .filter(({ id }) => connectionIds.includes(id))
+        .map((connection) => RepositorySources.label(connection)),
     };
   }
 
@@ -182,6 +241,9 @@ export class WatchedChecksView {
     }
     if (props.filter === 'nothing-watched') {
       return props.row.watchedState === 'none';
+    }
+    if (props.filter === 'cant-read') {
+      return props.row.watchedState === 'unreadable';
     }
     return true;
   }

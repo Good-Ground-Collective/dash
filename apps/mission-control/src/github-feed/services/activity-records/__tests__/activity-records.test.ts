@@ -303,3 +303,27 @@ describe('ActivityRecords duplicates', () => {
     expect(records.repositories).toHaveLength(1);
   });
 });
+
+describe('ActivityRecords repositories the token could not read', () => {
+  it('stores why a repository could not be read, and nothing for one that could', () => {
+    const activity = GithubFeedFixtures.activity();
+    const records = ActivityRecords.from({
+      activity: {
+        ...activity,
+        repositories: activity.repositories.map((repository) => ({
+          ...repository,
+          unreadableReason: 'GitHub refused it.',
+        })),
+      },
+      viewerLogin: 'ada',
+    });
+
+    expect(records.repositories[0]?.defaultBranchUnreadableReason).toBe(
+      'GitHub refused it.',
+    );
+    expect(
+      ActivityRecords.from({ activity, viewerLogin: 'ada' }).repositories[0]
+        ?.defaultBranchUnreadableReason,
+    ).toBeNull();
+  });
+});

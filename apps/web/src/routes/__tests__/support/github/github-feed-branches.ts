@@ -1,4 +1,5 @@
 import { acme, night } from './github-feed-connections.ts';
+import { guestHarbor } from './guests/github-feed-guests.ts';
 
 type CheckState = 'success' | 'failure' | 'pending';
 
@@ -56,6 +57,32 @@ export class GithubFeedBranches {
         ],
       }),
     ];
+  }
+
+  /** The repositories a guest token reads in `quiet-harbor`: one failing a watched deploy, one passing. A guest read names no job, so no check carries one. */
+  static guest(): StubBranch[] {
+    return [
+      GithubFeedBranches.branch({
+        fullName: 'quiet-harbor/gateway',
+        sha: 'c0ffee5',
+        checks: [
+          GithubFeedBranches.run('build', 'success'),
+          GithubFeedBranches.run('Deploy to Staging', 'failure'),
+        ],
+      }),
+      GithubFeedBranches.branch({
+        fullName: 'quiet-harbor/portal',
+        sha: 'c0ffee6',
+        checks: [
+          GithubFeedBranches.run('build', 'success'),
+          GithubFeedBranches.run('Deploy to Staging', 'success'),
+        ],
+      }),
+    ].map((branch) => ({
+      ...branch,
+      connectionIds: [guestHarbor],
+      checks: branch.checks.map((check) => ({ ...check, jobId: null })),
+    }));
   }
 
   /** The populated branches plus one repository none of the person's rules watch, so the CI grid shows all four states. */

@@ -79,6 +79,7 @@ export class GuestGithubSource implements GithubSource {
       releaseReads: ActivityRecords.releaseReads(activity),
       passedWorkflows: ActivityRecords.passedWorkflows(activity),
       truncated: activity.truncated,
+      defaultBranchNotice: activity.defaultBranchNotice,
     };
   }
 }

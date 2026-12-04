@@ -161,6 +161,7 @@ export class SourcedGithubReconcile implements GithubReconcile {
         records: snapshot.records,
         releaseReads: snapshot.releaseReads,
         truncated: snapshot.truncated,
+        defaultBranchNotice: snapshot.defaultBranchNotice,
         syncedAt: attemptedAt,
       });
       await this.afterStoredRead({ target, snapshot, attemptedAt, applied });

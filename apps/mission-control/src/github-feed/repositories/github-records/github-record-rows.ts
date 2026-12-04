@@ -36,6 +36,7 @@ export class GithubRecordRows {
       defaultBranchHeadSha: row.defaultBranchHeadSha,
       defaultBranchState: row.defaultBranchState,
       defaultBranchChecksTruncated: row.defaultBranchChecksTruncated,
+      defaultBranchUnreadableReason: row.defaultBranchUnreadableReason,
       archived: row.archived,
     };
   }

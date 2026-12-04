@@ -61,6 +61,13 @@ export const githubRepositoryRecordSchema = z.object({
     .describe(
       'True when the default branch head has more checks than the latest read could name. False when none was read.',
     ),
+  defaultBranchUnreadableReason: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe(
+      'Why the connection’s token could not read this repository’s default branch or its checks, as a person should read it. Null when it could, and for every connection an installation reads.',
+    ),
   archived: z.boolean(),
 });
 

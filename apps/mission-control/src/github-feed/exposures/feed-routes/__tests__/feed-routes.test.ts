@@ -91,6 +91,7 @@ describe('GET /integrations/github/feed access', () => {
       releases: [],
       failedRuns: [],
       defaultBranches: [],
+      unreadableRepositories: [],
       assignedIssues: [],
     });
   });
@@ -303,6 +304,7 @@ describe('GET /integrations/github/feed connection freshness', () => {
         lastSyncedAt: fixedNow.toISOString(),
         lastError: null,
         truncated: false,
+        defaultBranchNotice: null,
       },
     ]);
     expect(feed.reviewRequests.map(({ id }) => id)).toEqual(['PR_1']);

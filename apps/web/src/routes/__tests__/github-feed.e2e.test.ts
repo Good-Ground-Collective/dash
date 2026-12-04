@@ -168,7 +168,7 @@ test('the GitHub page lists review requests oldest first with checks, freshness 
   await expect(waiting.first()).toContainText('Move settings to the new form');
   await expect(waiting.first()).toContainText('Bot asked for changes');
   await expect(
-    page.getByText('3 accounts · reconciled 4 minutes ago'),
+    page.getByText('4 accounts · reconciled 4 minutes ago'),
   ).toBeVisible();
   const freshness = page.getByRole('list', { name: 'Connection freshness' });
   await expect(freshness).toContainText('Synced 4 minutes ago');

@@ -92,8 +92,9 @@
       For organizations you can’t install the app on. Add a classic personal
       access token of yours, one per organization. Dash reads what you’re
       involved in there (review requests, your pull requests, assigned issues
-      and their checks) and posts the reviews you submit. Dash keeps each token
-      encrypted and never shows it again.
+      and their checks), the default-branch checks and workflow runs of the
+      repositories your watch rules cover, and posts the reviews you submit.
+      Dash keeps each token encrypted and never shows it again.
     </p>
   </header>
 
@@ -213,7 +214,8 @@
     <ul class="scopes" aria-label="Scopes the token needs">
       <li>
         <code>repo</code>: reads private repositories, their pull requests and
-        their checks.
+        their checks, and the checks and workflow runs on the default branch of
+        each repository a watch rule covers.
       </li>
       <li>
         <code>read:org</code>: reads team membership, for review requests made
@@ -222,7 +224,8 @@
     </ul>
     <p class="detail">
       If the organization uses single sign-on, authorize the token for it on
-      GitHub after creating it.
+      GitHub after creating it. Without that, Watched checks shows a repository
+      as “Can’t read” instead of passing.
     </p>
 
     <div class="auth-field">
