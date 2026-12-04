@@ -61,7 +61,7 @@ const baseStubProjects = [
   { name: 'pull-view', port: 4384 },
   { name: 'pull-view-markdown', port: 4390 },
   { name: 'pull-view-panels', port: 4392 },
-  { name: 'pull-view-picks', port: 4396 },
+  { name: 'pull-view-picks', port: 4398 },
   { name: 'pull-view-picks-in-app', port: 4397 },
   { name: 'pull-view-tickets', port: 4393 },
   { name: 'pull-review', port: 4394 },
