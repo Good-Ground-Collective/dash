@@ -39,3 +39,25 @@ describe('PullDetailsCache entry cap', () => {
     expect(cache.get(Held.key(0))).not.toBeNull();
   });
 });
+
+describe('PullDetailsCache forget', () => {
+  it('drops a pull request under every credential and keeps the others', () => {
+    const cache = new PullDetailsCache();
+    const details = FakePullDetails.details();
+    cache.set({ credential: 'one', id: 'pull-a', details });
+    cache.set({ credential: 'two', id: 'pull-a', details });
+    cache.set({ credential: 'one', id: 'pull-b', details });
+
+    cache.forget({ id: 'pull-a' });
+
+    expect(cache.get({ credential: 'one', id: 'pull-a' })).toBeNull();
+    expect(cache.get({ credential: 'two', id: 'pull-a' })).toBeNull();
+    expect(cache.get({ credential: 'one', id: 'pull-b' })).not.toBeNull();
+  });
+
+  it('forgets a pull request that is not held without failing', () => {
+    expect(() => {
+      new PullDetailsCache().forget({ id: 'pull-a' });
+    }).not.toThrow();
+  });
+});

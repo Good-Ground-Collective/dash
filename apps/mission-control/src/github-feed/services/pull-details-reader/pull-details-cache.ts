@@ -4,6 +4,7 @@ export const pullDetailsLifetimeMs = 60 * 1000;
 export const maxCachedPulls = 200;
 
 interface CachedPull {
+  id: string;
   details: PullRequestDetails;
   expiresAt: number;
 }
@@ -33,6 +34,7 @@ export class PullDetailsCache {
     const key = PullDetailsCache.keyFor(props);
     this.pulls.delete(key);
     this.pulls.set(key, {
+      id: props.id,
       details: props.details,
       expiresAt: Date.now() + pullDetailsLifetimeMs,
     });
@@ -42,6 +44,15 @@ export class PullDetailsCache {
         break;
       }
       this.pulls.delete(heldKey);
+    }
+  }
+
+  /** Drops what is held for the pull request under every credential, so the next read asks GitHub. */
+  forget(props: { id: string }): void {
+    for (const [key, cached] of this.pulls) {
+      if (cached.id === props.id) {
+        this.pulls.delete(key);
+      }
     }
   }
 

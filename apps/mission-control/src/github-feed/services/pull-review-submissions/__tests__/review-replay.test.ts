@@ -43,7 +43,7 @@ describe('ReviewReplay answering a key used again', () => {
 
     await expect(
       submitter.submit(PullReviewSubmissionsSetup.input()),
-    ).resolves.toMatchObject({ url: postedReview.url });
+    ).resolves.toMatchObject({ url: postedReview.url, replayed: true });
   });
 
   it('answers a failed key with the stored code’s error without a call', async () => {

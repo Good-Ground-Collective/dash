@@ -8,6 +8,7 @@ import { PullRequestSignInRequiredError } from '#src/github-feed/errors.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
+import type { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
 import {
   CachedPullDetailsReader,
   type PullDetailsReader,
@@ -61,6 +62,7 @@ export class PullDetailsRoutes {
     ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
     identity: Pick<Identity, 'session'>;
+    cache: PullDetailsCache;
   }): PullDetailsRoutes {
     return new PullDetailsRoutes({
       reader: CachedPullDetailsReader.fromRegistry(props),
