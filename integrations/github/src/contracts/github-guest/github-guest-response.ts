@@ -1,6 +1,4 @@
 import {
-  type ActivityCheck,
-  type ActivityCheckState,
   type ActivityPullRequest,
   type ActivityRepository,
   type ActivityReview,
@@ -198,93 +196,16 @@ export const githubGuestPullSchema = z
     }),
   }));
 
-const settledCheckStates = new Map<string, ActivityCheckState>([
-  ['success', 'success'],
-  ['neutral', 'neutral'],
-  ['skipped', 'skipped'],
-]);
-
-/** A check run's conclusion as a state: anything that isn't a pass or a skip counts as a failure, and a run with no conclusion yet is pending. */
-const checkRunStateSchema = z
-  .object({
-    status: z.string(),
-    conclusion: z.string().nullable(),
-  })
-  .transform(({ status, conclusion }): ActivityCheckState =>
-    status !== 'completed' || conclusion === null
-      ? 'pending'
-      : (settledCheckStates.get(conclusion) ?? 'failure'),
-  );
-
-/** `GET /repos/{owner}/{repo}/commits/{sha}/check-runs`. */
-export const githubGuestCheckRunsSchema = z
-  .object({
-    check_runs: z.array(
-      z
-        .object({
-          name: z.string().min(1),
-          status: z.string(),
-          conclusion: z.string().nullable(),
-          html_url: webUrlSchema.nullable().catch(null),
-          app: z.object({ slug: z.string().min(1) }).nullable(),
-          output: z
-            .object({ summary: z.string().nullable() })
-            .nullable()
-            .default(null),
-        })
-        .transform((run) => ({
-          name: run.name,
-          kind: 'check_run' as const,
-          app: run.app?.slug ?? null,
-          state: checkRunStateSchema.parse(run),
-          url: run.html_url,
-          description: run.output?.summary ?? null,
-        })),
-    ),
-  })
-  .transform((runs) => runs.check_runs);
-
-const commitStatusStates = new Map<string, ActivityCheckState>([
-  ['success', 'success'],
-  ['pending', 'pending'],
-]);
-
-/** `GET /repos/{owner}/{repo}/commits/{sha}/status`: the commit statuses beside the check runs. */
-export const githubGuestCommitStatusSchema = z
-  .object({
-    statuses: z.array(
-      z
-        .object({
-          context: z.string().min(1),
-          state: z.string(),
-          target_url: webUrlSchema.nullable().catch(null),
-          description: z.string().nullable(),
-        })
-        .transform((status) => ({
-          name: status.context,
-          kind: 'status' as const,
-          app: null,
-          state: commitStatusStates.get(status.state) ?? 'failure',
-          url: status.target_url,
-          description: status.description,
-        })),
-    ),
-  })
-  .transform((combined) => combined.statuses);
-
-export type GithubGuestCheck = Pick<
-  ActivityCheck,
-  'name' | 'kind' | 'app' | 'state' | 'url' | 'description'
->;
-
 /** `GET /repos/{owner}/{repo}/actions/runs`, each run with its conclusion as GitHub names it, or null while it runs. */
 export const githubGuestWorkflowRunsSchema = z
   .object({
     workflow_runs: z.array(
       z.object({
         node_id: z.string().min(1),
+        workflow_id: z.int().positive(),
         name: z.string().min(1).nullable(),
         run_number: z.int().positive(),
+        run_attempt: z.int().positive().default(1),
         head_branch: z.string().min(1).nullable(),
         head_sha: z.string().min(1),
         event: z.string().min(1),
@@ -297,8 +218,10 @@ export const githubGuestWorkflowRunsSchema = z
   .transform((runs) =>
     runs.workflow_runs.map((run) => ({
       nodeId: run.node_id,
+      workflowId: run.workflow_id,
       workflowName: run.name ?? 'Workflow',
       runNumber: run.run_number,
+      runAttempt: run.run_attempt,
       branch: run.head_branch ?? 'unknown',
       headSha: run.head_sha,
       event: run.event,

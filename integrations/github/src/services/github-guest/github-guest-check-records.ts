@@ -8,11 +8,8 @@ import type {
 } from '@dash/integrations-core';
 import type { z } from 'zod';
 
-import type {
-  GithubGuestCheck,
-  githubGuestWorkflowRunsSchema,
-} from '#src/contracts/github-guest/github-guest-response.ts';
-
+import type { GithubGuestCheck } from '#src/contracts/github-guest/github-guest-check-response.ts';
+import type { githubGuestWorkflowRunsSchema } from '#src/contracts/github-guest/github-guest-response.ts';
 import type { ConditionalRead } from '#src/services/github-guest/github-conditional-reads.ts';
 
 type WorkflowRun = z.output<typeof githubGuestWorkflowRunsSchema>[number];
@@ -90,7 +87,7 @@ export class GithubGuestCheckRecords {
     }));
   }
 
-  /** How a default branch's head stands. The state is null, never a pass, when its checks could not be read. */
+  /** How a default branch's head stands. A failing check, or a failing combined status, makes the head fail whatever else could not be read. Otherwise the state is null, never a pass, when its checks could not be read. */
   static defaultBranch(props: {
     repository: ActivityRepository;
     branch: string;
@@ -98,21 +95,18 @@ export class GithubGuestCheckRecords {
     checks: readonly GithubGuestCheck[];
     readable: boolean;
     checksTruncated: boolean;
+    combinedStatusFailing: boolean;
     runs: readonly WorkflowRun[];
   }): ActivityDefaultBranch {
+    const rolled = GithubGuestCheckRecords.rollup(props.checks)?.state ?? null;
+    const failing = props.combinedStatusFailing || rolled === 'failure';
     return {
       repositoryId: props.repository.externalId,
       branch: props.branch,
       headSha: props.headSha,
-      state: props.readable
-        ? (GithubGuestCheckRecords.rollup(props.checks)?.state ?? null)
-        : null,
+      state: failing ? 'failure' : props.readable ? rolled : null,
       checksTruncated: props.checksTruncated,
-      passedWorkflows: [
-        ...GithubGuestCheckRecords.latestRuns(props.runs).values(),
-      ]
-        .filter((run) => run.conclusion === 'success')
-        .map((run) => run.workflowName),
+      passedWorkflows: GithubGuestCheckRecords.passedWorkflows(props.runs),
     };
   }
 
@@ -140,17 +134,51 @@ export class GithubGuestCheckRecords {
     });
   }
 
+  /** The names of the workflows that passed: one whose latest run succeeded, and that no workflow of the same name has a failed or still running latest run beside. */
+  private static passedWorkflows(runs: readonly WorkflowRun[]): string[] {
+    const latest = [...GithubGuestCheckRecords.latestRuns(runs).values()];
+    const unsettled = new Set(
+      latest
+        .filter(
+          (run) =>
+            run.conclusion === null || failedRunConclusions.has(run.conclusion),
+        )
+        .map((run) => run.workflowName),
+    );
+    return [
+      ...new Set(
+        latest
+          .filter(
+            (run) =>
+              run.conclusion === 'success' && !unsettled.has(run.workflowName),
+          )
+          .map((run) => run.workflowName),
+      ),
+    ];
+  }
+
+  /** The latest run of each workflow, told apart by its id, since two workflows can share a name. A later run number wins, then a later attempt, then the later update. */
   private static latestRuns(
     runs: readonly WorkflowRun[],
-  ): Map<string, WorkflowRun> {
-    const latest = new Map<string, WorkflowRun>();
+  ): Map<number, WorkflowRun> {
+    const latest = new Map<number, WorkflowRun>();
     for (const run of runs) {
-      const kept = latest.get(run.workflowName);
-      if (kept === undefined || run.runNumber > kept.runNumber) {
-        latest.set(run.workflowName, run);
+      const kept = latest.get(run.workflowId);
+      if (kept === undefined || GithubGuestCheckRecords.later(run, kept)) {
+        latest.set(run.workflowId, run);
       }
     }
     return latest;
+  }
+
+  private static later(run: WorkflowRun, kept: WorkflowRun): boolean {
+    if (run.runNumber !== kept.runNumber) {
+      return run.runNumber > kept.runNumber;
+    }
+    if (run.runAttempt !== kept.runAttempt) {
+      return run.runAttempt > kept.runAttempt;
+    }
+    return Date.parse(run.updatedAt) > Date.parse(kept.updatedAt);
   }
 
   private static failures(props: {

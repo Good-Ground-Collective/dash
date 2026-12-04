@@ -3,9 +3,14 @@ import { z } from 'zod';
 
 import {
   type GithubGuestCheck,
+  type GithubGuestCheckPage,
   githubGuestCheckRunsSchema,
   githubGuestCommitStatusSchema,
-} from '#src/contracts/github-guest/github-guest-response.ts';
+} from '#src/contracts/github-guest/github-guest-check-response.ts';
+import {
+  githubHasNextPageSchema,
+  type GithubResponseHeaders,
+} from '#src/contracts/github-guest/github-response-headers.ts';
 import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestCheckRecords } from '#src/services/github-guest/github-guest-check-records.ts';
 
@@ -15,11 +20,12 @@ const githubGuestHeadChecksPropsSchema = z.object({
   reads: z.custom<GithubConditionalReads>(),
 });
 
-/** The checks found on a head commit. `readable` is false when either read is refused, or when the check runs read is absent (404) but the statuses read is not. `truncated` is true when the commit has more check runs than one page shows. */
+/** The checks found on a head commit. `readable` is false when either read is refused, or when the check runs read is absent (404) but the statuses read is not. `truncated` is true when either read has more checks than its page shows. `failing` is true when GitHub's combined status of the commit is a failure, whether or not the failing status is on the page. */
 export interface HeadChecks {
   checks: GithubGuestCheck[];
   readable: boolean;
   truncated: boolean;
+  failing: boolean;
 }
 
 /** Reads the checks of a head commit with a person's own token. */
@@ -67,17 +73,32 @@ export class GithubGuestHeadChecks implements GuestHeadChecks {
         schema: githubGuestCommitStatusSchema,
       }),
     ]);
-    const runChecks = runs.outcome === 'read' ? runs.data : [];
+    const runPage = runs.outcome === 'read' ? runs : null;
+    const statusPage = statuses.outcome === 'read' ? statuses : null;
+
     return {
       checks: [
-        ...runChecks,
-        ...(statuses.outcome === 'read' ? statuses.data : []),
+        ...(runPage?.data.checks ?? []),
+        ...(statusPage?.data.checks ?? []),
       ],
       readable: GithubGuestCheckRecords.readable({
         runs: runs.outcome,
         statuses: statuses.outcome,
       }),
-      truncated: runChecks.length >= checksPageSize,
+      truncated: [runPage, statusPage].some(
+        (page) => page !== null && GithubGuestHeadChecks.cutShort(page),
+      ),
+      failing: statusPage?.data.failing ?? false,
     };
+  }
+
+  private static cutShort(page: {
+    data: GithubGuestCheckPage;
+    headers: GithubResponseHeaders;
+  }): boolean {
+    return (
+      page.data.totalCount > page.data.checks.length ||
+      (githubHasNextPageSchema.safeParse(page.headers['link']).data ?? false)
+    );
   }
 }

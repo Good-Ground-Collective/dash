@@ -9,8 +9,8 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import type { GithubGuestCheck } from '#src/contracts/github-guest/github-guest-check-response.ts';
 import {
-  type GithubGuestCheck,
   githubGuestPullSchema,
   githubGuestRepositorySchema,
   githubGuestSearchSchema,

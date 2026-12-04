@@ -153,7 +153,7 @@ describe('GithubGuestActivityFeed default branch checks', () => {
 });
 
 describe('GithubGuestActivityFeed default branch cap', () => {
-  it('reads no more repositories than the cap, watched and failing first, and says it cut some', async () => {
+  it('reads no more repositories than the cap, failing and watched first, and says it cut some', async () => {
     const acme = new AcmeWidgetsDefaultBranches([
       ...AcmeWidgetsDefaultBranches.named('storefront', 40),
       { name: 'storefront-zeta' },
@@ -171,10 +171,31 @@ describe('GithubGuestActivityFeed default branch cap', () => {
     );
     expect(read).toHaveLength(defaultBranchRepositoryCap);
     expect(read.slice(0, 2)).toEqual([
-      'R_storefront-zeta',
       'R_storefront-yankee',
+      'R_storefront-zeta',
     ]);
     expect(activity.truncated).toBe(true);
+  });
+
+  it('reads the failing repository within the cap when it is the last of 31 watched by name', async () => {
+    const acme = new AcmeWidgetsDefaultBranches(
+      AcmeWidgetsDefaultBranches.named('storefront', 31),
+    );
+    const names = AcmeWidgetsDefaultBranches.named('storefront', 31).map(
+      ({ name }) => `${organization}/${name}`,
+    );
+
+    const activity = await acme.read({
+      watched: names,
+      failing: [names[30] ?? ''],
+    });
+
+    const read = activity.defaultBranches.map(
+      ({ repositoryId }) => repositoryId,
+    );
+    expect(read).toHaveLength(defaultBranchRepositoryCap);
+    expect(read).toContain('R_storefront-30');
+    expect(read).not.toContain('R_storefront-29');
   });
 
   it('does not say it cut any when every covered repository was read', async () => {
@@ -185,6 +206,35 @@ describe('GithubGuestActivityFeed default branch cap', () => {
     expect((await acme.read({ covers: coversStorefront })).truncated).toBe(
       false,
     );
+  });
+});
+
+describe('GithubGuestActivityFeed default branch failures and scope', () => {
+  it('reads a failing rule-matched repository by name when GitHub refuses the organization list, so its failure is not lost', async () => {
+    const acme = new AcmeWidgetsDefaultBranches(
+      AcmeWidgetsDefaultBranches.standings(),
+    );
+    acme.github.on({
+      method: 'GET',
+      path: repositoryList,
+      reply: { status: 403, body: { message: 'Forbidden' } },
+    });
+
+    const activity = await acme.read({
+      covers: coversStorefront,
+      failing: [`${organization}/storefront`],
+    });
+
+    expect(activity.truncated).toBe(true);
+    expect(activity.repositories.map(({ externalId }) => externalId)).toEqual([
+      'R_storefront',
+    ]);
+    expect(activity.defaultBranches).toMatchObject([
+      { repositoryId: 'R_storefront', state: 'failure' },
+    ]);
+    expect(activity.failedRuns).toMatchObject([
+      { externalId: 'WFR_storefront_ci_41' },
+    ]);
   });
 
   it('reads a failing repository only while a watch still covers it', async () => {
@@ -199,6 +249,49 @@ describe('GithubGuestActivityFeed default branch cap', () => {
 
     expect(acme.callsUnder('warehouse')).toEqual([]);
     expect(activity.defaultBranches).toHaveLength(2);
+  });
+});
+
+describe('GithubGuestActivityFeed default branch repositories that moved', () => {
+  it('stores no repository and asks for no branch, check or run when the repository answers under another organization', async () => {
+    const acme = new AcmeWidgetsDefaultBranches([
+      { name: 'storefront', transferredTo: 'other-org/storefront' },
+    ]);
+
+    const activity = await acme.read({
+      watched: [`${organization}/storefront`],
+    });
+
+    expect(activity.repositories).toEqual([]);
+    expect(activity.defaultBranches).toEqual([]);
+    expect(acme.callsUnder('storefront').map(({ path }) => path)).toEqual([
+      `/repos/${organization}/storefront`,
+    ]);
+  });
+
+  it('also leaves out a repository renamed to a name no watch covers', async () => {
+    const acme = new AcmeWidgetsDefaultBranches([
+      { name: 'storefront', transferredTo: `${organization}/emporium` },
+    ]);
+
+    const activity = await acme.read({
+      watched: [`${organization}/storefront`],
+    });
+
+    expect(activity.repositories).toEqual([]);
+    expect(acme.callsUnder('storefront')).toHaveLength(1);
+  });
+
+  it('reads a repository that answers with the same name in another case', async () => {
+    const acme = new AcmeWidgetsDefaultBranches([
+      { name: 'storefront', transferredTo: 'ACME-Widgets/storefront' },
+    ]);
+
+    const activity = await acme.read({
+      watched: [`${organization}/storefront`],
+    });
+
+    expect(activity.repositories).toHaveLength(1);
   });
 });
 

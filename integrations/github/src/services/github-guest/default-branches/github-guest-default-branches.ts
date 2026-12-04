@@ -47,9 +47,11 @@ export interface GuestDefaultBranches {
 /**
  * Reads each watched repository's default branch head, its check runs and statuses, and
  * the workflow runs on it, every one conditionally. The repositories are the ones the person
- * watches by name, then the ones a watch rule covers, the failing ones of each ahead of the
- * rest, up to {@link defaultBranchRepositoryCap}. A repository no watch covers is never
- * read, and the organization's repositories are listed only when a rule could cover one.
+ * watches by name and the ones a watch rule covers, those that were failing ahead of the
+ * rest, up to {@link defaultBranchRepositoryCap}. A failing repository is read by name, so a
+ * refused or cut short organization list never hides it. A repository no watch covers is never
+ * read, nor is one that answers under another organization or a name no watch covers, as after
+ * a transfer. The organization's repositories are listed only when a rule could cover one.
  *
  * A head whose checks the token cannot read is recorded with no state, never a passing one,
  * and a head the token cannot read at all is left out. No check names a job, which needs the
@@ -101,11 +103,20 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
       names.length > defaultBranchRepositoryCap ||
       (listed !== null && !listed.complete);
 
+    const covered = GithubGuestDefaultBranches.coveredBy(watch);
     for (const fullName of names.slice(0, defaultBranchRepositoryCap)) {
       const repository =
         known.get(fullName.toLowerCase()) ??
         (await this.repository({ query, fullName }));
-      if (repository !== null && !repository.archived) {
+      if (
+        repository !== null &&
+        !repository.archived &&
+        GithubGuestDefaultBranches.stillInScope({
+          repository,
+          organization: query.organization,
+          covered,
+        })
+      ) {
         read.repositories.push(repository);
         await this.readBranch({ query, repository, read });
       }
@@ -135,11 +146,13 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
     }
 
     const headSha = head.data;
-    const { checks, readable, truncated } = await this.headChecks.read({
-      query,
-      fullName: repository.fullName,
-      sha: headSha,
-    });
+    const { checks, readable, truncated, failing } = await this.headChecks.read(
+      {
+        query,
+        fullName: repository.fullName,
+        sha: headSha,
+      },
+    );
     const runs = await this.workflowRuns({
       query,
       repository,
@@ -154,6 +167,7 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
         checks,
         readable,
         checksTruncated: truncated,
+        combinedStatusFailing: failing,
         runs,
       }),
     );
@@ -207,23 +221,42 @@ export class GithubGuestDefaultBranches implements GuestDefaultBranches {
     return read?.data ?? null;
   }
 
-  /** Watched repositories first, then covered ones that were failing, then the rest of the covered ones in the order GitHub listed them. A failing repository no watch covers is left out. */
+  private static coveredBy(
+    watch: GuestDefaultBranchWatch,
+  ): (name: string) => boolean {
+    const watched = new Set(watch.watched.map((name) => name.toLowerCase()));
+    return (name) =>
+      watched.has(name.toLowerCase()) || watch.covers?.(name) === true;
+  }
+
+  /** Whether a repository GitHub answered for by name is still one the person watches, in the organization the token was given for. A repository transferred or renamed since the watch was set answers under its new name, which no watch covers. */
+  private static stillInScope(props: {
+    repository: ActivityRepository;
+    organization: string;
+    covered: (name: string) => boolean;
+  }): boolean {
+    const owner = props.repository.fullName.split('/')[0] ?? '';
+    return (
+      owner.toLowerCase() === props.organization.toLowerCase() &&
+      props.covered(props.repository.fullName)
+    );
+  }
+
+  /** Covered repositories that were failing first, so the cap never hides a failure the person is already told of, then the rest of the watched ones, then the rest of the covered ones in the order GitHub listed them. A failing repository no watch covers is left out. */
   private static inReadingOrder(props: {
     watch: GuestDefaultBranchWatch;
     listed: readonly ActivityRepository[];
   }): string[] {
     const { watch } = props;
-    const watched = new Set(watch.watched.map((name) => name.toLowerCase()));
-    const covered = (name: string) =>
-      watched.has(name.toLowerCase()) || watch.covers?.(name) === true;
+    const covered = GithubGuestDefaultBranches.coveredBy(watch);
     const matched = props.listed
       .filter(({ fullName, archived }) => !archived && covered(fullName))
       .map(({ fullName }) => fullName);
 
     const names = new Map<string, string>();
     for (const name of [
-      ...watch.watched,
       ...watch.failing.filter(covered),
+      ...watch.watched,
       ...matched,
     ]) {
       names.set(name.toLowerCase(), names.get(name.toLowerCase()) ?? name);

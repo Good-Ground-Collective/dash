@@ -4,9 +4,11 @@ import {
   adaId,
   fixedNow,
   GithubFeedFixtures,
+  guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
+import { GuestServedFeed } from '#src/github-feed/__tests__/support/guest-feed/guest-served-feed.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
 
 class WebhookRead {
@@ -171,5 +173,64 @@ describe('GET /integrations/github/feed when forgetting moved snoozes fails', ()
 
     expect(harness.reviewSnoozes.forgetMoved).toHaveBeenCalled();
     expect(feed).toEqual(expected);
+  });
+});
+
+describe('the default branch of a guest connection whose checks are not all known', () => {
+  it.each([
+    {
+      case: 'part of its checks was refused',
+      head: { state: null, checksTruncated: false },
+      watch: 'codecov/*',
+      expected: 'pending',
+    },
+    {
+      case: 'it has more checks than the read named',
+      head: { state: 'success', checksTruncated: true },
+      watch: 'codecov/*',
+      expected: 'pending',
+    },
+    {
+      case: 'a watched check in view fails and the rest was refused',
+      head: { state: null, checksTruncated: true },
+      watch: 'build',
+      expected: 'failing',
+    },
+    {
+      case: 'every check was read',
+      head: { state: 'failure', checksTruncated: false },
+      watch: 'codecov/*',
+      expected: 'passing',
+    },
+  ] as const)(
+    'is served as $expected when $case',
+    async ({ head, watch, expected }) => {
+      const harness = await GuestServedFeed.linked(watch);
+
+      await GuestServedFeed.read({ harness, head });
+
+      expect(await GuestServedFeed.watchedState(harness)).toBe(expected);
+    },
+  );
+});
+
+describe('a major break found by a guest read that the repository cap cut short', () => {
+  it('stays open while the failing repository is still read, and keeps the repository on the next read’s failing list', async () => {
+    const harness = await GuestServedFeed.linked('ci');
+    await GuestServedFeed.read({ harness });
+    expect(await GuestServedFeed.openBreaks(harness)).toHaveLength(1);
+
+    await GuestServedFeed.read({ harness, truncated: true });
+    await GuestServedFeed.read({ harness, truncated: true });
+
+    expect(await GuestServedFeed.openBreaks(harness)).toMatchObject([
+      { workflow: { repository: 'acme/app', name: 'ci' } },
+    ]);
+    expect(harness.records.syncs.get(guestId)).toMatchObject({
+      truncated: true,
+    });
+    expect(harness.guestFeed.queries.at(-1)?.defaultBranches?.failing).toEqual([
+      'acme/app',
+    ]);
   });
 });

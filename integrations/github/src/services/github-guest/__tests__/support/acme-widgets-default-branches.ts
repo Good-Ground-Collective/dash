@@ -17,9 +17,21 @@ export const organization = 'acme-widgets';
 export interface RepositoryStanding {
   name: string;
   checkRuns?: { name: string; conclusion: string }[];
-  workflowRuns?: { name: string; number: number; conclusion: string }[];
+  checkRunsTotal?: number;
+  statuses?: { context: string; state: string }[];
+  statusesTotal?: number;
+  combinedStatus?: string;
+  workflowRuns?: {
+    name: string;
+    number: number;
+    conclusion: string | null;
+    workflowId?: number;
+  }[];
   refusedChecks?: boolean;
+  refusedCheckRuns?: boolean;
+  refusedStatuses?: boolean;
   archived?: boolean;
+  transferredTo?: string;
 }
 
 const refusal = {
@@ -138,22 +150,24 @@ export class AcmeWidgetsDefaultBranches {
       .on({
         method: 'GET',
         path: `${props.path}/check-runs`,
-        reply: refused
-          ? refusal
-          : {
-              body: AcmeWidgetsDefaultBranches.checkRuns(standing),
-              headers: { etag: `"runs-${standing.name}"` },
-            },
+        reply:
+          refused || standing.refusedCheckRuns === true
+            ? refusal
+            : {
+                body: AcmeWidgetsDefaultBranches.checkRuns(standing),
+                headers: { etag: `"runs-${standing.name}"` },
+              },
       })
       .on({
         method: 'GET',
         path: `${props.path}/status`,
-        reply: refused
-          ? refusal
-          : {
-              body: { statuses: [] },
-              headers: { etag: `"status-${standing.name}"` },
-            },
+        reply:
+          refused || standing.refusedStatuses === true
+            ? refusal
+            : {
+                body: AcmeWidgetsDefaultBranches.commitStatus(standing),
+                headers: { etag: `"status-${standing.name}"` },
+              },
       });
   }
 
@@ -169,7 +183,7 @@ export class AcmeWidgetsDefaultBranches {
         workflowRuns: [
           { name: 'ci', number: 41, conclusion: 'failure' },
           { name: 'ci', number: 40, conclusion: 'success' },
-          { name: 'deploy', number: 9, conclusion: 'success' },
+          { name: 'deploy', number: 9, conclusion: 'success', workflowId: 2 },
         ],
       },
       {
@@ -204,14 +218,30 @@ export class AcmeWidgetsDefaultBranches {
   }
 
   private static checkRuns(standing: RepositoryStanding): GuestJson {
+    const runs = standing.checkRuns ?? [];
     return {
-      check_runs: (standing.checkRuns ?? []).map((run) => ({
+      total_count: standing.checkRunsTotal ?? runs.length,
+      check_runs: runs.map((run) => ({
         name: run.name,
         status: 'completed',
         conclusion: run.conclusion,
         html_url: `https://github.com/${organization}/${standing.name}/runs/1`,
         app: { slug: 'github-actions' },
         output: { summary: null },
+      })),
+    };
+  }
+
+  private static commitStatus(standing: RepositoryStanding): GuestJson {
+    const statuses = standing.statuses ?? [];
+    return {
+      state: standing.combinedStatus ?? 'success',
+      total_count: standing.statusesTotal ?? statuses.length,
+      statuses: statuses.map((status) => ({
+        context: status.context,
+        state: status.state,
+        target_url: null,
+        description: null,
       })),
     };
   }
@@ -224,6 +254,7 @@ export class AcmeWidgetsDefaultBranches {
     return {
       workflow_runs: (standing.workflowRuns ?? []).map((run) => ({
         node_id: `WFR_${standing.name}_${run.name}_${String(run.number)}`,
+        workflow_id: run.workflowId ?? 1,
         name: run.name,
         run_number: run.number,
         head_branch: 'main',
@@ -237,10 +268,12 @@ export class AcmeWidgetsDefaultBranches {
   }
 
   private static repository(standing: RepositoryStanding): GuestJson {
+    const fullName =
+      standing.transferredTo ?? `${organization}/${standing.name}`;
     return {
       node_id: `R_${standing.name}`,
-      full_name: `${organization}/${standing.name}`,
-      html_url: `https://github.com/${organization}/${standing.name}`,
+      full_name: fullName,
+      html_url: `https://github.com/${fullName}`,
       default_branch: 'main',
       archived: standing.archived ?? false,
     };
