@@ -30,6 +30,16 @@
   background: var(--bg);
 }
 
+.auth-field textarea {
+  width: 100%;
+  min-height: calc(var(--touch-target) * 2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  resize: vertical;
+}
+
 .auth-field input[aria-invalid='true'] {
   border-color: var(--bad);
 }

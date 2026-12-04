@@ -5,6 +5,7 @@ import { GithubFeedBusyDay } from './github-feed-busy-day.ts';
 import { GithubFeedAvatars } from './avatars/github-feed-avatars.ts';
 import { GithubFeedCiDay } from './github-feed-ci-day.ts';
 import { GithubFeedBotRequests } from './review-queue/github-feed-bot-requests.ts';
+import { GithubFeedLongNameRequest } from './review-queue/github-feed-long-name-request.ts';
 import { acme, ada, GithubFeedItems, night } from './github-feed-items.ts';
 import type { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 
@@ -14,6 +15,7 @@ const feedScenarioSchema = z.enum([
   'empty',
   'populated',
   'dependency-updates',
+  'long-repo-name',
   'many-repos',
   'failing',
   'truncated',
@@ -46,6 +48,7 @@ export class GithubFeedStub {
   private readonly watched: GithubWatchedChecksStub;
   private readonly snoozes = new Map<string, string>();
   private snoozeRefused = false;
+  private movedHead: string | null = null;
 
   constructor(props: { watched: GithubWatchedChecksStub }) {
     this.watched = props.watched;
@@ -55,6 +58,12 @@ export class GithubFeedStub {
     this.scenario = 'not-connected';
     this.snoozes.clear();
     this.snoozeRefused = false;
+    this.movedHead = null;
+  }
+
+  /** Gives every pull request in the feed `sha` as its head, or its usual head for `null`. */
+  moveHead(sha: string | null): void {
+    this.movedHead = sha;
   }
 
   /** Makes the next snoozes and unsnoozes fail until `refuse` is turned off, to show the inline alert. */
@@ -88,6 +97,7 @@ export class GithubFeedStub {
 
   choose(name: string | null): void {
     this.scenario = feedScenarioSchema.parse(name);
+    this.movedHead = null;
     this.snoozes.clear();
     this.snoozeRefused = false;
   }
@@ -141,8 +151,14 @@ export class GithubFeedStub {
       body: this.populated(),
       origin: props.origin,
     });
+    const movedHead = this.movedHead;
+    populated.myPullRequests = populated.myPullRequests.map((pull) => ({
+      ...pull,
+      headSha: movedHead ?? pull.headSha,
+    }));
     populated.reviewRequests = populated.reviewRequests.map((pull) => ({
       ...pull,
+      headSha: movedHead ?? pull.headSha,
       snoozedUntil: this.snoozes.get(pull.id) ?? null,
     }));
     return { status: 200, body: { connections, ...populated } };
@@ -190,15 +206,11 @@ export class GithubFeedStub {
       ? { releases: GithubFeedCiDay.releases() }
       : {};
     const items = GithubFeedItems.all();
+    const extraRequests = this.extraRequests();
     const botRequests =
-      this.scenario === 'dependency-updates'
-        ? {
-            reviewRequests: [
-              ...items.reviewRequests,
-              ...GithubFeedBotRequests.all(),
-            ],
-          }
-        : {};
+      extraRequests.length === 0
+        ? {}
+        : { reviewRequests: [...items.reviewRequests, ...extraRequests] };
     return {
       ...items,
       ...botRequests,
@@ -206,6 +218,16 @@ export class GithubFeedStub {
       ...busyDay,
       ...ciDay,
     };
+  }
+
+  private extraRequests() {
+    if (this.scenario === 'dependency-updates') {
+      return GithubFeedBotRequests.all();
+    }
+    if (this.scenario === 'long-repo-name') {
+      return GithubFeedLongNameRequest.all();
+    }
+    return [];
   }
 
   private branches() {

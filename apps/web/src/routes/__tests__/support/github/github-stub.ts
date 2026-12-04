@@ -2,10 +2,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { GithubCiJobStub } from './github-ci-job-stub.ts';
 import { GithubFeedStub } from './github-feed-stub.ts';
-import { GithubPullDetailsStub } from './pull-details/github-pull-details-stub.ts';
 import { GithubConnectionListsStub } from './connection-lists/github-connection-lists-stub.ts';
 import { GithubWatchedChecksStub } from './github-watched-checks-stub.ts';
 import { GithubGuestsStub } from './guests/github-guests-stub.ts';
+import { GithubPullStubs } from './pull-details/github-pull-stubs.ts';
 import { ProjectsTokenStub } from './projects-token-stub.ts';
 import {
   type StubAccount,
@@ -32,7 +32,7 @@ const publicMemberships = ['initech'];
  * to the web app with the `connect=` result Mission Control's callbacks send. Avatars are small
  * SVGs served here, so the page never calls GitHub. `POST /__stub/scenario?name=…` picks
  * whether the person has authorized yet, or whether listing fails. `/accounts/lookup` finds the
- * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, `/pulls/:id` is `GithubPullDetailsStub`, `/watched-checks` is `GithubWatchedChecksStub`, and `/connections/:id/review-bots` and `/connections/:id/ticket-links` are `GithubConnectionListsStub`.
+ * `findable` organisations, and their install link, numbered afresh by each lookup, records a request. `/feed` is `GithubFeedStub`, `/pulls/:id` and its review routes are `GithubPullStubs`, `/watched-checks` is `GithubWatchedChecksStub`, and `/connections/:id/review-bots` and `/connections/:id/ticket-links` are `GithubConnectionListsStub`.
  */
 export class GithubStub {
   private readonly webOrigin: () => string;
@@ -44,7 +44,7 @@ export class GithubStub {
   private readonly connectionLists = new GithubConnectionListsStub();
   private readonly projectsTokens = new ProjectsTokenStub();
   private readonly guests = new GithubGuestsStub();
-  private readonly pullDetails = new GithubPullDetailsStub();
+  private readonly pulls = new GithubPullStubs();
   private readonly feed = new GithubFeedStub({ watched: this.watched });
 
   constructor(props: {
@@ -59,7 +59,7 @@ export class GithubStub {
     this.accounts = GithubStubAccounts.sample();
     this.lookups = 0;
     this.feed.reset();
-    this.pullDetails.reset();
+    this.pulls.reset();
     this.watched.reset();
     this.connectionLists.reset();
     this.projectsTokens.reset();
@@ -140,7 +140,9 @@ export class GithubStub {
     if (page === '/__stub/watched-checks-refuse') {
       this.watched.refuseChangesTo(url.searchParams.get('repository') ?? '');
     } else if (page === '/__stub/pull-details') {
-      this.pullDetails.choose(url.searchParams.get('name'));
+      this.pulls.details.choose(url.searchParams.get('name'));
+    } else if (page === '/__stub/feed-head') {
+      this.feed.moveHead(url.searchParams.get('sha'));
     } else if (page === '/__stub/snooze-refuse') {
       this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
     } else if (page === '/__stub/feed') {
@@ -211,11 +213,7 @@ export class GithubStub {
       return feed;
     }
     if (page.startsWith('/pulls/')) {
-      return this.pullDetails.details({
-        id: decodeURIComponent(page.slice('/pulls/'.length)),
-        signedIn,
-        origin,
-      });
+      return this.pulls.reply({ ...input.props, page, signedIn, origin });
     }
     if (page.startsWith('/watched-checks')) {
       return this.watched.serve({

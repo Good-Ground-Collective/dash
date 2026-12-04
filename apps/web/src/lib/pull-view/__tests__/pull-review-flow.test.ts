@@ -71,7 +71,6 @@ describe('PullReviewFlow', () => {
     'REVIEW_THROTTLED',
     'PULL_REQUEST_RATE_LIMITED',
     'REVIEW_REFUSED',
-    'REVIEW_IN_PROGRESS',
     'GUEST_TOKEN_REJECTED',
     'PULL_REQUEST_FORBIDDEN',
   ])('shows Mission Control’s message for %s', async (code) => {
@@ -89,6 +88,32 @@ describe('PullReviewFlow', () => {
 });
 
 describe('PullReviewFlow problems', () => {
+  it('reports an unknown outcome in Mission Control’s words, apart from a refusal', async () => {
+    const flow = Clients.refusing({
+      status: 503,
+      code: 'REVIEW_OUTCOME_UNKNOWN',
+      message: 'Reload and check the reviews on the pull request.',
+    });
+
+    await expect(flow.post(input)).resolves.toEqual({
+      kind: 'unknown',
+      message: 'Reload and check the reviews on the pull request.',
+    });
+  });
+
+  it('treats a reused key as a fault of Dash, not something to show', async () => {
+    const flow = Clients.refusing({
+      status: 422,
+      code: 'REVIEW_KEY_REUSED',
+      message: 'internal detail',
+    });
+
+    await expect(flow.post(input)).resolves.toEqual({
+      kind: 'problem',
+      message: 'Dash couldn’t post your review. Try again.',
+    });
+  });
+
   it('gives a fixed message for a code it does not know', async () => {
     const flow = Clients.refusing({
       status: 500,
@@ -102,12 +127,32 @@ describe('PullReviewFlow problems', () => {
     });
   });
 
-  it('gives the fixed message when the request itself failed', async () => {
-    const flow = Clients.rejecting(new TypeError('network down'));
+  it.each([
+    new TypeError('network down'),
+    new DOMException('The operation timed out.', 'AbortError'),
+    new SyntaxError('Unexpected end of JSON input'),
+  ])('keeps the review pending when the answer is lost (%s)', async (cause) => {
+    const outcome = await Clients.rejecting(cause).post(input);
+
+    expect(outcome.kind).toBe('pending');
+  });
+
+  it('keeps the review pending when a success answer cannot be read', async () => {
+    const flow = Clients.refusing({ status: 200 });
+
+    await expect(flow.post(input)).resolves.toMatchObject({ kind: 'pending' });
+  });
+
+  it('keeps the review pending while the first write under the key still runs', async () => {
+    const flow = Clients.refusing({
+      status: 409,
+      code: 'REVIEW_IN_PROGRESS',
+      message: 'Your review is still being posted.',
+    });
 
     await expect(flow.post(input)).resolves.toEqual({
-      kind: 'problem',
-      message: 'Dash couldn’t post your review. Try again.',
+      kind: 'pending',
+      message: 'Your review is still being posted.',
     });
   });
 });

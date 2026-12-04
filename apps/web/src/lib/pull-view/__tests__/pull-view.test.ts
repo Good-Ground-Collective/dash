@@ -87,6 +87,20 @@ describe('PullView placement in the review queue', () => {
   });
 });
 
+describe('PullView openness', () => {
+  it('is open for the person’s pull requests and review requests, and not once merged', () => {
+    expect(Views.of({ source: 'mine', pull: SampleFeed.myPull() }).isOpen).toBe(
+      true,
+    );
+    expect(Views.of({ source: 'review', pull: SampleFeed.pull() }).isOpen).toBe(
+      true,
+    );
+    expect(Views.of({ source: 'merged', pull: SampleFeed.pull() }).isOpen).toBe(
+      false,
+    );
+  });
+});
+
 describe('PullView chips by where it was found', () => {
   it('shows the person’s own pull request with its review state and size', () => {
     const view = Views.of({

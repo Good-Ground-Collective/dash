@@ -51,6 +51,11 @@ export class PullView {
     return this.found.pull.id;
   }
 
+  /** Whether the pull request is still open, which is the only state Dash reviews. */
+  get isOpen(): boolean {
+    return this.found.source !== 'merged';
+  }
+
   /** The head commit the stored feed last saw. */
   get headSha(): string {
     return this.found.pull.headSha;
