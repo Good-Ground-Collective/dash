@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { reviewPicksReportSchema } from '#src/review-picks/contracts/review-picks-report.ts';
+import {
+  reviewPicksBudgetReportSchema,
+  reviewPicksReportSchema,
+} from '#src/review-picks/contracts/review-picks-report.ts';
 import {
   adaId,
   graceId,
@@ -201,6 +204,62 @@ describe('GET /review-picks/:pullId picks against the head and the budget', () =
       },
       stoppedBecause: 'not_configured',
       picks: { status: 'picked' },
+    });
+  });
+});
+
+describe('GET /review-picks/budget', () => {
+  it('answers 401 without a session', async () => {
+    const served = Setups.served();
+
+    const response = await served.get('/review-picks/budget', null);
+
+    expect(response.statusCode).toBe(401);
+    expect(served.budget.standingCalls).toBe(0);
+  });
+
+  it('reports the month’s spend against the cap without naming a pull request', async () => {
+    const served = Setups.served();
+
+    const response = await served.get('/review-picks/budget');
+
+    expect(response.statusCode).toBe(200);
+    expect(reviewPicksBudgetReportSchema.parse(response.json())).toEqual({
+      configured: true,
+      budget: {
+        month: '2026-11',
+        spentUsd: 2.5,
+        capUsd: 10,
+        reached: false,
+        resetsAt: resetsAt.toISOString(),
+      },
+      stoppedBecause: null,
+    });
+    expect(served.pulls.asked).toEqual([]);
+  });
+
+  it('reports the budget as reached with when it resets', async () => {
+    const served = Setups.served();
+    served.budget.reached = true;
+
+    const response = await served.get('/review-picks/budget');
+
+    expect(response.json()).toMatchObject({
+      budget: { reached: true, resetsAt: resetsAt.toISOString() },
+      stoppedBecause: 'monthly_budget_used',
+    });
+  });
+
+  it('says picking is not configured, without an error', async () => {
+    const served = Setups.served({ configured: false, perPerson: 5 });
+
+    const response = await served.get('/review-picks/budget');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      configured: false,
+      budget: { spentUsd: 0, capUsd: 0, reached: false },
+      stoppedBecause: 'not_configured',
     });
   });
 });

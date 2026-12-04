@@ -50,9 +50,20 @@ export const reviewPicksReportSchema = z.object({
     .describe('`null` while the pull request has no pick set.'),
 });
 
+export const reviewPicksBudgetReportSchema = reviewPicksReportSchema.pick({
+  configured: true,
+  budget: true,
+  stoppedBecause: true,
+});
+
 export const reviewPicksQueuedSchema = z.object({
   status: z.literal('queued'),
 });
 
 /** `GET /review-picks/:pullId`: the lines picked for a pull request and where the monthly budget for picking stands. */
 export type ReviewPicksReport = z.infer<typeof reviewPicksReportSchema>;
+
+/** `GET /review-picks/budget`: where the monthly budget for picking stands, for Settings, which has no pull request to read. */
+export type ReviewPicksBudgetReport = z.infer<
+  typeof reviewPicksBudgetReportSchema
+>;
