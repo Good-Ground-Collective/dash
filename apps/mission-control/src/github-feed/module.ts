@@ -66,6 +66,10 @@ import {
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
+import {
+  type PullDiffReader,
+  RegistryPullDiffReader,
+} from '#src/github-feed/services/pull-diff-reader/pull-diff-reader.ts';
 import { RuleMajorBreakWatch } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -131,12 +135,19 @@ export class GithubFeedModule
 {
   readonly plugin: FastifyPluginAsyncZod;
   readonly reconcile: GithubReconcile;
+  /** Reads a pull request's diff through the connection that reaches it, for another module to be given. */
+  readonly pullDiffs: PullDiffReader;
   private readonly workflows: GithubReconcileWorkflows;
   private readonly guestWorkflows: GithubGuestReconcileWorkflows;
   private readonly syncRequests: RecordedGithubSyncRequests;
 
   constructor(input: z.input<typeof githubFeedModulePropsSchema>) {
     const props = githubFeedModulePropsSchema.parse(input);
+    this.pullDiffs = RegistryPullDiffReader.fromRegistry({
+      registry: props.registry,
+      targets: props.targets,
+      guestTokens: props.guestTokens,
+    });
     this.reconcile = new SourcedGithubReconcile({
       sources: GithubFeedModule.sources(props),
       reader: props.reader,

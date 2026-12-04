@@ -17,6 +17,10 @@ import type {
   PullRequestDetailsReader,
 } from '#src/contracts/pull-request-details/pull-request-details.ts';
 import type {
+  GuestPullRequestDiffReader,
+  PullRequestDiffReader,
+} from '#src/contracts/pull-request-diff/pull-request-diff.ts';
+import type {
   GuestPullRequestReviewWriter,
   PullRequestReviewWriter,
 } from '#src/contracts/pull-request-review/pull-request-review.ts';
@@ -61,6 +65,17 @@ export const pullRequestDetailsCapability =
 export const guestPullRequestDetailsCapability =
   new Capability<GuestPullRequestDetailsReader>({
     name: 'guest-pull-request-details',
+  });
+
+/** One pull request's changed files as hunks, read on demand through an installation of the provider's app, for `owned` connections. */
+export const pullRequestDiffCapability = new Capability<PullRequestDiffReader>({
+  name: 'pull-request-diff',
+});
+
+/** One pull request's changed files as hunks, read on demand with a token a person gave, for `guest` connections. */
+export const guestPullRequestDiffCapability =
+  new Capability<GuestPullRequestDiffReader>({
+    name: 'guest-pull-request-diff',
   });
 
 /** Checking a person's own token for reading the Projects their personal account owns, for `owned` connections. */

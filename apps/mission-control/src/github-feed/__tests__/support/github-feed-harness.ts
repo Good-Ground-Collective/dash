@@ -7,9 +7,11 @@ import {
   InMemoryIntegrationRegistry,
   guestActivityFeedCapability,
   guestPullRequestDetailsCapability,
+  guestPullRequestDiffCapability,
   type Integration,
   installationPermissionsCapability,
   pullRequestDetailsCapability,
+  pullRequestDiffCapability,
 } from '@dash/integrations-core';
 
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -21,6 +23,8 @@ import {
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { FakeGuestPullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-guest-pull-details.ts';
+import { FakeGuestPullDiff } from '#src/github-feed/__tests__/support/pull-diff/fake-guest-pull-diff.ts';
+import { FakePullDiff } from '#src/github-feed/__tests__/support/pull-diff/fake-pull-diff.ts';
 import { FakeInstallationPermissions } from '#src/github-feed/__tests__/support/pull-reviews/fake-installation-permissions.ts';
 import { FakeOwnedGrants } from '#src/github-feed/__tests__/support/pull-reviews/fake-owned-grants.ts';
 import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
@@ -48,7 +52,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
-/** Offers the fake activity feeds, check job logs and pull request details as the `github` provider. */
+/** Offers the fake activity feeds, check job logs, pull request details and pull request diffs as the `github` provider. */
 class FakeIntegration implements Integration {
   readonly id = 'github';
   readonly provider = 'github';
@@ -60,6 +64,8 @@ class FakeIntegration implements Integration {
     guestFeed: FakeGuestActivityFeed;
     pullDetails: FakePullDetails;
     guestPullDetails: FakeGuestPullDetails;
+    pullDiff: FakePullDiff;
+    guestPullDiff: FakeGuestPullDiff;
     permissions: FakeInstallationPermissions;
   }) {
     this.capabilities = CapabilitySet.empty()
@@ -68,6 +74,8 @@ class FakeIntegration implements Integration {
       .with(guestActivityFeedCapability, props.guestFeed)
       .with(pullRequestDetailsCapability, props.pullDetails)
       .with(guestPullRequestDetailsCapability, props.guestPullDetails)
+      .with(pullRequestDiffCapability, props.pullDiff)
+      .with(guestPullRequestDiffCapability, props.guestPullDiff)
       .with(installationPermissionsCapability, props.permissions);
   }
 
@@ -87,6 +95,8 @@ export class GithubFeedHarness {
   readonly guestFeed = new FakeGuestActivityFeed();
   readonly pullDetails = new FakePullDetails();
   readonly guestPullDetails = new FakeGuestPullDetails();
+  readonly pullDiff = new FakePullDiff();
+  readonly guestPullDiff = new FakeGuestPullDiff();
   readonly permissions = new FakeInstallationPermissions();
   readonly ownedGrants = new FakeOwnedGrants();
   readonly guestTokens = new FakeGuestTokens();
@@ -119,6 +129,8 @@ export class GithubFeedHarness {
             guestFeed: this.guestFeed,
             pullDetails: this.pullDetails,
             guestPullDetails: this.guestPullDetails,
+            pullDiff: this.pullDiff,
+            guestPullDiff: this.guestPullDiff,
             permissions: this.permissions,
           }),
         ],

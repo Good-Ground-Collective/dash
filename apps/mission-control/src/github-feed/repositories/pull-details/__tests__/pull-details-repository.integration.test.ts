@@ -80,6 +80,7 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
       repository: 'acme/app',
       number: 2,
       title: 'Change 2',
+      headSha: 'sha2',
     });
   });
 
@@ -95,6 +96,7 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
       repository: 'acme/app',
       number: 1,
       title: 'Change 1',
+      headSha: 'sha1',
     });
   });
 

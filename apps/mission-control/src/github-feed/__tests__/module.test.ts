@@ -139,6 +139,24 @@ describe('a push ends a snooze for good', () => {
   });
 });
 
+describe('the diff of a pull request the feed holds', () => {
+  it('is read through the GitHub integration, with the head the feed has stored', async () => {
+    const harness = await ServedGithubFeed.synced();
+
+    const { target, diff } = await harness.module.pullDiffs.read({
+      userId: adaId,
+      nodeId: 'PR_1',
+      maxBytes: 5000,
+    });
+
+    expect(target).toMatchObject({ connectionId: ownedId, headSha: 'sha1' });
+    expect(diff).toEqual(harness.pullDiff.diff);
+    expect(harness.pullDiff.queries).toMatchObject([
+      { number: 1, maxBytes: 5000 },
+    ]);
+  });
+});
+
 describe('GET /integrations/github/feed when forgetting moved snoozes fails', () => {
   it('still serves the assembled feed', async () => {
     const harness = await ServedGithubFeed.synced();

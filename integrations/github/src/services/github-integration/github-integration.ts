@@ -11,11 +11,13 @@ import {
   guestMentionsCapability,
   guestPullRequestReviewCapability,
   guestPullRequestDetailsCapability,
+  guestPullRequestDiffCapability,
   guestTokenCapability,
   installationPermissionsCapability,
   type Integration,
   projectsTokenCapability,
   pullRequestDetailsCapability,
+  pullRequestDiffCapability,
   pullRequestReviewCapability,
   sourceControlCapability,
   taskTrackerCapability,
@@ -33,6 +35,7 @@ import { GithubGuestActivityFeed } from '#src/services/github-guest/github-guest
 import { GithubGuestGraphql } from '#src/services/github-guest/github-guest-graphql.ts';
 import { GithubGuestMentionReader } from '#src/services/github-guest/github-guest-mention-reader.ts';
 import { GithubGuestPullDetails } from '#src/services/github-guest/github-guest-pull-details.ts';
+import { GithubGuestPullDiff } from '#src/services/github-guest/github-guest-pull-diff.ts';
 import { GithubGuestReviewWriter } from '#src/services/github-guest/github-guest-review-writer.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
@@ -41,6 +44,7 @@ import { GithubFollowableProjects } from '#src/services/github-followable-projec
 import { GithubInstallationPermissions } from '#src/services/github-installation-permissions/github-installation-permissions.ts';
 import { GithubInstallations } from '#src/services/github-installations/github-installations.ts';
 import { GithubPullDetails } from '#src/services/github-pull-details/github-pull-details.ts';
+import { GithubPullDiff } from '#src/services/github-pull-diff/github-pull-diff.ts';
 import { GithubPullReview } from '#src/services/github-pull-review/github-pull-review.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
@@ -53,10 +57,10 @@ export const githubIntegrationPropsSchema = z.object({
 
 /**
  * One GitHub connection. Offers source control, Project custom fields, and the guest
- * token check, activity feed, mentions, pull request details and pull request reviews,
+ * token check, activity feed, mentions, pull request details, pull request diffs and pull request reviews,
  * which need no App; and
  * the App's connect flow, activity feed, webhook mentions, task tracking, the list of
- * Projects to follow, check job logs, pull request details, posting pull request
+ * Projects to follow, check job logs, pull request details, pull request diffs, posting pull request
  * reviews as the person and the App's permissions in an installation when the App is
  * configured.
  */
@@ -102,6 +106,10 @@ export class GithubIntegration implements Integration {
         }),
       )
       .with(
+        guestPullRequestDiffCapability,
+        new GithubGuestPullDiff({ reads: guestReads }),
+      )
+      .with(
         guestPullRequestReviewCapability,
         new GithubGuestReviewWriter({ transport: guestTransport }),
       );
@@ -145,6 +153,7 @@ export class GithubIntegration implements Integration {
       )
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
       .with(pullRequestDetailsCapability, new GithubPullDetails(installation))
+      .with(pullRequestDiffCapability, new GithubPullDiff(installation))
       .with(pullRequestReviewCapability, new GithubPullReview({ request }))
       .with(
         installationPermissionsCapability,
