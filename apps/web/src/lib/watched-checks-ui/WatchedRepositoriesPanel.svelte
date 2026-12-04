@@ -309,6 +309,10 @@
   }
 
   .connection {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 1px var(--space-2);
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-pill);
