@@ -4,6 +4,8 @@ import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { ReviewPicksRefusal } from '#lib/api/review-picks/review-picks-errors.ts';
 import {
+  type ReviewPicksBudgetReport,
+  reviewPicksBudgetReportSchema,
   type ReviewPicksQueued,
   reviewPicksQueuedSchema,
   type ReviewPicksReport,
@@ -32,6 +34,8 @@ const retryAfterSchema = z.coerce.number().int().positive();
 export interface ReviewPicksClient {
   /** Rejects with `SIGN_IN_REQUIRED` (401) or `PULL_REQUEST_NOT_FOUND` (404). */
   read(pullId: string): Promise<ReviewPicksReport>;
+  /** Where the month's budget for picking stands, for Settings. Rejects with `SIGN_IN_REQUIRED` (401). */
+  readBudget(): Promise<ReviewPicksBudgetReport>;
   /**
    * Queues a new run; the result arrives as the `review-picks.ready` live event. Rejects with a
    * `ReviewPicksRefusal` for `SIGN_IN_REQUIRED`, `PULL_REQUEST_NOT_FOUND`,
@@ -41,7 +45,7 @@ export interface ReviewPicksClient {
   reEvaluate(pullId: string): Promise<ReviewPicksQueued>;
 }
 
-/** Calls Mission Control's `GET /review-picks/:pullId` and `POST /review-picks/:pullId/re-evaluate` with credentials. */
+/** Calls Mission Control's `GET /review-picks/:pullId`, `GET /review-picks/budget` and `POST /review-picks/:pullId/re-evaluate` with credentials. */
 export class HttpReviewPicks implements ReviewPicksClient {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -65,6 +69,20 @@ export class HttpReviewPicks implements ReviewPicksClient {
       path,
       response,
       schema: reviewPicksReportSchema,
+    });
+  }
+
+  async readBudget(): Promise<ReviewPicksBudgetReport> {
+    const path = 'review-picks/budget';
+    const response = await this.fetcher(this.endpoint.url(path), {
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: reviewPicksBudgetReportSchema,
     });
   }
 
