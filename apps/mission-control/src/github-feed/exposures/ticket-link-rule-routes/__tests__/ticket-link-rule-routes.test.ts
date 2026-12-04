@@ -211,28 +211,42 @@ describe('POST ticket link refusals', () => {
     [
       'a template without <num>',
       { ...jira, urlTemplate: 'https://example.com/ABC-1' },
+      'must contain <num> exactly once',
     ],
     [
       'a template with <num> twice',
       { ...jira, urlTemplate: 'https://example.com/<num>/<num>' },
+      'must contain <num> exactly once',
     ],
     [
       'a template that is not https',
       { ...jira, urlTemplate: 'http://example.com/ABC-<num>' },
+      'must start with https://',
     ],
-    ['a prefix with a space', { ...jira, prefix: 'AB C-' }],
-    ['an empty prefix', { ...jira, prefix: '' }],
-  ])('refuses %s with a message', async (_name, payload) => {
+    [
+      'a prefix with a space',
+      { ...jira, prefix: 'AB C-' },
+      'may only contain letters, digits, hyphens and underscores',
+    ],
+    [
+      'an empty prefix',
+      { ...jira, prefix: '' },
+      'Enter the prefix tickets start with',
+    ],
+  ])('refuses %s with a message', async (_name, payload, fragment) => {
     const harness = await TicketLinks.harness();
 
     const response = await TicketLinks.add({ harness, payload });
 
     expect(response.statusCode).toBe(400);
+    expect(response.json().message).toContain(fragment);
     expect(
       await harness.ticketLinkRules.listFor({ connectionId: ownedId }),
     ).toEqual([]);
   });
+});
 
+describe('POST ticket link prefix conflicts', () => {
   it('refuses a prefix the connection already has, naming it', async () => {
     const harness = await TicketLinks.harness();
     await TicketLinks.add({ harness, payload: jira });

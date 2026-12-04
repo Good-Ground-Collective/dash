@@ -73,7 +73,8 @@ export class GithubTicketLinksStub {
       return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
     }
     const existing = this.rules.get(props.connectionId) ?? [];
-    if (existing.some((rule) => rule.prefix === parsed.data.prefix)) {
+    const prefix = parsed.data.prefix.toLowerCase();
+    if (existing.some((rule) => rule.prefix.toLowerCase() === prefix)) {
       return { status: 409, body: { code: 'TICKET_LINK_PREFIX_TAKEN' } };
     }
     this.issued += 1;
