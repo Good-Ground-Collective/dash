@@ -13,11 +13,12 @@ import {
 
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import { needsYouKinds } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
+import { needsYouResolvedReasons } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
 import { parentAgentId } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
-/** One row per thing waiting on a person: a question an agent raised, a session that stopped responding, an objective setting that lost its node, a Jira issue due this week, a watched workflow failing on its default branch, or a mention the classifier judged to need them. A session or subagent has at most one open row, and so does an objective of a person, an issue of a connection, a workflow of a repository and a mention of a person; resolved rows stay. `orphaned_objective` and `jira_due_issue` rows are no longer opened and every open one is closed; they remain only as history. `reported_by` has no foreign key, like `agent_session`. Agent rows carry `reported_by` and `session_id`; `orphaned_objective` rows carry `owner_user_id` and `node_id` instead; `jira_due_issue` rows carry `owner_user_id`, the `connection_id` it was read through, and the issue's key, summary, link and due date; `major_break` rows carry `owner_user_id`, the `connection_id` the repository was read through, and the repository, workflow, branch and failing run; `mention` rows carry `owner_user_id`, the provider and id of the mention, its author, excerpt, link, subject and urgency, and no connection, so closing them follows the mention and not a connection read. */
+/** One row per thing waiting on a person: a question an agent raised, a session that stopped responding, an objective setting that lost its node, a Jira issue due this week, a watched workflow failing on its default branch, or a mention the classifier judged to need them. A session or subagent has at most one open row, and so does an objective of a person, an issue of a connection, a workflow of a repository and a mention of a person; resolved rows stay. An agent row says in `resolved_reason` why it closed, and has none when it closed before that was recorded. `orphaned_objective` and `jira_due_issue` rows are no longer opened and every open one is closed; they remain only as history. `reported_by` has no foreign key, like `agent_session`. Agent rows carry `reported_by` and `session_id`; `orphaned_objective` rows carry `owner_user_id` and `node_id` instead; `jira_due_issue` rows carry `owner_user_id`, the `connection_id` it was read through, and the issue's key, summary, link and due date; `major_break` rows carry `owner_user_id`, the `connection_id` the repository was read through, and the repository, workflow, branch and failing run; `mention` rows carry `owner_user_id`, the provider and id of the mention, its author, excerpt, link, subject and urgency, and no connection, so closing them follows the mention and not a connection read. */
 export const needsYouItemTable = pgTable(
   'needs_you_item',
   {
@@ -58,6 +59,7 @@ export const needsYouItemTable = pgTable(
       .notNull()
       .defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedReason: text('resolved_reason', { enum: needsYouResolvedReasons }),
   },
   (table) => [
     uniqueIndex('needs_you_item_open_idx')

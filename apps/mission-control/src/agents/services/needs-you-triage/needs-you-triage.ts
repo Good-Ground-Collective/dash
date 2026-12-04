@@ -107,6 +107,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     const resolved = await this.repository.resolveSession({
       reportedBy: state.reportedBy,
       sessionId: state.sessionId,
+      reason: 'session_lost',
       transaction,
     });
     const opened = await this.repository.open({
@@ -161,7 +162,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     }
 
     outcome.resolved.push(
-      ...(await this.resolve({ state, scope: decision.scope, transaction })),
+      ...(await this.resolve({ state, decision, transaction })),
     );
   }
 
@@ -172,16 +173,17 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
 
   private async resolve(props: {
     state: AgentSessionState;
-    scope: 'row' | 'session' | 'stopped';
+    decision: Extract<NeedsYouDecision, { action: 'resolve' }>;
     transaction: DatabaseExecutor | undefined;
   }): Promise<NeedsYouItem[]> {
-    const { state, transaction } = props;
+    const { state, decision, transaction } = props;
     const target = {
       reportedBy: state.reportedBy,
       sessionId: state.sessionId,
+      reason: decision.reason,
       transaction,
     };
-    switch (props.scope) {
+    switch (decision.scope) {
       case 'session':
         return this.repository.resolveSession(target);
       case 'stopped':

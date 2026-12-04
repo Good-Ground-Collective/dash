@@ -13,6 +13,13 @@ export interface BrokenWorkflow extends WatchedWorkflow {
   ranAt: Date;
 }
 
+/** A major break the person has open: the failing run that opened it. */
+export interface OpenMajorBreak extends WatchedWorkflow {
+  branch: string;
+  runNumber: number;
+  runUrl: string;
+}
+
 /** A workflow whose run on the head of its repository's default branch passed, as one read found it. */
 export interface PassedWorkflow {
   repositoryNodeId: string;

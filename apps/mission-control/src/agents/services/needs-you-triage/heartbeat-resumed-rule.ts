@@ -6,6 +6,6 @@ import type {
 /** A heartbeat from any row of a session shows it is responding again, which resolves the session's "stopped responding" item. */
 export class HeartbeatResumedRule implements NeedsYouTriageRule {
   decide(): NeedsYouDecision | null {
-    return { action: 'resolve', scope: 'stopped' };
+    return { action: 'resolve', scope: 'stopped', reason: 'resumed' };
   }
 }

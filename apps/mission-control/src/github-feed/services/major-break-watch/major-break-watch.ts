@@ -6,8 +6,10 @@ import type {
   PassedWorkflow,
   WatchedWorkflow,
 } from '#src/github-feed/contracts/major-break.ts';
+import type { MajorBreakDecisionRepository } from '#src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
+import { MajorBreakDecisions } from '#src/github-feed/services/major-break-watch/major-break-decisions.ts';
 import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 
 /** What one read of a connection found, for the person it was read for. */
@@ -36,6 +38,11 @@ const ruleMajorBreakWatchPropsSchema = z.object({
   checks:
     z.custom<Pick<WatchedChecksRepository, 'rulesFor' | 'overridesFor'>>(),
   attention: z.custom<MajorBreakAttention>(),
+  decisions: z
+    .custom<Pick<MajorBreakDecisionRepository, 'record'>>()
+    .describe(
+      'Keeps what was decided about each failing default-branch workflow, for the page that explains Needs you.',
+    ),
 });
 
 /**
@@ -45,7 +52,10 @@ const ruleMajorBreakWatchPropsSchema = z.object({
  * and the repository being archived or no longer in the read. A workflow with no run on the
  * newest commit, or one still running, ends nothing for the moment. A workflow with no
  * failing run for 7 days plus a one-day margin, as when it was renamed or removed, ends its
- * break too, since nothing is left to pass it.
+ * break too, since nothing is left to pass it. Once the breaks are settled, what was decided
+ * about each failing workflow, raised or not and why, is kept for 7 days. Keeping it changes
+ * nothing about what is opened or resolved, and a failure to keep it is logged with the rest
+ * of the settle.
  */
 export class RuleMajorBreakWatch implements MajorBreakWatch {
   private readonly checks: Pick<
@@ -53,11 +63,13 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
     'rulesFor' | 'overridesFor'
   >;
   private readonly attention: MajorBreakAttention;
+  private readonly decisions: Pick<MajorBreakDecisionRepository, 'record'>;
 
   constructor(props: z.input<typeof ruleMajorBreakWatchPropsSchema>) {
     const parsed = ruleMajorBreakWatchPropsSchema.parse(props);
     this.checks = parsed.checks;
     this.attention = parsed.attention;
+    this.decisions = parsed.decisions;
   }
 
   async settle(read: MajorBreakRead): Promise<void> {
@@ -72,10 +84,8 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         checkName: workflow.workflow,
       }) !== null;
 
-    const broken = RuleMajorBreakWatch.broken({
-      records: read.records,
-      watched,
-    });
+    const failing = RuleMajorBreakWatch.latestFailing(read.records);
+    const broken = failing.filter(watched);
     const passing = RuleMajorBreakWatch.passing(read);
     const readable = new Set(
       read.records.repositories
@@ -83,33 +93,49 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         .map(({ fullName }) => fullName),
     );
 
+    const now = new Date();
+    const idleBefore = new Date(
+      now.getTime() - (idleDays + idleMarginDays) * millisecondsPerDay,
+    );
+    const isPassing = (workflow: WatchedWorkflow): boolean =>
+      passing.has(RuleMajorBreakWatch.keyOf(workflow));
+    const isReadable = (workflow: WatchedWorkflow): boolean =>
+      readable.has(workflow.repository);
+
     await this.attention.replace({
       userId: read.userId,
       connectionId: read.connectionId,
       broken,
       isOver: (workflow) =>
-        passing.has(RuleMajorBreakWatch.keyOf(workflow)) ||
-        !watched(workflow) ||
-        !readable.has(workflow.repository),
-      idleBefore: new Date(
-        Date.now() - (idleDays + idleMarginDays) * millisecondsPerDay,
-      ),
+        isPassing(workflow) || !watched(workflow) || !isReadable(workflow),
+      idleBefore,
+    });
+
+    await this.decisions.record({
+      userId: read.userId,
+      connectionId: read.connectionId,
+      decisions: MajorBreakDecisions.of({
+        policy,
+        failing,
+        open: await this.attention.open({
+          userId: read.userId,
+          connectionId: read.connectionId,
+        }),
+        passing: isPassing,
+        readable: isReadable,
+        idleBefore,
+      }),
+      decidedAt: now,
     });
   }
 
-  /** The latest failing run of each watched workflow on its repository's default branch. */
-  private static broken(props: {
-    records: GithubRecords;
-    watched: (workflow: WatchedWorkflow) => boolean;
-  }): BrokenWorkflow[] {
+  /** The latest failing run of each workflow on its repository's default branch, watched or not. */
+  private static latestFailing(records: GithubRecords): BrokenWorkflow[] {
     const repositories = new Map(
-      props.records.repositories.map((repository) => [
-        repository.nodeId,
-        repository,
-      ]),
+      records.repositories.map((repository) => [repository.nodeId, repository]),
     );
     const latest = new Map<string, BrokenWorkflow>();
-    for (const run of props.records.workflowRuns) {
+    for (const run of records.workflowRuns) {
       const repository = repositories.get(run.repositoryNodeId);
       if (
         repository === undefined ||
@@ -128,7 +154,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
         ranAt: new Date(run.updatedAt),
       };
       const kept = latest.get(RuleMajorBreakWatch.keyOf(broken));
-      if (props.watched(broken) && (kept?.runNumber ?? 0) < broken.runNumber) {
+      if ((kept?.runNumber ?? 0) < broken.runNumber) {
         latest.set(RuleMajorBreakWatch.keyOf(broken), broken);
       }
     }

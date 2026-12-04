@@ -1,8 +1,14 @@
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type {
   AgentNeedsYouItem,
+  MajorBreakNeedsYouItem,
   NeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
+import type { NeedsYouResolvedReason } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
+import type {
+  AgentQuestionRecord,
+  RetiredItemCounts,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-diagnostics.ts';
 import type { AgentNeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
 import type {
@@ -26,6 +32,8 @@ export class InMemoryNeedsYouItems
 {
   readonly items: NeedsYouItem[] = [];
   readonly mentions = new InMemoryMentionItems({ items: this.items });
+  /** Why each resolved agent item closed, by item id. */
+  readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
   private readonly breakSources = new Map<
     string,
     { userId: string; connectionId: string }
@@ -105,35 +113,41 @@ export class InMemoryNeedsYouItems
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
+    reason: NeedsYouResolvedReason;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
         item.sessionId === props.sessionId &&
         item.agentId === props.agentId,
+      props.reason,
     );
   }
 
   async resolveSession(props: {
     reportedBy: string;
     sessionId: string;
+    reason: NeedsYouResolvedReason;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
         item.sessionId === props.sessionId,
+      props.reason,
     );
   }
 
   async resolveStopped(props: {
     reportedBy: string;
     sessionId: string;
+    reason: NeedsYouResolvedReason;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
         item.sessionId === props.sessionId &&
         item.kind === 'stopped_responding',
+      props.reason,
     );
   }
 
@@ -147,7 +161,54 @@ export class InMemoryNeedsYouItems
   async dismissStopped(props: { id: string }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) => item.id === props.id && item.kind === 'stopped_responding',
+      'dismissed',
     );
+  }
+
+  async openMajorBreaks(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<MajorBreakNeedsYouItem[]> {
+    return this.items
+      .flatMap((item) => (item.kind === 'major_break' ? [item] : []))
+      .filter((item) => {
+        const source = this.breakSources.get(item.id);
+        return (
+          item.resolvedAt === null &&
+          source?.userId === props.userId &&
+          source.connectionId === props.connectionId
+        );
+      })
+      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+  }
+
+  async agentQuestionsSince(props: {
+    since: Date;
+  }): Promise<AgentQuestionRecord[]> {
+    return this.items
+      .flatMap((item) => (item.kind === 'needs_input' ? [item] : []))
+      .filter(
+        (item) =>
+          item.resolvedAt === null ||
+          new Date(item.openedAt).getTime() >= props.since.getTime(),
+      )
+      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
+      .map((item) => ({
+        item: this.withCurrentWhere(item),
+        resolvedReason: this.resolvedReasons.get(item.id) ?? null,
+      }));
+  }
+
+  async retiredSince(props: {
+    userId: string;
+    since: Date;
+  }): Promise<RetiredItemCounts> {
+    const lostAgents = this.items.filter(
+      (item) =>
+        item.kind === 'stopped_responding' &&
+        new Date(item.openedAt).getTime() >= props.since.getTime(),
+    );
+    return { lostAgents: lostAgents.length, jiraDue: 0 };
   }
 
   /** The 100 newest open items that are not lost agents plus the 100 newest lost agents, newest first together, as the Drizzle listing limits them. */
@@ -224,6 +285,7 @@ export class InMemoryNeedsYouItems
 
   private resolveWhere(
     matches: (item: AgentNeedsYouItem) => boolean,
+    reason: NeedsYouResolvedReason,
   ): AgentNeedsYouItem[] {
     const resolved: AgentNeedsYouItem[] = [];
     for (const [index, item] of this.items.entries()) {
@@ -234,6 +296,7 @@ export class InMemoryNeedsYouItems
       ) {
         const closed = { ...item, resolvedAt: new Date().toISOString() };
         this.items[index] = closed;
+        this.resolvedReasons.set(closed.id, reason);
         resolved.push(this.withCurrentWhere(closed));
       }
     }

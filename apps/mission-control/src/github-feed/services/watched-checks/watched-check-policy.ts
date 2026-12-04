@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   type WatchMode,
   type WatchSource,
+  type WatchVerdict,
   watchOverrideSchema,
   watchRuleSchema,
 } from '#src/github-feed/contracts/watched-checks.ts';
@@ -43,23 +44,34 @@ export class WatchedCheckPolicy {
     repository: string;
     checkName: string;
   }): WatchSource | null {
+    const verdict = this.verdict(props);
+    return verdict.watched ? verdict.source : null;
+  }
+
+  /** Whether the check is watched and why: the repository's own word, the first rule that covers it, or what keeps it unwatched. */
+  verdict(props: { repository: string; checkName: string }): WatchVerdict {
     const override = this.overrides.get(WatchedCheckPolicy.keyOf(props));
     if (override === 'watch') {
-      return 'repo';
+      return { watched: true, source: 'repo' };
     }
     if (override === 'ignore') {
-      return null;
+      return { watched: false, because: 'repository_ignored' };
     }
-    return this.rules.some(
+    const rule = this.rules.find(
       ({ repository, pattern }) =>
         WatchedCheckPolicy.coversRepository({
           pattern: repository,
           repository: props.repository,
         }) &&
         WatchedCheckPolicy.matches({ pattern, checkName: props.checkName }),
-    )
-      ? 'rule'
-      : null;
+    );
+    return rule === undefined
+      ? { watched: false, because: 'no_rule' }
+      : {
+          watched: true,
+          source: 'rule',
+          rule: { repository: rule.repository, pattern: rule.pattern },
+        };
   }
 
   /** Whether `pattern`, a name or `owner/name` or a prefix ending in `*`, covers the repository. A pattern without an owner is compared with the repository's name alone, whatever its case. */

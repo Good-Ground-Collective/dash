@@ -32,6 +32,7 @@ import { HealthModule } from '#src/health/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
 import { LiveModule } from '#src/live/module.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
+import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
@@ -189,7 +190,6 @@ const benches = new BenchesModule({
   ...DrizzleBenchRepositories.on(database),
   principals: servicePrincipals,
 });
-
 const briefings = new DrizzleBriefingRepository({ database });
 const briefing = new BriefingModule({
   briefings,
@@ -268,6 +268,7 @@ const platform = new PlatformModule({
     push,
     summaries,
     mentions,
+    NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
   ],
   workflowModules: [
     agents,

@@ -1,5 +1,6 @@
 import type {
   BrokenWorkflow,
+  OpenMajorBreak,
   WatchedWorkflow,
 } from '#src/github-feed/contracts/major-break.ts';
 
@@ -18,4 +19,9 @@ export interface MajorBreakAttention {
     isOver: (workflow: WatchedWorkflow) => boolean;
     idleBefore: Date;
   }): Promise<void>;
+  /** The major breaks the person has open for the connection. */
+  open(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<OpenMajorBreak[]>;
 }

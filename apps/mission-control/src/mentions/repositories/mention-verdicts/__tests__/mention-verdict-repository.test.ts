@@ -286,5 +286,43 @@ describe.skipIf(databaseUrl === null)(
         await verdicts.recent({ userId: mentionPeople.grace, limit: 10 }),
       ).toEqual([]);
     });
+
+    it('lists the person’s mentions judged since a moment, the latest judgment first', async () => {
+      const { verdicts, mention } = VerdictsDatabase.required(opened);
+      const earlier = await mention();
+      const later = await mention({
+        externalId: 'example.atlassian.net/comment/2',
+      });
+      const stale = await mention({
+        externalId: 'example.atlassian.net/comment/3',
+      });
+      await verdicts.settle({ mentionId: earlier.id, verdict: classified });
+      await verdicts.settle({
+        mentionId: later.id,
+        verdict: { ...failed, decidedAt: new Date('2026-12-03T10:00:00.000Z') },
+      });
+      await verdicts.settle({
+        mentionId: stale.id,
+        verdict: { ...failed, decidedAt: new Date('2026-11-20T10:00:00.000Z') },
+      });
+
+      const listed = await verdicts.decidedSince({
+        userId: mentionPeople.ada,
+        since: new Date('2026-12-01T00:00:00.000Z'),
+        limit: 10,
+      });
+
+      expect(listed.map(({ mention: held }) => held.externalId)).toEqual([
+        'example.atlassian.net/comment/2',
+        'example.atlassian.net/comment/1',
+      ]);
+      expect(
+        await verdicts.decidedSince({
+          userId: mentionPeople.grace,
+          since: new Date('2026-12-01T00:00:00.000Z'),
+          limit: 10,
+        }),
+      ).toEqual([]);
+    });
   },
 );

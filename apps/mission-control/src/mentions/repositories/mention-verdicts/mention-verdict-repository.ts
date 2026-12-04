@@ -1,4 +1,12 @@
-import { and, desc, eq, type InferSelectModel, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  type InferSelectModel,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -64,6 +72,12 @@ export interface MentionVerdictRepository {
   }): Promise<JudgedMention | null>;
   /** The person's newest judged mentions, at most `limit`, shown or not. */
   recent(props: { userId: string; limit: number }): Promise<JudgedMention[]>;
+  /** The person's mentions judged at or after `since`, shown or not, the most recent judgment first, at most `limit`. */
+  decidedSince(props: {
+    userId: string;
+    since: Date;
+    limit: number;
+  }): Promise<JudgedMention[]>;
 }
 
 export class DrizzleMentionVerdictRepository implements MentionVerdictRepository {
@@ -176,9 +190,25 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
     return this.judged(eq(mentionTable.userId, props.userId), props.limit);
   }
 
+  async decidedSince(props: {
+    userId: string;
+    since: Date;
+    limit: number;
+  }): Promise<JudgedMention[]> {
+    return this.judged(
+      and(
+        eq(mentionTable.userId, props.userId),
+        gte(mentionVerdictTable.decidedAt, props.since),
+      ),
+      props.limit,
+      [desc(mentionVerdictTable.decidedAt), desc(mentionTable.id)],
+    );
+  }
+
   private async judged(
-    where: ReturnType<typeof eq>,
+    where: SQL | undefined,
     limit: number,
+    order: SQL[] = [desc(mentionTable.mentionedAt), desc(mentionTable.id)],
   ): Promise<JudgedMention[]> {
     const rows = await this.database.orm
       .select({ mention: mentionTable, verdict: mentionVerdictTable })
@@ -188,7 +218,7 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
         eq(mentionTable.id, mentionVerdictTable.mentionId),
       )
       .where(where)
-      .orderBy(desc(mentionTable.mentionedAt), desc(mentionTable.id))
+      .orderBy(...order)
       .limit(limit);
     return rows.map((row) => ({
       mention: MentionRows.stored(row.mention),

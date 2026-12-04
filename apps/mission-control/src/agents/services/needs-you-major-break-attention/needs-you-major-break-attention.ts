@@ -4,6 +4,7 @@ import type { MajorBreakNeedsYouItem } from '#src/agents/contracts/needs-you-ite
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type {
   BrokenWorkflow,
+  OpenMajorBreak,
   WatchedWorkflow,
 } from '#src/github-feed/contracts/major-break.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
@@ -44,6 +45,20 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
     for (const item of resolved) {
       this.publish({ type: 'needs-you.resolved', userId: props.userId, item });
     }
+  }
+
+  async open(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<OpenMajorBreak[]> {
+    const items = await this.items.openMajorBreaks(props);
+    return items.map(({ workflow }) => ({
+      repository: workflow.repository,
+      workflow: workflow.name,
+      branch: workflow.branch,
+      runNumber: workflow.runNumber,
+      runUrl: workflow.runUrl,
+    }));
   }
 
   private publish(props: {
