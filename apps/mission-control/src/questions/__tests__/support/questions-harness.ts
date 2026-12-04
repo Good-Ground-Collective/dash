@@ -1,0 +1,231 @@
+import { z } from 'zod';
+
+import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { InMemoryAgentSessionUsage } from '#src/agents/__tests__/support/in-memory-agent-session-usage.ts';
+import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import { RecordedSessionSummaryRequests } from '#src/agents/__tests__/support/recorded-session-summary-requests.ts';
+import {
+  type AgentNeedsYouItem,
+  needsYouItemsSchema,
+} from '#src/agents/contracts/needs-you-item.ts';
+import { AgentsModule } from '#src/agents/module.ts';
+import {
+  harnessWebOrigin,
+  ServiceAccountHarness,
+} from '#src/auth/__tests__/support/service-account-harness.ts';
+import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
+import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import { QuestionsModule } from '#src/questions/module.ts';
+
+const responseBodySchema = z.record(z.string(), z.json());
+
+const questionsHarnessPropsSchema = z.object({
+  accounts: z.instanceof(ServiceAccountHarness),
+  needsYouItems: z.instanceof(InMemoryNeedsYouItems),
+  questions: z.instanceof(InMemoryAgentQuestions),
+  published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
+  app: z.custom<ZodFastifyInstance>(),
+  cookie: z.string().min(1),
+});
+
+/** A JSON answer from Mission Control. */
+export interface MailboxResponse {
+  statusCode: number;
+  body: z.infer<typeof responseBodySchema>;
+}
+
+/** Mission Control with auth, agents and questions over in-memory records, a signed-in owner, and the live events it published. */
+export class QuestionsHarness {
+  readonly accounts: ServiceAccountHarness;
+  readonly needsYouItems: InMemoryNeedsYouItems;
+  readonly questions: InMemoryAgentQuestions;
+  readonly published: LiveEvent[];
+  readonly app: ZodFastifyInstance;
+  readonly cookie: string;
+  private nextSeq = 0;
+  private benchAuthorization = '';
+
+  private constructor(props: z.input<typeof questionsHarnessPropsSchema>) {
+    const parsed = questionsHarnessPropsSchema.parse(props);
+    this.accounts = parsed.accounts;
+    this.needsYouItems = parsed.needsYouItems;
+    this.questions = parsed.questions;
+    this.published = parsed.published;
+    this.app = parsed.app;
+    this.cookie = parsed.cookie;
+  }
+
+  /** Creates a service account and answers the `authorization` header of its key. */
+  async authorizationFor(account: NewServiceAccount): Promise<string> {
+    const created = await this.accounts.createAccount({
+      cookie: this.cookie,
+      account,
+    });
+    return `Bearer ${created.apiKey.secret}`;
+  }
+
+  /** Creates a bench key that `deliverAsBench` and `heartbeatAsBench` use. */
+  async useBenchKey(account: NewServiceAccount): Promise<void> {
+    this.benchAuthorization = await this.authorizationFor(account);
+  }
+
+  /** Delivers `messages` with the bench key, as `seth-laptop` unless `reporterName` says otherwise. */
+  async deliverAsBench(
+    messages: unknown[],
+    reporterName = 'seth-laptop',
+  ): Promise<MailboxResponse> {
+    return this.deliver({
+      reporterName,
+      authorization: this.benchAuthorization,
+      messages,
+    });
+  }
+
+  /** Reports a heartbeat as `seth-laptop` with the bench key. */
+  async heartbeatAsBench(
+    payload: Parameters<typeof AgentHeartbeatFixtures.message>[0],
+  ): Promise<void> {
+    await this.heartbeat({
+      reporterName: 'seth-laptop',
+      authorization: this.benchAuthorization,
+      payload,
+    });
+  }
+
+  /** Posts `body` to `/api/agents/:reporterName/mailbox` with `authorization`, or without a key when it is omitted. */
+  async mailbox(props: {
+    reporterName: string;
+    authorization?: string;
+    body: unknown;
+  }): Promise<MailboxResponse> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/api/agents/${props.reporterName}/mailbox`,
+      headers: {
+        'content-type': 'application/json',
+        authorization: props.authorization ?? '',
+      },
+      payload: JSON.stringify(props.body),
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
+  /** Posts `messages` as `reporterName`. */
+  async deliver(props: {
+    reporterName: string;
+    authorization: string;
+    messages: unknown[];
+  }): Promise<MailboxResponse> {
+    return this.mailbox({
+      reporterName: props.reporterName,
+      authorization: props.authorization,
+      body: { messages: props.messages },
+    });
+  }
+
+  /** Reports a heartbeat as `reporterName` with the next `seq`, with `payload` laid over the fixture's. */
+  async heartbeat(props: {
+    reporterName: string;
+    authorization: string;
+    payload: Parameters<typeof AgentHeartbeatFixtures.message>[0];
+  }): Promise<void> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/api/agents/${props.reporterName}/heartbeats`,
+      headers: {
+        authorization: props.authorization,
+        'content-type': 'application/json',
+      },
+      payload: JSON.stringify(
+        AgentHeartbeatFixtures.message({
+          seq: this.nextSeq++,
+          ...props.payload,
+        }),
+      ),
+    });
+    if (response.statusCode >= 300) {
+      throw new Error(`The heartbeat was refused: ${response.body}`);
+    }
+  }
+
+  /** The open items `GET /api/needs-you` answers to the signed-in owner. */
+  async openNeedsYou(): Promise<AgentNeedsYouItem[]> {
+    const response = await this.app.inject({
+      method: 'GET',
+      url: '/api/needs-you',
+      headers: { cookie: this.cookie },
+    });
+    return needsYouItemsSchema
+      .parse(response.json())
+      .items.filter(
+        (item): item is AgentNeedsYouItem => item.kind === 'needs_input',
+      );
+  }
+
+  /** The `needs-you.opened` events published so far. */
+  openedEvents(): LiveEvent[] {
+    return this.published.filter((event) => event.type === 'needs-you.opened');
+  }
+
+  async stop(): Promise<void> {
+    await this.app.close();
+  }
+
+  static async start(): Promise<QuestionsHarness> {
+    const accounts = new ServiceAccountHarness();
+    const records = new InMemoryAgentRecords();
+    const needsYouItems = new InMemoryNeedsYouItems({ records });
+    const questions = new InMemoryAgentQuestions();
+    const liveEvents = new InProcessLiveEvents();
+    const published: LiveEvent[] = [];
+    liveEvents.subscribe((event) => published.push(event));
+
+    const app = await new HttpServer({
+      config: {
+        corsOrigins: [harnessWebOrigin],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [
+        accounts.auth,
+        new AgentsModule({
+          authentication: accounts.auth.agentAuthentication,
+          identity: accounts.auth.identity,
+          heartbeatRepository: records,
+          sessionRepository: records,
+          usageRepository: new InMemoryAgentSessionUsage(),
+          needsYouRepository: needsYouItems,
+          liveEvents,
+          principals: accounts.repository,
+          summaries: new RecordedSessionSummaryRequests(),
+        }),
+        new QuestionsModule({
+          authentication: accounts.auth.agentAuthentication,
+          intake: new InMemoryAgentQuestionIntake({
+            questions,
+            items: needsYouItems,
+          }),
+          liveEvents,
+          principals: accounts.repository,
+        }),
+      ],
+    }).build();
+    return new QuestionsHarness({
+      accounts,
+      needsYouItems,
+      questions,
+      published,
+      app,
+      cookie: await accounts.signIn(),
+    });
+  }
+}

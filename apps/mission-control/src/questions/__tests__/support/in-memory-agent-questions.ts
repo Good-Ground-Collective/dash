@@ -19,6 +19,10 @@ import {
 export class InMemoryAgentQuestions implements AgentQuestionRepository {
   private readonly stored = new Map<string, AgentQuestionRecord>();
 
+  size(): number {
+    return this.stored.size;
+  }
+
   async record(props: {
     id: string;
     principalId: string;
@@ -52,6 +56,19 @@ export class InMemoryAgentQuestions implements AgentQuestionRepository {
     };
     this.stored.set(props.id, question);
     return { kind: 'recorded', question };
+  }
+
+  async linkNeedsYouItem(props: {
+    id: string;
+    needsYouItemId: string;
+  }): Promise<void> {
+    const question = this.stored.get(props.id);
+    if (question !== undefined) {
+      this.stored.set(props.id, {
+        ...question,
+        needsYouItemId: props.needsYouItemId,
+      });
+    }
   }
 
   async find(id: string): Promise<AgentQuestionRecord | null> {

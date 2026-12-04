@@ -8,8 +8,8 @@ import type {
   AgentHeartbeatReport,
 } from '#src/agents/contracts/agent-heartbeat.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
-import { AgentMismatchError } from '#src/agents/errors.ts';
 import type { AgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
+import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
 import type {
   HeartbeatTriageOutcome,
@@ -60,7 +60,7 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
     reporterName: string;
     message: AgentHeartbeatMessage;
   }): Promise<AgentHeartbeatReport> {
-    CallerCheckedAgentHeartbeats.checkCaller(props);
+    AgentReporterGuard.check(props);
     return this.store(props);
   }
 
@@ -69,7 +69,7 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
     reporterName: string;
     items: AgentHeartbeatBatchItem[];
   }): Promise<AgentHeartbeatBatchResult[]> {
-    CallerCheckedAgentHeartbeats.checkCaller(props);
+    AgentReporterGuard.check(props);
 
     const results: AgentHeartbeatBatchResult[] = [];
     for (const item of props.items) {
@@ -137,19 +137,6 @@ export class CallerCheckedAgentHeartbeats implements AgentHeartbeats {
       DBOS.logger.warn(
         `Could not queue a session summary for a committed heartbeat: ${String(error)}`,
       );
-    }
-  }
-
-  private static checkCaller(props: {
-    caller: AgentCaller;
-    reporterName: string;
-  }): void {
-    const { account } = props.caller;
-    if (account.kind === 'agent' && account.agentName !== props.reporterName) {
-      throw new AgentMismatchError({
-        own: account.agentName,
-        named: props.reporterName,
-      });
     }
   }
 }

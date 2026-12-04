@@ -44,6 +44,18 @@ export class InMemoryAgentRecords
     );
   }
 
+  /** The status of a subagent's own row, or `null` when it has none. */
+  subagentStatus(props: {
+    reportedBy: string;
+    sessionId: string;
+    agentId: string;
+  }): string | null {
+    return (
+      this.states.get(`${props.reportedBy}/${props.sessionId}/${props.agentId}`)
+        ?.status ?? null
+    );
+  }
+
   /** Every row of a session, its own and its subagents'. */
   sessionStates(props: {
     reportedBy: string;

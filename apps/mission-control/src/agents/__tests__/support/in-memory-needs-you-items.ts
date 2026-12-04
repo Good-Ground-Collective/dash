@@ -1,4 +1,5 @@
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
+import type { NeedsYouAsk } from '#src/agents/contracts/needs-you-ask.ts';
 import type {
   AgentNeedsYouItem,
   MajorBreakNeedsYouItem,
@@ -32,6 +33,8 @@ export class InMemoryNeedsYouItems
 {
   readonly items: NeedsYouItem[] = [];
   readonly mentions = new InMemoryMentionItems({ items: this.items });
+  /** The question each item asks, by item id, as the listing joins it from stored questions. */
+  readonly asks = new Map<string, NeedsYouAsk>();
   /** Why each resolved agent item closed, by item id. */
   readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
   private readonly breakSources = new Map<
@@ -52,8 +55,23 @@ export class InMemoryNeedsYouItems
     return () => this.items.splice(0, this.items.length, ...before);
   }
 
-  /** Rows are not locked in memory. */
-  async lockParent(): Promise<void> {}
+  /** Rows are not locked in memory; answers whether the session's own row, or the named subagent's, has ended. */
+  async lockParent(props: {
+    reportedBy: string;
+    sessionId: string;
+    agentId?: string | null | undefined;
+  }): Promise<boolean> {
+    const { agentId } = props;
+    const statuses = [
+      this.records?.parentStatus(props) ?? null,
+      agentId === undefined || agentId === null
+        ? null
+        : (this.records?.subagentStatus({ ...props, agentId }) ?? null),
+    ];
+    return statuses.some(
+      (status) => status !== null && endingStatuses.includes(status),
+    );
+  }
 
   async open(props: {
     reportedBy: string;
@@ -233,9 +251,14 @@ export class InMemoryNeedsYouItems
       .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
       .map((item) =>
         InMemoryNeedsYouItems.isAgentItem(item)
-          ? this.withCurrentWhere(item)
+          ? this.withAsk(this.withCurrentWhere(item))
           : item,
       );
+  }
+
+  private withAsk(item: AgentNeedsYouItem): AgentNeedsYouItem {
+    const ask = this.asks.get(item.id);
+    return ask === undefined ? item : { ...item, ask };
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */
