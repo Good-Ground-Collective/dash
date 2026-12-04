@@ -47,6 +47,7 @@ describe('SpendSummaryBudget', () => {
       spentMicroUsd: 4_999_600,
       capMicroUsd: 5_000_000,
       reached: false,
+      resetsAt: new Date('2026-12-01T05:00:00.000Z'),
     });
   });
 
