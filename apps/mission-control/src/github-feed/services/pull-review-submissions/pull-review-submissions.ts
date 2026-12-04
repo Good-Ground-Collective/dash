@@ -7,11 +7,10 @@ import {
   PullRequestReviewForbiddenError as ProviderReviewForbiddenError,
   pullRequestReviewCapability,
 } from '@dash/integrations-core';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { GithubAuthorizeAgainError } from '#src/connections/errors.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
-import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import type { PullReviewSubmissionRow } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
 import {
@@ -36,45 +35,19 @@ import {
   ReviewFailureTranslation,
 } from '#src/github-feed/services/pull-review-submissions/review-failure-translation.ts';
 import { AfterAnswer } from '#src/github-feed/services/pull-review-submissions/after-answer.ts';
-import { SubmissionAnswers } from '#src/github-feed/services/pull-review-submissions/submission-answers.ts';
 import {
-  type PullReviewThrottle,
-  WindowPullReviewThrottle,
-} from '#src/github-feed/services/pull-review-throttle/pull-review-throttle.ts';
+  recordedPullReviewSubmissionsPropsSchema,
+  type ReviewGuestVault,
+} from '#src/github-feed/services/pull-review-submissions/recorded-pull-review-submissions-props.ts';
+import { SubmissionAnswers } from '#src/github-feed/services/pull-review-submissions/submission-answers.ts';
+import type { PullReviewThrottle } from '#src/github-feed/services/pull-review-throttle/pull-review-throttle.ts';
 
 export interface PullReviewSubmissions {
-  /** Posts the review and records it, answering with the connection that posted it and whether the key had been used before. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, or `ReviewInProgressError`, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Rejects with `PullRequestUnknownError` for a pull request outside the person's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call, and `ReviewInProgressError` for a key whose review is still being posted. Once GitHub is called, every failure is recorded and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
+  /** Posts the review and records it, answering with the connection that posted it and whether the key had been used before. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, `ReviewInProgressError` while the review is being posted, or `ReviewOutcomeUnknownError` once a record has stayed pending for five minutes, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Input failing `pullReviewInputSchema` rejects with a validation error before any lookup. Otherwise rejects with `PullRequestUnknownError` for a pull request outside the person's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call. Once GitHub is called, every failure is recorded and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
   submit(input: PullReviewInput): Promise<PostedPullReview>;
 }
 
-type GuestVault = Pick<
-  GithubGuestVault,
-  'open' | 'reviewAccess' | 'recordReviewAccess'
->;
 type ValidInput = z.output<typeof pullReviewInputSchema>;
-
-const recordedPullReviewSubmissionsPropsSchema = z.object({
-  targets: z.custom<ReviewTargetRepository>(),
-  submissions: z.custom<PullReviewSubmissionRepository>(),
-  linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
-  ownedGithub:
-    z.custom<() => Pick<OwnedConnections, 'writeAsPerson'> | undefined>(),
-  guestTokens: z
-    .custom<GuestVault>()
-    .nullable()
-    .describe('Null leaves guest connections unable to post.'),
-  owned: z
-    .custom<PullRequestReviewWriter>()
-    .nullable()
-    .describe('Null when GitHub offers no review post for owned connections.'),
-  guest: z
-    .custom<GuestPullRequestReviewWriter>()
-    .nullable()
-    .describe('Null when GitHub offers no review post for guest tokens.'),
-  throttle: z
-    .custom<PullReviewThrottle>()
-    .default(() => new WindowPullReviewThrottle()),
-});
 
 /**
  * Posts a person's pull request review to GitHub and keeps the record of it. A pull request
@@ -92,10 +65,12 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
   private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
   private readonly ownedGithub: () =>
     Pick<OwnedConnections, 'writeAsPerson'> | undefined;
-  private readonly guestTokens: GuestVault | null;
+  private readonly guestTokens: ReviewGuestVault | null;
   private readonly owned: PullRequestReviewWriter | null;
   private readonly guest: GuestPullRequestReviewWriter | null;
   private readonly throttle: PullReviewThrottle;
+  private readonly now: () => Date;
+  private readonly afterAnswer: AfterAnswer;
 
   constructor(props: z.input<typeof recordedPullReviewSubmissionsPropsSchema>) {
     const valid = recordedPullReviewSubmissionsPropsSchema.parse(props);
@@ -107,6 +82,8 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     this.owned = valid.owned;
     this.guest = valid.guest;
     this.throttle = valid.throttle;
+    this.now = valid.now;
+    this.afterAnswer = new AfterAnswer({ logger: valid.logger });
   }
 
   async submit(props: PullReviewInput): Promise<PostedPullReview> {
@@ -124,7 +101,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       idempotencyKey: input.idempotencyKey,
     });
     if (earlier !== null) {
-      return SubmissionAnswers.replayed(earlier, input);
+      return SubmissionAnswers.replayed(earlier, input, this.now());
     }
 
     if (target.state !== 'open') {
@@ -155,10 +132,10 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       body: input.body ?? null,
       commitId: input.commitId,
       postedAs,
-      requestedAt: new Date(),
+      requestedAt: this.now(),
     });
     if (replayed) {
-      return SubmissionAnswers.replayed(row, input);
+      return SubmissionAnswers.replayed(row, input, this.now());
     }
 
     return this.post(target, input, row);
@@ -180,8 +157,8 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       throw await this.fail(target, row, failure);
     }
 
-    const finishedAt = new Date();
-    await AfterAnswer.bestEffort('finish the review record', async () =>
+    const finishedAt = this.now();
+    await this.afterAnswer.bestEffort('finish the review record', async () =>
       this.submissions.finish({
         userId: input.userId,
         id: row.id,
@@ -244,13 +221,15 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     error: Error,
   ): Promise<CodedError> {
     const translated = ReviewFailureTranslation.of(error, target);
-    await AfterAnswer.bestEffort('finish the failed review record', async () =>
-      this.submissions.finish({
-        userId: row.userId,
-        id: row.id,
-        finishedAt: new Date(),
-        outcome: { status: 'failed', errorCode: translated.code },
-      }),
+    await this.afterAnswer.bestEffort(
+      'finish the failed review record',
+      async () =>
+        this.submissions.finish({
+          userId: row.userId,
+          id: row.id,
+          finishedAt: this.now(),
+          outcome: { status: 'failed', errorCode: translated.code },
+        }),
     );
     if (
       error instanceof ProviderReviewForbiddenError &&
@@ -268,7 +247,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     if (target.kind !== 'guest') {
       return;
     }
-    await AfterAnswer.bestEffort('record guest review access', async () =>
+    await this.afterAnswer.bestEffort('record guest review access', async () =>
       this.guestTokens?.recordReviewAccess({
         connectionId: target.connectionId,
         access,
@@ -307,7 +286,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     submissions: PullReviewSubmissionRepository;
     linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
     ownedGithub: () => Pick<OwnedConnections, 'writeAsPerson'> | undefined;
-    guestTokens: GuestVault | null;
+    guestTokens: ReviewGuestVault | null;
   }): RecordedPullReviewSubmissions {
     const github = ({ integration }: { integration: { provider: string } }) =>
       integration.provider === 'github';

@@ -10,7 +10,10 @@ import type {
 } from '#src/github-feed/contracts/pull-reviews/pull-review-request.ts';
 import type { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
 import { ReviewOutcomeUnknownError } from '#src/github-feed/services/pull-review-submissions/pull-review-submission-errors.ts';
-import { AfterAnswer } from '#src/github-feed/services/pull-review-submissions/after-answer.ts';
+import {
+  AfterAnswer,
+  type BookkeepingLogger,
+} from '#src/github-feed/services/pull-review-submissions/after-answer.ts';
 import type { PullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
@@ -22,6 +25,12 @@ const refreshingPullReviewSubmissionsPropsSchema = z.object({
     guest(connectionId: string): Promise<void>;
   }>(),
   liveEvents: z.custom<LiveEvents>(),
+  logger: z
+    .custom<BookkeepingLogger>()
+    .optional()
+    .describe(
+      'Receives refresh failures that are dropped; defaults to the workflow logger.',
+    ),
 });
 
 /**
@@ -42,6 +51,7 @@ export class RefreshingPullReviewSubmissions implements PullReviewSubmissions {
     typeof refreshingPullReviewSubmissionsPropsSchema
   >['reconcile'];
   private readonly liveEvents: LiveEvents;
+  private readonly afterAnswer: AfterAnswer;
 
   constructor(
     props: z.input<typeof refreshingPullReviewSubmissionsPropsSchema>,
@@ -51,6 +61,7 @@ export class RefreshingPullReviewSubmissions implements PullReviewSubmissions {
     this.cache = valid.cache;
     this.reconcile = valid.reconcile;
     this.liveEvents = valid.liveEvents;
+    this.afterAnswer = new AfterAnswer({ logger: valid.logger });
   }
 
   async submit(input: PullReviewInput): Promise<PostedPullReview> {
@@ -68,10 +79,10 @@ export class RefreshingPullReviewSubmissions implements PullReviewSubmissions {
     }
 
     await this.forget(input);
-    await AfterAnswer.bestEffort('request a reconcile', async () =>
+    await this.afterAnswer.bestEffort('request a reconcile', async () =>
       this.requestReconcile(posted),
     );
-    await AfterAnswer.bestEffort('publish the reviewed event', () => {
+    await this.afterAnswer.bestEffort('publish the reviewed event', () => {
       this.liveEvents.publish({
         type: githubPullRequestReviewedEventType,
         audience: { kind: 'person', userId: input.userId },
@@ -85,7 +96,7 @@ export class RefreshingPullReviewSubmissions implements PullReviewSubmissions {
   }
 
   private async forget(input: PullReviewInput): Promise<void> {
-    await AfterAnswer.bestEffort('forget cached details', () => {
+    await this.afterAnswer.bestEffort('forget cached details', () => {
       this.cache.forget({ id: input.id });
     });
   }
