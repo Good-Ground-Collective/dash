@@ -11,6 +11,7 @@ import {
   guestMentionsCapability,
   guestPullRequestDetailsCapability,
   guestTokenCapability,
+  installationPermissionsCapability,
   type Integration,
   projectsTokenCapability,
   pullRequestDetailsCapability,
@@ -23,7 +24,6 @@ import { request as octokitRequest } from '@octokit/request';
 import { z } from 'zod';
 
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
-import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubCheckJobLogs } from '#src/services/github-check-job-logs/github-check-job-logs.ts';
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
@@ -36,6 +36,8 @@ import { GithubGuestTokenInspector } from '#src/services/github-guest/github-gue
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
 import { GithubWebhookMentionReader } from '#src/services/github-mentions/github-webhook-mention-reader.ts';
 import { GithubFollowableProjects } from '#src/services/github-followable-projects/github-followable-projects.ts';
+import { GithubInstallationPermissions } from '#src/services/github-installation-permissions/github-installation-permissions.ts';
+import { GithubInstallations } from '#src/services/github-installations/github-installations.ts';
 import { GithubPullDetails } from '#src/services/github-pull-details/github-pull-details.ts';
 import { GithubPullReview } from '#src/services/github-pull-review/github-pull-review.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
@@ -51,8 +53,9 @@ export const githubIntegrationPropsSchema = z.object({
  * One GitHub connection. Offers source control, Project custom fields, and the guest
  * token check, activity feed, mentions and pull request details, which need no App; and
  * the App's connect flow, activity feed, webhook mentions, task tracking, the list of
- * Projects to follow, check job logs, pull request details and posting pull request
- * reviews as the person when the App is configured.
+ * Projects to follow, check job logs, pull request details, posting pull request
+ * reviews as the person and the App's permissions in an installation when the App is
+ * configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;
@@ -113,15 +116,15 @@ export class GithubIntegration implements Integration {
   private static withApp(props: {
     capabilities: Capabilities;
     app: GithubAppConfig;
-    request: GithubRequest;
+    request: typeof octokitRequest;
   }): Capabilities {
-    const { app, request } = props;
+    const { capabilities, app, request } = props;
     const installation = {
       appId: app.appId,
       privateKey: app.privateKey,
       request,
     };
-    return props.capabilities
+    return capabilities
       .with(connectFlowCapability, new GithubConnectFlow({ config: app }))
       .with(activityFeedCapability, new GithubActivityFeed(installation))
       .with(taskTrackerCapability, new GithubTaskTracker(installation))
@@ -136,6 +139,15 @@ export class GithubIntegration implements Integration {
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
       .with(pullRequestDetailsCapability, new GithubPullDetails(installation))
       .with(pullRequestReviewCapability, new GithubPullReview({ request }))
+      .with(
+        installationPermissionsCapability,
+        new GithubInstallationPermissions({
+          installations: new GithubInstallations({
+            ...installation,
+            slug: app.slug,
+          }),
+        }),
+      )
       .with(webhookMentionsCapability, new GithubWebhookMentionReader());
   }
 }

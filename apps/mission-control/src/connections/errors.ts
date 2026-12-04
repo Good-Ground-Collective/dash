@@ -294,3 +294,16 @@ export class GithubGuestRateLimitedError extends Error {
     );
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. A write as the person can't go ahead because they never authorized the App or GitHub has revoked their grant. It is a 403, as the web reads a 401 as signed out of Dash. */
+export class GithubAuthorizeAgainError extends Error {
+  override name = 'GithubAuthorizeAgainError';
+  readonly statusCode = 403;
+  readonly code = 'GITHUB_AUTHORIZE_AGAIN';
+
+  constructor(props: { cause?: unknown } = {}) {
+    super('Authorize the Dash GitHub App again to post as yourself.', {
+      cause: props.cause,
+    });
+  }
+}
