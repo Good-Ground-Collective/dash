@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { agentHeartbeatQuestionSchema } from '#src/agents/contracts/agent-heartbeat.ts';
+import { needsYouAskSchema } from '#src/agents/contracts/needs-you-ask.ts';
 import { characterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { agentNeedsYouKindSchema } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 
@@ -53,6 +54,12 @@ export const agentNeedsYouItemSchema = z.object({
     .nullable()
     .describe(
       'The question exactly as the agent sent it. `null` when it reported needing input without one.',
+    ),
+  ask: needsYouAskSchema
+    .nullable()
+    .optional()
+    .describe(
+      'The full question, when the agent asked it through its mailbox. Absent on items no mailbox question has reached.',
     ),
   where: needsYouWhereSchema
     .nullable()

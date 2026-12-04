@@ -5,7 +5,10 @@ import type {
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
   MarkDeliveredResult,
@@ -32,7 +35,14 @@ export interface AgentQuestionRepository {
     agentId: string | null;
     needsYouItemId: string | null;
     message: AgentQuestion;
+    transaction?: DatabaseExecutor | undefined;
   }): Promise<RecordQuestionResult>;
+  /** Points a stored question at the Needs you item that asks the person. Runs on `transaction` when given. */
+  linkNeedsYouItem(props: {
+    id: string;
+    needsYouItemId: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<void>;
   find(id: string): Promise<AgentQuestionRecord | null>;
   /** The question, or `null` when it does not exist or the principal did not ask it. */
   findForPrincipal(
@@ -89,8 +99,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     agentId: string | null;
     needsYouItemId: string | null;
     message: AgentQuestion;
+    transaction?: DatabaseExecutor | undefined;
   }): Promise<RecordQuestionResult> {
-    const [created] = await this.database.orm
+    const executor = props.transaction ?? this.database.orm;
+    const [created] = await executor
       .insert(agentQuestionTable)
       .values({
         id: props.id,
@@ -106,19 +118,26 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       return { kind: 'recorded', question: AgentQuestionRows.record(created) };
     }
 
-    const existing = await this.find(props.id);
+    const existing = await this.findOn(executor, props.id);
     if (existing === null || existing.principalId !== props.principalId) {
       return { kind: 'held_by_other_principal' };
     }
     return { kind: 'existing', question: existing };
   }
 
+  async linkNeedsYouItem(props: {
+    id: string;
+    needsYouItemId: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<void> {
+    await (props.transaction ?? this.database.orm)
+      .update(agentQuestionTable)
+      .set({ needsYouItemId: props.needsYouItemId })
+      .where(eq(agentQuestionTable.id, props.id));
+  }
+
   async find(id: string): Promise<AgentQuestionRecord | null> {
-    const [row] = await this.database.orm
-      .select()
-      .from(agentQuestionTable)
-      .where(eq(agentQuestionTable.id, id));
-    return row === undefined ? null : AgentQuestionRows.record(row);
+    return this.findOn(this.database.orm, id);
   }
 
   async findForPrincipal(
@@ -260,6 +279,17 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       delivered: rows.map((row) => AgentQuestionRows.record(row)),
       ignoredIds: ids.filter((id) => !deliveredIds.has(id)),
     };
+  }
+
+  private async findOn(
+    executor: DatabaseExecutor,
+    id: string,
+  ): Promise<AgentQuestionRecord | null> {
+    const [row] = await executor
+      .select()
+      .from(agentQuestionTable)
+      .where(eq(agentQuestionTable.id, id));
+    return row === undefined ? null : AgentQuestionRows.record(row);
   }
 
   private async transitionResult(

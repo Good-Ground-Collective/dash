@@ -1,0 +1,163 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from 'vitest';
+
+import {
+  AgentQuestionFixtures,
+  questionIds,
+} from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { AgentQuestionIntakeWorld } from '#src/questions/__tests__/support/agent-question-intake-world.ts';
+import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
+
+const databaseUrl = inject('databaseUrl');
+let store: AgentQuestionsDatabase | undefined;
+let world: AgentQuestionIntakeWorld;
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    store = await AgentQuestionsDatabase.open({
+      serverUrl: databaseUrl,
+      name: 'dash_test_agent_question_intake',
+    });
+  }
+});
+
+afterAll(async () => {
+  await store?.close();
+});
+
+beforeEach(async () => {
+  await store?.reset();
+  if (store !== undefined) {
+    world = new AgentQuestionIntakeWorld(store);
+  }
+});
+
+const principalId = questionIds.studioMac;
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentQuestionIntakeRepository',
+  () => {
+    it('opens a needs_input item for a session without one and links the question to it', async () => {
+      const { intake, questions } = world;
+      const message = AgentQuestionFixtures.message();
+
+      const result = await intake.intake({ principalId, message });
+
+      expect(result).toMatchObject({
+        kind: 'recorded',
+        item: { kind: 'needs_input', sessionId: AgentQuestionFixtures.SESSION },
+      });
+      const stored = await questions.find(message.id);
+      expect(stored?.needsYouItemId).toBe(
+        result.kind === 'recorded' ? result.item?.id : undefined,
+      );
+    });
+
+    it('links the question to the item a heartbeat already opened and opens no second one', async () => {
+      const { intake, items, questions } = world;
+      const opened = await items.open({
+        reportedBy: principalId,
+        sessionId: AgentQuestionFixtures.SESSION,
+        agentId: null,
+        question: { text: 'Which?' },
+        kind: 'needs_input',
+      });
+      const message = AgentQuestionFixtures.message();
+
+      await intake.intake({ principalId, message });
+
+      expect((await questions.find(message.id))?.needsYouItemId).toBe(
+        opened?.id,
+      );
+      expect(await items.listOpen({ userId: questionIds.ada })).toHaveLength(1);
+    });
+
+    it('leaves a question already stored alone and opens nothing', async () => {
+      const { intake, items } = world;
+      const message = AgentQuestionFixtures.message();
+      await intake.intake({ principalId, message });
+
+      const again = await intake.intake({ principalId, message });
+
+      expect(again).toMatchObject({ kind: 'existing' });
+      expect(await items.listOpen({ userId: questionIds.ada })).toHaveLength(1);
+    });
+
+    it('refuses a question id another principal stored', async () => {
+      const { intake } = world;
+      const message = AgentQuestionFixtures.message();
+      await intake.intake({ principalId, message });
+
+      const result = await intake.intake({
+        principalId: questionIds.otherMac,
+        message,
+      });
+
+      expect(result).toEqual({ kind: 'held_by_other_principal' });
+    });
+
+    it('keeps the question out of the database when its item cannot be opened', async () => {
+      const { intake, items, questions } = world;
+      vi.spyOn(items, 'open').mockRejectedValue(
+        new Error('The item could not be opened'),
+      );
+      const message = AgentQuestionFixtures.message();
+
+      await expect(intake.intake({ principalId, message })).rejects.toThrow(
+        'The item could not be opened',
+      );
+
+      expect(await questions.find(message.id)).toBeNull();
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)('Needs you listing asks', () => {
+  it('lists the question on its item, answerable while it is open and not after it is answered', async () => {
+    const { intake, items, questions } = world;
+    const message = AgentQuestionFixtures.message();
+    await intake.intake({ principalId, message });
+
+    const [open] = await items.listOpen({ userId: questionIds.ada });
+    await questions.answer(
+      message.id,
+      AgentQuestionFixtures.answerMessage(message.id),
+      questionIds.ada,
+    );
+    const [answered] = await items.listOpen({ userId: questionIds.ada });
+
+    expect(open).toMatchObject({
+      ask: {
+        questionId: message.id,
+        context: message.payload.context,
+        questions: message.payload.questions,
+        blocking: true,
+        answerable: true,
+      },
+    });
+    expect(answered).toMatchObject({ ask: { answerable: false } });
+  });
+
+  it('leaves ask off an item no question is linked to', async () => {
+    const { items } = world;
+    await items.open({
+      reportedBy: principalId,
+      sessionId: 'session-without-questions',
+      agentId: null,
+      question: { text: 'Which?' },
+      kind: 'needs_input',
+    });
+
+    const [item] = await items.listOpen({ userId: questionIds.ada });
+
+    expect(item).not.toHaveProperty('ask');
+  });
+});

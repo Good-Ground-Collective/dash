@@ -50,6 +50,7 @@ import { StrandedWorkflowGauge } from '#src/platform/services/workflows/stranded
 import { UnregisteredStrandedWorkflowGauge } from '#src/platform/services/workflows/unregistered-stranded-workflow-gauge.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
+import { QuestionsModule } from '#src/questions/module.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
@@ -89,8 +90,6 @@ const webhookEvents = new InMemoryWebhookEventRegistry();
 const vaults = new TokenVaults({ database, secrets: config });
 const githubRecords = new DrizzleGithubRecordReader({ database });
 const liveEvents = new InProcessLiveEvents();
-const needsYouItems = new DrizzleNeedsYouItemRepository({ database });
-const needsYouAttention = { items: needsYouItems, liveEvents };
 const githubFeed = new GithubFeedModule({
   registry: integrations.registry,
   identity: auth.identity,
@@ -100,7 +99,7 @@ const githubFeed = new GithubFeedModule({
   connections: connectionRepository,
   webhookEvents,
   liveEvents,
-  majorBreakAttention: new NeedsYouMajorBreakAttention(needsYouAttention),
+  majorBreakAttention: NeedsYouMajorBreakAttention.on({ database, liveEvents }),
   guestTokens: vaults.githubGuests,
   ownedGithub: (): OwnedConnections | undefined =>
     connections.owned.get('github'),
@@ -177,7 +176,7 @@ const agents = new AgentsModule({
   heartbeatRepository: new DrizzleAgentHeartbeatRepository({ database }),
   sessionRepository: agentSessions,
   usageRepository: new DrizzleAgentSessionUsageRepository({ database }),
-  needsYouRepository: needsYouItems,
+  needsYouRepository: new DrizzleNeedsYouItemRepository({ database }),
   liveEvents,
   principals: servicePrincipals,
   summaries: summaries.requests,
@@ -276,6 +275,7 @@ const platform = new PlatformModule({
     mentions,
     NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
     reviewPicks,
+    QuestionsModule.on({ database, auth, liveEvents }),
   ],
   workflowModules: [
     agents,

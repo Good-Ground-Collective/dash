@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import type { MajorBreakNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
-import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import {
+  DrizzleNeedsYouItemRepository,
+  type NeedsYouItemRepository,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type {
   BrokenWorkflow,
   OpenMajorBreak,
@@ -9,6 +12,7 @@ import type {
 } from '#src/github-feed/contracts/major-break.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
 
 const needsYouMajorBreakAttentionPropsSchema = z.object({
   items: z.custom<NeedsYouItemRepository>(),
@@ -70,6 +74,17 @@ export class NeedsYouMajorBreakAttention implements MajorBreakAttention {
       type: props.type,
       audience: { kind: 'person', userId: props.userId },
       data: z.json().parse(props.item),
+    });
+  }
+
+  /** Wires the attention from what the composition root already holds. */
+  static on(props: {
+    database: Database;
+    liveEvents: LiveEvents;
+  }): NeedsYouMajorBreakAttention {
+    return new NeedsYouMajorBreakAttention({
+      items: new DrizzleNeedsYouItemRepository({ database: props.database }),
+      liveEvents: props.liveEvents,
     });
   }
 }
