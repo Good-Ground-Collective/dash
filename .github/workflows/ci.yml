@@ -30,6 +30,13 @@ jobs:
 
       - run: infra/hosts/db/test-alerts.sh
 
+      - run: shellcheck infra/hosts/db/files/hybrid/dash-db-hybrid-admission
+
+      - run: |
+          infra/hosts/db/test-hybrid-admission.sh
+          infra/hosts/db/test-hybrid-identity.sh
+          infra/hosts/db/test-hybrid-install.sh
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20

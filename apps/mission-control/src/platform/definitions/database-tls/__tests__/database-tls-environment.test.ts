@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -108,5 +108,59 @@ describe('AppConfig database connection URL', () => {
     expect(url.username).toBe('dash');
     expect(url.port).toBe('54329');
     expect(url.pathname).toBe('/mission_control');
+  });
+});
+
+describe('hybrid database transport', () => {
+  let directory: string;
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'dash-db-tls-'));
+    await writeFile(join(directory, 'hostname'), 'db.example.test\n');
+    await writeFile(join(directory, 'server.pem'), 'fixture');
+  });
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('selects the hybrid port and direct TLS while retaining other options', async () => {
+    await writeFile(join(directory, 'transport'), 'hybrid\n');
+    const url = new URL(
+      new AppConfig({
+        ...env,
+        DATABASE_URL: `${env.DATABASE_URL}&port=1234&sslnegotiation=postgres`,
+        DATABASE_TLS_DIR: directory,
+      }).databaseUrl,
+    );
+    expect(url.port).toBe('6432');
+    expect(url.searchParams.has('port')).toBe(false);
+    expect(url.searchParams.get('sslnegotiation')).toBe('direct');
+    expect(url.searchParams.get('application_name')).toBe('dash');
+    expect(url.searchParams.get('sslmode')).toBe('verify-full');
+  });
+
+  it('preserves explicit transport options when the marker is absent', () => {
+    const url = new URL(
+      new AppConfig({
+        ...env,
+        DATABASE_URL: `${env.DATABASE_URL}&port=1234&sslnegotiation=postgres`,
+        DATABASE_TLS_DIR: directory,
+      }).databaseUrl,
+    );
+    expect(url.searchParams.get('port')).toBe('1234');
+    expect(url.searchParams.get('sslnegotiation')).toBe('postgres');
+  });
+
+  it('rejects a dangling transport symlink', async () => {
+    await symlink(join(directory, 'missing'), join(directory, 'transport'));
+    expect(
+      () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory }),
+    ).toThrow(`Cannot read ${join(directory, 'transport')}: ENOENT`);
+  });
+
+  it('rejects an invalid marker', async () => {
+    await writeFile(join(directory, 'transport'), 'typo');
+    expect(
+      () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory }),
+    ).toThrow('invalid transport');
   });
 });

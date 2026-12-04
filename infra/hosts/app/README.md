@@ -34,6 +34,10 @@ Keep the original container serving until the new version passes its database
 and workflow health checks. Use the matching previous deploy configuration and follow the root README's
 DBOS rollback procedure if the deployment fails. This step only changes the client side of the connection.
 
+If clients use the hybrid endpoint, first follow its
+[certificate rotation procedure](../db/README.md#hybrid-tls-endpoint), which
+returns them to direct connections before PostgreSQL changes certificates.
+
 For renewal, authenticate the successor certificate through the database host's
 pinned SSH identity and verify its name and expiry. Atomically replace
 `server.pem` in the mounted directory with a PEM bundle containing both public
@@ -43,3 +47,8 @@ Control. Keep the old server identity available for rollback until verification
 passes. Remove the old certificate from the bundle and roll the app again.
 For a rebuilt database with a different DNS name, stage and test its identity
 before directing traffic there.
+
+The optional hybrid endpoint and its rolling switch and rollback are documented
+in the [database host runbook](../db/README.md#hybrid-tls-endpoint). An absent
+`transport` marker preserves the existing connection URL behavior; an invalid
+marker stops the application rather than silently selecting a transport.

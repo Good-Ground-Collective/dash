@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+runtime=/run/dash-db-hybrid
+admission=$runtime/pg_hba.conf
+reload() {
+  local previous loaded
+  previous=$(runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c 'SELECT extract(epoch FROM pg_conf_load_time())')
+  [[ $previous =~ ^[0-9]+([.][0-9]+)?$ ]]
+  runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c 'SELECT pg_reload_conf()' | grep -qx t
+  for _ in {1..50}; do
+    loaded=$(runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c "SELECT extract(epoch FROM pg_conf_load_time()) > $previous")
+    [ "$loaded" != t ] || return 0
+    sleep 0.1
+  done
+  echo 'PostgreSQL did not complete its configuration reload' >&2
+  return 1
+}
+
+validate_hba() {
+  local errors
+  errors=$(runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c 'SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL')
+  [ "$errors" = 0 ]
+}
+
+ensure_guard() {
+  local uid replace=
+  uid=$(id -u dash-db-hybrid)
+  if nft list table inet dash_db_hybrid >/dev/null 2>&1; then
+    replace='delete table inet dash_db_hybrid'
+  fi
+  nft -f - <<RULES
+$replace
+add table inet dash_db_hybrid
+add chain inet dash_db_hybrid output { type filter hook output priority 0; policy accept; }
+add rule inet dash_db_hybrid output ip saddr 127.0.0.42 tcp dport 5432 meta skuid != $uid drop
+RULES
+}
+
+case "${1:-}" in
+  guard)
+    ensure_guard
+    ;;
+  enable)
+    if ! ensure_guard; then
+      rm -f "$admission"
+      reload || true
+      exit 1
+    fi
+    install -d -m 0755 "$runtime"
+    tmp=$(mktemp "$runtime/.pg_hba.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    printf 'hostssl mission_control mission_control 127.0.0.42/32 scram-sha-256 clientcert=verify-full\n' >"$tmp"
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$admission"
+    validate_hba
+    reload
+    validate_hba
+    ;;
+  disable)
+    rm -f "$admission"
+    validate_hba
+    reload
+    validate_hba
+    if nft list table inet dash_db_hybrid >/dev/null 2>&1; then
+      nft delete table inet dash_db_hybrid
+    fi
+    ;;
+  *) exit 2 ;;
+esac
