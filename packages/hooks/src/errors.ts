@@ -204,3 +204,23 @@ export class UnreadableMetricsExportError extends Error {
     );
   }
 }
+
+/** `dash-hooks await` was run without a question ID that is a UUID, or with a timeout that is not a positive number of seconds. */
+export class AwaitUsageError extends Error {
+  override name = 'AwaitUsageError';
+
+  constructor(props: { detail: string }) {
+    super(
+      `${props.detail}. Usage: dash-hooks await <questionId> [--timeout <seconds>]`,
+    );
+  }
+}
+
+/** The file at a question's answer path is not an `agent.answer` for that question: it is not JSON, does not match the schema, or settles a different question. */
+export class UnreadableAnswerError extends Error {
+  override name = 'UnreadableAnswerError';
+
+  constructor(props: { file: string; detail: string }) {
+    super(`The answer file ${props.file} is not usable: ${props.detail}`);
+  }
+}

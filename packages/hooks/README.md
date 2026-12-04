@@ -183,6 +183,26 @@ Mission Control receives metrics at `POST /api/agents/otlp/v1/metrics`. When Das
 
 Mission Control keeps `claude_code.token.usage` by type (input, output, cache read, cache creation) and model, and `claude_code.cost.usage` in US dollars, matched to a session by the `session.id` attribute. It ignores every other metric, and logs and events. Claude Code reports deltas by default, which Mission Control adds up; cumulative reports work too, with the later reading replacing the earlier. Usage that arrives before a session's first heartbeat is kept and joins when the session appears. The totals are `usage` on each session of `GET /api/agents/sessions`, and Mission Control publishes `agent.session.usage.updated` when they change.
 
+## Waiting for an answer to a non-blocking question
+
+`dash-hooks await <questionId> [--timeout <seconds>]` is not a hook. It waits for the answer to a question the agent asked without stopping, so the agent can keep working and be woken when the person replies. Dash writes the answer to `inbox/<questionId>.answer.json` in the session's mailbox folder, named by the question so the waiter needs only the ID. The folder is found from `CLAUDE_CODE_SESSION_ID`, which Claude Code sets for every Bash command; when it is unset, every session's inbox under the mailbox root is checked. It watches the mailbox root and re-checks every second, answers at once if the file already exists, and waits indefinitely unless `--timeout` is given. It leaves the answer file in place: the agent reads it, then deletes it.
+
+Start it as a background Bash command. When it exits the idle session wakes, but the agent is told only the exit code and the path of the command's output file, not the output, so the exit code says what happened:
+
+| Exit code | Meaning                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| 0         | Answered; the output file holds a summary and the answer                  |
+| 4         | Withdrawn or cancelled, so there is no reply; the output file names which |
+| 1         | Failed; the reason is in `hooks.log` in the state directory               |
+| 2         | Timed out with no answer                                                  |
+| 3         | The ID is not a UUID, or the arguments are wrong                          |
+
+```sh
+dash-hooks await 0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55 --timeout 3600
+```
+
+On exit code 0 or 4, read the output file named in the wake notification: its first line is a summary and the rest is the `agent.answer` JSON. On 0 its `outcome` is `answered` and it is the person's reply from Dash; on 4 the `outcome` is `withdrawn` or `cancelled` (with a `reason` when withdrawn) and there is no reply. A file that is not a valid `agent.answer` for the question exits 1. Delete the answer file once it is read.
+
 ## Using it as a library
 
 The package's job is the `dash-hooks` command. Its only export is `HooksConfig`, for a reader such as the relay that needs the same state directory layout: `HooksConfig.fromEnvironment()` resolves the directory as the hooks do, and `outboxDirectory`, `sessionsDirectory` and `logPath` name what is inside it. Everything else is internal and can change in any release.

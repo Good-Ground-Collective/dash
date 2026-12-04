@@ -1,0 +1,16 @@
+#!/bin/sh
+here=$(cd "$(dirname "$0")" && pwd -P) || exit 1
+# shellcheck source-path=SCRIPTDIR source=../scripts/active-install.sh
+. "$here/../scripts/active-install.sh"
+
+config=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+
+for data in "$config/plugins/data/dash-heartbeats-dash" "$config"/plugins/data/dash-heartbeats-*; do
+  active=$(active_install "$data/current" "$data")
+  if [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ]; then
+    exec "$active/node_modules/.bin/dash-hooks" "$@"
+  fi
+done
+
+echo "dash-hooks: the dash-heartbeats plugin has not installed dash-hooks yet; start a new Claude Code session to install it" >&2
+exit 1
