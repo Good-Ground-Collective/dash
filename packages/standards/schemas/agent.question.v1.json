@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "agent.question", "type": "string" },
+    "payload": {
+      "properties": {
+        "agentId": {
+          "description": "Set only for a subagent, so readers can roll it up under its parent session.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "blocking": {
+          "description": "Whether the agent is stopped until it is answered. When false it continues on its own judgment.",
+          "type": "boolean"
+        },
+        "context": {
+          "description": "Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it needs an answer.",
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "harness": {
+          "description": "The harness the agent runs in. An open enum: a known value such as `claude-code`, or any lowercase dotted or dashed name.",
+          "examples": ["claude-code", "codex"],
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+          "type": "string"
+        },
+        "links": {
+          "description": "Where the question comes from, so a reader can open it.",
+          "properties": {
+            "branch": {
+              "description": "The branch the agent is working on.",
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "pullRequest": {
+              "description": "The pull request, as a reference such as `#34` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "repository": {
+              "description": "The repository, such as `owner/name`.",
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "ticket": {
+              "description": "The ticket, as a reference such as `#12` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "questions": {
+          "description": "One to four questions asked together.",
+          "items": {
+            "properties": {
+              "header": {
+                "description": "A short label for the question, shown as a chip.",
+                "maxLength": 30,
+                "minLength": 1,
+                "type": "string"
+              },
+              "multiSelect": {
+                "default": false,
+                "description": "Whether the person can select more than one option.",
+                "type": "boolean"
+              },
+              "options": {
+                "description": "The answers offered. Free text is always available, so \"Other\" is not listed.",
+                "items": {
+                  "properties": {
+                    "description": {
+                      "description": "What choosing the option means.",
+                      "maxLength": 500,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "label": {
+                      "description": "The answer as shown. Unique within the question; consumers check this. Never \"Other\".",
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "preview": {
+                      "description": "Content to compare the options by, such as a code sample or a mockup, shown with the option.",
+                      "maxLength": 4000,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["label"],
+                  "type": "object"
+                },
+                "maxItems": 4,
+                "minItems": 2,
+                "type": "array"
+              },
+              "question": {
+                "description": "The question, complete. Unique within the message; consumers check this.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "recommended": {
+                "description": "The agent's suggested answer. Must equal one of this question's option labels; consumers check this.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["question", "header", "options"],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array"
+        },
+        "sessionId": {
+          "description": "The harness session. A subagent carries its parent's session ID.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "toolUseId": {
+          "description": "The ID of the harness tool call this question mirrors, when it mirrors one.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "harness", "context", "questions", "blocking"],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}
