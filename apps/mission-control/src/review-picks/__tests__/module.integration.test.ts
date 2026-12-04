@@ -17,6 +17,7 @@ const module = ReviewPicksModule.on({
   }),
   config: { reviewPicks: null },
   liveEvents,
+  identity: { session: async () => null },
   feed: {
     pullDiffs: { read: () => Promise.reject(new Error('Not read')) },
     watchReviewRequests: () => undefined,
@@ -43,7 +44,11 @@ describe.skipIf(databaseUrl === null)(
   'ReviewPicksModule without settings on DBOS',
   () => {
     it('ends a rerun as not configured and says so, without a crash', async () => {
-      await module.workflows.rerun({ userId: adaId, nodeId: 'PR_unset' });
+      await module.workflows.rerun({
+        userId: adaId,
+        nodeId: 'PR_unset',
+        headSha: 'abc123',
+      });
       await ReviewPickRuntime.settled('PR_unset');
 
       expect(heard).toEqual([
