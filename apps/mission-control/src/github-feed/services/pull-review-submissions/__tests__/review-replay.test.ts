@@ -178,4 +178,21 @@ describe('ReviewReplay answering a key still being posted', () => {
     });
     expect(setup.ownedWriter.submissions).toEqual([]);
   });
+
+  it('answers the key of a review whose record was never finished with an unknown outcome once it is stale, without a second post', async () => {
+    const setup = new PullReviewSubmissionsSetup();
+    setup.records.finishFailure = new Error('database down');
+    let now = requestedAt;
+    const submitter = await setup.submitter({ now: () => now });
+    await submitter.submit(PullReviewSubmissionsSetup.input());
+    now = new Date(requestedAt.getTime() + 5 * 60 * 1000 + 1);
+
+    await expect(
+      submitter.submit(PullReviewSubmissionsSetup.input()),
+    ).rejects.toMatchObject({
+      statusCode: 503,
+      code: 'REVIEW_OUTCOME_UNKNOWN',
+    });
+    expect(setup.ownedWriter.submissions).toHaveLength(1);
+  });
 });

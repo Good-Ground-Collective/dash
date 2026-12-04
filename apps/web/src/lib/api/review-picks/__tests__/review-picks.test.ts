@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import {
   baseUrl,
@@ -68,6 +69,49 @@ describe('HttpReviewPicks reEvaluate', () => {
     );
     expect(calls.seen[0]?.init?.method).toBe('POST');
     expect(calls.seen[0]?.init?.credentials).toBe('include');
+  });
+});
+
+describe('HttpReviewPicks reEvaluate answers', () => {
+  it('does not take a 200 for a queued run', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(() =>
+        Response.json({ status: 'queued' }, { status: 200 }),
+      ),
+    });
+
+    await expect(client.reEvaluate('PR_1')).rejects.toMatchObject({
+      status: 200,
+    });
+  });
+});
+
+describe('HttpReviewPicks pull ids', () => {
+  it('rejects a pull id longer than Mission Control accepts without calling it', async () => {
+    const calls = new Calls();
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: calls.fetching(() => Response.json({ status: 'queued' })),
+    });
+    const tooLong = 'P'.repeat(101);
+
+    await expect(client.read(tooLong)).rejects.toBeInstanceOf(z.ZodError);
+    await expect(client.reEvaluate(tooLong)).rejects.toBeInstanceOf(z.ZodError);
+    expect(calls.seen).toHaveLength(0);
+  });
+
+  it('accepts a pull id of exactly 100 characters', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(() =>
+        Response.json({ status: 'queued' }, { status: 202 }),
+      ),
+    });
+
+    await expect(client.reEvaluate('P'.repeat(100))).resolves.toEqual({
+      status: 'queued',
+    });
   });
 });
 

@@ -1,3 +1,5 @@
+import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
+
 /** Fastify answers with `statusCode` and `code`. The pull request has new commits since the person opened it, so reviewing now would cover commits they haven't seen. */
 export class ReviewHeadMovedError extends Error {
   override name = 'ReviewHeadMovedError';
@@ -62,8 +64,8 @@ export class ReviewNotPermittedError extends Error {
   }) {
     super(
       props.via === 'installation'
-        ? `The Dash GitHub App can't write pull requests in ${props.owner}. An organization owner can grant Pull requests: write.`
-        : `Your guest token for ${props.owner} can't post reviews. Check it has the repo scope and is authorized for ${props.owner} single sign-on, then remove it in Settings and add it again.`,
+        ? PullReviewPermissionWording.installation(props.owner)
+        : PullReviewPermissionWording.guestToken(props.owner),
       { cause: props.cause },
     );
   }

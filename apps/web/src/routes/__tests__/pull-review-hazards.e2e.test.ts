@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { z } from 'zod';
 import { GithubFeedItems } from './support/github/github-feed-items.ts';
 import { DataReads } from './support/review/data-reads.ts';
 import { ReviewPage } from './support/review/review-page.ts';
@@ -21,6 +22,10 @@ test.beforeEach(async () => {
   await review.reset();
 });
 
+const submissionSchema = z.object({
+  event: z.string(),
+  idempotencyKey: z.string(),
+});
 const movedHead = 'b2c3d4e5f60718293a4b5c6d7e8f9012345678a1';
 const reviewsRoute = '**/integrations/github/pulls/*/reviews';
 
@@ -176,6 +181,56 @@ test('a lost answer keeps the key, so sending again cannot post twice', async ()
     body: 'did this land?',
   });
   expect(await review.posted()).toHaveLength(1);
+});
+
+test('an unknown outcome after a pending answer lets the person start a fresh review on reopening', async () => {
+  await review.open(reviewRequest);
+  const sent: z.infer<typeof submissionSchema>[] = [];
+  const refusals = [
+    { status: 409, code: 'REVIEW_IN_PROGRESS' },
+    { status: 503, code: 'REVIEW_OUTCOME_UNKNOWN' },
+  ];
+  await page.route(reviewsRoute, async (route) => {
+    sent.push(submissionSchema.parse(route.request().postDataJSON()));
+    const refusal = refusals.shift();
+    if (refusal === undefined) {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: refusal.status,
+      json: {
+        code: refusal.code,
+        message: `Mission Control said ${refusal.code}.`,
+      },
+    });
+  });
+
+  await review.bar().getByRole('button', { name: 'Comment' }).click();
+  const dialog = review.dialog();
+  await dialog.getByLabel('Review comment').fill('first words');
+  await review.confirm('Comment').click();
+  await expect(dialog.getByRole('alert')).toContainText('REVIEW_IN_PROGRESS');
+  await review.confirm('Comment').click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'REVIEW_OUTCOME_UNKNOWN',
+  );
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await review.bar().getByRole('button', { name: 'Approve' }).click();
+  await expect(dialog.getByLabel('Review comment')).toHaveValue('');
+  await expect(dialog.getByLabel('Review comment')).not.toHaveAttribute(
+    'readonly',
+    '',
+  );
+  await review.confirm('Approve').click();
+  await expect(review.dialog()).toHaveCount(0);
+  await page.unroute(reviewsRoute);
+
+  expect(sent[1]?.idempotencyKey).toBe(sent[0]?.idempotencyKey);
+  expect(sent[2]).toMatchObject({ event: 'APPROVE' });
+  expect(sent[2]?.idempotencyKey).not.toBe(sent[0]?.idempotencyKey);
 });
 
 test('a signed-out post sends the person to sign in and back to the pull request', async () => {

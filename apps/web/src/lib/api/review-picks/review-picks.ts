@@ -27,6 +27,11 @@ export const httpReviewPicksPropsSchema = z.object({
 
 export type HttpReviewPicksProps = z.input<typeof httpReviewPicksPropsSchema>;
 
+const pullIdSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .describe('Mission Control refuses pull ids longer than this.');
 const refusalBodySchema = z.object({ resetsAt: z.coerce.date().optional() });
 const retryAfterSchema = z.coerce.number().int().positive();
 
@@ -59,7 +64,7 @@ export class HttpReviewPicks implements ReviewPicksClient {
   }
 
   async read(pullId: string): Promise<ReviewPicksReport> {
-    const path = `review-picks/${encodeURIComponent(z.string().min(1).parse(pullId))}`;
+    const path = `review-picks/${encodeURIComponent(pullIdSchema.parse(pullId))}`;
     const response = await this.fetcher(this.endpoint.url(path), {
       credentials: 'include',
       headers: { accept: 'application/json' },
@@ -87,13 +92,20 @@ export class HttpReviewPicks implements ReviewPicksClient {
   }
 
   async reEvaluate(pullId: string): Promise<ReviewPicksQueued> {
-    const path = `review-picks/${encodeURIComponent(z.string().min(1).parse(pullId))}/re-evaluate`;
+    const path = `review-picks/${encodeURIComponent(pullIdSchema.parse(pullId))}/re-evaluate`;
     const response = await this.fetcher(this.endpoint.url(path), {
       method: 'POST',
       credentials: 'include',
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(this.timeoutMs),
     });
+    if (response.ok && response.status !== 202) {
+      throw new MissionControlError({
+        path,
+        status: response.status,
+        message: 'Mission Control did not queue the re-evaluation',
+      });
+    }
     const refused = response.ok ? null : response.clone();
     try {
       return await this.endpoint.read({

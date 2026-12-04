@@ -70,3 +70,32 @@ describe('RecordedPullReviewSubmissions when bookkeeping fails after GitHub answ
     ).rejects.toMatchObject({ code: 'REVIEW_NOT_PERMITTED' });
   });
 });
+
+describe('RecordedPullReviewSubmissions when the bookkeeping report itself fails', () => {
+  it('still answers a posted review when the logger throws while reporting a lost record', async () => {
+    const setup = new PullReviewSubmissionsSetup();
+    setup.records.finishFailure = new Error('database down');
+    setup.loggerFailure = new Error('logger down');
+    const submitter = await setup.submitter();
+
+    await expect(
+      submitter.submit(PullReviewSubmissionsSetup.input()),
+    ).resolves.toMatchObject({ state: 'APPROVED', url: postedReview.url });
+  });
+
+  it('still answers the translated error when the logger throws while reporting a lost failed record', async () => {
+    const setup = new PullReviewSubmissionsSetup();
+    setup.ownedWriter.failure = new PullRequestReviewRefusedError({
+      repository,
+      reason: 'other',
+      message: 'Unprocessable',
+    });
+    setup.records.finishFailure = new Error('database down');
+    setup.loggerFailure = new Error('logger down');
+    const submitter = await setup.submitter();
+
+    await expect(
+      submitter.submit(PullReviewSubmissionsSetup.input()),
+    ).rejects.toMatchObject({ statusCode: 422, code: 'REVIEW_REFUSED' });
+  });
+});

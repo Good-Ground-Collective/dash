@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpPullDetails } from '#lib/api/pull-details/pull-details.ts';
-import { htmlSanitizer } from '#lib/pull-view/allowlist-html-sanitizer.ts';
+import { htmlSanitizer } from '#lib/server/pull-view/allowlist-html-sanitizer.ts';
 import type { PullLiveState } from '#lib/pull-view/pull-view-types.ts';
 
 const liveUnavailable =

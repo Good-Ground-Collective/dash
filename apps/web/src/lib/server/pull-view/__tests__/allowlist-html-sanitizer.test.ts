@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AllowlistHtmlSanitizer } from '#lib/pull-view/allowlist-html-sanitizer.ts';
+import { AllowlistHtmlSanitizer } from '#lib/server/pull-view/allowlist-html-sanitizer.ts';
 
 const sanitizer = new AllowlistHtmlSanitizer();
 
