@@ -14,6 +14,10 @@ export {
   knownHarnesses,
 } from '#src/messages/agent-heartbeat.js';
 export {
+  type AgentQuestion,
+  agentQuestion,
+} from '#src/messages/agent-question.js';
+export {
   type BenchCommand,
   benchCommand,
 } from '#src/messages/bench-command.js';

@@ -1,8 +1,11 @@
 import { z } from 'zod';
 
 import { MessageDefinition } from '#src/envelope/message-definition.js';
-
-const identifier = z.string().min(1).max(256);
+import {
+  harnessName,
+  identifier,
+  knownHarnesses,
+} from '#src/messages/agent-identifiers.js';
 
 /** The statuses a heartbeat can carry. Exactly one applies at a time; the README defines each. */
 export const agentHeartbeatStatuses = [
@@ -15,8 +18,7 @@ export const agentHeartbeatStatuses = [
   'error',
 ] as const;
 
-/** Harnesses Dash knows about. `harness` also accepts any other lowercase dotted or dashed name. */
-export const knownHarnesses = ['claude-code', 'codex'] as const;
+export { knownHarnesses };
 
 /** What an agent is doing right now, sent by a harness hook on every state change. */
 export const agentHeartbeat = new MessageDefinition({
@@ -54,14 +56,9 @@ export const agentHeartbeat = new MessageDefinition({
       })
       .optional()
       .describe('What kind of agent this is.'),
-    harness: z
-      .string()
-      .max(64)
-      .regex(/^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/)
-      .meta({ examples: [...knownHarnesses] })
-      .describe(
-        'The harness that sent the heartbeat. An open enum: a known value such as `claude-code`, or any lowercase dotted or dashed name.',
-      ),
+    harness: harnessName.describe(
+      'The harness that sent the heartbeat. An open enum: a known value such as `claude-code`, or any lowercase dotted or dashed name.',
+    ),
     status: z
       .enum(agentHeartbeatStatuses)
       .describe('Exactly one status; the package README defines each.'),

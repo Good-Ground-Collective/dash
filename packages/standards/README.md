@@ -63,6 +63,8 @@ One difference to know about: go-jsonschema reads `emittedAt` as a `time.Time`, 
 
 Another: the generated `bench.config` struct checks only that `watchList` holds at most 256 names, not that each name is 1 to 256 characters long. The daemon must reject an empty or overlong watch name itself.
 
+Likewise, the generated `AgentQuestionV1` struct accepts `null` for `questions` and `options` because the generator skips the minimum check on a null array. A Go reader must check `len(Questions) >= 1` and `len(Options) >= 2` itself.
+
 ### Shared fixtures
 
 `fixtures/<kind>.v<major>/valid/` and `fixtures/<kind>.v<major>/invalid/` hold JSON messages that the Zod tests, the JSON Schema and the Go test (`go/fixtures_test.go`) must all accept or all reject. That is what shows the two sides agree, rather than only that both generators ran. The Go test also re-encodes each valid message and checks it kept every known field's value. Add fixtures for every new message, and a case to `decoders` in `go/fixtures_test.go`; the Go test fails for a schema without both.
@@ -122,6 +124,64 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 ### The `seq` rule
 
 `seq` keeps increasing for the whole life of a `sessionId`, including after `claude --resume`, which keeps the session ID. A hook persists the last `seq` per session and continues from there, so a resumed session never reuses a number. Mission Control drops a heartbeat whose `(sessionId, seq)` it has already stored. Subagents share their parent's `sessionId`, so the parent and its subagents draw from one `seq` counter. Hooks run as separate processes, and a single agent's parallel tool calls fire hooks at the same moment too, so a writer must increment the counter atomically, for example under a lock file; a plain read-then-write can hand two heartbeats the same `seq`, and the second is dropped as a duplicate. The schema checks only that `seq` is a non-negative integer.
+
+## Agent questions
+
+`agent.question` (`agentQuestion`) is what an agent writes to its mailbox outbox when it wants a person and the person may be away from the terminal. It carries an `AskUserQuestion` faithfully: several questions, options with descriptions and previews, and multi-select. The `question` field on `agent.heartbeat` can't do that and stays a summary for the board.
+
+| Field       | Required | What it holds                                                                                                          |
+| ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `sessionId` | yes      | The harness session. A subagent carries its parent's session ID                                                        |
+| `agentId`   | no       | Set only for a subagent                                                                                                |
+| `harness`   | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters     |
+| `links`     | no       | `{ repository?, branch?, ticket?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
+| `context`   | yes      | Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it asks        |
+| `questions` | yes      | One to four questions, below                                                                                           |
+| `blocking`  | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                   |
+| `toolUseId` | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                              |
+
+Each entry of `questions`:
+
+| Field         | Required | What it holds                                                                               |
+| ------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `question`    | yes      | The question, complete                                                                      |
+| `header`      | yes      | A short label shown as a chip                                                               |
+| `multiSelect` | no       | `true` when more than one option can be selected. Defaults to `false`                       |
+| `options`     | yes      | Two to four `{ label, description?, preview? }`. `preview` is content to compare options by |
+| `recommended` | no       | The agent's suggested answer: one option `label` of this question                           |
+
+The envelope's `id` is the question's ID, which an `agent.answer` refers back to, and `emittedAt` is when it was asked. The payload doesn't repeat them.
+
+### Limits
+
+| Field                               | Limit            |
+| ----------------------------------- | ---------------- |
+| `questions`                         | 1 to 4 entries   |
+| `questions[].options`               | 2 to 4 entries   |
+| `context`                           | 4,000 characters |
+| `questions[].question`              | 2,000 characters |
+| `questions[].header`                | 30 characters    |
+| `questions[].options[].label`       | 200 characters   |
+| `questions[].options[].description` | 500 characters   |
+| `questions[].options[].preview`     | 4,000 characters |
+| `questions[].recommended`           | 200 characters   |
+| `sessionId`, `agentId`, `toolUseId` | 256 characters   |
+| `links.repository`, `links.branch`  | 256 characters   |
+| `links.ticket`, `links.pullRequest` | 512 characters   |
+
+Strings are at least one character, and limits count UTF-16 code units as described under [Length limits](#length-limits).
+
+The question and option counts are the hard limits of Claude Code's `AskUserQuestion` tool (checked against Claude Code 2.1.337). The tool describes `header` as "max 12 chars" but doesn't enforce it. The schema allows 30, so a hook that converts a real tool call never rejects one.
+
+### Rules consumers check
+
+The schema can't express these, because wire schemas use no `refine`. A writer must follow them and a consumer must check them:
+
+- `questions[].recommended`, when present, equals one of that question's option `label`s. An `agent.answer` likewise selects only labels the question offered.
+- Each `question` text is unique within the message, and each option `label` is unique within its question. `AskUserQuestion` requires both.
+- The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
+
+An optional attachment field may be added later as a minor version. Readers strip fields they don't know, so a reader of `1.0` still reads such a message.
 
 ## Agent answers
 
