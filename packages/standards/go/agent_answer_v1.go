@@ -31,7 +31,9 @@ type AgentAnswerV1Payload struct {
 	AnsweredIn AgentAnswerV1PayloadAnsweredIn `json:"answeredIn"`
 
 	// One entry per question, in order. Empty unless `outcome` is `answered`;
-	// consumers check this.
+	// consumers check this. An entry with `selected: []` and no `other` is a skipped
+	// question, valid and kept so the list stays one entry per question; consumers
+	// accept it.
 	Answers []AgentAnswerV1PayloadAnswersElem `json:"answers"`
 
 	// `answered` when a person answered. `withdrawn` when the agent no longer needs
@@ -124,6 +126,13 @@ func (j *AgentAnswerV1PayloadAnswersElem) UnmarshalJSON(value []byte) error {
 	}
 	if len(plain.Selected) > 4 {
 		return fmt.Errorf("field %s length: must be <= %d", "selected", 4)
+	}
+	for _, label := range plain.Selected {
+		if n := utf8.RuneCountInString(label); n < 1 {
+			return fmt.Errorf("field %s item length: must be >= %d", "selected", 1)
+		} else if n > 200 {
+			return fmt.Errorf("field %s item length: must be <= %d", "selected", 200)
+		}
 	}
 	*j = AgentAnswerV1PayloadAnswersElem(plain)
 	return nil

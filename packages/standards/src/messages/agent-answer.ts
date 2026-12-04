@@ -68,7 +68,7 @@ export const agentAnswer = new MessageDefinition({
       )
       .max(4)
       .describe(
-        'One entry per question, in order. Empty unless `outcome` is `answered`; consumers check this.',
+        'One entry per question, in order. Empty unless `outcome` is `answered`; consumers check this. An entry with `selected: []` and no `other` is a skipped question, valid and kept so the list stays one entry per question; consumers accept it.',
       ),
   }),
 });
