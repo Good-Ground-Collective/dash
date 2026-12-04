@@ -1,0 +1,186 @@
+import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
+
+import type {
+  AgentAnswerMessage,
+  AgentQuestionRecord,
+} from '#src/questions/contracts/agent-question-record.ts';
+import type {
+  MarkDeliveredResult,
+  QuestionTransitionResult,
+  RecordQuestionResult,
+} from '#src/questions/contracts/agent-question-results.ts';
+import type { AgentQuestionAnsweredIn } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
+import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import {
+  agentQuestionClaimLimit,
+  type AgentQuestionRepository,
+} from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+
+/** Agent questions held in memory, with the same rules as the Postgres repository. */
+export class InMemoryAgentQuestions implements AgentQuestionRepository {
+  private readonly stored = new Map<string, AgentQuestionRecord>();
+
+  async record(props: {
+    id: string;
+    principalId: string;
+    sessionId: string;
+    agentId: string | null;
+    needsYouItemId: string | null;
+    message: AgentQuestion;
+  }): Promise<RecordQuestionResult> {
+    const existing = this.stored.get(props.id);
+    if (existing !== undefined) {
+      return existing.principalId === props.principalId
+        ? { kind: 'existing', question: existing }
+        : { kind: 'held_by_other_principal' };
+    }
+
+    const question: AgentQuestionRecord = {
+      id: props.id,
+      principalId: props.principalId,
+      sessionId: props.sessionId,
+      agentId: props.agentId,
+      needsYouItemId: props.needsYouItemId,
+      message: props.message,
+      status: 'open',
+      answer: null,
+      answeredIn: null,
+      answeredByUserId: null,
+      openedAt: new Date(),
+      answeredAt: null,
+      deliveredAt: null,
+      closedAt: null,
+    };
+    this.stored.set(props.id, question);
+    return { kind: 'recorded', question };
+  }
+
+  async find(id: string): Promise<AgentQuestionRecord | null> {
+    return this.stored.get(id) ?? null;
+  }
+
+  async findForPrincipal(
+    id: string,
+    principalId: string,
+  ): Promise<AgentQuestionRecord | null> {
+    const question = this.stored.get(id);
+    return question?.principalId === principalId ? question : null;
+  }
+
+  async answer(
+    id: string,
+    answer: AgentAnswerMessage,
+    userId: string,
+  ): Promise<QuestionTransitionResult> {
+    return this.changeOpen(id, {
+      status: 'answered',
+      answer,
+      answeredIn: 'dash',
+      answeredByUserId: userId,
+      answeredAt: new Date(),
+    });
+  }
+
+  async close(
+    id: string,
+    outcome: AgentQuestionOutcome,
+    answeredIn: AgentQuestionAnsweredIn | null,
+    answer?: AgentAnswerMessage,
+  ): Promise<QuestionTransitionResult> {
+    const now = new Date();
+    return this.changeOpen(id, {
+      status: outcome,
+      answeredIn,
+      answer: answer ?? null,
+      answeredAt: outcome === 'answered' ? now : null,
+      closedAt: now,
+    });
+  }
+
+  async cancelSession(
+    principalId: string,
+    sessionId: string,
+  ): Promise<AgentQuestionRecord[]> {
+    const cancelled: AgentQuestionRecord[] = [];
+    for (const question of this.stored.values()) {
+      if (
+        question.principalId === principalId &&
+        question.sessionId === sessionId &&
+        question.status === 'open'
+      ) {
+        const changed = {
+          ...question,
+          status: 'cancelled' as const,
+          closedAt: new Date(),
+        };
+        this.stored.set(question.id, changed);
+        cancelled.push(changed);
+      }
+    }
+    return cancelled;
+  }
+
+  async claimAnswered(principalId: string): Promise<AgentQuestionRecord[]> {
+    return [...this.stored.values()]
+      .filter(
+        (question) =>
+          question.principalId === principalId &&
+          question.status === 'answered' &&
+          question.answeredIn === 'dash',
+      )
+      .sort(
+        (left, right) =>
+          (left.answeredAt?.getTime() ?? 0) -
+            (right.answeredAt?.getTime() ?? 0) ||
+          left.id.localeCompare(right.id),
+      )
+      .slice(0, agentQuestionClaimLimit);
+  }
+
+  async markDelivered(
+    principalId: string,
+    ids: readonly string[],
+  ): Promise<MarkDeliveredResult> {
+    const delivered: AgentQuestionRecord[] = [];
+    const ignoredIds: string[] = [];
+    for (const id of ids) {
+      const question = this.stored.get(id);
+      if (
+        question?.principalId !== principalId ||
+        question.status !== 'answered' ||
+        question.answeredIn !== 'dash'
+      ) {
+        ignoredIds.push(id);
+        continue;
+      }
+
+      const now = new Date();
+      const changed = {
+        ...question,
+        status: 'delivered' as const,
+        deliveredAt: now,
+        closedAt: now,
+      };
+      this.stored.set(id, changed);
+      delivered.push(changed);
+    }
+    return { delivered, ignoredIds };
+  }
+
+  private changeOpen(
+    id: string,
+    changes: Partial<AgentQuestionRecord>,
+  ): QuestionTransitionResult {
+    const question = this.stored.get(id);
+    if (question === undefined) {
+      return { kind: 'not_found' };
+    }
+    if (question.status !== 'open') {
+      return { kind: 'not_open', question };
+    }
+
+    const changed = { ...question, ...changes };
+    this.stored.set(id, changed);
+    return { kind: 'changed', question: changed };
+  }
+}
