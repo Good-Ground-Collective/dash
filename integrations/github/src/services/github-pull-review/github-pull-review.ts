@@ -3,6 +3,7 @@ import {
   PullRequestRateLimitedError,
   PullRequestReviewForbiddenError,
   PullRequestReviewRefusedError,
+  PullRequestReviewUnreadableError,
   type PullRequestReviewSubmission,
   pullRequestReviewSubmissionSchema,
   type PullRequestReviewWriter,
@@ -13,6 +14,7 @@ import { z } from 'zod';
 import {
   type GithubReviewFailure,
   githubPostedReviewSchema,
+  githubRepositoryPathSchema,
   githubReviewFailureSchema,
 } from '#src/contracts/github-pull-review/github-pull-review-response.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
@@ -42,11 +44,9 @@ export class GithubPullReview implements PullRequestReviewWriter {
     submission: PullRequestReviewSubmission,
   ): Promise<SubmittedPullRequestReview> {
     const parsed = pullRequestReviewSubmissionSchema.parse(submission);
-    const [owner = '', repo = ''] = parsed.repository.split('/');
     const review = {
       headers: GithubUserCalls.bearer(parsed),
-      owner,
-      repo,
+      ...githubRepositoryPathSchema.parse(parsed.repository),
       pull_number: parsed.number,
       event: parsed.event,
       commit_id: parsed.commitSha,
@@ -61,7 +61,14 @@ export class GithubPullReview implements PullRequestReviewWriter {
       ),
     );
 
-    return githubPostedReviewSchema.parse(data);
+    const posted = githubPostedReviewSchema.safeParse(data);
+    if (!posted.success) {
+      throw new PullRequestReviewUnreadableError({
+        repository: parsed.repository,
+        cause: posted.error,
+      });
+    }
+    return posted.data;
   }
 
   /** A spent budget comes first, then 403, 404 and 422 by what GitHub says. A 401 and anything else pass through. */
@@ -85,30 +92,30 @@ export class GithubPullReview implements PullRequestReviewWriter {
         });
       }
       const failure = githubReviewFailureSchema.safeParse(error);
-      if (failure.success) {
-        GithubPullReview.refuse({
-          submission,
-          failure: failure.data,
-          now,
-          error,
-        });
-      }
-      throw error;
+      const refusal = failure.success
+        ? GithubPullReview.refusalOf({
+            submission,
+            failure: failure.data,
+            now,
+            error,
+          })
+        : null;
+      throw refusal ?? error;
     }
   }
 
-  /** Throws the typed refusal for a 403, 404 or 422, and returns for any other status. */
-  private static refuse(props: {
+  /** The typed refusal for a 403, 404 or 422, or null for any other status. */
+  private static refusalOf(props: {
     submission: PullRequestReviewSubmission;
     failure: GithubReviewFailure;
     now: Date;
     error: unknown;
-  }): void {
+  }): Error | null {
     const { submission, failure, now, error } = props;
     const { repository } = submission;
 
     if (failure.status === 403) {
-      throw new PullRequestReviewForbiddenError({
+      return new PullRequestReviewForbiddenError({
         repository,
         missingPermission:
           /Resource not accessible by integration/iu.test(failure.text) ||
@@ -117,23 +124,23 @@ export class GithubPullReview implements PullRequestReviewWriter {
       });
     }
     if (failure.status === 404) {
-      throw new PullRequestNotFoundError({
+      return new PullRequestNotFoundError({
         repository,
         number: submission.number,
       });
     }
     if (failure.status !== 422) {
-      return;
+      return null;
     }
     if (/spammed|too quickly/iu.test(failure.text)) {
       const waitSeconds = failure.retryAfterSeconds ?? spamWaitSeconds;
-      throw new PullRequestRateLimitedError({
+      return new PullRequestRateLimitedError({
         repository,
         resetAt: new Date(now.getTime() + waitSeconds * 1000),
         cause: error,
       });
     }
-    throw new PullRequestReviewRefusedError({
+    return new PullRequestReviewRefusedError({
       repository,
       reason: /own pull request/iu.test(failure.text)
         ? 'own-pull-request'

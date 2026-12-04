@@ -4,6 +4,7 @@ import {
   PullRequestRateLimitedError,
   PullRequestReviewForbiddenError,
   PullRequestReviewRefusedError,
+  PullRequestReviewUnreadableError,
 } from '@dash/integrations-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
@@ -14,7 +15,7 @@ import {
   postedReview,
   reviewsPath,
   submission,
-} from '#src/__tests__/support/pull-review/fake-github-reviews.ts';
+} from '#src/services/github-pull-review/__tests__/support/fake-github-reviews.ts';
 
 const now = new Date('2026-12-03T10:00:00Z');
 
@@ -196,6 +197,7 @@ describe('GithubPullReview submit when GitHub forbids the review', () => {
     expect(error).toBeInstanceOf(PullRequestReviewForbiddenError);
     expect(error).toMatchObject({
       missingPermission: answer.missingPermission,
+      repository: 'acme-labs/api',
     });
   });
 });
@@ -260,4 +262,20 @@ describe('GithubPullReview submit when GitHub will not take the review', () => {
       });
     },
   );
+});
+
+describe('GithubPullReview submit when GitHub posts a review it cannot read', () => {
+  it('rejects as unreadable after exactly one post', async () => {
+    const { submitted_at: _omitted, ...unreadable } = postedReview;
+    const reviews = new FakeGithubReviews({ status: 200, body: unreadable });
+
+    const error = await reviews
+      .writer()
+      .submit(submission)
+      .catch((thrown: Error) => thrown);
+
+    expect(error).toBeInstanceOf(PullRequestReviewUnreadableError);
+    expect(error).toMatchObject({ repository: 'acme-labs/api' });
+    expect(reviews.posts).toHaveLength(1);
+  });
 });

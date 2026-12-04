@@ -149,14 +149,14 @@ export class PullRequestForbiddenError extends Error {
   }
 }
 
-/** The provider is limiting how fast the credential in use may call it, so the pull request can be read again after `resetAt`. */
+/** The provider is limiting how fast the credential in use may call it, so the call can be made again after `resetAt`. */
 export class PullRequestRateLimitedError extends Error {
   override name = 'PullRequestRateLimitedError';
   readonly resetAt: Date;
 
   constructor(props: { repository: string; resetAt: Date; cause?: unknown }) {
     super(
-      `The provider is rate-limiting reads of ${props.repository} until ${props.resetAt.toISOString()}`,
+      `The provider is rate-limiting calls about pull requests of ${props.repository} until ${props.resetAt.toISOString()}`,
       { cause: props.cause },
     );
     this.resetAt = props.resetAt;
@@ -166,6 +166,7 @@ export class PullRequestRateLimitedError extends Error {
 /** The provider refused to take a review from the person's token. `missingPermission` is true when the token lacks the permission to review pull requests, false when GitHub gave no such reason. */
 export class PullRequestReviewForbiddenError extends Error {
   override name = 'PullRequestReviewForbiddenError';
+  readonly repository: string;
   readonly missingPermission: boolean;
 
   constructor(props: {
@@ -176,6 +177,7 @@ export class PullRequestReviewForbiddenError extends Error {
     super(`The token may not review pull requests of ${props.repository}`, {
       cause: props.cause,
     });
+    this.repository = props.repository;
     this.missingPermission = props.missingPermission;
   }
 }
@@ -195,6 +197,20 @@ export class PullRequestReviewRefusedError extends Error {
     super(props.message, { cause: props.cause });
     this.repository = props.repository;
     this.reason = props.reason;
+  }
+}
+
+/** The provider accepted the review, so it is posted, but its answer could not be read. It must not be retried, because a second post would be a second review. */
+export class PullRequestReviewUnreadableError extends Error {
+  override name = 'PullRequestReviewUnreadableError';
+  readonly repository: string;
+
+  constructor(props: { repository: string; cause?: unknown }) {
+    super(
+      `The review on ${props.repository} was posted, but the provider's answer could not be read`,
+      { cause: props.cause },
+    );
+    this.repository = props.repository;
   }
 }
 

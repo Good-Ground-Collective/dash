@@ -1,6 +1,13 @@
 import { submittedPullRequestReviewSchema } from '@dash/integrations-core';
 import { z } from 'zod';
 
+/** Splits a repository's full name into the owner and name GitHub's paths take. */
+export const githubRepositoryPathSchema = z
+  .string()
+  .transform((fullName) => fullName.split('/'))
+  .pipe(z.tuple([z.string().min(1), z.string().min(1)]))
+  .transform(([owner, repo]) => ({ owner, repo }));
+
 /** The review GitHub answers a post with. */
 export const githubPostedReviewSchema = z
   .object({

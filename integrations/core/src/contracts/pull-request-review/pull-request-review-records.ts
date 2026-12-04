@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
+import { pullRequestReviewStateSchema } from '#src/contracts/pull-request-details/pull-request-details-records.ts';
 import {
   pullRequestNumberSchema,
-  repositorySchema,
-} from '#src/contracts/pull-request-details/pull-request-identity.ts';
+  repositoryFullNameSchema,
+} from '#src/contracts/pull-request/pull-request-identity.ts';
 
 export const pullRequestReviewEventSchema = z
   .enum(['APPROVE', 'REQUEST_CHANGES', 'COMMENT'])
@@ -16,7 +17,7 @@ export const pullRequestReviewSubmissionSchema = z
       .string()
       .min(1)
       .describe('The person’s own token, in the clear, for this post only.'),
-    repository: repositorySchema,
+    repository: repositoryFullNameSchema,
     number: pullRequestNumberSchema,
     event: pullRequestReviewEventSchema,
     body: z
@@ -48,7 +49,7 @@ export const pullRequestReviewSubmissionSchema = z
 
 export const submittedPullRequestReviewSchema = z.object({
   id: z.string().min(1),
-  state: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED']),
+  state: pullRequestReviewStateSchema.exclude(['DISMISSED']),
   url: z.url(),
   submittedAt: z.iso.datetime({ offset: true }),
 });

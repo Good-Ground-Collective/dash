@@ -10,7 +10,8 @@ import type {
  * request or the token can’t see its repository, `PullRequestReviewForbiddenError` when the
  * token lacks the permission to review, `PullRequestRateLimitedError` when the provider is
  * limiting the person’s calls, and `PullRequestReviewRefusedError` when the provider won’t
- * take the review.
+ * take the review. Rejects with `PullRequestReviewUnreadableError` when the provider
+ * accepted the review but its answer could not be read: the review is posted, so don't retry.
  */
 export interface PullRequestReviewWriter {
   submit(

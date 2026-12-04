@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const repositorySchema = z
+export const repositoryFullNameSchema = z
   .string()
   .regex(/^[^/\s]+\/[^/\s]+$/u)
   .describe('The repository’s full name, such as `acme/app`.');
