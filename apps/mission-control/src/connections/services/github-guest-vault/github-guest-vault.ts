@@ -1,11 +1,15 @@
 import { SealedTokenError } from '#src/connections/errors.ts';
 import type {
   GithubGuestRepository,
+  RecordedReviewAccess,
   StoredGithubGuest,
 } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 import type { TokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 
 const fineGrainedPrefix = 'github_pat_';
+
+/** Whether a guest token may post pull request reviews: `unknown` until a review is tried, then what GitHub answered. */
+export type ReviewAccess = 'unknown' | RecordedReviewAccess;
 
 /** What the vault may say about a stored guest connection: it opens the token only to read its kind, and exposes no token material. */
 export interface HeldGithubGuest {
@@ -14,18 +18,20 @@ export interface HeldGithubGuest {
   viewerLogin: string;
   lastFour: string;
   fineGrained: boolean;
+  reviewAccess: ReviewAccess;
   expiresAt: string | null;
   checkedAt: string;
   connectedAt: string;
 }
 
-/** A guest connection's token in the clear, for reading GitHub and for nothing else. */
+/** A guest connection's token in the clear, for reading and reviewing on GitHub and for nothing else. */
 export interface OpenedGithubGuest {
   organization: string;
+  viewerLogin: string;
   token: string;
 }
 
-/** Keeps each GitHub guest token sealed at rest, and opens it to read GitHub and to tell a fine-grained token kept from before. */
+/** Keeps each GitHub guest token sealed at rest, remembers whether it may post reviews, and opens it to read and review on GitHub and to tell a fine-grained token kept from before. */
 export interface GithubGuestVault {
   /** Seals and stores the token as a new connection of `userId`. Null when that organization is already stored. */
   hold(props: {
@@ -38,6 +44,15 @@ export interface GithubGuestVault {
   list(props: { userId: string }): Promise<HeldGithubGuest[]>;
   /** The token, or null when there is no such guest connection or its token no longer opens, as after the guest token secret changed: the person adds the organization again. */
   open(props: { connectionId: string }): Promise<OpenedGithubGuest | null>;
+  /** What is known of whether the token may post reviews, with the account it acts as. Null when there is no such guest connection. */
+  reviewAccess(props: {
+    connectionId: string;
+  }): Promise<{ viewerLogin: string; reviewAccess: ReviewAccess } | null>;
+  /** Remembers what a review attempt showed, as of now. */
+  recordReviewAccess(props: {
+    connectionId: string;
+    access: RecordedReviewAccess;
+  }): Promise<void>;
   /** False when `userId` has no such guest connection. */
   discard(props: { userId: string; connectionId: string }): Promise<boolean>;
 }
@@ -91,6 +106,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
     try {
       return {
         organization: stored.organization,
+        viewerLogin: stored.viewerLogin,
         token: this.cipher.open({
           sealed: stored.sealedToken,
           context: SealedGithubGuestVault.context(stored.connectionId),
@@ -102,6 +118,25 @@ export class SealedGithubGuestVault implements GithubGuestVault {
       }
       throw error;
     }
+  }
+
+  async reviewAccess(props: {
+    connectionId: string;
+  }): Promise<{ viewerLogin: string; reviewAccess: ReviewAccess } | null> {
+    const stored = await this.guests.find(props);
+    return stored === null
+      ? null
+      : {
+          viewerLogin: stored.viewerLogin,
+          reviewAccess: stored.reviewAccess ?? 'unknown',
+        };
+  }
+
+  async recordReviewAccess(props: {
+    connectionId: string;
+    access: RecordedReviewAccess;
+  }): Promise<void> {
+    await this.guests.recordReviewAccess({ ...props, at: new Date() });
   }
 
   async discard(props: {
@@ -118,6 +153,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
       viewerLogin: stored.viewerLogin,
       lastFour: stored.lastFour,
       fineGrained: this.isFineGrained(stored),
+      reviewAccess: stored.reviewAccess ?? 'unknown',
       expiresAt: stored.expiresAt,
       checkedAt: stored.checkedAt,
       connectedAt: stored.connectedAt,

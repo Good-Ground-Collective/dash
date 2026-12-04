@@ -30,6 +30,7 @@ class Source {
   constructor() {
     this.tokens.tokens.set(guestId, {
       organization: 'acme',
+      viewerLogin: 'ada',
       token: guestFixtureToken,
     });
   }
@@ -129,6 +130,7 @@ describe('GuestGithubSource in the reconcile', () => {
     harness.records.add(Source.target());
     harness.guestTokens.tokens.set(guestId, {
       organization: 'acme',
+      viewerLogin: 'ada',
       token: guestFixtureToken,
     });
 
@@ -150,6 +152,7 @@ describe('GuestGithubSource in the reconcile', () => {
     harness.records.add(Source.target());
     harness.guestTokens.tokens.set(guestId, {
       organization: 'acme',
+      viewerLogin: 'ada',
       token: guestFixtureToken,
     });
     harness.guestFeed.failure = new GuestTokenRejectedError({

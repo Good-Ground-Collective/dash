@@ -49,6 +49,7 @@ describe('SealedGithubGuestVault', () => {
 
     expect(await vault.open({ connectionId: held.connectionId })).toEqual({
       organization: 'acme-widgets',
+      viewerLogin: 'ada-example',
       token: fakeGuestToken,
     });
     expect(await vault.list({ userId: ada })).toEqual([
@@ -58,6 +59,7 @@ describe('SealedGithubGuestVault', () => {
         viewerLogin: 'ada-example',
         lastFour: 'wxyz',
         fineGrained: false,
+        reviewAccess: 'unknown',
         expiresAt: '2026-12-31T00:00:00.000Z',
         checkedAt: expect.any(String),
         connectedAt: expect.any(String),
@@ -91,6 +93,38 @@ describe('SealedGithubGuestVault', () => {
     expect(await Held.hold(vault, grace)).toMatchObject({
       organization: 'acme-widgets',
     });
+  });
+});
+
+describe('SealedGithubGuestVault review access', () => {
+  it('starts unknown, remembers what a review attempt showed, and starts again when the token is held again', async () => {
+    const vault = Held.vault();
+    const held = await Held.hold(vault);
+    const { connectionId } = held;
+
+    const before = await vault.reviewAccess({ connectionId });
+    await vault.recordReviewAccess({ connectionId, access: 'missing' });
+    const after = await vault.reviewAccess({ connectionId });
+    await vault.discard({ userId: ada, connectionId });
+    const again = await Held.hold(vault);
+
+    expect(before).toEqual({
+      viewerLogin: 'ada-example',
+      reviewAccess: 'unknown',
+    });
+    expect(after).toEqual({
+      viewerLogin: 'ada-example',
+      reviewAccess: 'missing',
+    });
+    expect(again.reviewAccess).toBe('unknown');
+  });
+
+  it('answers null for a connection it does not hold', async () => {
+    expect(
+      await Held.vault().reviewAccess({
+        connectionId: '00000000-0000-4000-8000-000000000099',
+      }),
+    ).toBeNull();
   });
 });
 

@@ -11,6 +11,7 @@ interface HeldGuest {
   organization: string;
   lastFour: string;
   fineGrained: boolean;
+  reviewAccess: 'unknown' | 'missing';
   warning: string | null;
   expiresAt: string | null;
   checkedAt: string;
@@ -33,7 +34,8 @@ const dayMs = 24 * 60 * 60 * 1000;
  * `noscope` as lacking `read:org`, `sso` as not authorized for single sign-on, `elsewhere` as
  * reaching no private repository, and `down` as GitHub not answering. A token containing
  * `broad` is kept with a warning about extra scopes, and `legacy` is kept as a fine-grained
- * token added before guest connections took classic ones. A token containing `soon` is kept with 9 days left and `lapsed` with none; any other is kept
+ * token added before guest connections took classic ones. A token containing `noreviews` is kept
+ * as one Dash has learned can't post reviews. A token containing `soon` is kept with 9 days left and `lapsed` with none; any other is kept
  * with 120 days left, on the synthetic account `ada-example`. `GET /__stub/github-guests`
  * lists the tokens browsers sent, so a test can prove what reached Mission Control.
  */
@@ -98,6 +100,7 @@ export class GithubGuestsStub {
       organization,
       lastFour: token.slice(-4),
       fineGrained: token.includes('legacy'),
+      reviewAccess: token.includes('noreviews') ? 'missing' : 'unknown',
       warning: token.includes('broad')
         ? 'This token also carries workflow, which Dash doesn’t need. Make a token with only repo and read:org to give it less.'
         : null,
@@ -171,6 +174,7 @@ export class GithubGuestsStub {
         lastFour: guest.lastFour,
         fineGrained: guest.fineGrained,
       },
+      reviewAccess: guest.reviewAccess,
       expiresAt: guest.expiresAt,
       checkedAt: guest.checkedAt,
       connectedAt: guest.connectedAt,

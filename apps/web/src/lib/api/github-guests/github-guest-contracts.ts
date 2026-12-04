@@ -21,6 +21,11 @@ export const githubGuestSchema = z.object({
         'Whether it is a fine-grained token kept from before. GitHub gives it no way to read checks, so Settings asks to replace it.',
       ),
   }),
+  reviewAccess: z
+    .enum(['unknown', 'granted', 'missing'])
+    .describe(
+      'Whether the token may post reviews. Unknown until a review is tried with it.',
+    ),
   expiresAt: z.iso
     .datetime({ offset: true })
     .nullable()

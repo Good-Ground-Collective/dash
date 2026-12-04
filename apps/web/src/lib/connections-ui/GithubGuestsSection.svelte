@@ -90,10 +90,10 @@
     <h3 id="github-guests-title">Guest access</h3>
     <p class="muted">
       For organizations you can’t install the app on. Add a classic personal
-      access token of yours, one per organization, and Dash shows what you’re
-      involved in there: review requests, your pull requests, assigned issues
-      and their checks. Dash keeps each token encrypted and never shows it
-      again.
+      access token of yours, one per organization. Dash reads what you’re
+      involved in there (review requests, your pull requests, assigned issues
+      and their checks) and posts the reviews you submit. Dash keeps each token
+      encrypted and never shows it again.
     </p>
   </header>
 
@@ -129,7 +129,14 @@
             {/if}
             {#if guest.token.fineGrained}
               <span class="problem" data-replace-token>
-                Replace with a classic token to see checks
+                Replace with a classic token to see checks. This token can’t
+                post reviews either.
+              </span>
+            {:else if guest.reviewAccess === 'missing'}
+              <span class="problem" data-review-access-missing>
+                This token can’t post reviews. Check it has the repo scope and
+                is authorized for {guest.organization} single sign-on, then remove
+                it here and add it again.
               </span>
             {/if}
           </div>

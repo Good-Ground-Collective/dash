@@ -59,6 +59,7 @@ class Served {
   static async addGuest(harness: GithubFeedHarness): Promise<void> {
     harness.guestTokens.tokens.set(guestId, {
       organization: 'acme',
+      viewerLogin: 'ada',
       token: guestFixtureToken,
     });
     harness.records.add(

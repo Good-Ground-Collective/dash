@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm';
 import {
+  check,
   pgTable,
   text,
   timestamp,
@@ -18,6 +20,10 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
  * database can enforce that. `lastFour` is what the web may show of the token; the token
  * itself never leaves Mission Control. `expiresAt` is when GitHub stops accepting it, null
  * for a token that never expires.
+ *
+ * `reviewAccess` is what Dash learned of whether the token may post pull request reviews, and
+ * `reviewAccessCheckedAt` when it learned it. Null means not learned yet: GitHub offers no way
+ * to read a token's permissions short of trying one.
  */
 export const connectionGithubGuestCredentialTable = pgTable(
   'connection_github_guest_credential',
@@ -33,6 +39,10 @@ export const connectionGithubGuestCredentialTable = pgTable(
     sealedToken: text('sealed_token').notNull(),
     lastFour: text('last_four').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
+    reviewAccess: text('review_access'),
+    reviewAccessCheckedAt: timestamp('review_access_checked_at', {
+      withTimezone: true,
+    }),
     checkedAt: timestamp('checked_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -48,6 +58,10 @@ export const connectionGithubGuestCredentialTable = pgTable(
     uniqueIndex('connection_github_guest_credential_person_org_idx').on(
       table.connectedBy,
       table.organization,
+    ),
+    check(
+      'connection_github_guest_credential_review_access_check',
+      sql`${table.reviewAccess} is null or ${table.reviewAccess} in ('granted', 'missing')`,
     ),
   ],
 );

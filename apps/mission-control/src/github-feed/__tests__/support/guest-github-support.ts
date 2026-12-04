@@ -4,7 +4,10 @@ import type {
   GuestActivityQuery,
 } from '@dash/integrations-core';
 
-import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
+import type {
+  GithubGuestVault,
+  OpenedGithubGuest,
+} from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 
 /** A token no real GitHub issued. */
@@ -31,11 +34,11 @@ export class FakeGuestActivityFeed implements GuestActivityFeed {
 
 /** The tokens of guest connections as the vault would open them; one not set here no longer opens. */
 export class FakeGuestTokens implements Pick<GithubGuestVault, 'open'> {
-  readonly tokens = new Map<string, { organization: string; token: string }>();
+  readonly tokens = new Map<string, OpenedGithubGuest>();
 
   async open(props: {
     connectionId: string;
-  }): Promise<{ organization: string; token: string } | null> {
+  }): Promise<OpenedGithubGuest | null> {
     await Promise.resolve();
     return this.tokens.get(props.connectionId) ?? null;
   }

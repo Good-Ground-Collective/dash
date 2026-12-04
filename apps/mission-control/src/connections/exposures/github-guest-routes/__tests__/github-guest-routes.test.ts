@@ -89,6 +89,7 @@ describe('github guest routes', () => {
       organization: 'acme-widgets',
       viewerLogin: 'ada-example',
       token: { set: true, lastFour: 'wxyz', fineGrained: false },
+      reviewAccess: 'unknown',
       expiresAt: fakeGuestInspection.expiresAt,
       checkedAt: '2026-11-26T12:00:00.000Z',
       connectedAt: '2026-11-26T12:00:00.000Z',

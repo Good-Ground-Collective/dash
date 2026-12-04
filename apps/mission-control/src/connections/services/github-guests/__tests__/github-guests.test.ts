@@ -179,3 +179,23 @@ describe('VaultedGithubGuests warning about extra scopes', () => {
     expect((await guests.add()).warning).toBeNull();
   });
 });
+
+describe('VaultedGithubGuests review access', () => {
+  it('lists a token as unknown until a review attempt records what GitHub answered, and as unknown again once it is added anew', async () => {
+    const guests = new Guests();
+    const first = await guests.add();
+
+    await guests.rows.recordReviewAccess({
+      connectionId: first.id,
+      access: 'missing',
+      at: new Date(),
+    });
+    const afterAttempt = await guests.guests.list({ userId: ada });
+    await guests.guests.remove({ userId: ada, connectionId: first.id });
+    const second = await guests.add();
+
+    expect(first.reviewAccess).toBe('unknown');
+    expect(afterAttempt.guests[0]?.reviewAccess).toBe('missing');
+    expect(second.reviewAccess).toBe('unknown');
+  });
+});

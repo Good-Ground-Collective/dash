@@ -7,6 +7,8 @@ import type { Database } from '#src/platform/services/database/database.ts';
 
 const provider = 'github';
 
+const reviewAccessSchema = z.enum(['granted', 'missing']).nullable();
+
 /** Postgres's unique_violation on the one-organization-per-person index, as node-postgres reports it under Drizzle's query error. */
 const duplicateGuestViolationSchema = z.object({
   cause: z.object({
@@ -14,6 +16,9 @@ const duplicateGuestViolationSchema = z.object({
     constraint: z.literal('connection_github_guest_credential_person_org_idx'),
   }),
 });
+
+/** What a review attempt showed of a guest token. */
+export type RecordedReviewAccess = 'granted' | 'missing';
 
 /** A GitHub guest connection as stored. `sealedToken` opens only with the GitHub guest token secret. */
 export interface StoredGithubGuest {
@@ -23,6 +28,7 @@ export interface StoredGithubGuest {
   sealedToken: string;
   lastFour: string;
   expiresAt: string | null;
+  reviewAccess: RecordedReviewAccess | null;
   checkedAt: string;
   connectedAt: string;
 }
@@ -45,6 +51,12 @@ export interface GithubGuestRepository {
   /** The organizations `userId` connected as a guest, by name. */
   list(props: { userId: string }): Promise<StoredGithubGuest[]>;
   find(props: { connectionId: string }): Promise<StoredGithubGuest | null>;
+  /** Remembers whether the token may post reviews, as of `at`. False when there is no such guest connection. */
+  recordReviewAccess(props: {
+    connectionId: string;
+    access: RecordedReviewAccess;
+    at: Date;
+  }): Promise<boolean>;
   /** Deletes the connection `userId` made, and with it the credential and anything read through it. False when `userId` has no such guest connection. */
   remove(props: { connectionId: string; userId: string }): Promise<boolean>;
 }
@@ -89,6 +101,26 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
       ),
     );
     return row === undefined ? null : GithubGuestRows.stored(row);
+  }
+
+  async recordReviewAccess(props: {
+    connectionId: string;
+    access: RecordedReviewAccess;
+    at: Date;
+  }): Promise<boolean> {
+    const updated = await this.database.orm
+      .update(connectionGithubGuestCredentialTable)
+      .set({ reviewAccess: props.access, reviewAccessCheckedAt: props.at })
+      .where(
+        eq(
+          connectionGithubGuestCredentialTable.connectionId,
+          props.connectionId,
+        ),
+      )
+      .returning({
+        connectionId: connectionGithubGuestCredentialTable.connectionId,
+      });
+    return updated.length > 0;
   }
 
   async remove(props: {
@@ -174,6 +206,7 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
         sealedToken: connectionGithubGuestCredentialTable.sealedToken,
         lastFour: connectionGithubGuestCredentialTable.lastFour,
         expiresAt: connectionGithubGuestCredentialTable.expiresAt,
+        reviewAccess: connectionGithubGuestCredentialTable.reviewAccess,
         checkedAt: connectionGithubGuestCredentialTable.checkedAt,
       })
       .from(connectionTable)
@@ -195,6 +228,7 @@ interface GithubGuestRow {
   sealedToken: string;
   lastFour: string;
   expiresAt: Date | null;
+  reviewAccess: string | null;
   checkedAt: Date;
 }
 
@@ -207,6 +241,7 @@ class GithubGuestRows {
       sealedToken: row.sealedToken,
       lastFour: row.lastFour,
       expiresAt: row.expiresAt?.toISOString() ?? null,
+      reviewAccess: reviewAccessSchema.parse(row.reviewAccess),
       checkedAt: row.checkedAt.toISOString(),
       connectedAt: row.connectedAt.toISOString(),
     };
