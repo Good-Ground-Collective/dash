@@ -59,6 +59,21 @@ const closingIssueSchema = z.object({
   url: webUrlSchema,
 });
 
+const mentionedTicketSchema = z.object({
+  key: z.string().min(1),
+  url: webUrlSchema,
+  host: z.string().min(1),
+});
+
+const ticketLinksSchema = z.object({
+  links: z
+    .array(mentionedTicketSchema)
+    .describe(
+      'Tickets the title and description mention, built from the ticket link rules of the pull request’s connection.',
+    ),
+  hasRules: z.boolean(),
+});
+
 /** The web's copy of Mission Control's `GET /integrations/github/pulls/:id`, read live and never stored. */
 export const pullDetailsSchema = z.object({
   id: z.string().min(1),
@@ -69,6 +84,7 @@ export const pullDetailsSchema = z.object({
   reviewers: z.array(reviewerSchema),
   requestedReviewers: z.array(requestedReviewerSchema),
   closingIssues: z.array(closingIssueSchema),
+  ticketLinks: ticketLinksSchema,
   truncated: z
     .boolean()
     .describe(

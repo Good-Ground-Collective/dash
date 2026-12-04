@@ -14,6 +14,7 @@ const noDetails: PullDetails = {
   reviewers: [],
   requestedReviewers: [],
   closingIssues: [],
+  ticketLinks: { links: [], hasRules: false },
   truncated: false,
 };
 
