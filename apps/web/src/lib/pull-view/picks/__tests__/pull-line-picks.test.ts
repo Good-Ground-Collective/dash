@@ -163,6 +163,9 @@ describe('PullLinePicks wording', () => {
     expect(
       Sample.loaded({ set: { status: 'failed', picks: [] } }).emptyLine,
     ).toBe('Couldn’t pick lines.');
+    expect(
+      Sample.loaded({ set: { status: 'picked', picks: [] } }).emptyLine,
+    ).toBe('No hunks to pick from.');
     expect(Sample.loaded({ picks: null }).emptyLine).toBe('No picks yet.');
     expect(Sample.loaded().emptyLine).toBeNull();
   });

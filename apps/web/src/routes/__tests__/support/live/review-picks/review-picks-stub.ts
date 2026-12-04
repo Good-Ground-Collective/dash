@@ -32,6 +32,8 @@ interface ReviewPicksEvents {
 
 type Line = { kind: 'context' | 'added' | 'removed'; text: string };
 
+/** The one pull request that gets picks of its own, so a test can tell two pull requests apart. */
+export const otherPull = 'acme-labs/web/pull/90';
 const headSha = GithubFeedItems.PULL_HEAD_SHA;
 const earlierSha = 'f0e1d2c3b4a5968778695a4b3c2d1e0f12345678';
 const pickedAt = '2026-12-04T10:00:00.000Z';
@@ -112,7 +114,7 @@ export class ReviewPicksStub {
         body: { code: 'UNAVAILABLE', message: 'Picks are unavailable.' },
       };
     }
-    return { status: 200, body: this.report() };
+    return { status: 200, body: this.report(ReviewPicksStub.pullOf(pathname)) };
   }
 
   private ready(query: URLSearchParams): void {
@@ -162,7 +164,7 @@ export class ReviewPicksStub {
     return { status: 202, body: { status: 'queued' } };
   }
 
-  private report() {
+  private report(pullId: string) {
     const paused = this.scenario === 'paused';
     const off = this.scenario === 'not-configured';
     return {
@@ -174,11 +176,11 @@ export class ReviewPicksStub {
           ? 'not_configured'
           : null,
       headSha,
-      picks: this.set(),
+      picks: this.set(pullId),
     };
   }
 
-  private set() {
+  private set(pullId: string) {
     switch (this.scenario) {
       case 'none':
       case 'not-configured':
@@ -190,20 +192,20 @@ export class ReviewPicksStub {
       case 'stale':
         return ReviewPicksStub.setOf({
           status: 'picked',
-          picks: ReviewPicksStub.picks(),
+          picks: ReviewPicksStub.picks(pullId),
           sha: earlierSha,
           outdated: true,
         });
       case 'truncated':
         return ReviewPicksStub.setOf({
           status: 'picked',
-          picks: ReviewPicksStub.picks(),
+          picks: ReviewPicksStub.picks(pullId),
           truncated: true,
         });
       default:
         return ReviewPicksStub.setOf({
           status: 'picked',
-          picks: ReviewPicksStub.picks(),
+          picks: ReviewPicksStub.picks(pullId),
         });
     }
   }
@@ -225,8 +227,24 @@ export class ReviewPicksStub {
     };
   }
 
-  private static picks(): object[] {
+  private static picks(pullId: string): object[] {
     const lines = (...rows: Line[]) => rows;
+    if (pullId === otherPull) {
+      return [
+        {
+          path: 'src/inventory.ts',
+          header: '@@ -5,2 +5,3 @@ export function stock',
+          newStart: 5,
+          newEnd: 7,
+          reason: 'Counts stock per warehouse instead of per shelf.',
+          lines: lines(
+            { kind: 'removed', text: '  return shelves.length;' },
+            { kind: 'added', text: '  return warehouses.length;' },
+          ),
+          moreLines: 0,
+        },
+      ];
+    }
     return [
       {
         path: 'src/cart.ts',
@@ -259,5 +277,9 @@ export class ReviewPicksStub {
         moreLines: 0,
       },
     ];
+  }
+
+  private static pullOf(pathname: string): string {
+    return decodeURIComponent(pathname.slice('/review-picks/'.length));
   }
 }

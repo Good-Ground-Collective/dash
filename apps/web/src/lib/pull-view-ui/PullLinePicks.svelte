@@ -64,8 +64,9 @@
 
   const received = async (event: ReviewPicksReadyEvent) => {
     if (event.pullRequestNodeId !== view.id) return;
+    const endsRun = busy;
     await refresh();
-    await settle();
+    if (endsRun) await settle();
   };
 
   const caughtUp = async () => {

@@ -83,8 +83,10 @@ export class PullLinePicks {
         ? null
         : PullLinePicksWording.noPicksYet();
     }
-    if (set.status === 'empty') return PullLinePicksWording.nothingToPick();
     if (set.status === 'failed') return PullLinePicksWording.failed();
+    if (set.status === 'empty' || set.picks.length === 0) {
+      return PullLinePicksWording.nothingToPick();
+    }
     return null;
   }
 

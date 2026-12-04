@@ -60,11 +60,13 @@
     {/if}
     <PullDescription {view} />
     {#if data.picks !== null}
-      <PullLinePicks
-        {view}
-        picks={data.picks}
-        timeZone={data.viewer?.timeZone ?? 'UTC'}
-      />
+      {#key view.id}
+        <PullLinePicks
+          {view}
+          picks={data.picks}
+          timeZone={data.viewer?.timeZone ?? 'UTC'}
+        />
+      {/key}
     {/if}
     <PullLinkedTicket {view} />
     <PullChecksPanel {view} />

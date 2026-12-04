@@ -60,6 +60,24 @@ export class ReviewPicksDriver {
     await this.listening();
   }
 
+  /** Opens another pull request the way a link inside the app does, so the page is not reloaded. */
+  async goToPullInApp(id: string): Promise<void> {
+    await this.page.evaluate(
+      (href) => {
+        const link = document.createElement('a');
+        link.href = href;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      },
+      `/github/pulls/${encodeURIComponent(id)}`,
+    );
+    await expect(this.page).toHaveURL(
+      new RegExp(`${encodeURIComponent(id)}$`, 'u'),
+    );
+    await expect(this.panel()).toBeVisible();
+  }
+
   /** Waits until the page's live event stream is open, so no event is sent before it listens. */
   async listening(): Promise<void> {
     await expect
