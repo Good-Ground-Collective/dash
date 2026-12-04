@@ -45,8 +45,8 @@ export class GithubGuestActivityAssembly {
       viewerLogin: parts.viewerLogin,
       repositories: GithubGuestActivityAssembly.unique([
         ...GithubGuestActivityAssembly.touched(parts),
-        ...branches.repositories,
         ...merged.repositories,
+        ...branches.repositories,
       ]),
       reviewRequests: parts.reviewPulls.map(({ pullRequest }) => pullRequest),
       authoredPullRequests: authoredPulls.map(({ pullRequest }) => pullRequest),
@@ -97,6 +97,7 @@ export class GithubGuestActivityAssembly {
     ];
   }
 
+  /** One entry per repository; the last one wins, so a watched branch's read keeps its `unreadableReason`. */
   private static unique(
     repositories: readonly ActivityRepository[],
   ): ActivityRepository[] {
