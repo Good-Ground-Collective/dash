@@ -8,6 +8,7 @@ import {
   guestPullRequestDetailsCapability,
   installationPermissionsCapability,
   pullRequestDetailsCapability,
+  pullRequestReviewCapability,
   sourceControlCapability,
   taskTrackerCapability,
 } from '@dash/integrations-core';
@@ -36,29 +37,20 @@ describe('GithubIntegration', () => {
     expect(integration.capability(customFieldsCapability)).toBeDefined();
   });
 
-  it('offers the connect flow, activity feed, task tracking and check job logs only when the App is configured', () => {
+  it.each<Capability<object>>([
+    connectFlowCapability,
+    activityFeedCapability,
+    taskTrackerCapability,
+    checkJobLogsCapability,
+    pullRequestDetailsCapability,
+    followableProjectsCapability,
+    installationPermissionsCapability,
+    pullRequestReviewCapability,
+  ])('offers $name only when the App is configured', (capability) => {
     const withApp = new GithubIntegration({ id: 'github', app: appConfig });
 
-    expect(integration.capability(connectFlowCapability)).toBeUndefined();
-    expect(integration.capability(activityFeedCapability)).toBeUndefined();
-    expect(integration.capability(taskTrackerCapability)).toBeUndefined();
-    expect(integration.capability(checkJobLogsCapability)).toBeUndefined();
-    expect(withApp.capability(connectFlowCapability)).toBeDefined();
-    expect(withApp.capability(activityFeedCapability)).toBeDefined();
-    expect(withApp.capability(taskTrackerCapability)).toBeDefined();
-    expect(withApp.capability(checkJobLogsCapability)).toBeDefined();
-    expect(
-      integration.capability(pullRequestDetailsCapability),
-    ).toBeUndefined();
-    expect(withApp.capability(pullRequestDetailsCapability)).toBeDefined();
-    expect(
-      integration.capability(followableProjectsCapability),
-    ).toBeUndefined();
-    expect(withApp.capability(followableProjectsCapability)).toBeDefined();
-    expect(
-      integration.capability(installationPermissionsCapability),
-    ).toBeUndefined();
-    expect(withApp.capability(installationPermissionsCapability)).toBeDefined();
+    expect(integration.capability(capability)).toBeUndefined();
+    expect(withApp.capability(capability)).toBeDefined();
   });
 
   it('offers guest pull request details with or without the App', () => {

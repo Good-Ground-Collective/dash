@@ -1,20 +1,14 @@
 import { z } from 'zod';
 
 import { webUrlSchema } from '#src/contracts/activity-feed-records.ts';
-
-const repositorySchema = z
-  .string()
-  .regex(/^[^/\s]+\/[^/\s]+$/u)
-  .describe('The repository’s full name, such as `acme/app`.');
-
-const pullRequestNumberSchema = z
-  .int()
-  .positive()
-  .describe('The number the repository gives the pull request.');
+import {
+  pullRequestNumberSchema,
+  repositoryFullNameSchema,
+} from '#src/contracts/pull-request/pull-request-identity.ts';
 
 export const pullRequestDetailsQuerySchema = z.object({
   installationId: z.string().min(1),
-  repository: repositorySchema,
+  repository: repositoryFullNameSchema,
   number: pullRequestNumberSchema,
 });
 
@@ -28,7 +22,7 @@ export const guestPullRequestDetailsQuerySchema = z.object({
     .string()
     .min(1)
     .describe('The person’s token, in the clear, for this read only.'),
-  repository: repositorySchema,
+  repository: repositoryFullNameSchema,
   number: pullRequestNumberSchema,
 });
 
@@ -97,7 +91,7 @@ export const pullRequestRequestedReviewerSchema = z.object({
 });
 
 export const pullRequestClosingIssueSchema = z.object({
-  repository: repositorySchema,
+  repository: repositoryFullNameSchema,
   number: pullRequestNumberSchema,
   title: z.string(),
   url: webUrlSchema,

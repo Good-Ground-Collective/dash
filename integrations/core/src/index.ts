@@ -31,6 +31,8 @@ export type * from '#src/contracts/projects-token/projects-token.ts';
 export * from '#src/contracts/projects-token/projects-token-records.ts';
 export type * from '#src/contracts/pull-request-details/pull-request-details.ts';
 export * from '#src/contracts/pull-request-details/pull-request-details-records.ts';
+export type * from '#src/contracts/pull-request-review/pull-request-review.ts';
+export * from '#src/contracts/pull-request-review/pull-request-review-records.ts';
 export type * from '#src/contracts/site-credential/site-credential.ts';
 export * from '#src/contracts/site-credential/site-credential-records.ts';
 export type * from '#src/contracts/source-control.ts';

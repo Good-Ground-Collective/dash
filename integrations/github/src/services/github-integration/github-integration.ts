@@ -15,6 +15,7 @@ import {
   type Integration,
   projectsTokenCapability,
   pullRequestDetailsCapability,
+  pullRequestReviewCapability,
   sourceControlCapability,
   taskTrackerCapability,
   webhookMentionsCapability,
@@ -38,6 +39,7 @@ import { GithubFollowableProjects } from '#src/services/github-followable-projec
 import { GithubInstallationPermissions } from '#src/services/github-installation-permissions/github-installation-permissions.ts';
 import { GithubInstallations } from '#src/services/github-installations/github-installations.ts';
 import { GithubPullDetails } from '#src/services/github-pull-details/github-pull-details.ts';
+import { GithubPullReview } from '#src/services/github-pull-review/github-pull-review.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
 import { GithubSourceControl } from '#src/services/github-source-control/github-source-control.ts';
@@ -51,8 +53,9 @@ export const githubIntegrationPropsSchema = z.object({
  * One GitHub connection. Offers source control, Project custom fields, and the guest
  * token check, activity feed, mentions and pull request details, which need no App; and
  * the App's connect flow, activity feed, webhook mentions, task tracking, the list of
- * Projects to follow, check job logs, pull request details and the App's permissions
- * in an installation when the App is configured.
+ * Projects to follow, check job logs, pull request details, posting pull request
+ * reviews as the person and the App's permissions in an installation when the App is
+ * configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;
@@ -135,6 +138,7 @@ export class GithubIntegration implements Integration {
       )
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
       .with(pullRequestDetailsCapability, new GithubPullDetails(installation))
+      .with(pullRequestReviewCapability, new GithubPullReview({ request }))
       .with(
         installationPermissionsCapability,
         new GithubInstallationPermissions({
