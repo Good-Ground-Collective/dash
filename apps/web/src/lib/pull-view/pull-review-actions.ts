@@ -10,6 +10,8 @@ export interface PullReviewAction {
   kind: PullReviewKind;
   event: PullReviewEvent;
   label: string;
+  /** Such as “Approve acme-labs/api #405?”. */
+  confirmTitle: string;
   enabled: boolean;
   reason: string | null;
   bodyRequired: boolean;
@@ -79,6 +81,7 @@ export class PullReviewActions {
         kind: copy.kind,
         event: copy.event,
         label: copy.label,
+        confirmTitle: `${copy.confirmVerb} ${this.view.context}?`,
         enabled: reason === null,
         reason,
         bodyRequired: copy.bodyRequired,
@@ -90,13 +93,6 @@ export class PullReviewActions {
   get postsAs(): string | null {
     const login = this.review?.postsAs ?? null;
     return login === null ? null : `Posts as @${login}`;
-  }
-
-  /** Such as “Approve acme-labs/api #405?”. */
-  confirmTitle(kind: PullReviewKind): string {
-    const copy = actionCopy.find((candidate) => candidate.kind === kind);
-    if (copy === undefined) throw new Error(`Unknown review kind: ${kind}`);
-    return `${copy.confirmVerb} ${this.view.context}?`;
   }
 
   private reasonFor(

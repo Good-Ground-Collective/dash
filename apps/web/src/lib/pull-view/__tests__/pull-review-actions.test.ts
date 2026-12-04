@@ -49,6 +49,7 @@ describe('PullReviewActions', () => {
         kind: 'approve',
         event: 'APPROVE',
         label: 'Approve',
+        confirmTitle: 'Approve acme-labs/api #405?',
         enabled: true,
         reason: null,
         bodyRequired: false,
@@ -57,6 +58,7 @@ describe('PullReviewActions', () => {
         kind: 'request-changes',
         event: 'REQUEST_CHANGES',
         label: 'Request changes',
+        confirmTitle: 'Request changes on acme-labs/api #405?',
         enabled: true,
         reason: null,
         bodyRequired: true,
@@ -65,6 +67,7 @@ describe('PullReviewActions', () => {
         kind: 'comment',
         event: 'COMMENT',
         label: 'Comment',
+        confirmTitle: 'Comment on acme-labs/api #405?',
         enabled: true,
         reason: null,
         bodyRequired: true,
@@ -73,16 +76,14 @@ describe('PullReviewActions', () => {
   });
 
   it('words the confirm step with the pull request and the login it posts as', () => {
-    const actions = Reviews.actions(Reviews.state());
+    const reviews = Reviews.actions(Reviews.state());
 
-    expect(actions.confirmTitle('approve')).toBe('Approve acme-labs/api #405?');
-    expect(actions.confirmTitle('request-changes')).toBe(
+    expect(reviews.actions.map((action) => action.confirmTitle)).toEqual([
+      'Approve acme-labs/api #405?',
       'Request changes on acme-labs/api #405?',
-    );
-    expect(actions.confirmTitle('comment')).toBe(
       'Comment on acme-labs/api #405?',
-    );
-    expect(actions.postsAs).toBe('Posts as @ada-example');
+    ]);
+    expect(reviews.postsAs).toBe('Posts as @ada-example');
   });
 });
 
