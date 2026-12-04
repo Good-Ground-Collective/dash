@@ -21,6 +21,7 @@ class Handler(BaseHTTPRequestHandler):
         self.server.requests.append((self.server.sni, host, self.path))
         code, body = self.server.replies[host]
         self.send_response(code)
+        self.send_header("Content-Length", str(len(body)))
         if code == 302:
             self.send_header("Location", f"https://{host}:{self.server.server_port}/elsewhere")
         self.end_headers()
@@ -110,6 +111,16 @@ class IngressTest(unittest.TestCase):
         self.assertIn("unexpected web health", output)
         self.assertEqual(output.count("unexpected API health"), 2)
         self.assertEqual(len(v4.requests), 2)
+
+    def test_ipv4_mapped_addresses_fail_before_any_probe(self):
+        for address in ("::ffff:127.0.0.1", "::ffff:c000:201"):
+            with self.subTest(address=address), patch.object(ingress, "probe") as probe:
+                error = io.StringIO()
+                with contextlib.redirect_stderr(error), self.assertRaises(SystemExit) as failure:
+                    ingress.main(["127.0.0.1", address])
+                self.assertEqual(failure.exception.code, 2)
+                self.assertIn("IPv4-mapped", error.getvalue())
+                probe.assert_not_called()
 
     def test_hostname_and_transport_failure(self):
         address, server = next(iter(self.servers.items()))

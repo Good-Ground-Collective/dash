@@ -50,6 +50,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if "%" in str(args.ipv6):
         parser.error("use an IPv6 address without an interface scope")
+    if args.ipv6.ipv4_mapped is not None:
+        parser.error("an IPv4-mapped address cannot test the IPv6 route")
     failed = False
     for host in (WEB, API):
         for address in (args.ipv4, args.ipv6):

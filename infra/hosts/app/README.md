@@ -74,14 +74,20 @@ To stage a standby while the primary serves traffic, install a certificate for
 both production names on the standby. A separate key can be issued through
 DNS-01 using challenge TXT records while the traffic records still point to the
 primary. Kamal supports supplying that certificate and key to the proxy. Limit
-standby ingress to the tester's IPv4 and IPv6 addresses for the preflight.
-Keep the database host's shared firewall private. See the
+ingress on the standby's dedicated firewall to the tester's IPv4 and IPv6
+addresses for the rehearsal. Keep the database host's shared firewall private. See the
 [ACME challenge guide](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge)
 and [Kamal proxy SSL settings](https://kamal-deploy.org/docs/configuration/proxy/#custom-ssl-certificate).
 
-If any preflight fails, keep traffic on the primary. Once traffic steering is
-ready, repeat through the public DNS route during handoff and return, including
-an authenticated session, bench heartbeat and workflow completion. Drain the
-outgoing host before maintenance. If a handoff fails, restore routing to the
-healthy primary and keep both hosts serving until cached routes and existing
-connections have drained. Remove rehearsal-only ingress rules when finished.
+Before switching traffic, open TCP 443 on the standby's dedicated firewall to
+the intended public IPv4 and IPv6 clients. From a dual-stack network outside
+the rehearsal allowlist, run the preflight against the standby's addresses.
+Keep traffic on the primary until all four requests pass from that network.
+
+From that same external network, check both names over IPv4 and IPv6 through
+public DNS during handoff, during failback and after routing returns to the
+primary. Verify an authenticated session, a bench heartbeat and a completed
+workflow. Drain the outgoing host before maintenance. If handoff fails, restore
+routing to the healthy primary. Keep both hosts serving public clients until
+cached routes and existing connections have drained, then restore the standby's
+private ingress policy and recheck public access to the primary.
