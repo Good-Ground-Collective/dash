@@ -5,6 +5,7 @@
   import PullDescription from '#lib/pull-view-ui/PullDescription.svelte';
   import PullChecksPanel from '#lib/pull-view-ui/PullChecksPanel.svelte';
   import PullHeader from '#lib/pull-view-ui/PullHeader.svelte';
+  import PullLinePicks from '#lib/pull-view-ui/PullLinePicks.svelte';
   import PullLinkedTicket from '#lib/pull-view-ui/PullLinkedTicket.svelte';
   import PullConversation from '#lib/pull-view-ui/PullConversation.svelte';
   import PullReviewPanel from '#lib/pull-view-ui/PullReviewPanel.svelte';
@@ -58,6 +59,13 @@
       {/key}
     {/if}
     <PullDescription {view} />
+    {#if data.picks !== null}
+      <PullLinePicks
+        {view}
+        picks={data.picks}
+        timeZone={data.viewer?.timeZone ?? 'UTC'}
+      />
+    {/if}
     <PullLinkedTicket {view} />
     <PullChecksPanel {view} />
     {#if view.liveFailure !== null}

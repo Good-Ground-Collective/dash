@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import {
+  baseUrl,
+  Calls,
+  wire,
+} from '#lib/api/review-picks/__tests__/support/review-picks-wire.ts';
+import { ReviewPicksRefusal } from '#lib/api/review-picks/review-picks-errors.ts';
+import { HttpReviewPicks } from '#lib/api/review-picks/review-picks.ts';
+
+describe('HttpReviewPicks read', () => {
+  it('reads the picks with credentials, the id encoded into the path, and turns timestamps into dates', async () => {
+    const calls = new Calls();
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: calls.fetching(() => Response.json(wire)),
+    });
+
+    const report = await client.read('acme-labs/api/pull/405');
+
+    expect(calls.seen[0]?.url).toBe(
+      'https://api.example.test/review-picks/acme-labs%2Fapi%2Fpull%2F405',
+    );
+    expect(calls.seen[0]?.init?.credentials).toBe('include');
+    expect(report.budget.resetsAt).toEqual(new Date('2027-01-01T05:00:00Z'));
+    expect(report.picks?.picks[0]?.moreLines).toBe(4);
+  });
+
+  it('rejects with Mission Control’s status and code', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(() =>
+        Response.json({ code: 'PULL_REQUEST_NOT_FOUND' }, { status: 404 }),
+      ),
+    });
+
+    await expect(client.read('PR_1')).rejects.toMatchObject({
+      status: 404,
+      code: 'PULL_REQUEST_NOT_FOUND',
+    });
+  });
+
+  it('rejects an answer that breaks the contract', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(() => Response.json({ configured: 'yes' })),
+    });
+
+    await expect(client.read('PR_1')).rejects.toThrow();
+  });
+});
+
+describe('HttpReviewPicks reEvaluate', () => {
+  it('posts to the re-evaluate path with credentials and returns the queued answer', async () => {
+    const calls = new Calls();
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: calls.fetching(() =>
+        Response.json({ status: 'queued' }, { status: 202 }),
+      ),
+    });
+
+    await expect(client.reEvaluate('PR_1')).resolves.toEqual({
+      status: 'queued',
+    });
+    expect(calls.seen[0]?.url).toBe(
+      'https://api.example.test/review-picks/PR_1/re-evaluate',
+    );
+    expect(calls.seen[0]?.init?.method).toBe('POST');
+    expect(calls.seen[0]?.init?.credentials).toBe('include');
+  });
+});
+
+describe('HttpReviewPicks reEvaluate refusals', () => {
+  it('carries the retry-after wait of a rate-limited click', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(() =>
+        Response.json(
+          { code: 'REVIEW_PICKS_RATE_LIMITED', message: 'Slow down' },
+          { status: 429, headers: { 'retry-after': '240' } },
+        ),
+      ),
+    });
+
+    await expect(client.reEvaluate('PR_1')).rejects.toBeInstanceOf(
+      ReviewPicksRefusal,
+    );
+    await expect(client.reEvaluate('PR_1')).rejects.toBeInstanceOf(
+      MissionControlError,
+    );
+    await expect(client.reEvaluate('PR_1')).rejects.toMatchObject({
+      status: 429,
+      code: 'REVIEW_PICKS_RATE_LIMITED',
+      retryAfterSeconds: 240,
+      resetsAt: null,
+    });
+  });
+
+  it('carries the reset date of a spent budget', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(() =>
+        Response.json(
+          {
+            code: 'REVIEW_PICKS_BUDGET_USED',
+            message: 'Used up',
+            resetsAt: '2027-01-01T05:00:00.000Z',
+          },
+          { status: 409 },
+        ),
+      ),
+    });
+
+    await expect(client.reEvaluate('PR_1')).rejects.toMatchObject({
+      status: 409,
+      code: 'REVIEW_PICKS_BUDGET_USED',
+      resetsAt: new Date('2027-01-01T05:00:00Z'),
+      retryAfterSeconds: null,
+    });
+  });
+
+  it('keeps a refusal with no extras and no JSON body readable', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(
+        () => new Response('bad gateway', { status: 502 }),
+      ),
+    });
+
+    await expect(client.reEvaluate('PR_1')).rejects.toMatchObject({
+      status: 502,
+      retryAfterSeconds: null,
+      resetsAt: null,
+    });
+  });
+});

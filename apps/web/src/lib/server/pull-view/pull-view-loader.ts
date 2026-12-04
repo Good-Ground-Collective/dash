@@ -9,6 +9,7 @@ import type {
   FoundPull,
   LinkedTicket,
   PullLiveState,
+  PullPicksState,
   PullReviewStateData,
   PullViewState,
 } from '#lib/pull-view/pull-view-types.ts';
@@ -16,6 +17,10 @@ import {
   MissionControlPullLiveReader,
   type PullLiveReader,
 } from '#lib/server/pull-view/pull-live-reader.ts';
+import {
+  MissionControlPullPicksReader,
+  type PullPicksReader,
+} from '#lib/server/pull-view/pull-picks-reader.ts';
 import {
   MissionControlObjectivePageReads,
   type ObjectivePageReads,
@@ -44,6 +49,8 @@ export interface PullViewPageData {
   linkedTickets: LinkedTicket[];
   /** Whether the person may review the pull request, and as whom. `null` when the feed did not load or Mission Control could not say, which disables reviewing instead of failing the page. */
   review: PullReviewStateData | null;
+  /** The lines picked for the pull request. `failed` for any failed read, so the page still renders. `null` when the feed did not load. */
+  picks: PullPicksState | null;
 }
 
 /** Reads one pull request for its page from the stored feed, and its conversation live. A failed read never fails the page. */
@@ -55,11 +62,15 @@ export interface PullViewLoader {
 export class MissionControlPullViewLoader implements PullViewLoader {
   private readonly apiBaseUrl: string;
   private readonly liveReader: PullLiveReader;
+  private readonly picksReader: PullPicksReader;
   private readonly objectiveReads: ObjectivePageReads;
 
   constructor(props: PullViewLoaderProps) {
     this.apiBaseUrl = pullViewLoaderPropsSchema.parse(props).apiBaseUrl;
     this.liveReader = new MissionControlPullLiveReader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
+    this.picksReader = new MissionControlPullPicksReader({
       apiBaseUrl: this.apiBaseUrl,
     });
     this.objectiveReads = new MissionControlObjectivePageReads({
@@ -75,12 +86,13 @@ export class MissionControlPullViewLoader implements PullViewLoader {
     const id = event.params['id'];
     if (id === undefined) error(404, notInFeed);
 
-    const [feed, live] = await Promise.all([
+    const [feed, live, picks] = await Promise.all([
       this.feed(event),
       this.liveReader.read({
         fetch: event.fetch,
         id,
       }),
+      this.picksReader.read({ fetch: event.fetch, id }),
     ]);
     if (feed === null) {
       return {
@@ -88,6 +100,7 @@ export class MissionControlPullViewLoader implements PullViewLoader {
         live: null,
         linkedTickets: [],
         review: null,
+        picks: null,
       };
     }
 
@@ -98,7 +111,13 @@ export class MissionControlPullViewLoader implements PullViewLoader {
       this.linkedTickets({ event, found, live }),
       this.review({ event, id }),
     ]);
-    return { pull: { status: 'loaded', found }, live, linkedTickets, review };
+    return {
+      pull: { status: 'loaded', found },
+      live,
+      linkedTickets,
+      review,
+      picks,
+    };
   };
 
   /** `null` when Mission Control could not say, or did not in time. */

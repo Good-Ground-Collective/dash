@@ -1,0 +1,88 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { z } from 'zod';
+
+const listenersSchema = z.object({ count: z.number() });
+
+export const reviewRequest = 'acme-labs/api/pull/405';
+
+/** The Read these lines panel as the person sees it, and the stub's control over what Mission Control says about it. */
+export class ReviewPicksDriver {
+  private readonly page: Page;
+  private readonly missionControl: string;
+
+  constructor(props: { page: Page; missionControl: string }) {
+    this.page = props.page;
+    this.missionControl = props.missionControl;
+  }
+
+  panel(): Locator {
+    return this.page.getByRole('region', {
+      name: 'Read these lines',
+      exact: true,
+    });
+  }
+
+  reEvaluate(): Locator {
+    return this.panel().getByRole('button', { name: /^Re-evaluat/u });
+  }
+
+  /** The stubs as every test starts: the fresh picks, no refusal. */
+  async reset(): Promise<void> {
+    await this.scenario('fresh');
+    await this.refuse('none');
+  }
+
+  async scenario(name: string): Promise<void> {
+    await this.control(`scenario?name=${name}`);
+  }
+
+  async refuse(as: string): Promise<void> {
+    await this.control(`refusal?as=${as}`);
+  }
+
+  /** Ends the run: the stub sends `review-picks.ready`, after changing what the read says when `name` is given. */
+  async finish(props: {
+    id?: string;
+    outcome?: string;
+    name?: string;
+  }): Promise<void> {
+    const query = new URLSearchParams({
+      id: props.id ?? reviewRequest,
+      outcome: props.outcome ?? 'picked',
+    });
+    if (props.name !== undefined) query.set('name', props.name);
+    await this.control(`ready?${query.toString()}`);
+  }
+
+  async open(id = reviewRequest): Promise<void> {
+    await this.page.goto(`/github/pulls/${encodeURIComponent(id)}`);
+    await expect(this.panel()).toBeVisible();
+    await this.listening();
+  }
+
+  /** Waits until the page's live event stream is open, so no event is sent before it listens. */
+  async listening(): Promise<void> {
+    await expect
+      .poll(async () => {
+        const response = await this.page.request.get(
+          `${this.missionControl}/briefing/__stub/listeners`,
+        );
+        return listenersSchema.parse(await response.json()).count;
+      })
+      .toBeGreaterThan(0);
+  }
+
+  async overflow(): Promise<number> {
+    return this.page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  }
+
+  private async control(action: string): Promise<void> {
+    await this.page.request.post(
+      `${this.missionControl}/review-picks/__stub/${action}`,
+    );
+  }
+}
