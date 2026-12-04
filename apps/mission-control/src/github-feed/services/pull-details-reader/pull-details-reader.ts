@@ -3,14 +3,8 @@ import {
   guestPullRequestDetailsCapability,
   type IntegrationRegistry,
   pullRequestDetailsCapability,
-  GuestTokenRejectedError,
-  GuestTokenUnavailableError,
-  PullRequestForbiddenError as ProviderForbiddenError,
-  PullRequestNotFoundError as ProviderNotFoundError,
-  PullRequestRateLimitedError as ProviderRateLimitedError,
   type PullRequestDetails,
   type PullRequestDetailsReader,
-  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
@@ -18,17 +12,11 @@ import type { GithubGuestVault } from '#src/connections/services/github-guest-va
 import type { TicketLinks } from '#src/github-feed/contracts/pull-details/mentioned-ticket.ts';
 import type { PullDetails } from '#src/github-feed/contracts/pull-details/pull-details.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
-import {
-  PullRequestForbiddenError,
-  PullRequestGuestTokenRejectedError,
-  PullRequestGuestTokenUnreadableError,
-  PullRequestRateLimitedError,
-  PullRequestUnavailableError,
-  PullRequestUnknownError,
-} from '#src/github-feed/errors.ts';
+import { PullRequestUnknownError } from '#src/github-feed/errors.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
 import { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
+import { PullGithubReads } from '#src/github-feed/services/pull-github-reads/pull-github-reads.ts';
 import { PrefixTicketKeyMatcher } from '#src/github-feed/services/ticket-key-matcher/prefix-ticket-key-matcher.ts';
 import type { TicketKeyMatcher } from '#src/github-feed/services/ticket-key-matcher/ticket-key-matcher.ts';
 
@@ -80,18 +68,21 @@ export class CachedPullDetailsReader implements PullDetailsReader {
   private readonly ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
   private readonly ticketKeyMatcher: TicketKeyMatcher =
     new PrefixTicketKeyMatcher();
-  private readonly owned: PullRequestDetailsReader | null;
-  private readonly guest: GuestPullRequestDetailsReader | null;
-  private readonly guestTokens: Pick<GithubGuestVault, 'open'> | null;
+  private readonly reads: PullGithubReads<
+    PullRequestDetailsReader,
+    GuestPullRequestDetailsReader
+  >;
   private readonly cache: PullDetailsCache;
 
   constructor(props: z.input<typeof cachedPullDetailsReaderPropsSchema>) {
     const valid = cachedPullDetailsReaderPropsSchema.parse(props);
     this.targets = valid.targets;
     this.ticketLinkRules = valid.ticketLinkRules;
-    this.owned = valid.owned;
-    this.guest = valid.guest;
-    this.guestTokens = valid.guestTokens;
+    this.reads = new PullGithubReads({
+      owned: valid.owned,
+      guest: valid.guest,
+      guestTokens: valid.guestTokens,
+    });
     this.cache = valid.cache;
   }
 
@@ -117,36 +108,29 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     }
 
     const startedAt = this.cache.startRead();
-    try {
-      const details = await this.readFromGithub(target, props.id);
-      this.cache.set({ credential, id: props.id, details, startedAt });
-      return {
-        ...details,
-        id: props.id,
-        connectionKind,
-        ticketLinks: await this.ticketLinksFor(target, details),
-      };
-    } catch (error) {
-      if (error instanceof ProviderNotFoundError) {
-        throw new PullRequestUnknownError({ id: props.id });
-      }
-      if (error instanceof ProviderForbiddenError) {
-        throw new PullRequestForbiddenError({ cause: error });
-      }
-      if (
-        error instanceof ProviderRateLimitedError ||
-        error instanceof TrackerRateLimitedError
-      ) {
-        throw new PullRequestRateLimitedError({ cause: error });
-      }
-      if (error instanceof GuestTokenRejectedError) {
-        throw new PullRequestGuestTokenRejectedError({ cause: error });
-      }
-      if (error instanceof GuestTokenUnavailableError) {
-        throw new PullRequestUnavailableError({ cause: error });
-      }
-      throw error;
-    }
+    const details = await this.reads.read({
+      target,
+      id: props.id,
+      owned: (reader, installationId) =>
+        reader.read({
+          installationId,
+          repository: target.repository,
+          number: target.number,
+        }),
+      guest: (reader, guest) =>
+        reader.read({
+          ...guest,
+          repository: target.repository,
+          number: target.number,
+        }),
+    });
+    this.cache.set({ credential, id: props.id, details, startedAt });
+    return {
+      ...details,
+      id: props.id,
+      connectionKind,
+      ticketLinks: await this.ticketLinksFor(target, details),
+    };
   }
 
   private async ticketLinksFor(
@@ -166,39 +150,6 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     };
   }
 
-  private async readFromGithub(
-    target: PullRequestTarget,
-    id: string,
-  ): Promise<PullRequestDetails> {
-    const { repository, number } = target;
-    if (target.kind === 'owned') {
-      if (this.owned === null || target.installationId === null) {
-        throw new PullRequestUnknownError({ id });
-      }
-      return this.owned.read({
-        installationId: target.installationId,
-        repository,
-        number,
-      });
-    }
-
-    if (this.guest === null || this.guestTokens === null) {
-      throw new PullRequestUnknownError({ id });
-    }
-    const opened = await this.guestTokens.open({
-      connectionId: target.connectionId,
-    });
-    if (opened === null) {
-      throw new PullRequestGuestTokenUnreadableError();
-    }
-    return this.guest.read({
-      connectionId: target.connectionId,
-      token: opened.token,
-      repository,
-      number,
-    });
-  }
-
   static fromRegistry(props: {
     registry: IntegrationRegistry;
     targets: PullDetailsRepository;
@@ -206,17 +157,17 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
     cache?: PullDetailsCache;
   }): CachedPullDetailsReader {
-    const github = ({ integration }: { integration: { provider: string } }) =>
-      integration.provider === 'github';
     return new CachedPullDetailsReader({
       targets: props.targets,
       ticketLinkRules: props.ticketLinkRules,
-      owned:
-        props.registry.offering(pullRequestDetailsCapability).find(github)
-          ?.implementation ?? null,
-      guest:
-        props.registry.offering(guestPullRequestDetailsCapability).find(github)
-          ?.implementation ?? null,
+      owned: PullGithubReads.github({
+        registry: props.registry,
+        capability: pullRequestDetailsCapability,
+      }),
+      guest: PullGithubReads.github({
+        registry: props.registry,
+        capability: guestPullRequestDetailsCapability,
+      }),
       guestTokens: props.guestTokens,
       cache: props.cache,
     });

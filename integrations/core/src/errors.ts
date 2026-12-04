@@ -138,6 +138,17 @@ export class PullRequestNotFoundError extends Error {
   }
 }
 
+/** The pull request's head changed while its files were being read, so what was read may mix two heads and asking again can work. */
+export class PullRequestHeadMovedError extends Error {
+  override name = 'PullRequestHeadMovedError';
+
+  constructor(props: { repository: string; number: number }) {
+    super(
+      `The head of ${props.repository} pull request ${String(props.number)} changed while its files were read`,
+    );
+  }
+}
+
 /** The provider refused to show a pull request to the credential in use, which lacks the permission to read pull requests. */
 export class PullRequestForbiddenError extends Error {
   override name = 'PullRequestForbiddenError';

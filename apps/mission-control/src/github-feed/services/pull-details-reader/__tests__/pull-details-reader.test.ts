@@ -84,17 +84,16 @@ class Reading {
       repository: 'acme/app',
       number: 1,
       title: 'Fix the badge',
+      headSha: 'c0ffee2',
     };
   }
 
   static guestTarget(): PullRequestTarget {
     return {
+      ...Reading.ownedTarget(),
       connectionId: 'guest-connection',
       kind: 'guest',
       installationId: null,
-      repository: 'acme/app',
-      number: 1,
-      title: 'Fix the badge',
     };
   }
 }
