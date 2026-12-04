@@ -8,6 +8,11 @@ export const githubResponseHeadersSchema = z.record(
 
 export type GithubResponseHeaders = z.infer<typeof githubResponseHeadersSchema>;
 
+/** Whether a `link` header names a `rel="next"` page. */
+export const githubHasNextPageSchema = z
+  .string()
+  .transform((link) => /<[^>]*>;\s*rel="next"/u.test(link));
+
 /** The page number a `link` header names as `rel="last"`, or undefined when it names none. */
 export const githubLastPageSchema = z.string().transform((link) => {
   const page = /<[^>]*[?&]page=(?<page>\d+)[^>]*>;\s*rel="last"/u.exec(link)

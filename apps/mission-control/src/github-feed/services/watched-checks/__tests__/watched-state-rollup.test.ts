@@ -48,6 +48,21 @@ describe('WatchedStateRollup', () => {
     ).toBe('passing');
   });
 
+  it('is pending, not passing, when checks were left unread and none in view failed', () => {
+    expect(WatchedStateRollup.of([Checks.of('success')], false)).toBe(
+      'pending',
+    );
+  });
+
+  it('is still failing when a watched check in view failed and others were left unread', () => {
+    expect(
+      WatchedStateRollup.of(
+        [Checks.of('failure'), Checks.of('success')],
+        false,
+      ),
+    ).toBe('failing');
+  });
+
   it('ignores an unwatched failure beside a passing watched check', () => {
     expect(
       WatchedStateRollup.of([

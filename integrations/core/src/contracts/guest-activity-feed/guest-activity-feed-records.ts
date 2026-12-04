@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { activitySchema } from '#src/contracts/activity-feed-records.ts';
 
-export const guestActivityQuerySchema = z.object({
+export const guestReadQuerySchema = z.object({
   connectionId: z
     .uuid()
     .describe(
@@ -15,7 +15,36 @@ export const guestActivityQuerySchema = z.object({
     .describe('The person’s token, in the clear, for this read only.'),
 });
 
-/** What one token shows of a person’s work in one organization, in the same shape an installation shows. Lists the provider offers no way to read for a person, such as releases and default branches, are empty. */
+export const guestDefaultBranchWatchSchema = z.object({
+  covers: z
+    .custom<(repository: string) => boolean>(
+      (value) => value instanceof Function,
+    )
+    .nullable()
+    .describe(
+      'Whether the person’s watch rules cover a repository, given as `owner/name`. Null when no rule could cover this organization, so its repositories are not listed.',
+    ),
+  watched: z
+    .array(z.string().min(1))
+    .describe(
+      'Repositories as `owner/name` the person asked to keep watching, read whether or not a rule covers them.',
+    ),
+  failing: z
+    .array(z.string().min(1))
+    .describe(
+      'Repositories as `owner/name` whose default branch was failing at the last read. Read ahead of the rest, when a watch covers them.',
+    ),
+});
+
+export const guestActivityQuerySchema = guestReadQuerySchema.extend({
+  defaultBranches: guestDefaultBranchWatchSchema
+    .optional()
+    .describe(
+      'Which default branches to read. Left out, no default branch is read.',
+    ),
+});
+
+/** What one token shows of a person’s work in one organization, in the same shape an installation shows. Releases and merges, which the provider offers no way to read for a person, are empty; default branches are read only for the repositories the person watches. */
 export const guestActivitySchema = activitySchema.extend({
   viewerLogin: z
     .string()
@@ -25,5 +54,8 @@ export const guestActivitySchema = activitySchema.extend({
     ),
 });
 
+export type GuestDefaultBranchWatch = z.infer<
+  typeof guestDefaultBranchWatchSchema
+>;
 export type GuestActivityQuery = z.infer<typeof guestActivityQuerySchema>;
 export type GuestActivity = z.infer<typeof guestActivitySchema>;

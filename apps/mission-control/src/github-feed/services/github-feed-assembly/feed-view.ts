@@ -160,7 +160,11 @@ export class FeedView {
           branch: defaultBranch,
           headSha,
           state: repository.defaultBranchState,
-          watchedState: WatchedStateRollup.of(checks),
+          watchedState: WatchedStateRollup.of(
+            checks,
+            repository.defaultBranchState !== null &&
+              !repository.defaultBranchChecksTruncated,
+          ),
           checksTruncated: repository.defaultBranchChecksTruncated,
           checks,
         },
