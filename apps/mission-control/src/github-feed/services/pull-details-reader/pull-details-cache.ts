@@ -14,6 +14,7 @@ export class PullDetailsCache {
   private readonly pulls = new Map<string, CachedPull>();
   private readonly forgotten = new Map<string, number>();
   private generation = 0;
+  private prunedThrough = 0;
 
   /** Taken before a read starts and handed to `set`, so a read that began before `forget` cannot cache what it found. */
   startRead(): number {
@@ -39,7 +40,9 @@ export class PullDetailsCache {
     details: PullRequestDetails;
     startedAt: number;
   }): void {
-    if ((this.forgotten.get(props.id) ?? 0) > props.startedAt) {
+    if (
+      (this.forgotten.get(props.id) ?? this.prunedThrough) > props.startedAt
+    ) {
       return;
     }
     const key = PullDetailsCache.keyFor(props);
@@ -63,10 +66,11 @@ export class PullDetailsCache {
     this.generation += 1;
     this.forgotten.delete(props.id);
     this.forgotten.set(props.id, this.generation);
-    for (const heldId of this.forgotten.keys()) {
+    for (const [heldId, forgottenAt] of this.forgotten) {
       if (this.forgotten.size <= maxCachedPulls) {
         break;
       }
+      this.prunedThrough = Math.max(this.prunedThrough, forgottenAt);
       this.forgotten.delete(heldId);
     }
     for (const [key, cached] of this.pulls) {

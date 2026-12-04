@@ -133,6 +133,41 @@ describe('PullDetailsCache writes from reads that began before a forget', () => 
   });
 });
 
+describe('PullDetailsCache writes after a forget is pruned', () => {
+  const key = { credential: 'credential', id: 'pull-a' };
+
+  function forgetOthers(cache: PullDetailsCache): void {
+    for (let index = 0; index < maxCachedPulls; index += 1) {
+      cache.forget({ id: `other-${String(index)}` });
+    }
+  }
+
+  it('does not hold details from a read that started before a pruned forget', () => {
+    const cache = new PullDetailsCache();
+    const startedAt = cache.startRead();
+    cache.forget({ id: key.id });
+    forgetOthers(cache);
+
+    cache.set({ ...key, details: FakePullDetails.details(), startedAt });
+
+    expect(cache.get(key)).toBeNull();
+  });
+
+  it('holds details from a read that started after the pruned forgets', () => {
+    const cache = new PullDetailsCache();
+    cache.forget({ id: key.id });
+    forgetOthers(cache);
+
+    cache.set({
+      ...key,
+      details: FakePullDetails.details(),
+      startedAt: cache.startRead(),
+    });
+
+    expect(cache.get(key)).not.toBeNull();
+  });
+});
+
 describe('CachedPullDetailsReader forgetting during a read', () => {
   it('reads GitHub again after a forget while the first read was in flight', async () => {
     const cache = new PullDetailsCache();
