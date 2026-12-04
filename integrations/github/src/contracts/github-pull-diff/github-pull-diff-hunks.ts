@@ -3,7 +3,7 @@ import type {
   PullRequestDiffLine,
 } from '@dash/integrations-core';
 
-const hunkHeader = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/u;
+const hunkHeader = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/su;
 
 /** Splits the `patch` GitHub gives for one file, which holds hunks and no file headers, into hunks with ids. */
 export class GithubPullDiffHunks {

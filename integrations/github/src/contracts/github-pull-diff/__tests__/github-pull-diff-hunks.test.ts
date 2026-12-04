@@ -39,6 +39,28 @@ describe('GithubPullDiffHunks lines', () => {
 });
 
 describe('GithubPullDiffHunks hunks', () => {
+  it.each([' ', ' '])(
+    'keeps a section containing a line separator on its own hunk (%#)',
+    (separator) => {
+      const section = `fn${separator}x`;
+      const patch = [
+        '@@ -1,2 +1,2 @@',
+        ' a',
+        '-b',
+        `@@ -9,2 +9,2 @@ ${section}`,
+        ' c',
+        '+d',
+      ].join('\n');
+
+      const hunks = Patch.parse(patch);
+
+      expect(hunks).toHaveLength(2);
+      expect(hunks[0]?.lines.map(({ text }) => text)).toEqual(['a', 'b']);
+      expect(hunks[1]).toMatchObject({ section, oldStart: 9, newStart: 9 });
+      expect(hunks[1]?.lines.map(({ text }) => text)).toEqual(['c', 'd']);
+    },
+  );
+
   it('reads several hunks of one file, each numbered from its own start', () => {
     const patch = [
       '@@ -1,2 +1,3 @@',
