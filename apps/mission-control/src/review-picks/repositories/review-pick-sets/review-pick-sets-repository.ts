@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, lte } from 'drizzle-orm';
 import { z } from 'zod';
 
 import {
@@ -13,7 +13,7 @@ const repositoryPropsSchema = z.object({
 });
 
 export interface ReviewPickSetsRepository {
-  /** Stores the run as the pull request's pick set, replacing the one before it. */
+  /** Stores the run as the pull request's pick set, replacing the one before it unless that one is of a later run, so a late replay of an older run never overwrites a newer head's set. */
   store(set: ReviewPickSet): Promise<void>;
   /** The pull request's latest pick set, or `null` when none was stored. */
   latest(props: { nodeId: string }): Promise<ReviewPickSet | null>;
@@ -43,6 +43,7 @@ export class DrizzleReviewPickSetsRepository implements ReviewPickSetsRepository
       .onConflictDoUpdate({
         target: reviewPickSetTable.pullRequestNodeId,
         set: row,
+        setWhere: lte(reviewPickSetTable.pickedAt, set.pickedAt),
       });
   }
 

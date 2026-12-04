@@ -12,6 +12,9 @@ export class HeldReconcile implements GithubReconcile {
   guestDue: string[] = [];
   guestIds: string[] = [];
   connectedBy: string | null = null;
+  reviewRequested: string[] = [];
+  /** How each read ends once released. */
+  ending: 'synced' | 'skipped' | 'failed' = 'synced';
   stale: StaleConnection[] = [];
   private readonly holds: PromiseWithResolvers<undefined>[] = [];
 
@@ -40,11 +43,21 @@ export class HeldReconcile implements GithubReconcile {
     ];
   }
 
+  async reviewRequestedPullRequestIds(): Promise<string[]> {
+    return this.reviewRequested;
+  }
+
   async syncConnection(props: { connectionId: string }): Promise<SyncOutcome> {
     const hold = Promise.withResolvers<undefined>();
     this.holds.push(hold);
     this.synced.push(props.connectionId);
     await hold.promise;
+    if (this.ending === 'failed') {
+      return { status: 'failed', error: 'GitHub is down' };
+    }
+    if (this.ending === 'skipped') {
+      return { status: 'skipped' };
+    }
     return { status: 'synced', connectedBy: this.connectedBy };
   }
 

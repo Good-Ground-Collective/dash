@@ -36,6 +36,10 @@ class RecordingReconcile implements GithubReconcile {
     return [];
   }
 
+  async reviewRequestedPullRequestIds(): Promise<string[]> {
+    return [];
+  }
+
   async syncConnection(props: { connectionId: string }): Promise<SyncOutcome> {
     this.synced.push(props.connectionId);
     return { status: 'synced', connectedBy: null };
