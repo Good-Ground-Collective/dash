@@ -97,6 +97,11 @@ export class GuestPullDetailsFixture {
     return this;
   }
 
+  /** `path` answers 200 with `body` and no extra headers. */
+  answerBody(path: string, body: GithubJson): this {
+    return this.answer({ path, reply: { body } });
+  }
+
   /** Every route of the pull request refuses the same way. */
   refuseEverything(reply: GuestReply): this {
     return [pullPath, commentsPath, reviewsPath, requestedPath].reduce<this>(

@@ -19,10 +19,10 @@ const approvedAt = '2026-12-01T11:00:00Z';
 describe('GithubGuestPullDetails comments', () => {
   it('maps a comment, with a deleted account as ghost and a null body as empty', async () => {
     const deleted = comment(2, { user: null, body: null, body_html: null });
-    const fixture = new GuestPullDetailsFixture().answer({
-      path: commentsPath,
-      reply: { body: [comment(1), deleted] },
-    });
+    const fixture = new GuestPullDetailsFixture().answerBody(commentsPath, [
+      comment(1),
+      deleted,
+    ]);
 
     const result = pullRequestDetailsSchema.parse(await fixture.read());
 
@@ -45,6 +45,20 @@ describe('GithubGuestPullDetails comments', () => {
     expect(result.truncated).toBe(false);
   });
 
+  it('maps the pull request body and its rendered html to the description', async () => {
+    const fixture = new GuestPullDetailsFixture().answerBody(pullPath, {
+      body: 'Fixes **it**',
+      body_html: '<p>Fixes <b>it</b></p>',
+    });
+
+    const result = await fixture.read();
+
+    expect(result.description).toEqual({
+      body: 'Fixes **it**',
+      bodyHtml: '<p>Fixes <b>it</b></p>',
+    });
+  });
+
   it('asks GitHub for rendered bodies on the pull request and its comments', async () => {
     const fixture = new GuestPullDetailsFixture();
 
@@ -58,10 +72,9 @@ describe('GithubGuestPullDetails comments', () => {
 
   it('keeps the rendered body empty for a comment that is only a hidden marker', async () => {
     const hidden = comment(3, { body: '<!-- x -->', body_html: '' });
-    const fixture = new GuestPullDetailsFixture().answer({
-      path: commentsPath,
-      reply: { body: [hidden] },
-    });
+    const fixture = new GuestPullDetailsFixture().answerBody(commentsPath, [
+      hidden,
+    ]);
 
     const { comments } = pullRequestDetailsSchema.parse(await fixture.read());
 
@@ -71,15 +84,10 @@ describe('GithubGuestPullDetails comments', () => {
 
 describe('GithubGuestPullDetails reviews', () => {
   it('maps a submitted review and leaves out a pending one', async () => {
-    const fixture = new GuestPullDetailsFixture().answer({
-      path: reviewsPath,
-      reply: {
-        body: [
-          review({ user: 'ada-example', state: 'APPROVED', at: approvedAt }),
-          review({ user: 'sam-example', state: 'PENDING', at: null }),
-        ],
-      },
-    });
+    const fixture = new GuestPullDetailsFixture().answerBody(reviewsPath, [
+      review({ user: 'ada-example', state: 'APPROVED', at: approvedAt }),
+      review({ user: 'sam-example', state: 'PENDING', at: null }),
+    ]);
 
     const { reviews } = pullRequestDetailsSchema.parse(await fixture.read());
 
@@ -97,30 +105,25 @@ describe('GithubGuestPullDetails reviews', () => {
   });
 
   it('keeps each person’s latest review that took a stand, ignoring comment-only reviews', async () => {
-    const fixture = new GuestPullDetailsFixture().answer({
-      path: reviewsPath,
-      reply: {
-        body: [
-          review({
-            user: 'Ada',
-            state: 'CHANGES_REQUESTED',
-            at: '2026-12-01T09:00:00Z',
-          }),
-          review({
-            user: 'ada',
-            state: 'APPROVED',
-            at: '2026-12-01T10:00:00Z',
-          }),
-          review({ user: 'ada', state: 'COMMENTED', at: approvedAt }),
-          review({
-            user: null,
-            state: 'DISMISSED',
-            at: '2026-12-01T12:00:00Z',
-          }),
-          review({ user: 'octo-bot', state: 'COMMENTED', at: approvedAt }),
-        ],
-      },
-    });
+    const fixture = new GuestPullDetailsFixture().answerBody(reviewsPath, [
+      review({
+        user: 'Ada',
+        state: 'CHANGES_REQUESTED',
+        at: '2026-12-01T09:00:00Z',
+      }),
+      review({
+        user: 'ada',
+        state: 'APPROVED',
+        at: '2026-12-01T10:00:00Z',
+      }),
+      review({ user: 'ada', state: 'COMMENTED', at: approvedAt }),
+      review({
+        user: null,
+        state: 'DISMISSED',
+        at: '2026-12-01T12:00:00Z',
+      }),
+      review({ user: 'octo-bot', state: 'COMMENTED', at: approvedAt }),
+    ]);
 
     const { reviewers } = await fixture.read();
 
@@ -137,14 +140,9 @@ describe('GithubGuestPullDetails reviews', () => {
 
 describe('GithubGuestPullDetails requested reviewers', () => {
   it('maps users and teams', async () => {
-    const fixture = new GuestPullDetailsFixture().answer({
-      path: requestedPath,
-      reply: {
-        body: {
-          users: [person('sam-example')],
-          teams: [{ slug: 'storefront-reviewers' }],
-        },
-      },
+    const fixture = new GuestPullDetailsFixture().answerBody(requestedPath, {
+      users: [person('sam-example')],
+      teams: [{ slug: 'storefront-reviewers' }],
     });
 
     const { requestedReviewers } = await fixture.read();
@@ -224,10 +222,10 @@ describe('GithubGuestPullDetails paging reviews', () => {
         body: `review ${String(index)}`,
       }),
     );
-    const fixture = new GuestPullDetailsFixture().answer({
-      path: reviewsPath,
-      reply: { body: reviews },
-    });
+    const fixture = new GuestPullDetailsFixture().answerBody(
+      reviewsPath,
+      reviews,
+    );
 
     const result = await fixture.read();
 
