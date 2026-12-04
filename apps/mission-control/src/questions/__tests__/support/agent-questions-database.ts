@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { z } from 'zod';
 
+import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -38,6 +39,7 @@ export class AgentQuestionsDatabase {
     const orm = this.database.orm;
     await orm.delete(agentQuestionTable);
     await orm.delete(needsYouItemTable);
+    await orm.delete(agentSessionTable);
     await orm.delete(serviceProfileTable);
     await orm.delete(userTable);
     await orm.insert(userTable).values([

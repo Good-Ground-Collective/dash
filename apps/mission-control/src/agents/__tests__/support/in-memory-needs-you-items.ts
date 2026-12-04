@@ -55,8 +55,14 @@ export class InMemoryNeedsYouItems
     return () => this.items.splice(0, this.items.length, ...before);
   }
 
-  /** Rows are not locked in memory. */
-  async lockParent(): Promise<void> {}
+  /** Rows are not locked in memory; answers whether the session's own row has ended. */
+  async lockParent(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): Promise<boolean> {
+    const status = this.records?.parentStatus(props) ?? null;
+    return status !== null && endingStatuses.includes(status);
+  }
 
   async open(props: {
     reportedBy: string;

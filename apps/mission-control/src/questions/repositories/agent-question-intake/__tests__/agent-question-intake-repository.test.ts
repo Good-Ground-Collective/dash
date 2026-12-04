@@ -9,6 +9,7 @@ import {
   vi,
 } from 'vitest';
 
+import { agentSessionTable } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import {
   AgentQuestionFixtures,
   questionIds,
@@ -117,6 +118,34 @@ describe.skipIf(databaseUrl === null)(
 
       expect(await questions.find(message.id)).toBeNull();
     });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentQuestionIntakeRepository for an ended session',
+  () => {
+    it.each(['complete', 'failed', 'error'] as const)(
+      'stores a session-level question without an item once its session row is %s',
+      async (status) => {
+        const { intake, items, questions } = world;
+        await store?.database.orm.insert(agentSessionTable).values({
+          reportedBy: principalId,
+          sessionId: AgentQuestionFixtures.SESSION,
+          reporterName: 'studio-mac',
+          harness: 'claude-code',
+          status,
+          highestSeq: 1,
+          reportedAt: new Date(),
+        });
+        const message = AgentQuestionFixtures.message();
+
+        const result = await intake.intake({ principalId, message });
+
+        expect(result).toMatchObject({ kind: 'recorded', item: null });
+        expect(await items.listOpen({ userId: questionIds.ada })).toEqual([]);
+        expect((await questions.find(message.id))?.needsYouItemId).toBeNull();
+      },
+    );
   },
 );
 
