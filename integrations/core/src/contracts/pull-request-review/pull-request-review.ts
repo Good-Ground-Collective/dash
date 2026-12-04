@@ -1,4 +1,5 @@
 import type {
+  GuestPullRequestReviewSubmission,
   PullRequestReviewSubmission,
   SubmittedPullRequestReview,
 } from '#src/contracts/pull-request-review/pull-request-review-records.ts';
@@ -19,5 +20,19 @@ import type {
 export interface PullRequestReviewWriter {
   submit(
     submission: PullRequestReviewSubmission,
+  ): Promise<SubmittedPullRequestReview>;
+}
+
+/**
+ * Posts one review with a token a person gave for a guest connection, never retrying. Rejects
+ * with `GuestTokenRejectedError` when the provider no longer accepts the token,
+ * `GuestTokenUnavailableError` when the provider gave no usable answer,
+ * `GuestTokenSsoRequiredError` when the organization requires the token to be authorized for
+ * single sign-on, and otherwise as `PullRequestReviewWriter` says. A failure that is not
+ * one of these leaves it unknown whether the review was posted: don’t retry it.
+ */
+export interface GuestPullRequestReviewWriter {
+  submit(
+    submission: GuestPullRequestReviewSubmission,
   ): Promise<SubmittedPullRequestReview>;
 }

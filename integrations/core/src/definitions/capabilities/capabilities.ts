@@ -16,7 +16,10 @@ import type {
   GuestPullRequestDetailsReader,
   PullRequestDetailsReader,
 } from '#src/contracts/pull-request-details/pull-request-details.ts';
-import type { PullRequestReviewWriter } from '#src/contracts/pull-request-review/pull-request-review.ts';
+import type {
+  GuestPullRequestReviewWriter,
+  PullRequestReviewWriter,
+} from '#src/contracts/pull-request-review/pull-request-review.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
 import type { TaskTracker } from '#src/contracts/task-tracker.ts';
@@ -112,6 +115,12 @@ export const webhookMentionsCapability = new Capability<WebhookMentionReader>({
 /** Posting a pull request review with a person's app user token, for `owned` connections. */
 export const pullRequestReviewCapability =
   new Capability<PullRequestReviewWriter>({ name: 'pull-request-review' });
+
+/** Posting a pull request review with the token a person gave, for `guest` connections. */
+export const guestPullRequestReviewCapability =
+  new Capability<GuestPullRequestReviewWriter>({
+    name: 'guest-pull-request-review',
+  });
 
 /** What the provider's app may do in an installation, read as the app, for `owned` connections. */
 export const installationPermissionsCapability =
