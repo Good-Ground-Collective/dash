@@ -3,11 +3,13 @@ import { z } from 'zod';
 import type { GithubFeed } from '#lib/api/github-feed-contracts.ts';
 import { HttpGithubFeed } from '#lib/api/github-feed.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { HttpPullReviews } from '#lib/api/pull-reviews/pull-reviews.ts';
 import { PullLinkedTickets } from '#lib/pull-view/pull-linked-tickets.ts';
 import type {
   FoundPull,
   LinkedTicket,
   PullLiveState,
+  PullReviewStateData,
   PullViewState,
 } from '#lib/pull-view/pull-view-types.ts';
 import {
@@ -40,6 +42,8 @@ export interface PullViewPageData {
   live: PullLiveState | null;
   /** The issues the pull request closes, each with the epic and initiative that own it. A failed or skipped objectives read leaves the issues without placements. */
   linkedTickets: LinkedTicket[];
+  /** Whether the person may review the pull request, and as whom. `null` when the feed did not load or Mission Control could not say, which disables reviewing instead of failing the page. */
+  review: PullReviewStateData | null;
 }
 
 /** Reads one pull request for its page from the stored feed, and its conversation live. A failed read never fails the page. */
@@ -79,15 +83,41 @@ export class MissionControlPullViewLoader implements PullViewLoader {
       }),
     ]);
     if (feed === null) {
-      return { pull: { status: 'failed' }, live: null, linkedTickets: [] };
+      return {
+        pull: { status: 'failed' },
+        live: null,
+        linkedTickets: [],
+        review: null,
+      };
     }
 
     const found = MissionControlPullViewLoader.find({ feed, id });
     if (found === null) error(404, notInFeed);
 
-    const linkedTickets = await this.linkedTickets({ event, found, live });
-    return { pull: { status: 'loaded', found }, live, linkedTickets };
+    const [linkedTickets, review] = await Promise.all([
+      this.linkedTickets({ event, found, live }),
+      this.review({ event, id }),
+    ]);
+    return { pull: { status: 'loaded', found }, live, linkedTickets, review };
   };
+
+  /** `null` when Mission Control could not say, or did not in time. */
+  private async review(props: {
+    event: AuthPageLoadEvent;
+    id: string;
+  }): Promise<PullReviewStateData | null> {
+    try {
+      return await new HttpPullReviews({
+        baseUrl: this.apiBaseUrl,
+        fetch: props.event.fetch,
+      }).state({ id: props.id });
+    } catch (failure) {
+      console.warn(
+        `Mission Control did not send the review state: ${String(failure)}`,
+      );
+      return null;
+    }
+  }
 
   /** The objectives are only read when the pull request closes an issue, since nothing else needs them. */
   private async linkedTickets(props: {
