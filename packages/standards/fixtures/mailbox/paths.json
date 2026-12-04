@@ -1,0 +1,78 @@
+{
+  "roots": [
+    {
+      "description": "an absolute AGENTIC_STATE_DIR wins",
+      "env": { "AGENTIC_STATE_DIR": "/srv/agentic", "XDG_STATE_HOME": "/xdg" },
+      "home": "/home/ada",
+      "root": "/srv/agentic"
+    },
+    {
+      "description": "a relative AGENTIC_STATE_DIR is ignored",
+      "env": { "AGENTIC_STATE_DIR": "state", "XDG_STATE_HOME": "/xdg" },
+      "home": "/home/ada",
+      "root": "/xdg/agentic"
+    },
+    {
+      "description": "an absolute XDG_STATE_HOME gets an agentic folder",
+      "env": { "XDG_STATE_HOME": "/xdg" },
+      "home": "/home/ada",
+      "root": "/xdg/agentic"
+    },
+    {
+      "description": "a relative XDG_STATE_HOME is ignored",
+      "env": { "XDG_STATE_HOME": "state" },
+      "home": "/Users/ada",
+      "root": "/Users/ada/.local/state/agentic"
+    },
+    {
+      "description": "an empty environment falls back to home, also on macOS",
+      "env": {},
+      "home": "/Users/ada",
+      "root": "/Users/ada/.local/state/agentic"
+    },
+    {
+      "description": "empty values count as unset",
+      "env": { "AGENTIC_STATE_DIR": "", "XDG_STATE_HOME": "" },
+      "home": "/home/ada",
+      "root": "/home/ada/.local/state/agentic"
+    }
+  ],
+  "stems": [
+    {
+      "sessionId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "stem": "0f8fad5b-d9cb-469f-a165-70867728950e"
+    },
+    { "sessionId": "snake_case-ID_9", "stem": "snake_case-ID_9" },
+    { "sessionId": "a/b", "stem": "a_b" },
+    { "sessionId": "../../etc/passwd", "stem": "______etc_passwd" },
+    { "sessionId": "my session", "stem": "my_session" },
+    { "sessionId": "v1.2.3", "stem": "v1_2_3" },
+    { "sessionId": ".", "stem": "_" },
+    { "sessionId": "naïve", "stem": "na_ve" },
+    { "sessionId": "run 🚀", "stem": "run__" }
+  ],
+  "sessions": [
+    {
+      "env": {},
+      "home": "/home/ada",
+      "sessionId": "a/b c.d",
+      "envelopeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "questionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "sessionDirectory": "/home/ada/.local/state/agentic/a_b_c_d",
+      "outboxFile": "/home/ada/.local/state/agentic/a_b_c_d/outbox/0f8fad5b-d9cb-469f-a165-70867728950e.json",
+      "answerFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/7c9e6679-7425-40de-944b-e07fc1f90ae7.answer.json",
+      "sessionDescriptorFile": "/home/ada/.local/state/agentic/a_b_c_d/session.json"
+    },
+    {
+      "env": { "AGENTIC_STATE_DIR": "/srv/agentic" },
+      "home": "/home/ada",
+      "sessionId": "abc-123",
+      "envelopeId": "e1",
+      "questionId": "q1",
+      "sessionDirectory": "/srv/agentic/abc-123",
+      "outboxFile": "/srv/agentic/abc-123/outbox/e1.json",
+      "answerFile": "/srv/agentic/abc-123/inbox/q1.answer.json",
+      "sessionDescriptorFile": "/srv/agentic/abc-123/session.json"
+    }
+  ]
+}

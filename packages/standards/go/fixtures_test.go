@@ -25,6 +25,9 @@ func decoders() map[string]func([]byte) (any, error) {
 	}
 }
 
+// mailboxFixturesDirectory holds the path cases mailbox_test.go reads, not messages.
+const mailboxFixturesDirectory = "mailbox"
+
 func decode[T any](data []byte) (any, error) {
 	var message T
 	err := json.Unmarshal(data, &message)
@@ -60,6 +63,9 @@ func TestFixtures(t *testing.T) {
 
 	for _, directory := range directories {
 		name := directory.Name()
+		if name == mailboxFixturesDirectory {
+			continue
+		}
 		decoder, ok := decoders()[name]
 		if !ok {
 			t.Errorf("../fixtures/%s has no decoder in fixtures_test.go", name)
