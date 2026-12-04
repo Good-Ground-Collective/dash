@@ -37,6 +37,11 @@ class Diagnostics {
     return requests;
   }
 
+  /** Whether a write to `path` could change what Needs you holds: its own routes and the mention overrides. The app shell's own writes, such as syncing the browser's time zone, can't. */
+  static changesNeedsYou(path: string): boolean {
+    return /\/(?:api\/)?(?:needs-you|mentions)(?:\/|$)/u.test(path);
+  }
+
   static async scrollsSideways(page: Page): Promise<boolean> {
     return page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -190,7 +195,12 @@ test('is read-only: nothing on the page changes what Needs you holds', async ({
   await expect(page).toHaveURL('/settings/filtered-mentions');
 
   expect(requests.map(({ path }) => path)).toContain('/needs-you/diagnostics');
-  expect(requests.filter(({ method }) => method !== 'GET')).toEqual([]);
+  expect(
+    requests.filter(
+      ({ method, path }) =>
+        method !== 'GET' && Diagnostics.changesNeedsYou(path),
+    ),
+  ).toEqual([]);
 });
 
 test('tells nothing considered apart from considered and not raised', async ({
