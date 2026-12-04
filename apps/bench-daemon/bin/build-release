@@ -4,12 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version="${1:-dev}"
-scratch_dir=$(mktemp -d)
+scratch_dir=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$scratch_dir"' EXIT
 mldsa_verifier=''
 
 reject_dist_input() {
   local input="$1" resolved parent dist_root
+  if [[ ! -f $input ]]; then
+    echo "build-release: input $input is not a file" >&2
+    return 1
+  fi
   resolved=$(realpath "$input")
   parent="$(cd -P "$(dirname "$input")" && pwd)/$(basename "$input")"
   if [[ -e dist || -L dist ]]; then
@@ -22,8 +26,13 @@ reject_dist_input() {
 }
 
 if [[ -n ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
-  reject_dist_input "$BENCH_DAEMON_SIGNING_KEY_FILE"
-  BENCH_DAEMON_SIGNING_KEY_FILE=$(realpath "$BENCH_DAEMON_SIGNING_KEY_FILE")
+  legacy_key="$BENCH_DAEMON_SIGNING_KEY_FILE"
+  if [[ $legacy_key != /* ]]; then
+    mkdir -p dist
+    legacy_key="dist/$legacy_key"
+  fi
+  reject_dist_input "$legacy_key"
+  BENCH_DAEMON_SIGNING_KEY_FILE=$(realpath "$legacy_key")
 fi
 
 if [[ -n ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -n ${BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE:-} ]]; then

@@ -75,8 +75,20 @@ func TestReleasePackagingProtectsInputs(t *testing.T) {
 		}
 		return err
 	}
-	if err := build("1.2.3"); err != nil {
+	sshBytes, err := os.ReadFile(sshKey)
+	if err != nil {
 		t.Fatal(err)
+	}
+	write(filepath.Join(app, "key"), sshBytes)
+	otherKey := filepath.Join(root, "apps", "key")
+	cmd = exec.CommandContext(context.Background(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", otherKey)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("generate conflicting SSH key: %v: %s", err, output)
+	}
+	for _, state := range []string{"fresh", "existing"} {
+		if err := build("1.2.3", "BENCH_DAEMON_SIGNING_KEY_FILE=../key"); err != nil {
+			t.Fatalf("%s dist with relative SSH key: %v", state, err)
+		}
 	}
 	dist := filepath.Join(app, "dist")
 	manifest := filepath.Join(dist, "checksums.txt")
@@ -111,18 +123,16 @@ func TestReleasePackagingProtectsInputs(t *testing.T) {
 	if err != nil || !bytes.Equal(gotPublic, key.PublicKey().Bytes()) {
 		t.Fatalf("public key was modified: %v", err)
 	}
-	sshBytes, err := os.ReadFile(sshKey)
-	if err != nil {
-		t.Fatal(err)
-	}
 	insideSSH := filepath.Join(dist, "owner-ssh-key")
 	write(insideSSH, sshBytes)
-	if err := build("1.2.3", "BENCH_DAEMON_SIGNING_KEY_FILE="+insideSSH); err == nil {
-		t.Fatal("build accepted SSH key inside dist")
-	}
-	gotSSH, err := os.ReadFile(insideSSH)
-	if err != nil || !bytes.Equal(gotSSH, sshBytes) {
-		t.Fatalf("SSH key was modified: %v", err)
+	for _, input := range []string{insideSSH, "owner-ssh-key", "../dist/owner-ssh-key"} {
+		if err := build("1.2.3", "BENCH_DAEMON_SIGNING_KEY_FILE="+input); err == nil {
+			t.Fatalf("build accepted SSH key %s inside dist", input)
+		}
+		gotSSH, err := os.ReadFile(insideSSH)
+		if err != nil || !bytes.Equal(gotSSH, sshBytes) {
+			t.Fatalf("SSH key was modified: %v", err)
+		}
 	}
 	configured := []string{"BENCH_DAEMON_SIGNING_KEY_FILE=" + sshKey, "BENCH_DAEMON_MLDSA_SIGNATURE_FILE=" + signature, "BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE=" + public}
 	if err := build("1.2.3", configured...); err != nil {
