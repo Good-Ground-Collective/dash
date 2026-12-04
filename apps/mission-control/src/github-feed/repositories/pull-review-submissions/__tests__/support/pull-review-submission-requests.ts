@@ -2,9 +2,7 @@ import {
   adaId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import type { BeginPullReviewSubmissionProps } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
-import { DrizzlePullReviewSubmissionRepository } from '#src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts';
 
 export const requestedAt = new Date('2026-12-03T12:00:00.000Z');
 export const finishedAt = new Date('2026-12-03T12:00:05.000Z');
@@ -37,25 +35,5 @@ export class PullReviewSubmissionRequests {
       requestedAt,
       ...overrides,
     };
-  }
-}
-
-/** The repository over the test database, which must be open. */
-export class Submissions {
-  static over(
-    store: GithubRecordsDatabase | undefined,
-  ): DrizzlePullReviewSubmissionRepository {
-    return new DrizzlePullReviewSubmissionRepository({
-      database: GithubRecordsDatabase.required(store).database,
-    });
-  }
-
-  /** The repository with Ada's default review already begun. */
-  static async withBegun(store: GithubRecordsDatabase | undefined) {
-    const submissions = Submissions.over(store);
-    const { row } = await submissions.begin(
-      PullReviewSubmissionRequests.begin(),
-    );
-    return { submissions, row };
   }
 }

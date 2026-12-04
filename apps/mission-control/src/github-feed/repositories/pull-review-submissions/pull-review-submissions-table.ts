@@ -13,6 +13,10 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
+  connectionKindSchema,
+  type ConnectionKind,
+} from '#src/github-feed/contracts/github-records.ts';
+import {
   pullReviewEvents,
   pullReviewSubmissionStatuses,
 } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
@@ -35,7 +39,11 @@ export const githubPullReviewSubmissionTable = pgTable(
       onDelete: 'set null',
     }),
     connectionKind: text('connection_kind', {
-      enum: ['owned', 'guest'],
+      // SAFETY: The Zod enum is declared with a nonempty literal list.
+      enum: connectionKindSchema.options as [
+        ConnectionKind,
+        ...ConnectionKind[],
+      ],
     }).notNull(),
     repository: text('repository').notNull(),
     number: integer('number').notNull(),
@@ -74,6 +82,10 @@ export const githubPullReviewSubmissionTable = pgTable(
     check(
       'github_pull_review_submission_connection_kind_check',
       sql`${table.connectionKind} in ('owned', 'guest')`,
+    ),
+    check(
+      'github_pull_review_submission_outcome_check',
+      sql`(${table.status} = 'pending' and ${table.finishedAt} is null and ${table.githubReviewId} is null and ${table.githubReviewUrl} is null and ${table.errorCode} is null) or (${table.status} = 'submitted' and ${table.finishedAt} is not null and ${table.githubReviewId} is not null and ${table.githubReviewUrl} is not null and ${table.errorCode} is null) or (${table.status} = 'failed' and ${table.finishedAt} is not null and ${table.errorCode} is not null and ${table.githubReviewId} is null and ${table.githubReviewUrl} is null)`,
     ),
   ],
 );

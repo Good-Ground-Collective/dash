@@ -7,6 +7,8 @@ import {
   findPullReviewSubmissionByKeyPropsSchema,
   findPullReviewSubmissionPropsSchema,
   type BeginPullReviewSubmissionProps,
+  type FindPullReviewSubmissionByKeyProps,
+  type FindPullReviewSubmissionProps,
   type FinishPullReviewSubmissionProps,
   type PullReviewSubmissionRow,
 } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
@@ -27,15 +29,13 @@ export interface PullReviewSubmissionRepository {
   /** Marks a pending review submitted or failed. Answers false when the person has no such review or it already finished. */
   finish(props: FinishPullReviewSubmissionProps): Promise<boolean>;
   /** The person's review, or null when they have none with that id. An id that is not a uuid names no review, so it answers null. */
-  find(props: {
-    userId: string;
-    id: string;
-  }): Promise<PullReviewSubmissionRow | null>;
+  find(
+    props: FindPullReviewSubmissionProps,
+  ): Promise<PullReviewSubmissionRow | null>;
   /** The person's review made under that key, or null when they have none. A key that is not a uuid was never used, so it answers null. */
-  findByKey(props: {
-    userId: string;
-    idempotencyKey: string;
-  }): Promise<PullReviewSubmissionRow | null>;
+  findByKey(
+    props: FindPullReviewSubmissionByKeyProps,
+  ): Promise<PullReviewSubmissionRow | null>;
 }
 
 type SubmissionRecord = typeof githubPullReviewSubmissionTable.$inferSelect;
@@ -131,10 +131,9 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
     return changed.length > 0;
   }
 
-  async find(props: {
-    userId: string;
-    id: string;
-  }): Promise<PullReviewSubmissionRow | null> {
+  async find(
+    props: FindPullReviewSubmissionProps,
+  ): Promise<PullReviewSubmissionRow | null> {
     const parsed = findPullReviewSubmissionPropsSchema.safeParse(props);
     if (!parsed.success) {
       return null;
@@ -147,10 +146,9 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
     );
   }
 
-  async findByKey(props: {
-    userId: string;
-    idempotencyKey: string;
-  }): Promise<PullReviewSubmissionRow | null> {
+  async findByKey(
+    props: FindPullReviewSubmissionByKeyProps,
+  ): Promise<PullReviewSubmissionRow | null> {
     const parsed = findPullReviewSubmissionByKeyPropsSchema.safeParse(props);
     if (!parsed.success) {
       return null;

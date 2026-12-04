@@ -19,7 +19,8 @@ CREATE TABLE "github_pull_review_submission" (
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "github_pull_review_submission_status_check" CHECK ("github_pull_review_submission"."status" in ('pending', 'submitted', 'failed')),
 	CONSTRAINT "github_pull_review_submission_event_check" CHECK ("github_pull_review_submission"."event" in ('APPROVE', 'REQUEST_CHANGES', 'COMMENT')),
-	CONSTRAINT "github_pull_review_submission_connection_kind_check" CHECK ("github_pull_review_submission"."connection_kind" in ('owned', 'guest'))
+	CONSTRAINT "github_pull_review_submission_connection_kind_check" CHECK ("github_pull_review_submission"."connection_kind" in ('owned', 'guest')),
+	CONSTRAINT "github_pull_review_submission_outcome_check" CHECK (("github_pull_review_submission"."status" = 'pending' and "github_pull_review_submission"."finished_at" is null and "github_pull_review_submission"."github_review_id" is null and "github_pull_review_submission"."github_review_url" is null and "github_pull_review_submission"."error_code" is null) or ("github_pull_review_submission"."status" = 'submitted' and "github_pull_review_submission"."finished_at" is not null and "github_pull_review_submission"."github_review_id" is not null and "github_pull_review_submission"."github_review_url" is not null and "github_pull_review_submission"."error_code" is null) or ("github_pull_review_submission"."status" = 'failed' and "github_pull_review_submission"."finished_at" is not null and "github_pull_review_submission"."error_code" is not null and "github_pull_review_submission"."github_review_id" is null and "github_pull_review_submission"."github_review_url" is null))
 );
 --> statement-breakpoint
 ALTER TABLE "github_pull_review_submission" ADD CONSTRAINT "github_pull_review_submission_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

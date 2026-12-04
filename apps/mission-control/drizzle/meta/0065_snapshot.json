@@ -1,5 +1,5 @@
 {
-  "id": "1d6cbb64-726c-4a47-9294-9e27c17926ef",
+  "id": "1ed8fcca-eb4e-4ea5-86da-560a4f87ae09",
   "prevId": "16609021-570b-4b90-8b6f-c0f2e932e3e0",
   "version": "7",
   "dialect": "postgresql",
@@ -5141,6 +5141,10 @@
         "github_pull_review_submission_connection_kind_check": {
           "name": "github_pull_review_submission_connection_kind_check",
           "value": "\"github_pull_review_submission\".\"connection_kind\" in ('owned', 'guest')"
+        },
+        "github_pull_review_submission_outcome_check": {
+          "name": "github_pull_review_submission_outcome_check",
+          "value": "(\"github_pull_review_submission\".\"status\" = 'pending' and \"github_pull_review_submission\".\"finished_at\" is null and \"github_pull_review_submission\".\"github_review_id\" is null and \"github_pull_review_submission\".\"github_review_url\" is null and \"github_pull_review_submission\".\"error_code\" is null) or (\"github_pull_review_submission\".\"status\" = 'submitted' and \"github_pull_review_submission\".\"finished_at\" is not null and \"github_pull_review_submission\".\"github_review_id\" is not null and \"github_pull_review_submission\".\"github_review_url\" is not null and \"github_pull_review_submission\".\"error_code\" is null) or (\"github_pull_review_submission\".\"status\" = 'failed' and \"github_pull_review_submission\".\"finished_at\" is not null and \"github_pull_review_submission\".\"error_code\" is not null and \"github_pull_review_submission\".\"github_review_id\" is null and \"github_pull_review_submission\".\"github_review_url\" is null)"
         }
       },
       "isRLSEnabled": false

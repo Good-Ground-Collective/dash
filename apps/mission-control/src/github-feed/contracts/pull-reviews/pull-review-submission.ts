@@ -1,4 +1,10 @@
+import { webUrlSchema } from '@dash/integrations-core';
 import { z } from 'zod';
+
+import {
+  connectionKindSchema,
+  type ConnectionKind,
+} from '#src/github-feed/contracts/github-records.ts';
 
 export const pullReviewEvents = [
   'APPROVE',
@@ -21,7 +27,7 @@ export const beginPullReviewSubmissionPropsSchema = z
       .min(1)
       .describe('The GitHub node id the feed item carries.'),
     connectionId: z.uuid(),
-    connectionKind: z.enum(['owned', 'guest']),
+    connectionKind: connectionKindSchema,
     repository: z.string().min(1).describe('The full name, owner/name.'),
     number: z.number().int().positive(),
     event: z.enum(pullReviewEvents),
@@ -47,7 +53,7 @@ export const finishPullReviewSubmissionPropsSchema = z
       z.object({
         status: z.literal('submitted'),
         githubReviewId: z.string().min(1),
-        githubReviewUrl: z.string().min(1),
+        githubReviewUrl: webUrlSchema,
       }),
       z.object({
         status: z.literal('failed'),
@@ -71,6 +77,12 @@ export type PullReviewSubmissionStatus =
 export type BeginPullReviewSubmissionProps = z.input<
   typeof beginPullReviewSubmissionPropsSchema
 >;
+export type FindPullReviewSubmissionProps = z.input<
+  typeof findPullReviewSubmissionPropsSchema
+>;
+export type FindPullReviewSubmissionByKeyProps = z.input<
+  typeof findPullReviewSubmissionByKeyPropsSchema
+>;
 export type FinishPullReviewSubmissionProps = z.input<
   typeof finishPullReviewSubmissionPropsSchema
 >;
@@ -82,7 +94,7 @@ export interface PullReviewSubmissionRow {
   idempotencyKey: string;
   pullRequestId: string;
   connectionId: string | null;
-  connectionKind: 'owned' | 'guest';
+  connectionKind: ConnectionKind;
   repository: string;
   number: number;
   event: PullReviewEvent;
