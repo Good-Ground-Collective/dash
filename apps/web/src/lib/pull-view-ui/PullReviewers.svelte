@@ -1,5 +1,6 @@
 <script lang="ts">
   import PullPanel from '#lib/pull-view-ui/PullPanel.svelte';
+  import ReviewStatePill from '#lib/pull-view-ui/ReviewStatePill.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
 
   let { view }: { view: PullView } = $props();
@@ -18,8 +19,11 @@
             <span class="name">{reviewer.name}</span>
             {#if reviewer.kind === 'team'}<span class="kind">team</span>{/if}
             {#if reviewer.bot}<span class="kind">bot</span>{/if}
-            <span class="state {reviewer.tone}">
-              {reviewer.stateLabel ?? 'Requested'}
+            <span class="state">
+              <ReviewStatePill
+                label={reviewer.stateLabel ?? 'Requested'}
+                tone={reviewer.tone}
+              />
             </span>
           </li>
         {/each}
@@ -64,21 +68,5 @@
 
   .state {
     margin-left: auto;
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-pill);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
-    background: var(--faint);
-    color: var(--ink-muted);
-  }
-
-  .state.ok {
-    background: var(--ok-surface);
-    color: var(--ok);
-  }
-
-  .state.warn {
-    background: var(--warn-surface);
-    color: var(--warn);
   }
 </style>

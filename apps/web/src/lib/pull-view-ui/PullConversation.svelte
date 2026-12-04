@@ -2,6 +2,7 @@
   import PullPanel from '#lib/pull-view-ui/PullPanel.svelte';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
   import RenderedBody from '#lib/pull-view-ui/RenderedBody.svelte';
+  import ReviewStatePill from '#lib/pull-view-ui/ReviewStatePill.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
 
   let { view }: { view: PullView } = $props();
@@ -17,8 +18,12 @@
   >
     {#if conversation.truncated}
       <p class="note">
-        GitHub has more on this pull request than Dash shows. See the rest on
-        GitHub.
+        GitHub has more on this pull request than Dash shows.
+        <a class="rest" href={view.githubUrl} target="_blank" rel="noreferrer">
+          See the rest on GitHub<span class="visually-hidden">
+            (opens GitHub)
+          </span>
+        </a>.
       </p>
     {/if}
     {#if conversation.entries.length === 0}
@@ -36,7 +41,7 @@
               />
               <span class="login">{entry.author.name}</span>
               {#if entry.stateLabel !== null}
-                <span class="state {entry.tone}">{entry.stateLabel}</span>
+                <ReviewStatePill label={entry.stateLabel} tone={entry.tone} />
               {/if}
               {#if entry.at !== null && entry.when !== null}
                 <time datetime={entry.at.toISOString()}>{entry.when}</time>
@@ -106,30 +111,15 @@
     color: var(--ink-muted);
   }
 
-  .state {
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-pill);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
-    background: var(--faint);
-    color: var(--ink-muted);
-  }
-
-  .state.ok {
-    background: var(--ok-surface);
-    color: var(--ok);
-  }
-
-  .state.warn {
-    background: var(--warn-surface);
-    color: var(--warn);
-  }
-
-  .link {
+  .link,
+  .rest {
     display: inline-flex;
     align-items: center;
     min-height: var(--touch-target);
-    margin-left: auto;
     color: var(--ink-muted);
+  }
+
+  .link {
+    margin-left: auto;
   }
 </style>

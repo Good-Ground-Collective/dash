@@ -18,6 +18,7 @@ import type {
 import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
 import { PullRequestUnknownError } from '#src/github-feed/errors.ts';
 import type { ReviewTargetRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
+import { PullReviewPermissionWording } from '#src/github-feed/services/pull-review-submissions/pull-review-permission-wording.ts';
 
 export const installationPermissionsLifetimeMs = 5 * 60 * 1000;
 
@@ -207,9 +208,9 @@ export class ReadPullReviewState implements PullReviewStateReader {
     'authorize-again': () =>
       'Dash can no longer post as you. Connect GitHub again in Settings.',
     'installation-missing-permission': (owner) =>
-      `The Dash GitHub App can't write pull requests in ${owner}. An organization owner can grant Pull requests: write.`,
+      PullReviewPermissionWording.installation(owner),
     'guest-token-missing-permission': (owner) =>
-      `Your guest token for ${owner} can't post reviews. Check it has the repo scope and is authorized for ${owner} single sign-on, then remove it in Settings and add it again.`,
+      PullReviewPermissionWording.guestToken(owner),
     'guest-token-unreadable': (owner) =>
       `Dash can no longer read the token you gave for ${owner}. Add it again in Settings.`,
     'own-pull-request': () =>

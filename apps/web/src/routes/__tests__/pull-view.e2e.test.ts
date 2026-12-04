@@ -221,10 +221,16 @@ test('a truncated conversation says where to read the rest', async () => {
   await PullPage.open(reviewRequest);
 
   await expect(
-    page.getByText(
-      'GitHub has more on this pull request than Dash shows. See the rest on GitHub.',
-    ),
+    page.getByText('GitHub has more on this pull request than Dash shows.'),
   ).toBeVisible();
+  const rest = page.getByRole('link', {
+    name: 'See the rest on GitHub (opens GitHub)',
+  });
+  await expect(rest).toHaveAttribute(
+    'href',
+    'https://github.com/acme-labs/api/pull/405',
+  );
+  await expect(rest).toHaveAttribute('target', '_blank');
 });
 
 for (const [name, message] of [

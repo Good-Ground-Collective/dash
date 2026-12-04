@@ -3,17 +3,7 @@ import type {
   MentionBudget,
   MentionClassificationReport,
 } from '#lib/api/mentions/mention-contracts.ts';
-
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
-const wholeOrCents = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 0,
-});
+import { UsdFormat } from '#lib/currency/usd-format.ts';
 
 const decidedFormat = new Intl.DateTimeFormat('en', {
   month: 'short',
@@ -26,11 +16,7 @@ const decidedFormat = new Intl.DateTimeFormat('en', {
 export class MentionWording {
   /** “Mentions: $0.42 of $5 this month”, with a fraction of a cent shown as under a cent. */
   static spendReadout(budget: MentionBudget): string {
-    const spent =
-      budget.spentUsd > 0 && budget.spentUsd < 0.01
-        ? 'under $0.01'
-        : money.format(budget.spentUsd);
-    return `Mentions: ${spent} of ${wholeOrCents.format(budget.capUsd)} this month`;
+    return `Mentions: ${UsdFormat.spent(budget.spentUsd)} of ${UsdFormat.cap(budget.capUsd)} this month`;
   }
 
   static spendEstimateNote(): string {
@@ -43,7 +29,7 @@ export class MentionWording {
       return 'Mentions are judged with OpenAI, and this Dash has no key, so every mention that names you is shown.';
     }
     if (report.stoppedBecause === 'monthly_budget_used') {
-      return `The ${wholeOrCents.format(report.budget.capUsd)} mentions budget for the month is used up. Mentions that name you are shown without being checked until ${MentionWording.nextMonth(report.budget.month)}.`;
+      return `The ${UsdFormat.cap(report.budget.capUsd)} mentions budget for the month is used up. Mentions that name you are shown without being checked until ${MentionWording.nextMonth(report.budget.month)}.`;
     }
     return null;
   }

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { FakeGuestGithub } from '#src/__tests__/support/fake-guest-github.ts';
+import { GithubGuestRouteRefusedError } from '#src/errors.ts';
 import { AcmeWidgetsGithub } from '#src/services/github-guest/__tests__/support/acme-widgets-github.ts';
 import {
   postedReview,
   reviewPath,
 } from '#src/services/github-guest/__tests__/support/fake-guest-reviews.ts';
-import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
-import { GithubGuestRouteRefusedError } from '#src/errors.ts';
 import { GithubGuestReviewWriter } from '#src/services/github-guest/github-guest-review-writer.ts';
+import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import type {
   GithubGuestReviewProps,
   GithubGuestRoute,

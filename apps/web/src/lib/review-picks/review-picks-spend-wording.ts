@@ -1,15 +1,5 @@
 import type { ReviewPicksBudgetReport } from '#lib/api/review-picks/review-picks-contracts.ts';
-
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
-const wholeOrCents = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 0,
-});
+import { UsdFormat } from '#lib/currency/usd-format.ts';
 
 /** How Settings, Spend words the budget for Read these lines. */
 export class ReviewPicksSpendWording {
@@ -19,11 +9,7 @@ export class ReviewPicksSpendWording {
       return 'Read these lines: Off';
     }
     const { budget } = report;
-    const spent =
-      budget.spentUsd > 0 && budget.spentUsd < 0.01
-        ? 'under $0.01'
-        : money.format(budget.spentUsd);
-    return `Read these lines: ${spent} of ${wholeOrCents.format(budget.capUsd)} this month`;
+    return `Read these lines: ${UsdFormat.spent(budget.spentUsd)} of ${UsdFormat.cap(budget.capUsd)} this month`;
   }
 
   /** The paused state with the first day of the next budget month, or `null` while picking runs or is off. */

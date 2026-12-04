@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpPullDetails } from '#lib/api/pull-details/pull-details.ts';
 
@@ -105,7 +106,10 @@ describe('HttpPullDetails contract', () => {
       ),
     });
 
-    await expect(client.get('PR_1')).rejects.toThrow();
+    await expect(client.get('PR_1')).rejects.toMatchObject({
+      name: 'ZodError',
+      issues: [expect.objectContaining({ path: ['comments', 0, 'url'] })],
+    });
   });
 
   it('rejects an answer that does not match the contract', async () => {
@@ -114,6 +118,6 @@ describe('HttpPullDetails contract', () => {
       fetch: new Calls().fetching(() => Response.json({ id: 'PR_1' })),
     });
 
-    await expect(client.get('PR_1')).rejects.toThrow();
+    await expect(client.get('PR_1')).rejects.toBeInstanceOf(z.ZodError);
   });
 });

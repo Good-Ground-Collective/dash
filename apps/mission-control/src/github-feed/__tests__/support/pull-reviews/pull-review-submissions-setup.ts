@@ -35,6 +35,7 @@ export class PullReviewSubmissionsSetup {
   target: ReviewTarget | null = PullReviewStateSetup.owned();
   ownedGithubAvailable = true;
   readonly warnings: string[] = [];
+  loggerFailure: Error | null = null;
 
   async submitter(
     props: {
@@ -70,7 +71,14 @@ export class PullReviewSubmissionsSetup {
       owned: props.owned === false ? null : this.ownedWriter,
       guest: props.guest === false ? null : this.guestWriter,
       throttle,
-      logger: { warn: (message) => this.warnings.push(message) },
+      logger: {
+        warn: (message) => {
+          if (this.loggerFailure !== null) {
+            throw this.loggerFailure;
+          }
+          this.warnings.push(message);
+        },
+      },
       now: props.now,
     });
   }

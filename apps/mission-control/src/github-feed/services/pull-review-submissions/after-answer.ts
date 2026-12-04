@@ -20,13 +20,22 @@ export class AfterAnswer {
     this.logger = afterAnswerPropsSchema.parse(props).logger;
   }
 
-  /** Runs `work` and drops its failure, reporting it under `step`: the review's outcome is already known, and a lost record or refresh cannot change it. */
+  /** Runs `work` and drops its failure, reporting it under `step`: the review's outcome is already known, and a lost record, a refresh or the report itself cannot change it. */
   async bestEffort<T>(step: string, work: () => T | Promise<T>): Promise<void> {
     try {
       await work();
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`After a posted review, failed to ${step}: ${reason}`);
+      this.report(`After a posted review, failed to ${step}: ${reason}`);
+    }
+  }
+
+  /** Reports a dropped failure; a logger that throws is as droppable as the failure it was told about. */
+  private report(message: string): void {
+    try {
+      this.logger.warn(message);
+    } catch {
+      return;
     }
   }
 }

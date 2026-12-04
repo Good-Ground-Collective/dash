@@ -20,7 +20,7 @@ const githubGuestHeadChecksPropsSchema = z.object({
   reads: z.custom<GithubConditionalReads>(),
 });
 
-/** The checks found on a head commit. `readable` is false when either read is refused, or when the check runs read is absent (404) but the statuses read is not. `truncated` is true when either read has more checks than its page shows. `failing` is true when GitHub's combined status of the commit is a failure, whether or not the failing status is on the page. */
+/** The checks found on a head commit. `readable` is `GithubGuestCheckRecords.readable`'s answer for the two reads. `truncated` is true when either read has more checks than its page shows. `failing` is true when GitHub's combined status of the commit is a failure, whether or not the failing status is on the page. */
 export interface HeadChecks {
   checks: GithubGuestCheck[];
   readable: boolean;

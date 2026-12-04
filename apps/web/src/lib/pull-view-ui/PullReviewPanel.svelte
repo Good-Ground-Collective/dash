@@ -91,6 +91,7 @@
       reloadOnClose = true;
     } else if (outcome.kind === 'unknown') {
       error = outcome.message;
+      replay = null;
       locked = true;
       reloadOnClose = true;
     } else {
