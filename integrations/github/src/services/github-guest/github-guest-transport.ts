@@ -21,7 +21,19 @@ const githubGuestReviewPropsSchema = z
     commitId: z.string().min(1),
     token: z.string().min(1),
   })
-  .strict();
+  .strict()
+  .transform(({ owner, repo, pullNumber, event, body, commitId, token }) => {
+    const request = {
+      owner,
+      repo,
+      pull_number: pullNumber,
+      event,
+      commit_id: commitId,
+      method: 'POST',
+      headers: GithubGuestCalls.authorization({ token }),
+    } as const;
+    return body ? { ...request, body } : request;
+  });
 
 export type GithubGuestReviewProps = z.input<
   typeof githubGuestReviewPropsSchema
@@ -85,20 +97,9 @@ export class OctokitGithubGuestTransport implements GithubGuestTransport {
     if (!parsed.success) {
       throw new GithubGuestRouteRefusedError({ cause: parsed.error });
     }
-    const { owner, repo, pullNumber, event, body, commitId, token } =
-      parsed.data;
-    const review = {
-      owner,
-      repo,
-      pull_number: pullNumber,
-      event,
-      commit_id: commitId,
-      method: 'POST',
-      headers: GithubGuestCalls.authorization({ token }),
-    } as const;
     const { data, headers } = await this.request(
       githubGuestReviewRoute,
-      body ? { ...review, body } : review,
+      parsed.data,
     );
     return { data, headers };
   }

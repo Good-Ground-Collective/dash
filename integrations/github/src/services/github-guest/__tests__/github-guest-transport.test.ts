@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { FakeGuestGithub } from '#src/__tests__/support/fake-guest-github.ts';
 import { AcmeWidgetsGithub } from '#src/services/github-guest/__tests__/support/acme-widgets-github.ts';
+import {
+  postedReview,
+  reviewPath,
+} from '#src/services/github-guest/__tests__/support/fake-guest-reviews.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import { GithubGuestRouteRefusedError } from '#src/errors.ts';
 import { GithubGuestReviewWriter } from '#src/services/github-guest/github-guest-review-writer.ts';
@@ -10,7 +14,6 @@ import type {
   GithubGuestRoute,
 } from '#src/services/github-guest/github-guest-transport.ts';
 
-const reviewPath = '/repos/acme-widgets/storefront/pulls/7/reviews';
 const review: GithubGuestReviewProps = {
   owner: 'acme-widgets',
   repo: 'storefront',
@@ -19,12 +22,6 @@ const review: GithubGuestReviewProps = {
   body: 'Looks good.',
   commitId: 'a'.repeat(40),
   token: 'ghp_ada_example',
-};
-const postedReview = {
-  id: 90_001,
-  state: 'APPROVED',
-  html_url: 'https://github.com/acme-widgets/storefront/pull/7#r90001',
-  submitted_at: '2026-12-03T09:30:00Z',
 };
 
 describe('GithubGuestTransport', () => {

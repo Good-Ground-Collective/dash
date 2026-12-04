@@ -56,9 +56,10 @@ export const pullRequestReviewSubmissionSchema = reviewFieldsSchema
 export const guestPullRequestReviewSubmissionSchema = reviewFieldsSchema
   .extend({
     connectionId: z
-      .string()
-      .min(1)
-      .describe('The connection the token belongs to.'),
+      .uuid()
+      .describe(
+        'The connection the token belongs to. Providers keep what they remember between reads under it and never share it with another connection.',
+      ),
     token: z
       .string()
       .min(1)

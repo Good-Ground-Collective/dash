@@ -1,9 +1,11 @@
 import type { GuestPullRequestReviewSubmission } from '@dash/integrations-core';
 import { expect } from 'vitest';
+import { z } from 'zod';
 
 import {
   FakeGuestGithub,
   type GuestJson,
+  type GuestReply,
 } from '#src/__tests__/support/fake-guest-github.ts';
 import { GithubGuestReviewWriter } from '#src/services/github-guest/github-guest-review-writer.ts';
 
@@ -24,18 +26,25 @@ export const postedReview = {
   submitted_at: '2026-12-03T09:30:00Z',
 };
 
-interface ReviewReply {
-  status?: number;
-  headers?: Record<string, string>;
-  body: GuestJson;
-}
+const guestReplySchema = z.object({
+  status: z.number().optional(),
+  headers: z.record(z.string(), z.string()).optional(),
+  body: z.custom<GuestJson>((value) => value !== undefined),
+});
+
+const fakeGuestReviewsPropsSchema = z.object({
+  reply: z.custom<GuestReply>(
+    (value) => guestReplySchema.safeParse(value).success,
+  ),
+});
 
 /** Stands in for GitHub's review endpoint behind the guest transport, answering every post the same way. */
 export class FakeGuestReviews {
   readonly github: FakeGuestGithub;
   readonly writer: GithubGuestReviewWriter;
 
-  constructor(reply: ReviewReply) {
+  constructor(props: z.input<typeof fakeGuestReviewsPropsSchema>) {
+    const { reply } = fakeGuestReviewsPropsSchema.parse(props);
     this.github = new FakeGuestGithub().on({
       method: 'POST',
       path: reviewPath,
@@ -52,7 +61,9 @@ export class FakeGuestReviews {
     body: GuestJson,
     headers: Record<string, string> = {},
   ): Promise<Error> {
-    const reviews = new FakeGuestReviews({ status, body, headers });
+    const reviews = new FakeGuestReviews({
+      reply: { status, body, headers },
+    });
     const failure = await reviews.writer.submit(submission).then(
       () => null,
       (error: Error) => error,

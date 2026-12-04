@@ -11,6 +11,9 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 
+import { FakeGuestGithub } from '#src/__tests__/support/fake-guest-github.ts';
+import { GithubGuestRouteRefusedError } from '#src/errors.ts';
+import { GithubGuestReviewWriter } from '#src/services/github-guest/github-guest-review-writer.ts';
 import {
   FakeGuestReviews,
   headSha,
@@ -27,7 +30,9 @@ afterEach(() => {
 
 describe('GithubGuestReviewWriter submit', () => {
   it('posts the review with the guest token, the event, the commit and the body', async () => {
-    const { writer, github } = new FakeGuestReviews({ body: postedReview });
+    const { writer, github } = new FakeGuestReviews({
+      reply: { body: postedReview },
+    });
 
     await writer.submit({ ...submission, body: 'Looks good.' });
 
@@ -46,7 +51,9 @@ describe('GithubGuestReviewWriter submit', () => {
   });
 
   it('leaves the body out when there is none, and resolves to the posted review', async () => {
-    const { writer, github } = new FakeGuestReviews({ body: postedReview });
+    const { writer, github } = new FakeGuestReviews({
+      reply: { body: postedReview },
+    });
 
     await expect(writer.submit(submission)).resolves.toEqual({
       id: '90001',
@@ -61,7 +68,9 @@ describe('GithubGuestReviewWriter submit', () => {
   });
 
   it('sends nothing for a request for changes with no body', async () => {
-    const { writer, github } = new FakeGuestReviews({ body: postedReview });
+    const { writer, github } = new FakeGuestReviews({
+      reply: { body: postedReview },
+    });
 
     await expect(
       writer.submit({ ...submission, event: 'REQUEST_CHANGES' }),
@@ -71,7 +80,9 @@ describe('GithubGuestReviewWriter submit', () => {
 
   it('rejects as unreadable after exactly one post when the answer cannot be read', async () => {
     const { submitted_at: _omitted, ...unreadable } = postedReview;
-    const { writer, github } = new FakeGuestReviews({ body: unreadable });
+    const { writer, github } = new FakeGuestReviews({
+      reply: { body: unreadable },
+    });
 
     await expect(writer.submit(submission)).rejects.toBeInstanceOf(
       PullRequestReviewUnreadableError,
@@ -156,6 +167,39 @@ describe('GithubGuestReviewWriter submit when the organization requires single s
       authorizeUrl:
         'https://github.com/orgs/acme-widgets/sso?authorization_request=1',
     });
+  });
+});
+
+describe('GithubGuestReviewWriter submit when the organization hides the pull request behind single sign-on', () => {
+  it('rejects a 404 with single sign-on as the token not being authorized, after one post', async () => {
+    const error = await FakeGuestReviews.failureOf(
+      404,
+      { message: 'Not Found' },
+      {
+        'x-github-sso':
+          'required; url=https://github.com/orgs/acme-widgets/sso?authorization_request=1',
+      },
+    );
+
+    expect(error).toBeInstanceOf(GuestTokenSsoRequiredError);
+    expect(error).not.toBeInstanceOf(PullRequestNotFoundError);
+    expect(error).toMatchObject({
+      organization: 'acme-widgets',
+      authorizeUrl:
+        'https://github.com/orgs/acme-widgets/sso?authorization_request=1',
+    });
+  });
+});
+
+describe('GithubGuestReviewWriter submit when the transport refuses the post', () => {
+  it('rejects as the refusal, not as an unavailable token', async () => {
+    const { transport } = new FakeGuestGithub();
+    const refusal = new GithubGuestRouteRefusedError({});
+    vi.spyOn(transport, 'postReview').mockRejectedValue(refusal);
+
+    await expect(
+      new GithubGuestReviewWriter({ transport }).submit(submission),
+    ).rejects.toBe(refusal);
   });
 });
 
