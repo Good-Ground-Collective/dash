@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  AcmeWidgetsDefaultBranches,
+  organization,
+  type RepositoryStanding,
+} from '#src/services/github-guest/__tests__/support/acme-widgets-default-branches.ts';
 import { GithubGuestCheckRecords } from '#src/services/github-guest/github-guest-check-records.ts';
+
+const { coversStorefront } = AcmeWidgetsDefaultBranches;
 
 describe('GithubGuestCheckRecords readable', () => {
   it.each([
@@ -60,4 +67,70 @@ describe('GithubGuestCheckRecords readable', () => {
       );
     },
   );
+});
+
+describe('GithubGuestCheckRecords workflow runs on a default branch head', () => {
+  const readWorkflows = async (
+    workflowRuns: NonNullable<RepositoryStanding['workflowRuns']>,
+  ) => {
+    const acme = new AcmeWidgetsDefaultBranches([
+      { name: 'storefront', workflowRuns },
+    ]);
+    return { acme, activity: await acme.read({ covers: coversStorefront }) };
+  };
+
+  it('asks for the runs of the default branch and its head only', async () => {
+    const { acme } = await readWorkflows([
+      { name: 'ci', number: 1, conclusion: 'success' },
+    ]);
+
+    const [call] = acme.github.callsTo({
+      method: 'GET',
+      path: `/repos/${organization}/storefront/actions/runs`,
+    });
+    expect(call?.query.get('branch')).toBe('main');
+    expect(call?.query.get('head_sha')).toBe(
+      AcmeWidgetsDefaultBranches.headOf('storefront'),
+    );
+  });
+
+  it('does not count a workflow as passed while a newer run of it is still running', async () => {
+    const { activity } = await readWorkflows([
+      { name: 'ci', number: 8, conclusion: 'success' },
+      { name: 'ci', number: 9, conclusion: null },
+    ]);
+
+    expect(activity.defaultBranches[0]?.passedWorkflows).toEqual([]);
+    expect(activity.failedRuns).toEqual([]);
+  });
+
+  it('keeps the failure of one workflow when another workflow of the same name passed with a higher run number', async () => {
+    const { activity } = await readWorkflows([
+      { name: 'verification', number: 2, conclusion: 'failure', workflowId: 1 },
+      {
+        name: 'verification',
+        number: 200,
+        conclusion: 'success',
+        workflowId: 2,
+      },
+    ]);
+
+    expect(activity.failedRuns).toMatchObject([
+      { workflowName: 'verification', runNumber: 2, conclusion: 'failure' },
+    ]);
+    expect(activity.defaultBranches[0]?.passedWorkflows).toEqual([]);
+  });
+
+  it('counts a name as passed once the latest run of each workflow of that name passed', async () => {
+    const { activity } = await readWorkflows([
+      { name: 'verification', number: 2, conclusion: 'failure', workflowId: 1 },
+      { name: 'verification', number: 3, conclusion: 'success', workflowId: 1 },
+      { name: 'verification', number: 4, conclusion: 'success', workflowId: 2 },
+    ]);
+
+    expect(activity.failedRuns).toEqual([]);
+    expect(activity.defaultBranches[0]?.passedWorkflows).toEqual([
+      'verification',
+    ]);
+  });
 });

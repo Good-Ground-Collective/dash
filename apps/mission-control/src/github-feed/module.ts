@@ -307,6 +307,7 @@ export class GithubFeedModule
           new GuestGithubSource({
             feed: implementation,
             tokens: guestTokens,
+            watchedChecks: props.watchedChecks,
           }),
       );
   }

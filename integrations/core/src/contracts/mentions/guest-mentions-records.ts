@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import { guestActivityQuerySchema } from '#src/contracts/guest-activity-feed/guest-activity-feed-records.ts';
+import { guestReadQuerySchema } from '#src/contracts/guest-activity-feed/guest-activity-feed-records.ts';
 import { mentionSchema } from '#src/contracts/mentions/mention-records.ts';
 
-export const guestMentionQuerySchema = guestActivityQuerySchema.extend({
+export const guestMentionQuerySchema = guestReadQuerySchema.extend({
   since: z.iso
     .datetime({ offset: true })
     .describe('Mentions written before this moment are left out.'),

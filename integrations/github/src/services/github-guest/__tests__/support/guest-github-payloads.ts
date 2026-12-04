@@ -163,6 +163,7 @@ export class GuestGithubPayloads {
   static workflowRuns(): GuestJson {
     const run = (number: number, conclusion: string): GuestJson => ({
       node_id: `WFR_ci_${String(number)}`,
+      workflow_id: 1,
       name: 'ci',
       run_number: number,
       head_branch: 'feature-12',
