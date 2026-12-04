@@ -477,6 +477,24 @@ jobs:
           umask 077
           printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/bench-daemon-signing-key"
 
+      - name: Configure optional ML-DSA release verification
+        env:
+          MLDSA_SIGNATURE: ${{ vars.BENCH_DAEMON_MLDSA_SIGNATURE }}
+          MLDSA_PUBLIC_KEY: ${{ vars.BENCH_DAEMON_MLDSA_PUBLIC_KEY }}
+        run: |
+          if [[ -z $MLDSA_SIGNATURE && -z $MLDSA_PUBLIC_KEY ]]; then
+            exit 0
+          fi
+          if [[ -z $MLDSA_SIGNATURE || -z $MLDSA_PUBLIC_KEY ]]; then
+            echo "::error::The ML-DSA signature and public key must both be configured."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$MLDSA_SIGNATURE" | base64 --decode > "$RUNNER_TEMP/bench-mldsa-signature"
+          printf '%s' "$MLDSA_PUBLIC_KEY" | base64 --decode > "$RUNNER_TEMP/bench-mldsa-public"
+          printf 'BENCH_DAEMON_MLDSA_SIGNATURE_FILE=%s\n' "$RUNNER_TEMP/bench-mldsa-signature" >> "$GITHUB_ENV"
+          printf 'BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE=%s\n' "$RUNNER_TEMP/bench-mldsa-public" >> "$GITHUB_ENV"
+
       - run: pnpm exec semantic-release
         working-directory: apps/bench-daemon
         env:

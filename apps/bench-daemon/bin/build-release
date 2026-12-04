@@ -4,13 +4,27 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version="${1:-dev}"
+scratch_dir=$(mktemp -d)
+trap 'rm -rf "$scratch_dir"' EXIT
+mldsa_verifier=''
+
+if [[ -n ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -n ${BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE:-} ]]; then
+  if [[ -z ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -z ${BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE:-} || -z ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
+    echo "build-release: ML-DSA requires a detached signature, independently trusted public key, and legacy signing key" >&2
+    exit 1
+  fi
+  mldsa_signature="$(cd "$(dirname "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE")" && pwd)/$(basename "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE")"
+  mldsa_public_key="$(cd "$(dirname "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE")" && pwd)/$(basename "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE")"
+  mldsa_verifier="$scratch_dir/release-signature"
+  go build -o "$mldsa_verifier" ./cmd/release-signature
+fi
 
 rm -rf dist
 mkdir dist
 
 for os in darwin linux; do
   for arch in amd64 arm64; do
-    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$version" -o "dist/bench-daemon-$os-$arch" ./cmd/bench-daemon
+    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$version" -o "dist/bench-daemon-$os-$arch" ./cmd/bench-daemon
   done
 done
 
@@ -34,10 +48,14 @@ pinned_key="$(cd .. && pwd)/internal/selfupdate/release-signing-key.pub"
 rm -f checksums.txt.sig
 ssh-keygen -Y sign -f "$BENCH_DAEMON_SIGNING_KEY_FILE" -n "$namespace" checksums.txt
 
-allowed_signers=$(mktemp)
-trap 'rm -f "$allowed_signers"' EXIT
+allowed_signers="$scratch_dir/allowed-signers"
 printf '%s %s\n' "$namespace" "$(cat "$pinned_key")" >"$allowed_signers"
 if ! ssh-keygen -Y verify -f "$allowed_signers" -I "$namespace" -n "$namespace" -s checksums.txt.sig <checksums.txt >/dev/null; then
   echo "build-release: checksums.txt.sig does not verify against $pinned_key; the signing secret does not match the pinned public key" >&2
   exit 1
+fi
+
+if [[ -n ${mldsa_verifier:-} ]]; then
+  cp "$mldsa_signature" checksums.txt.mldsa65
+  "$mldsa_verifier" verify "$mldsa_public_key" checksums.txt checksums.txt.mldsa65
 fi

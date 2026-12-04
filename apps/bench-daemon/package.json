@@ -33,6 +33,7 @@
             "dist/bench-daemon-*",
             "dist/checksums.txt",
             "dist/checksums.txt.sig",
+            "dist/checksums.txt.mldsa65",
             "dist/install.sh"
           ],
           "successComment": false,
