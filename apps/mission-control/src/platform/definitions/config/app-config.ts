@@ -19,6 +19,11 @@ import {
 } from '#src/platform/definitions/config/projects-token-environment.ts';
 import { reviewBotVariableSchemas } from '#src/platform/definitions/config/review-bot-environment.ts';
 import {
+  ReviewPickEnvironment,
+  type ReviewPickSettings,
+  reviewPickVariableSchemas,
+} from '#src/platform/definitions/config/review-pick-environment.ts';
+import {
   SummaryEnvironment,
   type SummarySettings,
   summaryVariableSchemas,
@@ -123,6 +128,7 @@ export const appConfigSchema = z
     ...webPushVariableSchemas,
     ...summaryVariableSchemas,
     ...mentionVariableSchemas,
+    ...reviewPickVariableSchemas,
     ...briefingVariableSchemas,
     ...reviewBotVariableSchemas,
   })
@@ -228,6 +234,10 @@ export const appConfigSchema = z
       env,
       apiKey: env.OPENAI_API_KEY,
     }),
+    reviewPicks: ReviewPickEnvironment.settings({
+      env,
+      apiKey: env.OPENAI_API_KEY,
+    }),
   }));
 
 export type { BriefingPrices, BriefingSettings, MentionSettings };
@@ -267,6 +277,8 @@ export class AppConfig {
   readonly summaries: SummarySettings | null;
   /** The mention classifier's OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty, so no mention is judged and every one is shown. */
   readonly mentions: MentionSettings | null;
+  /** The Read these lines OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and no lines are picked. */
+  readonly reviewPicks: ReviewPickSettings | null;
   /** The VAPID keys and contact for browser push notifications, or null outside production when they aren't configured. */
   readonly webPush: WebPushSettings | null;
   /** The web app's origin, where passkey ceremonies run: production's, or `DEV_WEB_ORIGIN` in development. */
@@ -297,6 +309,7 @@ export class AppConfig {
     this.webPush = config.webPush;
     this.summaries = config.summaries;
     this.mentions = config.mentions;
+    this.reviewPicks = config.reviewPicks;
     this.secureCookies = config.environment === 'production';
     this.apiKeyPrefix =
       config.environment === 'production' ? 'dash_live_' : 'dash_dev_';

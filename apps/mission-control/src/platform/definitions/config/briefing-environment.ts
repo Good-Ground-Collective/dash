@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { usdSchema } from '#src/platform/definitions/config/usd-schema.ts';
+import { wholeNumberSchema } from '#src/platform/definitions/config/whole-number-schema.ts';
 
 export interface BriefingPrices {
   inputUsdPerMTok: number;
@@ -43,11 +44,7 @@ export const briefingVariableSchemas = {
   BRIEFING_MONTHLY_BUDGET_USD: usdSchema
     .default(100)
     .describe("The briefing's monthly spend budget in USD."),
-  BRIEFING_MAX_OUTPUT_TOKENS: z
-    .string()
-    .regex(/^\d+$/u, 'Expected a positive whole number')
-    .transform(Number)
-    .pipe(z.number().int().positive())
+  BRIEFING_MAX_OUTPUT_TOKENS: wholeNumberSchema
     .default(4000)
     .describe(
       'The per-run ceiling, sent as max_output_tokens. It includes reasoning tokens.',

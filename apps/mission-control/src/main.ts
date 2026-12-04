@@ -51,6 +51,7 @@ import { UnregisteredStrandedWorkflowGauge } from '#src/platform/services/workfl
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
 import { PushModule } from '#src/push/module.ts';
+import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { DrizzleSummarySettingsRepository } from '#src/summaries/repositories/summary-settings/summary-settings-repository.ts';
 import { DrizzleSummarySpendRepository } from '#src/summaries/repositories/summary-spend/summary-spend-repository.ts';
@@ -279,6 +280,7 @@ const platform = new PlatformModule({
     summaries,
     jiraDue,
     mentions,
+    ReviewPicksModule.on({ database, settings: config.reviewPicks }),
   ],
 });
 

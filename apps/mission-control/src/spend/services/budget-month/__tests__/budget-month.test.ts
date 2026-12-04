@@ -83,3 +83,67 @@ describe('BudgetMonth edge cases', () => {
     );
   });
 });
+
+describe('BudgetMonth endsAt', () => {
+  it('is local midnight on the 1st of the next month', () => {
+    const month = BudgetMonth.of({
+      now: new Date('2026-11-27T15:30:00Z'),
+      timeZone: 'America/New_York',
+    });
+
+    expect(month.endsAt.toISOString()).toBe('2026-12-01T05:00:00.000Z');
+  });
+
+  it('uses the offset in force on the 1st when daylight saving starts during the month', () => {
+    const march = BudgetMonth.of({
+      now: new Date('2026-03-15T12:00:00Z'),
+      timeZone: 'America/New_York',
+    });
+
+    expect(march.endsAt.toISOString()).toBe('2026-04-01T04:00:00.000Z');
+  });
+
+  it('uses the offset in force on the 1st when daylight saving ends during the month', () => {
+    const october = BudgetMonth.of({
+      now: new Date('2026-10-15T12:00:00Z'),
+      timeZone: 'America/New_York',
+    });
+
+    expect(october.endsAt.toISOString()).toBe('2026-11-01T04:00:00.000Z');
+  });
+
+  it('rolls December over into January of the next year', () => {
+    const december = BudgetMonth.of({
+      now: new Date('2026-12-20T12:00:00Z'),
+      timeZone: 'America/New_York',
+    });
+
+    expect(december.endsAt.toISOString()).toBe('2027-01-01T05:00:00.000Z');
+  });
+
+  it('is the first instant of the month that follows', () => {
+    const { endsAt } = BudgetMonth.of({
+      now: new Date('2026-11-27T15:30:00Z'),
+      timeZone: 'Pacific/Auckland',
+    });
+
+    expect(
+      BudgetMonth.of({ now: endsAt, timeZone: 'Pacific/Auckland' }).startsAt,
+    ).toEqual(endsAt);
+    expect(
+      BudgetMonth.of({
+        now: new Date(endsAt.getTime() - 1),
+        timeZone: 'Pacific/Auckland',
+      }).label,
+    ).toBe('2026-11');
+  });
+
+  it('starts the next month at the first instant of the 1st when daylight saving skips local midnight', () => {
+    const september = BudgetMonth.of({
+      now: new Date('2023-09-15T12:00:00Z'),
+      timeZone: 'America/Asuncion',
+    });
+
+    expect(september.endsAt.toISOString()).toBe('2023-10-01T04:00:00.000Z');
+  });
+});
