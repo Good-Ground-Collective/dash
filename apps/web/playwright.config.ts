@@ -59,7 +59,7 @@ const baseStubProjects = [
   { name: 'bench-updates', port: 4355 },
   { name: 'pull-view', port: 4384 },
   { name: 'pull-view-markdown', port: 4390 },
-  { name: 'pull-view-panels', port: 4391 },
+  { name: 'pull-view-panels', port: 4392 },
   { name: 'review-queue', port: 4385 },
   { name: 'review-queue-snooze', port: 4386 },
   { name: 'review-queue-swipe', port: 4387 },
