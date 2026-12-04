@@ -1,4 +1,4 @@
-import config from '@dash/config/eslint';
+import config, { providerBoundaryImportPatterns } from '@dash/config/eslint';
 
 export default [
   ...config,
@@ -10,6 +10,7 @@ export default [
         'error',
         {
           patterns: [
+            ...providerBoundaryImportPatterns,
             {
               group: ['node:*'],
               message:

@@ -13,11 +13,17 @@ export class SessionMailbox {
   readonly sessionDirectory: string;
 
   constructor(props: SessionMailboxProps) {
-    const valid = sessionMailboxPropsSchema.parse(props);
+    const parsed = sessionMailboxPropsSchema.safeParse(props);
+
+    if (!parsed.success) {
+      throw new MailboxPathError(
+        `Invalid session mailbox props: ${parsed.error.message}`,
+      );
+    }
 
     this.sessionDirectory = path.join(
-      valid.root,
-      SessionMailbox.sessionStem(valid.sessionId),
+      parsed.data.root,
+      SessionMailbox.sessionStem(parsed.data.sessionId),
     );
   }
 

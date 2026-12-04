@@ -79,9 +79,15 @@ describe('SessionMailbox', () => {
   });
 
   it('refuses an empty session ID, which would be the root itself', () => {
+    expect(() => new SessionMailbox({ root: '/state', sessionId: '' })).toThrow(
+      MailboxPathError,
+    );
+  });
+
+  it('refuses a root that is not absolute', () => {
     expect(
-      () => new SessionMailbox({ root: '/state', sessionId: '' }),
-    ).toThrow();
+      () => new SessionMailbox({ root: 'relative', sessionId: 'x' }),
+    ).toThrow(MailboxPathError);
   });
 });
 
