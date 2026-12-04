@@ -71,6 +71,11 @@ import {
   type GithubReconcile,
   SourcedGithubReconcile,
 } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
+import { ConnectableReviewRequestWatch } from '#src/github-feed/services/review-request-watch/connectable-review-request-watch.ts';
+import type {
+  ReviewRequestFeed,
+  ReviewRequestWatch,
+} from '#src/github-feed/services/review-request-watch/review-request-watch.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
@@ -145,7 +150,7 @@ const githubFeedModulePropsSchema = z.object({
  * default branch, and clears it once the workflow passes there.
  */
 export class GithubFeedModule
-  implements HttpModule, WorkflowModule, ConnectListener
+  implements HttpModule, WorkflowModule, ConnectListener, ReviewRequestFeed
 {
   readonly plugin: FastifyPluginAsyncZod;
   readonly reconcile: GithubReconcile;
@@ -154,6 +159,7 @@ export class GithubFeedModule
   private readonly workflows: GithubReconcileWorkflows;
   private readonly guestWorkflows: GithubGuestReconcileWorkflows;
   private readonly syncRequests: RecordedGithubSyncRequests;
+  private readonly reviewRequests = new ConnectableReviewRequestWatch();
 
   constructor(input: z.input<typeof githubFeedModulePropsSchema>) {
     const props = githubFeedModulePropsSchema.parse(input);
@@ -180,6 +186,7 @@ export class GithubFeedModule
     this.workflows = new GithubReconcileWorkflows({
       reconcile: this.reconcile,
       syncRequests,
+      reviewRequests: this.reviewRequests,
       announcement: new LiveGithubFeedAnnouncement({
         liveEvents: props.liveEvents,
       }),
@@ -207,6 +214,10 @@ export class GithubFeedModule
         routeSet.register(app);
       }
     };
+  }
+
+  watchReviewRequests(watch: ReviewRequestWatch): void {
+    this.reviewRequests.connect(watch);
   }
 
   async connected(props: { provider: string; userId: string }): Promise<void> {

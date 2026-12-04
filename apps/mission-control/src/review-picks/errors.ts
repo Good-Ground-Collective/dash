@@ -9,6 +9,14 @@ export class ReviewPickRetentionNotRegisteredError extends Error {
   }
 }
 
+export class ReviewPickWorkflowsNotRegisteredError extends Error {
+  override name = 'ReviewPickWorkflowsNotRegisteredError';
+
+  constructor() {
+    super('Register the review pick workflows before using them');
+  }
+}
+
 const reasonMessages = {
   ceiling: 'The model used up the output token ceiling before it finished.',
   refused: 'The model declined to pick lines.',

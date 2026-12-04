@@ -1,5 +1,5 @@
 {
-  "id": "a45f062d-7393-45c0-8795-ab4e47c0f824",
+  "id": "4f976b89-0898-4fdc-871d-04e27f07fad3",
   "prevId": "16fc6bdd-888d-4f1e-be4d-2f6da2f31209",
   "version": "7",
   "dialect": "postgresql",
@@ -677,12 +677,6 @@
         "resolved_at": {
           "name": "resolved_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_reason": {
-          "name": "resolved_reason",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -4961,230 +4955,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.major_break_decision": {
-      "name": "major_break_decision",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "repository": {
-          "name": "repository",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "workflow": {
-          "name": "workflow",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "branch": {
-          "name": "branch",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_number": {
-          "name": "run_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_url": {
-          "name": "run_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ran_at": {
-          "name": "ran_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "matched_repository": {
-          "name": "matched_repository",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "matched_pattern": {
-          "name": "matched_pattern",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_decided_at": {
-          "name": "first_decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "major_break_decision_run_idx": {
-          "name": "major_break_decision_run_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "connection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "repository",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "workflow",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "run_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "reason",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "major_break_decision_decided_idx": {
-          "name": "major_break_decision_decided_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "decided_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "major_break_decision_connection_idx": {
-          "name": "major_break_decision_connection_idx",
-          "columns": [
-            {
-              "expression": "connection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "major_break_decision_user_id_user_id_fk": {
-          "name": "major_break_decision_user_id_user_id_fk",
-          "tableFrom": "major_break_decision",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "major_break_decision_connection_id_connection_id_fk": {
-          "name": "major_break_decision_connection_id_connection_id_fk",
-          "tableFrom": "major_break_decision",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "major_break_decision_outcome_check": {
-          "name": "major_break_decision_outcome_check",
-          "value": "(\"major_break_decision\".\"outcome\" = 'raised' and \"major_break_decision\".\"reason\" in ('rule', 'repository_watch')) or (\"major_break_decision\".\"outcome\" = 'not_raised' and \"major_break_decision\".\"reason\" in ('no_rule', 'repository_ignored', 'too_old', 'in_progress'))"
-        },
-        "major_break_decision_rule_check": {
-          "name": "major_break_decision_rule_check",
-          "value": "(\"major_break_decision\".\"reason\" = 'rule') = (\"major_break_decision\".\"matched_repository\" is not null and \"major_break_decision\".\"matched_pattern\" is not null) and (\"major_break_decision\".\"matched_repository\" is null) = (\"major_break_decision\".\"matched_pattern\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.github_pull_review_submission": {
       "name": "github_pull_review_submission",
       "schema": "",
@@ -7422,6 +7192,60 @@
           "value": "\"review_pick_spend\".\"cost_micro_usd\" >= 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.review_pick_trigger": {
+      "name": "review_pick_trigger",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pull_request_node_id": {
+          "name": "pull_request_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_requested_at": {
+          "name": "first_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "review_pick_trigger_user_id_user_id_fk": {
+          "name": "review_pick_trigger_user_id_user_id_fk",
+          "tableFrom": "review_pick_trigger",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "review_pick_trigger_user_id_pull_request_node_id_pk": {
+          "name": "review_pick_trigger_user_id_pull_request_node_id_pk",
+          "columns": [
+            "user_id",
+            "pull_request_node_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.user_summary_setting": {

@@ -2,7 +2,7 @@
 
 Scripts and config for Dash's production database host, `dash-db`. Issue #42 has the decisions behind it; `infra/tofu` creates the box itself.
 
-`dash-db` is a 1 GB Nanode running Ubuntu 24.04. It has no public inbound traffic: the cloud firewall drops everything except Tailscale, and Mission Control on `dash-app` reaches Postgres over the tailnet, which encrypts the link with WireGuard. `pg_hba` uses `host`, not `hostssl`, so clients that don't ask for TLS still connect. node-postgres, which Mission Control and DBOS use, doesn't ask by default.
+`dash-db` is a 1 GB Nanode running Ubuntu 24.04. It has no public inbound traffic: the cloud firewall drops everything except Tailscale, and Mission Control on `dash-app` reaches Postgres over the tailnet, which encrypts the link with WireGuard. `pg_hba` uses `host`, not `hostssl`, so clients that don't ask for TLS still connect. Production Mission Control and DBOS use verified TLS through the app host's [database trust configuration](../app/README.md#mission-control-database-identity).
 
 ## What `provision.sh` sets up
 

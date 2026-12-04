@@ -87,6 +87,22 @@ describe.skipIf(databaseUrl === null)('DrizzleReviewPickSetsRepository', () => {
       repository.latest({ nodeId: 'PR_kwDOacme1' }),
     ).resolves.toEqual(PickSets.set());
   });
+
+  it('keeps the newer run when an older run is stored late', async () => {
+    const repository = PickSets.repository();
+    await repository.store(
+      PickSets.set({
+        headSha: 'def456',
+        pickedAt: new Date('2026-11-27T09:00:00.000Z'),
+      }),
+    );
+
+    await repository.store(PickSets.set());
+
+    await expect(
+      repository.latest({ nodeId: 'PR_kwDOacme1' }),
+    ).resolves.toMatchObject({ headSha: 'def456' });
+  });
 });
 
 describe.skipIf(databaseUrl === null)(

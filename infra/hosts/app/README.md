@@ -17,3 +17,29 @@ The old `~dash/.kamal` directory is no longer used by CI and can stay; a hand de
 ## Tailscale grant
 
 The grant from `tag:ci` to `tag:dash` on port 22 already reaches only tagged boxes. `dash-db` and `dash-spare` also carry `tag:dash`, but they have no `deploy` user and the CI key is not authorised for `dash` there, so narrowing the grant adds nothing yet. Leave the policy as is.
+
+## Mission Control database identity
+
+Before the first verified deploy and after rebuilding the app host, run
+`infra/hosts/app/stage-db-trust.sh` from an administrator's machine with the
+database and app SSH host keys already pinned. It reads PostgreSQL's public
+self-signed server certificate over SSH, verifies its DNS identity, and installs
+the public certificate and name under `/etc/dash/db-tls` on the app host.
+Re-running checks the installed files. A conflict requires operator review.
+
+Kamal mounts that directory read-only. Mission Control uses its DNS name and
+trust anchor for PostgreSQL connections, including migrations, DBOS and the
+admin CLI. Verify the name resolves from the app container before deploying.
+Keep the original container serving until the new version passes its database
+and workflow health checks. Use the matching previous deploy configuration and follow the root README's
+DBOS rollback procedure if the deployment fails. This step only changes the client side of the connection.
+
+For renewal, authenticate the successor certificate through the database host's
+pinned SSH identity and verify its name and expiry. Atomically replace
+`server.pem` in the mounted directory with a PEM bundle containing both public
+certificates. Roll the app so every pool trusts both. Then reload PostgreSQL
+with the new key and certificate and verify fresh connections from Mission
+Control. Keep the old server identity available for rollback until verification
+passes. Remove the old certificate from the bundle and roll the app again.
+For a rebuilt database with a different DNS name, stage and test its identity
+before directing traffic there.
