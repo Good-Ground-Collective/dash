@@ -204,3 +204,14 @@ export class UnreadableMetricsExportError extends Error {
     );
   }
 }
+
+/** `dash-hooks await` was run without a question ID that is a UUID, or with a timeout that is not a positive number of seconds. */
+export class AwaitUsageError extends Error {
+  override name = 'AwaitUsageError';
+
+  constructor(props: { detail: string }) {
+    super(
+      `${props.detail}. Usage: dash-hooks await <questionId> [--timeout <seconds>]`,
+    );
+  }
+}

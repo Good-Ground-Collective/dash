@@ -1,0 +1,88 @@
+import { stat } from 'node:fs/promises';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { AnswerFiles } from '#src/__tests__/support/answer-files/answer-files.js';
+import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
+import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+
+let state: ScratchState;
+let answers: AnswerFiles;
+
+beforeEach(() => {
+  state = new ScratchState();
+  answers = new AnswerFiles(state.directory);
+});
+
+afterEach(async () => {
+  await state.remove();
+});
+
+/** Runs the real `dash-hooks await` process as a Bash tool command would, with or without a session ID in its environment. */
+class AwaitRun {
+  static run(directory: string, args: string[], sessionId?: string) {
+    const base = { AGENTIC_STATE_DIR: directory };
+
+    return HookProcess.run({
+      stateDirectory: directory,
+      command: 'await',
+      stdin: '',
+      args: ['await', ...args],
+      env:
+        sessionId === undefined
+          ? base
+          : { ...base, CLAUDE_CODE_SESSION_ID: sessionId },
+    });
+  }
+}
+
+describe('dash-hooks await', () => {
+  it('prints a summary and the answer, exits 0 and keeps the file', async () => {
+    const file = await answers.write('session-a');
+
+    const run = await AwaitRun.run(
+      state.directory,
+      [AnswerFiles.QUESTION_ID],
+      'session-a',
+    );
+
+    expect(run.code).toBe(0);
+    expect(run.stdout).toContain(
+      `Answer to question ${AnswerFiles.QUESTION_ID} received`,
+    );
+    expect(run.stdout.trimEnd().endsWith(AnswerFiles.ANSWER)).toBe(true);
+    await expect(stat(file)).resolves.toBeDefined();
+  });
+
+  it("finds an answer in another session's folder when CLAUDE_CODE_SESSION_ID is unset", async () => {
+    await answers.write('another-session');
+
+    const run = await AwaitRun.run(state.directory, [AnswerFiles.QUESTION_ID]);
+
+    expect(run.code).toBe(0);
+    expect(run.stdout).toContain(AnswerFiles.ANSWER);
+  });
+
+  it('exits 2 with a one-line message on timeout', async () => {
+    const run = await AwaitRun.run(
+      state.directory,
+      [AnswerFiles.QUESTION_ID, '--timeout', '0.3'],
+      'session-a',
+    );
+
+    expect(run.code).toBe(2);
+    expect(run.stdout.trimEnd().split('\n')).toHaveLength(1);
+  });
+
+  it.each([
+    [['not-a-uuid']],
+    [[]],
+    [[AnswerFiles.QUESTION_ID, '--timeout', 'soon']],
+  ])('exits 3 and explains the usage for arguments %j', async (args) => {
+    const run = await AwaitRun.run(state.directory, args, 'session-a');
+
+    expect(run.code).toBe(3);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toContain('Usage: dash-hooks await');
+  });
+});

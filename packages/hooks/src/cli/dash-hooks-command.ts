@@ -13,7 +13,8 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
  * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
  * always exits 0 and prints nothing. After writing a heartbeat it starts the relay if none is
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
- * `dash-hooks tee` run those themselves.
+ * `dash-hooks tee` run those themselves. `dash-hooks await` is not a hook: it waits for an answer
+ * for as long as it is asked to, so it runs before the deadline below is armed.
  */
 export class DashHooksCommand {
   /** A hook that is still running after this long gives up, so a stuck disk can't hold up the agent's turn. */
@@ -23,6 +24,11 @@ export class DashHooksCommand {
     if (args[0] === 'relay') {
       const relay = await import('#src/cli/relay-command.js');
       await relay.RelayCommand.main();
+      return;
+    }
+    if (args[0] === 'await') {
+      const awaiting = await import('#src/cli/await-command.js');
+      await awaiting.AwaitCommand.main(args);
       return;
     }
     if (args[0] === 'tee') {

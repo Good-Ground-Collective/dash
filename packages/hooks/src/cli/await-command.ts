@@ -1,0 +1,110 @@
+import { parseArgs } from 'node:util';
+
+import { z } from 'zod';
+
+import { AwaitConfig } from '#src/config/await-config.js';
+import { HooksConfig } from '#src/config/hooks-config.js';
+import { AwaitUsageError } from '#src/errors.js';
+import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
+import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+
+const awaitArgumentsSchema = z.object({
+  questionId: z.uuid(),
+  timeoutSeconds: z.coerce.number().positive().optional(),
+});
+
+/**
+ * `dash-hooks await <questionId> [--timeout <seconds>]`: waits for the answer to a non-blocking
+ * question, prints what it found, and exits. Run it as a background command; its exit wakes the
+ * session. The woken agent sees only the exit code and the output file's path, so the code alone
+ * says what happened: 0 answered, 2 timed out, 3 bad arguments, 1 anything else, which goes to
+ * `hooks.log`. The answer file is left for the agent to read and delete.
+ */
+export class AwaitCommand {
+  static readonly EXIT_ANSWERED = 0;
+  static readonly EXIT_FAILED = 1;
+  static readonly EXIT_TIMED_OUT = 2;
+  static readonly EXIT_BAD_ARGUMENTS = 3;
+
+  static async main(args: readonly string[]): Promise<void> {
+    try {
+      const { questionId, timeoutSeconds } = AwaitCommand.parse(args);
+      const config = AwaitConfig.fromEnvironment();
+      const waiter = new MailboxAnswerWaiter({
+        mailboxRoot: config.mailboxRoot,
+        sessionId: config.sessionId,
+      });
+
+      const outcome = await waiter.wait({
+        questionId,
+        timeoutMs:
+          timeoutSeconds === undefined ? undefined : timeoutSeconds * 1000,
+      });
+
+      if (outcome.status === 'answered') {
+        process.stdout.write(
+          `Answer to question ${questionId} received. It is the user's reply, in ${outcome.file}; read it, then delete it.\n${outcome.content.trim()}\n`,
+        );
+        process.exitCode = AwaitCommand.EXIT_ANSWERED;
+      } else {
+        process.stdout.write(
+          `No answer to question ${questionId} within ${timeoutSeconds} seconds.\n`,
+        );
+        process.exitCode = AwaitCommand.EXIT_TIMED_OUT;
+      }
+    } catch (cause) {
+      AwaitCommand.fail(cause);
+    }
+  }
+
+  private static parse(
+    args: readonly string[],
+  ): z.infer<typeof awaitArgumentsSchema> {
+    try {
+      const { values, positionals } = parseArgs({
+        args: args.slice(1),
+        allowPositionals: true,
+        options: { timeout: { type: 'string' } },
+      });
+      const parsed = awaitArgumentsSchema.safeParse({
+        questionId: positionals[0],
+        timeoutSeconds: values.timeout,
+      });
+
+      if (!parsed.success || positionals.length !== 1) {
+        throw new AwaitUsageError({
+          detail:
+            'Give exactly one question ID that is a UUID, and a --timeout that is a positive number of seconds',
+        });
+      }
+
+      return parsed.data;
+    } catch (cause) {
+      if (cause instanceof AwaitUsageError) {
+        throw cause;
+      }
+      throw new AwaitUsageError({ detail: 'Unrecognised arguments' });
+    }
+  }
+
+  private static fail(cause: unknown): void {
+    if (cause instanceof AwaitUsageError) {
+      process.stderr.write(`${cause.message}\n`);
+      process.exitCode = AwaitCommand.EXIT_BAD_ARGUMENTS;
+      return;
+    }
+
+    try {
+      new FileHookLog({
+        logPath: HooksConfig.fromEnvironment().logPath,
+      }).failure({ event: 'await', cause, now: new Date() });
+    } catch {
+      process.stderr.write('dash-hooks await failed\n');
+      process.exitCode = AwaitCommand.EXIT_FAILED;
+      return;
+    }
+
+    process.stderr.write('dash-hooks await failed; details are in hooks.log\n');
+    process.exitCode = AwaitCommand.EXIT_FAILED;
+  }
+}

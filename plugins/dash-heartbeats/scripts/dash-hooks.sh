@@ -6,6 +6,8 @@ if [ -z "$root" ] || [ -z "$data" ]; then
 fi
 mkdir -p "$data" && data=$(cd "$data" && pwd -P) || exit 0
 
+. "$(dirname "$0")/active-install.sh"
+
 refresh_minutes=${DASH_HOOKS_REFRESH_MINUTES:-1440}
 retire_minutes=${DASH_HOOKS_RETIRE_MINUTES:-1440}
 stamp="$data/refresh.stamp"
@@ -19,14 +21,6 @@ run_npm() {
 take_lock() {
   find "$data" -maxdepth 1 -name install.lock -mmin +10 -exec rmdir {} \; 2>/dev/null
   mkdir "$data/install.lock" 2>/dev/null
-}
-
-active_install() {
-  if [ -d "$current/node_modules" ]; then
-    (cd "$current" && pwd -P)
-  elif [ -d "$data/node_modules" ]; then
-    printf '%s\n' "$data"
-  fi
 }
 
 satisfies_pin() {
