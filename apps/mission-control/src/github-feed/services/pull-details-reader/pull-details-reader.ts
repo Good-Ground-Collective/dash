@@ -29,8 +29,8 @@ import {
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
 import { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
-import { PrefixTicketKeyMatcher } from '#src/github-feed/services/ticket-link-matcher/prefix-ticket-key-matcher.ts';
-import type { TicketKeyMatcher } from '#src/github-feed/services/ticket-link-matcher/ticket-key-matcher.ts';
+import { PrefixTicketKeyMatcher } from '#src/github-feed/services/ticket-key-matcher/prefix-ticket-key-matcher.ts';
+import type { TicketKeyMatcher } from '#src/github-feed/services/ticket-key-matcher/ticket-key-matcher.ts';
 
 class PullRequestCredential {
   static of(target: PullRequestTarget): string {
@@ -74,7 +74,8 @@ const cachedPullDetailsReaderPropsSchema = z.object({
 export class CachedPullDetailsReader implements PullDetailsReader {
   private readonly targets: PullDetailsRepository;
   private readonly ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
-  private readonly ticketKeys: TicketKeyMatcher = new PrefixTicketKeyMatcher();
+  private readonly ticketKeyMatcher: TicketKeyMatcher =
+    new PrefixTicketKeyMatcher();
   private readonly owned: PullRequestDetailsReader | null;
   private readonly guest: GuestPullRequestDetailsReader | null;
   private readonly guestTokens: Pick<GithubGuestVault, 'open'> | null;
@@ -150,7 +151,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       connectionId: target.connectionId,
     });
     return {
-      links: this.ticketKeys.match({
+      links: this.ticketKeyMatcher.match({
         title: target.title,
         description: details.description.body,
         rules,

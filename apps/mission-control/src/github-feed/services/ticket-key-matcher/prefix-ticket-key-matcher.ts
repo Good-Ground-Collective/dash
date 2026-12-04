@@ -6,7 +6,7 @@ import {
   type TicketLinkRule,
   ticketNumberPlaceholder,
 } from '#src/github-feed/contracts/ticket-link-rule/ticket-link-rule.ts';
-import type { TicketKeyMatcher } from '#src/github-feed/services/ticket-link-matcher/ticket-key-matcher.ts';
+import type { TicketKeyMatcher } from '#src/github-feed/services/ticket-key-matcher/ticket-key-matcher.ts';
 
 const fencedCode =
   /^ {0,3}(`{3,}(?![^\n]*`)|~{3,})[^\n]*\n(?:(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*(?=\n|$)|[\s\S]*$)/gmu;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TicketLinkRule } from '#src/github-feed/contracts/ticket-link-rule/ticket-link-rule.ts';
-import { PrefixTicketKeyMatcher } from '#src/github-feed/services/ticket-link-matcher/prefix-ticket-key-matcher.ts';
+import { PrefixTicketKeyMatcher } from '#src/github-feed/services/ticket-key-matcher/prefix-ticket-key-matcher.ts';
 
 class Rules {
   static abc(): TicketLinkRule {
