@@ -10,6 +10,7 @@ import type {
   PostedPullReview,
   PullReviewInput,
 } from '#src/github-feed/contracts/pull-reviews/pull-review-request.ts';
+import { ReviewOutcomeUnknownError } from '#src/github-feed/services/pull-review-submissions/pull-review-submission-errors.ts';
 import type { PullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import { RefreshingPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/refreshing-pull-review-submissions.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
@@ -169,6 +170,18 @@ describe('RefreshingPullReviewSubmissions when nothing new was posted', () => {
     );
 
     expect(fixture.forgotten).toEqual([]);
+    expect(fixture.published).toEqual([]);
+  });
+
+  it('forgets the cached details when the outcome is unknown, and rethrows', async () => {
+    const fixture = new Fixture();
+    const unknown = new ReviewOutcomeUnknownError();
+    fixture.rejection = unknown;
+
+    await expect(fixture.service.submit(Fixture.input())).rejects.toBe(unknown);
+
+    expect(fixture.forgotten).toEqual(['PR_7']);
+    expect(fixture.reconciled).toEqual([]);
     expect(fixture.published).toEqual([]);
   });
 });

@@ -52,6 +52,7 @@ export class PullReviewSubmitRoutes {
         if (userId === null) {
           throw new PullRequestSignInRequiredError();
         }
+
         try {
           return pullReviewResultSchema.parse(
             await this.submissions.submit({

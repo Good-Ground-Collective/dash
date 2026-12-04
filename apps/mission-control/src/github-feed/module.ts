@@ -184,7 +184,6 @@ export class GithubFeedModule
     const routeSets = GithubFeedRoutes.for({
       ...props,
       workflows: this.workflows,
-      guestWorkflows: this.guestWorkflows,
     });
     this.plugin = async (app) => {
       for (const routeSet of routeSets) {

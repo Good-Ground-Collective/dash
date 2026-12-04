@@ -16,7 +16,6 @@ import type { ReviewBotRepository } from '#src/github-feed/repositories/review-b
 import type { ReviewSnoozeRepository } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
 import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
-import type { GithubGuestReconcileWorkflows } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
 import type { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
@@ -43,5 +42,4 @@ export interface GithubFeedRoutesProps {
   ownedGithub: () =>
     Pick<OwnedConnections, 'userGrant' | 'writeAsPerson'> | undefined;
   workflows: GithubReconcileWorkflows;
-  guestWorkflows: GithubGuestReconcileWorkflows;
 }

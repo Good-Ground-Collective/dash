@@ -36,7 +36,7 @@ import {
   ReviewFailureTranslation,
 } from '#src/github-feed/services/pull-review-submissions/review-failure-translation.ts';
 import { AfterAnswer } from '#src/github-feed/services/pull-review-submissions/after-answer.ts';
-import { PostedPullReviews } from '#src/github-feed/services/pull-review-submissions/posted-pull-reviews.ts';
+import { SubmissionAnswers } from '#src/github-feed/services/pull-review-submissions/submission-answers.ts';
 import {
   type PullReviewThrottle,
   WindowPullReviewThrottle,
@@ -124,7 +124,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       idempotencyKey: input.idempotencyKey,
     });
     if (earlier !== null) {
-      return PostedPullReviews.replayed(earlier, input);
+      return SubmissionAnswers.replayed(earlier, input);
     }
 
     if (target.state !== 'open') {
@@ -158,7 +158,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       requestedAt: new Date(),
     });
     if (replayed) {
-      return PostedPullReviews.replayed(row, input);
+      return SubmissionAnswers.replayed(row, input);
     }
 
     return this.post(target, input, row);
@@ -181,7 +181,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     }
 
     const finishedAt = new Date();
-    await AfterAnswer.bestEffort(async () =>
+    await AfterAnswer.bestEffort('finish the review record', async () =>
       this.submissions.finish({
         userId: input.userId,
         id: row.id,
@@ -195,7 +195,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     );
     await this.rememberGuestAccess(target, 'granted');
 
-    return PostedPullReviews.fresh({ row, review, finishedAt });
+    return SubmissionAnswers.fresh({ row, review, finishedAt });
   }
 
   private async callGithub(
@@ -244,7 +244,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     error: Error,
   ): Promise<CodedError> {
     const translated = ReviewFailureTranslation.of(error, target);
-    await AfterAnswer.bestEffort(async () =>
+    await AfterAnswer.bestEffort('finish the failed review record', async () =>
       this.submissions.finish({
         userId: row.userId,
         id: row.id,
@@ -268,7 +268,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     if (target.kind !== 'guest') {
       return;
     }
-    await AfterAnswer.bestEffort(async () =>
+    await AfterAnswer.bestEffort('record guest review access', async () =>
       this.guestTokens?.recordReviewAccess({
         connectionId: target.connectionId,
         access,

@@ -8,7 +8,7 @@ import type {
 import { ReviewReplay } from '#src/github-feed/services/pull-review-submissions/review-replay.ts';
 
 /** A review's answer together with the connection that posted it, which a caller uses to refresh what Dash shows. */
-export class PostedPullReviews {
+export class SubmissionAnswers {
   /** What GitHub just accepted for `row`, answered as it was recorded. */
   static fresh(props: {
     row: PullReviewSubmissionRow;
