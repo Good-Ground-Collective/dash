@@ -1,0 +1,71 @@
+name: Verify deploy SSH
+description: Join the tailnet as CI and verify a pinned, hybrid OpenSSH login to the deploy host.
+inputs:
+  oauth-client-id:
+    description: Tailscale OAuth client ID for CI
+    required: true
+  oauth-secret:
+    description: Tailscale OAuth client secret for CI
+    required: true
+  deploy-key:
+    description: SSH deploy key
+    required: true
+  host-key:
+    description: Pinned SSH public host keys, one per line
+    required: true
+  keep-agent:
+    description: Keep the verified SSH agent for subsequent Kamal commands
+    default: 'false'
+outputs:
+  address:
+    description: Verified application host address
+    value: ${{ steps.host.outputs.address }}
+runs:
+  using: composite
+  steps:
+    - name: Read deployment host
+      id: host
+      shell: bash
+      run: echo "address=$(yq '.servers.web.hosts[0]' deploy/web.yml)" >> "$GITHUB_OUTPUT"
+
+    - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+      with:
+        oauth-client-id: ${{ inputs.oauth-client-id }}
+        oauth-secret: ${{ inputs.oauth-secret }}
+        tags: tag:ci
+        ping: ${{ steps.host.outputs.address }}
+
+    - name: Verify pinned hybrid login
+      shell: bash
+      env:
+        DASH_DEPLOY_SSH_KEY: ${{ inputs.deploy-key }}
+        HOST: ${{ steps.host.outputs.address }}
+        HOST_KEY: ${{ inputs.host-key }}
+        KEEP_AGENT: ${{ inputs.keep-agent }}
+      run: |
+        log=$(mktemp)
+        agent=$(ssh-agent -s -a "$RUNNER_TEMP/ssh-agent.sock")
+        eval "$agent" >/dev/null
+        trap 'ssh-agent -k >/dev/null; rm -f "$log"' EXIT
+        ssh-add -q - <<<"$DASH_DEPLOY_SSH_KEY"
+        install -d -m 700 ~/.ssh
+        while IFS= read -r key; do
+          [[ -z $key ]] || printf '%s %s\n' "$HOST" "$key"
+        done <<<"$HOST_KEY" > ~/.ssh/known_hosts
+
+        kex=$(ssh -Q kex | awk '/^(mlkem768x25519-sha256|sntrup761x25519-sha512(@openssh[.]com)?)$/' | paste -sd, -)
+        if [[ -z $kex ]]; then
+          echo '::error::Runner OpenSSH has no supported hybrid key exchange.'
+          exit 1
+        fi
+        if ! ssh -F /dev/null -v -E "$log" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+          -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+          -o ConnectTimeout=10 -o KexAlgorithms="$kex" "deploy@$HOST" true; then
+          echo '::error::Pinned hybrid OpenSSH login failed.'
+          exit 1
+        fi
+        awk '/^debug1: kex: algorithm: / { print "OpenSSH negotiated", $4; found=1; exit } END { exit !found }' "$log"
+        if [[ $KEEP_AGENT == true ]]; then
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          trap 'rm -f "$log"' EXIT
+        fi

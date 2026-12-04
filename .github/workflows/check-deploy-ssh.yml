@@ -1,0 +1,54 @@
+name: Check deploy SSH
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: production
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify deploy SSH
+        id: ssh
+        uses: ./.github/actions/deploy-ssh
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          deploy-key: ${{ secrets.DASH_DEPLOY_SSH_KEY }}
+          host-key: ${{ vars.DASH_APP_SSH_HOST_KEY }}
+
+      - name: Check CI network scope
+        env:
+          APP: ${{ steps.ssh.outputs.address }}
+          DB: ${{ vars.DASH_DB_TAILSCALE_IP }}
+          SPARE: ${{ vars.DASH_SPARE_TAILSCALE_IP }}
+        run: |
+          tailscale status --json | jq -e '.Self.Tags == ["tag:ci"]' >/dev/null
+          python3 - <<'PY'
+          import ipaddress
+          import os
+          import socket
+
+          hosts = {role: ipaddress.IPv4Address(os.environ[role]) for role in ("APP", "DB", "SPARE")}
+          tailnet = ipaddress.IPv4Network("100.64.0.0/10")
+          if len(set(hosts.values())) != 3 or any(ip not in tailnet for ip in hosts.values()):
+              raise SystemExit("Expected three distinct Tailscale IPv4 addresses.")
+          for role in ("DB", "SPARE"):
+              try:
+                  with socket.create_connection((str(hosts[role]), 22), timeout=6):
+                      raise SystemExit(f"CI reached the {role} SSH listener.")
+              except TimeoutError:
+                  print(f"{role} TCP 22 timed out.")
+              except OSError as error:
+                  raise SystemExit(f"{role} check inconclusive (errno {error.errno}).")
+          PY

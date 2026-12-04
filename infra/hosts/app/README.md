@@ -16,7 +16,13 @@ The old `~dash/.kamal` directory is no longer used by CI and can stay; a hand de
 
 ## Tailscale grant
 
-The grant from `tag:ci` to `tag:dash` on port 22 already reaches only tagged boxes. `dash-db` and `dash-spare` also carry `tag:dash`, but they have no `deploy` user and the CI key is not authorised for `dash` there, so narrowing the grant adds nothing yet. Leave the policy as is.
+The CI runner needs TCP 22 to the application host listed in `deploy/web.yml`. Before narrowing an existing grant, sign in to the application's provider console, run `hostname` and verify administrative access there. Keep a fresh operator SSH session open. The console must work independently of the tailnet.
+
+Replace the existing CI-to-all-Dash SSH grant with the single application IP in the [deploy setup](../../../README.md#one-time-deploy-setup). Tailscale grants are additive. In the same policy edit, add a TCP policy test with `tag:ci` as its source, the app IP on port 22 under `accept`, and the database and spare IPs on port 22 under `deny`. Obtain all addresses from the current tailnet inventory.
+
+Set the production environment variables `DASH_DB_TAILSCALE_IP` and `DASH_SPARE_TAILSCALE_IP` to those hosts' Tailscale IPv4 addresses. Verify that each SSH listener answers an operator, then dispatch **Check deploy SSH** on `main`. It uses a fresh CI node to authenticate to the pinned app and check that both other listeners time out. Confirm both listeners still answer the operator afterward. Save the CI run with the policy test results. A timeout alone can also mean a host is down.
+
+CI's OpenSSH preflight requires hybrid key exchange. The subsequent Kamal commands use the pinned image's Net::SSH client, which still uses classical exchange. The Dash deploy operator owns the migration. Test a released client's overlap with the app server and repeat both real deployments before recording Kamal as hybrid. [Net::SSH hybrid exchange support](https://github.com/net-ssh/net-ssh/pull/1005)
 
 ## Mission Control database identity
 

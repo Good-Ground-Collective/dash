@@ -224,11 +224,11 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
 ### One-time deploy setup
 
-1. In the Tailscale policy, let admins own `tag:ci` and let it reach SSH on the boxes:
+1. In the Tailscale policy, let admins own `tag:ci` and grant it TCP 22 to the application host. Replace `APP_TAILSCALE_IP` with the address in `deploy/web.yml`. When narrowing an existing grant, follow the [console and CI checks](infra/hosts/app/README.md#tailscale-grant).
 
    ```json
    "tagOwners": { "tag:ci": ["autogroup:admin"] },
-   "grants": [{ "src": ["tag:ci"], "dst": ["tag:dash"], "ip": ["tcp:22"] }]
+   "grants": [{ "src": ["tag:ci"], "dst": ["APP_TAILSCALE_IP"], "ip": ["tcp:22"] }]
    ```
 
 2. Create a Tailscale OAuth client with the `auth_keys` write scope and tag `tag:ci`.
