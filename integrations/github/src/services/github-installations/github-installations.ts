@@ -21,6 +21,9 @@ const installationResponseSchema = z
     repository_selection: z.enum(['all', 'selected']),
     html_url: z.url(),
     suspended_at: z.string().nullable(),
+    permissions: z
+      .record(z.string(), z.enum(['read', 'write', 'admin']))
+      .default({}),
   })
   .transform((installation) => ({
     id: installation.id,
@@ -28,6 +31,7 @@ const installationResponseSchema = z
     repositorySelection: installation.repository_selection,
     htmlUrl: installation.html_url,
     suspendedAt: installation.suspended_at,
+    permissions: installation.permissions,
   }));
 
 /**
@@ -126,7 +130,8 @@ export class GithubInstallations {
     }
   }
 
-  private async readAsApp(props: { installationId: string }) {
+  /** The installation record as GitHub keeps it, read with an App JWT. */
+  async readAsApp(props: { installationId: string }) {
     const app = await this.auth({ type: 'app' });
     try {
       const { data } = await this.request(
