@@ -95,7 +95,6 @@ jobs:
         env:
           DASH_TEST_DATABASE_URL: postgres://dash:dash@127.0.0.1:5432/postgres
 
-
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
