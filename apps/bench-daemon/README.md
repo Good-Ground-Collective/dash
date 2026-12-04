@@ -276,6 +276,10 @@ go run ./cmd/release-signature sign private-seed checksums.txt checksums.txt.mld
 go run ./cmd/release-signature verify trusted-public-key checksums.txt checksums.txt.mldsa65
 ```
 
+The signer creates its output exclusively and will not overwrite an existing
+file. Choose a new output filename or move a previous signature aside before
+signing again; keep the private seed and approved manifest intact.
+
 Replace the Actions variable `BENCH_DAEMON_MLDSA_SIGNATURE` with the base64
 encoding of that raw detached signature for every release. The release build
 recreates the manifest and verifies the supplied signature against it and the
@@ -290,7 +294,9 @@ SSH signature; this preparation does not enable ML-DSA enforcement.
 
 For local packaging, set `BENCH_DAEMON_MLDSA_SIGNATURE_FILE` and
 `BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE` to files containing the detached signature
-and trusted raw public key, and set `BENCH_DAEMON_SIGNING_KEY_FILE`. With neither
+and trusted raw public key, and set `BENCH_DAEMON_SIGNING_KEY_FILE`. Keep all
+input files outside `dist`, including symlinks into it: packaging rejects them
+before replacing that directory. With neither
 ML-DSA input configured, packaging retains its current behavior, including
 unsigned development builds.
 

@@ -8,13 +8,33 @@ scratch_dir=$(mktemp -d)
 trap 'rm -rf "$scratch_dir"' EXIT
 mldsa_verifier=''
 
+reject_dist_input() {
+  local input="$1" resolved parent dist_root
+  resolved=$(realpath "$input")
+  parent="$(cd -P "$(dirname "$input")" && pwd)/$(basename "$input")"
+  if [[ -e dist || -L dist ]]; then
+    dist_root=$(realpath dist)
+    if [[ $resolved == "$dist_root" || $resolved == "$dist_root/"* || $parent == "$dist_root" || $parent == "$dist_root/"* ]]; then
+      echo "build-release: input $input is inside dist; move it before rebuilding" >&2
+      return 1
+    fi
+  fi
+}
+
+if [[ -n ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
+  reject_dist_input "$BENCH_DAEMON_SIGNING_KEY_FILE"
+  BENCH_DAEMON_SIGNING_KEY_FILE=$(realpath "$BENCH_DAEMON_SIGNING_KEY_FILE")
+fi
+
 if [[ -n ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -n ${BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE:-} ]]; then
   if [[ -z ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -z ${BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE:-} || -z ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
     echo "build-release: ML-DSA requires a detached signature, independently trusted public key, and legacy signing key" >&2
     exit 1
   fi
-  mldsa_signature="$(cd "$(dirname "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE")" && pwd)/$(basename "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE")"
-  mldsa_public_key="$(cd "$(dirname "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE")" && pwd)/$(basename "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE")"
+  reject_dist_input "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE"
+  reject_dist_input "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE"
+  mldsa_signature=$(realpath "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE")
+  mldsa_public_key=$(realpath "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE")
   mldsa_verifier="$scratch_dir/release-signature"
   go build -o "$mldsa_verifier" ./cmd/release-signature
 fi
@@ -56,6 +76,7 @@ if ! ssh-keygen -Y verify -f "$allowed_signers" -I "$namespace" -n "$namespace" 
 fi
 
 if [[ -n ${mldsa_verifier:-} ]]; then
-  cp "$mldsa_signature" checksums.txt.mldsa65
-  "$mldsa_verifier" verify "$mldsa_public_key" checksums.txt checksums.txt.mldsa65
+  cp "$mldsa_signature" "$scratch_dir/checksums.txt.mldsa65"
+  "$mldsa_verifier" verify "$mldsa_public_key" checksums.txt "$scratch_dir/checksums.txt.mldsa65"
+  cp "$scratch_dir/checksums.txt.mldsa65" checksums.txt.mldsa65
 fi
