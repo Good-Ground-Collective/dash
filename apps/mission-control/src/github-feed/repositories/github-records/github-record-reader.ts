@@ -8,6 +8,8 @@ import type {
 } from '#src/github-feed/contracts/github-records.ts';
 import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
 import {
+  githubAssignmentTable,
+  githubPullRequestTable,
   githubRepoTable,
   githubSyncTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
@@ -42,6 +44,10 @@ export interface GithubRecordReader {
     kinds: readonly ConnectionKind[];
     limit: number;
   }): Promise<{ connectionId: string; lastSyncedAt: Date }[]>;
+  /** The node ids of the open pull requests the connection's last read found its viewer asked to review, directly or through a team, in node id order. */
+  reviewRequestedPullRequestIds(props: {
+    connectionId: string;
+  }): Promise<string[]>;
   /** Every GitHub connection `connectedBy` made, owned or guest, with its stored records. */
   recordsFor(props: { connectedBy: string }): Promise<ConnectionRecords[]>;
 }
@@ -111,6 +117,37 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
     return rows.flatMap(({ connectionId, lastSyncedAt }) =>
       lastSyncedAt === null ? [] : [{ connectionId, lastSyncedAt }],
     );
+  }
+
+  async reviewRequestedPullRequestIds(props: {
+    connectionId: string;
+  }): Promise<string[]> {
+    const rows = await this.database.orm
+      .select({ nodeId: githubPullRequestTable.nodeId })
+      .from(githubAssignmentTable)
+      .innerJoin(
+        githubPullRequestTable,
+        and(
+          eq(
+            githubPullRequestTable.connectionId,
+            githubAssignmentTable.connectionId,
+          ),
+          eq(
+            githubPullRequestTable.nodeId,
+            githubAssignmentTable.subjectNodeId,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(githubAssignmentTable.connectionId, props.connectionId),
+          eq(githubAssignmentTable.subjectKind, 'pull_request'),
+          eq(githubAssignmentTable.role, 'review_requested'),
+          eq(githubPullRequestTable.state, 'open'),
+        ),
+      )
+      .orderBy(asc(githubPullRequestTable.nodeId));
+    return rows.map(({ nodeId }) => nodeId);
   }
 
   async recordsFor(props: {

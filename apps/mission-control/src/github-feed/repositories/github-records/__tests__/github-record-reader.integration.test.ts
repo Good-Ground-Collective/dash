@@ -172,3 +172,51 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleGithubRecordReader review requested pull requests',
+  () => {
+    it('lists the open pull requests the viewer is asked to review, and not ones that are closed or merged', async () => {
+      const [requested] = merged.pullRequests;
+      const closed = {
+        ...requested!,
+        nodeId: 'PR_closed',
+        number: 90,
+        state: 'closed',
+      } as const;
+      await Stored.write({
+        records: {
+          ...merged,
+          pullRequests: [...merged.pullRequests, closed],
+          assignments: [
+            ...merged.assignments,
+            {
+              subjectNodeId: closed.nodeId,
+              subjectKind: 'pull_request',
+              login: 'ada',
+              role: 'review_requested',
+            },
+          ],
+        },
+        at: fixedNow,
+      });
+      const database = GithubRecordsDatabase.required(store);
+
+      const ids = await database.reader.reviewRequestedPullRequestIds({
+        connectionId: ownedId,
+      });
+
+      const openRequested = merged.assignments
+        .filter(({ role }) => role === 'review_requested')
+        .map(({ subjectNodeId }) => subjectNodeId)
+        .filter((nodeId) =>
+          merged.pullRequests.some(
+            (pull) => pull.nodeId === nodeId && pull.state === 'open',
+          ),
+        )
+        .toSorted();
+      expect(openRequested.length).toBeGreaterThan(0);
+      expect(ids).toEqual(openRequested);
+    });
+  },
+);

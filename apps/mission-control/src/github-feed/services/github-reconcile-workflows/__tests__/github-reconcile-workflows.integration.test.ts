@@ -252,3 +252,30 @@ describe.skipIf(databaseUrl === null)(
     }, 60_000);
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'GithubReconcileWorkflows with no review request watch',
+  () => {
+    it('never looks up review requests after a read of an owned connection', async () => {
+      const harness = StaleDeployHarness.required(deploys);
+      const id = 'unwatched-1';
+      harness.reconcile.connectedBy = '00000000-0000-4000-8000-00000000000a';
+      await harness.workflows.syncConnection({ connectionId: id });
+      await vi.waitFor(() => {
+        expect(harness.readsOf(id)).toHaveLength(1);
+      }, settle);
+      harness.reconcile.release();
+
+      await vi.waitFor(async () => {
+        const reads = await DBOS.listWorkflows({
+          workflowName: 'githubReconcileConnection',
+          status: 'SUCCESS',
+        });
+        expect(reads.length).toBeGreaterThan(0);
+      }, settle);
+      harness.reconcile.connectedBy = null;
+
+      expect(harness.reconcile.reviewRequestedCalls).toBe(0);
+    }, 60_000);
+  },
+);

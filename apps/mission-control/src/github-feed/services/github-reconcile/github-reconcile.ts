@@ -67,6 +67,10 @@ export interface GithubReconcile {
     userId: string;
     kinds?: readonly ConnectionKind[];
   }): Promise<string[]>;
+  /** The node ids of the open pull requests the connection's last stored read found its viewer asked to review, directly or through a team. */
+  reviewRequestedPullRequestIds(props: {
+    connectionId: string;
+  }): Promise<string[]>;
   /** Reads the connection unless it is paused until GitHub's budget is back, in which case the outcome is `skipped` and GitHub is not called. */
   syncConnection(props: { connectionId: string }): Promise<SyncOutcome>;
 }
@@ -119,6 +123,12 @@ export class SourcedGithubReconcile implements GithubReconcile {
       limit: maxConnectionsPerPerson,
     });
     return targets.map(({ connectionId }) => connectionId);
+  }
+
+  async reviewRequestedPullRequestIds(props: {
+    connectionId: string;
+  }): Promise<string[]> {
+    return this.reader.reviewRequestedPullRequestIds(props);
   }
 
   async syncConnection(props: { connectionId: string }): Promise<SyncOutcome> {

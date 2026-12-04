@@ -8,6 +8,14 @@ import {
 import type { GithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
 import { GithubReconcileLog } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-log.ts';
 import type { GithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
+import {
+  type ReviewRequestReport,
+  SteppedReviewRequestReport,
+} from '#src/github-feed/services/review-request-watch/review-request-report.ts';
+import {
+  IgnoringReviewRequestWatch,
+  type ReviewRequestWatch,
+} from '#src/github-feed/services/review-request-watch/review-request-watch.ts';
 import type { GithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
@@ -32,6 +40,10 @@ const githubReconcileWorkflowsPropsSchema = z.object({
       Pick<GithubSyncRequests, 'requestedSince' | 'connectionIdsAwaitingRead'>
     >(),
   announcement: z.custom<GithubFeedAnnouncement>(),
+  reviewRequests: z
+    .custom<ReviewRequestWatch>()
+    .default(() => new IgnoringReviewRequestWatch())
+    .describe('Told which open pull requests an owner is asked to review.'),
   readTimeoutMs: z
     .number()
     .positive()
@@ -100,6 +112,7 @@ export class GithubReconcileWorkflows
     'requestedSince' | 'connectionIdsAwaitingRead'
   >;
   private readonly announcement: GithubFeedAnnouncement;
+  private readonly reviewRequestReport: ReviewRequestReport;
   private readonly readTimeoutMs: number;
   private registered: {
     connection: ConnectionWorkflow;
@@ -112,6 +125,10 @@ export class GithubReconcileWorkflows
     this.reconcile = parsed.reconcile;
     this.syncRequests = parsed.syncRequests;
     this.announcement = parsed.announcement;
+    this.reviewRequestReport = new SteppedReviewRequestReport({
+      reconcile: parsed.reconcile,
+      watch: parsed.reviewRequests,
+    });
     this.readTimeoutMs = parsed.readTimeoutMs;
   }
 
@@ -198,6 +215,13 @@ export class GithubReconcileWorkflows
           workflowID: `${readWorkflowId}-follow-up`,
           timeoutMS: null,
         })({ connectionId, readWorkflowId, startedAt });
+
+        if (outcome.status === 'synced' && outcome.connectedBy !== null) {
+          await this.reviewRequestReport.after({
+            connectionId,
+            userId: outcome.connectedBy,
+          });
+        }
       },
       { name: 'githubReconcileConnection' },
     );

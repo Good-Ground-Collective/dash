@@ -1,0 +1,146 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { z } from 'zod';
+
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import {
+  type ReviewPicksOutcome,
+  reviewPicksReadyEventSchema,
+  reviewPicksReadyEventType,
+} from '#src/review-picks/contracts/review-picks-live-events.ts';
+import { ReviewPickWorkflowsNotRegisteredError } from '#src/review-picks/errors.ts';
+import type { ReviewPicking } from '#src/review-picks/services/review-picking/review-picking.ts';
+
+const queueName = 'review-picks';
+
+/** Settling repeats safely, because spend is recorded once for each pull request, head and moment, and the set is stored only over an older run. */
+const settleStepRetries = {
+  retriesAllowed: true,
+  maxAttempts: 3,
+  intervalSeconds: 1,
+  backoffRate: 2,
+};
+
+const reviewPickWorkflowsPropsSchema = z.object({
+  picking: z
+    .custom<ReviewPicking>()
+    .nullable()
+    .describe(
+      'Null while there is no OpenAI key; a run then ends as not configured and stores nothing.',
+    ),
+  liveEvents: z.custom<LiveEvents>(),
+});
+
+type RunWorkflow = (userId: string, nodeId: string) => Promise<void>;
+
+/** Starts runs of picking the lines of pull requests. */
+export interface ReviewPickWorkflows {
+  /** Starts the first run for each pull request, once for each person and pull request however often it is asked. */
+  first(props: { userId: string; nodeIds: readonly string[] }): Promise<void>;
+  /** Starts a new run for the pull request, unless one for it is already waiting in the queue. */
+  rerun(props: { userId: string; nodeId: string }): Promise<void>;
+}
+
+/**
+ * Durable runs of picking the lines of a pull request, one at a time on a queue so two runs
+ * can never spend the same remaining budget, in the order they were asked. A run judges in one
+ * step that is never retried, so a replay never calls the model twice, then settles in the
+ * next, both with the moment the run began. It ends by telling the person how it went.
+ */
+export class DbosReviewPickWorkflows
+  implements ReviewPickWorkflows, WorkflowModule
+{
+  private readonly picking: ReviewPicking | null;
+  private readonly liveEvents: LiveEvents;
+  private run: RunWorkflow | null = null;
+
+  constructor(props: z.input<typeof reviewPickWorkflowsPropsSchema>) {
+    const parsed = reviewPickWorkflowsPropsSchema.parse(props);
+    this.picking = parsed.picking;
+    this.liveEvents = parsed.liveEvents;
+  }
+
+  async activate(): Promise<void> {
+    if (this.run === null) {
+      throw new ReviewPickWorkflowsNotRegisteredError();
+    }
+    await DBOS.registerQueue(queueName, {
+      workerConcurrency: 1,
+      globalConcurrency: 1,
+    });
+  }
+
+  registerWorkflows(): void {
+    this.run = DBOS.registerWorkflow(
+      async (userId: string, nodeId: string) => {
+        const now = new Date(await DBOS.now());
+        let outcome: ReviewPicksOutcome = 'failed';
+        try {
+          outcome = await this.pick({ userId, nodeId, now });
+        } finally {
+          this.liveEvents.publish({
+            type: reviewPicksReadyEventType,
+            audience: { kind: 'person', userId },
+            data: reviewPicksReadyEventSchema.parse({
+              pullRequestNodeId: nodeId,
+              outcome,
+            }),
+          });
+        }
+      },
+      { name: 'reviewPicksRun' },
+    );
+  }
+
+  async first(props: {
+    userId: string;
+    nodeIds: readonly string[];
+  }): Promise<void> {
+    const run = this.registeredRun();
+    for (const nodeId of props.nodeIds) {
+      await DBOS.startWorkflow(run, {
+        workflowID: `review-picks-first-${props.userId}-${nodeId}`,
+        queueName,
+        timeoutMS: null,
+      })(props.userId, nodeId);
+    }
+  }
+
+  async rerun(props: { userId: string; nodeId: string }): Promise<void> {
+    const run = this.registeredRun();
+    await DBOS.startWorkflow(run, {
+      workflowID: `review-picks-${props.nodeId}-${await DBOS.now()}`,
+      queueName,
+      enqueueOptions: { deduplicationID: `review-picks-${props.nodeId}` },
+      duplicationPolicy: 'return-existing',
+    })(props.userId, props.nodeId);
+  }
+
+  private async pick(props: {
+    userId: string;
+    nodeId: string;
+    now: Date;
+  }): Promise<ReviewPicksOutcome> {
+    const { picking } = this;
+    if (picking === null) {
+      return 'not_configured';
+    }
+
+    const judgment = await DBOS.runStep(() => picking.judge(props), {
+      name: 'reviewPicksJudge',
+      retriesAllowed: false,
+    });
+    await DBOS.runStep(() => picking.settle({ ...props, judgment }), {
+      ...settleStepRetries,
+      name: 'reviewPicksSettle',
+    });
+    return judgment.status;
+  }
+
+  private registeredRun(): RunWorkflow {
+    if (this.run === null) {
+      throw new ReviewPickWorkflowsNotRegisteredError();
+    }
+    return this.run;
+  }
+}
