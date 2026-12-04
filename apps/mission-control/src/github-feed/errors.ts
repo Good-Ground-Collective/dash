@@ -155,11 +155,13 @@ export class PullRequestRateLimitedError extends Error {
   override name = 'PullRequestRateLimitedError';
   readonly statusCode = 429;
   readonly code = 'PULL_REQUEST_RATE_LIMITED';
+  readonly resetAt: Date | null;
 
-  constructor(props: { cause: unknown }) {
+  constructor(props: { cause: unknown; resetAt?: Date | null }) {
     super('GitHub is rate-limiting Dash; try again shortly', {
       cause: props.cause,
     });
+    this.resetAt = props.resetAt ?? null;
   }
 }
 
