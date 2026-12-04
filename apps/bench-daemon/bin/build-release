@@ -4,13 +4,57 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version="${1:-dev}"
+scratch_dir=$(mktemp -d)
+scratch_dir=$(cd "$scratch_dir" && pwd -P)
+trap 'rm -rf "$scratch_dir"' EXIT
+mldsa_verifier=''
+
+reject_dist_input() {
+  local input="$1" resolved parent dist_root
+  if [[ ! -f $input ]]; then
+    echo "build-release: input $input is not a file" >&2
+    return 1
+  fi
+  resolved=$(realpath "$input")
+  parent="$(cd -P "$(dirname "$input")" && pwd)/$(basename "$input")"
+  if [[ -e dist || -L dist ]]; then
+    dist_root=$(realpath dist)
+    if [[ $resolved == "$dist_root" || $resolved == "$dist_root/"* || $parent == "$dist_root" || $parent == "$dist_root/"* ]]; then
+      echo "build-release: input $input is inside dist; move it before rebuilding" >&2
+      return 1
+    fi
+  fi
+}
+
+if [[ -n ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
+  legacy_key="$BENCH_DAEMON_SIGNING_KEY_FILE"
+  if [[ $legacy_key != /* ]]; then
+    mkdir -p dist
+    legacy_key="dist/$legacy_key"
+  fi
+  reject_dist_input "$legacy_key"
+  BENCH_DAEMON_SIGNING_KEY_FILE=$(realpath "$legacy_key")
+fi
+
+if [[ -n ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -n ${BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE:-} ]]; then
+  if [[ -z ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -z ${BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE:-} || -z ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
+    echo "build-release: ML-DSA requires a detached signature, independently trusted public key, and legacy signing key" >&2
+    exit 1
+  fi
+  reject_dist_input "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE"
+  reject_dist_input "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE"
+  mldsa_signature=$(realpath "$BENCH_DAEMON_MLDSA_SIGNATURE_FILE")
+  mldsa_public_key=$(realpath "$BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE")
+  mldsa_verifier="$scratch_dir/release-signature"
+  go build -o "$mldsa_verifier" ./cmd/release-signature
+fi
 
 rm -rf dist
 mkdir dist
 
 for os in darwin linux; do
   for arch in amd64 arm64; do
-    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$version" -o "dist/bench-daemon-$os-$arch" ./cmd/bench-daemon
+    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$version" -o "dist/bench-daemon-$os-$arch" ./cmd/bench-daemon
   done
 done
 
@@ -34,10 +78,15 @@ pinned_key="$(cd .. && pwd)/internal/selfupdate/release-signing-key.pub"
 rm -f checksums.txt.sig
 ssh-keygen -Y sign -f "$BENCH_DAEMON_SIGNING_KEY_FILE" -n "$namespace" checksums.txt
 
-allowed_signers=$(mktemp)
-trap 'rm -f "$allowed_signers"' EXIT
+allowed_signers="$scratch_dir/allowed-signers"
 printf '%s %s\n' "$namespace" "$(cat "$pinned_key")" >"$allowed_signers"
 if ! ssh-keygen -Y verify -f "$allowed_signers" -I "$namespace" -n "$namespace" -s checksums.txt.sig <checksums.txt >/dev/null; then
   echo "build-release: checksums.txt.sig does not verify against $pinned_key; the signing secret does not match the pinned public key" >&2
   exit 1
+fi
+
+if [[ -n ${mldsa_verifier:-} ]]; then
+  cp "$mldsa_signature" "$scratch_dir/checksums.txt.mldsa65"
+  "$mldsa_verifier" verify "$mldsa_public_key" checksums.txt "$scratch_dir/checksums.txt.mldsa65"
+  cp "$scratch_dir/checksums.txt.mldsa65" checksums.txt.mldsa65
 fi
