@@ -28,6 +28,15 @@ const details = {
   truncated: false,
 };
 
+const allowed = { allowed: true, reason: null };
+const reviewState = {
+  pullRequestId: 'PR_1',
+  connectionKind: 'owned',
+  postsAs: 'ada-example',
+  headSha: 'abc123',
+  actions: { approve: allowed, requestChanges: allowed, comment: allowed },
+};
+
 class Visit {
   static of(props: {
     viewer: Viewer | null;
@@ -38,12 +47,20 @@ class Visit {
     closing?: PullDetails['closingIssues'];
     objectives?: 'down';
     requested?: string[];
+    review?: 'down';
   }): PullViewPageEvent {
     return {
       params: { id: props.id },
       url: new URL(`https://dash.example.test/github/pulls/${props.id}`),
       parent: async () => ({ viewer: props.viewer, recoveryCodes: null }),
       fetch: async (input) => {
+        if (String(input).endsWith('/review-state')) {
+          props.requested?.push(String(input));
+          if (props.review === 'down') {
+            return new Response('nope', { status: 502 });
+          }
+          return Response.json(reviewState);
+        }
         if (String(input).includes('/pulls/')) {
           props.calls?.push(String(input));
           return Response.json({
@@ -101,6 +118,7 @@ describe('MissionControlPullViewLoader', () => {
       pull: { status: 'failed' },
       live: null,
       linkedTickets: [],
+      review: null,
     });
   });
 
@@ -166,6 +184,40 @@ describe('MissionControlPullViewLoader live details', () => {
   });
 });
 
+describe('MissionControlPullViewLoader review state', () => {
+  const feed = SampleFeed.feed({
+    reviewRequests: [SampleFeed.asked({ id: 'PR_1' })],
+  });
+
+  it('returns what Mission Control says about reviewing', async () => {
+    const data = await loader.pull(Visit.of({ viewer: ada, id: 'PR_1', feed }));
+
+    expect(data.review).toEqual(reviewState);
+  });
+
+  it('returns null, and still loads the page, when the read fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const data = await loader.pull(
+      Visit.of({ viewer: ada, id: 'PR_1', feed, review: 'down' }),
+    );
+
+    expect(data.review).toBeNull();
+    expect(data.pull.status).toBe('loaded');
+  });
+
+  it('does not read it when the feed failed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const requested: string[] = [];
+
+    await loader.pull(
+      Visit.of({ viewer: ada, id: 'PR_1', down: true, requested }),
+    );
+
+    expect(requested.some((url) => url.endsWith('/review-state'))).toBe(false);
+  });
+});
+
 describe('MissionControlPullViewLoader objectives', () => {
   const feed = SampleFeed.feed({
     reviewRequests: [SampleFeed.asked({ id: 'PR_1' })],
@@ -200,7 +252,12 @@ describe('MissionControlPullViewLoader objectives', () => {
     expect(data.linkedTickets).toMatchObject([
       { reference: 'acme-labs/api #12', placements: [] },
     ]);
-    expect(Object.keys(data).sort()).toEqual(['linkedTickets', 'live', 'pull']);
+    expect(Object.keys(data).sort()).toEqual([
+      'linkedTickets',
+      'live',
+      'pull',
+      'review',
+    ]);
     expect(JSON.stringify(data)).not.toMatch(/"(initiatives|epics)"/u);
     expect(requested.filter((url) => url.includes('/objectives'))).toHaveLength(
       1,

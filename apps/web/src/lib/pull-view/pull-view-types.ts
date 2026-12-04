@@ -1,10 +1,14 @@
 import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
 import type { PullDetails } from '#lib/api/pull-details/pull-details-contracts.ts';
+import type { PullReviewStateData as ReviewStateContract } from '#lib/api/pull-reviews/pull-review-contracts.ts';
 import type { ObjectiveProgressView } from '#lib/objectives/objective-rows.ts';
 import type {
   GithubFeedMyPullRequest,
   GithubFeedPullRequest,
 } from '#lib/api/github-feed-contracts.ts';
+
+/** What Mission Control says about reviewing a pull request: who a review posts as, the head it carries and which actions are allowed. */
+export type PullReviewStateData = ReviewStateContract;
 
 /** A pull request from the stored feed, with the list it came from. Only the person's own pull requests carry named failing checks. */
 export type FoundPull =

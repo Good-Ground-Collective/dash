@@ -20,4 +20,16 @@ export class GithubFeedLiveEvents {
       snoozedUntil: z.string().nullable(),
     }),
   };
+
+  /** A review was posted on a pull request from Dash, perhaps in another tab. */
+  static readonly REVIEWED: LiveEventDefinition<{
+    pullRequestId: string;
+    event: string;
+  }> = {
+    name: 'github.pull-request.reviewed',
+    schema: z.object({
+      pullRequestId: z.string().min(1),
+      event: z.string().min(1),
+    }),
+  };
 }

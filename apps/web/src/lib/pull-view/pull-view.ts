@@ -46,6 +46,25 @@ export class PullView {
     this.tickets = valid.linkedTickets;
   }
 
+  /** The GitHub node id Mission Control's review routes take. */
+  get id(): string {
+    return this.found.pull.id;
+  }
+
+  /** The head commit the stored feed last saw. */
+  get headSha(): string {
+    return this.found.pull.headSha;
+  }
+
+  /** Such as “acme-labs/api”. */
+  get repositoryName(): string {
+    return this.found.pull.repository.fullName;
+  }
+
+  get number(): number {
+    return this.found.pull.number;
+  }
+
   get title(): string {
     return this.found.pull.title;
   }
