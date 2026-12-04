@@ -13,6 +13,9 @@ inputs:
   host-key:
     description: Pinned SSH public host keys, one per line
     required: true
+  keep-agent:
+    description: Keep the verified SSH agent for subsequent Kamal commands
+    default: 'false'
 outputs:
   address:
     description: Verified application host address
@@ -38,10 +41,12 @@ runs:
         DASH_DEPLOY_SSH_KEY: ${{ inputs.deploy-key }}
         HOST: ${{ steps.host.outputs.address }}
         HOST_KEY: ${{ inputs.host-key }}
+        KEEP_AGENT: ${{ inputs.keep-agent }}
       run: |
-        export SSH_AUTH_SOCK="$RUNNER_TEMP/ssh-agent.sock"
-        ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
-        echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+        log=$(mktemp)
+        agent=$(ssh-agent -s -a "$RUNNER_TEMP/ssh-agent.sock")
+        eval "$agent" >/dev/null
+        trap 'ssh-agent -k >/dev/null; rm -f "$log"' EXIT
         ssh-add -q - <<<"$DASH_DEPLOY_SSH_KEY"
         install -d -m 700 ~/.ssh
         while IFS= read -r key; do
@@ -53,8 +58,6 @@ runs:
           echo '::error::Runner OpenSSH has no supported hybrid key exchange.'
           exit 1
         fi
-        log=$(mktemp)
-        trap 'rm -f "$log"' EXIT
         if ! ssh -F /dev/null -v -E "$log" -o BatchMode=yes -o StrictHostKeyChecking=yes \
           -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
           -o ConnectTimeout=10 -o KexAlgorithms="$kex" "deploy@$HOST" true; then
@@ -62,3 +65,7 @@ runs:
           exit 1
         fi
         awk '/^debug1: kex: algorithm: / { print "OpenSSH negotiated", $4; found=1; exit } END { exit !found }' "$log"
+        if [[ $KEEP_AGENT == true ]]; then
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          trap 'rm -f "$log"' EXIT
+        fi

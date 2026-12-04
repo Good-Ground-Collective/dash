@@ -572,6 +572,7 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           deploy-key: ${{ secrets.DASH_DEPLOY_SSH_KEY }}
           host-key: ${{ vars.DASH_APP_SSH_HOST_KEY }}
+          keep-agent: 'true'
 
       - name: Deploy Mission Control
         if: steps.gate.outputs.go == 'true'
