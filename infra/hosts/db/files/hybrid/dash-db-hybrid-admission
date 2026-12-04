@@ -17,6 +17,12 @@ reload() {
   return 1
 }
 
+validate_hba() {
+  local errors
+  errors=$(runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c 'SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL')
+  [ "$errors" = 0 ]
+}
+
 ensure_guard() {
   local uid replace=
   uid=$(id -u dash-db-hybrid)
@@ -27,7 +33,7 @@ ensure_guard() {
 $replace
 add table inet dash_db_hybrid
 add chain inet dash_db_hybrid output { type filter hook output priority 0; policy accept; }
-add rule inet dash_db_hybrid output ip saddr 127.0.0.42 ip daddr 127.0.0.1 tcp dport 5432 meta skuid != $uid drop
+add rule inet dash_db_hybrid output ip saddr 127.0.0.42 tcp dport 5432 meta skuid != $uid drop
 RULES
 }
 
@@ -47,13 +53,15 @@ case "${1:-}" in
     printf 'hostssl mission_control mission_control 127.0.0.42/32 scram-sha-256\n' >"$tmp"
     chmod 0644 "$tmp"
     mv -f "$tmp" "$admission"
-    errors=$(runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c 'SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL')
-    [ "$errors" = 0 ]
+    validate_hba
     reload
+    validate_hba
     ;;
   disable)
     rm -f "$admission"
+    validate_hba
     reload
+    validate_hba
     if nft list table inet dash_db_hybrid >/dev/null 2>&1; then
       nft delete table inet dash_db_hybrid
     fi

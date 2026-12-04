@@ -19,7 +19,7 @@ case "$1 $2" in
     rules=$(cat)
     [ ! -f "$TEST_STATE/fail-nft" ] || exit 1
     case "$rules" in
-      *'add chain inet dash_db_hybrid output { type filter hook output priority 0; policy accept; }'*'ip saddr 127.0.0.42 ip daddr 127.0.0.1 tcp dport 5432 meta skuid != 1234 drop'*) ;;
+      *'add chain inet dash_db_hybrid output { type filter hook output priority 0; policy accept; }'*'ip saddr 127.0.0.42 tcp dport 5432 meta skuid != 1234 drop'*) ;;
       *) exit 1 ;;
     esac
     if [ -f "$TEST_STATE/guard" ]; then
@@ -34,8 +34,14 @@ STUB
 cat >"$tmp/bin/runuser" <<'STUB'
 #!/usr/bin/env bash
 case "${*: -1}" in
-  *'count(*)'*) echo 0 ;;
-  *'pg_reload_conf()'*) if [ -f "$TEST_STATE/fail" ]; then exit 1; fi; echo t ;;
+  *'count(*)'*)
+    if [ -f "$TEST_STATE/invalid-hba" ]; then echo 1; else echo 0; fi
+    ;;
+  *'pg_reload_conf()'*)
+    if [ -f "$TEST_STATE/fail" ]; then exit 1; fi
+    if [ -f "$TEST_STATE/reject-after-reload" ]; then touch "$TEST_STATE/invalid-hba"; fi
+    echo t
+    ;;
   *' > '*) echo t ;;
   *'pg_conf_load_time()'*) echo 12345.1 ;;
   *) exit 1 ;;
@@ -66,6 +72,22 @@ fi
 test ! -f "$tmp/runtime/pg_hba.conf"
 test -f "$TEST_STATE/guard"
 rm "$TEST_STATE/fail"
+bash "$tmp/admission" enable
+touch "$TEST_STATE/invalid-hba"
+if bash "$tmp/admission" disable; then
+  echo 'disable succeeded with invalid HBA' >&2
+  exit 1
+fi
+test -f "$TEST_STATE/guard"
+rm "$TEST_STATE/invalid-hba"
+bash "$tmp/admission" enable
+touch "$TEST_STATE/reject-after-reload"
+if bash "$tmp/admission" disable; then
+  echo 'disable succeeded when HBA became invalid during reload' >&2
+  exit 1
+fi
+test -f "$TEST_STATE/guard"
+rm "$TEST_STATE/reject-after-reload" "$TEST_STATE/invalid-hba"
 bash "$tmp/admission" disable
 test ! -f "$TEST_STATE/guard"
 test ! -f "$tmp/runtime/pg_hba.conf"

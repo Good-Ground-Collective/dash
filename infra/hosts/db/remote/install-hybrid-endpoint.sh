@@ -2,6 +2,8 @@
 set -euo pipefail
 
 stage=${1:-}
+image=${2:?pinned image digest required}
+[[ $image =~ ^haproxy@sha256:[a-f0-9]{64}$ ]]
 src=$(cd "$(dirname "${BASH_SOURCE[0]}")/../files" && pwd)
 conf=/etc/postgresql/18/main/pg_hba.conf
 rootfs=/opt/dash-db-hybrid/rootfs
@@ -14,7 +16,6 @@ command -v nft >/dev/null
 expected=$(mktemp)
 backup=
 new_dropin=0
-was_active=0
 activation_started=0
 complete=0
 cleanup() {
@@ -23,7 +24,7 @@ cleanup() {
       rm -f "$dropin"
       systemctl daemon-reload || true
     fi
-    [ "$was_active" = 1 ] || systemctl stop "$unit" || true
+    systemctl stop "$unit" || true
   fi
   rm -f "$expected"
   [ -z "$backup" ] || rm -f "$backup"
@@ -39,11 +40,19 @@ if [ -e "$dropin" ] && ! cmp -s "$src/hybrid/postgresql-hybrid.conf" "$dropin"; 
   echo 'Unexpected PostgreSQL hybrid drop-in; review before installing' >&2
   exit 1
 fi
-systemctl is-active --quiet "$unit" && was_active=1
+if systemctl is-active --quiet "$unit"; then
+  echo 'Hybrid service is active; return clients to direct and stop it before installing' >&2
+  exit 1
+fi
+if [ -d "$rootfs" ] && { [ ! -f "$rootfs/.dash-image" ] || [ "$(cat "$rootfs/.dash-image")" != "$image" ]; }; then
+  echo 'Installed hybrid rootfs has no matching pinned digest; follow the replacement runbook' >&2
+  exit 1
+fi
 
 if [ ! -d "$rootfs" ]; then
   case "$stage" in /opt/dash-db-hybrid/.rootfs.*) ;; *) exit 1 ;; esac
   [ -x "$stage/usr/local/sbin/haproxy" ]
+  printf '%s\n' "$image" >"$stage/.dash-image"
   chown -R root:root "$stage"
   chmod -R go-w "$stage"
   chmod 0755 "$stage"

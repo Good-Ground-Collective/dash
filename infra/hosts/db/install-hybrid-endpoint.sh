@@ -29,4 +29,4 @@ if ! remote "$host" 'sudo test -d /opt/dash-db-hybrid/rootfs' </dev/null; then
   stage=$(remote "$host" 'sudo install -d -m 0755 /opt/dash-db-hybrid && sudo mktemp -d /opt/dash-db-hybrid/.rootfs.XXXXXX' </dev/null)
   docker export "$container" | remote "$host" "sudo tar -C '$stage' -xf -"
 fi
-remote "$host" "sudo bash '$bundle/remote/install-hybrid-endpoint.sh' '$stage'"
+remote "$host" "sudo bash '$bundle/remote/install-hybrid-endpoint.sh' '$stage' '$image'"

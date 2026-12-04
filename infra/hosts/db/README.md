@@ -257,8 +257,29 @@ TLS group and an application workflow, including DBOS, from the app host.
 The existing direct endpoint is the recovery path. The current certificate,
 its private key, the fixed hostname and both fixed Tailscale addresses must match
 this configuration; update and validate the configuration before replacing a
-host or rotating its identity. The proxy must be restarted to load a renewed
-certificate. Roll trust as described in the app runbook first.
+host or rotating its identity. An active service must be drained and stopped
+before rerunning the installer; it refuses to overwrite running configuration.
+
+For certificate rotation, first stage both the existing and replacement public
+certificates on the app host as described in the app runbook. Remove the hybrid
+marker, roll every client to direct port 5432, and verify fresh connections and
+workflow health there. Stop the hybrid service. Install the replacement
+certificate and key on the database host and reload PostgreSQL, then verify a
+fresh direct connection using the new identity. Start the hybrid service to
+load the new certificate into its frontend and backend trust. Before returning
+clients to hybrid, verify a fresh connection through port 6432 and confirm the
+proxy's connection to PostgreSQL succeeds with the new identity. Finally roll
+clients to hybrid, verify their workflows, and remove the old app trust anchor.
+Keep the previous certificate and key available for rollback.
+
+The rootfs records the pinned image digest. A missing or mismatched record makes
+the installer stop rather than silently reuse an unknown build. To replace it,
+first return all clients to direct 5432 and verify them, then stop the hybrid
+service. Move `/opt/dash-db-hybrid/rootfs` to a distinct backup path on the
+database host and run the installer again to stage the pinned image. Verify the
+new service and both TLS legs before rolling clients back to hybrid. Retain the
+old rootfs until validation succeeds; if installation fails, stop the service,
+restore the old rootfs to its original path, and start it before retrying.
 
 To roll forward, atomically publish the marker on the application host, then
 roll Mission Control using the normal deployment procedure, retaining the old
