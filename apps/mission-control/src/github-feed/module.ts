@@ -11,17 +11,12 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { LinkedAccountRepository } from '#src/connections/repositories/linked-accounts/linked-account-repository.ts';
+import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { WebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import type { GithubSource } from '#src/github-feed/contracts/github-source.ts';
+import { GithubFeedRoutes } from '#src/github-feed/exposures/github-feed-routes/github-feed-routes.ts';
 import { githubFeedEvents } from '#src/github-feed/definitions/feed-events/feed-events.ts';
-import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/check-job-routes.ts';
-import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
-import { PullDetailsRoutes } from '#src/github-feed/exposures/pull-details-routes/pull-details-routes.ts';
-import { ReviewBotRoutes } from '#src/github-feed/exposures/review-bot-routes/review-bot-routes.ts';
-import { ReviewSnoozeRoutes } from '#src/github-feed/exposures/review-snooze-routes/review-snooze-routes.ts';
-import { TicketLinkRuleRoutes } from '#src/github-feed/exposures/ticket-link-rule-routes/ticket-link-rule-routes.ts';
-import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
 import {
   type CheckJobRepository,
   DrizzleCheckJobRepository,
@@ -38,6 +33,7 @@ import {
 import {
   DrizzlePullDetailsRepository,
   type PullDetailsRepository,
+  type ReviewTargetRepository,
 } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import {
   DrizzleReviewSnoozeRepository,
@@ -72,13 +68,8 @@ import { GuestGithubSource } from '#src/github-feed/services/guest-github-source
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
 import { RuleMajorBreakWatch } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
 import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
-import { SeededReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
-import { OwnedTicketLinkRuleLists } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-lists.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type {
-  HttpModule,
-  ZodFastifyInstance,
-} from '#src/platform/contracts/http-module.ts';
+import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -88,7 +79,7 @@ const githubFeedModulePropsSchema = z.object({
   linkedAccounts: z.custom<Pick<LinkedAccountRepository, 'find'>>(),
   reader: z.custom<GithubRecordReader>(),
   checkJobs: z.custom<CheckJobRepository>(),
-  targets: z.custom<PullDetailsRepository>(),
+  targets: z.custom<PullDetailsRepository & ReviewTargetRepository>(),
   writer: z.custom<GithubRecordWriter>(),
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
@@ -110,8 +101,14 @@ const githubFeedModulePropsSchema = z.object({
     .describe(
       'The normalised login of the review bot a connection with no list of its own reviews by.',
     ),
+  ownedGithub: z
+    .custom<() => Pick<OwnedConnections, 'userGrant'> | undefined>()
+    .default(() => () => undefined)
+    .describe(
+      'The GitHub owned connections, once the connections module exists. Undefined until then.',
+    ),
   guestTokens: z
-    .custom<Pick<GithubGuestVault, 'open'>>()
+    .custom<Pick<GithubGuestVault, 'open' | 'reviewAccess'>>()
     .nullable()
     .default(null)
     .describe(
@@ -122,7 +119,7 @@ const githubFeedModulePropsSchema = z.object({
 /**
  * The GitHub feed: tables every kind of connection writes into, a reconcile that keeps
  * them fresh, `GET /integrations/github/feed`, the routes that choose which checks the feed watches, and
- * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection. Owned connections are read through the
+ * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection, and `GET /integrations/github/pulls/:id/review-state`, which answers whether the person can review it and as which login. Owned connections are read through the
  * GitHub integration's activity feed, and without the App configured there is nothing to read
  * there. Guest connections are read through its guest activity feed with the token their owner gave.
  * Webhook events the feed shows read their connection again within seconds. Each read also
@@ -175,7 +172,11 @@ export class GithubFeedModule
         }),
       );
     }
-    const routeSets = GithubFeedModule.routeSets(props);
+    const routeSets = GithubFeedRoutes.for({
+      ...props,
+      workflows: this.workflows,
+      guestWorkflows: this.guestWorkflows,
+    });
     this.plugin = async (app) => {
       for (const routeSet of routeSets) {
         routeSet.register(app);
@@ -233,48 +234,6 @@ export class GithubFeedModule
       reviewBots: new DrizzleReviewBotRepository(props),
       ticketLinkRules: new DrizzleTicketLinkRuleRepository(props),
     };
-  }
-
-  private static routeSets(
-    props: z.output<typeof githubFeedModulePropsSchema>,
-  ): { register(app: ZodFastifyInstance): void }[] {
-    const reviewBots = new SeededReviewBotLists({
-      bots: props.reviewBots,
-      owners: props.connectionOwnership,
-      seedLogin: props.reviewBotLogin,
-    });
-    return [
-      new FeedRoutes({
-        reader: props.reader,
-        checks: props.watchedChecks,
-        snoozes: props.reviewSnoozes,
-        reviewBots,
-        identity: props.identity,
-      }),
-      new ReviewBotRoutes({ lists: reviewBots, identity: props.identity }),
-      new TicketLinkRuleRoutes({
-        lists: new OwnedTicketLinkRuleLists({
-          rules: props.ticketLinkRules,
-          owners: props.connectionOwnership,
-        }),
-        identity: props.identity,
-      }),
-      new WatchedCheckRoutes({
-        checks: props.watchedChecks,
-        identity: props.identity,
-      }),
-      ReviewSnoozeRoutes.publishing({
-        snoozes: props.reviewSnoozes,
-        liveEvents: props.liveEvents,
-        identity: props.identity,
-      }),
-      CheckJobRoutes.fromRegistry({
-        registry: props.registry,
-        checkJobs: props.checkJobs,
-        identity: props.identity,
-      }),
-      PullDetailsRoutes.fromRegistry(props),
-    ];
   }
 
   private static sources(
