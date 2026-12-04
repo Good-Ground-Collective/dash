@@ -57,7 +57,10 @@ export class OpenAiReviewPicker implements ReviewPicker {
   async pick(input: string): Promise<ReviewPicked> {
     const response = await this.send(input);
     const tokens = OpenAiReviewPicker.tokensOf(response);
-    const costMicroUsd = OpenAiCost.price({ tokens, prices: this.prices });
+    const costMicroUsd =
+      response.usage === undefined
+        ? this.worstCaseCostMicroUsd()
+        : OpenAiCost.price({ tokens, prices: this.prices });
     const fail = (reason: ReviewPickFailureReason, cause?: unknown) =>
       new ReviewPickFailedError({
         reason,
@@ -106,7 +109,7 @@ export class OpenAiReviewPicker implements ReviewPicker {
     });
   }
 
-  /** A timed-out request may still finish and be billed, so it is charged at the worst case. Any other API error is charged nothing. */
+  /** A body the SDK cannot parse as JSON is unreadable, and was still processed, so it is charged at the worst case. A timed-out request may still finish and be billed, so it is charged at the worst case. Any other API error is charged nothing. */
   private async send(input: string): Promise<Response> {
     try {
       return await this.client.responses.create({
@@ -114,9 +117,19 @@ export class OpenAiReviewPicker implements ReviewPicker {
         instructions: reviewPickInstructions,
         input,
         max_output_tokens: this.maxOutputTokens,
+        store: false,
         text: { format: OpenAiReviewPicker.outputFormat() },
       });
     } catch (error) {
+      if (error instanceof SyntaxError) {
+        throw new ReviewPickFailedError({
+          reason: 'unreadable',
+          model: this.model,
+          tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+          costMicroUsd: this.worstCaseCostMicroUsd(),
+          cause: error,
+        });
+      }
       if (!(error instanceof OpenAI.APIError)) throw error;
       const timedOut = error instanceof OpenAI.APIConnectionTimeoutError;
       throw new ReviewPickFailedError({

@@ -246,6 +246,22 @@ describe('BudgetedReviewPicking settling other outcomes', () => {
       picks: [],
     });
   });
+});
+
+describe('BudgetedReviewPicking settling failures', () => {
+  it('settles a body that is not JSON as an unreadable failure instead of rejecting', async () => {
+    const rig = new Rig({ openai: new FakeOpenAi().replyWithMalformedBody() });
+
+    await expect(rig.run()).resolves.toMatchObject({
+      status: 'failed',
+      reason: 'unreadable',
+    });
+
+    await expect(rig.pickSets.latest({ nodeId })).resolves.toMatchObject({
+      status: 'failed',
+      failure: 'unreadable',
+    });
+  });
 
   it('replaces the stored set when the pull request is picked again', async () => {
     const openai = new FakeOpenAi()

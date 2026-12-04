@@ -62,6 +62,26 @@ describe('OpenAiReviewPicker picking', () => {
     expect(reviewPickInstructions).not.toContain('{"hunks"');
   });
 
+  it('asks the provider not to store the request', async () => {
+    const openai = new FakeOpenAi().replyWithDraft({ draft: { picks: [] } });
+
+    await Pickers.over(openai).pick(input);
+
+    expect(openai.requests[0]).toMatchObject({ store: false });
+  });
+
+  it('charges the worst case when the response reports no usage', async () => {
+    const openai = new FakeOpenAi().replyWithoutUsage({
+      draft: { picks: [] },
+    });
+    const picker = Pickers.over(openai);
+
+    await expect(picker.pick(input)).resolves.toMatchObject({
+      tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+      costMicroUsd: picker.worstCaseCostMicroUsd(),
+    });
+  });
+
   it('returns the picks as answered, with the model and what the call cost', async () => {
     const openai = new FakeOpenAi().replyWithDraft({
       draft: {
@@ -146,6 +166,16 @@ describe('OpenAiReviewPicker failing', () => {
       reason: 'provider',
       model: 'gpt-test',
       costMicroUsd: picker.worstCaseCostMicroUsd(),
+    });
+  });
+});
+
+describe('OpenAiReviewPicker failing differently', () => {
+  it('maps a body that is not JSON to unreadable instead of throwing', async () => {
+    const openai = new FakeOpenAi().replyWithMalformedBody();
+
+    await expect(Pickers.failure(Pickers.over(openai))).resolves.toMatchObject({
+      reason: 'unreadable',
     });
   });
 

@@ -10,8 +10,11 @@ import {
 } from 'vitest';
 
 import type { ReviewPickSet } from '#src/review-picks/contracts/review-pick-set.ts';
+import { ReviewPickDiffs } from '#src/review-picks/__tests__/support/review-pick-diffs.ts';
 import { DrizzleReviewPickSetsRepository } from '#src/review-picks/repositories/review-pick-sets/review-pick-sets-repository.ts';
 import { reviewPickSetTable } from '#src/review-picks/repositories/review-pick-sets/review-pick-sets-table.ts';
+import { ReviewPickInput } from '#src/review-picks/services/review-pick-input/review-pick-input.ts';
+import { ReviewPickValidation } from '#src/review-picks/services/review-pick-validation/review-pick-validation.ts';
 import { SpendDatabase } from '#src/spend/__tests__/support/spend-database.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -68,7 +71,7 @@ class PickSets {
   }
 }
 
-describe('DrizzleReviewPickSetsRepository', () => {
+describe.skipIf(databaseUrl === null)('DrizzleReviewPickSetsRepository', () => {
   it('has nothing for a pull request that was never picked', async () => {
     await expect(
       PickSets.repository().latest({ nodeId: 'PR_none' }),
@@ -86,60 +89,97 @@ describe('DrizzleReviewPickSetsRepository', () => {
   });
 });
 
-describe('DrizzleReviewPickSetsRepository storing', () => {
-  it('replaces the row when a new run is stored', async () => {
-    const repository = PickSets.repository();
-    await repository.store(PickSets.set());
+describe.skipIf(databaseUrl === null)(
+  'DrizzleReviewPickSetsRepository storing',
+  () => {
+    it('replaces the row when a new run is stored', async () => {
+      const repository = PickSets.repository();
+      await repository.store(PickSets.set());
 
-    await repository.store(
-      PickSets.set({
+      await repository.store(
+        PickSets.set({
+          headSha: 'def456',
+          status: 'failed',
+          picks: [],
+          dropped: 0,
+          failure: 'refused',
+          pickedAt: new Date('2026-11-27T09:00:00.000Z'),
+        }),
+      );
+
+      await expect(
+        repository.latest({ nodeId: 'PR_kwDOacme1' }),
+      ).resolves.toMatchObject({
         headSha: 'def456',
         status: 'failed',
         picks: [],
-        dropped: 0,
         failure: 'refused',
         pickedAt: new Date('2026-11-27T09:00:00.000Z'),
-      }),
-    );
-
-    await expect(
-      repository.latest({ nodeId: 'PR_kwDOacme1' }),
-    ).resolves.toMatchObject({
-      headSha: 'def456',
-      status: 'failed',
-      picks: [],
-      failure: 'refused',
-      pickedAt: new Date('2026-11-27T09:00:00.000Z'),
+      });
+      const rows = await SpendDatabase.required(store).database.orm.execute(
+        sql`select count(*)::int as total from review_pick_set`,
+      );
+      expect(rows.rows[0]).toEqual({ total: 1 });
     });
-    const rows = await SpendDatabase.required(store).database.orm.execute(
-      sql`select count(*)::int as total from review_pick_set`,
-    );
-    expect(rows.rows[0]).toEqual({ total: 1 });
-  });
 
-  it('keeps one set for each pull request', async () => {
-    const repository = PickSets.repository();
+    it('keeps one set for each pull request', async () => {
+      const repository = PickSets.repository();
 
-    await repository.store(PickSets.set());
-    await repository.store(
-      PickSets.set({
-        nodeId: 'PR_kwDOacme2',
+      await repository.store(PickSets.set());
+      await repository.store(
+        PickSets.set({
+          nodeId: 'PR_kwDOacme2',
+          status: 'empty',
+          picks: [],
+          dropped: 0,
+          model: null,
+        }),
+      );
+
+      await expect(
+        repository.latest({ nodeId: 'PR_kwDOacme1' }),
+      ).resolves.toMatchObject({
+        status: 'picked',
+      });
+      await expect(
+        repository.latest({ nodeId: 'PR_kwDOacme2' }),
+      ).resolves.toMatchObject({
         status: 'empty',
-        picks: [],
-        dropped: 0,
-        model: null,
-      }),
-    );
+      });
+    });
+  },
+);
 
-    await expect(
-      repository.latest({ nodeId: 'PR_kwDOacme1' }),
-    ).resolves.toMatchObject({
-      status: 'picked',
+describe.skipIf(databaseUrl === null)(
+  'DrizzleReviewPickSetsRepository text',
+  () => {
+    it('stores a set built from text that held NUL characters', async () => {
+      const repository = PickSets.repository();
+      const { refs } = ReviewPickInput.from({
+        pull: { title: 'Tidy the cart', repository: 'acme-labs/storefront' },
+        diff: ReviewPickDiffs.diff([
+          ReviewPickDiffs.file('src/cart.ts', [
+            ReviewPickDiffs.hunk({
+              lines: [ReviewPickDiffs.line('const a\u0000 = 1;')],
+            }),
+          ]),
+        ]),
+        maxBytes: 120_000,
+      });
+      const { picks } = ReviewPickValidation.keep({
+        answer: { picks: [{ ref: 'h1', reason: 'Skips\u0000 a guard.' }] },
+        refs,
+      });
+
+      await repository.store(PickSets.set({ picks }));
+
+      await expect(
+        repository.latest({ nodeId: 'PR_kwDOacme1' }),
+      ).resolves.toMatchObject({
+        picks: [
+          { reason: 'Skips a guard.', lines: [{ text: 'const a = 1;' }] },
+        ],
+      });
     });
-    await expect(
-      repository.latest({ nodeId: 'PR_kwDOacme2' }),
-    ).resolves.toMatchObject({
-      status: 'empty',
-    });
-  });
-});
+  },
+);

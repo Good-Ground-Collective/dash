@@ -21,6 +21,7 @@ class Picks {
           ),
         ),
       ]),
+      maxBytes: 120_000,
     });
   }
 
@@ -34,6 +35,7 @@ describe('ReviewPickValidation', () => {
     const { refs } = ReviewPickInput.from({
       pull,
       diff: ReviewPickDiffs.twoFiles(),
+      maxBytes: 120_000,
     });
 
     const { picks, dropped } = ReviewPickValidation.keep({
@@ -68,6 +70,7 @@ describe('ReviewPickValidation', () => {
           ReviewPickDiffs.hunk({ newStart: 30, newLines: 7 }),
         ]),
       ]),
+      maxBytes: 120_000,
     });
 
     const { picks } = ReviewPickValidation.keep({
@@ -143,6 +146,7 @@ describe('ReviewPickValidation limits', () => {
       diff: ReviewPickDiffs.diff([
         ReviewPickDiffs.file('src/cart.ts', [ReviewPickDiffs.hunk({ lines })]),
       ]),
+      maxBytes: 120_000,
     });
 
     const { picks } = ReviewPickValidation.keep({
@@ -153,5 +157,51 @@ describe('ReviewPickValidation limits', () => {
     expect(picks[0]?.lines).toHaveLength(40);
     expect(picks[0]?.lines[39]).toEqual({ kind: 'context', text: 'line 40' });
     expect(picks[0]?.moreLines).toBe(15);
+  });
+});
+
+describe('ReviewPickValidation stored text', () => {
+  it('strips NUL from a reason', () => {
+    const { refs } = Picks.manyHunks(1);
+
+    const { picks } = ReviewPickValidation.keep({
+      answer: Picks.answer(['h1', 'Skips\u0000 the guard.']),
+      refs,
+    });
+
+    expect(picks[0]?.reason).toBe('Skips the guard.');
+  });
+
+  it('strips NUL from snapshot lines', () => {
+    const { refs } = ReviewPickInput.from({
+      pull,
+      diff: ReviewPickDiffs.diff([
+        ReviewPickDiffs.file('src/cart.ts', [
+          ReviewPickDiffs.hunk({
+            lines: [ReviewPickDiffs.line('const a\u0000 = 1;')],
+          }),
+        ]),
+      ]),
+      maxBytes: 120_000,
+    });
+
+    const { picks } = ReviewPickValidation.keep({
+      answer: Picks.answer(['h1', 'Reads it.']),
+      refs,
+    });
+
+    expect(picks[0]?.lines).toEqual([{ kind: 'added', text: 'const a = 1;' }]);
+  });
+
+  it('drops a reason that is empty once trimmed and counts it', () => {
+    const { refs } = Picks.manyHunks(3);
+
+    const { picks, dropped } = ReviewPickValidation.keep({
+      answer: Picks.answer(['h1', '  \n '], ['h2', '\u0000'], ['h3', 'Real.']),
+      refs,
+    });
+
+    expect(picks.map(({ reason }) => reason)).toEqual(['Real.']);
+    expect(dropped).toBe(2);
   });
 });

@@ -12,7 +12,7 @@ export interface KeptReviewPicks {
 /** Keeps only the picks that point at a real hunk of the diff the model was shown. */
 export class ReviewPickValidation {
   /**
-   * Drops a pick whose ref is unknown or already picked, trims each reason, keeps the first five
+   * Drops a pick whose ref is unknown or already picked or whose reason is empty once trimmed and stripped of NUL, trims each reason, keeps the first five
    * and counts every pick of the answer that was not kept.
    */
   static keep(props: {
@@ -27,8 +27,11 @@ export class ReviewPickValidation {
       if (target === undefined || seen.has(ref)) continue;
       if (picks.length >= reviewPickLimits.maxPicks) continue;
 
+      const trimmed = ReviewPickValidation.trimmed(reason);
+      if (trimmed === '') continue;
+
       seen.add(ref);
-      picks.push(ReviewPickValidation.pickOf({ target, reason }));
+      picks.push(ReviewPickValidation.pickOf({ target, reason: trimmed }));
     }
 
     return { picks, dropped: props.answer.picks.length - picks.length };
@@ -45,10 +48,13 @@ export class ReviewPickValidation {
       header: hunk.header,
       newStart: hunk.newStart,
       newEnd: hunk.newStart + Math.max(hunk.newLines, 1) - 1,
-      reason: ReviewPickValidation.trimmed(props.reason),
+      reason: props.reason,
       lines: hunk.lines
         .slice(0, reviewPickLimits.maxSnapshotLines)
-        .map(({ kind, text }) => ({ kind, text })),
+        .map(({ kind, text }) => ({
+          kind,
+          text: ReviewPickValidation.withoutNul(text),
+        })),
       moreLines: Math.max(
         hunk.lines.length - reviewPickLimits.maxSnapshotLines,
         0,
@@ -57,9 +63,14 @@ export class ReviewPickValidation {
   }
 
   private static trimmed(reason: string): string {
-    return Array.from(reason.trim())
+    return Array.from(ReviewPickValidation.withoutNul(reason).trim())
       .slice(0, reviewPickLimits.maxReasonCharacters)
       .join('')
       .trimEnd();
+  }
+
+  /** Postgres jsonb rejects NUL, so it is stripped from every string that gets stored. */
+  private static withoutNul(text: string): string {
+    return text.replaceAll('\u0000', '');
   }
 }

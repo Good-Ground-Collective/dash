@@ -83,8 +83,13 @@ export class BudgetedReviewPicking implements ReviewPicking {
       nodeId: props.nodeId,
       maxBytes: this.maxInputBytes,
     });
-    const { headSha, truncated } = diff;
-    const input = ReviewPickInput.from({ pull: target, diff });
+    const { headSha } = diff;
+    const input = ReviewPickInput.from({
+      pull: target,
+      diff,
+      maxBytes: this.maxInputBytes,
+    });
+    const { truncated } = input;
     if (input.refs.size === 0) {
       return { status: 'empty', headSha, truncated };
     }
