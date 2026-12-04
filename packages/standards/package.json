@@ -14,6 +14,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./mailbox": {
+      "types": "./dist/mailbox/index.d.ts",
+      "default": "./dist/mailbox/index.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "imports": {

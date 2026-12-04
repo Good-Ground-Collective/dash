@@ -73,6 +73,68 @@ Likewise, the generated `AgentQuestionV1` struct accepts `null` for `questions` 
 
 Inside this repository, a Go consumer such as the bench daemon uses the module through a `replace` directive or a `go.work` file, so it needs no tags. If a consumer outside the repository appears, the module needs tags of the form `packages/standards/go/vX.Y.Z`, because it lives in a subfolder, and a major version of 2 or higher needs a `/v2` suffix on the module path. The publishing pipeline will add those tags when that happens; nothing creates them yet.
 
+## Session mailbox
+
+Each agent session has a mailbox on the machine it runs on. The agent writes messages for Dash into `outbox/`, and Dash writes answers back into `inbox/`. Questions are too large for a JSONL line, so a message is a file of its own.
+
+```
+<root>/
+└── <sessionStem>/
+    ├── session.json                    optional descriptor
+    ├── outbox/                         agent → Dash
+    │   └── <envelope id>.json
+    └── inbox/                          Dash → agent
+        └── <question id>.answer.json
+```
+
+### Where it lives
+
+The root is the first of these that applies, the same on macOS and Linux:
+
+1. `$AGENTIC_STATE_DIR`, if it is an absolute path.
+2. `$XDG_STATE_HOME/agentic`, if `$XDG_STATE_HOME` is an absolute path.
+3. `$HOME/.local/state/agentic`.
+
+A relative value is ignored, as is an empty one. The location is tool-neutral, so anything that speaks this protocol can use it, not only Dash.
+
+A session's folder is `<root>/<sessionStem>/`. `<sessionStem>` is the session ID with every character outside `[A-Za-z0-9_-]` replaced by `_`, so `a/b c.d` becomes `a_b_c_d` and an ID can never name a folder outside the root. Writers and readers compute the stem the same way and never look sessions up by directory listing.
+
+### Files
+
+- **Outbox.** `outbox/<envelope id>.json` holds one envelope, named by the envelope's `id`. One envelope per file.
+- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone.
+- **Writing.** A writer creates a dot-prefixed temporary file in the same folder, then renames it to the final name, so a reader never sees half a message. Readers ignore every file whose name starts with `.`.
+- **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer files it has read.
+- **Permissions.** Folders are mode `0700` and files are mode `0600`; the mailbox holds what the agent asked and what the person answered.
+- **Descriptor.** `session.json` is optional and reads `{ "role": "orchestrator" | "worker" }`. A session with no descriptor is a worker.
+
+### Resolving paths
+
+Don't rebuild these rules by hand. TypeScript on Node uses the `./mailbox` subpath, which is separate from the main entry point because it imports `node:path` and the main entry point is bundled for the browser. Go uses the `standards` package.
+
+```ts
+import {
+  SessionMailbox,
+  sessionDescriptorSchema,
+} from '@good-ground-collective/agentic-communication-standards/mailbox';
+
+const root = SessionMailbox.root(process.env, os.homedir());
+const mailbox = new SessionMailbox({ root, sessionId });
+
+mailbox.outboxFile(envelope.id);
+mailbox.answerFile(questionId);
+```
+
+```go
+root, err := standards.MailboxRoot(os.Getenv, home)
+directory, err := standards.SessionDirectory(root, sessionID)
+answer, err := standards.AnswerFile(directory, questionID)
+```
+
+A file ID holds only letters, digits, `_` and `-`, which every envelope and question ID does; both resolvers refuse anything else rather than build a path that leaves the folder.
+
+`go/mailbox.go` is hand-written, so `scripts/generate-go.sh` leaves it alone. `fixtures/mailbox/paths.json` holds the root, stem and path cases that `src/mailbox/__tests__/session-mailbox.test.ts` and `go/mailbox_test.go` both run, so the two resolvers can't drift. Characters outside the Basic Multilingual Plane, such as emoji, count as one character each in both.
+
 ## Agent heartbeats
 
 `agent.heartbeat` (`agentHeartbeat`) is what a harness hook sends each time an agent's state changes. Mission Control keeps the latest one per session, raises the ones that need you and notices the ones that go quiet. Token and cost figures are not part of it; they come from OpenTelemetry.

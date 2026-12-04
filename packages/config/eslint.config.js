@@ -7,18 +7,18 @@ const providerBoundaryMessage =
  * The provider import boundary. Flat config replaces rule options rather than merging them,
  * so a package that configures either rule must re-include these entries.
  */
+export const providerBoundaryImportPatterns = [
+  {
+    regex: '^@dash/integrations-(?!core$)',
+    message: providerBoundaryMessage,
+  },
+];
+
 const providerBoundary = {
   rules: {
     'no-restricted-imports': [
       'error',
-      {
-        patterns: [
-          {
-            regex: '^@dash/integrations-(?!core$)',
-            message: providerBoundaryMessage,
-          },
-        ],
-      },
+      { patterns: providerBoundaryImportPatterns },
     ],
     // no-restricted-imports sees only static imports and exports.
     'no-restricted-syntax': [

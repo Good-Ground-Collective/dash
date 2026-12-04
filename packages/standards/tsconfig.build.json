@@ -4,6 +4,7 @@
     "rootDir": "src",
     "outDir": "dist",
     "customConditions": ["@good-ground-collective/standards-source"],
+    "types": ["node"],
     "declaration": true
   },
   "include": ["src"],
