@@ -7,6 +7,7 @@ import type {
 import type {
   GithubGuestVault,
   OpenedGithubGuest,
+  ReviewAccess,
 } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { GithubFeedFixtures } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 
@@ -32,9 +33,26 @@ export class FakeGuestActivityFeed implements GuestActivityFeed {
   }
 }
 
-/** The tokens of guest connections as the vault would open them; one not set here no longer opens. */
-export class FakeGuestTokens implements Pick<GithubGuestVault, 'open'> {
+/** The tokens of guest connections as the vault would open them; one not set here no longer opens. What is known of whether each may post reviews is `unknown` unless set in `reviewAccesses`. */
+export class FakeGuestTokens implements Pick<
+  GithubGuestVault,
+  'open' | 'reviewAccess'
+> {
   readonly tokens = new Map<string, OpenedGithubGuest>();
+  readonly reviewAccesses = new Map<string, ReviewAccess>();
+
+  async reviewAccess(props: {
+    connectionId: string;
+  }): Promise<{ viewerLogin: string; reviewAccess: ReviewAccess } | null> {
+    const opened = await this.open(props);
+    if (opened === null) {
+      return null;
+    }
+    return {
+      viewerLogin: opened.viewerLogin,
+      reviewAccess: this.reviewAccesses.get(props.connectionId) ?? 'unknown',
+    };
+  }
 
   async open(props: {
     connectionId: string;

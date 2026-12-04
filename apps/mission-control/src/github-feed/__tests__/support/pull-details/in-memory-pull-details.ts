@@ -1,9 +1,15 @@
 import type { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
-import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
+import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
+import type {
+  PullDetailsRepository,
+  ReviewTargetRepository,
+} from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 
 /** Finds pull requests among the rows of in-memory connections, owned first. */
-export class InMemoryPullDetails implements PullDetailsRepository {
+export class InMemoryPullDetails
+  implements PullDetailsRepository, ReviewTargetRepository
+{
   private readonly records: InMemoryGithubRecords;
 
   constructor(props: { records: InMemoryGithubRecords }) {
@@ -14,6 +20,19 @@ export class InMemoryPullDetails implements PullDetailsRepository {
     connectedBy: string;
     nodeId: string;
   }): Promise<PullRequestTarget | null> {
+    const found = await this.reviewTargetFor(props);
+    if (found === null) {
+      return null;
+    }
+    const { connectionId, kind, installationId, repository, number, title } =
+      found;
+    return { connectionId, kind, installationId, repository, number, title };
+  }
+
+  async reviewTargetFor(props: {
+    connectedBy: string;
+    nodeId: string;
+  }): Promise<ReviewTarget | null> {
     const reaching = this.records.targets
       .filter(
         (target) =>
@@ -42,6 +61,10 @@ export class InMemoryPullDetails implements PullDetailsRepository {
           repository: repository.fullName,
           number: pullRequest.number,
           title: pullRequest.title,
+          nodeId: pullRequest.nodeId,
+          headSha: pullRequest.headSha,
+          author: pullRequest.author,
+          state: pullRequest.state,
         };
       }
     }

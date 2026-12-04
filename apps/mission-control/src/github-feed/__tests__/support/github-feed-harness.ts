@@ -8,6 +8,7 @@ import {
   guestActivityFeedCapability,
   guestPullRequestDetailsCapability,
   type Integration,
+  installationPermissionsCapability,
   pullRequestDetailsCapability,
 } from '@dash/integrations-core';
 
@@ -20,6 +21,8 @@ import {
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { FakeGuestPullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-guest-pull-details.ts';
+import { FakeInstallationPermissions } from '#src/github-feed/__tests__/support/pull-reviews/fake-installation-permissions.ts';
+import { FakeOwnedGrants } from '#src/github-feed/__tests__/support/pull-reviews/fake-owned-grants.ts';
 import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
 import { InMemoryPullDetails } from '#src/github-feed/__tests__/support/pull-details/in-memory-pull-details.ts';
 import { FakeCheckJobLogs } from '#src/github-feed/__tests__/support/fake-check-job-logs.ts';
@@ -57,13 +60,15 @@ class FakeIntegration implements Integration {
     guestFeed: FakeGuestActivityFeed;
     pullDetails: FakePullDetails;
     guestPullDetails: FakeGuestPullDetails;
+    permissions: FakeInstallationPermissions;
   }) {
     this.capabilities = CapabilitySet.empty()
       .with(activityFeedCapability, props.feed)
       .with(checkJobLogsCapability, props.jobs)
       .with(guestActivityFeedCapability, props.guestFeed)
       .with(pullRequestDetailsCapability, props.pullDetails)
-      .with(guestPullRequestDetailsCapability, props.guestPullDetails);
+      .with(guestPullRequestDetailsCapability, props.guestPullDetails)
+      .with(installationPermissionsCapability, props.permissions);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -82,6 +87,8 @@ export class GithubFeedHarness {
   readonly guestFeed = new FakeGuestActivityFeed();
   readonly pullDetails = new FakePullDetails();
   readonly guestPullDetails = new FakeGuestPullDetails();
+  readonly permissions = new FakeInstallationPermissions();
+  readonly ownedGrants = new FakeOwnedGrants();
   readonly guestTokens = new FakeGuestTokens();
   readonly records = new InMemoryGithubRecords();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
@@ -112,6 +119,7 @@ export class GithubFeedHarness {
             guestFeed: this.guestFeed,
             pullDetails: this.pullDetails,
             guestPullDetails: this.guestPullDetails,
+            permissions: this.permissions,
           }),
         ],
       }),
@@ -144,6 +152,7 @@ export class GithubFeedHarness {
         liveEvents: this.liveEvents,
       }),
       guestTokens: props.guests === true ? this.guestTokens : null,
+      ownedGithub: () => this.ownedGrants,
       reviewBotLogin: 'ggc-flight-rules-review',
     });
   }

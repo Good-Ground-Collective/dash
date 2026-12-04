@@ -122,6 +122,45 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
 });
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzlePullDetailsRepository review targets',
+  () => {
+    it('adds the head commit, author and state to the owned connection that reads the pull request', async () => {
+      await Pulls.read({ connectionId: guestId });
+      await Pulls.read({ connectionId: ownedId });
+
+      await expect(
+        Pulls.repository().reviewTargetFor({
+          connectedBy: adaId,
+          nodeId: 'PR_1',
+        }),
+      ).resolves.toEqual({
+        connectionId: ownedId,
+        kind: 'owned',
+        installationId: '42',
+        repository: 'acme/app',
+        number: 1,
+        title: 'Change 1',
+        nodeId: 'PR_1',
+        headSha: 'sha1',
+        author: 'grace',
+        state: 'open',
+      });
+    });
+
+    it('finds nothing for a person who made no connection that read the pull request', async () => {
+      await Pulls.read({ connectionId: ownedId });
+
+      await expect(
+        Pulls.repository().reviewTargetFor({
+          connectedBy: graceId,
+          nodeId: 'PR_1',
+        }),
+      ).resolves.toBeNull();
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzlePullDetailsRepository misses',
   () => {
     it('finds nothing for a person who made no connection that read the pull request', async () => {
