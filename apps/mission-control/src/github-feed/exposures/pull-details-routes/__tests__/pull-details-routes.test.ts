@@ -105,6 +105,7 @@ describe('GET /integrations/github/pulls/:id', () => {
       ...FakePullDetails.details(),
       id: 'PR_1',
       connectionKind: 'owned',
+      ticketLinks: { links: [], hasRules: false },
     });
     expect(harness.pullDetails.queries).toEqual([
       { installationId: '42', repository: 'acme/app', number: 1 },
@@ -321,5 +322,38 @@ describe('GET /integrations/github/pulls/:id caching', () => {
 
     expect(response.statusCode).toBe(200);
     expect(harness.pullDetails.queries).toHaveLength(2);
+  });
+});
+
+describe('GET /integrations/github/pulls/:id tickets', () => {
+  it('links the tickets its connection has a rule for in the description', async () => {
+    const harness = await ServedGithubFeed.synced();
+    await harness.ticketLinkRules.add({
+      connectionId: ownedId,
+      prefix: 'OPS-',
+      urlTemplate: 'https://tickets.example.com/ops/<num>',
+    });
+    harness.pullDetails.details = {
+      ...FakePullDetails.details(),
+      description: {
+        body: 'Part of OPS-4.',
+        bodyHtml: '<p>Part of OPS-4.</p>',
+      },
+    };
+
+    const response = await Served.pull({ harness });
+
+    expect(response.json()).toMatchObject({
+      ticketLinks: {
+        links: [
+          {
+            key: 'OPS-4',
+            url: 'https://tickets.example.com/ops/4',
+            host: 'tickets.example.com',
+          },
+        ],
+        hasRules: true,
+      },
+    });
   });
 });

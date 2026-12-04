@@ -6,6 +6,7 @@
   let { view }: { view: PullView } = $props();
 
   let tickets = $derived(view.linkedTickets);
+  let mentioned = $derived(view.mentionedTickets);
 </script>
 
 <PullPanel
@@ -13,8 +14,15 @@
   panel="linkedTicket"
   title="Linked ticket"
 >
-  {#if tickets.length === 0}
-    <p class="empty">No linked ticket.</p>
+  {#if tickets.length === 0 && mentioned.links.length === 0}
+    <p class="empty">
+      No linked ticket.
+      {#if mentioned.offerRules}
+        <a class="settings" href="/settings/ticket-links">
+          Add ticket links in Settings → GitHub → Ticket links
+        </a>
+      {/if}
+    </p>
   {:else}
     <ul class="tickets">
       {#each tickets as ticket (ticket.key)}
@@ -45,6 +53,19 @@
           {/each}
         </li>
       {/each}
+      {#each mentioned.links as ticket (ticket.key.toLowerCase())}
+        <li class="ticket" data-mentioned={ticket.key}>
+          <a
+            class="issue"
+            href={ticket.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="reference">{ticket.label}</span>
+            <span class="visually-hidden">(opens in a new tab)</span>
+          </a>
+        </li>
+      {/each}
     </ul>
   {/if}
 </PullPanel>
@@ -54,6 +75,14 @@
     padding: var(--density-row-block) var(--density-row-inline);
     font-size: var(--font-size-sm);
     color: var(--ink-muted);
+  }
+
+  .settings {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    overflow-wrap: anywhere;
+    color: var(--ink);
   }
 
   .tickets {

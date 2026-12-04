@@ -13,6 +13,7 @@ import type {
   FoundPull,
   LinkedObjective,
   LinkedTicket,
+  MentionedTickets,
   PullLiveState,
   TicketPlacement,
 } from '#lib/pull-view/pull-view-types.ts';
@@ -64,6 +65,20 @@ export class PullLinkedTickets {
         objective: PullLinkedTickets.objectiveRow(placement.initiative),
       },
     ];
+  }
+
+  /** The tickets the live read found named in the title and description. Nothing is known when the live read failed. */
+  static mentionedIn(live: PullLiveState): MentionedTickets {
+    if (live.status !== 'loaded') return { links: [], offerRules: false };
+    const { links, hasRules } = live.details.ticketLinks;
+    return {
+      links: links.map((link) => ({
+        key: link.key,
+        label: `${link.key} · ${link.host}`,
+        url: link.url,
+      })),
+      offerRules: !hasRules,
+    };
   }
 
   /** The live read names each issue's title and address. When it failed, the stored feed gives only the repository and number, which is enough to link the issue. */

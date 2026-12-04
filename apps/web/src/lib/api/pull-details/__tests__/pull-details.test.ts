@@ -29,6 +29,7 @@ const wire = {
   reviewers: [{ login: 'grace', state: 'APPROVED', submittedAt: null }],
   requestedReviewers: [{ kind: 'team', name: 'acme/platform' }],
   closingIssues: [],
+  ticketLinks: { links: [], hasRules: false },
   truncated: true,
 };
 

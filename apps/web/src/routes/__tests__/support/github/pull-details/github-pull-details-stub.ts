@@ -24,7 +24,8 @@ const longNote = Array.from(
 
 /**
  * Mission Control's `GET /integrations/github/pulls/:id` for `GithubStub`. The review request
- * `acme-labs/api/pull/405` closes issue #101 of a stub epic and an issue no epic owns, and has a
+ * `acme-labs/api/pull/405` closes issue #101 of a stub epic and an issue no epic owns, mentions two
+ * tickets its connection has rules for, and has a
  * conversation with a long unbroken word, GitHub-rendered markdown, hostile markup that must be
  * stripped, a long bot summary that collapses, a requested team, and the review bot's verdict as the feed stores it; any other id of the feed has an empty
  * one. `POST /integrations/github/__stub/pull-details?name=…` picks `normal`, `truncated`,
@@ -75,6 +76,7 @@ export class GithubPullDetailsStub {
           ...base,
           description: { body: '', bodyHtml: '' },
           closingIssues: [],
+          ticketLinks: { links: [], hasRules: false },
           comments: [],
           reviews: [],
           reviewers: [],
@@ -88,6 +90,7 @@ export class GithubPullDetailsStub {
         ...base,
         description: GithubPullDetailsStub.description(),
         closingIssues: GithubPullDetailsStub.closingIssues(),
+        ticketLinks: GithubPullDetailsStub.ticketLinks(),
         ...GithubPullDetailsStub.conversation(props.origin),
       },
     };
@@ -102,6 +105,28 @@ export class GithubPullDetailsStub {
     return {
       body: 'Retires the nightly export job.',
       bodyHtml: `<p>Retires the nightly export job and keeps the CSV endpoint.</p><details><summary>Rollout plan</summary><ol>${steps}</ol></details>`,
+    };
+  }
+
+  /** Two tickets the connection's rules found, the second under a host and key long enough to need wrapping on a phone. */
+  private static ticketLinks() {
+    const longHost =
+      'tickets-for-the-platform-reliability-team.internal.example.com';
+    const longKey = `OPS-${'1234567890'.repeat(4)}`;
+    return {
+      links: [
+        {
+          key: 'ABC-7',
+          url: 'https://example.atlassian.net/browse/ABC-7',
+          host: 'example.atlassian.net',
+        },
+        {
+          key: longKey,
+          url: `https://${longHost}/ops/${longKey}`,
+          host: longHost,
+        },
+      ],
+      hasRules: true,
     };
   }
 

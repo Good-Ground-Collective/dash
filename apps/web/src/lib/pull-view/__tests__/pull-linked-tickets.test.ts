@@ -45,6 +45,7 @@ class Tickets {
         reviewers: [],
         requestedReviewers: [],
         closingIssues,
+        ticketLinks: { links: [], hasRules: false },
         truncated: false,
       },
     };
@@ -182,5 +183,66 @@ describe('PullLinkedTickets without placements', () => {
       url: 'https://github.com/acme-labs/api/issues/12',
       placements: [{ kind: 'epic' }, { kind: 'initiative' }],
     });
+  });
+});
+
+describe('PullLinkedTickets.mentionedIn', () => {
+  const ticketLinks = {
+    links: [
+      {
+        key: 'ABC-7',
+        url: 'https://example.atlassian.net/browse/ABC-7',
+        host: 'example.atlassian.net',
+      },
+      {
+        key: 'OPS-2',
+        url: 'https://tickets.example.com/ops/2',
+        host: 'tickets.example.com',
+      },
+    ],
+    hasRules: true,
+  };
+
+  function liveWith(links: PullDetails['ticketLinks']): PullLiveState {
+    const live = Tickets.live([]);
+    if (live.status !== 'loaded') throw new Error('expected a loaded read');
+    return {
+      status: 'loaded',
+      details: { ...live.details, ticketLinks: links },
+    };
+  }
+
+  it('labels each ticket with its key and host, in the order Mission Control found them', () => {
+    expect(PullLinkedTickets.mentionedIn(liveWith(ticketLinks))).toEqual({
+      links: [
+        {
+          key: 'ABC-7',
+          label: 'ABC-7 · example.atlassian.net',
+          url: 'https://example.atlassian.net/browse/ABC-7',
+        },
+        {
+          key: 'OPS-2',
+          label: 'OPS-2 · tickets.example.com',
+          url: 'https://tickets.example.com/ops/2',
+        },
+      ],
+      offerRules: false,
+    });
+  });
+
+  it('offers to set up ticket links only when the connection has no rules', () => {
+    const none = { links: [], hasRules: false };
+    const unmatched = { links: [], hasRules: true };
+
+    expect(PullLinkedTickets.mentionedIn(liveWith(none)).offerRules).toBe(true);
+    expect(PullLinkedTickets.mentionedIn(liveWith(unmatched)).offerRules).toBe(
+      false,
+    );
+  });
+
+  it('finds nothing and offers nothing when the live read failed', () => {
+    expect(
+      PullLinkedTickets.mentionedIn({ status: 'failed', message: 'not read' }),
+    ).toEqual({ links: [], offerRules: false });
   });
 });

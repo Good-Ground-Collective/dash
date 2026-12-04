@@ -7,6 +7,7 @@ import { pullDetailsSchema } from '#src/github-feed/contracts/pull-details/pull-
 import { PullRequestSignInRequiredError } from '#src/github-feed/errors.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
+import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
 import {
   CachedPullDetailsReader,
   type PullDetailsReader,
@@ -21,7 +22,7 @@ const pullDetailsParamsSchema = z.object({
     .describe('GitHub’s node id of the pull request, as the feed reports it.'),
 });
 
-/** `GET /integrations/github/pulls/:id`: a pull request's conversation, reviewers and closing issues, read from GitHub when asked for. */
+/** `GET /integrations/github/pulls/:id`: a pull request's conversation, reviewers, closing issues and the tickets it mentions, read from GitHub when asked for. */
 export class PullDetailsRoutes {
   private readonly reader: PullDetailsReader;
   private readonly person: SignedInPerson;
@@ -57,6 +58,7 @@ export class PullDetailsRoutes {
   static fromRegistry(props: {
     registry: IntegrationRegistry;
     targets: PullDetailsRepository;
+    ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
     identity: Pick<Identity, 'session'>;
   }): PullDetailsRoutes {

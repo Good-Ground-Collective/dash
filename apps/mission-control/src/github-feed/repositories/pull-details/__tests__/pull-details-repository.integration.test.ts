@@ -79,6 +79,7 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
       installationId: '42',
       repository: 'acme/app',
       number: 2,
+      title: 'Change 2',
     });
   });
 
@@ -93,6 +94,7 @@ describe.skipIf(databaseUrl === null)('DrizzlePullDetailsRepository', () => {
       installationId: null,
       repository: 'acme/app',
       number: 1,
+      title: 'Change 1',
     });
   });
 

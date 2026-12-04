@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeGuestPullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-guest-pull-details.ts';
 import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
+import { InMemoryTicketLinkRules } from '#src/github-feed/repositories/ticket-link-rules/__tests__/support/in-memory-ticket-link-rules.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
 import { PullRequestUnknownError } from '#src/github-feed/errors.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
@@ -52,11 +53,15 @@ class Reading {
     };
   }
 
-  static readerFor(targets: Record<string, PullRequestTarget | null>) {
+  static readerFor(
+    targets: Record<string, PullRequestTarget | null>,
+    ticketLinkRules = new InMemoryTicketLinkRules(),
+  ) {
     const owned = new FakePullDetails();
     const guest = new FakeGuestPullDetails();
     const reader = new CachedPullDetailsReader({
       targets: new TargetsByUser(targets),
+      ticketLinkRules,
       owned,
       guest,
       guestTokens: {
@@ -73,6 +78,7 @@ class Reading {
       installationId: '42',
       repository: 'acme/app',
       number: 1,
+      title: 'Fix the badge',
     };
   }
 
@@ -83,6 +89,7 @@ class Reading {
       installationId: null,
       repository: 'acme/app',
       number: 1,
+      title: 'Fix the badge',
     };
   }
 }
@@ -92,6 +99,7 @@ describe('CachedPullDetailsReader without a reader for the connection', () => {
     const guest = new FakeGuestPullDetails();
     const reader = new CachedPullDetailsReader({
       targets: new FixedTarget(Reading.ownedTarget()),
+      ticketLinkRules: new InMemoryTicketLinkRules(),
       owned: null,
       guest,
       guestTokens: { open: () => Promise.resolve(null) },
@@ -107,6 +115,7 @@ describe('CachedPullDetailsReader without a reader for the connection', () => {
     const owned = new FakePullDetails();
     const reader = new CachedPullDetailsReader({
       targets: new FixedTarget(Reading.guestTarget()),
+      ticketLinkRules: new InMemoryTicketLinkRules(),
       owned,
       guest: null,
       guestTokens: { open: () => Promise.resolve(null) },
@@ -123,6 +132,7 @@ describe('CachedPullDetailsReader without a reader for the connection', () => {
     const guest = new FakeGuestPullDetails();
     const reader = new CachedPullDetailsReader({
       targets: new FixedTarget(Reading.guestTarget()),
+      ticketLinkRules: new InMemoryTicketLinkRules(),
       owned,
       guest,
       guestTokens: null,
@@ -240,5 +250,101 @@ describe('CachedPullDetailsReader serving held details', () => {
     ).rejects.toThrow(PullRequestUnknownError);
     expect(owned.queries).toHaveLength(1);
     expect(guest.queries).toEqual([]);
+  });
+});
+
+const abcRule = {
+  prefix: 'ABC-',
+  urlTemplate: 'https://example.atlassian.net/browse/ABC-<num>',
+};
+
+const abcLink = {
+  key: 'ABC-7',
+  url: 'https://example.atlassian.net/browse/ABC-7',
+  host: 'example.atlassian.net',
+};
+
+describe('CachedPullDetailsReader linking tickets', () => {
+  it('links a ticket the title of an owned pull request mentions', async () => {
+    const rules = new InMemoryTicketLinkRules();
+    await rules.add({ connectionId: 'owned-connection', ...abcRule });
+    const { reader } = Reading.readerFor(
+      { ada: { ...Reading.ownedTarget(), title: 'feat(ABC-7): badge' } },
+      rules,
+    );
+
+    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+
+    expect(details.ticketLinks).toEqual({
+      links: [abcLink],
+      hasRules: true,
+    });
+  });
+
+  it('links a ticket the description of a guest pull request mentions', async () => {
+    const rules = new InMemoryTicketLinkRules();
+    await rules.add({ connectionId: 'guest-connection', ...abcRule });
+    const { reader, guest } = Reading.readerFor(
+      { ada: Reading.guestTarget() },
+      rules,
+    );
+    guest.details = {
+      ...guest.details,
+      description: { body: 'Closes ABC-7', bodyHtml: '<p>Closes ABC-7</p>' },
+    };
+
+    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+
+    expect(details.ticketLinks.links).toEqual([abcLink]);
+  });
+
+  it('applies rules saved after the details were held without reading GitHub again', async () => {
+    const rules = new InMemoryTicketLinkRules();
+    const { reader, owned } = Reading.readerFor(
+      { ada: { ...Reading.ownedTarget(), title: 'ABC-7' } },
+      rules,
+    );
+    const before = await reader.read({ userId: 'ada', id: 'PR_1' });
+
+    await rules.add({ connectionId: 'owned-connection', ...abcRule });
+    const after = await reader.read({ userId: 'ada', id: 'PR_1' });
+
+    expect(before.ticketLinks).toEqual({ links: [], hasRules: false });
+    expect(after.ticketLinks).toEqual({ links: [abcLink], hasRules: true });
+    expect(owned.queries).toHaveLength(1);
+  });
+});
+
+describe('CachedPullDetailsReader keeping ticket rules to their connection', () => {
+  it('never applies the rules of another owned connection', async () => {
+    const rules = new InMemoryTicketLinkRules();
+    await rules.add({
+      connectionId: 'other-owned-connection',
+      ...abcRule,
+    });
+    const { reader } = Reading.readerFor(
+      { ada: { ...Reading.ownedTarget(), title: 'ABC-7' } },
+      rules,
+    );
+
+    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+
+    expect(details.ticketLinks).toEqual({ links: [], hasRules: false });
+  });
+
+  it('never applies the rules of another guest connection', async () => {
+    const rules = new InMemoryTicketLinkRules();
+    await rules.add({
+      connectionId: 'other-guest-connection',
+      ...abcRule,
+    });
+    const { reader } = Reading.readerFor(
+      { ada: { ...Reading.guestTarget(), title: 'ABC-7' } },
+      rules,
+    );
+
+    const details = await reader.read({ userId: 'ada', id: 'PR_1' });
+
+    expect(details.ticketLinks).toEqual({ links: [], hasRules: false });
   });
 });

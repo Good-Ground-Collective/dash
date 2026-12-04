@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { type FeedBadge, FeedRows } from '#lib/github-feed/feed-rows.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+import { PullLinkedTickets } from '#lib/pull-view/pull-linked-tickets.ts';
 import { PullConversation } from '#lib/pull-view/pull-conversation.ts';
 import { PullReviewers } from '#lib/pull-view/pull-reviewers.ts';
 import type {
   FoundPull,
   LinkedTicket,
+  MentionedTickets,
   PullChecksSummary,
   PullConversationSummary,
   PullDescription,
@@ -152,6 +154,11 @@ export class PullView {
   /** The issues the pull request closes, read live or from the stored feed, each with the epic and initiative that own it. */
   get linkedTickets(): LinkedTicket[] {
     return this.tickets;
+  }
+
+  /** The tickets the title and description name, linked through the connection's ticket link rules. */
+  get mentionedTickets(): MentionedTickets {
+    return PullLinkedTickets.mentionedIn(this.live);
   }
 
   get githubUrl(): string {

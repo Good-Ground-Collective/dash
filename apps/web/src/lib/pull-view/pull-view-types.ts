@@ -92,6 +92,21 @@ export interface LinkedTicket {
   placements: TicketPlacement[];
 }
 
+/** A ticket the pull request's title or description names, linked through the connection's ticket link rules. */
+export interface MentionedTicket {
+  key: string;
+  /** The key and the host it opens, such as “ABC-7 · example.atlassian.net”. */
+  label: string;
+  url: string;
+}
+
+/** The tickets a pull request names, and whether the connection has any ticket link rules to find them with. */
+export interface MentionedTickets {
+  links: MentionedTicket[];
+  /** True only when the live read answered and the connection has no rules, which is when the panel points to setting them up. */
+  offerRules: boolean;
+}
+
 /** An issue a pull request closes, before Dash looks for its epic. */
 export interface ClosingIssue {
   repository: string;

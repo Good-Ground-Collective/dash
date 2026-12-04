@@ -34,6 +34,7 @@ export class DrizzlePullDetailsRepository implements PullDetailsRepository {
         installationId: connectionTable.installationId,
         repository: githubRepoTable.fullName,
         number: githubPullRequestTable.number,
+        title: githubPullRequestTable.title,
       })
       .from(githubPullRequestTable)
       .innerJoin(
