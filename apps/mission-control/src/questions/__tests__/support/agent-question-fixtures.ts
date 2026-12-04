@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
-
-import type { AgentAnswerMessage } from '#src/questions/contracts/agent-question-record.ts';
+import type {
+  AgentAnswer,
+  AgentQuestion,
+} from '@good-ground-collective/agentic-communication-standards';
 
 /** The people and agents in the question tests: Ada owns two benches, and Grace answers. */
 export const questionIds = {
@@ -66,8 +67,8 @@ export class AgentQuestionFixtures {
   /** An `agent.answer` message answered in Dash, with parts of its payload replaced where a test needs it. */
   static answerMessage(
     questionId: string,
-    changes: Partial<AgentAnswerMessage['payload']> = {},
-  ): AgentAnswerMessage {
+    changes: Partial<AgentAnswer['payload']> = {},
+  ): AgentAnswer {
     return {
       schemaVersion: '1.0',
       kind: 'agent.answer',

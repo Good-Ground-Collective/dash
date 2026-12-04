@@ -19,6 +19,7 @@ export class CloseCases {
     CloseCases.closesQuestionAsCancelled(subject);
     CloseCases.leavesDashAnswerAlone(subject);
     CloseCases.reportsUnknownQuestion(subject);
+    CloseCases.rejectsForbiddenPairsAtCompileTime(subject);
   }
 
   private static closesTerminalAnswerWithoutDelivery(
@@ -163,6 +164,35 @@ export class CloseCases {
         );
 
         expect(result).toEqual({ kind: 'not_found' });
+      },
+    );
+  }
+
+  private static rejectsForbiddenPairsAtCompileTime(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      'cannot close a question into an outcome and place the lifecycle forbids',
+      subject,
+      async (repository) => {
+        const recording = AgentQuestionFixtures.recording();
+        await repository().record(recording);
+
+        const forbidden = async (): Promise<void> => {
+          // @ts-expect-error a Dash answer goes through `answer`, never `close`
+          await repository().close(recording.id, 'answered', 'dash');
+          // @ts-expect-error an answer is always given somewhere
+          await repository().close(recording.id, 'answered', null);
+          // @ts-expect-error a cancelled question was answered nowhere
+          await repository().close(recording.id, 'cancelled', 'terminal');
+          // @ts-expect-error a withdrawal is the agent's, from the terminal
+          await repository().close(recording.id, 'withdrawn', null);
+        };
+
+        expect(forbidden).toBeTypeOf('function');
+        expect(await repository().find(recording.id)).toMatchObject({
+          status: 'open',
+        });
       },
     );
   }

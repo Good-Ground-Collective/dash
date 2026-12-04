@@ -1,4 +1,7 @@
-import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
+import type {
+  AgentAnswer,
+  AgentQuestion,
+} from '@good-ground-collective/agentic-communication-standards';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -13,7 +16,6 @@ import {
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import type { AgentAnswerMessage } from '#src/questions/contracts/agent-question-record.ts';
 import { agentQuestionAnsweredIns } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import { agentQuestionStatuses } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 
@@ -43,7 +45,7 @@ export const agentQuestionTable = pgTable(
     status: text('status', { enum: agentQuestionStatuses })
       .notNull()
       .default('open'),
-    answer: jsonb('answer').$type<AgentAnswerMessage>(),
+    answer: jsonb('answer').$type<AgentAnswer>(),
     answeredIn: text('answered_in', { enum: agentQuestionAnsweredIns }),
     answeredByUserId: uuid('answered_by_user_id').references(
       () => userTable.id,

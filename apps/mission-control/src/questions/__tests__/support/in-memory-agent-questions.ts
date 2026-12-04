@@ -1,15 +1,14 @@
-import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
-
 import type {
-  AgentAnswerMessage,
-  AgentQuestionRecord,
-} from '#src/questions/contracts/agent-question-record.ts';
+  AgentAnswer,
+  AgentQuestion,
+} from '@good-ground-collective/agentic-communication-standards';
+
+import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
   MarkDeliveredResult,
   QuestionTransitionResult,
   RecordQuestionResult,
 } from '#src/questions/contracts/agent-question-results.ts';
-import type { AgentQuestionAnsweredIn } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import {
   agentQuestionClaimLimit,
@@ -69,7 +68,7 @@ export class InMemoryAgentQuestions implements AgentQuestionRepository {
 
   async answer(
     id: string,
-    answer: AgentAnswerMessage,
+    answer: AgentAnswer,
     userId: string,
   ): Promise<QuestionTransitionResult> {
     return this.changeOpen(id, {
@@ -81,11 +80,22 @@ export class InMemoryAgentQuestions implements AgentQuestionRepository {
     });
   }
 
+  close(
+    id: string,
+    outcome: 'answered' | 'withdrawn',
+    answeredIn: 'terminal',
+    answer?: AgentAnswer,
+  ): Promise<QuestionTransitionResult>;
+  close(
+    id: string,
+    outcome: 'cancelled',
+    answeredIn: null,
+  ): Promise<QuestionTransitionResult>;
   async close(
     id: string,
     outcome: AgentQuestionOutcome,
-    answeredIn: AgentQuestionAnsweredIn | null,
-    answer?: AgentAnswerMessage,
+    answeredIn: 'terminal' | null,
+    answer?: AgentAnswer,
   ): Promise<QuestionTransitionResult> {
     const now = new Date();
     return this.changeOpen(id, {

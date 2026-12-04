@@ -1,18 +1,17 @@
-import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
+import type {
+  AgentAnswer,
+  AgentQuestion,
+} from '@good-ground-collective/agentic-communication-standards';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
-import type {
-  AgentAnswerMessage,
-  AgentQuestionRecord,
-} from '#src/questions/contracts/agent-question-record.ts';
+import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
   MarkDeliveredResult,
   QuestionTransitionResult,
   RecordQuestionResult,
 } from '#src/questions/contracts/agent-question-results.ts';
-import type { AgentQuestionAnsweredIn } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import { AgentQuestionRows } from '#src/questions/repositories/agent-questions/agent-question-rows.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
@@ -43,15 +42,21 @@ export interface AgentQuestionRepository {
   /** Records a person's answer given in Dash, only while the question is open. */
   answer(
     id: string,
-    answer: AgentAnswerMessage,
+    answer: AgentAnswer,
     userId: string,
   ): Promise<QuestionTransitionResult>;
-  /** Ends an open question without an answer from Dash. `answeredIn` says where it was answered, and is null for a question Dash cancelled. `answer` is the agent's own `agent.answer`, when it sent one. Closing a question that is no longer open leaves it as it is. */
+  /** Ends an open question without an answer from Dash, as the agent reported it from the terminal: answered there, or withdrawn. `answer` is the agent's own `agent.answer`, when it sent one. Closing a question that is no longer open leaves it as it is. Only these pairs type-check; an answer given in Dash goes through `answer`. */
   close(
     id: string,
-    outcome: AgentQuestionOutcome,
-    answeredIn: AgentQuestionAnsweredIn | null,
-    answer?: AgentAnswerMessage,
+    outcome: 'answered' | 'withdrawn',
+    answeredIn: 'terminal',
+    answer?: AgentAnswer,
+  ): Promise<QuestionTransitionResult>;
+  /** Closes an open question Dash cancelled, which was answered nowhere. */
+  close(
+    id: string,
+    outcome: 'cancelled',
+    answeredIn: null,
   ): Promise<QuestionTransitionResult>;
   /** Cancels every open question of the principal's session, and answers the ones it cancelled. */
   cancelSession(
@@ -134,7 +139,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
 
   async answer(
     id: string,
-    answer: AgentAnswerMessage,
+    answer: AgentAnswer,
     userId: string,
   ): Promise<QuestionTransitionResult> {
     const now = new Date();
@@ -157,11 +162,22 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     return this.transitionResult(id, row);
   }
 
+  close(
+    id: string,
+    outcome: 'answered' | 'withdrawn',
+    answeredIn: 'terminal',
+    answer?: AgentAnswer,
+  ): Promise<QuestionTransitionResult>;
+  close(
+    id: string,
+    outcome: 'cancelled',
+    answeredIn: null,
+  ): Promise<QuestionTransitionResult>;
   async close(
     id: string,
     outcome: AgentQuestionOutcome,
-    answeredIn: AgentQuestionAnsweredIn | null,
-    answer?: AgentAnswerMessage,
+    answeredIn: 'terminal' | null,
+    answer?: AgentAnswer,
   ): Promise<QuestionTransitionResult> {
     const now = new Date();
     const [row] = await this.database.orm
