@@ -215,3 +215,12 @@ export class AwaitUsageError extends Error {
     );
   }
 }
+
+/** The file at a question's answer path is not an `agent.answer` for that question: it is not JSON, does not match the schema, or settles a different question. */
+export class UnreadableAnswerError extends Error {
+  override name = 'UnreadableAnswerError';
+
+  constructor(props: { file: string; detail: string }) {
+    super(`The answer file ${props.file} is not usable: ${props.detail}`);
+  }
+}

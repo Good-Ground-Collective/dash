@@ -16,14 +16,23 @@ const environmentSchema = z.object({
     ),
 });
 
+const awaitConfigPropsSchema = z.object({
+  mailboxRoot: z.string().min(1),
+  sessionId: z.string().min(1).optional(),
+});
+
+export type AwaitConfigProps = z.input<typeof awaitConfigPropsSchema>;
+
 /** Where `dash-hooks await` looks for an answer: the mailbox root, and the calling session when it is known. */
 export class AwaitConfig {
   readonly mailboxRoot: string;
   readonly sessionId: string | undefined;
 
-  constructor(props: { mailboxRoot: string; sessionId?: string | undefined }) {
-    this.mailboxRoot = props.mailboxRoot;
-    this.sessionId = props.sessionId;
+  constructor(props: AwaitConfigProps) {
+    const valid = awaitConfigPropsSchema.parse(props);
+
+    this.mailboxRoot = valid.mailboxRoot;
+    this.sessionId = valid.sessionId;
   }
 
   static fromEnvironment(

@@ -189,18 +189,19 @@ Mission Control keeps `claude_code.token.usage` by type (input, output, cache re
 
 Start it as a background Bash command. When it exits the idle session wakes, but the agent is told only the exit code and the path of the command's output file, not the output, so the exit code says what happened:
 
-| Exit code | Meaning                                                     |
-| --------- | ----------------------------------------------------------- |
-| 0         | Answered; the output file holds a summary and the answer    |
-| 1         | Failed; the reason is in `hooks.log` in the state directory |
-| 2         | Timed out with no answer                                    |
-| 3         | The ID is not a UUID, or the arguments are wrong            |
+| Exit code | Meaning                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| 0         | Answered; the output file holds a summary and the answer                  |
+| 4         | Withdrawn or cancelled, so there is no reply; the output file names which |
+| 1         | Failed; the reason is in `hooks.log` in the state directory               |
+| 2         | Timed out with no answer                                                  |
+| 3         | The ID is not a UUID, or the arguments are wrong                          |
 
 ```sh
 dash-hooks await 0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55 --timeout 3600
 ```
 
-On exit code 0, read the output file named in the wake notification: its first line is a summary and the rest is the `agent.answer` JSON, which is the person's reply from Dash. Delete the answer file once it is read.
+On exit code 0 or 4, read the output file named in the wake notification: its first line is a summary and the rest is the `agent.answer` JSON. On 0 its `outcome` is `answered` and it is the person's reply from Dash; on 4 the `outcome` is `withdrawn` or `cancelled` (with a `reason` when withdrawn) and there is no reply. A file that is not a valid `agent.answer` for the question exits 1. Delete the answer file once it is read.
 
 ## Using it as a library
 

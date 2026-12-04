@@ -6,6 +6,7 @@ if [ -z "$root" ] || [ -z "$data" ]; then
 fi
 mkdir -p "$data" && data=$(cd "$data" && pwd -P) || exit 0
 
+# shellcheck source-path=SCRIPTDIR source=active-install.sh
 . "$(dirname "$0")/active-install.sh"
 
 refresh_minutes=${DASH_HOOKS_REFRESH_MINUTES:-1440}
@@ -65,7 +66,7 @@ point_current_at() {
 }
 
 remove_abandoned_and_retired_installs() {
-  live=$(active_install)
+  live=$(active_install "$current" "$data")
   rm -rf "$installs"/.staging-*
   for dir in "$installs"/*; do
     [ -d "$dir" ] || continue
@@ -87,7 +88,7 @@ mark_retired() {
 }
 
 stage_and_swap() {
-  previous=$(active_install)
+  previous=$(active_install "$current" "$data")
   id="$(date +%s)-$$"
   stage="$installs/.staging-$id"
   remove_abandoned_and_retired_installs
@@ -126,7 +127,7 @@ refresh_is_due() {
 }
 
 start_session() {
-  active=$(active_install)
+  active=$(active_install "$current" "$data")
   if [ -z "$active" ] || ! cmp -s "$root/package.json" "$active/package.json" || ! satisfies_pin "$active"; then
     install_pinned
   elif [ "$active" = "$data" ] || refresh_is_due; then
@@ -138,7 +139,7 @@ if [ "${1:-}" = session-start ]; then
   start_session
 fi
 
-active=$(active_install)
+active=$(active_install "$current" "$data")
 if [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ]; then
   "$active/node_modules/.bin/dash-hooks" "$@"
 fi

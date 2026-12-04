@@ -1,7 +1,8 @@
+# shellcheck shell=sh
 active_install() {
-  if [ -d "$current/node_modules" ]; then
-    (cd "$current" && pwd -P)
-  elif [ -d "$data/node_modules" ]; then
-    printf '%s\n' "$data"
+  if [ -d "$1/node_modules" ]; then
+    (cd "$1" && pwd -P)
+  elif [ -d "$2/node_modules" ]; then
+    printf '%s\n' "$2"
   fi
 }
