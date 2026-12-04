@@ -29,6 +29,7 @@ export const githubSyncTable = pgTable('github_sync', {
   }).notNull(),
   lastError: text('last_error'),
   truncated: boolean('truncated'),
+  defaultBranchNotice: text('default_branch_notice'),
   rateLimitedUntil: timestamp('rate_limited_until', { withTimezone: true }),
 });
 
@@ -49,6 +50,7 @@ export const githubRepoTable = pgTable(
     defaultBranchChecksTruncated: boolean('default_branch_checks_truncated')
       .notNull()
       .default(false),
+    defaultBranchUnreadableReason: text('default_branch_unreadable_reason'),
     archived: boolean('archived').notNull(),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
   },

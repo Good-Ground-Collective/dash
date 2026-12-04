@@ -19,6 +19,7 @@ export class GuestReviewers {
     harness.guestFeed.activity = {
       ...GithubFeedFixtures.activity(),
       viewerLogin: 'ada-example',
+      defaultBranchNotice: null,
       reviewRequests: [GithubFeedFixtures.pullRequest({ number: 1, headSha })],
     };
     harness.records.add(

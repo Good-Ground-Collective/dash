@@ -5,6 +5,7 @@ import type {
   GithubFeedPullRequest,
   GithubFeedRelease,
   GithubFeedRun,
+  GithubFeedUnreadableRepository,
 } from '#src/github-feed/contracts/github-feed.ts';
 import type {
   GithubCheckRecord,
@@ -170,6 +171,24 @@ export class FeedView {
         },
       ];
     });
+  }
+
+  /** Every repository the connection's token could not read the default branch or checks of, with why. */
+  unreadableRepositories(): GithubFeedUnreadableRepository[] {
+    return this.records.repositories.flatMap((repository) =>
+      repository.defaultBranchUnreadableReason === null
+        ? []
+        : [
+            {
+              repository: {
+                fullName: repository.fullName,
+                url: repository.url,
+              },
+              connectionIds: [this.connectionId],
+              reason: repository.defaultBranchUnreadableReason,
+            },
+          ],
+    );
   }
 
   run(record: GithubRecords['workflowRuns'][number]): GithubFeedRun {

@@ -27,6 +27,7 @@ export interface ConnectionRecords {
   lastSyncedAt: string | null;
   lastError: string | null;
   truncated: boolean | null;
+  defaultBranchNotice: string | null;
   records: GithubRecords;
 }
 
@@ -180,6 +181,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       lastSyncedAt: sync?.lastSyncedAt?.toISOString() ?? null,
       lastError: sync?.lastError ?? null,
       truncated: sync?.truncated ?? null,
+      defaultBranchNotice: sync?.defaultBranchNotice ?? null,
       records:
         records.get(connection.id) ?? DrizzleGithubRecordReader.noRecords(),
     }));

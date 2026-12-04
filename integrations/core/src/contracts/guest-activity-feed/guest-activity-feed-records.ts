@@ -52,6 +52,13 @@ export const guestActivitySchema = activitySchema.extend({
     .describe(
       'The person the token acts as, which the searches were made for.',
     ),
+  defaultBranchNotice: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe(
+      'What a person should be told about how far the default-branch read reached, as a sentence: repositories a watch matched beyond the read cap, or an organization list the token could not read. Null when the read reached every repository a watch covers.',
+    ),
 });
 
 export type GuestDefaultBranchWatch = z.infer<

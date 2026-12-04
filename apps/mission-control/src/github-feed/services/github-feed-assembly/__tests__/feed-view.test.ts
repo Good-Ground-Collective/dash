@@ -5,6 +5,7 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { GithubRecords } from '#src/github-feed/contracts/github-records.ts';
+import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { FeedView } from '#src/github-feed/services/github-feed-assembly/feed-view.ts';
 import { WatchRules } from '#src/github-feed/services/watched-checks/__tests__/support/watch-rules.ts';
@@ -15,20 +16,12 @@ class Branches {
     const view = new FeedView({
       policy,
       reviewBots: [],
-      connection: {
-        connectionId: ownedId,
-        kind: 'owned',
-        accountLogin: 'acme',
-        accountKind: 'organization',
-        viewerLogin: 'ada',
-        lastSyncedAt: '2026-11-26T12:00:00.000Z',
-        lastError: null,
-        truncated: false,
-        records: ActivityRecords.from({
+      connection: Views.connection(
+        ActivityRecords.from({
           activity: GithubFeedFixtures.activity(),
           viewerLogin: 'ada',
         }),
-      },
+      ),
     });
     const [branch] = view.defaultBranches();
     return branch;
@@ -103,6 +96,21 @@ describe('FeedView default branch watching', () => {
 });
 
 class Views {
+  static connection(records: GithubRecords): ConnectionRecords {
+    return {
+      connectionId: ownedId,
+      kind: 'owned',
+      accountLogin: 'acme',
+      accountKind: 'organization',
+      viewerLogin: 'ada',
+      lastSyncedAt: '2026-11-26T12:00:00.000Z',
+      lastError: null,
+      truncated: false,
+      defaultBranchNotice: null,
+      records,
+    };
+  }
+
   static records() {
     return ActivityRecords.from({
       activity: GithubFeedFixtures.activity(),
@@ -117,20 +125,10 @@ class Views {
     return new FeedView({
       policy: new WatchedCheckPolicy(),
       reviewBots: props.reviewBots ?? ['acme-review-bot'],
-      connection: {
-        connectionId: ownedId,
-        kind: 'owned',
-        accountLogin: 'acme',
-        accountKind: 'organization',
-        viewerLogin: 'ada',
-        lastSyncedAt: '2026-11-26T12:00:00.000Z',
-        lastError: null,
-        truncated: false,
-        records: {
-          ...Views.records(),
-          reviewBotReviews: props.reviews ?? [],
-        },
-      },
+      connection: Views.connection({
+        ...Views.records(),
+        reviewBotReviews: props.reviews ?? [],
+      }),
     });
   }
 

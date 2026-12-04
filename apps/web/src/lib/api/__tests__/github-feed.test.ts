@@ -130,6 +130,8 @@ describe('HttpGithubFeed', () => {
       new Date('2026-11-20T08:00:00Z'),
     );
     expect(answer.myPullRequests[0]?.mergeState).toBeNull();
+    expect(answer.unreadableRepositories).toEqual([]);
+    expect(answer.connections[0]?.defaultBranchNotice).toBeNull();
   });
 
   it('rejects with Mission Control’s code when signed out', async () => {

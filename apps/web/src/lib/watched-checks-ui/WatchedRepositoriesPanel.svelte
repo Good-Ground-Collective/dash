@@ -27,10 +27,8 @@
   const view = $derived(
     new WatchedChecksView({ feed, chosen, search, filter }),
   );
-  const editedBranch = $derived(
-    feed.defaultBranches.find(
-      (branch) => branch.repository.fullName === editing,
-    ),
+  const edited = $derived(
+    editing === null ? undefined : view.editable(editing),
   );
 </script>
 
@@ -42,6 +40,15 @@
       {view.accountCount === 1 ? 'account' : 'accounts'}
     </p>
   </header>
+
+  {#each view.notices as notice (notice.connection.text)}
+    <p class="notice" role="status">
+      <span class={['connection', notice.connection.kind]}>
+        {notice.connection.text}
+      </span>
+      {notice.text}
+    </p>
+  {/each}
 
   <div class="controls">
     <div class="auth-field search">
@@ -96,10 +103,20 @@
               {#if row.custom}
                 <span class="custom">custom</span>
               {/if}
+              <span class="connections">
+                {#each row.connections as connection (connection.text)}
+                  <span class={['connection', connection.kind]}>
+                    {connection.text}
+                  </span>
+                {/each}
+              </span>
             </td>
             <td class="watching" data-label="Watching">{row.watching}</td>
             <td data-label="Watched state">
               <span class={['state', row.watchedState]}>{row.stateLabel}</span>
+              {#if row.unreadableReason !== null}
+                <span class="reason">{row.unreadableReason}</span>
+              {/if}
             </td>
             <td class="action">
               <button
@@ -117,10 +134,11 @@
   {/if}
 </section>
 
-{#if editing !== null && editedBranch !== undefined}
+{#if editing !== null && edited !== undefined}
   {#key editing}
     <RepositoryChecksDialog
-      branch={editedBranch}
+      branch={edited.branch}
+      unreadableReason={edited.unreadableReason}
       {chosen}
       message={editing === messageRepository ? message : null}
       onClose={() => (editing = null)}
@@ -268,6 +286,53 @@
   .state.none {
     color: var(--ink-muted);
     font-weight: var(--font-weight-regular);
+  }
+
+  .state.unreadable {
+    color: var(--warn);
+  }
+
+  .reason {
+    display: block;
+    margin-top: var(--space-1);
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+    color: var(--ink-muted);
+  }
+
+  .connections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
+  }
+
+  .connection {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 1px var(--space-2);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-pill);
+    font-size: var(--font-size-2xs);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+
+  .connection.guest {
+    border-color: var(--ink-muted);
+    color: var(--ink);
+  }
+
+  .notice {
+    padding: var(--space-3);
+    overflow-wrap: anywhere;
+    border: var(--border-hairline) solid var(--warn);
+    border-radius: var(--radius-control);
+    color: var(--ink);
   }
 
   .action {

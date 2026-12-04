@@ -121,6 +121,7 @@ export class InMemoryGithubRecords
           lastSyncedAt: sync?.lastSyncedAt?.toISOString() ?? null,
           lastError: sync?.lastError ?? null,
           truncated: sync?.truncated ?? null,
+          defaultBranchNotice: null,
           records: sync?.records ?? InMemoryGithubRecords.empty(),
         };
       });

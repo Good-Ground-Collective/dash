@@ -60,6 +60,7 @@ export interface GithubRecordWriter {
     records: GithubRecords;
     releaseReads: readonly GithubReleaseRead[];
     truncated: boolean;
+    defaultBranchNotice?: string | null | undefined;
     syncedAt: Date;
   }): Promise<{ applied: boolean }>;
   /**
@@ -89,6 +90,7 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
     records: GithubRecords;
     releaseReads: readonly GithubReleaseRead[];
     truncated: boolean;
+    defaultBranchNotice?: string | null | undefined;
     syncedAt: Date;
   }): Promise<{ applied: boolean }> {
     const { connectionId, syncedAt } = props;
@@ -209,12 +211,14 @@ export class DrizzleGithubRecordWriter implements GithubRecordWriter {
     connectionId: string;
     viewerLogin: string;
     truncated: boolean;
+    defaultBranchNotice?: string | null | undefined;
     syncedAt: Date;
   }): Promise<void> {
     const sync = {
       viewerLogin: props.viewerLogin,
       lastSyncedAt: props.syncedAt,
       truncated: props.truncated,
+      defaultBranchNotice: props.defaultBranchNotice ?? null,
       rateLimitedUntil: null,
     };
     await props.transaction

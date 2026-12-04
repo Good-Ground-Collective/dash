@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GithubFeedDefaultBranch } from '#lib/api/github-feed-contracts.ts';
 import type { WatchedChecks } from '#lib/api/watched-checks/watched-checks-contracts.ts';
 import { SampleFeed } from '#lib/github-feed/__tests__/support/sample-feed.ts';
+import { GuestFeed } from '#lib/watched-checks/__tests__/support/guest-feed.ts';
 import {
   type RepositoryFilter,
   WatchedChecksView,
@@ -165,6 +166,7 @@ describe('WatchedChecksView repositories', () => {
     ['custom', ['acme-labs/web']],
     ['failing', ['acme-labs/web']],
     ['nothing-watched', ['night-shift/docs']],
+    ['cant-read', []],
   ] as const)('filters by %s', (filter, expected) => {
     const view = Repos.view({
       branches: sample,
@@ -193,6 +195,7 @@ describe('WatchedChecksView search', () => {
       ['Custom', 0],
       ['Failing', 1],
       ['Nothing watched', 0],
+      ['Can’t read', 0],
     ]);
   });
 
@@ -212,5 +215,59 @@ describe('WatchedChecksView search', () => {
     expect(narrowed.repositories).toHaveLength(10);
     expect(failing.repositories).toHaveLength(12);
     expect(everything.accountCount).toBe(4);
+  });
+});
+
+describe('WatchedChecksView guest repositories', () => {
+  it('shows a repo the token can’t read as Can’t read with the reason, never as passing', () => {
+    const ledger = GuestFeed.view().repositories.find(
+      ({ fullName }) => fullName === 'quiet-harbor/ledger',
+    );
+
+    expect(ledger).toMatchObject({
+      watchedState: 'unreadable',
+      stateLabel: 'Can’t read',
+      watching: 'Checks not read',
+      unreadableReason: 'GitHub refused to show this repository to your token.',
+    });
+  });
+
+  it('counts a repo that can’t be read, and keeps it out of the failing and nothing-watched filters', () => {
+    const view = GuestFeed.view();
+
+    expect(view.repositoryCount).toBe(3);
+    expect(view.accountCount).toBe(2);
+    expect(view.filters.map(({ filter, count }) => [filter, count])).toEqual([
+      ['all', 3],
+      ['custom', 0],
+      ['failing', 1],
+      ['nothing-watched', 0],
+      ['cant-read', 1],
+    ]);
+    expect(
+      GuestFeed.view('cant-read').repositories.map(({ fullName }) => fullName),
+    ).toEqual(['quiet-harbor/ledger']);
+    expect(
+      GuestFeed.view('failing').repositories.map(({ fullName }) => fullName),
+    ).toEqual(['quiet-harbor/gateway']);
+  });
+
+  it('says how far each connection’s read reached when it fell short', () => {
+    expect(GuestFeed.view().notices).toEqual([
+      {
+        connection: { kind: 'guest', text: 'Guest · quiet-harbor' },
+        text: GuestFeed.NOTICE,
+      },
+    ]);
+  });
+
+  it('lets a repo that can’t be read be edited, with no checks to choose from', () => {
+    const editable = GuestFeed.view().editable('quiet-harbor/ledger');
+
+    expect(editable?.unreadableReason).toBe(
+      'GitHub refused to show this repository to your token.',
+    );
+    expect(editable?.branch.checks).toEqual([]);
+    expect(GuestFeed.view().editable('nobody/nothing')).toBeUndefined();
   });
 });

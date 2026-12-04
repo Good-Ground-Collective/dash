@@ -153,12 +153,28 @@ describe('GuestGithubSource default branch records', () => {
   });
 });
 
+describe('GuestGithubSource default branch notice', () => {
+  it('passes on what the read says of how far it reached into the watched repositories', async () => {
+    const { source, feed } = new Source();
+    feed.activity = {
+      ...feed.activity,
+      defaultBranchNotice:
+        'Dash reads at most 30 repositories per sync for acme; 3 more matched your watch rules.',
+    };
+
+    const snapshot = await source.read(Source.target());
+
+    expect(snapshot.defaultBranchNotice).toContain('3 more matched');
+  });
+});
+
 describe('GuestGithubSource review bot', () => {
   it('records the review bot’s verdict and each pull request’s size', async () => {
     const { source, feed } = new Source();
     feed.activity = {
       ...GithubFeedFixtures.reviewedActivity(),
       viewerLogin: 'ada',
+      defaultBranchNotice: null,
     };
 
     const snapshot = await source.read(Source.target());

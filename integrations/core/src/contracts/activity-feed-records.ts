@@ -58,6 +58,12 @@ export const activityRepositorySchema = externalRecordSchema.extend({
     .nullable()
     .describe('Null for an empty repository.'),
   archived: z.boolean(),
+  unreadableReason: z
+    .string()
+    .nullish()
+    .describe(
+      'Why the connection could not read the repository’s default branch or its checks, as a person should read it. Null or absent when it could, which is every read an installation makes.',
+    ),
 });
 
 export const activityCheckStateSchema = z.enum([

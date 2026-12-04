@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { linkSchema } from '#lib/api/github-account-contracts.ts';
 import {
-  githubAccountKindSchema,
-  linkSchema,
-} from '#lib/api/github-account-contracts.ts';
+  type GithubFeedConnection,
+  githubFeedConnectionSchema,
+} from '#lib/api/github-feed-connection/github-feed-connection-contract.ts';
 import {
   authorAvatarUrlSchema,
   authorIsBotSchema,
@@ -34,34 +35,6 @@ const checkJobIdSchema = z
   .describe(
     'The Actions job whose log can be read. Null for other checks and older feed responses without a job ID.',
   );
-
-export const githubFeedConnectionSchema = z.object({
-  id: z.string(),
-  accountLogin: z.string(),
-  kind: z.enum(['owned', 'guest']),
-  accountKind: githubAccountKindSchema
-    .nullable()
-    .default(null)
-    .describe(
-      'Whether the account is a person or an organisation. GitHub only lets apps read an organisation’s Projects. Null for older feed responses without an account kind.',
-    ),
-  lastSyncedAt: z.coerce
-    .date()
-    .nullable()
-    .describe('Null until Mission Control first reads the connection.'),
-  lastError: z
-    .string()
-    .nullable()
-    .describe(
-      'Why the latest read failed. The items are then from the last good read.',
-    ),
-  truncated: z
-    .boolean()
-    .nullable()
-    .describe(
-      'True when the last good read hit a cap, so the items are partial. Null until the first read succeeds.',
-    ),
-});
 
 const feedItemSchema = z.object({
   id: z.string(),
@@ -242,6 +215,18 @@ export const githubFeedDefaultBranchSchema = z.object({
     .describe('Failing checks first, then by name.'),
 });
 
+export const githubFeedUnreadableRepositorySchema = z.object({
+  repository: z.object({ fullName: z.string(), url: linkSchema }),
+  connectionIds: z
+    .array(z.string())
+    .describe('Every connection whose token could not read this repository.'),
+  reason: z
+    .string()
+    .describe(
+      'Why the token could not read the repository’s default branch or checks, as a person should read it.',
+    ),
+});
+
 export const githubFeedRunSchema = feedItemSchema.extend({
   workflowName: z.string(),
   runNumber: z.number().int(),
@@ -291,13 +276,23 @@ export const githubFeedSchema = z.object({
     ),
   failedRuns: z.array(githubFeedRunSchema),
   defaultBranches: z.array(githubFeedDefaultBranchSchema),
+  unreadableRepositories: z
+    .array(githubFeedUnreadableRepositorySchema)
+    .default([])
+    .describe(
+      'Repositories a watch covers that a connection’s token could not read. Empty for older feed responses without the list.',
+    ),
   assignedIssues: z.array(githubFeedIssueSchema),
 });
 
 export type WatchedState = z.infer<typeof watchedStateSchema>;
 export type WatchSource = z.infer<typeof watchSourceSchema>;
 export type GithubFeed = z.infer<typeof githubFeedSchema>;
-export type GithubFeedConnection = z.infer<typeof githubFeedConnectionSchema>;
+export type { GithubFeedConnection };
+export { githubFeedConnectionSchema };
+export type GithubFeedUnreadableRepository = z.infer<
+  typeof githubFeedUnreadableRepositorySchema
+>;
 export type GithubFeedIssueReference = z.infer<
   typeof githubFeedIssueReferenceSchema
 >;

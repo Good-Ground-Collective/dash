@@ -26,6 +26,7 @@ export interface GithubSnapshot {
   releaseReads: GithubReleaseRead[];
   passedWorkflows: PassedWorkflow[];
   truncated: boolean;
+  defaultBranchNotice?: string | null;
   cost?: ReadBudgetReport['cost'];
   readAgainAfter?: ReadBudgetReport['readAgainAfter'];
 }

@@ -48,7 +48,7 @@ test('Settings › GitHub offers guest access instead of saying it is on its way
   const scopes = settings.section().getByRole('list', {
     name: 'Scopes the token needs',
   });
-  await expect(scopes).toContainText('repo');
+  await expect(scopes).toContainText('workflow runs on the default branch');
   await expect(scopes).toContainText('read:org');
   await expect(settings.section()).toContainText('single sign-on');
   await expect(settings.section()).not.toContainText('Dash only ever reads');
@@ -57,7 +57,7 @@ test('Settings › GitHub offers guest access instead of saying it is on its way
     'Pull requests: Read and write',
   );
   await expect(settings.section()).toContainText(
-    'posts the reviews you submit',
+    'workflow runs of the repositories your watch rules cover, and posts the reviews you submit',
   );
   await expect(settings.section()).toContainText(
     'keeps each token encrypted and never shows it again',

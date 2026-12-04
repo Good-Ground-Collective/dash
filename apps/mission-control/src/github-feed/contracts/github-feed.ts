@@ -9,8 +9,10 @@ import { z } from 'zod';
 import { githubFeedReviewFields } from '#src/github-feed/contracts/github-feed-review.ts';
 import { githubFeedSnoozeFields } from '#src/github-feed/contracts/github-feed-snooze.ts';
 import {
-  connectionKindSchema,
-  githubAccountKindSchema,
+  type GithubFeedConnection,
+  githubFeedConnectionSchema,
+} from '#src/github-feed/contracts/feed-connection/github-feed-connection.ts';
+import {
   mergeabilitySchema,
   mergeStateSchema,
   pullRequestStateSchema,
@@ -23,32 +25,6 @@ import {
 } from '#src/github-feed/contracts/watched-checks.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
-
-export const githubFeedConnectionSchema = z.object({
-  id: z.uuid(),
-  accountLogin: z.string().min(1),
-  kind: connectionKindSchema,
-  accountKind: githubAccountKindSchema.describe(
-    'Whether the account is a person or an organisation. GitHub only lets apps read an organisation’s Projects.',
-  ),
-  lastSyncedAt: timestampSchema
-    .nullable()
-    .describe(
-      'When Dash last read the connection in full. Null until the first read succeeds.',
-    ),
-  lastError: z
-    .string()
-    .nullable()
-    .describe(
-      'Why the latest read failed, or null when it succeeded. The items keep what the last good read found.',
-    ),
-  truncated: z
-    .boolean()
-    .nullable()
-    .describe(
-      'True when the last good read hit a page or repository cap, so the items are partial. Null until the first read succeeds.',
-    ),
-});
 
 const feedItemSchema = z.object({
   id: z.string().min(1).describe('GitHub’s node id.'),
@@ -223,6 +199,21 @@ export const githubFeedDefaultBranchSchema = z.object({
     .describe('Failing checks first, then by name.'),
 });
 
+export const githubFeedUnreadableRepositorySchema = z.object({
+  repository: z.object({ fullName: z.string().min(1), url: z.url() }),
+  connectionIds: z
+    .array(z.uuid())
+    .describe(
+      'Every connection whose token could not read this repository, sorted.',
+    ),
+  reason: z
+    .string()
+    .min(1)
+    .describe(
+      'Why the token could not read the repository’s default branch or checks, as a person should read it.',
+    ),
+});
+
 export const githubFeedRunSchema = feedItemSchema.extend({
   workflowName: z.string().min(1),
   runNumber: z.int().positive(),
@@ -296,11 +287,20 @@ export const githubFeedSchema = z.object({
     .describe(
       'The default branch of every repository Dash read the latest checks of, by repository name.',
     ),
+  unreadableRepositories: z
+    .array(githubFeedUnreadableRepositorySchema)
+    .describe(
+      'Repositories a watch covers whose default branch or checks a connection’s token could not read, by repository name. A repository another connection read in full is left out.',
+    ),
   assignedIssues: z.array(githubFeedIssueSchema),
 });
 
 export type GithubFeed = z.infer<typeof githubFeedSchema>;
-export type GithubFeedConnection = z.infer<typeof githubFeedConnectionSchema>;
+export type GithubFeedUnreadableRepository = z.infer<
+  typeof githubFeedUnreadableRepositorySchema
+>;
+export type { GithubFeedConnection };
+export { githubFeedConnectionSchema };
 export type GithubFeedPullRequest = z.infer<typeof githubFeedPullRequestSchema>;
 export type GithubFeedMyPullRequest = z.infer<
   typeof githubFeedMyPullRequestSchema

@@ -20,6 +20,7 @@ export class FakeGuestActivityFeed implements GuestActivityFeed {
   activity: GuestActivity = {
     ...GithubFeedFixtures.activity(),
     viewerLogin: 'ada',
+    defaultBranchNotice: null,
   };
   failure: Error | null = null;
 

@@ -4,6 +4,7 @@ import { GithubFeedBranches } from './github-feed-branches.ts';
 import { GithubFeedBusyDay } from './github-feed-busy-day.ts';
 import { GithubFeedAvatars } from './avatars/github-feed-avatars.ts';
 import { GithubFeedCiDay } from './github-feed-ci-day.ts';
+import { GithubFeedGuests } from './guests/github-feed-guests.ts';
 import { GithubFeedBotRequests } from './review-queue/github-feed-bot-requests.ts';
 import { GithubFeedLongNameRequest } from './review-queue/github-feed-long-name-request.ts';
 import { acme, ada, GithubFeedItems, night } from './github-feed-items.ts';
@@ -117,6 +118,7 @@ export class GithubFeedStub {
       releases: [],
       failedRuns: [],
       defaultBranches: [],
+      unreadableRepositories: [],
       assignedIssues: [],
     };
 
@@ -133,17 +135,7 @@ export class GithubFeedStub {
       };
     }
 
-    const connections = [
-      {
-        ...GithubFeedStub.connection(acme, 'acme-labs', 4),
-        truncated: this.scenario === 'truncated',
-      },
-      {
-        ...GithubFeedStub.connection(night, 'night-shift', 190),
-        lastError: 'GitHub rate-limited the read. Dash will try again soon.',
-      },
-      GithubFeedStub.connection(ada, 'ada', 4, 'user'),
-    ];
+    const connections = this.connections();
     if (this.scenario === 'empty') {
       return { status: 200, body: { connections, ...empty } };
     }
@@ -162,6 +154,23 @@ export class GithubFeedStub {
       snoozedUntil: this.snoozes.get(pull.id) ?? null,
     }));
     return { status: 200, body: { connections, ...populated } };
+  }
+
+  private connections() {
+    return [
+      {
+        ...GithubFeedStub.connection(acme, 'acme-labs', 4),
+        truncated: this.scenario === 'truncated',
+      },
+      {
+        ...GithubFeedStub.connection(night, 'night-shift', 190),
+        lastError: 'GitHub rate-limited the read. Dash will try again soon.',
+      },
+      GithubFeedStub.connection(ada, 'ada', 4, 'user'),
+      ...(this.scenario === 'populated'
+        ? [GithubFeedGuests.connection(6)]
+        : []),
+    ];
   }
 
   /** `PUT` (with a body) or `DELETE /review-requests/:id/snooze`. */
@@ -195,6 +204,7 @@ export class GithubFeedStub {
 
   private populated() {
     const branches = this.branches();
+    const guests = this.scenario === 'populated';
     const busyDay =
       this.scenario === 'busy-day'
         ? {
@@ -214,7 +224,10 @@ export class GithubFeedStub {
     return {
       ...items,
       ...botRequests,
-      defaultBranches: this.watched.decorate(branches),
+      defaultBranches: this.watched.decorate(
+        guests ? [...branches, ...GithubFeedBranches.guest()] : branches,
+      ),
+      unreadableRepositories: guests ? GithubFeedGuests.unreadable() : [],
       ...busyDay,
       ...ciDay,
     };
@@ -261,6 +274,7 @@ export class GithubFeedStub {
         minutesAgo === null ? null : GithubFeedItems.ago(minutesAgo),
       lastError: null,
       truncated: minutesAgo === null ? null : false,
+      defaultBranchNotice: null,
     };
   }
 }

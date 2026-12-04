@@ -44,7 +44,7 @@ test('the tabs are links with counts, and the active one survives a reload', asy
     /^Assigned\s*2\s*in total$/u,
   );
   await expect(tabs.getByRole('link', { name: /^CI/u })).toHaveText(
-    /^CI\s*2\s*in total$/u,
+    /^CI\s*3\s*in total$/u,
   );
 
   await tabs.getByRole('link', { name: /^My PRs/u }).click();
@@ -169,10 +169,10 @@ test('the header’s relative time moves on after a minute without a reload', as
   await page.clock.install();
   await page.goto('/github');
   const header = page.getByText(/accounts · reconciled/u);
-  await expect(header).toHaveText('3 accounts · reconciled 4 minutes ago');
+  await expect(header).toHaveText('4 accounts · reconciled 4 minutes ago');
 
   await page.clock.fastForward('01:00');
-  await expect(header).toHaveText('3 accounts · reconciled 5 minutes ago');
+  await expect(header).toHaveText('4 accounts · reconciled 5 minutes ago');
 });
 
 test('an unknown account shows everything and says so', async () => {
