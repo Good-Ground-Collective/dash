@@ -25,9 +25,10 @@ export class GithubInstallationPermissions implements InstallationPermissionsRea
     query: InstallationPermissionsQuery,
   ): Promise<InstallationPermissions> {
     const parsed = installationPermissionsQuerySchema.parse(query);
+
     try {
       const { permissions } = await this.installations.readAsApp(parsed);
-      const level = permissions['pull_requests'];
+      const level = permissions.pullRequests;
       if (level === undefined) {
         return { pullRequests: 'none' };
       }

@@ -54,6 +54,18 @@ describe('GithubInstallationPermissions read', () => {
     ).resolves.toEqual({ pullRequests: 'write' });
   });
 
+  it('ignores permissions it does not use, whatever their level', async () => {
+    const github = new FakeGithub().withInstallationPermissions({
+      metadata: 'read',
+      some_new_permission: 'manage',
+      pull_requests: 'write',
+    });
+
+    await expect(
+      github.permissionsReader().read({ installationId: '42' }),
+    ).resolves.toEqual({ pullRequests: 'write' });
+  });
+
   it('says none when the installation has no pull request permission', async () => {
     const github = new FakeGithub().withInstallationPermissions({
       metadata: 'read',
@@ -97,7 +109,7 @@ describe('GithubInstallationPermissions read failures', () => {
 
     const read = github.permissionsReader().read({ installationId: '42' });
 
-    await expect(read).rejects.toThrow();
+    await expect(read).rejects.toMatchObject({ status: 500 });
     await expect(read).rejects.not.toBeInstanceOf(TrackerRateLimitedError);
   });
 });

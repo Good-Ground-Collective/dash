@@ -22,7 +22,7 @@ const installationResponseSchema = z
     html_url: z.url(),
     suspended_at: z.string().nullable(),
     permissions: z
-      .record(z.string(), z.enum(['read', 'write', 'admin']))
+      .object({ pull_requests: z.enum(['read', 'write', 'admin']).optional() })
       .default({}),
   })
   .transform((installation) => ({
@@ -31,7 +31,7 @@ const installationResponseSchema = z
     repositorySelection: installation.repository_selection,
     htmlUrl: installation.html_url,
     suspendedAt: installation.suspended_at,
-    permissions: installation.permissions,
+    permissions: { pullRequests: installation.permissions.pull_requests },
   }));
 
 /**
