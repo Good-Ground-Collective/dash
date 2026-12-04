@@ -18,6 +18,8 @@ export type * from '#src/contracts/guest-activity-feed/guest-activity-feed.ts';
 export * from '#src/contracts/guest-activity-feed/guest-activity-feed-records.ts';
 export type * from '#src/contracts/guest-token/guest-token.ts';
 export * from '#src/contracts/guest-token/guest-token-records.ts';
+export type * from '#src/contracts/installation-permissions/installation-permissions.ts';
+export * from '#src/contracts/installation-permissions/installation-permissions-records.ts';
 export type * from '#src/contracts/integration.ts';
 export type * from '#src/contracts/mentions/guest-mentions.ts';
 export * from '#src/contracts/mentions/guest-mentions-records.ts';

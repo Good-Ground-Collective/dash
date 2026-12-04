@@ -7,6 +7,7 @@ import type { FollowableWorkSearch } from '#src/contracts/followable-work/follow
 import type { FollowedWorkTracker } from '#src/contracts/followed-work/followed-work-tracker.ts';
 import type { GuestActivityFeed } from '#src/contracts/guest-activity-feed/guest-activity-feed.ts';
 import type { GuestTokenInspector } from '#src/contracts/guest-token/guest-token.ts';
+import type { InstallationPermissionsReader } from '#src/contracts/installation-permissions/installation-permissions.ts';
 import type { GuestMentionReader } from '#src/contracts/mentions/guest-mentions.ts';
 import type { SiteMentionReader } from '#src/contracts/mentions/site-mentions.ts';
 import type { WebhookMentionReader } from '#src/contracts/mentions/webhook-mentions.ts';
@@ -106,3 +107,9 @@ export const siteMentionsCapability = new Capability<SiteMentionReader>({
 export const webhookMentionsCapability = new Capability<WebhookMentionReader>({
   name: 'webhook-mentions',
 });
+
+/** What the provider's app may do in an installation, read as the app, for `owned` connections. */
+export const installationPermissionsCapability =
+  new Capability<InstallationPermissionsReader>({
+    name: 'installation-permissions',
+  });

@@ -1,10 +1,13 @@
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 
+import { request as octokitRequest } from '@octokit/request';
 import { vi } from 'vitest';
 import { z } from 'zod';
 
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
+import { GithubInstallationPermissions } from '#src/services/github-installation-permissions/github-installation-permissions.ts';
+import { GithubInstallations } from '#src/services/github-installations/github-installations.ts';
 
 export interface RecordedCall {
   method: string;
@@ -78,6 +81,7 @@ export const acmeInstallation = {
   repository_selection: 'selected',
   html_url: 'https://github.com/organizations/acme/settings/installations/42',
   suspended_at: null,
+  permissions: { metadata: 'read', pull_requests: 'write' },
 };
 
 export const acmeRepository = {
@@ -143,15 +147,30 @@ export class FakeGithub {
 
   /** A connect flow at `fixedNow`, with this fake standing in for the global `fetch`. The test file restores both after each test. */
   flow(): GithubConnectFlow {
-    vi.stubGlobal(
-      'fetch',
-      async (
-        input: string | URL,
-        init: RequestInit & { headers?: Record<string, string> },
-      ) => this.answer({ input, init }),
-    );
-    vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
+    this.standInForFetch();
     return new GithubConnectFlow({ config: appConfig });
+  }
+
+  /** A reader of the App's installation permissions at `fixedNow`, with this fake standing in for the global `fetch`. */
+  permissionsReader(): GithubInstallationPermissions {
+    this.standInForFetch();
+    return new GithubInstallationPermissions({
+      installations: new GithubInstallations({
+        appId: appConfig.appId,
+        slug: appConfig.slug,
+        privateKey: appConfig.privateKey,
+        request: octokitRequest,
+      }),
+    });
+  }
+
+  /** The installation record answers with exactly these App permissions. */
+  withInstallationPermissions(permissions: Record<string, string>): this {
+    return this.on({
+      method: 'GET',
+      url: installationUrl,
+      reply: () => ({ body: { ...acmeInstallation, permissions } }),
+    });
   }
 
   callsTo(props: { method: string; url: string }): RecordedCall[] {
@@ -160,6 +179,17 @@ export class FakeGithub {
         call.method === props.method &&
         `${call.url.origin}${call.url.pathname}` === props.url,
     );
+  }
+
+  private standInForFetch(): void {
+    vi.stubGlobal(
+      'fetch',
+      async (
+        input: string | URL,
+        init: RequestInit & { headers?: Record<string, string> },
+      ) => this.answer({ input, init }),
+    );
+    vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
   }
 
   private answer(props: {

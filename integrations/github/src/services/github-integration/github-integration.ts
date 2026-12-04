@@ -11,6 +11,7 @@ import {
   guestMentionsCapability,
   guestPullRequestDetailsCapability,
   guestTokenCapability,
+  installationPermissionsCapability,
   type Integration,
   projectsTokenCapability,
   pullRequestDetailsCapability,
@@ -34,6 +35,8 @@ import { GithubGuestTokenInspector } from '#src/services/github-guest/github-gue
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
 import { GithubWebhookMentionReader } from '#src/services/github-mentions/github-webhook-mention-reader.ts';
 import { GithubFollowableProjects } from '#src/services/github-followable-projects/github-followable-projects.ts';
+import { GithubInstallationPermissions } from '#src/services/github-installation-permissions/github-installation-permissions.ts';
+import { GithubInstallations } from '#src/services/github-installations/github-installations.ts';
 import { GithubPullDetails } from '#src/services/github-pull-details/github-pull-details.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
@@ -48,8 +51,8 @@ export const githubIntegrationPropsSchema = z.object({
  * One GitHub connection. Offers source control, Project custom fields, and the guest
  * token check, activity feed, mentions and pull request details, which need no App; and
  * the App's connect flow, activity feed, webhook mentions, task tracking, the list of
- * Projects to follow and check job logs and pull request details when the App is
- * configured.
+ * Projects to follow, check job logs, pull request details and the App's permissions
+ * in an installation when the App is configured.
  */
 export class GithubIntegration implements Integration {
   readonly id: string;
@@ -96,13 +99,30 @@ export class GithubIntegration implements Integration {
       this.capabilities = capabilities;
       return;
     }
+    this.capabilities = GithubIntegration.withApp({
+      capabilities,
+      app: props.app,
+      request,
+    });
+  }
+
+  capability<T extends object>(capability: Capability<T>): T | undefined {
+    return this.capabilities.get(capability);
+  }
+
+  private static withApp(props: {
+    capabilities: Capabilities;
+    app: GithubAppConfig;
+    request: typeof octokitRequest;
+  }): Capabilities {
+    const { capabilities, app, request } = props;
     const installation = {
-      appId: props.app.appId,
-      privateKey: props.app.privateKey,
+      appId: app.appId,
+      privateKey: app.privateKey,
       request,
     };
-    this.capabilities = capabilities
-      .with(connectFlowCapability, new GithubConnectFlow({ config: props.app }))
+    return capabilities
+      .with(connectFlowCapability, new GithubConnectFlow({ config: app }))
       .with(activityFeedCapability, new GithubActivityFeed(installation))
       .with(taskTrackerCapability, new GithubTaskTracker(installation))
       .with(
@@ -115,10 +135,15 @@ export class GithubIntegration implements Integration {
       )
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
       .with(pullRequestDetailsCapability, new GithubPullDetails(installation))
+      .with(
+        installationPermissionsCapability,
+        new GithubInstallationPermissions({
+          installations: new GithubInstallations({
+            ...installation,
+            slug: app.slug,
+          }),
+        }),
+      )
       .with(webhookMentionsCapability, new GithubWebhookMentionReader());
-  }
-
-  capability<T extends object>(capability: Capability<T>): T | undefined {
-    return this.capabilities.get(capability);
   }
 }

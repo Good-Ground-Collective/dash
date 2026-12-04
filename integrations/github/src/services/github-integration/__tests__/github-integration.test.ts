@@ -6,6 +6,7 @@ import {
   customFieldsCapability,
   followableProjectsCapability,
   guestPullRequestDetailsCapability,
+  installationPermissionsCapability,
   pullRequestDetailsCapability,
   sourceControlCapability,
   taskTrackerCapability,
@@ -54,6 +55,10 @@ describe('GithubIntegration', () => {
       integration.capability(followableProjectsCapability),
     ).toBeUndefined();
     expect(withApp.capability(followableProjectsCapability)).toBeDefined();
+    expect(
+      integration.capability(installationPermissionsCapability),
+    ).toBeUndefined();
+    expect(withApp.capability(installationPermissionsCapability)).toBeDefined();
   });
 
   it('offers guest pull request details with or without the App', () => {
