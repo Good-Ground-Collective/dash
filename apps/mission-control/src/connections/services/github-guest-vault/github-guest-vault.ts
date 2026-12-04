@@ -24,14 +24,14 @@ export interface HeldGithubGuest {
   connectedAt: string;
 }
 
-/** A guest connection's token in the clear, for reading and reviewing on GitHub and for nothing else. */
+/** A guest connection's token in the clear, for reading GitHub and posting the reviews its person submits, and for nothing else. */
 export interface OpenedGithubGuest {
   organization: string;
   viewerLogin: string;
   token: string;
 }
 
-/** Keeps each GitHub guest token sealed at rest, remembers whether it may post reviews, and opens it to read and review on GitHub and to tell a fine-grained token kept from before. */
+/** Keeps each GitHub guest token sealed at rest, remembers whether it may post reviews, and opens it to read GitHub, to post a review and to tell a fine-grained token kept from before. */
 export interface GithubGuestVault {
   /** Seals and stores the token as a new connection of `userId`. Null when that organization is already stored. */
   hold(props: {

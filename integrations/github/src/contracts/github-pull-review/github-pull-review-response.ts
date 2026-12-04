@@ -1,6 +1,8 @@
 import { submittedPullRequestReviewSchema } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { githubTokenScopesSchema } from '#src/contracts/github-guest/github-guest-token-headers.ts';
+
 /** Splits a repository's full name into the owner and name GitHub's paths take. */
 export const githubRepositoryPathSchema = z
   .string()
@@ -36,7 +38,7 @@ const secondsSchema = z.coerce
   .optional()
   .catch(undefined);
 
-/** What a refused review says, however GitHub phrases it: its message and each entry of `errors`, joined, with the headers that name a wait or a missing permission. */
+/** What a refused review says, however GitHub phrases it: its message and each entry of `errors`, joined, with the headers that name a wait, a missing permission or the scopes a classic token needs. */
 export const githubReviewFailureSchema = z
   .object({
     status: z.number(),
@@ -48,6 +50,8 @@ export const githubReviewFailureSchema = z
             .string()
             .optional()
             .catch(undefined),
+          'x-accepted-oauth-scopes': githubTokenScopesSchema.catch([]),
+          'x-oauth-scopes': githubTokenScopesSchema.nullable().catch(null),
         }),
         data: z
           .object({
@@ -67,6 +71,8 @@ export const githubReviewFailureSchema = z
     retryAfterSeconds: response?.headers['retry-after'],
     acceptedPermissions:
       response?.headers['x-accepted-github-permissions'] ?? '',
+    acceptedScopes: response?.headers['x-accepted-oauth-scopes'] ?? [],
+    tokenScopes: response?.headers['x-oauth-scopes'] ?? null,
   }));
 
 export type GithubReviewFailure = z.output<typeof githubReviewFailureSchema>;

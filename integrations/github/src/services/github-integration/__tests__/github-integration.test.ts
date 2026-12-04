@@ -6,6 +6,7 @@ import {
   customFieldsCapability,
   followableProjectsCapability,
   guestPullRequestDetailsCapability,
+  guestPullRequestReviewCapability,
   installationPermissionsCapability,
   pullRequestDetailsCapability,
   pullRequestReviewCapability,
@@ -60,6 +61,15 @@ describe('GithubIntegration', () => {
       integration.capability(guestPullRequestDetailsCapability),
     ).toBeDefined();
     expect(withApp.capability(guestPullRequestDetailsCapability)).toBeDefined();
+  });
+
+  it('offers guest pull request reviews with or without the App', () => {
+    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
+
+    expect(
+      integration.capability(guestPullRequestReviewCapability),
+    ).toBeDefined();
+    expect(withApp.capability(guestPullRequestReviewCapability)).toBeDefined();
   });
 
   it('offers nothing else', () => {
