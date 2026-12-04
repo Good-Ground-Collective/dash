@@ -50,7 +50,7 @@ case "${1:-}" in
     install -d -m 0755 "$runtime"
     tmp=$(mktemp "$runtime/.pg_hba.XXXXXX")
     trap 'rm -f "$tmp"' EXIT
-    printf 'hostssl mission_control mission_control 127.0.0.42/32 scram-sha-256\n' >"$tmp"
+    printf 'hostssl mission_control mission_control 127.0.0.42/32 scram-sha-256 clientcert=verify-full\n' >"$tmp"
     chmod 0644 "$tmp"
     mv -f "$tmp" "$admission"
     validate_hba

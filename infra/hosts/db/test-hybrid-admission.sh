@@ -53,6 +53,7 @@ printf stale >"$TEST_STATE/guard"
 bash "$tmp/admission" enable
 [ "$(cat "$TEST_STATE/guard")" = guarded ]
 test -f "$tmp/runtime/pg_hba.conf"
+grep -Fxq 'hostssl mission_control mission_control 127.0.0.42/32 scram-sha-256 clientcert=verify-full' "$tmp/runtime/pg_hba.conf"
 printf malformed >"$TEST_STATE/guard"
 touch "$TEST_STATE/fail-nft"
 if bash "$tmp/admission" enable; then

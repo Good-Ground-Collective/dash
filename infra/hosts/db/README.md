@@ -246,7 +246,15 @@ daemon or run the full database provisioner. It checks the existing HBA before
 adding a runtime include, reloads PostgreSQL without restarting it, and starts
 the service. PostgreSQL’s Wants drop-in starts it after PostgreSQL and restarts
 with it. Its nftables guard restricts the proxy's loopback source address to
-the dedicated service UID. The service publishes admission after the guard is
+the dedicated service UID. PostgreSQL additionally requires a client
+certificate matching `mission_control` and SCRAM for this source, so admission
+remains authenticated if a firewall reload removes the guard. The dedicated
+client CA and certificate use ECDSA P-256, which is classical authentication;
+the CA signing key is discarded after issuance. The client key remains root-only
+on the database host and reaches the proxy through a systemd credential. Direct
+clients still use SCRAM without a required client certificate. The installer
+refuses an existing unrelated `ssl_ca_file` or configuration and adds its own
+CA through a reload, not a restart. The service publishes admission after the guard is
 in place and HAProxy signals readiness. On stop it removes admission and reloads
 PostgreSQL before removing the guard. If reload fails the guard remains. The
 runtime admission disappears on reboot.
@@ -315,3 +323,20 @@ during stop, restore PostgreSQL and run
 the service has stopped. The command waits for PostgreSQL to reload before
 removing the guard. A full database provision preserves the runtime include.
 Use the hybrid installer for an admission-only install.
+
+For permanent retirement, after stopping the service and confirming admission
+is removed, remove `/etc/postgresql/18/main/conf.d/60-dash-hybrid-ca.conf`,
+reload PostgreSQL, and verify `sudo -u postgres psql -XAtc 'SHOW ssl_ca_file'`
+is empty and a fresh direct connection works. Keep the identity files until
+these checks pass, then remove `/etc/dash/db-hybrid/identity`. If the reload
+fails, restore the CA configuration and investigate; do not remove identity
+files while PostgreSQL may still need them.
+
+The client certificate expires after 825 days. Before expiry, return all clients
+to verified direct 5432 connections and stop the proxy as above. Retire the CA
+configuration and verify its removal, then move the identity directory to a
+root-only backup. Rerun the installer to generate a new CA and client identity,
+verify the direct connection and both hybrid TLS legs, and roll clients back.
+Retain the old identity and CA configuration until the new route is verified;
+restore them and reload PostgreSQL if rollback is needed. The discarded CA
+signing key cannot issue a replacement, so renewal generates both identities.

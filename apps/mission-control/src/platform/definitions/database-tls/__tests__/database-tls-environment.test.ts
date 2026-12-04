@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -148,6 +148,13 @@ describe('hybrid database transport', () => {
     );
     expect(url.searchParams.get('port')).toBe('1234');
     expect(url.searchParams.get('sslnegotiation')).toBe('postgres');
+  });
+
+  it('rejects a dangling transport symlink', async () => {
+    await symlink(join(directory, 'missing'), join(directory, 'transport'));
+    expect(
+      () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory }),
+    ).toThrow(`Cannot read ${join(directory, 'transport')}: ENOENT`);
   });
 
   it('rejects an invalid marker', async () => {

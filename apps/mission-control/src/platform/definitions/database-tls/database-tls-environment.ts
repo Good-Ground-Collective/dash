@@ -1,4 +1,4 @@
-import { accessSync, constants, readFileSync } from 'node:fs';
+import { accessSync, constants, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { z } from 'zod';
@@ -31,6 +31,20 @@ export class DatabaseTlsEnvironment {
         } catch (error) {
           const result = z.object({ code: z.string() }).safeParse(error);
           if (!result.success || result.data.code !== 'ENOENT') throw error;
+          try {
+            lstatSync(transportFile);
+            context.addIssue({
+              code: 'custom',
+              message: `Cannot read ${transportFile}: ENOENT`,
+            });
+            return z.NEVER;
+          } catch (statError) {
+            const statResult = z
+              .object({ code: z.string() })
+              .safeParse(statError);
+            if (!statResult.success || statResult.data.code !== 'ENOENT')
+              throw statError;
+          }
         }
         if (transport !== undefined && transport !== 'hybrid') {
           context.addIssue({

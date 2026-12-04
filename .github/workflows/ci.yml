@@ -32,7 +32,10 @@ jobs:
 
       - run: shellcheck infra/hosts/db/files/hybrid/dash-db-hybrid-admission
 
-      - run: infra/hosts/db/test-hybrid-admission.sh && infra/hosts/db/test-hybrid-install.sh
+      - run: |
+          infra/hosts/db/test-hybrid-admission.sh
+          infra/hosts/db/test-hybrid-identity.sh
+          infra/hosts/db/test-hybrid-install.sh
 
   verify:
     runs-on: ubuntu-latest
