@@ -1,4 +1,5 @@
 import { agentHeartbeat } from '#src/messages/agent-heartbeat.js';
+import { agentQuestion } from '#src/messages/agent-question.js';
 import { benchCommand } from '#src/messages/bench-command.js';
 import { benchCommandResult } from '#src/messages/bench-command-result.js';
 import { benchConfig } from '#src/messages/bench-config.js';
@@ -12,6 +13,7 @@ import { examplePing } from '#src/messages/example.js';
 export const messageRegistry = [
   examplePing,
   agentHeartbeat,
+  agentQuestion,
   benchInfo,
   benchMetrics,
   benchProcesses,

@@ -14,6 +14,7 @@ import (
 func decoders() map[string]func([]byte) (any, error) {
 	return map[string]func([]byte) (any, error){
 		"agent.heartbeat.v1":      decode[AgentHeartbeatV1],
+		"agent.question.v1":       decode[AgentQuestionV1],
 		"bench.command-result.v2": decode[BenchCommandResultV2],
 		"bench.command.v1":        decode[BenchCommandV1],
 		"bench.config.v1":         decode[BenchConfigV1],

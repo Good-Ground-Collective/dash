@@ -1,0 +1,129 @@
+import { z } from 'zod';
+
+import { MessageDefinition } from '#src/envelope/message-definition.js';
+import { harnessName, identifier } from '#src/messages/agent-identifiers.js';
+
+const optionLabel = z.string().min(1).max(200);
+
+/** What an agent writes to its mailbox outbox when it needs a person, in `AskUserQuestion` shape. */
+export const agentQuestion = new MessageDefinition({
+  kind: 'agent.question',
+  version: '1.0',
+  payload: z.object({
+    sessionId: identifier.describe(
+      "The harness session. A subagent carries its parent's session ID.",
+    ),
+    agentId: identifier
+      .optional()
+      .describe(
+        'Set only for a subagent, so readers can roll it up under its parent session.',
+      ),
+    harness: harnessName.describe(
+      'The harness the agent runs in. An open enum: a known value such as `claude-code`, or any lowercase dotted or dashed name.',
+    ),
+    links: z
+      .object({
+        repository: z
+          .string()
+          .min(1)
+          .max(256)
+          .optional()
+          .describe('The repository, such as `owner/name`.'),
+        branch: z
+          .string()
+          .min(1)
+          .max(256)
+          .optional()
+          .describe('The branch the agent is working on.'),
+        ticket: z
+          .string()
+          .min(1)
+          .max(512)
+          .optional()
+          .describe('The ticket, as a reference such as `#12` or a URL.'),
+        pullRequest: z
+          .string()
+          .min(1)
+          .max(512)
+          .optional()
+          .describe('The pull request, as a reference such as `#34` or a URL.'),
+      })
+      .optional()
+      .describe('Where the question comes from, so a reader can open it.'),
+    context: z
+      .string()
+      .min(1)
+      .max(4000)
+      .describe(
+        "Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it needs an answer.",
+      ),
+    questions: z
+      .array(
+        z.object({
+          question: z
+            .string()
+            .min(1)
+            .max(2000)
+            .describe(
+              'The question, complete. Unique within the message; consumers check this.',
+            ),
+          header: z
+            .string()
+            .min(1)
+            .max(30)
+            .describe('A short label for the question, shown as a chip.'),
+          multiSelect: z
+            .boolean()
+            .default(false)
+            .describe('Whether the person can select more than one option.'),
+          options: z
+            .array(
+              z.object({
+                label: optionLabel.describe(
+                  'The answer as shown. Unique within the question; consumers check this. Never "Other".',
+                ),
+                description: z
+                  .string()
+                  .min(1)
+                  .max(500)
+                  .optional()
+                  .describe('What choosing the option means.'),
+                preview: z
+                  .string()
+                  .min(1)
+                  .max(4000)
+                  .optional()
+                  .describe(
+                    'Content to compare the options by, such as a code sample or a mockup, shown with the option.',
+                  ),
+              }),
+            )
+            .min(2)
+            .max(4)
+            .describe(
+              'The answers offered. Free text is always available, so "Other" is not listed.',
+            ),
+          recommended: optionLabel
+            .optional()
+            .describe(
+              "The agent's suggested answer. Must equal one of this question's option labels; consumers check this.",
+            ),
+        }),
+      )
+      .min(1)
+      .max(4)
+      .describe('One to four questions asked together.'),
+    blocking: z
+      .boolean()
+      .describe(
+        'Whether the agent is stopped until it is answered. When false it continues on its own judgment.',
+      ),
+    toolUseId: identifier
+      .optional()
+      .describe(
+        'The ID of the harness tool call this question mirrors, when it mirrors one.',
+      ),
+  }),
+});
+
+export type AgentQuestion = z.infer<typeof agentQuestion.schema>;
