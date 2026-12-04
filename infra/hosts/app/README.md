@@ -58,3 +58,42 @@ The optional hybrid endpoint and its rolling switch and rollback are documented
 in the [database host runbook](../db/README.md#hybrid-tls-endpoint). An absent
 `transport` marker preserves the existing connection URL behavior; an invalid
 marker stops the application rather than silently selecting a transport.
+
+## Check public ingress before a host handoff
+
+From a machine with IPv4, IPv6, Python 3 and curl, run the command once with
+the serving host's public addresses and once with the standby's public addresses.
+It connects directly to each supplied address on port 443 while preserving the
+production hostname for TLS and HTTP. It makes four GET requests and leaves
+all public DNS records and application routing in place.
+
+```sh
+python3 infra/hosts/app/check_standby_ingress.py "$PUBLIC_IPV4" "$PUBLIC_IPV6"
+```
+
+All four rows must say `OK`. Each connection must present a certificate curl
+trusts for the public hostname and return HTTP 200. Web must return `ok`, and
+the API must report healthy database and workflow checks. A timeout, redirect,
+wrong response, or TLS failure returns a nonzero exit status.
+
+To stage a standby while the primary serves traffic, install a certificate for
+both production names on the standby. A separate key can be issued through
+DNS-01 using challenge TXT records while the traffic records still point to the
+primary. Kamal supports supplying that certificate and key to the proxy. Limit
+ingress on the standby's dedicated firewall to the tester's IPv4 and IPv6
+addresses for the rehearsal. Keep the database host's shared firewall private. See the
+[ACME challenge guide](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge)
+and [Kamal proxy SSL settings](https://kamal-deploy.org/docs/configuration/proxy/#custom-ssl-certificate).
+
+Before switching traffic, open TCP 443 on the standby's dedicated firewall to
+the intended public IPv4 and IPv6 clients. From a dual-stack network outside
+the rehearsal allowlist, run the preflight against the standby's addresses.
+Keep traffic on the primary until all four requests pass from that network.
+
+From that same external network, check both names over IPv4 and IPv6 through
+public DNS during handoff, during failback and after routing returns to the
+primary. Verify an authenticated session, a bench heartbeat and a completed
+workflow. Drain the outgoing host before maintenance. If handoff fails, restore
+routing to the healthy primary. Keep both hosts serving public clients until
+cached routes and existing connections have drained, then restore the standby's
+private ingress policy and recheck public access to the primary.

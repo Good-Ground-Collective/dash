@@ -37,6 +37,9 @@ jobs:
           infra/hosts/db/test-hybrid-identity.sh
           infra/hosts/db/test-hybrid-install.sh
 
+      - name: Verify standby ingress probes on loopback
+        run: python3 -B -m unittest infra.hosts.app.__tests__.test_standby_ingress
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
