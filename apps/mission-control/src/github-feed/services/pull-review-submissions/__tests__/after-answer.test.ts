@@ -19,6 +19,9 @@ describe('RecordedPullReviewSubmissions when bookkeeping fails after GitHub answ
     await expect(
       submitter.submit(PullReviewSubmissionsSetup.input()),
     ).resolves.toMatchObject({ state: 'APPROVED', postedAs: 'guest-login' });
+    expect(setup.warnings).toEqual([
+      'After a posted review, failed to record guest review access: vault down',
+    ]);
   });
 
   it('still answers a posted review when finishing its record fails', async () => {
@@ -29,6 +32,9 @@ describe('RecordedPullReviewSubmissions when bookkeeping fails after GitHub answ
     await expect(
       submitter.submit(PullReviewSubmissionsSetup.input()),
     ).resolves.toMatchObject({ state: 'APPROVED', url: postedReview.url });
+    expect(setup.warnings).toEqual([
+      'After a posted review, failed to finish the review record: database down',
+    ]);
   });
 
   it('still answers the translated error when finishing a failed record fails', async () => {
@@ -44,6 +50,9 @@ describe('RecordedPullReviewSubmissions when bookkeeping fails after GitHub answ
     await expect(
       submitter.submit(PullReviewSubmissionsSetup.input()),
     ).rejects.toMatchObject({ statusCode: 422, code: 'REVIEW_REFUSED' });
+    expect(setup.warnings).toEqual([
+      'After a posted review, failed to finish the failed review record: database down',
+    ]);
   });
 
   it('still answers the translated error when recording missing access fails', async () => {

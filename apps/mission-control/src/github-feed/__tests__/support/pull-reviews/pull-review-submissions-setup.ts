@@ -34,6 +34,7 @@ export class PullReviewSubmissionsSetup {
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
   target: ReviewTarget | null = PullReviewStateSetup.owned();
   ownedGithubAvailable = true;
+  readonly warnings: string[] = [];
 
   async submitter(
     props: {
@@ -41,6 +42,7 @@ export class PullReviewSubmissionsSetup {
       guest?: boolean;
       guestTokens?: boolean;
       throttle?: PullReviewThrottle;
+      now?: () => Date;
     } = {},
   ): Promise<RecordedPullReviewSubmissions> {
     await this.linkedAccounts.save({
@@ -68,6 +70,8 @@ export class PullReviewSubmissionsSetup {
       owned: props.owned === false ? null : this.ownedWriter,
       guest: props.guest === false ? null : this.guestWriter,
       throttle,
+      logger: { warn: (message) => this.warnings.push(message) },
+      now: props.now,
     });
   }
 

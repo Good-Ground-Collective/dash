@@ -29,13 +29,14 @@ export class SubmissionAnswers {
     };
   }
 
-  /** What a key used again gets back, or the error its record holds. */
+  /** What a key used again gets back at `now`, or the error its record holds. */
   static replayed(
     row: PullReviewSubmissionRow,
     input: { id: string; event: PullReviewEvent; commitId: string },
+    now: Date,
   ): PostedPullReview {
     return {
-      ...ReviewReplay.answer(row, input),
+      ...ReviewReplay.answer(row, input, now),
       connectionId: row.connectionId,
       connectionKind: row.connectionKind,
       replayed: true,

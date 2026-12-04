@@ -132,9 +132,11 @@ describe('ReviewReplay answering a key used for a different review', () => {
 });
 
 describe('ReviewReplay answering a key still being posted', () => {
-  it('answers a pending key with review in progress without a call', async () => {
+  const requestedAt = new Date('2026-12-04T10:00:00.000Z');
+
+  async function pendingSetup(now: Date) {
     const setup = new PullReviewSubmissionsSetup();
-    const submitter = await setup.submitter();
+    const submitter = await setup.submitter({ now: () => now });
     await setup.records.begin({
       userId: adaId,
       idempotencyKey: firstKey,
@@ -147,12 +149,33 @@ describe('ReviewReplay answering a key still being posted', () => {
       body: null,
       commitId: reviewHeadSha,
       postedAs: 'Ada-Example',
-      requestedAt: new Date(),
+      requestedAt,
     });
+    return { setup, submitter };
+  }
+
+  it('answers a pending key with review in progress without a call', async () => {
+    const { setup, submitter } = await pendingSetup(
+      new Date(requestedAt.getTime() + 5 * 60 * 1000),
+    );
 
     await expect(
       submitter.submit(PullReviewSubmissionsSetup.input()),
     ).rejects.toMatchObject({ statusCode: 409, code: 'REVIEW_IN_PROGRESS' });
+    expect(setup.ownedWriter.submissions).toEqual([]);
+  });
+
+  it('answers a key pending for over five minutes with an unknown outcome without a call', async () => {
+    const { setup, submitter } = await pendingSetup(
+      new Date(requestedAt.getTime() + 5 * 60 * 1000 + 1),
+    );
+
+    await expect(
+      submitter.submit(PullReviewSubmissionsSetup.input()),
+    ).rejects.toMatchObject({
+      statusCode: 503,
+      code: 'REVIEW_OUTCOME_UNKNOWN',
+    });
     expect(setup.ownedWriter.submissions).toEqual([]);
   });
 });
