@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { PullView } from '#lib/pull-view/pull-view.ts';
+  import PullDescription from '#lib/pull-view-ui/PullDescription.svelte';
   import PullChecksPanel from '#lib/pull-view-ui/PullChecksPanel.svelte';
   import PullHeader from '#lib/pull-view-ui/PullHeader.svelte';
   import PullLinkedTicket from '#lib/pull-view-ui/PullLinkedTicket.svelte';
@@ -50,6 +51,7 @@
     </div>
   {:else}
     <PullHeader {view} titleId="pull-title" />
+    <PullDescription {view} />
     <PullLinkedTicket {view} />
     <PullChecksPanel {view} />
     {#if view.liveFailure !== null}

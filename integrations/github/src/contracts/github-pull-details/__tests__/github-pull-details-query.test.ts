@@ -14,4 +14,10 @@ describe('githubPullDetailsQuery', () => {
       expect(githubPullDetailsQuery).toMatch(selection);
     },
   );
+
+  it('asks for the rendered body of the pull request itself', () => {
+    expect(githubPullDetailsQuery).toMatch(
+      /pullRequest\(number: \$number\) \{\s*body bodyHTML/u,
+    );
+  });
 });

@@ -8,6 +8,7 @@ import { PullReviewers } from '#lib/pull-view/pull-reviewers.ts';
 const noDetails: PullDetails = {
   id: 'PR_1',
   connectionKind: 'owned',
+  description: { body: '', bodyHtml: '' },
   comments: [],
   reviews: [],
   reviewers: [],

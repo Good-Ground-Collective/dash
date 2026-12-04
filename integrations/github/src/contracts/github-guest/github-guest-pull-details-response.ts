@@ -15,6 +15,17 @@ const personSchema = z
     avatarUrl: user?.avatar_url ?? null,
   }));
 
+/** `GET /repos/{owner}/{repo}/pulls/{number}`, of which only the description is read. */
+export const githubGuestPullRequestSchema = z
+  .object({
+    body: z.string().nullable(),
+    body_html: z.string().nullable(),
+  })
+  .transform((pull) => ({
+    body: pull.body ?? '',
+    bodyHtml: pull.body_html ?? '',
+  }));
+
 /** `GET /repos/{owner}/{repo}/issues/{number}/comments`. */
 export const githubGuestCommentsSchema = z
   .array(

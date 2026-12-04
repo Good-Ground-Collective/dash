@@ -19,6 +19,11 @@ const bodyHtmlSchema = z
     'GitHub-rendered HTML of the body. Untrusted until sanitized for display.',
   );
 
+const descriptionSchema = z.object({
+  body: z.string(),
+  bodyHtml: bodyHtmlSchema,
+});
+
 const commentSchema = z.object({
   author: personSchema,
   body: z.string(),
@@ -58,6 +63,7 @@ const closingIssueSchema = z.object({
 export const pullDetailsSchema = z.object({
   id: z.string().min(1),
   connectionKind: z.enum(['owned', 'guest']),
+  description: descriptionSchema,
   comments: z.array(commentSchema),
   reviews: z.array(reviewSchema),
   reviewers: z.array(reviewerSchema),

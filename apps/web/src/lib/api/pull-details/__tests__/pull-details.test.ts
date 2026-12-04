@@ -5,6 +5,7 @@ import { HttpPullDetails } from '#lib/api/pull-details/pull-details.ts';
 const wire = {
   id: 'PR_1',
   connectionKind: 'owned',
+  description: { body: '', bodyHtml: '' },
   comments: [
     {
       author: { login: 'ada', avatarUrl: null },

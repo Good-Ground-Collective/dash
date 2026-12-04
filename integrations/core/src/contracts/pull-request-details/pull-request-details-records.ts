@@ -52,6 +52,11 @@ const bodyHtmlSchema = z
     'The body as the provider renders it, still to be sanitized by whoever displays it. Empty when the body is.',
   );
 
+export const pullRequestDescriptionSchema = z.object({
+  body: z.string().describe('Raw text as written, markdown not rendered.'),
+  bodyHtml: bodyHtmlSchema,
+});
+
 export const pullRequestCommentSchema = z.object({
   author: pullRequestPersonSchema,
   body: z.string().describe('Raw text as written, markdown not rendered.'),
@@ -100,6 +105,7 @@ export const pullRequestClosingIssueSchema = z.object({
 
 /** What a pull request's conversation shows beyond the pull request itself. Never stored. */
 export const pullRequestDetailsSchema = z.object({
+  description: pullRequestDescriptionSchema,
   comments: z
     .array(pullRequestCommentSchema)
     .describe('The latest issue comments, at most 50, oldest first.'),
@@ -131,6 +137,9 @@ export type GuestPullRequestDetailsQuery = z.infer<
 export type PullRequestPerson = z.infer<typeof pullRequestPersonSchema>;
 export type PullRequestReviewState = z.infer<
   typeof pullRequestReviewStateSchema
+>;
+export type PullRequestDescription = z.infer<
+  typeof pullRequestDescriptionSchema
 >;
 export type PullRequestComment = z.infer<typeof pullRequestCommentSchema>;
 export type PullRequestReview = z.infer<typeof pullRequestReviewSchema>;

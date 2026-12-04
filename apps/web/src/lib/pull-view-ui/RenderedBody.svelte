@@ -4,6 +4,8 @@
   /**
    * `cleanHtml` was sanitized on the server before it reached the page data, so it is rendered as it is.
    * This is the one place Dash puts HTML into the page.
+   * Re-measures only when the body's width changes, so opening a `<details>` inside a short
+   * body does not clip it behind Show all.
    */
   let { cleanHtml, label }: { cleanHtml: string; label: string } = $props();
 
@@ -27,7 +29,15 @@
     if (body === undefined) {
       return undefined;
     }
-    const observer = new ResizeObserver(measure);
+    let measuredWidth: number | undefined;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (width === measuredWidth) {
+        return;
+      }
+      measuredWidth = width;
+      measure();
+    });
     observer.observe(body);
     return () => observer.disconnect();
   });

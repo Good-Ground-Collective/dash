@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { githubErrorStatusSchema } from '#src/contracts/github-error-status/github-error-status.ts';
 import {
   githubGuestCommentsSchema,
+  githubGuestPullRequestSchema,
   githubGuestRequestedReviewersSchema,
   githubGuestReviewsSchema,
 } from '#src/contracts/github-guest/github-guest-pull-details-response.ts';
@@ -25,7 +26,7 @@ import type { GithubGuestRoute } from '#src/services/github-guest/github-guest-t
 
 const pageSize = 100;
 
-/** Asks GitHub for `body_html` beside the raw `body` on comments and reviews. */
+/** Asks GitHub for `body_html` beside the raw `body` on the pull request, its comments and its reviews. */
 const fullBodyMediaType = 'application/vnd.github.full+json';
 
 const githubGuestPullDetailsPropsSchema = z.object({
@@ -40,8 +41,9 @@ interface Newest<Item> {
 }
 
 /**
- * A pull request's conversation, reviewers and linked issues, read with a person's own
- * token and rejecting as `GuestPullRequestDetailsReader` says. Comments, reviews and
+ * A pull request's description, conversation, reviewers and linked issues, read with a person's own
+ * token and rejecting as `GuestPullRequestDetailsReader` says. The pull request read
+ * (`GET /repos/{owner}/{repo}/pulls/{number}`), comments, reviews and
  * requested reviewers are conditional GETs, so what GitHub says has not changed costs none
  * of the token's rate limit. GitHub lists comments and reviews oldest first, 100 to a
  * page, so the newest 50 comments are on the last page, which is read too, with the page
@@ -66,9 +68,10 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
     const [owner = '', repo = ''] = parsed.repository.split('/');
     const target = { owner, repo, number: parsed.number };
 
-    const [comments, reviews, requested, closing] =
+    const [description, comments, reviews, requested, closing] =
       await GithubGuestPullDetails.guarded(parsed, async () =>
         Promise.all([
+          this.description({ query: parsed, parameters: target }),
           this.newest({
             query: parsed,
             route: 'GET /repos/{owner}/{repo}/issues/{number}/comments',
@@ -94,6 +97,7 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
     }
 
     return {
+      description,
       comments: comments.items.slice(-githubPullDetailsConversationLimit),
       reviews: reviews.items.slice(-githubPullDetailsConversationLimit),
       reviewers: GithubGuestPullDetails.latestOpinionated(reviews.items),
@@ -103,6 +107,21 @@ export class GithubGuestPullDetails implements GuestPullRequestDetailsReader {
         ({ truncated }) => truncated,
       ),
     };
+  }
+
+  private async description(props: {
+    query: GuestPullRequestDetailsQuery;
+    parameters: { owner: string; repo: string; number: number };
+  }) {
+    const { data } = await this.reads.get({
+      scope: props.query.connectionId,
+      route: 'GET /repos/{owner}/{repo}/pulls/{number}',
+      parameters: props.parameters,
+      token: props.query.token,
+      schema: githubGuestPullRequestSchema,
+      accept: fullBodyMediaType,
+    });
+    return data;
   }
 
   private async requestedReviewers(props: {

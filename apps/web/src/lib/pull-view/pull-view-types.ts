@@ -34,6 +34,13 @@ export interface PullChecksSummary {
   failing: FailingCheckSet | null;
 }
 
+/** What the author wrote in the pull request, as the page shows it. */
+export interface PullDescription {
+  pullId: string;
+  /** GitHub's rendering of the description, already sanitized by the server that loaded it. Empty when the author wrote nothing. */
+  bodyHtml: string;
+}
+
 /** One entry of the conversation: an issue comment, or a submitted review. */
 export interface ConversationEntry {
   kind: 'comment' | 'review';

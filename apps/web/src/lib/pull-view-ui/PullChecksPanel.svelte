@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
-  import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import PullPanel from '#lib/pull-view-ui/PullPanel.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
 
   let { view }: { view: PullView } = $props();
@@ -9,7 +9,7 @@
   let checks = $derived(view.checks);
 </script>
 
-<HomeSection id="pull-checks-title" title="Checks">
+<PullPanel id="pull-checks-title" panel="checks" title="Checks">
   <div class="body">
     <p class="headline">{checks.headline}</p>
 
@@ -40,7 +40,7 @@
       </a>
     </div>
   </div>
-</HomeSection>
+</PullPanel>
 
 <style>
   .body {

@@ -73,6 +73,7 @@ export class GithubPullDetailsStub {
         status: 200,
         body: {
           ...base,
+          description: { body: '', bodyHtml: '' },
           closingIssues: [],
           comments: [],
           reviews: [],
@@ -85,9 +86,22 @@ export class GithubPullDetailsStub {
       status: 200,
       body: {
         ...base,
+        description: GithubPullDetailsStub.description(),
         closingIssues: GithubPullDetailsStub.closingIssues(),
         ...GithubPullDetailsStub.conversation(props.origin),
       },
+    };
+  }
+
+  /** A short description whose collapsed section is tall once opened, so opening it must not clip it behind Show all. */
+  private static description() {
+    const steps = Array.from(
+      { length: 24 },
+      (_, index) => `<li>Rollout step ${String(index + 1)}</li>`,
+    ).join('');
+    return {
+      body: 'Retires the nightly export job.',
+      bodyHtml: `<p>Retires the nightly export job and keeps the CSV endpoint.</p><details><summary>Rollout plan</summary><ol>${steps}</ol></details>`,
     };
   }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import PullPanel from '#lib/pull-view-ui/PullPanel.svelte';
   import ProgressMeter from '#lib/objectives-ui/ProgressMeter.svelte';
   import type { PullView } from '#lib/pull-view/pull-view.ts';
 
@@ -8,7 +8,11 @@
   let tickets = $derived(view.linkedTickets);
 </script>
 
-<HomeSection id="pull-linked-ticket-title" title="Linked ticket">
+<PullPanel
+  id="pull-linked-ticket-title"
+  panel="linkedTicket"
+  title="Linked ticket"
+>
   {#if tickets.length === 0}
     <p class="empty">No linked ticket.</p>
   {:else}
@@ -43,7 +47,7 @@
       {/each}
     </ul>
   {/if}
-</HomeSection>
+</PullPanel>
 
 <style>
   .empty {

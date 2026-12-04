@@ -7,6 +7,7 @@ import {
 const details = {
   id: 'PR_1',
   connectionKind: 'guest',
+  description: { body: '', bodyHtml: '' },
   comments: [],
   reviews: [],
   reviewers: [],
@@ -103,7 +104,7 @@ describe('MissionControlPullLiveReader', () => {
 });
 
 describe('MissionControlPullLiveReader bodies', () => {
-  it('strips scripts and event handlers from every comment and review body', async () => {
+  it('strips scripts and event handlers from the description and every comment and review body', async () => {
     const hostile =
       '<p>Safe words</p><script>alert(1)</script><img src="x" onerror="alert(2)">';
 
@@ -111,6 +112,7 @@ describe('MissionControlPullLiveReader bodies', () => {
       fetch: Answer.fetching(() =>
         Response.json({
           ...details,
+          description: { body: '', bodyHtml: hostile },
           comments: [
             {
               author: { login: 'ada', avatarUrl: null },
@@ -139,11 +141,12 @@ describe('MissionControlPullLiveReader bodies', () => {
       throw new Error('expected a loaded state');
     }
     const bodies = [
+      state.details.description.bodyHtml,
       state.details.comments[0]?.bodyHtml ?? '',
       state.details.reviews[0]?.bodyHtml ?? '',
     ];
 
-    expect(bodies).toHaveLength(2);
+    expect(bodies).toHaveLength(3);
     for (const body of bodies) {
       expect(body).not.toContain('<script');
       expect(body).not.toContain('onerror');

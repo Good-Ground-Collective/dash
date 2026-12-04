@@ -7,6 +7,7 @@ const now = new Date('2026-11-27T12:00:00Z');
 const noDetails: PullDetails = {
   id: 'PR_1',
   connectionKind: 'owned',
+  description: { body: '', bodyHtml: '' },
   comments: [],
   reviews: [],
   reviewers: [],
