@@ -2,6 +2,8 @@ import type { ActivityRepository } from '@dash/integrations-core';
 
 import type { ConditionalRead } from '#src/services/github-guest/github-conditional-reads.ts';
 
+const unseenPrefix = 'unreadable:';
+
 const singleSignOn =
   'If the organization uses SAML single sign-on, authorize the token for it.';
 
@@ -14,7 +16,7 @@ export class UnreadableDefaultBranch {
   }): ActivityRepository {
     return {
       provider: 'github',
-      externalId: `unreadable:${props.fullName.toLowerCase()}`,
+      externalId: `${unseenPrefix}${props.fullName.toLowerCase()}`,
       url: `https://github.com/${props.fullName}`,
       fullName: props.fullName,
       defaultBranch: null,
@@ -24,6 +26,11 @@ export class UnreadableDefaultBranch {
           ? `GitHub refused to show this repository to your token. ${singleSignOn}`
           : 'GitHub shows your token no such repository. It may be private beyond the token’s access, renamed or deleted.',
     };
+  }
+
+  /** Whether the repository is one {@link UnreadableDefaultBranch.repository} made up for a name GitHub would not show, so there is nothing of it to read. */
+  static isUnseen(repository: ActivityRepository): boolean {
+    return repository.externalId.startsWith(unseenPrefix);
   }
 
   static branchHidden(): string {

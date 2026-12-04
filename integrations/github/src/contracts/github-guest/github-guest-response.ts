@@ -121,7 +121,7 @@ const mergeableSchema = z
     mergeable === null ? 'unknown' : mergeable ? 'mergeable' : 'conflicting',
   );
 
-/** `GET /repos/{owner}/{repo}/pulls/{number}`: the open pull request as an activity record, with the head commit its checks are read on. */
+/** `GET /repos/{owner}/{repo}/pulls/{number}`: the pull request as an activity record, with the head commit its checks are read on. */
 export const githubGuestPullSchema = z
   .object({
     node_id: z.string().min(1),
@@ -130,6 +130,7 @@ export const githubGuestPullSchema = z
     html_url: webUrlSchema,
     state: z.enum(['open', 'closed']),
     merged: z.boolean().default(false),
+    merged_at: z.iso.datetime({ offset: true }).nullable().default(null),
     draft: z.boolean().default(false),
     mergeable: mergeableSchema,
     mergeable_state: activityMergeStateSchema.catch('unknown'),
@@ -190,7 +191,7 @@ export const githubGuestPullSchema = z
       },
       latestReviews: props.latestReviews,
       closingIssues: [],
-      mergedAt: null,
+      mergedAt: pull.merged_at,
       createdAt: pull.created_at,
       updatedAt: pull.updated_at,
     }),

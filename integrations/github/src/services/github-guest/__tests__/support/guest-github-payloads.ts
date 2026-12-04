@@ -52,14 +52,16 @@ export class GuestGithubPayloads {
     number: number;
     author: string;
     authorType?: string;
+    mergedAt?: string;
   }): GuestJson {
     return {
       node_id: props.nodeId,
       number: props.number,
       title: `pull ${String(props.number)}`,
       html_url: `https://github.com/${storefront}/pull/${String(props.number)}`,
-      state: 'open',
-      merged: false,
+      state: props.mergedAt === undefined ? 'open' : 'closed',
+      merged: props.mergedAt !== undefined,
+      merged_at: props.mergedAt ?? null,
       draft: false,
       mergeable: true,
       mergeable_state: 'blocked',
@@ -73,6 +75,27 @@ export class GuestGithubPayloads {
       requested_teams: [{ slug: 'storefront-reviewers' }],
       created_at: '2026-11-30T09:00:00Z',
       updated_at: '2026-12-01T09:00:00Z',
+    };
+  }
+
+  /** A release of `storefront`, published at `publishedAt`, or a draft when that is null. */
+  static release(props: {
+    nodeId: string;
+    tag: string;
+    createdAt: string;
+    publishedAt: string | null;
+    prerelease?: boolean;
+  }): GuestJson {
+    return {
+      node_id: props.nodeId,
+      name: props.tag === 'v0.0.0' ? '' : `Storefront ${props.tag}`,
+      tag_name: props.tag,
+      html_url: `https://github.com/${storefront}/releases/tag/${props.tag}`,
+      draft: props.publishedAt === null,
+      prerelease: props.prerelease ?? false,
+      created_at: props.createdAt,
+      published_at: props.publishedAt,
+      author: GuestGithubPayloads.person('grace-example'),
     };
   }
 

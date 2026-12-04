@@ -42,9 +42,15 @@ export const guestActivityQuerySchema = guestReadQuerySchema.extend({
     .describe(
       'Which default branches to read. Left out, no default branch is read.',
     ),
+  since: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe(
+      'The oldest merge or release worth reading, as an installation’s query says it. Left out, no merged pull request or release is read.',
+    ),
 });
 
-/** What one token shows of a person’s work in one organization, in the same shape an installation shows. Releases and merges, which the provider offers no way to read for a person, are empty; default branches are read only for the repositories the person watches. */
+/** What one token shows of a person’s work in one organization, in the same shape an installation shows. Default branches are read only for the repositories the person watches; merged pull requests are the person’s own, and releases are those of the repositories the read touched. */
 export const guestActivitySchema = activitySchema.extend({
   viewerLogin: z
     .string()

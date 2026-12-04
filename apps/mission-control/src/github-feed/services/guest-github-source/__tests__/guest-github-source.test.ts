@@ -67,6 +67,7 @@ describe('GuestGithubSource', () => {
         connectionId: guestId,
         organization: 'acme',
         token: guestFixtureToken,
+        since: '2026-11-24T12:00:00.000Z',
       },
     ]);
     expect(snapshot.viewerLogin).toBe('ada');
@@ -150,6 +151,52 @@ describe('GuestGithubSource default branch records', () => {
     expect(snapshot.records.repositories[0]).toMatchObject({
       defaultBranchState: 'success',
     });
+  });
+});
+
+describe('GuestGithubSource releases and merges', () => {
+  it('stores the releases and merged pull requests of a guest read as an installation’s read does, and what the release reads saw', async () => {
+    const { source, feed } = new Source();
+    feed.activity = {
+      ...feed.activity,
+      mergedPullRequests: [
+        GithubFeedFixtures.mergedPullRequest({
+          number: 9,
+          mergedAt: '2026-11-26T10:00:00Z',
+        }),
+      ],
+      releases: [
+        GithubFeedFixtures.release({
+          id: 'v1',
+          publishedAt: '2026-11-26T09:00:00Z',
+        }),
+      ],
+      releaseReads: [
+        {
+          repositoryId: 'R_app',
+          exhaustive: true,
+          returnedIds: ['REL_v1'],
+          oldestCreatedAt: '2026-11-26T09:00:00Z',
+        },
+      ],
+    };
+
+    const snapshot = await source.read(Source.target());
+
+    expect(snapshot.records.pullRequests).toContainEqual(
+      expect.objectContaining({ state: 'merged' }),
+    );
+    expect(snapshot.records.releases.map(({ nodeId }) => nodeId)).toEqual([
+      'REL_v1',
+    ]);
+    expect(snapshot.releaseReads).toEqual([
+      {
+        repositoryNodeId: 'R_app',
+        exhaustive: true,
+        returnedIds: ['REL_v1'],
+        oldestCreatedAt: '2026-11-26T09:00:00.000Z',
+      },
+    ]);
   });
 });
 
