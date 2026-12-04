@@ -20,7 +20,8 @@ export interface PullReviewAction {
 const unknownStateReason =
   'Dash couldn’t check whether you can review this pull request. Open it in GitHub to review.';
 
-const staleHeadReason =
+/** What the person is told when the head they reviewed is no longer the pull request's head. */
+export const staleHeadReason =
   'This pull request has new commits Dash hasn’t loaded yet. Reload to review the latest.';
 
 const actionCopy = [
@@ -93,6 +94,15 @@ export class PullReviewActions {
   get postsAs(): string | null {
     const login = this.review?.postsAs ?? null;
     return login === null ? null : `Posts as @${login}`;
+  }
+
+  /** The action of `kind`. */
+  action(kind: PullReviewKind): PullReviewAction {
+    const found = this.actions.find((candidate) => candidate.kind === kind);
+    if (found === undefined) {
+      throw new TypeError(`The review menu has no ${kind} action.`);
+    }
+    return found;
   }
 
   private reasonFor(

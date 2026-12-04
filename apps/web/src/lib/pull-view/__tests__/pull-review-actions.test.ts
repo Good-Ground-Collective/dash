@@ -87,6 +87,15 @@ describe('PullReviewActions', () => {
   });
 });
 
+describe('PullReviewActions lookup', () => {
+  it('finds the action of a kind', () => {
+    const action = Reviews.actions(Reviews.state()).action('comment');
+
+    expect(action.label).toBe('Comment');
+    expect(action.confirmTitle).toBe('Comment on acme-labs/api #405?');
+  });
+});
+
 describe('PullReviewActions when reviewing is unavailable', () => {
   it('says nothing about who it posts as when the login is unknown', () => {
     expect(

@@ -89,6 +89,32 @@ describe('PullReviewFlow', () => {
 });
 
 describe('PullReviewFlow problems', () => {
+  it('reports an unknown outcome in Mission Control’s words, apart from a refusal', async () => {
+    const flow = Clients.refusing({
+      status: 503,
+      code: 'REVIEW_OUTCOME_UNKNOWN',
+      message: 'Reload and check the reviews on the pull request.',
+    });
+
+    await expect(flow.post(input)).resolves.toEqual({
+      kind: 'unknown',
+      message: 'Reload and check the reviews on the pull request.',
+    });
+  });
+
+  it('treats a reused key as a fault of Dash, not something to show', async () => {
+    const flow = Clients.refusing({
+      status: 422,
+      code: 'REVIEW_KEY_REUSED',
+      message: 'internal detail',
+    });
+
+    await expect(flow.post(input)).resolves.toEqual({
+      kind: 'problem',
+      message: 'Dash couldn’t post your review. Try again.',
+    });
+  });
+
   it('gives a fixed message for a code it does not know', async () => {
     const flow = Clients.refusing({
       status: 500,

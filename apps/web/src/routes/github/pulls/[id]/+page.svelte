@@ -7,6 +7,7 @@
   import PullHeader from '#lib/pull-view-ui/PullHeader.svelte';
   import PullLinkedTicket from '#lib/pull-view-ui/PullLinkedTicket.svelte';
   import PullConversation from '#lib/pull-view-ui/PullConversation.svelte';
+  import PullReviewPanel from '#lib/pull-view-ui/PullReviewPanel.svelte';
   import PullReviewers from '#lib/pull-view-ui/PullReviewers.svelte';
   import type { PageProps } from './$types';
 
@@ -51,6 +52,9 @@
     </div>
   {:else}
     <PullHeader {view} titleId="pull-title" />
+    {#if view.isOpen}
+      <PullReviewPanel {view} review={data.review} />
+    {/if}
     <PullDescription {view} />
     <PullLinkedTicket {view} />
     <PullChecksPanel {view} />
