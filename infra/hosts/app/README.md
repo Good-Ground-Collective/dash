@@ -43,3 +43,8 @@ Control. Keep the old server identity available for rollback until verification
 passes. Remove the old certificate from the bundle and roll the app again.
 For a rebuilt database with a different DNS name, stage and test its identity
 before directing traffic there.
+
+The optional hybrid endpoint and its rolling switch and rollback are documented
+in the [database host runbook](../db/README.md#hybrid-tls-endpoint). An absent
+`transport` marker preserves the existing connection URL behavior; an invalid
+marker stops the application rather than silently selecting a transport.

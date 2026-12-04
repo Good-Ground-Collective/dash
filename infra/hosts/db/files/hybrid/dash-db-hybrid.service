@@ -1,0 +1,27 @@
+[Unit]
+Description=Verified hybrid TLS endpoint for PostgreSQL
+Requires=postgresql@18-main.service
+After=postgresql@18-main.service tailscaled.service
+PartOf=postgresql@18-main.service
+
+[Service]
+Type=notify
+User=dash-db-hybrid
+Group=dash-db-hybrid
+RootDirectory=/opt/dash-db-hybrid/rootfs
+RootDirectoryStartOnly=yes
+BindReadOnlyPaths=/etc/dash/db-hybrid/haproxy.cfg:/etc/haproxy/haproxy.cfg
+LoadCredential=db.pem:/etc/ssl/certs/ssl-cert-snakeoil.pem
+LoadCredential=db.pem.key:/etc/ssl/private/ssl-cert-snakeoil.key
+ExecStartPre=+/usr/local/sbin/dash-db-hybrid-admission guard
+ExecStart=/usr/local/sbin/haproxy -Ws -db -f /etc/haproxy/haproxy.cfg
+ExecStartPost=+/usr/local/sbin/dash-db-hybrid-admission enable
+ExecStopPost=+/usr/local/sbin/dash-db-hybrid-admission disable
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -10,6 +10,7 @@ export class DatabaseTlsEnvironment {
     .transform((directory, context) => {
       const hostnameFile = join(directory, 'hostname');
       const certificate = join(directory, 'server.pem');
+      const transportFile = join(directory, 'transport');
       let file = hostnameFile;
       try {
         const hostname = readFileSync(hostnameFile, 'utf8').trim();
@@ -23,7 +24,22 @@ export class DatabaseTlsEnvironment {
 
         file = certificate;
         accessSync(certificate, constants.R_OK);
-        return { hostname, certificate };
+        file = transportFile;
+        let transport: string | undefined;
+        try {
+          transport = readFileSync(transportFile, 'utf8').trim();
+        } catch (error) {
+          const result = z.object({ code: z.string() }).safeParse(error);
+          if (!result.success || result.data.code !== 'ENOENT') throw error;
+        }
+        if (transport !== undefined && transport !== 'hybrid') {
+          context.addIssue({
+            code: 'custom',
+            message: `${transportFile} has an invalid transport`,
+          });
+          return z.NEVER;
+        }
+        return { hostname, certificate, transport };
       } catch (error) {
         const result = z
           .object({ code: z.string().regex(/^[A-Z][A-Z0-9_]*$/u) })
@@ -50,6 +66,11 @@ export class DatabaseTlsEnvironment {
     url.searchParams.delete('host');
     url.searchParams.set('sslmode', 'verify-full');
     url.searchParams.set('sslrootcert', trust.certificate);
+    if (trust.transport === 'hybrid') {
+      url.port = '6432';
+      url.searchParams.delete('port');
+      url.searchParams.set('sslnegotiation', 'direct');
+    }
     return url.toString();
   }
 }

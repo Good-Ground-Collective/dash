@@ -226,3 +226,71 @@ When replacing the app host, stage its verified database trust first. Temporaril
 For an admission-only change, install the reviewed HBA file atomically, check `pg_hba_file_rules` for parse errors through the local postgres socket, then reload the cluster. A reload preserves existing sessions. Verify a new connection from the app, plaintext rejection, rejection from another source and a successful workflow. If validation fails, restore the previous file and reload through the local socket.
 
 If you also need to roll Mission Control back from v1.128.0 to v1.127.0 with its original deployment configuration, restore the previous admission rule first. The older client opens a plaintext Postgres connection over the tailnet. To reapply the restriction, roll the verified-TLS client forward, check a fresh connection, then reload the stricter HBA file.
+
+## Hybrid TLS endpoint
+
+The optional `dash-db-hybrid` service exposes PostgreSQL on the database's
+Tailscale address at port 6432. HAProxy requires TLS 1.3 on both connections.
+It requires X25519MLKEM768 from the application host and verifies the database
+certificate and DNS name on its connection to localhost. PostgreSQL still checks
+the Mission Control password. Port 5432 and local peer recovery remain
+available. The certificate and key stay on the database host and systemd loads
+them as service credentials.
+
+From an administrator machine with Docker, pinned SSH host keys and access to
+`dash-db`, run `infra/hosts/db/install-hybrid-endpoint.sh`. The installer
+exports the pinned linux/amd64 HAProxy 3.2.28 image into a root-owned root
+filesystem on the database host, with a root-owned 0755 root directory so the
+unprivileged service can traverse it; it does not require a database-host Docker
+daemon or run the full database provisioner. It checks the existing HBA before
+adding a runtime include, reloads PostgreSQL without restarting it, and starts
+the service. PostgreSQL’s Wants drop-in starts it after PostgreSQL and restarts
+with it. Its nftables guard restricts the proxy's loopback source address to
+the dedicated service UID. The service publishes admission after the guard is
+in place and HAProxy signals readiness. On stop it removes admission and reloads
+PostgreSQL before removing the guard. If reload fails the guard remains. The
+runtime admission disappears on reboot.
+
+Check `systemctl status dash-db-hybrid`, its journal and a fresh verified
+connection through port 6432 before moving clients. Confirm the negotiated
+TLS group and an application workflow, including DBOS, from the app host.
+The existing direct endpoint is the recovery path. The current certificate,
+its private key, the fixed hostname and both fixed Tailscale addresses must match
+this configuration; update and validate the configuration before replacing a
+host or rotating its identity. The proxy must be restarted to load a renewed
+certificate. Roll trust as described in the app runbook first.
+
+To roll forward, atomically publish the marker on the application host, then
+roll Mission Control using the normal deployment procedure, retaining the old
+container until health and workflow checks pass:
+
+```sh
+sudo sh -c 'printf "hybrid\n" > /etc/dash/db-tls/.transport.new && chmod 644 /etc/dash/db-tls/.transport.new && mv -f /etc/dash/db-tls/.transport.new /etc/dash/db-tls/transport'
+```
+
+New processes use port 6432 and direct TLS; already running pools retain their
+connections until restarted. Check fresh application and DBOS connections and
+workflow health after each roll. To return to direct, remove the marker and
+roll the clients again, then verify fresh connections to port 5432:
+
+```sh
+sudo rm -f /etc/dash/db-tls/transport
+```
+
+Only after clients have returned to direct may the service be retired with
+removing the PostgreSQL Wants drop-in, reloading systemd, and disabling and
+stopping the service:
+
+```sh
+sudo rm -f /etc/systemd/system/postgresql@18-main.service.d/60-dash-hybrid.conf
+sudo systemctl daemon-reload
+sudo systemctl disable --now dash-db-hybrid.service
+```
+
+Check the service log and confirm that `/run/dash-db-hybrid/pg_hba.conf` and the
+`inet dash_db_hybrid` nftables table are gone. If PostgreSQL failed to reload
+during stop, restore PostgreSQL and run
+`sudo /usr/local/sbin/dash-db-hybrid-admission disable` to retry cleanup after
+the service has stopped. The command waits for PostgreSQL to reload before
+removing the guard. A full database provision preserves the runtime include.
+Use the hybrid installer for an admission-only install.
