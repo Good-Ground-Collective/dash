@@ -14,7 +14,10 @@ describe('settingsGroups', () => {
       ]),
     ).toEqual([
       ['Account', ['Profile', 'Security']],
-      ['GitHub', ['Connections', 'Watched checks', 'Review bots']],
+      [
+        'GitHub',
+        ['Connections', 'Watched checks', 'Review bots', 'Ticket links'],
+      ],
       ['Jira', ['Sites']],
       ['Objectives', ['Status mapping']],
       ['Agents', ['Service accounts', 'Benches', 'Session summaries']],
