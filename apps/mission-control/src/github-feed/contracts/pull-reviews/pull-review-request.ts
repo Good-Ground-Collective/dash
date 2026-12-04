@@ -7,18 +7,27 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-export const pullReviewInputSchema = z
-  .object({
+import type { ConnectionKind } from '#src/github-feed/contracts/github-records.ts';
+
+const pullReviewFieldsSchema = z.object({
+  event: pullRequestReviewEventSchema,
+  body: pullRequestReviewBodySchema,
+  commitId: pullRequestReviewCommitShaSchema,
+  idempotencyKey: z
+    .uuid()
+    .describe(
+      'Kept across retries of the same attempt, while it is pending or answered REVIEW_OUTCOME_UNKNOWN. After any other failure a new key is needed to try again.',
+    ),
+});
+
+/** What a person sends to review a pull request. */
+export const pullReviewBodySchema =
+  pullReviewFieldsSchema.superRefine(reviewBodyValidator);
+
+export const pullReviewInputSchema = pullReviewFieldsSchema
+  .extend({
     userId: z.uuid(),
     id: z.string().min(1).describe('The GitHub node id the feed item carries.'),
-    event: pullRequestReviewEventSchema,
-    body: pullRequestReviewBodySchema,
-    commitId: pullRequestReviewCommitShaSchema,
-    idempotencyKey: z
-      .uuid()
-      .describe(
-        'Kept across retries of the same attempt, while it is pending or answered REVIEW_OUTCOME_UNKNOWN. After any other failure a new key is needed to try again.',
-      ),
   })
   .superRefine(reviewBodyValidator);
 
@@ -39,3 +48,10 @@ export const pullReviewResultSchema = z.object({
 
 export type PullReviewInput = z.input<typeof pullReviewInputSchema>;
 export type PullReviewResult = z.infer<typeof pullReviewResultSchema>;
+
+/** What a submission knows beyond the HTTP answer: the connection that posted, and whether a key already used answered it. `connectionId` is null once the connection is gone. */
+export interface PostedPullReview extends PullReviewResult {
+  connectionId: string | null;
+  connectionKind: ConnectionKind;
+  replayed: boolean;
+}

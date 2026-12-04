@@ -60,6 +60,10 @@ const cachedPullDetailsReaderPropsSchema = z.object({
     .custom<Pick<GithubGuestVault, 'open'>>()
     .nullable()
     .describe('Null leaves guest connections unread.'),
+  cache: z
+    .custom<PullDetailsCache>()
+    .default(() => new PullDetailsCache())
+    .describe('Shared with whatever forgets a pull request after a review.'),
 });
 
 /**
@@ -79,7 +83,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
   private readonly owned: PullRequestDetailsReader | null;
   private readonly guest: GuestPullRequestDetailsReader | null;
   private readonly guestTokens: Pick<GithubGuestVault, 'open'> | null;
-  private readonly cache = new PullDetailsCache();
+  private readonly cache: PullDetailsCache;
 
   constructor(props: z.input<typeof cachedPullDetailsReaderPropsSchema>) {
     const valid = cachedPullDetailsReaderPropsSchema.parse(props);
@@ -88,6 +92,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     this.owned = valid.owned;
     this.guest = valid.guest;
     this.guestTokens = valid.guestTokens;
+    this.cache = valid.cache;
   }
 
   async read(props: { userId: string; id: string }): Promise<PullDetails> {
@@ -111,9 +116,10 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       };
     }
 
+    const startedAt = this.cache.startRead();
     try {
       const details = await this.readFromGithub(target, props.id);
-      this.cache.set({ credential, id: props.id, details });
+      this.cache.set({ credential, id: props.id, details, startedAt });
       return {
         ...details,
         id: props.id,
@@ -198,6 +204,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     targets: PullDetailsRepository;
     ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
+    cache?: PullDetailsCache;
   }): CachedPullDetailsReader {
     const github = ({ integration }: { integration: { provider: string } }) =>
       integration.provider === 'github';
@@ -211,6 +218,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
         props.registry.offering(guestPullRequestDetailsCapability).find(github)
           ?.implementation ?? null,
       guestTokens: props.guestTokens,
+      cache: props.cache,
     });
   }
 }

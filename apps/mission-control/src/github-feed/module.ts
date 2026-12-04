@@ -36,6 +36,10 @@ import {
   type ReviewTargetRepository,
 } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import {
+  DrizzlePullReviewSubmissionRepository,
+  type PullReviewSubmissionRepository,
+} from '#src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts';
+import {
   DrizzleReviewSnoozeRepository,
   type ReviewSnoozeRepository,
 } from '#src/github-feed/repositories/review-snoozes/review-snooze-repository.ts';
@@ -85,6 +89,7 @@ const githubFeedModulePropsSchema = z.object({
   syncRequests: z.custom<SyncRequestRepository>(),
   watchedChecks: z.custom<WatchedChecksRepository>(),
   reviewSnoozes: z.custom<ReviewSnoozeRepository>(),
+  pullReviewSubmissions: z.custom<PullReviewSubmissionRepository>(),
   connectionOwnership: z.custom<GithubConnectionOwnership>(),
   reviewBots: z.custom<ReviewBotRepository>(),
   ticketLinkRules: z.custom<TicketLinkRuleRepository>(),
@@ -102,13 +107,17 @@ const githubFeedModulePropsSchema = z.object({
       'The normalised login of the review bot a connection with no list of its own reviews by.',
     ),
   ownedGithub: z
-    .custom<() => Pick<OwnedConnections, 'userGrant'> | undefined>()
+    .custom<
+      () => Pick<OwnedConnections, 'userGrant' | 'writeAsPerson'> | undefined
+    >()
     .default(() => () => undefined)
     .describe(
       'The GitHub owned connections, once the connections module exists. Undefined until then.',
     ),
   guestTokens: z
-    .custom<Pick<GithubGuestVault, 'open' | 'reviewAccess'>>()
+    .custom<
+      Pick<GithubGuestVault, 'open' | 'reviewAccess' | 'recordReviewAccess'>
+    >()
     .nullable()
     .default(null)
     .describe(
@@ -119,7 +128,7 @@ const githubFeedModulePropsSchema = z.object({
 /**
  * The GitHub feed: tables every kind of connection writes into, a reconcile that keeps
  * them fresh, `GET /integrations/github/feed`, the routes that choose which checks the feed watches, and
- * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection, and `GET /integrations/github/pulls/:id/review-state`, which answers whether the person can review it and as which login. Owned connections are read through the
+ * `GET /integrations/github/check-jobs/:jobId`, which reads a failing check's log from GitHub when asked, and `GET /integrations/github/pulls/:id`, which reads a pull request's conversation, reviewers and closing issues the same way, through an owned or a guest connection, and `GET /integrations/github/pulls/:id/review-state`, which answers whether the person can review it and as which login, and `POST /integrations/github/pulls/:id/reviews`, which posts their review. Owned connections are read through the
  * GitHub integration's activity feed, and without the App configured there is nothing to read
  * there. Guest connections are read through its guest activity feed with the token their owner gave.
  * Webhook events the feed shows read their connection again within seconds. Each read also
@@ -175,7 +184,6 @@ export class GithubFeedModule
     const routeSets = GithubFeedRoutes.for({
       ...props,
       workflows: this.workflows,
-      guestWorkflows: this.guestWorkflows,
     });
     this.plugin = async (app) => {
       for (const routeSet of routeSets) {
@@ -230,6 +238,7 @@ export class GithubFeedModule
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
       reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
+      pullReviewSubmissions: new DrizzlePullReviewSubmissionRepository(props),
       connectionOwnership: new DrizzleGithubConnectionOwnership(props),
       reviewBots: new DrizzleReviewBotRepository(props),
       ticketLinkRules: new DrizzleTicketLinkRuleRepository(props),
