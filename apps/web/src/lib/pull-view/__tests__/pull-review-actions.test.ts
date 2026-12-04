@@ -83,7 +83,9 @@ describe('PullReviewActions', () => {
       'Request changes on acme-labs/api #405?',
       'Comment on acme-labs/api #405?',
     ]);
-    expect(reviews.postsAs).toBe('Posts as @ada-example');
+    expect(reviews.postsAs).toBe(
+      'Posts as @ada-example. GitHub shows it as yours, with no Dash badge.',
+    );
   });
 });
 

@@ -93,7 +93,9 @@ export class PullReviewActions {
   /** Such as “Posts as @ada-example”. `null` when Mission Control does not know the login. */
   get postsAs(): string | null {
     const login = this.review?.postsAs ?? null;
-    return login === null ? null : `Posts as @${login}`;
+    return login === null
+      ? null
+      : `Posts as @${login}. GitHub shows it as yours, with no Dash badge.`;
   }
 
   /** The action of `kind`. */

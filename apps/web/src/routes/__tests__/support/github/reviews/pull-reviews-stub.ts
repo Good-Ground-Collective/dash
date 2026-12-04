@@ -160,7 +160,7 @@ export class PullReviewsStub {
     ) {
       return PullReviewsStub.notAllowed(
         'guest-token-missing-permission',
-        'Your guest token can’t review pull requests. Replace it with one that has Pull requests: write.',
+        'Your guest token for acme can’t post reviews. Check it has the repo scope and is authorized for acme single sign-on, then remove it in Settings and add it again.',
       );
     }
     return null;
@@ -198,7 +198,7 @@ export class PullReviewsStub {
         status: 403,
         code: 'REVIEW_NOT_PERMITTED',
         message:
-          'GitHub refused the review because your guest token lacks Pull requests: write. Replace the token in Settings, then try again.',
+          'Your guest token for acme can’t post reviews. Check it has the repo scope and is authorized for acme single sign-on, then remove it in Settings and add it again.',
       });
     }
     if (commitId !== this.headSha || body.includes('stale')) {

@@ -63,7 +63,7 @@ export class ReviewNotPermittedError extends Error {
     super(
       props.via === 'installation'
         ? `The Dash GitHub App can't write pull requests in ${props.owner}. An organization owner can grant Pull requests: write.`
-        : `Your guest token for ${props.owner} can't post reviews. Give it Pull requests: Read and write in GitHub, then remove it and add it again in Settings.`,
+        : `Your guest token for ${props.owner} can't post reviews. Check it has the repo scope and is authorized for ${props.owner} single sign-on, then remove it in Settings and add it again.`,
       { cause: props.cause },
     );
   }

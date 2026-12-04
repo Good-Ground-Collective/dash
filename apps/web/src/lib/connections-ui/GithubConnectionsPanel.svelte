@@ -55,8 +55,8 @@
   <header>
     <h2 id="connections-title">Connections</h2>
     <p class="muted">
-      GitHub accounts Dash reads through the app you installed. Access is
-      read-only.
+      GitHub accounts Dash reads through the app you installed. Dash also posts
+      the reviews you submit through it.
     </p>
   </header>
 

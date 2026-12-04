@@ -23,7 +23,7 @@ const copy: ReadonlyMap<string, RowCopy> = new Map([
     'connectGitHub',
     {
       title: 'Connect GitHub',
-      body: 'Choose which accounts Dash can read. Access is read-only.',
+      body: 'Choose which accounts Dash can read. Dash reads through the app and posts the reviews you submit.',
       action: { label: 'Connect GitHub', href: connectGithubPath },
     },
   ],

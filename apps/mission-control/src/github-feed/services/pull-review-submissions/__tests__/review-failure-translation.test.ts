@@ -169,7 +169,8 @@ describe('ReviewFailureTranslation of guest token failures', () => {
     ).rejects.toMatchObject({
       statusCode: 403,
       code: 'REVIEW_NOT_PERMITTED',
-      message: expect.stringContaining('guest token'),
+      message:
+        "Your guest token for acme-labs can't post reviews. Check it has the repo scope and is authorized for acme-labs single sign-on, then remove it in Settings and add it again.",
     });
     expect(setup.guestTokens.recorded).toEqual([
       { connectionId, access: 'missing' },
