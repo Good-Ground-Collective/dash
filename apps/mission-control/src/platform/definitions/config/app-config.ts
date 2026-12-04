@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { DatabaseTlsEnvironment } from '#src/platform/definitions/config/database-tls-environment.ts';
+import { DatabaseTlsEnvironment } from '#src/platform/definitions/database-tls/database-tls-environment.ts';
 import { GithubGuestTokenEnvironment } from '#src/platform/definitions/config/github-guest-token-environment.ts';
 import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
 import {
