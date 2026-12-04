@@ -5,14 +5,15 @@ import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.t
 import {
   FakeOwnedWriter,
   FakeReviewWriter,
-  RecordingGuestTokens,
 } from '#src/github-feed/__tests__/support/pull-reviews/fake-review-writers.ts';
 import { InMemoryPullReviewSubmissions } from '#src/github-feed/__tests__/support/pull-reviews/in-memory-pull-review-submissions.ts';
 import {
   connectionId,
   PullReviewStateSetup,
+  reviewHeadSha,
 } from '#src/github-feed/__tests__/support/pull-reviews/pull-review-state-setup.ts';
-import type { PullReviewInput } from '#src/github-feed/contracts/pull-reviews/pull-review-submissions.ts';
+import { RecordingGuestTokens } from '#src/github-feed/__tests__/support/pull-reviews/recording-guest-tokens.ts';
+import type { PullReviewInput } from '#src/github-feed/contracts/pull-reviews/pull-review-request.ts';
 import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
 import { RecordedPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import {
@@ -91,7 +92,7 @@ export class PullReviewSubmissionsSetup {
       id: 'PR_7',
       event: 'APPROVE',
       body: 'Looks good.',
-      commitId: 'sha7',
+      commitId: reviewHeadSha,
       idempotencyKey: firstKey,
       ...overrides,
     };

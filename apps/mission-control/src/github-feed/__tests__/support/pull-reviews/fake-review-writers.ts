@@ -7,7 +7,6 @@ import type {
 } from '@dash/integrations-core';
 
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
-import { FakeGuestTokens } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 
 export const postedReview: SubmittedPullRequestReview = {
   id: '99',
@@ -56,19 +55,5 @@ export class FakeOwnedWriter implements Pick<
       throw this.failure;
     }
     return props.write('synthetic-user-token');
-  }
-}
-
-/** Guest tokens that also record what a review attempt taught about the token's review access. */
-export class RecordingGuestTokens extends FakeGuestTokens {
-  readonly recorded: { connectionId: string; access: 'granted' | 'missing' }[] =
-    [];
-
-  async recordReviewAccess(props: {
-    connectionId: string;
-    access: 'granted' | 'missing';
-  }): Promise<void> {
-    await Promise.resolve();
-    this.recorded.push(props);
   }
 }

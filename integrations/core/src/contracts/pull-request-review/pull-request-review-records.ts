@@ -10,26 +10,31 @@ export const pullRequestReviewEventSchema = z
   .enum(['APPROVE', 'REQUEST_CHANGES', 'COMMENT'])
   .describe('What the person decides. Always sent, never left to a default.');
 
+export const pullRequestReviewBodySchema = z
+  .string()
+  .max(65_536)
+  .optional()
+  .describe(
+    'Required, and not blank, to request changes or comment. Optional to approve.',
+  );
+
+export const pullRequestReviewCommitShaSchema = z
+  .string()
+  .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/u)
+  .describe(
+    'The head commit the person saw, so an approval never covers commits pushed after.',
+  );
+
 const reviewFieldsSchema = z.object({
   repository: repositoryFullNameSchema,
   number: pullRequestNumberSchema,
   event: pullRequestReviewEventSchema,
-  body: z
-    .string()
-    .max(65_536)
-    .optional()
-    .describe(
-      'Required, and not blank, to request changes or comment. Optional to approve.',
-    ),
-  commitSha: z
-    .string()
-    .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/u)
-    .describe(
-      'The head commit the person saw, so an approval never covers commits pushed after.',
-    ),
+  body: pullRequestReviewBodySchema,
+  commitSha: pullRequestReviewCommitShaSchema,
 });
 
-function reviewBodyValidator(
+/** Refuses a review that requests changes or comments without a body, on `['body']`. */
+export function reviewBodyValidator(
   submission: { event: string; body?: string | undefined },
   context: z.RefinementCtx,
 ): void {

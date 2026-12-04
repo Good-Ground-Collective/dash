@@ -19,7 +19,6 @@ import {
 export class StoredReviewFailure {
   static of(row: PullReviewSubmissionRow): Error {
     const owner = row.repository.split('/')[0] ?? row.repository;
-    const cause = undefined;
 
     switch (row.errorCode) {
       case 'GITHUB_AUTHORIZE_AGAIN':
@@ -30,11 +29,11 @@ export class StoredReviewFailure {
           owner,
         });
       case 'PULL_REQUEST_FORBIDDEN':
-        return new PullRequestForbiddenError({ cause });
+        return new PullRequestForbiddenError({ cause: undefined });
       case 'PULL_REQUEST_NOT_FOUND':
         return new PullRequestUnknownError({ id: row.pullRequestId });
       case 'PULL_REQUEST_RATE_LIMITED':
-        return new PullRequestRateLimitedError({ cause });
+        return new PullRequestRateLimitedError({ cause: undefined });
       case 'REVIEW_REFUSED':
         return new ReviewRefusedError({
           message: 'GitHub did not take this review.',
@@ -42,11 +41,11 @@ export class StoredReviewFailure {
       case 'REVIEW_OWN_PULL_REQUEST':
         return new ReviewOwnPullRequestError();
       case 'GUEST_TOKEN_REJECTED':
-        return new PullRequestGuestTokenRejectedError({ cause });
+        return new PullRequestGuestTokenRejectedError({ cause: undefined });
       case 'GUEST_TOKEN_UNREADABLE':
         return new PullRequestGuestTokenUnreadableError();
       case 'PULL_REQUEST_UNAVAILABLE':
-        return new PullRequestUnavailableError({ cause });
+        return new PullRequestUnavailableError({ cause: undefined });
       default:
         return new ReviewOutcomeUnknownError();
     }

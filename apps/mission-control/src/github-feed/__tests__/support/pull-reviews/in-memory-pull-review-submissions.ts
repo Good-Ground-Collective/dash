@@ -10,6 +10,7 @@ import type { PullReviewSubmissionRepository } from '#src/github-feed/repositori
 /** Review submission records held in memory, in the order they began. */
 export class InMemoryPullReviewSubmissions implements PullReviewSubmissionRepository {
   readonly rows: PullReviewSubmissionRow[] = [];
+  finishFailure: Error | null = null;
 
   async begin(
     props: BeginPullReviewSubmissionProps,
@@ -39,6 +40,9 @@ export class InMemoryPullReviewSubmissions implements PullReviewSubmissionReposi
 
   async finish(props: FinishPullReviewSubmissionProps): Promise<boolean> {
     await Promise.resolve();
+    if (this.finishFailure !== null) {
+      throw this.finishFailure;
+    }
     const row = this.rows.find(
       (candidate) =>
         candidate.id === props.id && candidate.userId === props.userId,

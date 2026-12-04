@@ -18,7 +18,7 @@ import {
   pullReviewInputSchema,
   type PullReviewInput,
   type PullReviewResult,
-} from '#src/github-feed/contracts/pull-reviews/pull-review-submissions.ts';
+} from '#src/github-feed/contracts/pull-reviews/pull-review-request.ts';
 import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
 import {
   PullRequestGuestTokenUnreadableError,
@@ -35,6 +35,7 @@ import {
   type CodedError,
   ReviewFailureTranslation,
 } from '#src/github-feed/services/pull-review-submissions/review-failure-translation.ts';
+import { AfterAnswer } from '#src/github-feed/services/pull-review-submissions/after-answer.ts';
 import { ReviewReplay } from '#src/github-feed/services/pull-review-submissions/review-replay.ts';
 import {
   type PullReviewThrottle,
@@ -42,7 +43,7 @@ import {
 } from '#src/github-feed/services/pull-review-throttle/pull-review-throttle.ts';
 
 export interface PullReviewSubmissions {
-  /** Posts the review and records it. A key already used answers from its recorded review without calling GitHub. Rejects with `PullRequestUnknownError` for a pull request outside the person's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call, and `ReviewInProgressError` for a key whose review is still being posted. Once GitHub is called, every failure is recorded and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
+  /** Posts the review and records it. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, or `ReviewInProgressError`, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Rejects with `PullRequestUnknownError` for a pull request outside the person's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call, and `ReviewInProgressError` for a key whose review is still being posted. Once GitHub is called, every failure is recorded and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
   submit(input: PullReviewInput): Promise<PullReviewResult>;
 }
 
@@ -123,7 +124,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       idempotencyKey: input.idempotencyKey,
     });
     if (earlier !== null) {
-      return ReviewReplay.answer(earlier);
+      return ReviewReplay.answer(earlier, input);
     }
 
     if (target.state !== 'open') {
@@ -157,7 +158,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       requestedAt: new Date(),
     });
     if (replayed) {
-      return ReviewReplay.answer(row);
+      return ReviewReplay.answer(row, input);
     }
 
     return this.post(target, input, row);
@@ -179,16 +180,19 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       throw await this.fail(target, row, failure);
     }
 
-    await this.submissions.finish({
-      userId: input.userId,
-      id: row.id,
-      finishedAt: new Date(),
-      outcome: {
-        status: 'submitted',
-        githubReviewId: review.id,
-        githubReviewUrl: review.url,
-      },
-    });
+    const finishedAt = new Date();
+    await AfterAnswer.bestEffort(async () =>
+      this.submissions.finish({
+        userId: input.userId,
+        id: row.id,
+        finishedAt,
+        outcome: {
+          status: 'submitted',
+          githubReviewId: review.id,
+          githubReviewUrl: review.url,
+        },
+      }),
+    );
     await this.rememberGuestAccess(target, 'granted');
 
     return {
@@ -196,7 +200,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       event: input.event,
       state: review.state,
       url: review.url,
-      submittedAt: review.submittedAt,
+      submittedAt: finishedAt.toISOString(),
       postedAs: row.postedAs,
     };
   }
@@ -247,12 +251,14 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     error: Error,
   ): Promise<CodedError> {
     const translated = ReviewFailureTranslation.of(error, target);
-    await this.submissions.finish({
-      userId: row.userId,
-      id: row.id,
-      finishedAt: new Date(),
-      outcome: { status: 'failed', errorCode: translated.code },
-    });
+    await AfterAnswer.bestEffort(async () =>
+      this.submissions.finish({
+        userId: row.userId,
+        id: row.id,
+        finishedAt: new Date(),
+        outcome: { status: 'failed', errorCode: translated.code },
+      }),
+    );
     if (
       error instanceof ProviderReviewForbiddenError &&
       error.missingPermission
@@ -269,10 +275,12 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     if (target.kind !== 'guest') {
       return;
     }
-    await this.guestTokens?.recordReviewAccess({
-      connectionId: target.connectionId,
-      access,
-    });
+    await AfterAnswer.bestEffort(async () =>
+      this.guestTokens?.recordReviewAccess({
+        connectionId: target.connectionId,
+        access,
+      }),
+    );
   }
 
   private async postedAsFor(

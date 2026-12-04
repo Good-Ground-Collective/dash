@@ -7,6 +7,7 @@ import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/revie
 import { ReadPullReviewState } from '#src/github-feed/services/pull-review-state/pull-review-state.ts';
 
 export const connectionId = '10000000-0000-4000-8000-000000000009';
+export const reviewHeadSha = '7'.repeat(40);
 
 /** A reader of pull request review state over fakes, and the targets it reads. */
 export class PullReviewStateSetup {
@@ -59,7 +60,7 @@ export class PullReviewStateSetup {
       number: 7,
       title: 'Change 7',
       nodeId: 'PR_7',
-      headSha: 'sha7',
+      headSha: reviewHeadSha,
       author: 'grace-example',
       state: 'open',
       ...overrides,

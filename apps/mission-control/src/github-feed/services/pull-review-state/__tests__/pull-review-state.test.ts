@@ -4,6 +4,7 @@ import { InMemoryLinkedAccountRepository } from '#src/connections/__tests__/supp
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import {
   connectionId,
+  reviewHeadSha,
   PullReviewStateSetup,
 } from '#src/github-feed/__tests__/support/pull-reviews/pull-review-state-setup.ts';
 import { PullRequestUnknownError } from '#src/github-feed/errors.ts';
@@ -28,7 +29,7 @@ describe('ReadPullReviewState', () => {
       pullRequestId: 'PR_7',
       connectionKind: 'owned',
       postsAs: 'ada-example',
-      headSha: 'sha7',
+      headSha: reviewHeadSha,
       actions: {
         approve: { allowed: true, reason: null },
         requestChanges: { allowed: true, reason: null },

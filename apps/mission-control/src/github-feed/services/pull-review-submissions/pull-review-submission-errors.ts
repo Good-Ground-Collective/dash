@@ -108,3 +108,16 @@ export class ReviewOutcomeUnknownError extends Error {
     );
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. The key was already used for a different review, so answering from it would hand back someone else's outcome. */
+export class ReviewKeyReusedError extends Error {
+  override name = 'ReviewKeyReusedError';
+  readonly statusCode = 422;
+  readonly code = 'REVIEW_KEY_REUSED';
+
+  constructor() {
+    super(
+      'This request key was already used for a different review. Start the review again.',
+    );
+  }
+}

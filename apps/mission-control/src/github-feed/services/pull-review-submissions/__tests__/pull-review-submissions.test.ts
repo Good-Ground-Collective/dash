@@ -4,6 +4,7 @@ import { GithubAuthorizeAgainError } from '#src/connections/errors.ts';
 import { postedReview } from '#src/github-feed/__tests__/support/pull-reviews/fake-review-writers.ts';
 import {
   connectionId,
+  reviewHeadSha,
   PullReviewStateSetup,
 } from '#src/github-feed/__tests__/support/pull-reviews/pull-review-state-setup.ts';
 import {
@@ -27,7 +28,7 @@ describe('RecordedPullReviewSubmissions posting as the person', () => {
         number: 7,
         event: 'APPROVE',
         body: 'Looks good.',
-        commitSha: 'sha7',
+        commitSha: reviewHeadSha,
       },
     ]);
     expect(setup.guestWriter.submissions).toEqual([]);
@@ -36,7 +37,7 @@ describe('RecordedPullReviewSubmissions posting as the person', () => {
       event: 'APPROVE',
       state: 'APPROVED',
       url: postedReview.url,
-      submittedAt: postedReview.submittedAt,
+      submittedAt: setup.records.rows[0]?.finishedAt?.toISOString(),
       postedAs: 'Ada-Example',
     });
     expect(setup.records.rows).toMatchObject([
@@ -44,7 +45,7 @@ describe('RecordedPullReviewSubmissions posting as the person', () => {
         status: 'submitted',
         postedAs: 'Ada-Example',
         connectionKind: 'owned',
-        commitId: 'sha7',
+        commitId: reviewHeadSha,
         githubReviewId: '99',
         githubReviewUrl: postedReview.url,
       },
@@ -111,7 +112,7 @@ describe('RecordedPullReviewSubmissions posting with a guest token', () => {
         number: 7,
         event: 'APPROVE',
         body: 'Looks good.',
-        commitSha: 'sha7',
+        commitSha: reviewHeadSha,
       },
     ]);
     expect(setup.ownedWriter.submissions).toEqual([]);
@@ -147,13 +148,35 @@ describe('RecordedPullReviewSubmissions posting with a guest token', () => {
   });
 });
 
+describe('RecordedPullReviewSubmissions refusing a commit that is no SHA', () => {
+  it.each(['sha7', 'G'.repeat(40), 'a'.repeat(39)])(
+    'rejects %s before any lookup',
+    async (commitId) => {
+      const setup = new PullReviewSubmissionsSetup();
+      const submitter = await setup.submitter();
+      setup.target = null;
+
+      await expect(
+        submitter.submit(PullReviewSubmissionsSetup.input({ commitId })),
+      ).rejects.toMatchObject({
+        issues: expect.arrayContaining([
+          expect.objectContaining({ path: ['commitId'] }),
+        ]),
+      });
+      setup.expectNoCallAndNoRecord();
+    },
+  );
+});
+
 describe('RecordedPullReviewSubmissions refusing a stale or closed pull request', () => {
   it('refuses a commit other than the stored head', async () => {
     const setup = new PullReviewSubmissionsSetup();
     const submitter = await setup.submitter();
 
     await expect(
-      submitter.submit(PullReviewSubmissionsSetup.input({ commitId: 'older' })),
+      submitter.submit(
+        PullReviewSubmissionsSetup.input({ commitId: 'a'.repeat(40) }),
+      ),
     ).rejects.toMatchObject({ statusCode: 409, code: 'REVIEW_HEAD_MOVED' });
     setup.expectNoCallAndNoRecord();
   });
@@ -183,7 +206,11 @@ describe('RecordedPullReviewSubmissions refusing a stale or closed pull request'
           body: ' ',
         }),
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      issues: expect.arrayContaining([
+        expect.objectContaining({ path: ['body'] }),
+      ]),
+    });
     setup.expectNoCallAndNoRecord();
   });
 });

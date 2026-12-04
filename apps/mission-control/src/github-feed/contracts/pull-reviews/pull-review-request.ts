@@ -1,6 +1,9 @@
 import {
+  pullRequestReviewBodySchema,
+  pullRequestReviewCommitShaSchema,
   pullRequestReviewEventSchema,
   pullRequestReviewStateSchema,
+  reviewBodyValidator,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
@@ -9,32 +12,15 @@ export const pullReviewInputSchema = z
     userId: z.uuid(),
     id: z.string().min(1).describe('The GitHub node id the feed item carries.'),
     event: pullRequestReviewEventSchema,
-    body: z
-      .string()
-      .max(65_536)
-      .optional()
-      .describe(
-        'Required, and not blank, to request changes or comment. Optional to approve.',
-      ),
-    commitId: z
-      .string()
-      .min(1)
-      .describe('The head commit the person saw when they decided.'),
+    body: pullRequestReviewBodySchema,
+    commitId: pullRequestReviewCommitShaSchema,
     idempotencyKey: z
       .uuid()
       .describe(
-        'One per review the person means to post, kept across retries.',
+        'Kept across retries of the same attempt, while it is pending or answered REVIEW_OUTCOME_UNKNOWN. After any other failure a new key is needed to try again.',
       ),
   })
-  .superRefine((input, context) => {
-    if (input.event !== 'APPROVE' && (input.body ?? '').trim() === '') {
-      context.addIssue({
-        code: 'custom',
-        path: ['body'],
-        message: 'A review that requests changes or comments needs a body.',
-      });
-    }
-  });
+  .superRefine(reviewBodyValidator);
 
 export const pullReviewResultSchema = z.object({
   submissionId: z.uuid(),
