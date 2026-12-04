@@ -18,7 +18,7 @@ export interface PullDetailsRepository {
 }
 
 export interface ReviewTargetRepository {
-  /** The pull request `pullRequestFor` finds, with the head commit, author and state it had when last synced. */
+  /** The pull request `pullRequestFor` finds, with the author and state it had when last synced. */
   reviewTargetFor(props: {
     connectedBy: string;
     nodeId: string;
@@ -46,6 +46,7 @@ export class DrizzlePullDetailsRepository
         repository: githubRepoTable.fullName,
         number: githubPullRequestTable.number,
         title: githubPullRequestTable.title,
+        headSha: githubPullRequestTable.headSha,
       })
       .from(githubPullRequestTable)
       .innerJoin(

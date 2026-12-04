@@ -182,6 +182,7 @@ describe('CachedPullDetailsReader forgetting during a read', () => {
             repository: 'acme/app',
             number: 1,
             title: 'Fix the badge',
+            headSha: 'c0ffee2',
           }),
       },
       ticketLinkRules: new InMemoryTicketLinkRules(),

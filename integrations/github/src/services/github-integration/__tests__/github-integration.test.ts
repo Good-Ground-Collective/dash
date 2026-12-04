@@ -6,9 +6,11 @@ import {
   customFieldsCapability,
   followableProjectsCapability,
   guestPullRequestDetailsCapability,
+  guestPullRequestDiffCapability,
   guestPullRequestReviewCapability,
   installationPermissionsCapability,
   pullRequestDetailsCapability,
+  pullRequestDiffCapability,
   pullRequestReviewCapability,
   sourceControlCapability,
   taskTrackerCapability,
@@ -44,6 +46,7 @@ describe('GithubIntegration', () => {
     taskTrackerCapability,
     checkJobLogsCapability,
     pullRequestDetailsCapability,
+    pullRequestDiffCapability,
     followableProjectsCapability,
     installationPermissionsCapability,
     pullRequestReviewCapability,
@@ -52,24 +55,6 @@ describe('GithubIntegration', () => {
 
     expect(integration.capability(capability)).toBeUndefined();
     expect(withApp.capability(capability)).toBeDefined();
-  });
-
-  it('offers guest pull request details with or without the App', () => {
-    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
-
-    expect(
-      integration.capability(guestPullRequestDetailsCapability),
-    ).toBeDefined();
-    expect(withApp.capability(guestPullRequestDetailsCapability)).toBeDefined();
-  });
-
-  it('offers guest pull request reviews with or without the App', () => {
-    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
-
-    expect(
-      integration.capability(guestPullRequestReviewCapability),
-    ).toBeDefined();
-    expect(withApp.capability(guestPullRequestReviewCapability)).toBeDefined();
   });
 
   it('offers nothing else', () => {
@@ -83,5 +68,36 @@ describe('GithubIntegration', () => {
         .capability(sourceControlCapability)
         ?.getCheckRollup({ pullRequestId: 'PR_1' }),
     ).resolves.toBeNull();
+  });
+});
+
+describe('GithubIntegration guest capabilities', () => {
+  const integration = new GithubIntegration({ id: 'github-acme' });
+
+  it('offers guest pull request details with or without the App', () => {
+    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
+
+    expect(
+      integration.capability(guestPullRequestDetailsCapability),
+    ).toBeDefined();
+    expect(withApp.capability(guestPullRequestDetailsCapability)).toBeDefined();
+  });
+
+  it('offers guest pull request diffs with or without the App', () => {
+    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
+
+    expect(
+      integration.capability(guestPullRequestDiffCapability),
+    ).toBeDefined();
+    expect(withApp.capability(guestPullRequestDiffCapability)).toBeDefined();
+  });
+
+  it('offers guest pull request reviews with or without the App', () => {
+    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
+
+    expect(
+      integration.capability(guestPullRequestReviewCapability),
+    ).toBeDefined();
+    expect(withApp.capability(guestPullRequestReviewCapability)).toBeDefined();
   });
 });

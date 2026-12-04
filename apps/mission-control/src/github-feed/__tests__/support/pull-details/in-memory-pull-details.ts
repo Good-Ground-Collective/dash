@@ -24,9 +24,24 @@ export class InMemoryPullDetails
     if (found === null) {
       return null;
     }
-    const { connectionId, kind, installationId, repository, number, title } =
-      found;
-    return { connectionId, kind, installationId, repository, number, title };
+    const {
+      connectionId,
+      kind,
+      installationId,
+      repository,
+      number,
+      title,
+      headSha,
+    } = found;
+    return {
+      connectionId,
+      kind,
+      installationId,
+      repository,
+      number,
+      title,
+      headSha,
+    };
   }
 
   async reviewTargetFor(props: {
