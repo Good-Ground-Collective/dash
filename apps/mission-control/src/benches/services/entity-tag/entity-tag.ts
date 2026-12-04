@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import type { BenchConfig } from '@good-ground-collective/agentic-communication-standards';
+import type { core } from 'zod';
 
-/** The ETag of a bench's config, so a daemon that sends it back in `If-None-Match` learns that nothing changed. */
+/** The ETag of a polled answer, such as a bench's config or a person's I’m away, so a caller that sends it back in `If-None-Match` learns that nothing changed. */
 export class EntityTag {
   /** A strong ETag from the payload alone, because every `bench.config` message carries a new id and time. */
-  static of(payload: BenchConfig['payload']): string {
+  static of(payload: core.util.JSONType): string {
     const digest = createHash('sha256')
       .update(JSON.stringify(payload))
       .digest('hex')

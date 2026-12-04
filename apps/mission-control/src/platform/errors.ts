@@ -14,6 +14,28 @@ export class WorkflowRuntimeError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. */
+export class UnsupportedWriteMediaTypeError extends Error {
+  override name = 'UnsupportedWriteMediaTypeError';
+  readonly statusCode = 415;
+  readonly code = 'JSON_REQUIRED';
+
+  constructor() {
+    super('Send this write as application/json.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class UntrustedOriginError extends Error {
+  override name = 'UntrustedOriginError';
+  readonly statusCode = 403;
+  readonly code = 'ORIGIN_NOT_TRUSTED';
+
+  constructor() {
+    super('This write did not come from a Dash web origin.');
+  }
+}
+
 /** A schema whose largest JSON can't be bounded, such as one with an array and no `maxItems`. */
 export class UnboundedJsonSchemaError extends Error {
   override name = 'UnboundedJsonSchemaError';
