@@ -1,0 +1,133 @@
+package standards
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+type mailboxCases struct {
+	Roots []struct {
+		Description string            `json:"description"`
+		Env         map[string]string `json:"env"`
+		Home        string            `json:"home"`
+		Root        string            `json:"root"`
+	} `json:"roots"`
+	Stems []struct {
+		SessionID string `json:"sessionId"`
+		Stem      string `json:"stem"`
+	} `json:"stems"`
+	Sessions []struct {
+		Env                   map[string]string `json:"env"`
+		Home                  string            `json:"home"`
+		SessionID             string            `json:"sessionId"`
+		EnvelopeID            string            `json:"envelopeId"`
+		QuestionID            string            `json:"questionId"`
+		SessionDirectory      string            `json:"sessionDirectory"`
+		OutboxFile            string            `json:"outboxFile"`
+		AnswerFile            string            `json:"answerFile"`
+		SessionDescriptorFile string            `json:"sessionDescriptorFile"`
+	} `json:"sessions"`
+}
+
+func loadMailboxCases(t *testing.T) mailboxCases {
+	t.Helper()
+
+	data, err := os.ReadFile(filepath.Join("..", "fixtures", "mailbox", "paths.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases mailboxCases
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+
+	return cases
+}
+
+func lookup(env map[string]string) func(string) string {
+	return func(name string) string { return env[name] }
+}
+
+func TestMailboxRoot(t *testing.T) {
+	for _, c := range loadMailboxCases(t).Roots {
+		t.Run(c.Description, func(t *testing.T) {
+			got, err := MailboxRoot(lookup(c.Env), c.Home)
+			if err != nil {
+				t.Fatalf("MailboxRoot(%v, %q) failed: %v", c.Env, c.Home, err)
+			}
+			if got != c.Root {
+				t.Errorf("MailboxRoot(%v, %q) = %q, want %q", c.Env, c.Home, got, c.Root)
+			}
+		})
+	}
+}
+
+func TestMailboxRootWithoutAbsoluteHome(t *testing.T) {
+	_, err := MailboxRoot(lookup(nil), "")
+	if !errors.Is(err, ErrNoMailboxRoot) {
+		t.Errorf("MailboxRoot(empty environment, no home) error = %v, want ErrNoMailboxRoot", err)
+	}
+}
+
+func TestSessionStem(t *testing.T) {
+	for _, c := range loadMailboxCases(t).Stems {
+		t.Run(c.SessionID, func(t *testing.T) {
+			if got := SessionStem(c.SessionID); got != c.Stem {
+				t.Errorf("SessionStem(%q) = %q, want %q", c.SessionID, got, c.Stem)
+			}
+		})
+	}
+}
+
+func TestSessionPaths(t *testing.T) {
+	for _, c := range loadMailboxCases(t).Sessions {
+		t.Run(c.SessionID, func(t *testing.T) {
+			root, err := MailboxRoot(lookup(c.Env), c.Home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			directory, err := SessionDirectory(root, c.SessionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			outbox, err := OutboxFile(directory, c.EnvelopeID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			answer, err := AnswerFile(directory, c.QuestionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if directory != c.SessionDirectory {
+				t.Errorf("SessionDirectory(%q, %q) = %q, want %q", root, c.SessionID, directory, c.SessionDirectory)
+			}
+			if outbox != c.OutboxFile {
+				t.Errorf("OutboxFile(%q, %q) = %q, want %q", directory, c.EnvelopeID, outbox, c.OutboxFile)
+			}
+			if answer != c.AnswerFile {
+				t.Errorf("AnswerFile(%q, %q) = %q, want %q", directory, c.QuestionID, answer, c.AnswerFile)
+			}
+			if got := SessionDescriptorFile(directory); got != c.SessionDescriptorFile {
+				t.Errorf("SessionDescriptorFile(%q) = %q, want %q", directory, got, c.SessionDescriptorFile)
+			}
+		})
+	}
+}
+
+func TestMailboxRefusesIDsThatCouldLeaveTheFolder(t *testing.T) {
+	if _, err := SessionDirectory("/state", ""); !errors.Is(err, ErrInvalidMailboxID) {
+		t.Errorf("SessionDirectory with an empty session id error = %v, want ErrInvalidMailboxID", err)
+	}
+	for _, id := range []string{"", "../escape", "a/b"} {
+		if _, err := OutboxFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("OutboxFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+		if _, err := AnswerFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("AnswerFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+	}
+}
