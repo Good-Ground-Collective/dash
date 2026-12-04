@@ -60,12 +60,6 @@ export interface ReachNotice {
   text: string;
 }
 
-/** What a connection says about how far its last read reached into the repositories the rules cover. */
-export interface ReachNotice {
-  connection: ConnectionLabel;
-  text: string;
-}
-
 export interface FilterOption {
   filter: RepositoryFilter;
   label: string;
