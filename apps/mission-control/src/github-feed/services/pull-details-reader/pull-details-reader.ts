@@ -116,9 +116,10 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       };
     }
 
+    const startedAt = this.cache.startRead();
     try {
       const details = await this.readFromGithub(target, props.id);
-      this.cache.set({ credential, id: props.id, details });
+      this.cache.set({ credential, id: props.id, details, startedAt });
       return {
         ...details,
         id: props.id,

@@ -1,9 +1,6 @@
-import { vi } from 'vitest';
-
 import {
   adaId,
   GithubFeedFixtures,
-  guestId,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
@@ -55,54 +52,5 @@ export class ReviewRequests {
     };
     await harness.module.reconcile.syncConnection({ connectionId: ownedId });
     return harness;
-  }
-}
-
-/** Ada, whose only way to pull request 1 is a guest connection. */
-export class GuestReviewers {
-  static async reviewer(): Promise<GithubFeedHarness> {
-    const harness = new GithubFeedHarness({ guests: true });
-    ServedGithubFeed.track(harness);
-    harness.guestTokens.tokens.set(guestId, {
-      organization: 'acme',
-      viewerLogin: 'ada-example',
-      token: 'synthetic',
-    });
-    harness.guestFeed.activity = {
-      ...GithubFeedFixtures.activity(),
-      viewerLogin: 'ada-example',
-      reviewRequests: [GithubFeedFixtures.pullRequest({ number: 1, headSha })],
-    };
-    harness.records.add(
-      GithubFeedFixtures.target({
-        connectionId: guestId,
-        kind: 'guest',
-        installationId: null,
-      }),
-    );
-    await harness.module.reconcile.syncConnection({ connectionId: guestId });
-    return harness;
-  }
-}
-
-/** Records which connection each review asked the reads to refresh, without starting a read. */
-export class ReconcileRequests {
-  readonly owned: string[] = [];
-  readonly guest: string[] = [];
-
-  constructor(harness: GithubFeedHarness) {
-    const workflows = harness.module['workflows'];
-    vi.spyOn(workflows, 'syncConnection').mockImplementation(
-      async ({ connectionId }) => {
-        await Promise.resolve();
-        this.owned.push(connectionId);
-      },
-    );
-    vi.spyOn(workflows, 'syncGuestConnection').mockImplementation(
-      async ({ connectionId }) => {
-        await Promise.resolve();
-        this.guest.push(connectionId);
-      },
-    );
   }
 }

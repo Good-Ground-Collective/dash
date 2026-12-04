@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
 import {
@@ -11,15 +11,16 @@ import { PullRequestRateLimitedError } from '#src/github-feed/errors.ts';
 import { PullReviewSubmitRoutes } from '#src/github-feed/exposures/pull-review-routes/pull-review-submit-routes.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
+import { GuestReviewers } from '#src/github-feed/exposures/pull-review-routes/__tests__/support/guest-reviewers.ts';
+import { ReconcileRequests } from '#src/github-feed/exposures/pull-review-routes/__tests__/support/reconcile-requests.ts';
 import {
-  GuestReviewers,
   headSha,
   reviewKey,
-  ReconcileRequests,
   ReviewRequests,
 } from '#src/github-feed/exposures/pull-review-routes/__tests__/support/review-requests.ts';
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await ServedGithubFeed.stopAll();
 });
 
@@ -47,7 +48,7 @@ describe('POST /integrations/github/pulls/:id/reviews through a guest connection
 describe('POST /integrations/github/pulls/:id/reviews asking for a read', () => {
   it('requests a read of the owned connection after an owned review', async () => {
     const harness = await ReviewRequests.reviewer();
-    const reads = new ReconcileRequests(harness);
+    const reads = new ReconcileRequests();
 
     await ReviewRequests.post({ harness });
 
@@ -57,7 +58,7 @@ describe('POST /integrations/github/pulls/:id/reviews asking for a read', () => 
 
   it('requests a read of the guest connection after a guest review', async () => {
     const harness = await GuestReviewers.reviewer();
-    const reads = new ReconcileRequests(harness);
+    const reads = new ReconcileRequests();
 
     await ReviewRequests.post({ harness });
 
