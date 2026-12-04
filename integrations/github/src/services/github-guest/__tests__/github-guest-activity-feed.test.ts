@@ -51,7 +51,7 @@ describe('GithubGuestActivityFeed what the person is involved in', () => {
     ]);
   });
 
-  it('reads no releases, default branches or merges, which are not about the person', async () => {
+  it('reads no releases, default branches or merges when the query asks for none', async () => {
     const activity = await new AcmeWidgetsGithub().read();
 
     expect(activity).toMatchObject({

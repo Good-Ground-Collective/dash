@@ -9,7 +9,6 @@ import {
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
-import type { GithubGuestCheck } from '#src/contracts/github-guest/github-guest-check-response.ts';
 import {
   githubGuestPullSchema,
   githubGuestRepositorySchema,
@@ -19,6 +18,10 @@ import {
   githubGuestWorkflowRunsSchema,
 } from '#src/contracts/github-guest/github-guest-response.ts';
 import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
+import {
+  GithubGuestActivityAssembly,
+  type PullRead,
+} from '#src/services/github-guest/activity-assembly/github-guest-activity-assembly.ts';
 import { GithubGuestCheckRecords } from '#src/services/github-guest/github-guest-check-records.ts';
 import {
   GithubGuestDefaultBranches,
@@ -29,6 +32,14 @@ import {
   type GuestHeadChecks,
 } from '#src/services/github-guest/head-checks/github-guest-head-checks.ts';
 import { GithubGuestOrganizationRepositories } from '#src/services/github-guest/default-branches/github-guest-organization-repositories.ts';
+import {
+  GithubGuestMergedPullRequests,
+  type GuestMergedPullRequests,
+} from '#src/services/github-guest/merged/github-guest-merged-pull-requests.ts';
+import {
+  GithubGuestReleases,
+  type GuestReleases,
+} from '#src/services/github-guest/releases/github-guest-releases.ts';
 import {
   GithubGuestReviewReader,
   type GuestReviewReader,
@@ -44,31 +55,27 @@ const githubGuestActivityFeedPropsSchema = z.object({
 
 type RouteParameters = Record<string, string | number>;
 
-interface PullRead {
-  pullRequest: ActivityPullRequest;
-  repository: ActivityRepository;
-  runs: ActivityRun[];
-  checks: GithubGuestCheck[];
-}
-
 /**
  * A person's work in one organization, read with their classic token and nothing else:
  * - the open pull requests that ask for their review (`review-requested:@me`);
  * - their own open pull requests (`author:@me is:open`);
  * - the open issues assigned to them (`assignee:@me is:open`);
  * - for each pull request, its head commit's check runs and statuses, and for their own, the workflow runs that failed on it;
- * - when the query names watched repositories or a rule that could cover some, those repositories' default branches, with their checks and workflow runs.
+ * - when the query names watched repositories or a rule that could cover some, those repositories' default branches, with their checks and workflow runs;
+ * - when the query has a `since`, their pull requests merged since then, and the releases published since then in the repositories the read touched.
  *
  * Every read is conditional, so what GitHub says has not changed costs none of the token's
- * rate limit. Nothing is installed on the organization and no webhook is used. A guest token
- * reads no releases or merges, and a pull request's review decision is not on the REST API,
- * so it reads as null.
+ * rate limit. Nothing is installed on the organization and no webhook is used. A pull
+ * request's review decision and the issues it closes are not on the REST API, so they read
+ * as null and none.
  */
 export class GithubGuestActivityFeed implements GuestActivityFeed {
   private readonly reads: GithubConditionalReads;
   private readonly reviews: GuestReviewReader;
   private readonly headChecks: GuestHeadChecks;
   private readonly defaultBranches: GuestDefaultBranches;
+  private readonly merged: GuestMergedPullRequests;
+  private readonly releases: GuestReleases;
 
   constructor(props: z.input<typeof githubGuestActivityFeedPropsSchema>) {
     this.reads = githubGuestActivityFeedPropsSchema.parse(props).reads;
@@ -81,6 +88,8 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         reads: this.reads,
       }),
     });
+    this.merged = new GithubGuestMergedPullRequests({ reads: this.reads });
+    this.releases = new GithubGuestReleases({ reads: this.reads });
   }
 
   async read(query: GuestActivityQuery): Promise<GuestActivity> {
@@ -99,45 +108,19 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
     });
     const issues = await this.issues({ query, items: assigned.items });
     const branches = await this.defaultBranches.read({ query });
-    const repositories = [
-      ...[...reviewPulls, ...authoredPulls].map(({ repository }) => repository),
-      ...issues.repositories,
-      ...branches.repositories,
-    ];
+    const merged = await this.merged.read({ query });
+    const found = { reviewPulls, authoredPulls, issues, branches, merged };
+    const releases = await this.releases.read({
+      query,
+      repositories: GithubGuestActivityAssembly.releaseCandidates(found),
+    });
 
-    return {
+    return GithubGuestActivityAssembly.assemble({
+      ...found,
       viewerLogin: viewer.login,
-      repositories: [
-        ...new Map(
-          repositories.map((repository) => [repository.externalId, repository]),
-        ).values(),
-      ],
-      reviewRequests: reviewPulls.map(({ pullRequest }) => pullRequest),
-      authoredPullRequests: authoredPulls.map(({ pullRequest }) => pullRequest),
-      mergedPullRequests: [],
-      releases: [],
-      releaseReads: [],
-      failedRuns: [
-        ...new Map(
-          [...authoredPulls.flatMap((pull) => pull.runs), ...branches.runs].map(
-            (run) => [run.externalId, run],
-          ),
-        ).values(),
-      ],
-      defaultBranches: branches.branches,
-      checks: [
-        ...authoredPulls.flatMap(({ pullRequest, checks }) =>
-          GithubGuestCheckRecords.failingChecks({ pullRequest, checks }),
-        ),
-        ...branches.checks,
-      ],
-      assignedIssues: issues.issues,
-      defaultBranchNotice: branches.notice,
-      truncated:
-        [review, authored, assigned].some(
-          ({ totalCount, items }) => totalCount > items.length,
-        ) || branches.truncated,
-    };
+      searches: { review, authored, assigned },
+      releases,
+    });
   }
 
   private async searches(query: GuestActivityQuery) {

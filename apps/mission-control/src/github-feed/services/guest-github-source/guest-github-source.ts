@@ -15,6 +15,7 @@ import {
 } from '#src/github-feed/errors.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
+import { recentActivityRetentionMs } from '#src/github-feed/definitions/feed-retention/feed-retention.ts';
 import { GuestDefaultBranchScope } from '#src/github-feed/services/guest-github-source/guest-default-branch-scope.ts';
 
 /**
@@ -22,7 +23,9 @@ import { GuestDefaultBranchScope } from '#src/github-feed/services/guest-github-
  * vault for the read only. The token acts as the person, so the login it reports decides
  * whose reviews, pull requests and issues count. What the person is involved in comes back,
  * and the default branches of the repositories their watch rules and watched repositories
- * cover; no releases, and no default branches the person does not watch.
+ * cover, with their pull requests merged and the releases published within the recent
+ * activity window, as an installation's read gives; no default branches the person does
+ * not watch.
  */
 export class GuestGithubSource implements GithubSource {
   readonly kind = 'guest';
@@ -68,6 +71,7 @@ export class GuestGithubSource implements GithubSource {
       connectionId: target.connectionId,
       organization: opened.organization,
       token: opened.token,
+      since: new Date(Date.now() - recentActivityRetentionMs).toISOString(),
     };
     if (defaultBranches !== undefined) {
       query.defaultBranches = defaultBranches;
