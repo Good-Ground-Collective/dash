@@ -29,7 +29,7 @@ export class NeedsYouItemAsks {
     return ask;
   }
 
-  /** The items, each carrying the newest question linked to it. Items no question is linked to are left as they are. */
+  /** The items, each carrying the newest open question linked to it, or the newest linked question when none is open. Items no question is linked to are left as they are. */
   static async attach(props: {
     executor: DatabaseExecutor;
     items: AgentNeedsYouItem[];
@@ -53,12 +53,14 @@ export class NeedsYouItemAsks {
       .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
 
     return props.items.map((item) => {
-      const newest = questions.find(
+      const linked = questions.filter(
         (question) => question.needsYouItemId === item.id,
       );
-      return newest === undefined
+      const shown =
+        linked.find((question) => question.status === 'open') ?? linked[0];
+      return shown === undefined
         ? item
-        : { ...item, ask: NeedsYouItemAsks.of(newest) };
+        : { ...item, ask: NeedsYouItemAsks.of(shown) };
     });
   }
 }

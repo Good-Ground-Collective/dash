@@ -161,3 +161,49 @@ describe.skipIf(databaseUrl === null)('Needs you listing asks', () => {
     expect(item).not.toHaveProperty('ask');
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'Needs you listing asks with several questions on one item',
+  () => {
+    it('shows the older open question when the newer one linked to the item is answered', async () => {
+      const { intake, items, questions } = world;
+      const older = AgentQuestionFixtures.message();
+      const newer = AgentQuestionFixtures.message();
+      await intake.intake({ principalId, message: older });
+      await intake.intake({ principalId, message: newer });
+
+      await questions.answer(
+        newer.id,
+        AgentQuestionFixtures.answerMessage(newer.id),
+        questionIds.ada,
+      );
+      const listed = await items.listOpen({ userId: questionIds.ada });
+
+      expect(listed).toHaveLength(1);
+      expect(listed[0]).toMatchObject({
+        ask: { questionId: older.id, answerable: true },
+      });
+    });
+
+    it('shows the newest question, not answerable, when every question linked to the item is answered', async () => {
+      const { intake, items, questions } = world;
+      const older = AgentQuestionFixtures.message();
+      const newer = AgentQuestionFixtures.message();
+      await intake.intake({ principalId, message: older });
+      await intake.intake({ principalId, message: newer });
+
+      for (const message of [older, newer]) {
+        await questions.answer(
+          message.id,
+          AgentQuestionFixtures.answerMessage(message.id),
+          questionIds.ada,
+        );
+      }
+      const listed = await items.listOpen({ userId: questionIds.ada });
+
+      expect(listed[0]).toMatchObject({
+        ask: { questionId: newer.id, answerable: false },
+      });
+    });
+  },
+);
