@@ -1,4 +1,12 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+  test,
+  type TestInfo,
+} from '@playwright/test';
 import { z } from 'zod';
 import { phone, TapTargets } from './support/layout/tap-targets.ts';
 
@@ -49,6 +57,36 @@ class PullPage {
     });
   }
 
+  static async expectUsableWithoutStorage(): Promise<void> {
+    await PullPage.open(reviewRequest);
+
+    const refused = await page.evaluate(() => {
+      try {
+        return localStorage.length < 0;
+      } catch {
+        return true;
+      }
+    });
+    expect(refused).toBe(true);
+    await expect(PullPage.toggle('Description')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(PullPage.panel('Description')).toContainText(
+      'Retires the nightly export job',
+    );
+    await PullPage.toggle('Checks').click();
+    await expect(PullPage.toggle('Checks')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await PullPage.toggle('Checks').click();
+    await expect(PullPage.toggle('Checks')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -58,20 +96,45 @@ class PullPage {
   }
 }
 
+class Session {
+  static async signIn(props: {
+    browser: Browser;
+    baseURL: string | undefined;
+    testInfo: TestInfo;
+  }): Promise<{ context: BrowserContext; page: Page }> {
+    const missionControl = projectSettingsSchema.parse(
+      props.testInfo.project.metadata,
+    ).missionControlUrl;
+    const context = await props.browser.newContext({
+      baseURL: props.baseURL ?? '',
+    });
+    const signedIn = await context.newPage();
+    await signedIn.request.post(`${missionControl}/api/auth/__stub/reset`);
+    await signedIn.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+    await signedIn.request.post(
+      `${missionControl}/integrations/github/__stub/feed?name=populated`,
+    );
+    await signedIn.request.post(
+      `${missionControl}/integrations/github/__stub/pull-details?name=normal`,
+    );
+    return { context, page: signedIn };
+  }
+}
+
+class StorageFault {
+  /** Simulates a browser that refuses storage: every localStorage access throws. */
+  static readonly refuse = (): void => {
+    Object.defineProperty(window, 'localStorage', {
+      get: () => {
+        const refusal = new DOMException('blocked', 'SecurityError');
+        throw refusal;
+      },
+    });
+  };
+}
+
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
-  const missionControl = projectSettingsSchema.parse(
-    testInfo.project.metadata,
-  ).missionControlUrl;
-  const context = await browser.newContext({ baseURL: baseURL ?? '' });
-  page = await context.newPage();
-  await page.request.post(`${missionControl}/api/auth/__stub/reset`);
-  await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
-  await page.request.post(
-    `${missionControl}/integrations/github/__stub/feed?name=populated`,
-  );
-  await page.request.post(
-    `${missionControl}/integrations/github/__stub/pull-details?name=normal`,
-  );
+  ({ page } = await Session.signIn({ browser, baseURL, testInfo }));
 });
 
 test.beforeEach(async () => {
@@ -229,29 +292,18 @@ test('at 390 px the panel headers are tap targets and nothing scrolls sideways, 
   expect(await PullPage.overflow()).toBeLessThanOrEqual(0);
 });
 
-test('the page works when storage refuses every read and write', async () => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, 'localStorage', {
-      get: () => structuredClone(() => undefined),
-    });
-  });
-  await PullPage.open(reviewRequest);
-
-  await expect(PullPage.toggle('Description')).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-  await expect(PullPage.panel('Description')).toContainText(
-    'Retires the nightly export job',
-  );
-  await PullPage.toggle('Checks').click();
-  await expect(PullPage.toggle('Checks')).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
-  await PullPage.toggle('Checks').click();
-  await expect(PullPage.toggle('Checks')).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
+test('the page works when storage refuses every read and write', async ({
+  browser,
+  baseURL,
+}, testInfo) => {
+  const shared = page;
+  const blocked = await Session.signIn({ browser, baseURL, testInfo });
+  try {
+    await blocked.context.addInitScript(StorageFault.refuse);
+    page = blocked.page;
+    await PullPage.expectUsableWithoutStorage();
+  } finally {
+    page = shared;
+    await blocked.context.close();
+  }
 });
