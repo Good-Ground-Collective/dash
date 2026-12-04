@@ -1,0 +1,124 @@
+import contextlib
+import io
+import ipaddress
+import os
+import socket
+import ssl
+import subprocess
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+from infra.hosts.app import check_standby_ingress as ingress
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        host = self.headers["Host"].split(":")[0]
+        self.server.requests.append((self.server.sni, host, self.path))
+        code, body = self.server.replies[host]
+        self.send_response(code)
+        if code == 302:
+            self.send_header("Location", f"https://{host}:{self.server.server_port}/elsewhere")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
+class IPv6Server(HTTPServer):
+    address_family = socket.AF_INET6
+
+
+class IngressTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cert = Path(temp.name) / "cert.pem"
+        key = Path(temp.name) / "key.pem"
+        config = Path(temp.name) / "openssl.cnf"
+        config.write_text(
+            "[req]\ndistinguished_name=dn\nx509_extensions=extensions\nprompt=no\n"
+            "[dn]\nCN=Dash test\n[extensions]\nbasicConstraints=critical,CA:TRUE\n"
+            f"subjectAltName=DNS:{ingress.WEB},DNS:{ingress.API}\n"
+        )
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+             "-config", str(config), "-keyout", str(key), "-out", str(cert)],
+            check=True, capture_output=True,
+        )
+        cls.cert = str(cert)
+        cls.servers = {}
+        for address, server_type in [("127.0.0.1", HTTPServer), ("::1", IPv6Server)]:
+            server = server_type((address, 0), Handler)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            context.set_servername_callback(
+                lambda _, name, __, server=server: setattr(server, "sni", name)
+            )
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            cls.addClassCleanup(server.server_close)
+            cls.addClassCleanup(server.shutdown)
+            cls.servers[ipaddress.ip_address(address)] = server
+
+    def setUp(self):
+        for server in self.servers.values():
+            server.requests = []
+            server.replies = {
+                ingress.WEB: (200, b"ok\n"),
+                ingress.API: (200, b'{"status":"ok","checks":{"database":"ok","workflows":"ok"}}'),
+            }
+        trust = patch.dict(os.environ, {"CURL_CA_BUNDLE": self.cert})
+        trust.start()
+        self.addCleanup(trust.stop)
+
+    def check_all(self):
+        real_probe = ingress.probe
+        def local_probe(host, addr):
+            return real_probe(host, addr, self.servers[addr].server_port)
+        output = io.StringIO()
+        with patch.object(ingress, "probe", local_probe), contextlib.redirect_stdout(output):
+            status = ingress.main(["127.0.0.1", "::1"])
+        self.assertEqual(len(output.getvalue().splitlines()), 4)
+        return status, output.getvalue()
+
+    def test_both_routes_and_address_families(self):
+        status, output = self.check_all()
+        self.assertEqual((status, output.count(" OK")), (0, 4))
+        for server in self.servers.values():
+            self.assertEqual(server.requests, [
+                (ingress.WEB, ingress.WEB, "/healthz"),
+                (ingress.API, ingress.API, "/healthz"),
+            ])
+
+    def test_all_results_even_when_routes_misbehave(self):
+        v4, v6 = self.servers.values()
+        v4.replies[ingress.WEB] = (302, b"ok")
+        v4.replies[ingress.API] = (200, b"ok")
+        v6.replies[ingress.WEB] = (200, b"some other website")
+        v6.replies[ingress.API] = (200, b'{"status":"ok","checks":{"database":"ok","workflows":"failed"}}')
+        status, output = self.check_all()
+        self.assertEqual(status, 1)
+        self.assertIn("HTTP 302", output)
+        self.assertIn("unexpected web health", output)
+        self.assertEqual(output.count("unexpected API health"), 2)
+        self.assertEqual(len(v4.requests), 2)
+
+    def test_hostname_and_transport_failure(self):
+        address, server = next(iter(self.servers.items()))
+        self.assertIsNotNone(ingress.probe("wrong.example", address, server.server_port))
+        self.assertEqual(server.requests, [])
+        with socket.socket() as reserved:
+            reserved.bind(("127.0.0.1", 0))
+            self.assertIsNotNone(ingress.probe(ingress.WEB, address, reserved.getsockname()[1]))
+
+
+if __name__ == "__main__":
+    unittest.main()
