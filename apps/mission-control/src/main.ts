@@ -40,7 +40,6 @@ import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
-import { DrizzleStoredInitiatives } from '#src/objectives/repositories/objective-records/stored-initiatives.ts';
 import { OnboardingModule } from '#src/onboarding/module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { PlatformModule } from '#src/platform/module.ts';
@@ -190,7 +189,6 @@ const benches = new BenchesModule({
   ...DrizzleBenchRepositories.on(database),
   principals: servicePrincipals,
 });
-
 const briefings = new DrizzleBriefingRepository({ database });
 const briefing = new BriefingModule({
   briefings,
@@ -227,7 +225,6 @@ const push = PushModule.on({
   webPush: config.webPush,
 });
 
-const jiraDue = new JiraDueRetirement();
 const mentions = MentionsModule.on({
   database,
   integrations,
@@ -267,10 +264,10 @@ const platform = new PlatformModule({
     connections,
     githubFeed,
     objectives,
-    new OnboardingModule({
+    OnboardingModule.on({
+      database,
       identity: auth.identity,
       connections: connectionRepository,
-      initiatives: new DrizzleStoredInitiatives({ database }),
     }),
     new LiveModule({ liveEvents, identity: auth.identity }),
     briefing,
@@ -289,7 +286,7 @@ const platform = new PlatformModule({
     briefing,
     push,
     summaries,
-    jiraDue,
+    new JiraDueRetirement(),
     mentions,
     reviewPicks,
   ],
