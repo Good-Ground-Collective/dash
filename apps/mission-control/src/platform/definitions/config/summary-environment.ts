@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { BriefingVariables } from '#src/platform/definitions/config/briefing-environment.ts';
 import { usdSchema } from '#src/platform/definitions/config/usd-schema.ts';
+import { wholeNumberSchema } from '#src/platform/definitions/config/whole-number-schema.ts';
 
 export interface SummaryPrices {
   inputUsdPerMTok: number;
@@ -46,11 +47,7 @@ export const summaryVariableSchemas = {
     .describe(
       'The monthly spend budget for session summaries in USD, apart from the briefing’s. Once it is used up, sessions show the agent’s own words until the next month.',
     ),
-  SUMMARY_MAX_OUTPUT_TOKENS: z
-    .string()
-    .regex(/^\d+$/u, 'Expected a positive whole number')
-    .transform(Number)
-    .pipe(z.number().int().positive())
+  SUMMARY_MAX_OUTPUT_TOKENS: wholeNumberSchema
     .default(400)
     .describe(
       'The per-summary ceiling, sent as max_output_tokens. It includes reasoning tokens.',

@@ -463,6 +463,13 @@
       "when": 1796354677032,
       "tag": "0066_guest_review_access",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796364689236,
+      "tag": "0067_review_pick_spend",
+      "breakpoints": true
     }
   ]
 }
