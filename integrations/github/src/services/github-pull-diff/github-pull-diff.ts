@@ -1,5 +1,6 @@
 import {
   PullRequestForbiddenError,
+  PullRequestHeadMovedError,
   PullRequestNotFoundError,
   PullRequestRateLimitedError,
   type PullRequestDiff,
@@ -75,13 +76,17 @@ export class GithubPullDiff implements PullRequestDiffReader {
 
     const { headSha, pages } = await GithubPullDiff.guarded(
       parsed,
-      async () => ({
-        headSha: await this.headOf(call),
-        pages: await GithubPullFilePages.read({
+      async () => {
+        const headSha = await this.headOf(call);
+        const pages = await GithubPullFilePages.read({
           page: (number) => this.page({ call, number }),
           maxBytes: parsed.maxBytes,
-        }),
-      }),
+        });
+        if ((await this.headOf(call)) !== headSha) {
+          throw new PullRequestHeadMovedError(parsed);
+        }
+        return { headSha, pages };
+      },
     );
 
     return {

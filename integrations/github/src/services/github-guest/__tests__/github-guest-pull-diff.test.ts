@@ -1,4 +1,7 @@
-import { pullRequestDiffSchema } from '@dash/integrations-core';
+import {
+  PullRequestHeadMovedError,
+  pullRequestDiffSchema,
+} from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -85,9 +88,19 @@ describe('GithubGuestPullDiff head', () => {
     expect(result.headSha).toBe(guestDiffHeadSha);
     expect(
       fixture.github.callsTo({ method: 'GET', path: pullPath }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     expect(new Set(fixture.github.calls.map(({ method }) => method))).toEqual(
       new Set(['GET']),
+    );
+  });
+
+  it('rejects when the head moved while the files were read', async () => {
+    const fixture = new GuestPullDiffFixture()
+      .pagedFiles(files(1))
+      .moveHeadTo('feedfacecafe');
+
+    await expect(fixture.read()).rejects.toBeInstanceOf(
+      PullRequestHeadMovedError,
     );
   });
 });

@@ -42,7 +42,7 @@ export class PullGithubReads<Owned extends object, Guest extends object> {
     try {
       return await this.route(props);
     } catch (error) {
-      return PullReadFailures.translate({ error, id: props.id });
+      throw PullReadFailures.translate({ error, id: props.id });
     }
   }
 

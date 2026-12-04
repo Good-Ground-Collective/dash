@@ -29,6 +29,9 @@ export class FakeGithubPullFiles {
   headSha = 'a1b2c3d4e5f6';
   files: ListedFile[] = FakeGithubPullFiles.modifiedFiles(['src/app.ts']);
   refusal: { status: number; headers: Record<string, string> } | null = null;
+  /** The head the pull request answers from its second read on, as when a push lands mid-read. */
+  movedHeadSha: string | null = null;
+  private pullReads = 0;
 
   /** Makes every read of the files answer with `status` and `headers`. */
   refuseWith(props: {
@@ -83,7 +86,12 @@ export class FakeGithubPullFiles {
       );
     }
     if (url.pathname === pullPath) {
-      return Response.json({ head: { sha: this.headSha } });
+      this.pullReads += 1;
+      const sha =
+        this.pullReads > 1 && this.movedHeadSha !== null
+          ? this.movedHeadSha
+          : this.headSha;
+      return Response.json({ head: { sha } });
     }
     if (url.pathname !== filesPath) {
       return Response.json({ message: 'Not Found' }, { status: 404 });

@@ -3,6 +3,7 @@ import {
   guestPullRequestDiffQuerySchema,
   type GuestPullRequestDiffReader,
   PullRequestForbiddenError,
+  PullRequestHeadMovedError,
   PullRequestNotFoundError,
   type PullRequestDiff,
 } from '@dash/integrations-core';
@@ -53,13 +54,17 @@ export class GithubGuestPullDiff implements GuestPullRequestDiffReader {
 
     const { headSha, pages } = await GithubGuestPullDiff.guarded(
       parsed,
-      async () => ({
-        headSha: await this.headOf(parsed),
-        pages: await GithubPullFilePages.read({
+      async () => {
+        const headSha = await this.headOf(parsed);
+        const pages = await GithubPullFilePages.read({
           page: (number) => this.page({ query: parsed, number }),
           maxBytes: parsed.maxBytes,
-        }),
-      }),
+        });
+        if ((await this.headOf(parsed)) !== headSha) {
+          throw new PullRequestHeadMovedError(parsed);
+        }
+        return { headSha, pages };
+      },
     );
 
     return {

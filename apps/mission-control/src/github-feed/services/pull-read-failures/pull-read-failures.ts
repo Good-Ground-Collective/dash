@@ -2,6 +2,7 @@ import {
   GuestTokenRejectedError,
   GuestTokenUnavailableError,
   PullRequestForbiddenError as ProviderForbiddenError,
+  PullRequestHeadMovedError,
   PullRequestNotFoundError as ProviderNotFoundError,
   PullRequestRateLimitedError as ProviderRateLimitedError,
   TrackerRateLimitedError,
@@ -17,27 +18,30 @@ import {
 
 /** How a provider's refusal to read a pull request reaches the person asking. */
 export class PullReadFailures {
-  /** Always throws: the Mission Control error for a provider refusal, and anything else as it came. */
-  static translate(props: { error: unknown; id: string }): never {
+  /** The Mission Control error for a provider refusal, for the caller to throw, and any other input as it came. */
+  static translate<Failure>(props: { error: Failure; id: string }) {
     const { error, id } = props;
     if (error instanceof ProviderNotFoundError) {
-      throw new PullRequestUnknownError({ id });
+      return new PullRequestUnknownError({ id });
     }
     if (error instanceof ProviderForbiddenError) {
-      throw new PullRequestForbiddenError({ cause: error });
+      return new PullRequestForbiddenError({ cause: error });
     }
     if (
       error instanceof ProviderRateLimitedError ||
       error instanceof TrackerRateLimitedError
     ) {
-      throw new PullRequestRateLimitedError({ cause: error });
+      return new PullRequestRateLimitedError({ cause: error });
     }
     if (error instanceof GuestTokenRejectedError) {
-      throw new PullRequestGuestTokenRejectedError({ cause: error });
+      return new PullRequestGuestTokenRejectedError({ cause: error });
     }
-    if (error instanceof GuestTokenUnavailableError) {
-      throw new PullRequestUnavailableError({ cause: error });
+    if (
+      error instanceof GuestTokenUnavailableError ||
+      error instanceof PullRequestHeadMovedError
+    ) {
+      return new PullRequestUnavailableError({ cause: error });
     }
-    throw error;
+    return error;
   }
 }

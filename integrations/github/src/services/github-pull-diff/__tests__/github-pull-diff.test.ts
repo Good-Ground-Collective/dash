@@ -1,5 +1,6 @@
 import {
   PullRequestForbiddenError,
+  PullRequestHeadMovedError,
   PullRequestNotFoundError,
   PullRequestRateLimitedError,
   pullRequestDiffSchema,
@@ -82,6 +83,30 @@ describe('GithubPullDiff reading', () => {
     expect(github.filesReads().map(({ page }) => page)).toEqual(['1']);
     expect(result.truncated).toBe(true);
     expect(result.files.at(-1)?.patch).toBe('cut');
+  });
+});
+
+describe('GithubPullDiff head', () => {
+  it('reads the head again after the files and finds it unchanged', async () => {
+    const github = new FakeGithubPullFiles();
+
+    const result = await github.diff().read(query);
+
+    expect(result.headSha).toBe('a1b2c3d4e5f6');
+    expect(
+      github.calls.filter(
+        ({ path }) => path === '/repos/acme-labs/storefront/pulls/7',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('rejects when the head moved while the files were read', async () => {
+    const github = new FakeGithubPullFiles();
+    github.movedHeadSha = 'feedfacecafe';
+
+    await expect(github.diff().read(query)).rejects.toBeInstanceOf(
+      PullRequestHeadMovedError,
+    );
   });
 });
 

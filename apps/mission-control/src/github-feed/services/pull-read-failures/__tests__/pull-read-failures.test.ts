@@ -2,6 +2,7 @@ import {
   GuestTokenRejectedError,
   GuestTokenUnavailableError,
   PullRequestForbiddenError as ProviderForbiddenError,
+  PullRequestHeadMovedError,
   PullRequestNotFoundError as ProviderNotFoundError,
   PullRequestRateLimitedError as ProviderRateLimitedError,
   TrackerRateLimitedError,
@@ -57,26 +58,40 @@ const mappings = [
     failure: new GuestTokenUnavailableError({ provider: 'github' }),
     error: PullRequestUnavailableError,
   },
+  {
+    name: 'a head that moved mid-read',
+    failure: new PullRequestHeadMovedError({
+      repository: 'acme-labs/storefront',
+      number: 7,
+    }),
+    error: PullRequestUnavailableError,
+  },
 ];
 
 describe('PullReadFailures', () => {
   it.each(mappings)('translates $name to $error.name', (mapping) => {
-    expect(() =>
-      PullReadFailures.translate({ error: mapping.failure, id: 'PR_one' }),
-    ).toThrow(mapping.error);
+    const translated = PullReadFailures.translate({
+      error: mapping.failure,
+      id: 'PR_one',
+    });
+
+    expect(translated).toBeInstanceOf(mapping.error);
   });
 
   it('names the pull request that is unknown', () => {
-    expect(() =>
-      PullReadFailures.translate({ error: missing, id: 'PR_one' }),
-    ).toThrow(new PullRequestUnknownError({ id: 'PR_one' }));
+    const translated = PullReadFailures.translate({
+      error: missing,
+      id: 'PR_one',
+    });
+
+    expect(translated).toEqual(new PullRequestUnknownError({ id: 'PR_one' }));
   });
 
-  it('rethrows anything else as it came', () => {
+  it('returns anything else as it came', () => {
     const other = new Error('disk gone');
 
-    expect(() =>
-      PullReadFailures.translate({ error: other, id: 'PR_one' }),
-    ).toThrow(other);
+    expect(PullReadFailures.translate({ error: other, id: 'PR_one' })).toBe(
+      other,
+    );
   });
 });

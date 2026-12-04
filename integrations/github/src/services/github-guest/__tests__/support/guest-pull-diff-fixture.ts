@@ -21,6 +21,8 @@ export class GuestPullDiffFixture {
   readonly github = new FakeGuestGithub();
   readonly diff: GithubGuestPullDiff;
   private readonly connectionId: string;
+  private movedHeadSha: string | null = null;
+  private pullReads = 0;
 
   constructor(props: { maxEntries?: number; connectionId?: string } = {}) {
     this.connectionId = props.connectionId ?? connectionId;
@@ -33,8 +35,21 @@ export class GuestPullDiffFixture {
     this.github.on({
       method: 'GET',
       path: pullPath,
-      reply: { body: { head: { sha: guestDiffHeadSha } } },
+      reply: () => {
+        this.pullReads += 1;
+        const sha =
+          this.pullReads > 1 && this.movedHeadSha !== null
+            ? this.movedHeadSha
+            : guestDiffHeadSha;
+        return { body: { head: { sha } } };
+      },
     });
+  }
+
+  /** From the second read of the pull request on, GitHub answers this head, as when a push lands mid-read. */
+  moveHeadTo(sha: string): this {
+    this.movedHeadSha = sha;
+    return this;
   }
 
   /** Every GET of the files answers `reply`. */
