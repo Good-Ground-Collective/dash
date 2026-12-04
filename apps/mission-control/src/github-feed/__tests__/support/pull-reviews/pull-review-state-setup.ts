@@ -9,11 +9,11 @@ import { ReadPullReviewState } from '#src/github-feed/services/pull-review-state
 export const connectionId = '10000000-0000-4000-8000-000000000009';
 
 /** A reader of pull request review state over fakes, and the targets it reads. */
-export class Setup {
+export class PullReviewStateSetup {
   readonly permissions = new FakeInstallationPermissions();
   readonly grants = new FakeOwnedGrants();
   readonly guestTokens = new FakeGuestTokens();
-  target: ReviewTarget | null = Setup.owned();
+  target: ReviewTarget | null = PullReviewStateSetup.owned();
 
   async reader(
     props: { permissions?: boolean } = {},
@@ -67,6 +67,10 @@ export class Setup {
   }
 
   static guest(overrides: Partial<ReviewTarget> = {}): ReviewTarget {
-    return Setup.owned({ kind: 'guest', installationId: null, ...overrides });
+    return PullReviewStateSetup.owned({
+      kind: 'guest',
+      installationId: null,
+      ...overrides,
+    });
   }
 }

@@ -134,11 +134,11 @@ export class ReadPullReviewState implements PullReviewStateReader {
     if (opened === null || opened === undefined) {
       return { postsAs: null, guestAccess: 'unreadable' };
     }
-    const held = await this.guestTokens?.reviewAccess(props);
-    if (held === null || held === undefined) {
+    const access = await this.guestTokens?.reviewAccess(props);
+    if (access === null || access === undefined) {
       return { postsAs: null, guestAccess: 'unreadable' };
     }
-    return { postsAs: opened.viewerLogin, guestAccess: held.reviewAccess };
+    return { postsAs: opened.viewerLogin, guestAccess: access.reviewAccess };
   }
 
   private async blockOf(
