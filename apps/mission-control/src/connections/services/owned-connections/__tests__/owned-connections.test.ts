@@ -1,3 +1,4 @@
+import { GrantRevokedError } from '@dash/integrations-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeConnectFlow } from '#src/connections/__tests__/support/fake-connect-flow.ts';
@@ -8,6 +9,7 @@ import {
 import {
   AccountLinkedElsewhereError,
   AccountNotLinkedError,
+  GithubAuthorizeAgainError,
 } from '#src/connections/errors.ts';
 import { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
@@ -130,6 +132,65 @@ describe('OwnedConnections refused grants', () => {
     await expect(
       subject.owned.recordInstallation({ userId: adaId, installationId: '42' }),
     ).rejects.toThrow(AccountNotLinkedError);
+  });
+});
+
+describe('OwnedConnections writeAsPerson', () => {
+  it('resolves with what the write returns, given the person’s token', async () => {
+    const subject = new Subject({ now: '2026-11-26T12:00:00Z' });
+    await subject.owned.link({ userId: adaId, code: 'good', redirectUrl });
+
+    await expect(
+      subject.owned.writeAsPerson({
+        userId: adaId,
+        write: async (accessToken) => `posted with ${accessToken}`,
+      }),
+    ).resolves.toBe('posted with access-1');
+  });
+
+  it('asks the person to authorize again when they have no grant', async () => {
+    const subject = new Subject({ now: '2026-11-26T12:00:00Z' });
+    const write = vi.fn(async () => 'posted');
+
+    const attempt = subject.owned.writeAsPerson({ userId: graceId, write });
+
+    await expect(attempt).rejects.toThrow(GithubAuthorizeAgainError);
+    await expect(attempt).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'GITHUB_AUTHORIZE_AGAIN',
+      message: 'Authorize the Dash GitHub App again to post as yourself.',
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('asks the person to authorize again when the provider revokes their token during the write', async () => {
+    const subject = new Subject({ now: '2026-11-26T12:00:00Z' });
+    await subject.owned.link({ userId: adaId, code: 'good', redirectUrl });
+    subject.flow.revoked.add('access-1');
+
+    const attempt = subject.owned.writeAsPerson({
+      userId: adaId,
+      write: async (accessToken) =>
+        subject.flow.listUserInstallationIds({ accessToken }),
+    });
+
+    await expect(attempt).rejects.toThrow(GithubAuthorizeAgainError);
+    await expect(attempt).rejects.toMatchObject({
+      cause: expect.any(GrantRevokedError),
+    });
+  });
+
+  it('passes any other failure of the write through unchanged', async () => {
+    const subject = new Subject({ now: '2026-11-26T12:00:00Z' });
+    await subject.owned.link({ userId: adaId, code: 'good', redirectUrl });
+    const failure = new Error('GitHub is down');
+
+    await expect(
+      subject.owned.writeAsPerson({
+        userId: adaId,
+        write: vi.fn().mockRejectedValue(failure),
+      }),
+    ).rejects.toBe(failure);
   });
 });
 

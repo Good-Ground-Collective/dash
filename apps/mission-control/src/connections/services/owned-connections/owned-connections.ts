@@ -9,6 +9,7 @@ import type { OwnedConnection } from '#src/connections/contracts/connections.ts'
 import {
   AccountLinkedElsewhereError,
   AccountNotLinkedError,
+  GithubAuthorizeAgainError,
   InstallationNotYoursError,
   SealedTokenError,
 } from '#src/connections/errors.ts';
@@ -113,6 +114,30 @@ export class OwnedConnections {
     } catch (error) {
       if (error instanceof GrantRevokedError) {
         return null;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Runs `write` with the person's access token, so the write is theirs. Unlike `readAsPerson`
+   * it never answers null: a person who hasn't authorized the app, or whose grant the provider
+   * revokes during the write, gets `GithubAuthorizeAgainError`. Any other failure passes through.
+   */
+  async writeAsPerson<T>(props: {
+    userId: string;
+    write: (accessToken: string) => Promise<T>;
+  }): Promise<T> {
+    const grant = await this.userGrant(props);
+    if (grant === null) {
+      throw new GithubAuthorizeAgainError();
+    }
+
+    try {
+      return await props.write(grant.accessToken);
+    } catch (error) {
+      if (error instanceof GrantRevokedError) {
+        throw new GithubAuthorizeAgainError({ cause: error });
       }
       throw error;
     }
