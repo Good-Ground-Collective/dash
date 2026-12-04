@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import type { Viewer } from '#lib/api/mission-control.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
+  import AwayPill from '#lib/presence-ui/AwayPill.svelte';
   import NeedsYou from '#lib/shell/NeedsYou.svelte';
   import PrimaryNav from '#lib/shell/PrimaryNav.svelte';
   import ViewerAvatar from '#lib/shell/ViewerAvatar.svelte';
@@ -19,6 +20,9 @@
       <a class="brand" href="/">Dash</a>
       <PrimaryNav />
       <div class="actions">
+        {#if viewer}
+          <AwayPill />
+        {/if}
         <ViewerAvatar {viewer} {build} />
       </div>
     </div>
