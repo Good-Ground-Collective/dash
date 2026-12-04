@@ -238,6 +238,14 @@ const mentions = MentionsModule.on({
   settings: config.mentions,
 });
 
+const reviewPicks = ReviewPicksModule.on({
+  database,
+  config,
+  liveEvents,
+  feed: githubFeed,
+  identity: auth.identity,
+});
+
 const platform = new PlatformModule({
   config,
   database,
@@ -268,6 +276,7 @@ const platform = new PlatformModule({
     push,
     summaries,
     mentions,
+    reviewPicks,
   ],
   workflowModules: [
     agents,
@@ -280,7 +289,7 @@ const platform = new PlatformModule({
     summaries,
     jiraDue,
     mentions,
-    ReviewPicksModule.on({ database, config, diffs: githubFeed.pullDiffs }),
+    reviewPicks,
   ],
 });
 

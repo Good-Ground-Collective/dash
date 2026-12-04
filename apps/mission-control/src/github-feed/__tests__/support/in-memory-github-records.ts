@@ -3,6 +3,7 @@ import type {
   GithubRecords,
   GithubReleaseRead,
 } from '#src/github-feed/contracts/github-records.ts';
+import { FailingSinceChecks } from '#src/github-feed/__tests__/support/in-memory-records/failing-since-checks.ts';
 import type { CheckJobTarget } from '#src/github-feed/contracts/check-job-target.ts';
 import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
 import { recentActivityRetentionMs } from '#src/github-feed/definitions/feed-retention/feed-retention.ts';
@@ -82,6 +83,26 @@ export class InMemoryGithubRecords
           left.lastSyncedAt.getTime() - right.lastSyncedAt.getTime(),
       )
       .slice(0, props.limit);
+  }
+
+  async reviewRequestedPullRequestIds(props: {
+    connectionId: string;
+  }): Promise<string[]> {
+    const records = this.syncs.get(props.connectionId)?.records;
+    const open = new Set(
+      (records?.pullRequests ?? [])
+        .filter(({ state }) => state === 'open')
+        .map(({ nodeId }) => nodeId),
+    );
+    return (records?.assignments ?? [])
+      .filter(
+        ({ role, subjectKind, subjectNodeId }) =>
+          role === 'review_requested' &&
+          subjectKind === 'pull_request' &&
+          open.has(subjectNodeId),
+      )
+      .map(({ subjectNodeId }) => subjectNodeId)
+      .toSorted();
   }
 
   async recordsFor(props: {
@@ -232,28 +253,6 @@ export class InMemoryGithubRecords
     };
   }
 
-  /** A check keeps the time it first failed only across consecutive failing reads; a pending, success, neutral or skipped read clears it. As the table's upsert does. */
-  private static withFailingSince(props: {
-    read: GithubRecords['checks'];
-    stored: GithubRecords['checks'];
-    now: Date;
-  }): GithubRecords['checks'] {
-    const key = (check: GithubRecords['checks'][number]) =>
-      `${check.subjectNodeId}:${check.name}`;
-    const failingBefore = new Map(
-      props.stored
-        .filter((check) => check.state === 'failure')
-        .map((check) => [key(check), check.failingSince]),
-    );
-    return props.read.map((check) => ({
-      ...check,
-      failingSince:
-        check.state === 'failure'
-          ? (failingBefore.get(key(check)) ?? props.now.toISOString())
-          : null,
-    }));
-  }
-
   /** What a read found plus the merged pull requests and releases from before it that are still within their retention. */
   private static withRetained(props: {
     read: GithubRecords;
@@ -289,7 +288,7 @@ export class InMemoryGithubRecords
 
     return {
       ...props.read,
-      checks: InMemoryGithubRecords.withFailingSince({
+      checks: FailingSinceChecks.carry({
         read: props.read.checks,
         stored: props.stored?.checks ?? [],
         now: props.now,

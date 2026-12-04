@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { InMemoryReviewPickSpend } from '#src/review-picks/__tests__/support/in-memory-review-pick-spend.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
+import type { ReviewRequestWatch } from '#src/github-feed/services/review-request-watch/review-request-watch.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { SpendReviewPickBudget } from '#src/review-picks/services/review-pick-budget/review-pick-budget.ts';
 import { OpenAiReviewPicker } from '#src/review-picks/services/review-picker/review-picker.ts';
@@ -54,6 +56,8 @@ class Budgets {
   }
 }
 
+const watched: ReviewRequestWatch[] = [];
+
 class Modules {
   static on(reviewPicks: typeof reviewPickSettings | null) {
     return ReviewPicksModule.on({
@@ -61,7 +65,16 @@ class Modules {
         url: 'postgres://dash:dash@127.0.0.1:1/dash',
       }),
       config: { reviewPicks },
-      diffs: { read: () => Promise.reject(new Error('Not read in this test')) },
+      liveEvents: new InProcessLiveEvents(),
+      identity: { session: async () => null },
+      feed: {
+        pullDiffs: {
+          read: () => Promise.reject(new Error('Not read in this test')),
+        },
+        watchReviewRequests: (watch) => {
+          watched.push(watch);
+        },
+      },
     });
   }
 }
@@ -71,6 +84,20 @@ describe('ReviewPicksModule.on', () => {
     const module = Modules.on(null);
 
     expect([module.picking, module.budget]).toEqual([null, null]);
+  });
+
+  it('hands the feed its requests to watch, which hear nothing without settings', async () => {
+    watched.length = 0;
+    const module = Modules.on(null);
+
+    expect(watched).toEqual([module.requests]);
+    await expect(
+      module.requests.seen({
+        userId: '00000000-0000-4000-8000-00000000000a',
+        connectionId: 'acme',
+        pullRequestNodeIds: ['PR_1'],
+      }),
+    ).resolves.toBeUndefined();
   });
 
   it('picks within a budget once there are settings', () => {
