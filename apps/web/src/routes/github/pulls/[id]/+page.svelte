@@ -53,7 +53,9 @@
   {:else}
     <PullHeader {view} titleId="pull-title" />
     {#if view.isOpen}
-      <PullReviewPanel {view} review={data.review} />
+      {#key view.id}
+        <PullReviewPanel {view} review={data.review} />
+      {/key}
     {/if}
     <PullDescription {view} />
     <PullLinkedTicket {view} />

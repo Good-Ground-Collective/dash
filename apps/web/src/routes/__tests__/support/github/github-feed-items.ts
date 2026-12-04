@@ -7,6 +7,9 @@ export { acme, ada, night };
 
 /** The populated feed's items for `GithubFeedStub`, timed from the moment of the request. */
 export class GithubFeedItems {
+  /** The head commit every pull request carries, in full as GitHub gives it. */
+  static readonly PULL_HEAD_SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+
   static all() {
     return {
       reviewRequests: GithubFeedItems.reviewRequests(),
@@ -72,7 +75,7 @@ export class GithubFeedItems {
       mergeable: props.mergeable ?? 'mergeable',
       mergeState: props.mergeState === undefined ? 'clean' : props.mergeState,
       reviewDecision: props.review ?? null,
-      headSha: 'a1b2c3d',
+      headSha: GithubFeedItems.PULL_HEAD_SHA,
       headRef: `feature/pull-${String(props.number)}`,
       closingIssues: (props.closes ?? []).map((number) => ({
         repository: 'acme-labs/api',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GithubFeedItems } from '#support/github/github-feed-items.ts';
 
 const scenarioSchema = z.enum([
   'allowed',
@@ -8,7 +9,10 @@ const scenarioSchema = z.enum([
   'guest-unknown',
 ]);
 
-const chosenSchema = z.object({ scenario: scenarioSchema });
+const chosenSchema = z.object({
+  scenario: scenarioSchema.optional(),
+  headSha: z.string().optional(),
+});
 
 type ReviewsScenario = z.infer<typeof scenarioSchema>;
 
@@ -27,7 +31,7 @@ interface ReviewsAnswer {
 const reviewsPath = '/pulls/';
 const sentPath = '/pulls/__stub/reviews';
 const ownPullRequest = 'acme-labs/web/pull/90';
-const headSha = 'a1b2c3d';
+const commitPattern = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const states = {
   APPROVE: 'APPROVED',
   REQUEST_CHANGES: 'CHANGES_REQUESTED',
@@ -42,16 +46,23 @@ const states = {
  * refused for missing permission and not after. `acme-labs/web/pull/90` is the person's own pull
  * request, so only Comment is allowed on it. A post whose body contains `throttle` answers 429,
  * `stale` a moved head, `refuse` a GitHub refusal and `unknown` an outcome Mission Control could not
- * settle. `GET /pulls/__stub/reviews` lists the reviews posted, and `POST` to it with `{ scenario }` picks the scenario.
+ * settle; `unsafe-link` posts with a review address that is not https. A commit that is not a full SHA is refused with 400, a key sent again gets the stored success, and every post, refused or not, is listed as an attempt.
+ * `POST` with `{ headSha }` moves the head the review state names. `GET /pulls/__stub/reviews` lists the reviews posted, and `POST` to it with `{ scenario }` picks the scenario.
  */
 export class PullReviewsStub {
   private scenario: ReviewsScenario = 'allowed';
   private posted: object[] = [];
+  private attempts: object[] = [];
+  private readonly stored = new Map<string, ReviewsAnswer>();
+  private headSha = GithubFeedItems.PULL_HEAD_SHA;
   private guestRefused = false;
 
   reset(): void {
     this.scenario = 'allowed';
     this.posted = [];
+    this.attempts = [];
+    this.stored.clear();
+    this.headSha = GithubFeedItems.PULL_HEAD_SHA;
     this.guestRefused = false;
   }
 
@@ -70,7 +81,10 @@ export class PullReviewsStub {
         this.choose(chosenSchema.parse(JSON.parse(props.body)));
         return { status: 200, body: {} };
       }
-      return { status: 200, body: { reviews: this.posted } };
+      return {
+        status: 200,
+        body: { reviews: this.posted, attempts: this.attempts },
+      };
     }
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
@@ -85,9 +99,17 @@ export class PullReviewsStub {
   }
 
   private choose(chosen: z.infer<typeof chosenSchema>): void {
-    this.scenario = chosen.scenario;
-    this.posted = [];
-    this.guestRefused = false;
+    if (chosen.scenario !== undefined) {
+      this.scenario = chosen.scenario;
+      this.posted = [];
+      this.attempts = [];
+      this.stored.clear();
+      this.guestRefused = false;
+      this.headSha = GithubFeedItems.PULL_HEAD_SHA;
+    }
+    if (chosen.headSha !== undefined) {
+      this.headSha = chosen.headSha;
+    }
   }
 
   private state(id: string): ReviewsAnswer {
@@ -113,7 +135,7 @@ export class PullReviewsStub {
         pullRequestId: id,
         connectionKind: this.scenario.startsWith('guest') ? 'guest' : 'owned',
         postsAs: 'ada-example',
-        headSha,
+        headSha: this.headSha,
         actions: {
           approve: review(ownBlocked),
           requestChanges: review(ownBlocked),
@@ -149,7 +171,27 @@ export class PullReviewsStub {
     if (!submission.success) {
       return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
     }
-    const { event, body = '', commitId } = submission.data;
+    const answer =
+      this.stored.get(submission.data.idempotencyKey) ??
+      this.decide({ id: props.id, ...submission.data });
+    if (answer.status === 200) {
+      this.stored.set(submission.data.idempotencyKey, answer);
+    }
+    this.attempts.push({
+      id: props.id,
+      ...submission.data,
+      status: answer.status,
+    });
+    return answer;
+  }
+
+  private decide(
+    props: { id: string } & z.infer<typeof submissionSchema>,
+  ): ReviewsAnswer {
+    const { event, body = '', commitId } = props;
+    if (!commitPattern.test(commitId)) {
+      return { status: 400, body: { code: 'FST_ERR_VALIDATION' } };
+    }
     if (this.scenario === 'guest-unknown' && !this.guestRefused) {
       this.guestRefused = true;
       return PullReviewsStub.refusal({
@@ -159,7 +201,7 @@ export class PullReviewsStub {
           'GitHub refused the review because your guest token lacks Pull requests: write. Replace the token in Settings, then try again.',
       });
     }
-    if (commitId !== headSha || body.includes('stale')) {
+    if (commitId !== this.headSha || body.includes('stale')) {
       return PullReviewsStub.refusal({
         status: 409,
         code: 'REVIEW_HEAD_MOVED',
@@ -170,14 +212,17 @@ export class PullReviewsStub {
     if (refused !== null) {
       return refused;
     }
-    this.posted.push({ id: props.id, ...submission.data });
+    const { id, ...sent } = props;
+    this.posted.push({ id, ...sent });
     return {
       status: 200,
       body: {
         submissionId: `submission-${String(this.posted.length)}`,
         event,
         state: states[event],
-        url: `https://github.com/${props.id}#pullrequestreview-9001`,
+        url: body.includes('unsafe-link')
+          ? 'javascript:alert(1)'
+          : `https://github.com/${id}#pullrequestreview-9001`,
         submittedAt: new Date().toISOString(),
         postedAs: 'ada-example',
       },

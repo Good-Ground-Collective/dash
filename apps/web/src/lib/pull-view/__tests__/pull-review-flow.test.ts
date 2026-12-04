@@ -71,7 +71,6 @@ describe('PullReviewFlow', () => {
     'REVIEW_THROTTLED',
     'PULL_REQUEST_RATE_LIMITED',
     'REVIEW_REFUSED',
-    'REVIEW_IN_PROGRESS',
     'GUEST_TOKEN_REJECTED',
     'PULL_REQUEST_FORBIDDEN',
   ])('shows Mission Control’s message for %s', async (code) => {
@@ -128,12 +127,32 @@ describe('PullReviewFlow problems', () => {
     });
   });
 
-  it('gives the fixed message when the request itself failed', async () => {
-    const flow = Clients.rejecting(new TypeError('network down'));
+  it.each([
+    new TypeError('network down'),
+    new DOMException('The operation timed out.', 'AbortError'),
+    new SyntaxError('Unexpected end of JSON input'),
+  ])('keeps the review pending when the answer is lost (%s)', async (cause) => {
+    const outcome = await Clients.rejecting(cause).post(input);
+
+    expect(outcome.kind).toBe('pending');
+  });
+
+  it('keeps the review pending when a success answer cannot be read', async () => {
+    const flow = Clients.refusing({ status: 200 });
+
+    await expect(flow.post(input)).resolves.toMatchObject({ kind: 'pending' });
+  });
+
+  it('keeps the review pending while the first write under the key still runs', async () => {
+    const flow = Clients.refusing({
+      status: 409,
+      code: 'REVIEW_IN_PROGRESS',
+      message: 'Your review is still being posted.',
+    });
 
     await expect(flow.post(input)).resolves.toEqual({
-      kind: 'problem',
-      message: 'Dash couldn’t post your review. Try again.',
+      kind: 'pending',
+      message: 'Your review is still being posted.',
     });
   });
 });

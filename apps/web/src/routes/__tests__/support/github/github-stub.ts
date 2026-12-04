@@ -141,6 +141,8 @@ export class GithubStub {
       this.watched.refuseChangesTo(url.searchParams.get('repository') ?? '');
     } else if (page === '/__stub/pull-details') {
       this.pulls.details.choose(url.searchParams.get('name'));
+    } else if (page === '/__stub/feed-head') {
+      this.feed.moveHead(url.searchParams.get('sha'));
     } else if (page === '/__stub/snooze-refuse') {
       this.feed.refuseSnoozes(url.searchParams.get('on') === 'true');
     } else if (page === '/__stub/feed') {

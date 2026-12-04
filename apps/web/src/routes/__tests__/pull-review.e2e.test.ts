@@ -1,96 +1,32 @@
 import { expect, type Page, test } from '@playwright/test';
-import { z } from 'zod';
+import { GithubFeedItems } from './support/github/github-feed-items.ts';
+import { GithubFeedLongNameRequest } from './support/github/review-queue/github-feed-long-name-request.ts';
 import { phone, TapTargets } from './support/layout/tap-targets.ts';
-
-const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
-const postedSchema = z.object({
-  reviews: z.array(
-    z.object({
-      id: z.string(),
-      event: z.string(),
-      body: z.string().optional(),
-      commitId: z.string(),
-      idempotencyKey: z.uuid(),
-    }),
-  ),
-});
+import { DataReads } from './support/review/data-reads.ts';
+import { ReviewPage } from './support/review/review-page.ts';
 
 test.describe.configure({ mode: 'serial' });
 
 let page: Page;
-let missionControl = '';
+let review: ReviewPage;
 
 const reviewRequest = 'acme-labs/api/pull/405';
 const myPullRequest = 'acme-labs/web/pull/90';
 
-/** The review bar and dialog of the pull request page. */
-class ReviewPage {
-  static async scenario(name: string): Promise<void> {
-    await page.request.post(
-      `${missionControl}/integrations/github/pulls/__stub/reviews`,
-      {
-        data: { scenario: name },
-      },
-    );
-  }
-
-  static async open(id: string): Promise<void> {
-    await page.goto(`/github/pulls/${encodeURIComponent(id)}`);
-    await expect(page.getByRole('group', { name: 'Review' })).toBeVisible();
-  }
-
-  static async posted() {
-    const response = await page.request.get(
-      `${missionControl}/integrations/github/pulls/__stub/reviews`,
-    );
-    return postedSchema.parse(await response.json()).reviews;
-  }
-
-  static bar() {
-    return page.getByRole('group', { name: 'Review' });
-  }
-
-  static dialog() {
-    return page.getByRole('dialog');
-  }
-
-  static async overflow(): Promise<number> {
-    return page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-  }
-}
-
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
-  missionControl = projectSettingsSchema.parse(
-    testInfo.project.metadata,
-  ).missionControlUrl;
-  const context = await browser.newContext({ baseURL: baseURL ?? '' });
-  page = await context.newPage();
-  await page.request.post(`${missionControl}/api/auth/__stub/reset`);
-  await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+  review = await ReviewPage.start({ browser, baseURL, testInfo });
+  page = review.page;
 });
 
 test.beforeEach(async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.request.post(
-    `${missionControl}/integrations/github/__stub/feed?name=populated`,
-  );
-  await page.request.post(
-    `${missionControl}/integrations/github/__stub/pull-details?name=normal`,
-  );
-  await page.request.post(
-    `${missionControl}/objectives/__stub/scenario?name=populated`,
-  );
-  await ReviewPage.scenario('allowed');
+  await review.reset();
 });
 
 test('the bar sits between the header and the checks, and a disabled action says why in visible text', async () => {
-  await ReviewPage.open(myPullRequest);
+  await review.open(myPullRequest);
 
-  const bar = ReviewPage.bar();
+  const bar = review.bar();
   await expect(bar.getByRole('button')).toHaveText([
     'Approve',
     'Request changes',
@@ -124,10 +60,10 @@ test('the bar sits between the header and the checks, and a disabled action says
 });
 
 test('the dialog names the action and the pull request, says who posts, and Cancel posts nothing', async () => {
-  await ReviewPage.open(reviewRequest);
+  await review.open(reviewRequest);
 
-  await ReviewPage.bar().getByRole('button', { name: 'Approve' }).click();
-  const dialog = ReviewPage.dialog();
+  await review.bar().getByRole('button', { name: 'Approve' }).click();
+  const dialog = review.dialog();
   await expect(
     dialog.getByRole('heading', { name: 'Approve acme-labs/api #405?' }),
   ).toBeVisible();
@@ -137,14 +73,14 @@ test('the dialog names the action and the pull request, says who posts, and Canc
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
-  expect(await ReviewPage.posted()).toHaveLength(0);
+  expect(await review.posted()).toHaveLength(0);
 });
 
 test('a blank body blocks Comment until something is typed', async () => {
-  await ReviewPage.open(reviewRequest);
+  await review.open(reviewRequest);
 
-  await ReviewPage.bar().getByRole('button', { name: 'Comment' }).click();
-  const dialog = ReviewPage.dialog();
+  await review.bar().getByRole('button', { name: 'Comment' }).click();
+  const dialog = review.dialog();
   await expect(
     dialog.getByRole('heading', { name: 'Comment on acme-labs/api #405?' }),
   ).toBeVisible();
@@ -161,10 +97,11 @@ test('a blank body blocks Comment until something is typed', async () => {
 });
 
 test('an approve posts once for the head the page showed, then says so with a link to GitHub', async () => {
-  await ReviewPage.open(reviewRequest);
+  await review.open(reviewRequest);
 
-  await ReviewPage.bar().getByRole('button', { name: 'Approve' }).click();
-  await ReviewPage.dialog()
+  await review.bar().getByRole('button', { name: 'Approve' }).click();
+  await review
+    .dialog()
     .getByRole('button', { name: 'Approve', exact: true })
     .dblclick();
 
@@ -176,24 +113,25 @@ test('an approve posts once for the head the page showed, then says so with a li
     'href',
     'https://github.com/acme-labs/api/pull/405#pullrequestreview-9001',
   );
-  await expect(ReviewPage.dialog()).toHaveCount(0);
+  await expect(review.dialog()).toHaveCount(0);
 
-  const posted = await ReviewPage.posted();
+  const posted = await review.posted();
   expect(posted).toHaveLength(1);
   expect(posted[0]).toMatchObject({
     id: reviewRequest,
     event: 'APPROVE',
-    commitId: 'a1b2c3d',
+    commitId: GithubFeedItems.PULL_HEAD_SHA,
   });
 });
 
 test('each opening of the dialog sends a fresh key', async () => {
-  await ReviewPage.open(reviewRequest);
+  await review.open(reviewRequest);
 
   for (const text of ['first note', 'second note']) {
-    await ReviewPage.bar().getByRole('button', { name: 'Comment' }).click();
-    await ReviewPage.dialog().getByLabel('Review comment').fill(text);
-    await ReviewPage.dialog()
+    await review.bar().getByRole('button', { name: 'Comment' }).click();
+    await review.dialog().getByLabel('Review comment').fill(text);
+    await review
+      .dialog()
       .getByRole('button', { name: 'Comment', exact: true })
       .click();
     await expect(
@@ -201,7 +139,7 @@ test('each opening of the dialog sends a fresh key', async () => {
     ).toBeVisible();
   }
 
-  const posted = await ReviewPage.posted();
+  const posted = await review.posted();
   expect(posted.map((review) => review.body)).toEqual([
     'first note',
     'second note',
@@ -210,10 +148,10 @@ test('each opening of the dialog sends a fresh key', async () => {
 });
 
 test('a refusal stays in the dialog with what was typed', async () => {
-  await ReviewPage.open(reviewRequest);
+  await review.open(reviewRequest);
 
-  await ReviewPage.bar().getByRole('button', { name: 'Comment' }).click();
-  const dialog = ReviewPage.dialog();
+  await review.bar().getByRole('button', { name: 'Comment' }).click();
+  const dialog = review.dialog();
   await dialog.getByLabel('Review comment').fill('please throttle me');
   await dialog.getByRole('button', { name: 'Comment', exact: true }).click();
 
@@ -228,11 +166,12 @@ test('a refusal stays in the dialog with what was typed', async () => {
   ).toBeEnabled();
 });
 
-test('a head that moved says the pull request changed', async () => {
-  await ReviewPage.open(reviewRequest);
+test('a head that moved says the pull request changed and reloads the page data', async () => {
+  await review.open(reviewRequest);
+  const reads = new DataReads({ page });
 
-  await ReviewPage.bar().getByRole('button', { name: 'Comment' }).click();
-  const dialog = ReviewPage.dialog();
+  await review.bar().getByRole('button', { name: 'Comment' }).click();
+  const dialog = review.dialog();
   await dialog.getByLabel('Review comment').fill('this is stale');
   await dialog.getByRole('button', { name: 'Comment', exact: true }).click();
 
@@ -242,13 +181,15 @@ test('a head that moved says the pull request changed', async () => {
   await expect(dialog.getByLabel('Review comment')).toHaveValue(
     'this is stale',
   );
+  await expect.poll(() => reads.count()).toBeGreaterThan(0);
+  reads.stop();
 });
 
 test('an unknown outcome tells the person to check GitHub and offers no resubmit', async () => {
-  await ReviewPage.open(reviewRequest);
+  await review.open(reviewRequest);
 
-  await ReviewPage.bar().getByRole('button', { name: 'Comment' }).click();
-  const dialog = ReviewPage.dialog();
+  await review.bar().getByRole('button', { name: 'Comment' }).click();
+  const dialog = review.dialog();
   await dialog.getByLabel('Review comment').fill('maybe unknown');
   await dialog.getByRole('button', { name: 'Comment', exact: true }).click();
 
@@ -261,13 +202,13 @@ test('an unknown outcome tells the person to check GitHub and offers no resubmit
 });
 
 test('a guest token learns it cannot review on the first try, then the bar shows why', async () => {
-  await ReviewPage.scenario('guest-unknown');
-  await ReviewPage.open(reviewRequest);
+  await review.scenario('guest-unknown');
+  await review.open(reviewRequest);
 
-  const approve = ReviewPage.bar().getByRole('button', { name: 'Approve' });
+  const approve = review.bar().getByRole('button', { name: 'Approve' });
   await expect(approve).toBeEnabled();
   await approve.click();
-  const dialog = ReviewPage.dialog();
+  const dialog = review.dialog();
   await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText(
     'lacks Pull requests: write',
@@ -278,15 +219,15 @@ test('a guest token learns it cannot review on the first try, then the bar shows
   await expect(approve).toHaveAccessibleDescription(
     /Your guest token can’t review pull requests/u,
   );
-  expect(await ReviewPage.posted()).toHaveLength(0);
+  expect(await review.posted()).toHaveLength(0);
 });
 
 test('an installation without the permission shows every action disabled with the reason', async () => {
-  await ReviewPage.scenario('installation-missing');
-  await ReviewPage.open(reviewRequest);
+  await review.scenario('installation-missing');
+  await review.open(reviewRequest);
 
   for (const name of ['Approve', 'Request changes', 'Comment']) {
-    const button = ReviewPage.bar().getByRole('button', { name });
+    const button = review.bar().getByRole('button', { name });
     await expect(button).toBeDisabled();
     await expect(button).toHaveAccessibleDescription(
       /Ask an organisation owner/u,
@@ -295,28 +236,28 @@ test('an installation without the permission shows every action disabled with th
 });
 
 test('review state that could not be read disables the actions with a visible reason', async () => {
-  await ReviewPage.scenario('unavailable');
-  await ReviewPage.open(reviewRequest);
+  await review.scenario('unavailable');
+  await review.open(reviewRequest);
 
   await expect(
-    ReviewPage.bar().getByRole('button', { name: 'Approve' }),
+    review.bar().getByRole('button', { name: 'Approve' }),
   ).toBeDisabled();
-  await expect(ReviewPage.bar()).toContainText(
+  await expect(review.bar()).toContainText(
     'Dash couldn’t check whether you can review this pull request.',
   );
 });
 
 test('at 390 px nothing scrolls sideways, controls are tall enough and the dialog spans the viewport', async () => {
   await page.setViewportSize(phone);
-  await ReviewPage.open(myPullRequest);
+  await review.open(myPullRequest);
 
-  expect(await ReviewPage.overflow()).toBeLessThanOrEqual(0);
-  for (const button of await ReviewPage.bar().getByRole('button').all()) {
+  expect(await review.overflow()).toBeLessThanOrEqual(0);
+  for (const button of await review.bar().getByRole('button').all()) {
     await TapTargets.expectTallEnough(button);
   }
 
-  await ReviewPage.bar().getByRole('button', { name: 'Comment' }).click();
-  const dialog = ReviewPage.dialog();
+  await review.bar().getByRole('button', { name: 'Comment' }).click();
+  const dialog = review.dialog();
   const box = await dialog.boundingBox();
   expect(box?.width ?? 0).toBeGreaterThanOrEqual(phone.width - 32);
   expect(box?.width ?? 0).toBeLessThanOrEqual(phone.width);
@@ -327,5 +268,31 @@ test('at 390 px nothing scrolls sideways, controls are tall enough and the dialo
   await TapTargets.expectTallEnough(
     dialog.getByRole('button', { name: 'Comment', exact: true }),
   );
-  expect(await ReviewPage.overflow()).toBeLessThanOrEqual(0);
+  expect(await review.overflow()).toBeLessThanOrEqual(0);
+});
+
+test('at 390 px a long unbroken repository name stays inside the dialog', async () => {
+  await review.reset('long-repo-name');
+  await page.setViewportSize(phone);
+  await review.open(
+    `${GithubFeedLongNameRequest.REPOSITORY}/pull/${String(GithubFeedLongNameRequest.NUMBER)}`,
+  );
+
+  await review.bar().getByRole('button', { name: 'Approve' }).click();
+  const dialog = review.dialog();
+  await expect(dialog.getByRole('heading')).toContainText(
+    GithubFeedLongNameRequest.REPOSITORY,
+  );
+  const fits = await dialog.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth,
+  );
+  expect(fits).toBe(true);
+  for (const name of ['Cancel', 'Approve']) {
+    const box = await dialog
+      .getByRole('button', { name, exact: true })
+      .boundingBox();
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(phone.width);
+  }
+  expect(await review.overflow()).toBeLessThanOrEqual(0);
 });
