@@ -55,6 +55,28 @@ describe('HttpPullReviews', () => {
     expect(recording.calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('keeps a block reason whose code Dash does not know yet', async () => {
+    const blocked = {
+      allowed: false,
+      reason: { code: 'brand-new-code', message: 'Not right now.' },
+    };
+    const client = new HttpPullReviews({
+      baseUrl: 'https://api.example.test',
+      fetch: async () =>
+        Response.json({
+          ...reviewState,
+          actions: { ...reviewState.actions, approve: blocked },
+        }),
+    });
+
+    const result = await client.state({ id: 'PR_1' });
+
+    expect(result.actions.approve.reason).toEqual({
+      code: 'brand-new-code',
+      message: 'Not right now.',
+    });
+  });
+
   it('posts the review with the head the person saw', async () => {
     const recording = new RecordingFetch();
 

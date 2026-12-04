@@ -26,6 +26,7 @@ const actionCopy = [
     kind: 'approve',
     event: 'APPROVE',
     label: 'Approve',
+    confirmVerb: 'Approve',
     stateKey: 'approve',
     bodyRequired: false,
   },
@@ -33,6 +34,7 @@ const actionCopy = [
     kind: 'request-changes',
     event: 'REQUEST_CHANGES',
     label: 'Request changes',
+    confirmVerb: 'Request changes on',
     stateKey: 'requestChanges',
     bodyRequired: true,
   },
@@ -40,16 +42,11 @@ const actionCopy = [
     kind: 'comment',
     event: 'COMMENT',
     label: 'Comment',
+    confirmVerb: 'Comment on',
     stateKey: 'comment',
     bodyRequired: true,
   },
 ] as const;
-
-const confirmVerbs = {
-  approve: 'Approve',
-  'request-changes': 'Request changes on',
-  comment: 'Comment on',
-} satisfies Record<PullReviewKind, string>;
 
 const reviewActionsPropsSchema = z.object({
   view: z.custom<PullView>(),
@@ -97,7 +94,9 @@ export class PullReviewActions {
 
   /** Such as “Approve acme-labs/api #405?”. */
   confirmTitle(kind: PullReviewKind): string {
-    return `${confirmVerbs[kind]} ${this.view.context}?`;
+    const copy = actionCopy.find((candidate) => candidate.kind === kind);
+    if (copy === undefined) throw new Error(`Unknown review kind: ${kind}`);
+    return `${copy.confirmVerb} ${this.view.context}?`;
   }
 
   private reasonFor(

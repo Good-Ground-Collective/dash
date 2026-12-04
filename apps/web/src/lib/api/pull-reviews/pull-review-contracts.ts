@@ -6,20 +6,11 @@ export const pullReviewEventSchema = z.enum([
   'COMMENT',
 ]);
 
-export const reviewBlockCodes = [
-  'not-open',
-  'authorize-again',
-  'installation-missing-permission',
-  'guest-token-missing-permission',
-  'guest-token-unreadable',
-  'own-pull-request',
-] as const;
-
 export const reviewActionSchema = z.object({
   allowed: z.boolean(),
   reason: z
     .object({
-      code: z.enum(reviewBlockCodes),
+      code: z.string().min(1),
       message: z.string().describe('Written to be shown as it is.'),
     })
     .nullable(),
@@ -44,10 +35,7 @@ export const pullReviewStateDataSchema = z.object({
 /** The body of `POST /integrations/github/pulls/:id/reviews`. */
 export const pullReviewSubmissionSchema = z.object({
   event: pullReviewEventSchema,
-  body: z
-    .string()
-    .optional()
-    .describe('Required for REQUEST_CHANGES and COMMENT.'),
+  body: z.string().optional(),
   commitId: z.string().min(1).describe('The head commit the person saw.'),
   idempotencyKey: z
     .uuid()

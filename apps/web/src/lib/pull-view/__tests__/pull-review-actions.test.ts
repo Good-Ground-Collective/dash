@@ -138,6 +138,10 @@ describe('PullReviewActions when reviewing is unavailable', () => {
     const { actions } = Reviews.actions(Reviews.state({ headSha: 'moved99' }));
 
     expect(actions.every((action) => !action.enabled)).toBe(true);
-    expect(actions.every((action) => action.reason !== null)).toBe(true);
+    expect(actions.map((action) => action.reason)).toEqual([
+      'This pull request has new commits Dash hasn’t loaded yet. Reload to review the latest.',
+      'This pull request has new commits Dash hasn’t loaded yet. Reload to review the latest.',
+      'This pull request has new commits Dash hasn’t loaded yet. Reload to review the latest.',
+    ]);
   });
 });
