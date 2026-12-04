@@ -70,7 +70,8 @@ if bash "$tmp/bundle/remote/install.sh"; then
   exit 1
 fi
 test ! -e "$dropin"
-test "$(stat -f %Lp "$tmp/opt/dash-db-hybrid/rootfs" 2>/dev/null || stat -c %a "$tmp/opt/dash-db-hybrid/rootfs")" = 755
+rootfs="$tmp/opt/dash-db-hybrid/rootfs"
+test "$(find "$rootfs" -prune -type d -perm 0755 -print)" = "$rootfs"
 rm -f "$TEST_STATE/reloaded"
 bash "$tmp/bundle/remote/install.sh"
 test -f "$dropin"
