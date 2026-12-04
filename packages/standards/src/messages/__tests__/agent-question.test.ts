@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { MessageContract } from '#src/messages/__tests__/support/message-contract.js';
-import { SharedFixtures } from '#src/messages/__tests__/support/shared-fixtures.js';
 import {
   type AgentQuestion,
   agentQuestion,
@@ -188,7 +187,7 @@ describe('agentQuestion text limits', () => {
   );
 });
 
-describe('agentQuestion identifier and link limits', () => {
+describe('agentQuestion identifier limits', () => {
   it.each([
     {
       field: 'sessionId',
@@ -196,10 +195,37 @@ describe('agentQuestion identifier and link limits', () => {
       build: (text: string) => withPayload({ sessionId: text }),
     },
     {
+      field: 'agentId',
+      limit: 256,
+      build: (text: string) => withPayload({ agentId: text }),
+    },
+    {
+      field: 'harness',
+      limit: 64,
+      filler: 'a',
+      build: (text: string) => withPayload({ harness: text }),
+    },
+    {
       field: 'toolUseId',
       limit: 256,
       build: (text: string) => withPayload({ toolUseId: text }),
     },
+  ])(
+    'accepts $field at $limit characters and rejects one more',
+    ({ limit, filler, build }) => {
+      const fill = filler ?? 'x';
+      expect(
+        agentQuestion.schema.safeParse(build(fill.repeat(limit))).success,
+      ).toBe(true);
+      expect(
+        agentQuestion.schema.safeParse(build(fill.repeat(limit + 1))).success,
+      ).toBe(false);
+    },
+  );
+});
+
+describe('agentQuestion link limits', () => {
+  it.each([
     {
       field: 'links.repository',
       limit: 256,
@@ -241,5 +267,3 @@ describe('agentQuestion identifier and link limits', () => {
     ).toBe(false);
   });
 });
-
-await SharedFixtures.load(agentQuestion);

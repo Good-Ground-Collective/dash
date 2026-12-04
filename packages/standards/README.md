@@ -63,6 +63,8 @@ One difference to know about: go-jsonschema reads `emittedAt` as a `time.Time`, 
 
 Another: the generated `bench.config` struct checks only that `watchList` holds at most 256 names, not that each name is 1 to 256 characters long. The daemon must reject an empty or overlong watch name itself.
 
+Likewise, the generated `AgentQuestionV1` struct accepts `null` for `questions` and `options` because the generator skips the minimum check on a null array. A Go reader must check `len(Questions) >= 1` and `len(Options) >= 2` itself.
+
 ### Shared fixtures
 
 `fixtures/<kind>.v<major>/valid/` and `fixtures/<kind>.v<major>/invalid/` hold JSON messages that the Zod tests, the JSON Schema and the Go test (`go/fixtures_test.go`) must all accept or all reject. That is what shows the two sides agree, rather than only that both generators ran. The Go test also re-encodes each valid message and checks it kept every known field's value. Add fixtures for every new message, and a case to `decoders` in `go/fixtures_test.go`; the Go test fails for a schema without both.
