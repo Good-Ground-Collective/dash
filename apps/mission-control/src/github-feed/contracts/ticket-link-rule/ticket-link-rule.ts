@@ -3,7 +3,6 @@ import { z } from 'zod';
 /** The stand-in a ticket link rule's URL template has for the ticket's number. */
 export const ticketNumberPlaceholder = '<num>';
 
-/** The start of a ticket key as a team writes it, such as `ABC-`. Ticket keys are matched against a prefix without regard to letter case, and a connection holds each prefix once whatever its case. When prefixes overlap, the longest one that matches a key wins. */
 export const ticketKeyPrefixSchema = z
   .string()
   .trim()
@@ -12,9 +11,11 @@ export const ticketKeyPrefixSchema = z
   .regex(
     /^[A-Za-z0-9_-]+$/u,
     'may only contain letters, digits, hyphens and underscores',
+  )
+  .describe(
+    'The start of a ticket key as a team writes it, such as ABC-. Keys match it whatever their letter case, a connection holds each prefix once whatever its case, and when prefixes overlap the longest one that matches a key wins.',
   );
 
-/** An `https://` address with `<num>` where the ticket's number goes, once. */
 export const ticketUrlTemplateSchema = z
   .string()
   .trim()
@@ -36,6 +37,9 @@ export const ticketUrlTemplateSchema = z
   .refine(
     (template) => URL.canParse(template.replace(ticketNumberPlaceholder, '1')),
     { message: 'must be a valid web address' },
+  )
+  .describe(
+    'An https:// address with <num> where the ticket number goes, once.',
   );
 
 export const ticketLinkRuleDraftSchema = z.object({
@@ -46,8 +50,10 @@ export const ticketLinkRuleDraftSchema = z.object({
 /** A saved rule as it is answered. It carries no draft refinements, so a rule saved under earlier rules can still be listed and removed after the rules tighten. */
 export const ticketLinkRuleSchema = z.object({
   id: z.uuid(),
-  prefix: z.string(),
-  urlTemplate: z.string(),
+  prefix: z.string().describe('As saved, in the case it was entered.'),
+  urlTemplate: z
+    .string()
+    .describe('As saved, with <num> where the ticket number goes.'),
 });
 
 export const ticketLinkRulesSchema = z.object({

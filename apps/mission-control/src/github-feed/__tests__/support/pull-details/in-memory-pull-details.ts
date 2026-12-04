@@ -41,6 +41,7 @@ export class InMemoryPullDetails implements PullDetailsRepository {
           installationId: target.installationId,
           repository: repository.fullName,
           number: pullRequest.number,
+          title: pullRequest.title,
         };
       }
     }

@@ -15,6 +15,7 @@ import {
 import { z } from 'zod';
 
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
+import type { TicketLinks } from '#src/github-feed/contracts/pull-details/linked-ticket.ts';
 import type { PullDetails } from '#src/github-feed/contracts/pull-details/pull-details.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
 import {
@@ -26,7 +27,10 @@ import {
   PullRequestUnknownError,
 } from '#src/github-feed/errors.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
+import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
 import { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
+import { PrefixTicketKeyMatcher } from '#src/github-feed/services/ticket-link-matcher/prefix-ticket-key-matcher.ts';
+import type { TicketKeyMatcher } from '#src/github-feed/services/ticket-link-matcher/ticket-key-matcher.ts';
 
 class PullRequestCredential {
   static of(target: PullRequestTarget): string {
@@ -43,6 +47,11 @@ export interface PullDetailsReader {
 
 const cachedPullDetailsReaderPropsSchema = z.object({
   targets: z.custom<PullDetailsRepository>(),
+  ticketLinkRules: z.custom<Pick<TicketLinkRuleRepository, 'listFor'>>(),
+  ticketKeys: z
+    .custom<TicketKeyMatcher>()
+    .default(() => new PrefixTicketKeyMatcher())
+    .describe('Finds the tickets a pull request mentions.'),
   owned: z
     .custom<PullRequestDetailsReader>()
     .nullable()
@@ -63,9 +72,13 @@ const cachedPullDetailsReaderPropsSchema = z.object({
  * read, through an owned connection when one reaches it, and every request is checked that
  * way even when the details are already held. Closing issues depend on what the credential can
  * see, so details are held for one minute per installation or guest connection and node id.
+ * The tickets the pull request mentions are found on every read from the connection's own
+ * ticket link rules, so what is held never depends on them.
  */
 export class CachedPullDetailsReader implements PullDetailsReader {
   private readonly targets: PullDetailsRepository;
+  private readonly ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
+  private readonly ticketKeys: TicketKeyMatcher;
   private readonly owned: PullRequestDetailsReader | null;
   private readonly guest: GuestPullRequestDetailsReader | null;
   private readonly guestTokens: Pick<GithubGuestVault, 'open'> | null;
@@ -74,6 +87,8 @@ export class CachedPullDetailsReader implements PullDetailsReader {
   constructor(props: z.input<typeof cachedPullDetailsReaderPropsSchema>) {
     const valid = cachedPullDetailsReaderPropsSchema.parse(props);
     this.targets = valid.targets;
+    this.ticketLinkRules = valid.ticketLinkRules;
+    this.ticketKeys = valid.ticketKeys;
     this.owned = valid.owned;
     this.guest = valid.guest;
     this.guestTokens = valid.guestTokens;
@@ -92,13 +107,23 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     const credential = PullRequestCredential.of(target);
     const held = this.cache.get({ credential, id: props.id });
     if (held !== null) {
-      return { ...held, id: props.id, connectionKind };
+      return {
+        ...held,
+        id: props.id,
+        connectionKind,
+        ticketLinks: await this.ticketLinksFor(target, held),
+      };
     }
 
     try {
       const details = await this.readFromGithub(target, props.id);
       this.cache.set({ credential, id: props.id, details });
-      return { ...details, id: props.id, connectionKind };
+      return {
+        ...details,
+        id: props.id,
+        connectionKind,
+        ticketLinks: await this.ticketLinksFor(target, details),
+      };
     } catch (error) {
       if (error instanceof ProviderNotFoundError) {
         throw new PullRequestUnknownError({ id: props.id });
@@ -120,6 +145,23 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       }
       throw error;
     }
+  }
+
+  private async ticketLinksFor(
+    target: PullRequestTarget,
+    details: PullRequestDetails,
+  ): Promise<TicketLinks> {
+    const rules = await this.ticketLinkRules.listFor({
+      connectionId: target.connectionId,
+    });
+    return {
+      links: this.ticketKeys.match({
+        title: target.title,
+        description: details.description.body,
+        rules,
+      }),
+      hasRules: rules.length > 0,
+    };
   }
 
   private async readFromGithub(
@@ -158,12 +200,14 @@ export class CachedPullDetailsReader implements PullDetailsReader {
   static fromRegistry(props: {
     registry: IntegrationRegistry;
     targets: PullDetailsRepository;
+    ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
   }): CachedPullDetailsReader {
     const github = ({ integration }: { integration: { provider: string } }) =>
       integration.provider === 'github';
     return new CachedPullDetailsReader({
       targets: props.targets,
+      ticketLinkRules: props.ticketLinkRules,
       owned:
         props.registry.offering(pullRequestDetailsCapability).find(github)
           ?.implementation ?? null,
