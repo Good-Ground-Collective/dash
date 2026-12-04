@@ -10,6 +10,7 @@ export class FixedMentionBudget implements MentionBudget {
       spentMicroUsd: 0,
       capMicroUsd: 1000,
       reached: this.reached,
+      resetsAt: new Date('2027-01-01T00:00:00.000Z'),
     };
   }
 }

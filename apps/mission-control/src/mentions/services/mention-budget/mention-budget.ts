@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
-import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
+import {
+  MonthlySpendBudget,
+  type MonthlySpendBudgetStanding,
+} from '#src/spend/services/monthly-spend-budget/monthly-spend-budget.ts';
 import type { MentionSpendRepository } from '#src/mentions/repositories/mention-spend/mention-spend-repository.ts';
 import type { MentionSettings } from '#src/platform/definitions/config/mention-environment.ts';
-
-const microUsdPerUsd = 1_000_000;
 
 const spendMentionBudgetPropsSchema = z.object({
   spend: z.custom<Pick<MentionSpendRepository, 'spentSince'>>(),
@@ -18,50 +19,28 @@ const spendMentionBudgetPropsSchema = z.object({
 });
 
 /** Where the mention classifier's monthly budget stands. */
-export interface MentionBudgetStanding {
-  /** `YYYY-MM`, in the owner's time zone. */
-  month: string;
-  spentMicroUsd: number;
-  capMicroUsd: number;
-  /** Whether what is left of the cap no longer covers one more call at its worst case. */
-  reached: boolean;
-}
+export type MentionBudgetStanding = MonthlySpendBudgetStanding;
 
 export interface MentionBudget {
   /** The standing in the budget month that contains `now`. */
   standing(props: { now: Date }): Promise<MentionBudgetStanding>;
 }
 
-/** Meters the budget from recorded spend, with the month starting at local midnight on the 1st in the owner's time zone, as the briefing's does. */
+/** Meters the mention classifier's budget from recorded spend. */
 export class SpendMentionBudget implements MentionBudget {
-  private readonly spend: Pick<MentionSpendRepository, 'spentSince'>;
-  private readonly ownerTimeZone: OwnerTimeZoneReader;
-  private readonly capMicroUsd: number;
-  private readonly worstCaseMicroUsd: number;
+  private readonly budget: MonthlySpendBudget;
 
   constructor(props: z.input<typeof spendMentionBudgetPropsSchema>) {
     const parsed = spendMentionBudgetPropsSchema.parse(props);
-    this.spend = parsed.spend;
-    this.ownerTimeZone = parsed.ownerTimeZone;
-    this.capMicroUsd = Math.round(
-      parsed.settings.monthlyBudgetUsd * microUsdPerUsd,
-    );
-    this.worstCaseMicroUsd = parsed.worstCaseMicroUsd;
+    this.budget = new MonthlySpendBudget({
+      spend: parsed.spend,
+      ownerTimeZone: parsed.ownerTimeZone,
+      monthlyBudgetUsd: parsed.settings.monthlyBudgetUsd,
+      worstCaseMicroUsd: parsed.worstCaseMicroUsd,
+    });
   }
 
-  async standing(props: { now: Date }): Promise<MentionBudgetStanding> {
-    const month = BudgetMonth.of({
-      now: props.now,
-      timeZone: await this.ownerTimeZone.zone(),
-    });
-    const spentMicroUsd = await this.spend.spentSince({
-      since: month.startsAt,
-    });
-    return {
-      month: month.label,
-      spentMicroUsd,
-      capMicroUsd: this.capMicroUsd,
-      reached: spentMicroUsd + this.worstCaseMicroUsd > this.capMicroUsd,
-    };
+  standing(props: { now: Date }): Promise<MentionBudgetStanding> {
+    return this.budget.standing(props);
   }
 }
