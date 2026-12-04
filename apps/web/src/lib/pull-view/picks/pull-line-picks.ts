@@ -231,12 +231,15 @@ export class PullLinePicks {
    * The file on GitHub at the commit the lines were picked at, anchored on the picked lines.
    * The host and the two-part repository path must be github.com's, and every path segment
    * is encoded and may not climb out of the repository, so a pick can only ever link inside it.
+   * A hunk with no new lines at line 0 deletes the whole file, which has no page at that commit, so it gets no link.
    */
   private static fileUrl(props: {
     repositoryUrl: string;
     sha: string;
     pick: ReviewPick;
   }): string | null {
+    const { newStart, newEnd } = props.pick;
+    if (newStart === 0 && newEnd === 0) return null;
     const repository = URL.parse(props.repositoryUrl);
     const segments = props.pick.path.split('/');
     const climbs = segments.some((part) => ['', '.', '..'].includes(part));
@@ -253,7 +256,6 @@ export class PullLinePicks {
 
     const repositoryPath = repository.pathname.replace(/\/$/u, '');
     const file = segments.map((part) => encodeURIComponent(part)).join('/');
-    const { newStart, newEnd } = props.pick;
     const anchor =
       newStart < 1
         ? ''

@@ -87,6 +87,33 @@ describe('PullLinePicks file links', () => {
   });
 });
 
+describe('PullLinePicks links for deletions', () => {
+  it('builds no link for a hunk that deletes the whole file, which is gone at the picked head', () => {
+    const view = Sample.loaded({
+      set: { picks: [Sample.pick({ newStart: 0, newEnd: 0 })] },
+    });
+
+    expect(view.hunks[0]?.githubUrl).toBeNull();
+    expect(view.hunks[0]?.range).toBeNull();
+  });
+
+  it('still links a pure deletion inside a file that survives, and a changed range', () => {
+    const view = Sample.loaded({
+      set: {
+        picks: [
+          Sample.pick({ newStart: 4, newEnd: 4 }),
+          Sample.pick({ newStart: 10, newEnd: 12 }),
+        ],
+      },
+    });
+
+    expect(view.hunks.map((hunk) => hunk.githubUrl)).toEqual([
+      `https://github.com/acme-labs/api/blob/${sha}/src/cart.ts#L4`,
+      `https://github.com/acme-labs/api/blob/${sha}/src/cart.ts#L10-L12`,
+    ]);
+  });
+});
+
 describe('PullLinePicks file link safety', () => {
   it('encodes every path segment', () => {
     const view = Sample.loaded({
