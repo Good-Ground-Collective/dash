@@ -55,13 +55,22 @@ export class InMemoryNeedsYouItems
     return () => this.items.splice(0, this.items.length, ...before);
   }
 
-  /** Rows are not locked in memory; answers whether the session's own row has ended. */
+  /** Rows are not locked in memory; answers whether the session's own row, or the named subagent's, has ended. */
   async lockParent(props: {
     reportedBy: string;
     sessionId: string;
+    agentId?: string | null | undefined;
   }): Promise<boolean> {
-    const status = this.records?.parentStatus(props) ?? null;
-    return status !== null && endingStatuses.includes(status);
+    const { agentId } = props;
+    const statuses = [
+      this.records?.parentStatus(props) ?? null,
+      agentId === undefined || agentId === null
+        ? null
+        : (this.records?.subagentStatus({ ...props, agentId }) ?? null),
+    ];
+    return statuses.some(
+      (status) => status !== null && endingStatuses.includes(status),
+    );
   }
 
   async open(props: {

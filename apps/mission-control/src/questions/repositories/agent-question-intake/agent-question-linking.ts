@@ -10,7 +10,7 @@ import type { AgentQuestionRepository } from '#src/questions/repositories/agent-
 
 /** Stores a question and ties it to the Needs you item that asks the person. */
 export class AgentQuestionLinking {
-  /** Stores the question, and when it is new links it to the open `needs_input` item of its session or subagent, opening one when there is none. A session that can't take an item, because a lost-session item holds its slot or its session's own row has ended, leaves the question stored and unlinked. Runs on `transaction` when given. */
+  /** Stores the question, and when it is new links it to the open `needs_input` item of its session or subagent, opening one when there is none. A session that can't take an item, because a lost-session item holds its slot or its session's own row or the subagent's own row has ended, leaves the question stored and unlinked. Runs on `transaction` when given. */
   static async link(props: {
     questions: AgentQuestionRepository;
     items: NeedsYouItemRepository;

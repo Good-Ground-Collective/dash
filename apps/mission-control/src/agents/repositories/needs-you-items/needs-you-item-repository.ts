@@ -48,10 +48,11 @@ export interface NeedsYouItemRepository {
     kind: AgentNeedsYouKind;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
-  /** Locks the session's own row `FOR SHARE` until `transaction` ends, so its ending heartbeat's upsert waits. Call it before the first item write of a subagent's or question's state, so the session row lock always comes before any item row lock. Answers whether that row has ended, `false` when there is no row. Runs on `transaction` when given. */
+  /** Locks the session's own row `FOR SHARE` until `transaction` ends, so its ending heartbeat's upsert waits, and when `agentId` names a subagent then that subagent's own row too, after the session's. Call it before the first item write of a subagent's or question's state, so the row locks always come before any item row lock. Answers whether the session's row, or the named subagent's, has ended, `false` when there is no such row. Runs on `transaction` when given. */
   lockParent(props: {
     reportedBy: string;
     sessionId: string;
+    agentId?: string | null | undefined;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<boolean>;
   /** Resolves the open item of one session or subagent for `reason`, and answers it, or nothing when it had none. Runs on `transaction` when given. */
@@ -170,12 +171,14 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   async lockParent(props: {
     reportedBy: string;
     sessionId: string;
+    agentId?: string | null | undefined;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<boolean> {
-    return NeedsYouItemSessions.parentEnded({
+    return NeedsYouItemSessions.lockedEnded({
       executor: props.transaction ?? this.database.orm,
       reportedBy: props.reportedBy,
       sessionId: props.sessionId,
+      agentId: props.agentId ?? null,
     });
   }
 

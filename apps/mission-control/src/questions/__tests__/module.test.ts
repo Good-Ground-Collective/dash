@@ -87,6 +87,30 @@ describe('POST /api/agents/:reporterName/mailbox linking', () => {
       });
     },
   );
+});
+
+describe('POST /api/agents/:reporterName/mailbox subagent linking', () => {
+  it.each(['complete', 'failed', 'error'] as const)(
+    'stores a subagent question without an item once the subagent reported %s under an active session',
+    async (status) => {
+      await served.heartbeatAsBench({ sessionId: session, status: 'working' });
+      await served.heartbeatAsBench({
+        sessionId: session,
+        agentId: 'explore-1',
+        status,
+      });
+      const message = question();
+      message.payload.agentId = 'explore-1';
+
+      await served.deliverAsBench([message]);
+
+      expect(await served.openNeedsYou()).toEqual([]);
+      expect(served.openedEvents()).toEqual([]);
+      expect(await served.questions.find(message.id)).toMatchObject({
+        needsYouItemId: null,
+      });
+    },
+  );
 
   it('opens a separate item for a subagent’s question', async () => {
     const message = question();

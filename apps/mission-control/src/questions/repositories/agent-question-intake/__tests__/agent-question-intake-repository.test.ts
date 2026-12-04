@@ -149,6 +149,62 @@ describe.skipIf(databaseUrl === null)(
   },
 );
 
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentQuestionIntakeRepository for a subagent',
+  () => {
+    it.each(['complete', 'failed', 'error'] as const)(
+      'stores a subagent question without an item once its own row is %s under an active session',
+      async (status) => {
+        const { intake, items, questions } = world;
+        const row = {
+          reportedBy: principalId,
+          sessionId: AgentQuestionFixtures.SESSION,
+          reporterName: 'studio-mac',
+          harness: 'claude-code',
+          highestSeq: 1,
+          reportedAt: new Date(),
+        };
+        await store?.database.orm.insert(agentSessionTable).values([
+          { ...row, status: 'working' },
+          { ...row, agentId: 'explore-1', status },
+        ]);
+        const message = AgentQuestionFixtures.message();
+        message.payload.agentId = 'explore-1';
+
+        const result = await intake.intake({ principalId, message });
+
+        expect(result).toMatchObject({ kind: 'recorded', item: null });
+        expect(await items.listOpen({ userId: questionIds.ada })).toEqual([]);
+        expect((await questions.find(message.id))?.needsYouItemId).toBeNull();
+      },
+    );
+
+    it('opens an item for a subagent whose own row is still working', async () => {
+      const { intake, items } = world;
+      await store?.database.orm.insert(agentSessionTable).values({
+        reportedBy: principalId,
+        sessionId: AgentQuestionFixtures.SESSION,
+        agentId: 'explore-1',
+        reporterName: 'studio-mac',
+        harness: 'claude-code',
+        status: 'working',
+        highestSeq: 1,
+        reportedAt: new Date(),
+      });
+      const message = AgentQuestionFixtures.message();
+      message.payload.agentId = 'explore-1';
+
+      const result = await intake.intake({ principalId, message });
+
+      expect(result).toMatchObject({
+        kind: 'recorded',
+        item: { agentId: 'explore-1' },
+      });
+      expect(await items.listOpen({ userId: questionIds.ada })).toHaveLength(1);
+    });
+  },
+);
+
 describe.skipIf(databaseUrl === null)('Needs you listing asks', () => {
   it('lists the question on its item, answerable while it is open and not after it is answered', async () => {
     const { intake, items, questions } = world;
