@@ -16,6 +16,7 @@ import {
   DrizzleOwnerTimeZoneReader,
   type OwnerTimeZoneReader,
 } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
+import { OpenAiCost } from '#src/spend/services/open-ai-cost/open-ai-cost.ts';
 
 const reviewPicksModulePropsSchema = z.object({
   spend: z.custom<ReviewPickSpendRepository>(),
@@ -55,9 +56,8 @@ export class ReviewPicksModule implements WorkflowModule {
   }
 
   /**
-   * Wires the module from what the composition root already holds. The most one call can cost
-   * is bounded by the diff cap read as one token per byte, billed at the uncached input
-   * price, plus the output ceiling.
+   * Wires the module from what the composition root already holds, with the budget metered
+   * against `interimWorstCaseMicroUsd`.
    */
   static on(props: {
     database: Database;
@@ -66,6 +66,7 @@ export class ReviewPicksModule implements WorkflowModule {
     const { database, settings } = props;
     const spend = new DrizzleReviewPickSpendRepository({ database });
     const ownerTimeZone = new DrizzleOwnerTimeZoneReader({ database });
+
     return new ReviewPicksModule({
       spend,
       ownerTimeZone,
@@ -76,11 +77,27 @@ export class ReviewPicksModule implements WorkflowModule {
               spend,
               ownerTimeZone,
               settings,
-              worstCaseMicroUsd: Math.ceil(
-                settings.maxInputBytes * settings.prices.inputUsdPerMTok +
-                  settings.maxOutputTokens * settings.prices.outputUsdPerMTok,
-              ),
+              worstCaseMicroUsd:
+                ReviewPicksModule.interimWorstCaseMicroUsd(settings),
             }),
+    });
+  }
+
+  /**
+   * The most one call can cost, bounded without counting the prompt's tokens: the diff cap
+   * read as one input token per byte, billed at the uncached input price, plus the output
+   * ceiling. Interim until the real input count is known before a call.
+   */
+  static interimWorstCaseMicroUsd(
+    settings: Pick<
+      ReviewPickSettings,
+      'maxInputBytes' | 'maxOutputTokens' | 'prices'
+    >,
+  ): number {
+    return OpenAiCost.ceiling({
+      inputTokens: settings.maxInputBytes,
+      maxOutputTokens: settings.maxOutputTokens,
+      prices: settings.prices,
     });
   }
 }

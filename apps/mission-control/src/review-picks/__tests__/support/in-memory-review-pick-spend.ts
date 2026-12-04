@@ -7,7 +7,15 @@ export class InMemoryReviewPickSpend implements ReviewPickSpendRepository {
   recorded: NewReviewPickSpend[] = [];
 
   async record(spend: NewReviewPickSpend): Promise<void> {
-    this.recorded.push(spend);
+    const duplicate = this.recorded.some(
+      (stored) =>
+        stored.pullRequestNodeId === spend.pullRequestNodeId &&
+        stored.headSha === spend.headSha &&
+        stored.spentAt.getTime() === spend.spentAt.getTime(),
+    );
+    if (!duplicate) {
+      this.recorded.push(spend);
+    }
   }
 
   async spentSince(props: { since: Date }): Promise<number> {

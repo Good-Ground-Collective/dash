@@ -59,6 +59,7 @@ export class SpendReviewPickBudget implements ReviewPickBudget {
     const spentMicroUsd = await this.spend.spentSince({
       since: month.startsAt,
     });
+
     return {
       month: month.label,
       spentMicroUsd,

@@ -1,23 +1,20 @@
 import { z } from 'zod';
 
-import type { BriefingVariables } from '#src/platform/definitions/config/briefing-environment.ts';
+import type {
+  BriefingPrices,
+  BriefingVariables,
+} from '#src/platform/definitions/config/briefing-environment.ts';
 import { usdSchema } from '#src/platform/definitions/config/usd-schema.ts';
-import type { OpenAiPrices } from '#src/spend/contracts/openai-spend.ts';
+import { wholeNumberSchema } from '#src/platform/definitions/config/whole-number-schema.ts';
 
 export interface ReviewPickSettings {
   apiKey: string;
   model: string;
-  prices: OpenAiPrices;
+  prices: BriefingPrices;
   monthlyBudgetUsd: number;
   maxOutputTokens: number;
   maxInputBytes: number;
 }
-
-const wholeNumberSchema = z
-  .string()
-  .regex(/^\d+$/u, 'Expected a positive whole number')
-  .transform(Number)
-  .pipe(z.number().int().positive());
 
 /** The variables of the environment schema that set up Read these lines. They share `OPENAI_API_KEY` with the briefing. */
 export const reviewPickVariableSchemas = {
@@ -74,6 +71,7 @@ export class ReviewPickEnvironment {
     if (apiKey === undefined) {
       return null;
     }
+
     return {
       apiKey,
       model: env.REVIEW_PICKS_MODEL ?? env.BRIEFING_MODEL,
