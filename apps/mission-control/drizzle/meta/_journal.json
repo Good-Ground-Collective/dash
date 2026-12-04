@@ -442,6 +442,13 @@
       "when": 1796322042853,
       "tag": "0063_pull_request_checks_unreadable",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796328894316,
+      "tag": "0064_ticket_link_rules",
+      "breakpoints": true
     }
   ]
 }

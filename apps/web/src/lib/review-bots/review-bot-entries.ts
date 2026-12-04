@@ -1,5 +1,3 @@
-import type { GithubFeedConnection } from '#lib/api/github-feed-contracts.ts';
-
 export type AddedReviewBot =
   | { outcome: 'added'; logins: string[] }
   | { outcome: 'blank' }
@@ -35,11 +33,6 @@ export class ReviewBotEntries {
     login: string;
   }): string[] {
     return props.logins.filter((login) => login !== props.login);
-  }
-
-  /** How the connection was made: the GitHub App installed on an organisation or account, or a person's own token. */
-  static kindLabel(kind: GithubFeedConnection['kind']): string {
-    return kind === 'owned' ? 'GitHub App' : 'Guest token';
   }
 
   /** What to tell the person when a save or load failed, given the status Mission Control refused with, or `null` when it did not answer. */

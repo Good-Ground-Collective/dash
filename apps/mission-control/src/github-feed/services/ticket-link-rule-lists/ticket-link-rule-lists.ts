@@ -1,0 +1,103 @@
+import { z } from 'zod';
+
+import type {
+  TicketLinkRuleDraft,
+  TicketLinkRules,
+} from '#src/github-feed/contracts/ticket-link-rule/ticket-link-rule.ts';
+import type { GithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import type { TicketLinkRuleRepository } from '#src/github-feed/repositories/ticket-link-rules/ticket-link-rule-repository.ts';
+import {
+  TicketLinkConnectionUnknownError,
+  TicketLinkPrefixTakenError,
+  TicketLinkRuleNotFoundError,
+} from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-list-errors.ts';
+
+const listsPropsSchema = z.object({
+  rules: z.custom<TicketLinkRuleRepository>(),
+  owners: z.custom<GithubConnectionOwnership>(),
+});
+
+/** The ticket link rules of GitHub connections, for the person who made each. Anyone else is told the connection is unknown. Every answer is the connection's whole list afterwards. */
+export interface TicketLinkRuleLists {
+  read(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<TicketLinkRules>;
+  /** Refuses a prefix the connection already has a rule for. */
+  add(
+    props: { userId: string; connectionId: string } & TicketLinkRuleDraft,
+  ): Promise<TicketLinkRules>;
+  /** Refuses a rule the connection does not have. */
+  remove(props: {
+    userId: string;
+    connectionId: string;
+    ruleId: string;
+  }): Promise<TicketLinkRules>;
+}
+
+export class OwnedTicketLinkRuleLists implements TicketLinkRuleLists {
+  private readonly rules: TicketLinkRuleRepository;
+  private readonly owners: GithubConnectionOwnership;
+
+  constructor(props: z.input<typeof listsPropsSchema>) {
+    const parsed = listsPropsSchema.parse(props);
+    this.rules = parsed.rules;
+    this.owners = parsed.owners;
+  }
+
+  async read(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<TicketLinkRules> {
+    await this.requireMadeBy(props);
+    return this.listOf(props.connectionId);
+  }
+
+  async add(
+    props: { userId: string; connectionId: string } & TicketLinkRuleDraft,
+  ): Promise<TicketLinkRules> {
+    await this.requireMadeBy(props);
+    const added = await this.rules.add({
+      connectionId: props.connectionId,
+      prefix: props.prefix,
+      urlTemplate: props.urlTemplate,
+    });
+    if (added === null) {
+      throw new TicketLinkPrefixTakenError({ prefix: props.prefix });
+    }
+
+    return this.listOf(props.connectionId);
+  }
+
+  async remove(props: {
+    userId: string;
+    connectionId: string;
+    ruleId: string;
+  }): Promise<TicketLinkRules> {
+    await this.requireMadeBy(props);
+    const removed = await this.rules.remove({
+      connectionId: props.connectionId,
+      ruleId: props.ruleId,
+    });
+    if (!removed) {
+      throw new TicketLinkRuleNotFoundError({ ruleId: props.ruleId });
+    }
+
+    return this.listOf(props.connectionId);
+  }
+
+  private async listOf(connectionId: string): Promise<TicketLinkRules> {
+    return { rules: await this.rules.listFor({ connectionId }) };
+  }
+
+  private async requireMadeBy(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<void> {
+    if (!(await this.owners.madeBy(props))) {
+      throw new TicketLinkConnectionUnknownError({
+        connectionId: props.connectionId,
+      });
+    }
+  }
+}

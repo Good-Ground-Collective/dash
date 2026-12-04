@@ -45,6 +45,7 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
       githubConnectionsSection,
       { label: 'Watched checks', href: '/settings/watched-checks' },
       { label: 'Review bots', href: '/settings/review-bots' },
+      { label: 'Ticket links', href: '/settings/ticket-links' },
     ],
   },
   {

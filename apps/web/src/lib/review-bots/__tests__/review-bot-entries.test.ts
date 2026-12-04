@@ -35,11 +35,6 @@ describe('ReviewBotEntries', () => {
     ).toEqual(['a-bot', 'c-bot']);
   });
 
-  it('names how each kind of connection was made', () => {
-    expect(ReviewBotEntries.kindLabel('owned')).toBe('GitHub App');
-    expect(ReviewBotEntries.kindLabel('guest')).toBe('Guest token');
-  });
-
   it('says whose list it is', () => {
     expect(ReviewBotEntries.provenance({ saved: false, count: 1 })).toMatch(
       /default/u,

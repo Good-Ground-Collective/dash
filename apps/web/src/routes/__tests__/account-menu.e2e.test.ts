@@ -78,6 +78,7 @@ const settingsSections = [
   { href: '/settings/github', label: 'Connections' },
   { href: '/settings/watched-checks', label: 'Watched checks' },
   { href: '/settings/review-bots', label: 'Review bots' },
+  { href: '/settings/ticket-links', label: 'Ticket links' },
   { href: '/settings/jira', label: 'Sites' },
   { href: '/settings/status-mapping', label: 'Status mapping' },
   { href: '/settings/service-accounts', label: 'Service accounts' },

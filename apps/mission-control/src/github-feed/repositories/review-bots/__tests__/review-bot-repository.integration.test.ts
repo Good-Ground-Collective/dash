@@ -12,7 +12,6 @@ import {
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
-  adaId,
   graceId,
   guestId,
   ownedId,
@@ -84,20 +83,6 @@ describe.skipIf(databaseUrl === null)('DrizzleReviewBotRepository', () => {
     expect(
       await Repositories.current().listsFor({ connectionIds: [] }),
     ).toEqual(new Map());
-  });
-
-  it('says a connection was made by the person who made it, owned or guest', async () => {
-    const bots = Repositories.current();
-
-    expect(await bots.madeBy({ connectionId: ownedId, userId: adaId })).toBe(
-      true,
-    );
-    expect(await bots.madeBy({ connectionId: guestId, userId: adaId })).toBe(
-      true,
-    );
-    expect(await bots.madeBy({ connectionId: ownedId, userId: graceId })).toBe(
-      false,
-    );
   });
 
   it('drops the list with its connection', async () => {
