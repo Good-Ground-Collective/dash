@@ -3,6 +3,7 @@ import { BrowserStoredList } from '#lib/browser-storage/browser-stored-list.ts';
 
 export const pullPanelIdSchema = z.enum([
   'description',
+  'readTheseLines',
   'linkedTicket',
   'checks',
   'conversation',

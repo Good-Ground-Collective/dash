@@ -1,6 +1,7 @@
 import type { FailingCheckSet } from '#lib/github-feed/ci-types.ts';
 import type { PullDetails } from '#lib/api/pull-details/pull-details-contracts.ts';
 import type { PullReviewStateData as ReviewStateContract } from '#lib/api/pull-reviews/pull-review-contracts.ts';
+import type { ReviewPicksReport } from '#lib/api/review-picks/review-picks-contracts.ts';
 import type { ObjectiveProgressView } from '#lib/objectives/objective-rows.ts';
 import type {
   GithubFeedMyPullRequest,
@@ -22,6 +23,11 @@ export type PullViewState =
 /** What the live read of the conversation gave: the details, or `failed` with the message to show. Stored facts render either way. */
 export type PullLiveState =
   | { status: 'loaded'; details: PullDetails }
+  | { status: 'failed'; message: string };
+
+/** What the read of the lines picked for the pull request gave: the report, or `failed` with the quiet notice to show. */
+export type PullPicksState =
+  | { status: 'loaded'; report: ReviewPicksReport }
   | { status: 'failed'; message: string };
 
 /** Where a review request sits in the review queue, and why. */

@@ -169,6 +169,7 @@ test('every panel collapses and expands by mouse and by keyboard', async () => {
 
   for (const name of [
     'Description',
+    'Read these lines',
     'Linked ticket',
     'Checks',
     'Conversation',
@@ -276,12 +277,23 @@ test('at 390 px the panel headers are tap targets and nothing scrolls sideways, 
   await page.setViewportSize(phone);
   await PullPage.open(reviewRequest);
 
-  for (const name of ['Description', 'Checks', 'Conversation']) {
+  for (const name of [
+    'Description',
+    'Read these lines',
+    'Checks',
+    'Conversation',
+  ]) {
     await TapTargets.expectTallEnough(PullPage.toggle(name));
   }
   expect(await PullPage.overflow()).toBeLessThanOrEqual(0);
 
-  for (const name of ['Description', 'Checks', 'Conversation', 'Reviewers']) {
+  for (const name of [
+    'Description',
+    'Read these lines',
+    'Checks',
+    'Conversation',
+    'Reviewers',
+  ]) {
     await PullPage.toggle(name).click();
   }
 
