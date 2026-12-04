@@ -4,6 +4,8 @@ import { z } from 'zod';
 import {
   beginPullReviewSubmissionPropsSchema,
   finishPullReviewSubmissionPropsSchema,
+  findPullReviewSubmissionByKeyPropsSchema,
+  findPullReviewSubmissionPropsSchema,
   type BeginPullReviewSubmissionProps,
   type FinishPullReviewSubmissionProps,
   type PullReviewSubmissionRow,
@@ -24,12 +26,12 @@ export interface PullReviewSubmissionRepository {
   ): Promise<{ row: PullReviewSubmissionRow; replayed: boolean }>;
   /** Marks a pending review submitted or failed. Answers false when the person has no such review or it already finished. */
   finish(props: FinishPullReviewSubmissionProps): Promise<boolean>;
-  /** The person's review, or null when they have none with that id. */
+  /** The person's review, or null when they have none with that id. An id that is not a uuid names no review, so it answers null. */
   find(props: {
     userId: string;
     id: string;
   }): Promise<PullReviewSubmissionRow | null>;
-  /** The person's review made under that key, or null when they have none. */
+  /** The person's review made under that key, or null when they have none. A key that is not a uuid was never used, so it answers null. */
   findByKey(props: {
     userId: string;
     idempotencyKey: string;
@@ -133,10 +135,14 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
     userId: string;
     id: string;
   }): Promise<PullReviewSubmissionRow | null> {
+    const parsed = findPullReviewSubmissionPropsSchema.safeParse(props);
+    if (!parsed.success) {
+      return null;
+    }
     return this.findWhere(
       and(
-        eq(githubPullReviewSubmissionTable.userId, props.userId),
-        eq(githubPullReviewSubmissionTable.id, props.id),
+        eq(githubPullReviewSubmissionTable.userId, parsed.data.userId),
+        eq(githubPullReviewSubmissionTable.id, parsed.data.id),
       ),
     );
   }
@@ -145,12 +151,16 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
     userId: string;
     idempotencyKey: string;
   }): Promise<PullReviewSubmissionRow | null> {
+    const parsed = findPullReviewSubmissionByKeyPropsSchema.safeParse(props);
+    if (!parsed.success) {
+      return null;
+    }
     return this.findWhere(
       and(
-        eq(githubPullReviewSubmissionTable.userId, props.userId),
+        eq(githubPullReviewSubmissionTable.userId, parsed.data.userId),
         eq(
           githubPullReviewSubmissionTable.idempotencyKey,
-          props.idempotencyKey,
+          parsed.data.idempotencyKey,
         ),
       ),
     );

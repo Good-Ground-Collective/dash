@@ -57,6 +57,14 @@ export const finishPullReviewSubmissionPropsSchema = z
   })
   .strict();
 
+export const findPullReviewSubmissionPropsSchema = z
+  .object({ userId: z.uuid(), id: z.uuid() })
+  .strict();
+
+export const findPullReviewSubmissionByKeyPropsSchema = z
+  .object({ userId: z.uuid(), idempotencyKey: z.uuid() })
+  .strict();
+
 export type PullReviewEvent = (typeof pullReviewEvents)[number];
 export type PullReviewSubmissionStatus =
   (typeof pullReviewSubmissionStatuses)[number];

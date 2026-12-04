@@ -19,26 +19,17 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import {
+  finishedAt,
   firstKey,
   PullReviewSubmissionRequests,
   requestedAt,
+  secondKey,
+  Submissions,
   submittedOutcome,
 } from '#src/github-feed/repositories/pull-review-submissions/__tests__/support/pull-review-submission-requests.ts';
-import { DrizzlePullReviewSubmissionRepository } from '#src/github-feed/repositories/pull-review-submissions/pull-review-submission-repository.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
-
-const finishedAt = new Date('2026-12-03T12:00:05.000Z');
-const secondKey = '30000000-0000-4000-8000-000000000002';
-
-class Submissions {
-  static current(): DrizzlePullReviewSubmissionRepository {
-    return new DrizzlePullReviewSubmissionRepository({
-      database: GithubRecordsDatabase.required(store).database,
-    });
-  }
-}
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -69,7 +60,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzlePullReviewSubmissionRepository begin',
   () => {
     it('records a pending review before anything is posted', async () => {
-      const { row, replayed } = await Submissions.current().begin(
+      const { row, replayed } = await Submissions.over(store).begin(
         PullReviewSubmissionRequests.begin({ body: null }),
       );
 
@@ -101,7 +92,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzlePullReviewSubmissionRepository begin replays',
   () => {
     it('answers the existing row for a key already used, and changes nothing', async () => {
-      const submissions = Submissions.current();
+      const submissions = Submissions.over(store);
       const first = await submissions.begin(
         PullReviewSubmissionRequests.begin(),
       );
@@ -130,17 +121,14 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('lets two people use the same key and one person use two keys', async () => {
-      const submissions = Submissions.current();
+      const submissions = Submissions.over(store);
       const requests = PullReviewSubmissionRequests;
 
-      const results = [];
-      results.push(await submissions.begin(requests.begin()));
-      results.push(
+      const results = [
+        await submissions.begin(requests.begin()),
         await submissions.begin(requests.begin({ userId: graceId })),
-      );
-      results.push(
         await submissions.begin(requests.begin({ idempotencyKey: secondKey })),
-      );
+      ];
 
       expect(results.map(({ replayed }) => replayed)).toEqual([
         false,
@@ -156,10 +144,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzlePullReviewSubmissionRepository finish',
   () => {
     it('marks a review submitted with GitHub’s review id and URL', async () => {
-      const submissions = Submissions.current();
-      const { row } = await submissions.begin(
-        PullReviewSubmissionRequests.begin(),
-      );
+      const { submissions, row } = await Submissions.withBegun(store);
 
       const changed = await submissions.finish({
         userId: adaId,
@@ -179,10 +164,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('marks a review failed with the error code', async () => {
-      const submissions = Submissions.current();
-      const { row } = await submissions.begin(
-        PullReviewSubmissionRequests.begin(),
-      );
+      const { submissions, row } = await Submissions.withBegun(store);
 
       const changed = await submissions.finish({
         userId: adaId,
@@ -206,10 +188,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzlePullReviewSubmissionRepository finish refusals',
   () => {
     it('refuses a review that already finished', async () => {
-      const submissions = Submissions.current();
-      const { row } = await submissions.begin(
-        PullReviewSubmissionRequests.begin(),
-      );
+      const { submissions, row } = await Submissions.withBegun(store);
       await submissions.finish({
         userId: adaId,
         id: row.id,
@@ -231,10 +210,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('refuses another person’s review and leaves it pending', async () => {
-      const submissions = Submissions.current();
-      const { row } = await submissions.begin(
-        PullReviewSubmissionRequests.begin(),
-      );
+      const { submissions, row } = await Submissions.withBegun(store);
 
       const changed = await submissions.finish({
         userId: graceId,
@@ -255,10 +231,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzlePullReviewSubmissionRepository reads',
   () => {
     it('finds a review by id and by key, and answers null when there is none', async () => {
-      const submissions = Submissions.current();
-      const { row } = await submissions.begin(
-        PullReviewSubmissionRequests.begin(),
-      );
+      const { submissions, row } = await Submissions.withBegun(store);
 
       expect(await submissions.find({ userId: adaId, id: row.id })).toEqual(
         row,
@@ -278,10 +251,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('never answers another person’s review', async () => {
-      const submissions = Submissions.current();
-      const { row } = await submissions.begin(
-        PullReviewSubmissionRequests.begin(),
-      );
+      const { submissions, row } = await Submissions.withBegun(store);
 
       expect(
         await submissions.find({ userId: graceId, id: row.id }),
@@ -300,7 +270,7 @@ describe.skipIf(databaseUrl === null)(
   'DrizzlePullReviewSubmissionRepository deletions',
   () => {
     it('deletes a person’s reviews with the person', async () => {
-      const submissions = Submissions.current();
+      const submissions = Submissions.over(store);
       const { row } = await submissions.begin(
         PullReviewSubmissionRequests.begin({ userId: graceId }),
       );
@@ -314,8 +284,22 @@ describe.skipIf(databaseUrl === null)(
       ).toBeNull();
     });
 
+    it('answers null for an id or key that is not a uuid', async () => {
+      const submissions = Submissions.over(store);
+
+      expect(
+        await submissions.find({ userId: adaId, id: 'not-a-uuid' }),
+      ).toBeNull();
+      expect(
+        await submissions.findByKey({
+          userId: adaId,
+          idempotencyKey: 'not-a-uuid',
+        }),
+      ).toBeNull();
+    });
+
     it('keeps a review when its connection is deleted, with no connection', async () => {
-      const submissions = Submissions.current();
+      const submissions = Submissions.over(store);
       const { row } = await submissions.begin(
         PullReviewSubmissionRequests.begin({
           connectionId: guestId,
