@@ -14,7 +14,7 @@ CREATE TABLE "major_break_decision" (
 	"matched_pattern" text,
 	"first_decided_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"decided_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "major_break_decision_outcome_check" CHECK (("major_break_decision"."outcome" = 'raised' and "major_break_decision"."reason" in ('rule', 'repository_watch')) or ("major_break_decision"."outcome" = 'not_raised' and "major_break_decision"."reason" in ('no_rule', 'repository_ignored', 'too_old', 'in_progress'))),
+	CONSTRAINT "major_break_decision_outcome_check" CHECK (("major_break_decision"."outcome" = 'raised' and "major_break_decision"."reason" in ('rule', 'repository_watch')) or ("major_break_decision"."outcome" = 'not_raised' and "major_break_decision"."reason" in ('no_rule', 'repository_ignored', 'too_old', 'already_open', 'in_progress'))),
 	CONSTRAINT "major_break_decision_rule_check" CHECK (("major_break_decision"."reason" = 'rule') = ("major_break_decision"."matched_repository" is not null and "major_break_decision"."matched_pattern" is not null) and ("major_break_decision"."matched_repository" is null) = ("major_break_decision"."matched_pattern" is null))
 );
 --> statement-breakpoint

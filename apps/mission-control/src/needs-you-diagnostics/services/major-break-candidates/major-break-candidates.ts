@@ -2,6 +2,7 @@ import type {
   MajorBreakReason,
   StoredMajorBreakDecision,
 } from '#src/github-feed/contracts/major-break-decision/major-break-decision.ts';
+import { majorBreakCutoffDays } from '#src/github-feed/definitions/major-break-idle/major-break-idle.ts';
 import type { MajorBreakCandidate } from '#src/needs-you-diagnostics/contracts/needs-you-diagnostics.ts';
 
 const reasonTexts = {
@@ -10,9 +11,11 @@ const reasonTexts = {
   no_rule: 'Not raised: no watched-check rule matches this workflow',
   repository_ignored:
     'Not raised: the repository is set to ignore this workflow',
-  too_old: 'Not raised: the failing run is older than 7 days',
+  too_old: `Not raised: the failing run is older than ${String(majorBreakCutoffDays)} days`,
+  already_open:
+    'Not raised: this workflow’s break is already open from an earlier run',
   in_progress:
-    'Not raised: no finished run on the newest commit yet, still running or skipped; nothing new raised',
+    'Not raised: no passing or failing result on the newest commit yet (still running, skipped or cancelled); nothing new raised',
 } satisfies Record<MajorBreakReason, string>;
 
 /** The decisions Dash kept about failing default-branch workflows, each with the rule or reason that decided it. */

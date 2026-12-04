@@ -6,7 +6,8 @@ import type { MentionCandidate } from '#src/needs-you-diagnostics/contracts/need
 const unjudgedBecause = {
   not_configured: 'Dash has no OpenAI key to judge mentions with',
   budget_reached: 'the month’s budget for judging mentions was used up',
-  failed: 'the call to judge it failed and will be tried again',
+  failed:
+    'the call to judge it failed; Dash retries a few times before giving up',
 } as const;
 
 /** Mentions the classifier judged, or could not, with the call that kept each in or out of Needs you. */
@@ -18,7 +19,7 @@ export class MentionCandidates {
       id: mention.id,
       subject: mention.subject,
       url: mention.url,
-      decidedAt: verdict.decidedAt.toISOString(),
+      decidedAt: MentionCandidates.decidedAt(verdict).toISOString(),
       outcome: MentionVerdictRule.shown(verdict) ? 'raised' : 'not_raised',
       reason: MentionCandidates.reason({
         verdict,
@@ -56,10 +57,11 @@ export class MentionCandidates {
       };
     }
 
-    const probability = MentionCandidates.percent(
-      verdict.actionableProbability ?? 0,
-    );
-    const threshold = MentionCandidates.percent(props.threshold);
+    const probability = MentionCandidates.percent({
+      probability: verdict.actionableProbability ?? 0,
+      threshold: props.threshold,
+    });
+    const threshold = `${String(Math.round(props.threshold * 100))}%`;
     return props.shown
       ? {
           code: 'above_threshold',
@@ -71,7 +73,23 @@ export class MentionCandidates {
         };
   }
 
-  private static percent(probability: number): string {
-    return `${Math.round(probability * 100)}%`;
+  /** The person's override is the effective decision when they made one. */
+  private static decidedAt(verdict: JudgedMention['verdict']): Date {
+    return verdict.override === null
+      ? verdict.decidedAt
+      : (verdict.overriddenAt ?? verdict.decidedAt);
+  }
+
+  /** Rounded to a whole percent, but never as much as the threshold when below it, so “70%” is never shown as below “the 70% threshold”. */
+  private static percent(props: {
+    probability: number;
+    threshold: number;
+  }): string {
+    const rounded = Math.round(props.probability * 100);
+    const shown =
+      props.probability < props.threshold
+        ? Math.min(rounded, Math.ceil(props.threshold * 100) - 1)
+        : rounded;
+    return `${String(shown)}%`;
   }
 }

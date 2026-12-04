@@ -21,14 +21,14 @@ const decisionLimit = 200;
 
 /** What Dash decided about failing default-branch workflows. Every call touches only the rows of the person it names. */
 export interface MajorBreakDecisionRepository {
-  /** Keeps the decisions one read of `connectionId` reached for the person, and deletes the person's decisions last reached more than 7 days before `decidedAt`. A decision the person's earlier read already reached stays one row, with `decidedAt` moved forward and its run, rule and link as this read showed them. */
+  /** Keeps the decisions one read of `connectionId` reached for the person, and deletes the person's decisions last reached more than 7 days before `decidedAt`. A decision the person's earlier read already reached stays one row, with `decidedAt` moved forward, its run and link as this read showed them, and its matched rule as the first read showed it. Pruning runs on every call, including one with no decisions. */
   record(props: {
     userId: string;
     connectionId: string;
     decisions: readonly MajorBreakDecision[];
     decidedAt: Date;
   }): Promise<void>;
-  /** The person's decisions last reached at or after `since`, the most recently first reached first, at most 200. */
+  /** The person's decisions first reached at or after `since`, the most recently first reached first, at most 200. */
   since(props: {
     userId: string;
     since: Date;
@@ -50,12 +50,13 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
     decisions: readonly MajorBreakDecision[];
     decidedAt: Date;
   }): Promise<void> {
-    if (props.decisions.length === 0) {
-      return;
-    }
-
     await this.database.orm.transaction(async (executor) => {
-      await DrizzleMajorBreakDecisionRepository.upsert({ executor, ...props });
+      if (props.decisions.length > 0) {
+        await DrizzleMajorBreakDecisionRepository.upsert({
+          executor,
+          ...props,
+        });
+      }
       await executor
         .delete(majorBreakDecisionTable)
         .where(
@@ -83,7 +84,7 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
       .where(
         and(
           eq(majorBreakDecisionTable.userId, props.userId),
-          gte(majorBreakDecisionTable.decidedAt, props.since),
+          gte(majorBreakDecisionTable.firstDecidedAt, props.since),
         ),
       )
       .orderBy(
@@ -158,8 +159,6 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
           branch: sql`excluded.branch`,
           runUrl: sql`excluded.run_url`,
           ranAt: sql`excluded.ran_at`,
-          matchedRepository: sql`excluded.matched_repository`,
-          matchedPattern: sql`excluded.matched_pattern`,
           decidedAt: sql`excluded.decided_at`,
         },
       });

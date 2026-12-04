@@ -6,6 +6,7 @@ import type {
   PassedWorkflow,
   WatchedWorkflow,
 } from '#src/github-feed/contracts/major-break.ts';
+import { majorBreakCutoffDays } from '#src/github-feed/definitions/major-break-idle/major-break-idle.ts';
 import type { MajorBreakDecisionRepository } from '#src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
@@ -25,12 +26,6 @@ export interface MajorBreakWatch {
   /** Raises each workflow the person watches whose latest run on its repository's default branch failed, and clears the ones that have passed since, that have had no failing run for 7 days and a day's margin, or that the person no longer watches or whose repository is archived or gone from the read. */
   settle(read: MajorBreakRead): Promise<void>;
 }
-
-/** How long a watched workflow can go without a failing run before its major break is closed. */
-const idleDays = 7;
-
-/** Slack on top of `idleDays`, so a still-broken workflow that runs weekly is not read as idle just before its next run lands (cron start delay, then the sync that reads it). Closing and reopening it would push a fresh notification each week. */
-const idleMarginDays = 1;
 
 const millisecondsPerDay = 86_400_000;
 
@@ -95,7 +90,7 @@ export class RuleMajorBreakWatch implements MajorBreakWatch {
 
     const now = new Date();
     const idleBefore = new Date(
-      now.getTime() - (idleDays + idleMarginDays) * millisecondsPerDay,
+      now.getTime() - majorBreakCutoffDays * millisecondsPerDay,
     );
     const isPassing = (workflow: WatchedWorkflow): boolean =>
       passing.has(RuleMajorBreakWatch.keyOf(workflow));

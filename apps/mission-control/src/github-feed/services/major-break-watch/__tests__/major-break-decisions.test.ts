@@ -7,6 +7,12 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
+import type {
+  BrokenWorkflow,
+  OpenMajorBreak,
+} from '#src/github-feed/contracts/major-break.ts';
+import { MajorBreakDecisions } from '#src/github-feed/services/major-break-watch/major-break-decisions.ts';
+import { WatchedCheckPolicy } from '#src/github-feed/services/watched-checks/watched-check-policy.ts';
 import { AdaReads } from '#src/github-feed/services/major-break-watch/__tests__/support/ada-reads.ts';
 
 const [deployRun] = GithubFeedFixtures.activity().failedRuns;
@@ -192,6 +198,41 @@ describe('Major break decisions kept across reads', () => {
   });
 });
 
+describe('Major break decisions for a later failing run', () => {
+  it('adds no second raised decision when a later failing run follows the one that opened the break', async () => {
+    const harness = await AdaReads.harness([
+      { repository: '*', pattern: 'ci' },
+    ]);
+    if (deployRun === undefined) throw new TypeError('Fixture has no run');
+    await AdaReads.read(harness);
+
+    await AdaReads.read(harness, {
+      failedRuns: [
+        {
+          ...deployRun,
+          externalId: 'WFR_10',
+          runNumber: 10,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    expect(
+      Decisions.kept(harness)
+        .map(({ runNumber, outcome, reason }) => ({
+          runNumber,
+          outcome,
+          reason,
+        }))
+        .toSorted((a, b) => a.runNumber - b.runNumber),
+    ).toEqual([
+      { runNumber: 9, outcome: 'raised', reason: 'rule' },
+      { runNumber: 10, outcome: 'not_raised', reason: 'already_open' },
+    ]);
+    expect(await AdaReads.open(harness)).toHaveLength(1);
+  });
+});
+
 describe('Major break decisions deleted after 7 days', () => {
   it('deletes the person’s decisions last reached more than 7 days before a later read', async () => {
     const harness = await AdaReads.harness([
@@ -213,7 +254,7 @@ describe('Major break decisions deleted after 7 days', () => {
     });
 
     expect(Decisions.kept(harness)).toMatchObject([
-      { runNumber: 10, reason: 'rule' },
+      { runNumber: 10, reason: 'already_open' },
     ]);
   });
 });
@@ -233,5 +274,57 @@ describe('Major break decisions that cannot be kept', () => {
     expect(outcome.status).toBe('synced');
     expect(await AdaReads.open(harness)).toHaveLength(1);
     expect(harness.majorBreakDecisions.kept.size).toBe(0);
+  });
+});
+
+const readAt = new Date('2026-12-04T12:00:00.000Z');
+
+class Reading {
+  static failing(runNumber: number): BrokenWorkflow {
+    return {
+      repository: 'acme/widgets',
+      workflow: 'ci',
+      branch: 'main',
+      runNumber,
+      runUrl: `https://github.com/acme/widgets/actions/runs/${String(runNumber)}`,
+      ranAt: readAt,
+    };
+  }
+
+  static open(runNumber: number): OpenMajorBreak {
+    const { ranAt: _ranAt, ...open } = Reading.failing(runNumber);
+    return open;
+  }
+
+  static decide(props: { failing: number; open: number }) {
+    return MajorBreakDecisions.of({
+      policy: new WatchedCheckPolicy({
+        rules: [{ repository: '*', pattern: 'ci' }],
+      }),
+      failing: [Reading.failing(props.failing)],
+      open: [Reading.open(props.open)],
+      passing: () => false,
+      readable: () => true,
+      idleBefore: new Date(readAt.getTime() - 8 * 86_400_000),
+    });
+  }
+}
+
+describe('MajorBreakDecisions about a workflow whose break is already open', () => {
+  it('does not raise a later failing run while an earlier run’s break is open', () => {
+    expect(Reading.decide({ failing: 5, open: 3 })).toMatchObject([
+      { runNumber: 5, outcome: 'not_raised', reason: 'already_open' },
+    ]);
+  });
+
+  it('keeps the failing run that opened the break raised, with its rule', () => {
+    expect(Reading.decide({ failing: 3, open: 3 })).toMatchObject([
+      {
+        runNumber: 3,
+        outcome: 'raised',
+        reason: 'rule',
+        rule: { repository: '*', pattern: 'ci' },
+      },
+    ]);
   });
 });

@@ -72,7 +72,7 @@ export interface MentionVerdictRepository {
   }): Promise<JudgedMention | null>;
   /** The person's newest judged mentions, at most `limit`, shown or not. */
   recent(props: { userId: string; limit: number }): Promise<JudgedMention[]>;
-  /** The person's mentions judged at or after `since`, shown or not, the most recent judgment first, at most `limit`. */
+  /** The person's mentions decided at or after `since`, shown or not, the most recent decision first, at most `limit`. A decision is the person's override when they made one, else the classifier's judgment. */
   decidedSince(props: {
     userId: string;
     since: Date;
@@ -195,13 +195,11 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
     since: Date;
     limit: number;
   }): Promise<JudgedMention[]> {
+    const decided = sql`coalesce(${mentionVerdictTable.overriddenAt}, ${mentionVerdictTable.decidedAt})`;
     return this.judged(
-      and(
-        eq(mentionTable.userId, props.userId),
-        gte(mentionVerdictTable.decidedAt, props.since),
-      ),
+      and(eq(mentionTable.userId, props.userId), gte(decided, props.since)),
       props.limit,
-      [desc(mentionVerdictTable.decidedAt), desc(mentionTable.id)],
+      [desc(decided), desc(mentionTable.id)],
     );
   }
 

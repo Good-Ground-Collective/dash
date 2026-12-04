@@ -66,7 +66,7 @@ export const majorBreakDecisionTable = pgTable(
     index('major_break_decision_connection_idx').on(table.connectionId),
     check(
       'major_break_decision_outcome_check',
-      sql`(${table.outcome} = 'raised' and ${table.reason} in ('rule', 'repository_watch')) or (${table.outcome} = 'not_raised' and ${table.reason} in ('no_rule', 'repository_ignored', 'too_old', 'in_progress'))`,
+      sql`(${table.outcome} = 'raised' and ${table.reason} in ('rule', 'repository_watch')) or (${table.outcome} = 'not_raised' and ${table.reason} in ('no_rule', 'repository_ignored', 'too_old', 'already_open', 'in_progress'))`,
     ),
     check(
       'major_break_decision_rule_check',

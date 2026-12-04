@@ -8,7 +8,8 @@ import {
 import type { NewMentionVerdict } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
 import { MentionCandidates } from '#src/needs-you-diagnostics/services/mention-candidates/mention-candidates.ts';
 
-const decidedAt = new Date('2026-12-04T10:00:00.000Z');
+const decidedAt = new Date('2026-12-02T10:00:00.000Z');
+const overriddenAt = new Date('2026-12-04T10:00:00.000Z');
 
 class Judged {
   static async candidate(props: {
@@ -26,7 +27,7 @@ class Judged {
         userId: ada.userId,
         mentionId: stored.id,
         override: props.override,
-        at: decidedAt,
+        at: overriddenAt,
       });
     }
     const [candidate] = MentionCandidates.of(
@@ -91,11 +92,27 @@ describe('MentionCandidates', () => {
   });
 });
 
+describe('MentionCandidates rounding', () => {
+  it('shows 0.699 as below the 70% threshold without showing 70%', async () => {
+    const candidate = await Judged.candidate({
+      verdict: Judged.classified(0.699),
+    });
+
+    expect(candidate.reason).toEqual({
+      code: 'below_threshold',
+      text: 'Judged 69% likely to need you, below the 70% threshold',
+    });
+  });
+});
+
 describe('MentionCandidates without a judgment', () => {
   it.each([
     ['not_configured', 'Dash has no OpenAI key to judge mentions with'],
     ['budget_reached', 'the month’s budget for judging mentions was used up'],
-    ['failed', 'the call to judge it failed and will be tried again'],
+    [
+      'failed',
+      'the call to judge it failed; Dash retries a few times before giving up',
+    ],
   ] as const)(
     'raises a mention that was not judged because of %s, and says why',
     async (fallbackReason, because) => {
@@ -116,6 +133,16 @@ describe('MentionCandidates without a judgment', () => {
 });
 
 describe('MentionCandidates overruled by the person', () => {
+  it('dates an overruled mention at the person’s override, not the judgment', async () => {
+    const candidate = await Judged.candidate({
+      verdict: Judged.classified(0.2),
+      override: 'show',
+    });
+
+    expect(candidate.decidedAt).toBe(overriddenAt.toISOString());
+    expect(candidate.decidedAt).not.toBe(decidedAt.toISOString());
+  });
+
   it('names the person’s choice as the reason when they overruled the classifier', async () => {
     const shown = await Judged.candidate({
       verdict: Judged.classified(0.2),

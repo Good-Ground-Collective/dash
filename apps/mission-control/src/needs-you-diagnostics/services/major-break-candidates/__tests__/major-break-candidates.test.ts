@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { majorBreakCutoffDays } from '#src/github-feed/definitions/major-break-idle/major-break-idle.ts';
 import type {
   MajorBreakReason,
   StoredMajorBreakDecision,
@@ -45,11 +46,20 @@ const reasonCases = [
     'repository_ignored',
     'Not raised: the repository is set to ignore this workflow',
   ],
-  ['not_raised', 'too_old', 'Not raised: the failing run is older than 7 days'],
+  [
+    'not_raised',
+    'too_old',
+    `Not raised: the failing run is older than ${String(majorBreakCutoffDays)} days`,
+  ],
+  [
+    'not_raised',
+    'already_open',
+    'Not raised: this workflow’s break is already open from an earlier run',
+  ],
   [
     'not_raised',
     'in_progress',
-    'Not raised: no finished run on the newest commit yet, still running or skipped; nothing new raised',
+    'Not raised: no passing or failing result on the newest commit yet (still running, skipped or cancelled); nothing new raised',
   ],
 ] as const satisfies readonly (readonly [
   'raised' | 'not_raised',
@@ -58,6 +68,13 @@ const reasonCases = [
 ])[];
 
 describe('MajorBreakCandidates', () => {
+  it('words the too old cutoff from the days a failing run can open a break, which is 8', () => {
+    expect(majorBreakCutoffDays).toBe(8);
+    expect(Candidates.of({ reason: 'too_old' }).reason.text).toContain(
+      '8 days',
+    );
+  });
+
   it('names the watched-check rule that raised a failing workflow', () => {
     expect(
       Candidates.of({

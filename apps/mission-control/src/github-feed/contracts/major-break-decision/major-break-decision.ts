@@ -8,6 +8,7 @@ export const majorBreakReasons = [
   'no_rule',
   'repository_ignored',
   'too_old',
+  'already_open',
   'in_progress',
 ] as const;
 
@@ -16,7 +17,7 @@ export const majorBreakOutcomeSchema = z.enum(majorBreakOutcomes);
 export const majorBreakReasonSchema = z
   .enum(majorBreakReasons)
   .describe(
-    'Why Dash decided as it did. `rule` and `repository_watch` raise it: a watched-check rule covers the workflow, or the repository says to watch it. `no_rule`: no rule covers it. `repository_ignored`: the repository says to ignore it. `too_old`: its failing run is older than a break stays open for. `in_progress`: an open break was left as it is because the newest run has not finished.',
+    'Why Dash decided as it did. `rule` and `repository_watch` raise it: a watched-check rule covers the workflow, or the repository says to watch it. `no_rule`: no rule covers it. `repository_ignored`: the repository says to ignore it. `too_old`: its failing run is older than a break stays open for. `already_open`: the workflow’s break is already open from an earlier run, so this run adds nothing. `in_progress`: an open break was left as it is because the newest run has not finished.',
   );
 
 export const majorBreakRuleSchema = z.object({

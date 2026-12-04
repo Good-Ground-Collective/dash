@@ -1,5 +1,5 @@
 {
-  "id": "755d7677-444e-4c75-80cf-6853d89c06b7",
+  "id": "b0890a3e-cdc4-4a72-bb17-403ff04e1b31",
   "prevId": "4f976b89-0898-4fdc-871d-04e27f07fad3",
   "version": "7",
   "dialect": "postgresql",
@@ -5176,7 +5176,7 @@
       "checkConstraints": {
         "major_break_decision_outcome_check": {
           "name": "major_break_decision_outcome_check",
-          "value": "(\"major_break_decision\".\"outcome\" = 'raised' and \"major_break_decision\".\"reason\" in ('rule', 'repository_watch')) or (\"major_break_decision\".\"outcome\" = 'not_raised' and \"major_break_decision\".\"reason\" in ('no_rule', 'repository_ignored', 'too_old', 'in_progress'))"
+          "value": "(\"major_break_decision\".\"outcome\" = 'raised' and \"major_break_decision\".\"reason\" in ('rule', 'repository_watch')) or (\"major_break_decision\".\"outcome\" = 'not_raised' and \"major_break_decision\".\"reason\" in ('no_rule', 'repository_ignored', 'too_old', 'already_open', 'in_progress'))"
         },
         "major_break_decision_rule_check": {
           "name": "major_break_decision_rule_check",

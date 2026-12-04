@@ -23,10 +23,6 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
     if (this.failing !== null) {
       throw this.failing;
     }
-    if (props.decisions.length === 0) {
-      return;
-    }
-
     for (const decision of props.decisions) {
       const key = [
         props.userId,
@@ -36,11 +32,13 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
         decision.runNumber,
         decision.reason,
       ].join('\u0000');
+      const earlier = this.kept.get(key);
       this.kept.set(key, {
         ...decision,
+        rule: earlier?.rule ?? decision.rule,
         userId: props.userId,
         connectionId: props.connectionId,
-        firstDecidedAt: this.kept.get(key)?.firstDecidedAt ?? props.decidedAt,
+        firstDecidedAt: earlier?.firstDecidedAt ?? props.decidedAt,
         decidedAt: props.decidedAt,
       });
     }
@@ -65,7 +63,7 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
       .filter(
         (decision) =>
           decision.userId === props.userId &&
-          decision.decidedAt.getTime() >= props.since.getTime(),
+          decision.firstDecidedAt.getTime() >= props.since.getTime(),
       )
       .toSorted(
         (a, b) => b.firstDecidedAt.getTime() - a.firstDecidedAt.getTime(),

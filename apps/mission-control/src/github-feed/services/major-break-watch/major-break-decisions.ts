@@ -24,7 +24,7 @@ export interface MajorBreakReading {
 /** What Dash decided about each failing default-branch workflow of a read, and why. */
 export class MajorBreakDecisions {
   /**
-   * One decision for each workflow the read showed failing: raised when a rule or the repository's own word watches it and its run is recent enough, else not raised because no rule covers it, the repository ignores it or the run is too old. Each open break that is watched and has neither a failing nor a passing run in the read gets a `not_raised` decision of `in_progress`, since nothing was decided but to leave it as it is.
+   * One decision for each workflow the read showed failing: raised when a rule or the repository's own word watches it and its run is recent enough, else not raised because no rule covers it, the repository ignores it, the run is too old or the workflow's break is already open from an earlier run. Each open break that is watched and has neither a failing nor a passing run in the read gets a `not_raised` decision of `in_progress`, since nothing was decided but to leave it as it is.
    */
   static of(reading: MajorBreakReading): MajorBreakDecision[] {
     const failing = reading.failing.map((workflow) =>
@@ -69,6 +69,13 @@ export class MajorBreakDecisions {
     }
     if (workflow.ranAt < props.idleBefore) {
       return { ...run, outcome: 'not_raised', reason: 'too_old' };
+    }
+    const earlier = props.open.find(
+      (open) =>
+        MajorBreakDecisions.keyOf(open) === MajorBreakDecisions.keyOf(workflow),
+    );
+    if (earlier !== undefined && earlier.runNumber !== workflow.runNumber) {
+      return { ...run, outcome: 'not_raised', reason: 'already_open' };
     }
     if (verdict.source === 'repo') {
       return { ...run, outcome: 'raised', reason: 'repository_watch' };

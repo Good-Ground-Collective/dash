@@ -49,6 +49,19 @@ const turnedAway: MajorBreakDecision = {
 };
 
 class Repositories {
+  /** Ada's read of her owned connection, deciding `decisions` at `decidedAt`. */
+  static adaRecord(
+    decisions: readonly MajorBreakDecision[],
+    decidedAt: Date,
+  ): Promise<void> {
+    return Repositories.current().record({
+      userId: adaId,
+      connectionId: ownedId,
+      decisions,
+      decidedAt,
+    });
+  }
+
   static current(): DrizzleMajorBreakDecisionRepository {
     return new DrizzleMajorBreakDecisionRepository({
       database: GithubRecordsDatabase.required(store).database,
@@ -86,18 +99,8 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('keeps what a read decided and gives it back newest first, with the rule that matched', async () => {
       const decisions = Repositories.current();
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [raised],
-        decidedAt: new Date(now.getTime() - 60_000),
-      });
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [turnedAway],
-        decidedAt: now,
-      });
+      await Repositories.adaRecord([raised], new Date(now.getTime() - 60_000));
+      await Repositories.adaRecord([turnedAway], now);
 
       const listed = await decisions.since({
         userId: adaId,
@@ -122,21 +125,14 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)(
   'DrizzleMajorBreakDecisionRepository re-deciding',
   () => {
-    it('keeps a decision reached again as one row, moving when it was last decided forward and keeping when it was first', async () => {
+    it('keeps a decision reached again as one row, moving when it was last decided forward and keeping when it was first and the rule it first matched', async () => {
       const decisions = Repositories.current();
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [raised],
-        decidedAt: new Date(now.getTime() - 60_000),
-      });
+      await Repositories.adaRecord([raised], new Date(now.getTime() - 60_000));
 
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [{ ...raised, rule: { repository: '*', pattern: 'ci' } }],
-        decidedAt: now,
-      });
+      await Repositories.adaRecord(
+        [{ ...raised, rule: { repository: '*', pattern: 'ci' } }],
+        now,
+      );
 
       const listed = await decisions.since({
         userId: adaId,
@@ -146,7 +142,7 @@ describe.skipIf(databaseUrl === null)(
       expect(listed[0]).toMatchObject({
         firstDecidedAt: new Date(now.getTime() - 60_000),
         decidedAt: now,
-        rule: { repository: '*', pattern: 'ci' },
+        rule: { repository: 'acme-*', pattern: 'ci' },
       });
     });
   },
@@ -157,20 +153,11 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('keeps a run decided differently as another row', async () => {
       const decisions = Repositories.current();
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [
-          { ...raised, outcome: 'not_raised', reason: 'too_old', rule: null },
-        ],
-        decidedAt: now,
-      });
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [raised],
-        decidedAt: now,
-      });
+      await Repositories.adaRecord(
+        [{ ...raised, outcome: 'not_raised', reason: 'too_old', rule: null }],
+        now,
+      );
+      await Repositories.adaRecord([raised], now);
 
       expect(
         await decisions.since({
@@ -187,12 +174,7 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('deletes the person’s decisions last reached more than 7 days before a write, and no one else’s', async () => {
       const decisions = Repositories.current();
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [raised],
-        decidedAt: new Date(now.getTime() - 8 * day),
-      });
+      await Repositories.adaRecord([raised], new Date(now.getTime() - 8 * day));
       await decisions.record({
         userId: graceId,
         connectionId: guestId,
@@ -200,12 +182,7 @@ describe.skipIf(databaseUrl === null)(
         decidedAt: new Date(now.getTime() - 8 * day),
       });
 
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [turnedAway],
-        decidedAt: now,
-      });
+      await Repositories.adaRecord([turnedAway], now);
 
       const orm = GithubRecordsDatabase.required(store).database.orm;
       const rows = await orm.select().from(majorBreakDecisionTable);
@@ -221,18 +198,8 @@ describe.skipIf(databaseUrl === null)(
   () => {
     it('answers only the person’s decisions inside the window, and when the oldest kept one was first reached', async () => {
       const decisions = Repositories.current();
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [raised],
-        decidedAt: new Date(now.getTime() - 3 * day),
-      });
-      await decisions.record({
-        userId: adaId,
-        connectionId: ownedId,
-        decisions: [turnedAway],
-        decidedAt: now,
-      });
+      await Repositories.adaRecord([raised], new Date(now.getTime() - 3 * day));
+      await Repositories.adaRecord([turnedAway], now);
 
       expect(
         await decisions.since({ userId: graceId, since: new Date(0) }),
@@ -247,6 +214,59 @@ describe.skipIf(databaseUrl === null)(
           since: new Date(now.getTime() - day),
         }),
       ).toHaveLength(1);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMajorBreakDecisionRepository a read that decides nothing',
+  () => {
+    it('still deletes decisions last reached more than 7 days before it, so none is reported from before the window', async () => {
+      const decisions = Repositories.current();
+      await Repositories.adaRecord([raised], now);
+      const later = new Date(now.getTime() + 8 * day);
+
+      await Repositories.adaRecord([], later);
+
+      expect(
+        await decisions.since({
+          userId: adaId,
+          since: new Date(later.getTime() - 7 * day),
+        }),
+      ).toEqual([]);
+      expect(await decisions.firstDecidedAt({ userId: adaId })).toBeNull();
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleMajorBreakDecisionRepository windowing on when a decision was first reached',
+  () => {
+    it('leaves out a decision first reached before the window even though every read since refreshed it, and returns the rest newest first', async () => {
+      const decisions = Repositories.current();
+      await Repositories.adaRecord([raised], new Date(now.getTime() - 6 * day));
+      await Repositories.adaRecord(
+        [turnedAway],
+        new Date(now.getTime() - 2 * day),
+      );
+      await Repositories.adaRecord(
+        [
+          raised,
+          turnedAway,
+          { ...turnedAway, workflow: 'docs', runNumber: 10 },
+        ],
+        now,
+      );
+      const since = new Date(now.getTime() - 3 * day);
+
+      const listed = await decisions.since({ userId: adaId, since });
+
+      expect(listed.map(({ workflow }) => workflow)).toEqual(['docs', 'lint']);
+      for (const decision of listed) {
+        expect(decision.firstDecidedAt.getTime()).toBeGreaterThanOrEqual(
+          since.getTime(),
+        );
+      }
     });
   },
 );

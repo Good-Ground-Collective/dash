@@ -22,7 +22,7 @@ const candidateBaseSchema = z.object({
   id: z.string().min(1),
   subject: z.string().min(1).describe('What the candidate is about.'),
   url: z
-    .url()
+    .url({ protocol: /^https?$/u })
     .nullable()
     .describe('Where the candidate is on its provider. `null` for none.'),
   decidedAt: timestampSchema.describe('When Dash first reached the decision.'),

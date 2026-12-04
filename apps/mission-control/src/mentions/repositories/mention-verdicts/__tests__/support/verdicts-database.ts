@@ -87,6 +87,28 @@ export class VerdictsDatabase {
     return held;
   };
 
+  /** Stores a Jira mention for Ada under the id and judges it at `decidedAt`, then records her override at `overriddenAt` when one is given. */
+  readonly judged = async (props: {
+    externalId: string;
+    decidedAt: Date;
+    overriddenAt?: Date;
+  }): Promise<StoredMention> => {
+    const held = await this.mention({ externalId: props.externalId });
+    await this.verdicts.settle({
+      mentionId: held.id,
+      verdict: { ...classified, decidedAt: props.decidedAt },
+    });
+    if (props.overriddenAt !== undefined) {
+      await this.verdicts.override({
+        userId: mentionPeople.ada,
+        mentionId: held.id,
+        override: 'show',
+        at: props.overriddenAt,
+      });
+    }
+    return held;
+  };
+
   async close(): Promise<void> {
     await this.store.close();
   }
