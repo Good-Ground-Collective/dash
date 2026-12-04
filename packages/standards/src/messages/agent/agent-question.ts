@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { MessageDefinition } from '#src/envelope/message-definition.js';
-import { harnessName, identifier } from '#src/messages/agent-identifiers.js';
+import {
+  harnessName,
+  identifier,
+} from '#src/messages/agent/agent-identifiers.js';
 
 const optionLabel = z.string().min(1).max(200);
 

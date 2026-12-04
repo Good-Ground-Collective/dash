@@ -1,15 +1,22 @@
 export { envelopeSchema } from '#src/envelope/envelope-schema.js';
 export { MessageDefinition } from '#src/envelope/message-definition.js';
 export {
+  type AgentAnswer,
+  agentAnswer,
+  agentAnswerOutcomes,
+  agentAnswerPlaces,
+  agentAnswerReasons,
+} from '#src/messages/agent/agent-answer.js';
+export {
   type AgentHeartbeat,
   agentHeartbeat,
   agentHeartbeatStatuses,
   knownHarnesses,
-} from '#src/messages/agent-heartbeat.js';
+} from '#src/messages/agent/agent-heartbeat.js';
 export {
   type AgentQuestion,
   agentQuestion,
-} from '#src/messages/agent-question.js';
+} from '#src/messages/agent/agent-question.js';
 export {
   type BenchCommand,
   benchCommand,
