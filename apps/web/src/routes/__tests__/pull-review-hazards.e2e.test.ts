@@ -77,8 +77,8 @@ test('a dialog that is posting cannot be dismissed, and the refusal lands in it'
   await expect(dialog).toBeVisible();
 
   release();
-  await expect(dialog.getByRole('alert')).toContainText(
-    'lacks Pull requests: write',
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Your guest token for acme can’t post reviews. Check it has the repo scope and is authorized for acme single sign-on, then remove it in Settings and add it again.',
   );
   await page.unroute(reviewsRoute);
   await expect(cancel).toBeEnabled();

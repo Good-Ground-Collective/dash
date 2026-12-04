@@ -259,7 +259,9 @@ describe('ReadPullReviewState for guest connections', () => {
     });
 
     expect(actions.comment.reason?.code).toBe('guest-token-missing-permission');
-    expect(actions.comment.reason?.message).toContain('Pull requests');
+    expect(actions.comment.reason?.message).toBe(
+      "Your guest token for acme-labs can't post reviews. Check it has the repo scope and is authorized for acme-labs single sign-on, then remove it in Settings and add it again.",
+    );
   });
 
   it('blocks every action of a guest connection the vault no longer has', async () => {

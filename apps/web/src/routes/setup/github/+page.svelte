@@ -33,7 +33,7 @@
   wide
   step="Connect · optional"
   title="Connect GitHub"
-  lede="Choose which accounts Dash can read. Access is read-only, and you pick the repositories on GitHub."
+  lede="Choose which accounts Dash can read. Dash reads through the app and posts the reviews you submit, and you pick the repositories on GitHub."
 >
   <ConnectGitHub {accounts} returnTo="/setup/github" {result} />
   <div class="actions">

@@ -67,7 +67,9 @@ test('the dialog names the action and the pull request, says who posts, and Canc
   await expect(
     dialog.getByRole('heading', { name: 'Approve acme-labs/api #405?' }),
   ).toBeVisible();
-  await expect(dialog).toContainText('Posts as @ada-example');
+  await expect(dialog).toContainText(
+    'Posts as @ada-example. GitHub shows it as yours, with no Dash badge.',
+  );
   await expect(dialog.getByLabel('Review comment (optional)')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Approve' })).toBeEnabled();
 
@@ -210,14 +212,14 @@ test('a guest token learns it cannot review on the first try, then the bar shows
   await approve.click();
   const dialog = review.dialog();
   await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText(
-    'lacks Pull requests: write',
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Your guest token for acme can’t post reviews. Check it has the repo scope and is authorized for acme single sign-on, then remove it in Settings and add it again.',
   );
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(approve).toBeDisabled();
   await expect(approve).toHaveAccessibleDescription(
-    /Your guest token can’t review pull requests/u,
+    'Your guest token for acme can’t post reviews. Check it has the repo scope and is authorized for acme single sign-on, then remove it in Settings and add it again.',
   );
   expect(await review.posted()).toHaveLength(0);
 });

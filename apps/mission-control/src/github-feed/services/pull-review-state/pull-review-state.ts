@@ -209,7 +209,7 @@ export class ReadPullReviewState implements PullReviewStateReader {
     'installation-missing-permission': (owner) =>
       `The Dash GitHub App can't write pull requests in ${owner}. An organization owner can grant Pull requests: write.`,
     'guest-token-missing-permission': (owner) =>
-      `Your guest token for ${owner} can't post reviews. Give it Pull requests: Read and write in GitHub, then add it again in Settings.`,
+      `Your guest token for ${owner} can't post reviews. Check it has the repo scope and is authorized for ${owner} single sign-on, then remove it in Settings and add it again.`,
     'guest-token-unreadable': (owner) =>
       `Dash can no longer read the token you gave for ${owner}. Add it again in Settings.`,
     'own-pull-request': () =>
