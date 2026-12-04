@@ -15,7 +15,7 @@ import {
 import { z } from 'zod';
 
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
-import type { TicketLinks } from '#src/github-feed/contracts/pull-details/linked-ticket.ts';
+import type { TicketLinks } from '#src/github-feed/contracts/pull-details/mentioned-ticket.ts';
 import type { PullDetails } from '#src/github-feed/contracts/pull-details/pull-details.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
 import {
@@ -48,10 +48,6 @@ export interface PullDetailsReader {
 const cachedPullDetailsReaderPropsSchema = z.object({
   targets: z.custom<PullDetailsRepository>(),
   ticketLinkRules: z.custom<Pick<TicketLinkRuleRepository, 'listFor'>>(),
-  ticketKeys: z
-    .custom<TicketKeyMatcher>()
-    .default(() => new PrefixTicketKeyMatcher())
-    .describe('Finds the tickets a pull request mentions.'),
   owned: z
     .custom<PullRequestDetailsReader>()
     .nullable()
@@ -78,7 +74,7 @@ const cachedPullDetailsReaderPropsSchema = z.object({
 export class CachedPullDetailsReader implements PullDetailsReader {
   private readonly targets: PullDetailsRepository;
   private readonly ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
-  private readonly ticketKeys: TicketKeyMatcher;
+  private readonly ticketKeys: TicketKeyMatcher = new PrefixTicketKeyMatcher();
   private readonly owned: PullRequestDetailsReader | null;
   private readonly guest: GuestPullRequestDetailsReader | null;
   private readonly guestTokens: Pick<GithubGuestVault, 'open'> | null;
@@ -88,7 +84,6 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     const valid = cachedPullDetailsReaderPropsSchema.parse(props);
     this.targets = valid.targets;
     this.ticketLinkRules = valid.ticketLinkRules;
-    this.ticketKeys = valid.ticketKeys;
     this.owned = valid.owned;
     this.guest = valid.guest;
     this.guestTokens = valid.guestTokens;

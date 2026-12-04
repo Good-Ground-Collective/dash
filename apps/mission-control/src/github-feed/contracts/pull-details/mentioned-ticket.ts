@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-export const maxLinkedTickets = 5;
+export const maxMentionedTickets = 5;
 
-export const linkedTicketSchema = z.object({
+export const mentionedTicketSchema = z.object({
   key: z
     .string()
     .min(1)
@@ -13,8 +13,8 @@ export const linkedTicketSchema = z.object({
 
 export const ticketLinksSchema = z.object({
   links: z
-    .array(linkedTicketSchema)
-    .max(maxLinkedTickets)
+    .array(mentionedTicketSchema)
+    .max(maxMentionedTickets)
     .describe(
       'Tickets the title mentions first, then the description, without repeats.',
     ),
@@ -25,5 +25,5 @@ export const ticketLinksSchema = z.object({
     ),
 });
 
-export type LinkedTicket = z.infer<typeof linkedTicketSchema>;
+export type MentionedTicket = z.infer<typeof mentionedTicketSchema>;
 export type TicketLinks = z.infer<typeof ticketLinksSchema>;

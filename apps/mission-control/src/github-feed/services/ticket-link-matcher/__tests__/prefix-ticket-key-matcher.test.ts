@@ -100,6 +100,22 @@ describe('PrefixTicketKeyMatcher links', () => {
   });
 });
 
+describe('PrefixTicketKeyMatcher web addresses', () => {
+  it.each(['javascript:alert(<num>)', 'http://tickets.example.com/<num>'])(
+    'skips a rule whose template is not https (%s) and still matches an https rule',
+    (urlTemplate) => {
+      const insecure = { ...Rules.abc(), urlTemplate };
+
+      expect(
+        Matching.keys({
+          title: 'ABC-1 and OPS-2',
+          rules: [insecure, Rules.ops()],
+        }),
+      ).toEqual(['OPS-2']);
+    },
+  );
+});
+
 describe('PrefixTicketKeyMatcher where it looks', () => {
   it('finds a key in a conventional commit scope', () => {
     expect(Matching.keys({ title: 'feat(ABC-8): show tickets' })).toEqual([
@@ -118,7 +134,9 @@ describe('PrefixTicketKeyMatcher where it looks', () => {
       Matching.keys({ title: 'OPS-3 cleanup', description: 'Follows ABC-1' }),
     ).toEqual(['OPS-3', 'ABC-1']);
   });
+});
 
+describe('PrefixTicketKeyMatcher code in the description', () => {
   it('ignores keys inside fenced code', () => {
     const description = [
       'Before ABC-1',
@@ -143,6 +161,32 @@ describe('PrefixTicketKeyMatcher where it looks', () => {
   it('ignores keys inside inline code', () => {
     expect(
       Matching.keys({ description: 'Run `ABC-1` and ``ABC-2`` then ABC-3' }),
+    ).toEqual(['ABC-3']);
+  });
+
+  it('closes an empty fenced block', () => {
+    expect(
+      Matching.keys({ description: 'Logs\n```\n```\nCloses ABC-1' }),
+    ).toEqual(['ABC-1']);
+  });
+
+  it('does not open a backtick fence whose info string has backticks', () => {
+    expect(
+      Matching.keys({ description: '```npm test``` first\nCloses ABC-2' }),
+    ).toEqual(['ABC-2']);
+  });
+
+  it('lets a tilde fence info string hold backticks', () => {
+    expect(
+      Matching.keys({ description: '~~~ `x`\nABC-1\n~~~\nABC-2' }),
+    ).toEqual(['ABC-2']);
+  });
+
+  it('does not let inline code cross a blank line', () => {
+    expect(
+      Matching.keys({
+        description: 'Press the ` key\n\nCloses ABC-3, see `x`',
+      }),
     ).toEqual(['ABC-3']);
   });
 

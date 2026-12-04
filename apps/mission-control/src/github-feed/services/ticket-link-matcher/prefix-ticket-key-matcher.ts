@@ -1,7 +1,7 @@
 import {
-  type LinkedTicket,
-  maxLinkedTickets,
-} from '#src/github-feed/contracts/pull-details/linked-ticket.ts';
+  type MentionedTicket,
+  maxMentionedTickets,
+} from '#src/github-feed/contracts/pull-details/mentioned-ticket.ts';
 import {
   type TicketLinkRule,
   ticketNumberPlaceholder,
@@ -9,8 +9,8 @@ import {
 import type { TicketKeyMatcher } from '#src/github-feed/services/ticket-link-matcher/ticket-key-matcher.ts';
 
 const fencedCode =
-  /^ {0,3}(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n {0,3}\1[`~]*[ \t]*(?=\n|$)|[\s\S]*$)/gmu;
-const inlineCode = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/gu;
+  /^ {0,3}(`{3,}(?![^\n]*`)|~{3,})[^\n]*\n(?:(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*(?=\n|$)|[\s\S]*$)/gmu;
+const inlineCode = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)/gu;
 
 interface LinkableRule {
   rule: TicketLinkRule;
@@ -27,7 +27,7 @@ export class PrefixTicketKeyMatcher implements TicketKeyMatcher {
     title: string;
     description: string;
     rules: readonly TicketLinkRule[];
-  }): LinkedTicket[] {
+  }): MentionedTicket[] {
     const linkable = PrefixTicketKeyMatcher.linkable(props.rules);
     if (linkable.size === 0) {
       return [];
@@ -38,7 +38,7 @@ export class PrefixTicketKeyMatcher implements TicketKeyMatcher {
       props.title,
       PrefixTicketKeyMatcher.withoutCode(props.description),
     ];
-    const found = new Map<string, LinkedTicket>();
+    const found = new Map<string, MentionedTicket>();
 
     for (const text of texts) {
       for (const [key, prefix, digits] of PrefixTicketKeyMatcher.keysIn(
@@ -60,7 +60,7 @@ export class PrefixTicketKeyMatcher implements TicketKeyMatcher {
       }
     }
 
-    return [...found.values()].slice(0, maxLinkedTickets);
+    return [...found.values()].slice(0, maxMentionedTickets);
   }
 
   private static linkable(
@@ -68,11 +68,12 @@ export class PrefixTicketKeyMatcher implements TicketKeyMatcher {
   ): Map<string, LinkableRule> {
     const linkable = new Map<string, LinkableRule>();
     for (const rule of rules) {
-      const host = URL.parse(
+      const address = URL.parse(
         rule.urlTemplate.replace(ticketNumberPlaceholder, '1'),
-      )?.host;
+      );
+      const host = address?.protocol === 'https:' ? address.host : undefined;
       const lowerPrefix = rule.prefix.toLowerCase();
-      if (host !== undefined && !linkable.has(lowerPrefix)) {
+      if (host !== undefined && host !== '' && !linkable.has(lowerPrefix)) {
         linkable.set(lowerPrefix, { rule, host });
       }
     }
