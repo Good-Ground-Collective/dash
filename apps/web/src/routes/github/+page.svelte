@@ -66,7 +66,7 @@
   $effect(() => {
     if (view === null) return;
     const settled = ReviewQueueLayout.settledIds({
-      queue: view.reviewQueue(),
+      queue: view.unfilteredReviewQueue(),
       overrides,
     });
     for (const id of settled) overrides.delete(id);

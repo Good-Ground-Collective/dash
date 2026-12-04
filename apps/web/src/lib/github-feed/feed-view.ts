@@ -4,8 +4,9 @@ import type {
   GithubFeedConnection,
 } from '#lib/api/github-feed-contracts.ts';
 import { CiView } from '#lib/github-feed/ci-view.ts';
+import { groupCopy } from '#lib/github-feed/copy/feed-group-copy.ts';
 import { type FeedRow, FeedRows } from '#lib/github-feed/feed-rows.ts';
-import { tabCopy } from '#lib/github-feed/feed-tab-copy.ts';
+import { tabCopy } from '#lib/github-feed/copy/feed-tab-copy.ts';
 import {
   type MyPullGroupKey,
   myPullGroupKeys,
@@ -18,9 +19,7 @@ import {
 } from '#lib/review-queue/review-queue-rows.ts';
 import {
   type ReviewGroupKey,
-  reviewGroupCopy,
   reviewGroupKeys,
-  reviewQueueEmptyCopy,
 } from '#lib/review-queue/review-request-groups.ts';
 
 export const githubPagePath = '/github';
@@ -82,35 +81,6 @@ export interface GithubTab {
   href: string;
   current: boolean;
 }
-
-const groupCopy = {
-  reviewRequests: reviewQueueEmptyCopy,
-  ...reviewGroupCopy,
-  changesRequested: {
-    title: 'Changes requested',
-    empty: 'No pull requests have changes requested.',
-  },
-  checksFailing: {
-    title: 'Checks failing',
-    empty: 'No pull requests have failing checks.',
-  },
-  readyToMerge: {
-    title: 'Ready to merge',
-    empty: 'No pull requests are ready to merge.',
-  },
-  waitingOnReview: {
-    title: 'Waiting on review',
-    empty: 'No pull requests are waiting on review.',
-  },
-  myPullRequests: {
-    title: 'My pull requests',
-    empty: 'You have no open pull requests.',
-  },
-  assignedIssues: {
-    title: 'Assigned issues',
-    empty: 'No open issues are assigned to you.',
-  },
-} satisfies Record<FeedGroupKey, Omit<FeedGroup, 'rows' | 'key'>>;
 
 export const githubFeedViewPropsSchema = z.object({
   feed: z.custom<GithubFeed>(),
@@ -256,6 +226,16 @@ export class GithubFeedView {
       now: this.now ?? new Date(),
     });
     return this.queueRows;
+  }
+
+  /** The review requests from every connected account, whatever the `account` filter, so a snooze on a request outside the filtered account can still be checked against the feed. The tab's count and list use `reviewQueue()`. */
+  unfilteredReviewQueue(): ReviewQueueRowSet {
+    return ReviewQueueRows.of({
+      requests: this.feed.reviewRequests.toSorted(
+        (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+      ),
+      now: this.now ?? new Date(),
+    });
   }
 
   /** The CI tab's figures for the accounts in view, read at `timeZone` as of `now`. */
