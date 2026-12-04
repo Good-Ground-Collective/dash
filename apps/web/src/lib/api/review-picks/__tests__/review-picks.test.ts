@@ -135,3 +135,44 @@ describe('HttpReviewPicks reEvaluate refusals', () => {
     });
   });
 });
+
+describe('HttpReviewPicks readBudget', () => {
+  it('reads GET /review-picks/budget with credentials and turns the reset into a date', async () => {
+    const calls = new Calls();
+    const report = {
+      configured: true,
+      budget: {
+        month: '2026-12',
+        spentUsd: 2.5,
+        capUsd: 10,
+        reached: false,
+        resetsAt: '2027-01-01T05:00:00.000Z',
+      },
+      stoppedBecause: null,
+    };
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: calls.fetching(() => Response.json(report)),
+    });
+
+    const read = await client.readBudget();
+
+    expect(calls.seen[0]?.url).toBe(
+      'https://api.example.test/review-picks/budget',
+    );
+    expect(calls.seen[0]?.init?.credentials).toBe('include');
+    expect(read.budget.capUsd).toBe(10);
+    expect(read.budget.resetsAt).toEqual(new Date('2027-01-01T05:00:00Z'));
+  });
+
+  it('rejects with Mission Control’s status when signed out', async () => {
+    const client = new HttpReviewPicks({
+      baseUrl,
+      fetch: new Calls().fetching(() =>
+        Response.json({ code: 'SIGN_IN_REQUIRED' }, { status: 401 }),
+      ),
+    });
+
+    await expect(client.readBudget()).rejects.toMatchObject({ status: 401 });
+  });
+});

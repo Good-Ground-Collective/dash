@@ -42,8 +42,8 @@ const hostileLine = '<img src="x" onerror="window.__injected = true">';
 const longLine = `const summary = [${Array.from({ length: 24 }, (_, index) => `'column-${String(index)}'`).join(', ')}].join(',');`;
 
 /**
- * Mission Control's `GET /review-picks/:pullId` and `POST /review-picks/:pullId/re-evaluate` for
- * `MissionControlStub`, with `review-picks.ready` on the shared event stream.
+ * Mission Control's `GET /review-picks/:pullId` and `GET /review-picks/budget` and
+ * `POST /review-picks/:pullId/re-evaluate` for `MissionControlStub`, with `review-picks.ready` on the shared event stream.
  * `POST /review-picks/__stub/scenario?name=…` picks what the read says: `fresh` (picked at the head,
  * with a cut hunk, a hostile line and a long line), `stale` (picked at an earlier head), `truncated`,
  * `empty`, `failed`, `paused` (budget used), `none` (no set yet), `not-configured` or `down` (the read
@@ -105,6 +105,14 @@ export class ReviewPicksStub {
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
+    if (pathname === '/review-picks/budget') {
+      return this.scenario === 'down'
+        ? {
+            status: 503,
+            body: { code: 'UNAVAILABLE', message: 'Picks are unavailable.' },
+          }
+        : { status: 200, body: this.budgetReport() };
+    }
     if (props.method === 'POST' && pathname.endsWith('/re-evaluate')) {
       return this.reEvaluate();
     }
@@ -162,6 +170,26 @@ export class ReviewPicksStub {
       };
     }
     return { status: 202, body: { status: 'queued' } };
+  }
+
+  private budgetReport() {
+    const paused = this.scenario === 'paused';
+    const off = this.scenario === 'not-configured';
+    return {
+      configured: !off,
+      budget: {
+        month: '2026-12',
+        spentUsd: off ? 0 : paused ? 9.98 : 2.5,
+        capUsd: off ? 0 : 10,
+        reached: paused,
+        resetsAt,
+      },
+      stoppedBecause: paused
+        ? 'monthly_budget_used'
+        : off
+          ? 'not_configured'
+          : null,
+    };
   }
 
   private report(pullId: string) {

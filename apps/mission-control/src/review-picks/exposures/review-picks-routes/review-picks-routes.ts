@@ -7,7 +7,9 @@ import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import {
+  type ReviewPicksBudgetReport,
   type ReviewPicksReport,
+  reviewPicksBudgetReportSchema,
   reviewPicksQueuedSchema,
   reviewPicksReportSchema,
 } from '#src/review-picks/contracts/review-picks-report.ts';
@@ -52,7 +54,8 @@ const reviewPicksParamsSchema = z.object({
  * The lines picked for a pull request, for the person reading it. Every route first checks the
  * person's own connections reach the pull request, because one pick set is shared by everyone
  * who can read it. `GET /review-picks/:pullId` returns the latest set with where the budget
- * for picking stands, and `POST /review-picks/:pullId/re-evaluate` queues a new run through the
+ * for picking stands, `GET /review-picks/budget` returns only that budget for Settings, which has
+ * no pull request to name, and `POST /review-picks/:pullId/re-evaluate` queues a new run through the
  * same budget gate and answers at once; the result arrives as the `review-picks.ready` event.
  * A person's re-evaluations are limited, and the refusal carries `retry-after`.
  */
@@ -77,6 +80,15 @@ export class ReviewPicksRoutes {
   }
 
   register(app: ZodFastifyInstance): void {
+    app.get(
+      '/review-picks/budget',
+      { schema: { response: { 200: reviewPicksBudgetReportSchema } } },
+      async (request) => {
+        await this.signedIn(request);
+        return this.budgetReport();
+      },
+    );
+
     app.get(
       '/review-picks/:pullId',
       {
@@ -170,9 +182,7 @@ export class ReviewPicksRoutes {
     };
   }
 
-  private async budgetReport(): Promise<
-    Pick<ReviewPicksReport, 'configured' | 'budget' | 'stoppedBecause'>
-  > {
+  private async budgetReport(): Promise<ReviewPicksBudgetReport> {
     const now = new Date();
     if (this.budget === null) {
       const month = BudgetMonth.of({
