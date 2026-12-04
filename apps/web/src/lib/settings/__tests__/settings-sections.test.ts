@@ -22,6 +22,7 @@ describe('settingsGroups', () => {
       ['Objectives', ['Status mapping']],
       ['Agents', ['Service accounts', 'Benches', 'Session summaries']],
       ['Mentions', ['Filtered mentions']],
+      ['Diagnostics', ['Needs you diagnostics']],
       ['Briefings', ['Spend']],
     ]);
   });

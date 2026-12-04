@@ -41,6 +41,7 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { FakeGuestActivityFeed } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
+import { InMemoryMajorBreakDecisions } from '#src/github-feed/repositories/major-break-decisions/__tests__/support/in-memory-major-break-decisions.ts';
 import { InMemoryGithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/__tests__/support/in-memory-github-connection-ownership.ts';
 import { InMemoryReviewBots } from '#src/github-feed/repositories/review-bots/__tests__/support/in-memory-review-bots.ts';
 import { InMemoryTicketLinkRules } from '#src/github-feed/repositories/ticket-link-rules/__tests__/support/in-memory-ticket-link-rules.ts';
@@ -115,6 +116,7 @@ export class GithubFeedHarness {
   readonly connections = new InMemoryConnectionRepository();
   readonly syncRequests = new InMemorySyncRequestRepository();
   readonly watchedChecks = new InMemoryWatchedChecks();
+  readonly majorBreakDecisions = new InMemoryMajorBreakDecisions();
   readonly reviewSnoozes = new InMemoryReviewSnoozes();
   readonly connectionOwnership = new InMemoryGithubConnectionOwnership({
     records: this.records,
@@ -164,6 +166,7 @@ export class GithubFeedHarness {
       connections: this.connections,
       syncRequests: this.syncRequests,
       watchedChecks: this.watchedChecks,
+      majorBreakDecisions: this.majorBreakDecisions,
       reviewSnoozes: this.reviewSnoozes,
       pullReviewSubmissions: this.reviewSubmissions,
       connectionOwnership: this.connectionOwnership,

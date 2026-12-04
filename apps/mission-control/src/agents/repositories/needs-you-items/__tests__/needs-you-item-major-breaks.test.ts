@@ -279,3 +279,39 @@ describe.skipIf(databaseUrl === null)('Major break visibility', () => {
     expect(await needsYou.listOpen({ userId: graceId })).toEqual([]);
   });
 });
+
+describe.skipIf(databaseUrl === null)('Major break open listing', () => {
+  it('answers one person’s open breaks of one connection, newest first, without resolved ones or others’', async () => {
+    const lint: BrokenWorkflow = { ...deploy, workflow: 'Lint', runNumber: 3 };
+    const docs: BrokenWorkflow = { ...deploy, workflow: 'Docs', runNumber: 4 };
+    const { needsYou } = GithubRecordsDatabase.required(store);
+    await AdaReads.replace({ broken: [deploy] });
+    await AdaReads.replace({ broken: [lint] });
+    await AdaReads.replace({ broken: [docs] });
+    await AdaReads.replace({ broken: [release], connectionId: guestId });
+    await needsYou.replaceMajorBreaks({
+      userId: graceId,
+      connectionId: ownedId,
+      broken: [{ ...release, workflow: 'Grace only' }],
+      isOver: () => false,
+      idleBefore: new Date(0),
+    });
+    await needsYou.replaceMajorBreaks({
+      userId: adaId,
+      connectionId: ownedId,
+      broken: [],
+      isOver: ({ workflow }) => workflow === 'Lint',
+      idleBefore: new Date(0),
+    });
+
+    const opened = await needsYou.openMajorBreaks({
+      userId: adaId,
+      connectionId: ownedId,
+    });
+
+    expect(opened.map(({ workflow }) => workflow.name)).toEqual([
+      'Docs',
+      'Deploy to staging',
+    ]);
+  });
+});

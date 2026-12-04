@@ -118,4 +118,30 @@ export class InMemoryMentionVerdicts implements MentionVerdictRepository {
       )
       .slice(0, props.limit);
   }
+
+  async decidedSince(props: {
+    userId: string;
+    since: Date;
+    limit: number;
+  }): Promise<JudgedMention[]> {
+    return this.mentions.kept
+      .filter(({ userId }) => userId === props.userId)
+      .flatMap((mention) => {
+        const verdict = this.kept.get(mention.id);
+        return verdict === undefined ||
+          InMemoryMentionVerdicts.decided(verdict) < props.since.getTime()
+          ? []
+          : [{ mention, verdict }];
+      })
+      .toSorted(
+        (a, b) =>
+          InMemoryMentionVerdicts.decided(b.verdict) -
+          InMemoryMentionVerdicts.decided(a.verdict),
+      )
+      .slice(0, props.limit);
+  }
+
+  private static decided(verdict: MentionVerdict): number {
+    return (verdict.overriddenAt ?? verdict.decidedAt).getTime();
+  }
 }

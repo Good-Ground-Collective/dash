@@ -60,7 +60,11 @@ describe.skipIf(databaseUrl === null)('DrizzleNeedsYouItemRepository', () => {
       question: null,
       kind,
     });
-    await needsYou.resolveOne({ ...session, agentId: null });
+    await needsYou.resolveOne({
+      ...session,
+      agentId: null,
+      reason: 'answered',
+    });
     const reopened = await needsYou.open({
       ...session,
       agentId: null,
@@ -74,32 +78,47 @@ describe.skipIf(databaseUrl === null)('DrizzleNeedsYouItemRepository', () => {
     expect(reopened?.id).not.toBe(first?.id);
     expect(await needsYou.listOpen(viewer)).toHaveLength(2);
   });
-
-  it('resolves one row without touching its subagents, or the whole session', async () => {
-    const { needsYou } = AgentRecordsDatabase.required(store);
-    await needsYou.open({ ...session, agentId: null, question, kind });
-    await needsYou.open({ ...session, agentId: 'plan-1', question, kind });
-    await needsYou.open({
-      reportedBy: reporterIds.other,
-      sessionId: 'session-1',
-      agentId: null,
-      question,
-      kind,
-    });
-
-    const one = await needsYou.resolveOne({ ...session, agentId: null });
-    const rest = await needsYou.resolveSession(session);
-    const again = await needsYou.resolveSession(session);
-
-    expect(one).toMatchObject([{ agentId: null }]);
-    expect(one[0]?.resolvedAt).not.toBeNull();
-    expect(rest).toMatchObject([{ agentId: 'plan-1' }]);
-    expect(again).toEqual([]);
-    expect(await needsYou.listOpen(viewer)).toMatchObject([
-      { reportedBy: reporterIds.other },
-    ]);
-  });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository resolving',
+  () => {
+    it('resolves one row without touching its subagents, or the whole session', async () => {
+      const { needsYou } = AgentRecordsDatabase.required(store);
+      await needsYou.open({ ...session, agentId: null, question, kind });
+      await needsYou.open({ ...session, agentId: 'plan-1', question, kind });
+      await needsYou.open({
+        reportedBy: reporterIds.other,
+        sessionId: 'session-1',
+        agentId: null,
+        question,
+        kind,
+      });
+
+      const one = await needsYou.resolveOne({
+        ...session,
+        agentId: null,
+        reason: 'answered',
+      });
+      const rest = await needsYou.resolveSession({
+        ...session,
+        reason: 'session_ended',
+      });
+      const again = await needsYou.resolveSession({
+        ...session,
+        reason: 'session_ended',
+      });
+
+      expect(one).toMatchObject([{ agentId: null }]);
+      expect(one[0]?.resolvedAt).not.toBeNull();
+      expect(rest).toMatchObject([{ agentId: 'plan-1' }]);
+      expect(again).toEqual([]);
+      expect(await needsYou.listOpen(viewer)).toMatchObject([
+        { reportedBy: reporterIds.other },
+      ]);
+    });
+  },
+);
 
 describe.skipIf(databaseUrl === null)(
   'DrizzleNeedsYouItemRepository kind',
@@ -119,7 +138,10 @@ describe.skipIf(databaseUrl === null)(
         kind: 'stopped_responding',
       });
 
-      const resolved = await needsYou.resolveStopped(session);
+      const resolved = await needsYou.resolveStopped({
+        ...session,
+        reason: 'resumed',
+      });
 
       expect(asked?.kind).toBe('needs_input');
       expect(stopped).toMatchObject({

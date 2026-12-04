@@ -4,12 +4,19 @@ import { z } from 'zod';
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type {
   AgentNeedsYouItem,
+  MajorBreakNeedsYouItem,
   NeedsYouItem,
 } from '#src/agents/contracts/needs-you-item.ts';
 import {
   type AgentNeedsYouKind,
   agentNeedsYouKinds,
 } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
+import type { NeedsYouResolvedReason } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
+import {
+  type AgentQuestionRecord,
+  NeedsYouItemDiagnostics,
+  type RetiredItemCounts,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-diagnostics.ts';
 import {
   type MajorBreakRead,
   type MajorBreakReplacement,
@@ -47,28 +54,31 @@ export interface NeedsYouItemRepository {
     sessionId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<void>;
-  /** Resolves the open item of one session or subagent, and answers it, or nothing when it had none. Runs on `transaction` when given. */
+  /** Resolves the open item of one session or subagent for `reason`, and answers it, or nothing when it had none. Runs on `transaction` when given. */
   resolveOne(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
+    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Resolves every open item of a session and its subagents. Runs on `transaction` when given. */
+  /** Resolves every open item of a session and its subagents for `reason`. Runs on `transaction` when given. */
   resolveSession(props: {
     reportedBy: string;
     sessionId: string;
+    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Resolves the open `stopped_responding` item of a session, and answers it, or nothing when it had none. Runs on `transaction` when given. */
+  /** Resolves the open `stopped_responding` item of a session for `reason`, and answers it, or nothing when it had none. Runs on `transaction` when given. */
   resolveStopped(props: {
     reportedBy: string;
     sessionId: string;
+    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
   /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item. */
   findAgentItem(props: { id: string }): Promise<AgentNeedsYouItem | null>;
-  /** Dismisses the open `stopped_responding` item with this id, which resolves it for good, and answers it, or nothing when it is not open or is of another kind. A later loss of the session opens a new item, as `open` does for any resolved one. Runs on `transaction` when given. */
+  /** Dismisses the open `stopped_responding` item with this id, which resolves it for good as `dismissed`, and answers it, or nothing when it is not open or is of another kind. A later loss of the session opens a new item, as `open` does for any resolved one. Runs on `transaction` when given. */
   dismissStopped(props: {
     id: string;
     transaction?: DatabaseExecutor | undefined;
@@ -79,6 +89,18 @@ export interface NeedsYouItemRepository {
   ): Promise<MajorBreakReplacement>;
   /** The 100 newest open items, newest first: every agent item, and only `userId`'s own major break items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(props: { userId: string }): Promise<NeedsYouItem[]>;
+  /** The person's open major break items for the connection, newest first. */
+  openMajorBreaks(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<MajorBreakNeedsYouItem[]>;
+  /** Every agent question opened since `since` or still open, newest first, at most 200, each with why it closed. Needs you lists agent items for everyone, and so does this. */
+  agentQuestionsSince(props: { since: Date }): Promise<AgentQuestionRecord[]>;
+  /** How many lost agents, which Needs you lists for everyone, and how many of the person's Jira due issues were opened since `since`. Neither is raised any more. */
+  retiredSince(props: {
+    userId: string;
+    since: Date;
+  }): Promise<RetiredItemCounts>;
 }
 
 export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
@@ -161,6 +183,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
+    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
@@ -169,6 +192,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
         eq(needsYouItemTable.sessionId, props.sessionId),
         eq(needsYouItemTable.agentId, NeedsYouItemRows.agentId(props.agentId)),
       ),
+      props.reason,
       props.transaction,
     );
   }
@@ -176,6 +200,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   async resolveSession(props: {
     reportedBy: string;
     sessionId: string;
+    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
@@ -183,6 +208,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
         eq(needsYouItemTable.reportedBy, props.reportedBy),
         eq(needsYouItemTable.sessionId, props.sessionId),
       ),
+      props.reason,
       props.transaction,
     );
   }
@@ -190,6 +216,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   async resolveStopped(props: {
     reportedBy: string;
     sessionId: string;
+    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
@@ -198,6 +225,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
         eq(needsYouItemTable.sessionId, props.sessionId),
         eq(needsYouItemTable.kind, 'stopped_responding'),
       ),
+      props.reason,
       props.transaction,
     );
   }
@@ -230,6 +258,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
         eq(needsYouItemTable.id, props.id),
         eq(needsYouItemTable.kind, 'stopped_responding'),
       ),
+      'dismissed',
       props.transaction,
     );
   }
@@ -238,6 +267,35 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return NeedsYouItemListing.openFor({
       executor: this.database.orm,
       userId: props.userId,
+    });
+  }
+
+  async openMajorBreaks(props: {
+    userId: string;
+    connectionId: string;
+  }): Promise<MajorBreakNeedsYouItem[]> {
+    return NeedsYouItemMajorBreaks.openFor({
+      executor: this.database.orm,
+      ...props,
+    });
+  }
+
+  async agentQuestionsSince(props: {
+    since: Date;
+  }): Promise<AgentQuestionRecord[]> {
+    return NeedsYouItemDiagnostics.questionsSince({
+      executor: this.database.orm,
+      since: props.since,
+    });
+  }
+
+  async retiredSince(props: {
+    userId: string;
+    since: Date;
+  }): Promise<RetiredItemCounts> {
+    return NeedsYouItemDiagnostics.retiredSince({
+      executor: this.database.orm,
+      ...props,
     });
   }
 
@@ -251,12 +309,13 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
 
   private async resolveWhere(
     scope: ReturnType<typeof and>,
+    reason: NeedsYouResolvedReason,
     transaction?: DatabaseExecutor,
   ): Promise<AgentNeedsYouItem[]> {
     const executor = transaction ?? this.database.orm;
     const rows = await executor
       .update(needsYouItemTable)
-      .set({ resolvedAt: sql`now()` })
+      .set({ resolvedAt: sql`now()`, resolvedReason: reason })
       .where(and(scope, isNull(needsYouItemTable.resolvedAt)))
       .returning();
     return NeedsYouItemSessions.itemsOf({ executor, rows });

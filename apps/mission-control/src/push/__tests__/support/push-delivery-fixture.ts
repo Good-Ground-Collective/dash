@@ -139,6 +139,7 @@ export class PushDeliveryFixture {
     const resolved = await this.items.resolveSession({
       reportedBy: reporterId,
       sessionId: 'session-1',
+      reason: 'answered',
     });
     await this.triage?.announce({
       reportedBy: reporterId,

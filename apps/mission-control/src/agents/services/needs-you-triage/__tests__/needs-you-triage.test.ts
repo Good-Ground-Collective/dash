@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionId } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import {
   ReporterOwners,
@@ -61,5 +62,112 @@ describe('Needs you owner lookup', () => {
     expect(published).toMatchObject([
       { audience: { kind: 'person', userId: reporterOwnerId } },
     ]);
+  });
+});
+
+class ReasonRig {
+  readonly scenario: WatchdogScenario;
+  readonly triage: RulesNeedsYouTriage;
+
+  private constructor(props: {
+    scenario: WatchdogScenario;
+    triage: RulesNeedsYouTriage;
+  }) {
+    this.scenario = props.scenario;
+    this.triage = props.triage;
+  }
+
+  async hear(
+    payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
+  ): Promise<void> {
+    await this.scenario.hear(payload);
+    const states = await this.scenario.records.listUpdatedSince({
+      since: new Date(0),
+    });
+    const state = states.find(
+      ({ agentId }) => agentId === (payload.agentId ?? null),
+    );
+    if (state === undefined) throw new Error('Missing session');
+    await this.triage.triage({ state, transaction: null });
+  }
+
+  reasons(): string[] {
+    return [...this.scenario.needsYouItems.resolvedReasons.values()];
+  }
+
+  static async open(): Promise<ReasonRig> {
+    const owners = await ReporterOwners.of([reportedBy]);
+    const scenario = new WatchdogScenario({ principals: owners });
+    return new ReasonRig({
+      scenario,
+      triage: new RulesNeedsYouTriage({
+        repository: scenario.needsYouItems,
+        liveEvents: new InProcessLiveEvents(),
+        principals: owners,
+      }),
+    });
+  }
+}
+
+describe('Needs you triage resolved reasons', () => {
+  it('says answered when the agent leaves needs-input', async () => {
+    const rig = await ReasonRig.open();
+    await rig.hear({
+      seq: 1,
+      status: 'question',
+      question: { text: 'Which?' },
+    });
+
+    await rig.hear({ seq: 2, status: 'working' });
+
+    expect(rig.reasons()).toEqual(['answered']);
+  });
+
+  it('says session ended when the session finishes with a question waiting', async () => {
+    const rig = await ReasonRig.open();
+    await rig.hear({
+      seq: 1,
+      status: 'question',
+      question: { text: 'Which?' },
+    });
+
+    await rig.hear({ seq: 2, status: 'complete' });
+
+    expect(rig.reasons()).toEqual(['session_ended']);
+  });
+
+  it('says session ended for a subagent’s question when its session finishes', async () => {
+    const rig = await ReasonRig.open();
+    await rig.hear({ seq: 1 });
+    await rig.hear({
+      seq: 2,
+      agentId: 'plan-1',
+      status: 'question',
+      question: { text: 'Which?' },
+    });
+
+    await rig.hear({ seq: 3, status: 'complete' });
+
+    expect(rig.reasons()).toEqual(['session_ended']);
+  });
+
+  it('says session lost when the watchdog marks the session lost, and resumed when it responds again', async () => {
+    const rig = await ReasonRig.open();
+    await rig.hear({ seq: 1 });
+    await rig.scenario.needsYouItems.open({
+      reportedBy,
+      sessionId,
+      agentId: null,
+      question: { text: 'Which?' },
+      kind: 'needs_input',
+    });
+
+    await rig.scenario.sweepAfter(31);
+
+    expect(rig.reasons()).toEqual(['session_lost']);
+
+    await rig.hear({ seq: 2, status: 'working' });
+
+    expect(rig.reasons()).toEqual(['session_lost', 'resumed']);
   });
 });
