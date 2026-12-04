@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -31,17 +31,63 @@ describe('AppConfig database identity', () => {
     expect(new AppConfig(env).databaseUrl).toBe(env.DATABASE_URL);
   });
 
-  it('identifies missing trust files, invalid hostnames and relative paths as configuration errors', async () => {
+  it('reports the missing hostname file and its error code', () => {
     const read = () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory });
-    expect(read).toThrow(ConfigError);
-    expect(read).toThrow(/DATABASE_TLS_DIR/u);
 
+    expect(read).toThrow(ConfigError);
+    expect(read).toThrow('DATABASE_TLS_DIR');
+    expect(read).toThrow(`Cannot read ${join(directory, 'hostname')}: ENOENT`);
+  });
+
+  it('reports an invalid DNS hostname without exposing its contents', async () => {
     await writeFile(join(directory, 'hostname'), 'invalid/hostname');
-    await writeFile(join(directory, 'server.pem'), 'fixture');
-    expect(read).toThrow(/DATABASE_TLS_DIR/u);
+
+    const read = () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory });
+
+    expect(read).toThrow(ConfigError);
+    expect(read).toThrow('DATABASE_TLS_DIR');
+    expect(read).toThrow(
+      `${join(directory, 'hostname')} does not contain a valid DNS name`,
+    );
+    expect(read).not.toThrow('invalid/hostname');
+  });
+
+  it('reports a missing certificate after reading a valid hostname', async () => {
+    await writeFile(join(directory, 'hostname'), 'db.example.test\n');
+
+    const read = () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory });
+
+    expect(read).toThrow(ConfigError);
+    expect(read).toThrow('DATABASE_TLS_DIR');
+    expect(read).toThrow(
+      `Cannot read ${join(directory, 'server.pem')}: ENOENT`,
+    );
+  });
+
+  it('reports a hostname file that cannot be read', async () => {
+    await mkdir(join(directory, 'hostname'));
+
+    const read = () => new AppConfig({ ...env, DATABASE_TLS_DIR: directory });
+
+    expect(read).toThrow(ConfigError);
+    expect(read).toThrow('DATABASE_TLS_DIR');
+    expect(read).toThrow(`Cannot read ${join(directory, 'hostname')}: EISDIR`);
+  });
+
+  it('rejects a relative trust directory', () => {
     expect(
       () => new AppConfig({ ...env, DATABASE_TLS_DIR: 'relative' }),
-    ).toThrow(/DATABASE_TLS_DIR/u);
+    ).toThrow(ConfigError);
+  });
+});
+
+describe('AppConfig database connection URL', () => {
+  let directory: string;
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'dash-db-tls-'));
+  });
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
   });
 
   it('uses the pinned DNS name and certificate in the connection URL', async () => {

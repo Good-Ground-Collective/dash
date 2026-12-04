@@ -8,17 +8,29 @@ export class DatabaseTlsEnvironment {
     .string()
     .startsWith('/')
     .transform((directory, context) => {
+      const hostnameFile = join(directory, 'hostname');
+      const certificate = join(directory, 'server.pem');
+      let file = hostnameFile;
       try {
-        const hostname = z
-          .hostname()
-          .parse(readFileSync(join(directory, 'hostname'), 'utf8').trim());
-        const certificate = join(directory, 'server.pem');
+        const hostname = readFileSync(hostnameFile, 'utf8').trim();
+        if (!z.hostname().safeParse(hostname).success) {
+          context.addIssue({
+            code: 'custom',
+            message: `${hostnameFile} does not contain a valid DNS name`,
+          });
+          return z.NEVER;
+        }
+
+        file = certificate;
         accessSync(certificate, constants.R_OK);
         return { hostname, certificate };
-      } catch {
+      } catch (error) {
+        const result = z
+          .object({ code: z.string().regex(/^[A-Z][A-Z0-9_]*$/u) })
+          .safeParse(error);
         context.addIssue({
           code: 'custom',
-          message: 'Expected a DNS name in hostname and a readable server.pem',
+          message: `Cannot read ${file}: ${result.success ? result.data.code : 'unknown error'}`,
         });
         return z.NEVER;
       }
