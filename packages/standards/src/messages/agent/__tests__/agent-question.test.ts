@@ -4,7 +4,7 @@ import { MessageContract } from '#src/messages/__tests__/support/message-contrac
 import {
   type AgentQuestion,
   agentQuestion,
-} from '#src/messages/agent-question.js';
+} from '#src/messages/agent/agent-question.js';
 
 await MessageContract.describe(agentQuestion);
 

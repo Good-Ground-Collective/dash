@@ -5,7 +5,7 @@ import { SharedFixtures } from '#src/messages/__tests__/support/shared-fixtures.
 import {
   agentHeartbeat,
   agentHeartbeatStatuses,
-} from '#src/messages/agent-heartbeat.js';
+} from '#src/messages/agent/agent-heartbeat.js';
 
 await MessageContract.describe(agentHeartbeat);
 

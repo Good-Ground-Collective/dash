@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "agent.answer",
+  "id": "0b8e5c1a-2d4f-4a6b-8c9d-3e5f7a9b1c2d",
+  "emittedAt": "2026-12-04T10:00:00Z",
+  "payload": {
+    "questionId": "question-1",
+    "sessionId": "session-1",
+    "outcome": "answered",
+    "answeredIn": "dash",
+    "answers": [
+      {
+        "question": "Which database should the migration target?",
+        "selected": ["Postgres"]
+      }
+    ]
+  }
+}
