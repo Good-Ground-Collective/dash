@@ -70,7 +70,7 @@ describe('DbosReviewPickWorkflows before registration', () => {
       unregistered.first({ userId: adaId, nodeIds: ['PR_1'] }),
     ).rejects.toThrow(ReviewPickWorkflowsNotRegisteredError);
     await expect(
-      unregistered.rerun({ userId: adaId, nodeId: 'PR_1' }),
+      unregistered.rerun({ userId: adaId, nodeId: 'PR_1', headSha: 'abc123' }),
     ).rejects.toThrow(ReviewPickWorkflowsNotRegisteredError);
   });
 });
@@ -207,20 +207,30 @@ describe.skipIf(databaseUrl === null)(
   },
 );
 
-describe.skipIf(databaseUrl === null)('review pick reruns on DBOS', () => {
-  it('queues a rerun of a pull request once while its run is waiting, and runs it again later', async () => {
+class Reruns {
+  static async holdBehindBlocker(blocker: string): Promise<void> {
     picking
       .answer(Judgments.empty())
       .answer(Judgments.empty())
       .answer(Judgments.empty())
       .holdJudging();
-    await workflows.first({ userId: adaId, nodeIds: ['PR_blocker'] });
+    await workflows.first({ userId: adaId, nodeIds: [blocker] });
     await vi.waitFor(() => {
-      expect(Judgments.judgedOf('PR_blocker')).toHaveLength(1);
+      expect(Judgments.judgedOf(blocker)).toHaveLength(1);
     }, settle);
+  }
 
-    await workflows.rerun({ userId: adaId, nodeId: 'PR_rerun' });
-    await workflows.rerun({ userId: adaId, nodeId: 'PR_rerun' });
+  static async ask(nodeId: string, headSha = 'abc123'): Promise<void> {
+    await workflows.rerun({ userId: adaId, nodeId, headSha });
+  }
+}
+
+describe.skipIf(databaseUrl === null)('review pick reruns on DBOS', () => {
+  it('queues a rerun of a pull request once while its run is waiting, and runs it again later', async () => {
+    await Reruns.holdBehindBlocker('PR_blocker');
+
+    await Reruns.ask('PR_rerun');
+    await Reruns.ask('PR_rerun');
 
     expect(await ReviewPickRuntime.runsOf('PR_rerun')).toHaveLength(1);
     picking.release();
@@ -228,11 +238,23 @@ describe.skipIf(databaseUrl === null)('review pick reruns on DBOS', () => {
     expect(Judgments.judgedOf('PR_rerun')).toHaveLength(1);
 
     picking.answer(Judgments.empty());
-    await workflows.rerun({ userId: adaId, nodeId: 'PR_rerun' });
+    await Reruns.ask('PR_rerun');
     await ReviewPickRuntime.settled('PR_rerun');
 
     expect(await ReviewPickRuntime.runsOf('PR_rerun')).toHaveLength(2);
     expect(Judgments.judgedOf('PR_rerun')).toHaveLength(2);
+  }, 30_000);
+
+  it('queues a new run for a newer head while a run for the older head is still waiting', async () => {
+    await Reruns.holdBehindBlocker('PR_blocker_head');
+
+    await Reruns.ask('PR_head', 'abc123');
+    await Reruns.ask('PR_head', 'def456');
+    await Reruns.ask('PR_head', 'def456');
+
+    expect(await ReviewPickRuntime.runsOf('PR_head')).toHaveLength(2);
+    picking.release();
+    await ReviewPickRuntime.settled('PR_head');
   }, 30_000);
 });
 

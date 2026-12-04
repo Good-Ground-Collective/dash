@@ -37,8 +37,12 @@ type RunWorkflow = (userId: string, nodeId: string) => Promise<void>;
 export interface ReviewPickWorkflows {
   /** Starts the first run for each pull request, once for each person and pull request however often it is asked. */
   first(props: { userId: string; nodeIds: readonly string[] }): Promise<void>;
-  /** Starts a new run for the pull request, unless one for it is already waiting in the queue. */
-  rerun(props: { userId: string; nodeId: string }): Promise<void>;
+  /** Starts a new run for the pull request at `headSha`, unless one for that head is already waiting in the queue. */
+  rerun(props: {
+    userId: string;
+    nodeId: string;
+    headSha: string;
+  }): Promise<void>;
 }
 
 /**
@@ -106,12 +110,18 @@ export class DbosReviewPickWorkflows
     }
   }
 
-  async rerun(props: { userId: string; nodeId: string }): Promise<void> {
+  async rerun(props: {
+    userId: string;
+    nodeId: string;
+    headSha: string;
+  }): Promise<void> {
     const run = this.registeredRun();
     await DBOS.startWorkflow(run, {
       workflowID: `review-picks-${props.nodeId}-${await DBOS.now()}`,
       queueName,
-      enqueueOptions: { deduplicationID: `review-picks-${props.nodeId}` },
+      enqueueOptions: {
+        deduplicationID: `review-picks-${props.nodeId}-${props.headSha}`,
+      },
       duplicationPolicy: 'return-existing',
     })(props.userId, props.nodeId);
   }

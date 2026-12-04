@@ -66,6 +66,7 @@ class Modules {
       }),
       config: { reviewPicks },
       liveEvents: new InProcessLiveEvents(),
+      identity: { session: async () => null },
       feed: {
         pullDiffs: {
           read: () => Promise.reject(new Error('Not read in this test')),
