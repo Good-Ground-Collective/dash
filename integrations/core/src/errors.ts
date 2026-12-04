@@ -163,6 +163,41 @@ export class PullRequestRateLimitedError extends Error {
   }
 }
 
+/** The provider refused to take a review from the person's token. `missingPermission` is true when the token lacks the permission to review pull requests, false when GitHub gave no such reason. */
+export class PullRequestReviewForbiddenError extends Error {
+  override name = 'PullRequestReviewForbiddenError';
+  readonly missingPermission: boolean;
+
+  constructor(props: {
+    repository: string;
+    missingPermission: boolean;
+    cause?: unknown;
+  }) {
+    super(`The token may not review pull requests of ${props.repository}`, {
+      cause: props.cause,
+    });
+    this.missingPermission = props.missingPermission;
+  }
+}
+
+/** The provider understood the review and won't take it: `own-pull-request` when the person can't approve or request changes on their own pull request, `other` for any other refusal, with the provider's `message`. */
+export class PullRequestReviewRefusedError extends Error {
+  override name = 'PullRequestReviewRefusedError';
+  readonly repository: string;
+  readonly reason: 'own-pull-request' | 'other';
+
+  constructor(props: {
+    repository: string;
+    reason: 'own-pull-request' | 'other';
+    message: string;
+    cause?: unknown;
+  }) {
+    super(props.message, { cause: props.cause });
+    this.repository = props.repository;
+    this.reason = props.reason;
+  }
+}
+
 /** The provider has no such installation: the app was uninstalled, so nothing can be read through it any more. */
 export class InstallationNotFoundError extends Error {
   override name = 'InstallationNotFoundError';

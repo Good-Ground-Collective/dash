@@ -15,6 +15,7 @@ import type {
   GuestPullRequestDetailsReader,
   PullRequestDetailsReader,
 } from '#src/contracts/pull-request-details/pull-request-details.ts';
+import type { PullRequestReviewWriter } from '#src/contracts/pull-request-review/pull-request-review.ts';
 import type { SiteCredentialInspector } from '#src/contracts/site-credential/site-credential.ts';
 import type { SourceControl } from '#src/contracts/source-control.ts';
 import type { TaskTracker } from '#src/contracts/task-tracker.ts';
@@ -106,3 +107,7 @@ export const siteMentionsCapability = new Capability<SiteMentionReader>({
 export const webhookMentionsCapability = new Capability<WebhookMentionReader>({
   name: 'webhook-mentions',
 });
+
+/** Posting a pull request review with a person's app user token, for `owned` connections. */
+export const pullRequestReviewCapability =
+  new Capability<PullRequestReviewWriter>({ name: 'pull-request-review' });

@@ -1,16 +1,10 @@
 import { z } from 'zod';
 
 import { webUrlSchema } from '#src/contracts/activity-feed-records.ts';
-
-const repositorySchema = z
-  .string()
-  .regex(/^[^/\s]+\/[^/\s]+$/u)
-  .describe('The repository’s full name, such as `acme/app`.');
-
-const pullRequestNumberSchema = z
-  .int()
-  .positive()
-  .describe('The number the repository gives the pull request.');
+import {
+  pullRequestNumberSchema,
+  repositorySchema,
+} from '#src/contracts/pull-request-details/pull-request-identity.ts';
 
 export const pullRequestDetailsQuerySchema = z.object({
   installationId: z.string().min(1),

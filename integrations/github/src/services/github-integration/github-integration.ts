@@ -14,6 +14,7 @@ import {
   type Integration,
   projectsTokenCapability,
   pullRequestDetailsCapability,
+  pullRequestReviewCapability,
   sourceControlCapability,
   taskTrackerCapability,
   webhookMentionsCapability,
@@ -22,6 +23,7 @@ import { request as octokitRequest } from '@octokit/request';
 import { z } from 'zod';
 
 import type { GithubAppConfig } from '#src/contracts/github-app-config.ts';
+import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubActivityFeed } from '#src/services/github-activity-feed/github-activity-feed.ts';
 import { GithubCheckJobLogs } from '#src/services/github-check-job-logs/github-check-job-logs.ts';
 import { GithubConnectFlow } from '#src/services/github-connect-flow/github-connect-flow.ts';
@@ -35,6 +37,7 @@ import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-g
 import { GithubWebhookMentionReader } from '#src/services/github-mentions/github-webhook-mention-reader.ts';
 import { GithubFollowableProjects } from '#src/services/github-followable-projects/github-followable-projects.ts';
 import { GithubPullDetails } from '#src/services/github-pull-details/github-pull-details.ts';
+import { GithubPullReview } from '#src/services/github-pull-review/github-pull-review.ts';
 import { GithubProjectsTokenInspector } from '#src/services/github-projects-token/github-projects-token-inspector.ts';
 import { GithubProjectFields } from '#src/services/github-project-fields/github-project-fields.ts';
 import { GithubSourceControl } from '#src/services/github-source-control/github-source-control.ts';
@@ -96,13 +99,30 @@ export class GithubIntegration implements Integration {
       this.capabilities = capabilities;
       return;
     }
+    this.capabilities = GithubIntegration.withApp({
+      capabilities,
+      app: props.app,
+      request,
+    });
+  }
+
+  capability<T extends object>(capability: Capability<T>): T | undefined {
+    return this.capabilities.get(capability);
+  }
+
+  private static withApp(props: {
+    capabilities: Capabilities;
+    app: GithubAppConfig;
+    request: GithubRequest;
+  }): Capabilities {
+    const { app, request } = props;
     const installation = {
-      appId: props.app.appId,
-      privateKey: props.app.privateKey,
+      appId: app.appId,
+      privateKey: app.privateKey,
       request,
     };
-    this.capabilities = capabilities
-      .with(connectFlowCapability, new GithubConnectFlow({ config: props.app }))
+    return props.capabilities
+      .with(connectFlowCapability, new GithubConnectFlow({ config: app }))
       .with(activityFeedCapability, new GithubActivityFeed(installation))
       .with(taskTrackerCapability, new GithubTaskTracker(installation))
       .with(
@@ -115,10 +135,7 @@ export class GithubIntegration implements Integration {
       )
       .with(checkJobLogsCapability, new GithubCheckJobLogs(installation))
       .with(pullRequestDetailsCapability, new GithubPullDetails(installation))
+      .with(pullRequestReviewCapability, new GithubPullReview({ request }))
       .with(webhookMentionsCapability, new GithubWebhookMentionReader());
-  }
-
-  capability<T extends object>(capability: Capability<T>): T | undefined {
-    return this.capabilities.get(capability);
   }
 }

@@ -7,6 +7,7 @@ import {
   followableProjectsCapability,
   guestPullRequestDetailsCapability,
   pullRequestDetailsCapability,
+  pullRequestReviewCapability,
   sourceControlCapability,
   taskTrackerCapability,
 } from '@dash/integrations-core';
@@ -54,6 +55,13 @@ describe('GithubIntegration', () => {
       integration.capability(followableProjectsCapability),
     ).toBeUndefined();
     expect(withApp.capability(followableProjectsCapability)).toBeDefined();
+  });
+
+  it('offers posting pull request reviews only when the App is configured', () => {
+    const withApp = new GithubIntegration({ id: 'github', app: appConfig });
+
+    expect(integration.capability(pullRequestReviewCapability)).toBeUndefined();
+    expect(withApp.capability(pullRequestReviewCapability)).toBeDefined();
   });
 
   it('offers guest pull request details with or without the App', () => {
