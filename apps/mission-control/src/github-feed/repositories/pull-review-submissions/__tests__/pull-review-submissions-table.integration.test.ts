@@ -64,7 +64,9 @@ describe.skipIf(databaseUrl === null)(
           .database.orm.update(githubPullReviewSubmissionTable)
           .set({ status: 'submitted', finishedAt })
           .where(eq(githubPullReviewSubmissionTable.id, row.id)),
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({
+        cause: { constraint: 'github_pull_review_submission_outcome_check' },
+      });
     });
 
     it('deletes a person’s reviews with the person', async () => {
