@@ -9,6 +9,7 @@ import {
   followableProjectsCapability,
   guestActivityFeedCapability,
   guestMentionsCapability,
+  guestPullRequestReviewCapability,
   guestPullRequestDetailsCapability,
   guestTokenCapability,
   installationPermissionsCapability,
@@ -32,6 +33,7 @@ import { GithubGuestActivityFeed } from '#src/services/github-guest/github-guest
 import { GithubGuestGraphql } from '#src/services/github-guest/github-guest-graphql.ts';
 import { GithubGuestMentionReader } from '#src/services/github-guest/github-guest-mention-reader.ts';
 import { GithubGuestPullDetails } from '#src/services/github-guest/github-guest-pull-details.ts';
+import { GithubGuestReviewWriter } from '#src/services/github-guest/github-guest-review-writer.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
 import { GithubWebhookMentionReader } from '#src/services/github-mentions/github-webhook-mention-reader.ts';
@@ -51,7 +53,8 @@ export const githubIntegrationPropsSchema = z.object({
 
 /**
  * One GitHub connection. Offers source control, Project custom fields, and the guest
- * token check, activity feed, mentions and pull request details, which need no App; and
+ * token check, activity feed, mentions, pull request details and pull request reviews,
+ * which need no App; and
  * the App's connect flow, activity feed, webhook mentions, task tracking, the list of
  * Projects to follow, check job logs, pull request details, posting pull request
  * reviews as the person and the App's permissions in an installation when the App is
@@ -97,6 +100,10 @@ export class GithubIntegration implements Integration {
           reads: guestReads,
           graphql: new GithubGuestGraphql({ request }),
         }),
+      )
+      .with(
+        guestPullRequestReviewCapability,
+        new GithubGuestReviewWriter({ transport: guestTransport }),
       );
     if (props.app === undefined) {
       this.capabilities = capabilities;

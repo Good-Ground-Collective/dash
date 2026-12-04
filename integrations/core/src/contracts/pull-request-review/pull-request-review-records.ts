@@ -10,42 +10,62 @@ export const pullRequestReviewEventSchema = z
   .enum(['APPROVE', 'REQUEST_CHANGES', 'COMMENT'])
   .describe('What the person decides. Always sent, never left to a default.');
 
+const reviewFieldsSchema = z.object({
+  repository: repositoryFullNameSchema,
+  number: pullRequestNumberSchema,
+  event: pullRequestReviewEventSchema,
+  body: z
+    .string()
+    .max(65_536)
+    .optional()
+    .describe(
+      'Required, and not blank, to request changes or comment. Optional to approve.',
+    ),
+  commitSha: z
+    .string()
+    .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/u)
+    .describe(
+      'The head commit the person saw, so an approval never covers commits pushed after.',
+    ),
+});
+
+function reviewBodyValidator(
+  submission: { event: string; body?: string | undefined },
+  context: z.RefinementCtx,
+): void {
+  if (submission.event !== 'APPROVE' && (submission.body ?? '').trim() === '') {
+    context.addIssue({
+      code: 'custom',
+      path: ['body'],
+      message: 'A review that requests changes or comments needs a body.',
+    });
+  }
+}
+
 /** A review one person posts, with the token that credits it to them. */
-export const pullRequestReviewSubmissionSchema = z
-  .object({
+export const pullRequestReviewSubmissionSchema = reviewFieldsSchema
+  .extend({
     accessToken: z
       .string()
       .min(1)
       .describe('The person’s own token, in the clear, for this post only.'),
-    repository: repositoryFullNameSchema,
-    number: pullRequestNumberSchema,
-    event: pullRequestReviewEventSchema,
-    body: z
-      .string()
-      .max(65_536)
-      .optional()
-      .describe(
-        'Required, and not blank, to request changes or comment. Optional to approve.',
-      ),
-    commitSha: z
-      .string()
-      .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/u)
-      .describe(
-        'The head commit the person saw, so an approval never covers commits pushed after.',
-      ),
   })
-  .superRefine((submission, context) => {
-    if (
-      submission.event !== 'APPROVE' &&
-      (submission.body ?? '').trim() === ''
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['body'],
-        message: 'A review that requests changes or comments needs a body.',
-      });
-    }
-  });
+  .superRefine(reviewBodyValidator);
+
+/** A review posted with the token a person gave for a guest connection, under the same rules. */
+export const guestPullRequestReviewSubmissionSchema = reviewFieldsSchema
+  .extend({
+    connectionId: z
+      .uuid()
+      .describe(
+        'The connection the token belongs to. Providers keep what they remember between reads under it and never share it with another connection.',
+      ),
+    token: z
+      .string()
+      .min(1)
+      .describe('The person’s token, in the clear, for this post only.'),
+  })
+  .superRefine(reviewBodyValidator);
 
 export const submittedPullRequestReviewSchema = z.object({
   id: z.string().min(1),
@@ -63,6 +83,9 @@ export type PullRequestReviewEvent = z.infer<
 >;
 export type PullRequestReviewSubmission = z.infer<
   typeof pullRequestReviewSubmissionSchema
+>;
+export type GuestPullRequestReviewSubmission = z.infer<
+  typeof guestPullRequestReviewSubmissionSchema
 >;
 export type SubmittedPullRequestReview = z.infer<
   typeof submittedPullRequestReviewSchema

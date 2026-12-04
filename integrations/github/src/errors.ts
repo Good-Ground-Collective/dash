@@ -29,6 +29,18 @@ export class GithubRateLimitedError extends Error {
   }
 }
 
+/** Guest code asked the guest transport to post a review in a way it does not allow, such as with a URL, a method or a header of its own. Nothing was sent. */
+export class GithubGuestRouteRefusedError extends Error {
+  override name = 'GithubGuestRouteRefusedError';
+
+  constructor(props: { cause?: unknown }) {
+    super(
+      'The guest GitHub transport posts a review only to the review route, with nothing of its own choosing',
+      { cause: props.cause },
+    );
+  }
+}
+
 /** GitHub refused to exchange or refresh a user token. `code` is GitHub's own, such as `bad_verification_code`. */
 export class GithubOAuthError extends Error {
   override name = 'GithubOAuthError';
