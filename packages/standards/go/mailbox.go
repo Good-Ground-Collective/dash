@@ -1,0 +1,78 @@
+package standards
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// ErrNoMailboxRoot means neither the environment nor home names a place to keep mailboxes.
+var ErrNoMailboxRoot = errors.New("no mailbox root")
+
+// ErrInvalidMailboxID means a session or file ID is empty or, for a file ID, holds a character a filename cannot.
+var ErrInvalidMailboxID = errors.New("invalid mailbox id")
+
+var (
+	unsafeStemCharacters = regexp.MustCompile(`[^A-Za-z0-9_-]`)
+	fileIDPattern        = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+)
+
+// MailboxRoot finds the folder all sessions' mailboxes sit in: an absolute
+// AGENTIC_STATE_DIR, else agentic inside an absolute XDG_STATE_HOME, else
+// agentic in .local/state under home. A relative value is ignored, and macOS
+// and Linux resolve it the same way. getenv reads the environment.
+func MailboxRoot(getenv func(string) string, home string) (string, error) {
+	if override := getenv("AGENTIC_STATE_DIR"); strings.HasPrefix(override, "/") {
+		return override, nil
+	}
+	if stateHome := getenv("XDG_STATE_HOME"); strings.HasPrefix(stateHome, "/") {
+		return filepath.Join(stateHome, "agentic"), nil
+	}
+	if !strings.HasPrefix(home, "/") {
+		return "", fmt.Errorf("%w: set an absolute AGENTIC_STATE_DIR or XDG_STATE_HOME, or give an absolute home", ErrNoMailboxRoot)
+	}
+
+	return filepath.Join(home, ".local", "state", "agentic"), nil
+}
+
+// SessionStem returns the session ID with every character outside
+// [A-Za-z0-9_-] replaced by an underscore.
+func SessionStem(sessionID string) string {
+	return unsafeStemCharacters.ReplaceAllString(sessionID, "_")
+}
+
+// SessionDirectory is the folder holding one session's mailbox under root.
+func SessionDirectory(root, sessionID string) (string, error) {
+	if sessionID == "" {
+		return "", fmt.Errorf("%w: empty session id", ErrInvalidMailboxID)
+	}
+
+	return filepath.Join(root, SessionStem(sessionID)), nil
+}
+
+// OutboxFile is the file holding the envelope with this ID, which the agent
+// writes for Dash to read.
+func OutboxFile(sessionDirectory, envelopeID string) (string, error) {
+	if !fileIDPattern.MatchString(envelopeID) {
+		return "", fmt.Errorf("%w: envelope id %q", ErrInvalidMailboxID, envelopeID)
+	}
+
+	return filepath.Join(sessionDirectory, "outbox", envelopeID+".json"), nil
+}
+
+// AnswerFile is the file holding the answer to the question with this ID,
+// which Dash writes for the agent to read.
+func AnswerFile(sessionDirectory, questionID string) (string, error) {
+	if !fileIDPattern.MatchString(questionID) {
+		return "", fmt.Errorf("%w: question id %q", ErrInvalidMailboxID, questionID)
+	}
+
+	return filepath.Join(sessionDirectory, "inbox", questionID+".answer.json"), nil
+}
+
+// SessionDescriptorFile is the optional session.json naming the session's role.
+func SessionDescriptorFile(sessionDirectory string) string {
+	return filepath.Join(sessionDirectory, "session.json")
+}
