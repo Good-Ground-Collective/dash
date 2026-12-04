@@ -6,6 +6,8 @@ export interface BudgetMonthWindow {
   label: string;
   /** The instant local midnight began on the 1st. */
   startsAt: Date;
+  /** The instant the next budget month starts, when the budget resets. */
+  endsAt: Date;
 }
 
 /** The monthly budget resets at local midnight on the 1st, in the owner's time zone. */
@@ -26,7 +28,29 @@ export class BudgetMonth {
 
   private static windowIn(now: Date, timeZone: string): BudgetMonthWindow {
     const local = BudgetMonth.localParts(now, timeZone);
-    const firstOfMonthUtc = Date.UTC(local.year, local.month - 1, 1);
+
+    return {
+      label: `${local.year}-${String(local.month).padStart(2, '0')}`,
+      startsAt: BudgetMonth.firstOfMonth({
+        year: local.year,
+        month: local.month,
+        timeZone,
+      }),
+      endsAt: BudgetMonth.firstOfMonth({
+        year: local.year,
+        month: local.month + 1,
+        timeZone,
+      }),
+    };
+  }
+
+  private static firstOfMonth(props: {
+    year: number;
+    month: number;
+    timeZone: string;
+  }): Date {
+    const { timeZone } = props;
+    const firstOfMonthUtc = Date.UTC(props.year, props.month - 1, 1);
 
     const offsetBefore = BudgetMonth.offset(firstOfMonthUtc, { timeZone });
     const offsetAfter = BudgetMonth.offset(firstOfMonthUtc - offsetBefore, {
@@ -38,10 +62,7 @@ export class BudgetMonth {
       startsAt += offsetAfter - offsetBefore;
     }
 
-    return {
-      label: `${local.year}-${String(local.month).padStart(2, '0')}`,
-      startsAt: new Date(startsAt),
-    };
+    return new Date(startsAt);
   }
 
   private static offset(instant: number, props: { timeZone: string }): number {

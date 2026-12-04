@@ -297,6 +297,8 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
    The same key powers one-line summaries of an agent's finished turn, which each person turns on in Settings. They have a monthly budget of their own, $5 by default, and fall back to the agent's own words once it is used up. Override it with `SUMMARY_MONTHLY_BUDGET_USD`; `SUMMARY_MODEL`, `SUMMARY_MAX_OUTPUT_TOKENS` and the `SUMMARY_*_USD_PER_MTOK` prices (which follow the briefing's when unset) are tunable the same way.
 
+   Read these lines, which picks the lines of a pull request worth reading, has a monthly budget of its own too, $10 by default; once it is used up, no lines are picked until the next budget month starts. Override it with `REVIEW_PICKS_MONTHLY_BUDGET_USD`. `REVIEW_PICKS_MODEL` and the `REVIEW_PICKS_*_USD_PER_MTOK` prices follow the briefing's when unset; `REVIEW_PICKS_MAX_OUTPUT_TOKENS` (1,000 by default) and `REVIEW_PICKS_MAX_INPUT_BYTES`, the most of a diff sent to the model (120,000 by default), are tunable the same way. Each call is metered in `review_pick_spend`.
+
    Browser push notifications need a VAPID key pair, and Mission Control refuses to start in production without one. Generate it once with `npx web-push generate-vapid-keys`. The public key is not secret, so it is a variable; the private key is a secret. The deploy passes them as `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY`, and `deploy/mission-control.yml` sets `WEB_PUSH_SUBJECT`, the contact push services may write to:
 
    ```sh
