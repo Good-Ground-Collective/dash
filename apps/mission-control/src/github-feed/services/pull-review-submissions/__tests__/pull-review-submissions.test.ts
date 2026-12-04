@@ -33,6 +33,9 @@ describe('RecordedPullReviewSubmissions posting as the person', () => {
     ]);
     expect(setup.guestWriter.submissions).toEqual([]);
     expect(result).toEqual({
+      connectionId: connectionId,
+      connectionKind: 'owned',
+      replayed: false,
       submissionId: setup.records.rows[0]?.id,
       event: 'APPROVE',
       state: 'APPROVED',

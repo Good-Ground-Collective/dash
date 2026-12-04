@@ -48,6 +48,10 @@ const cachedPullDetailsReaderPropsSchema = z.object({
     .custom<Pick<GithubGuestVault, 'open'>>()
     .nullable()
     .describe('Null leaves guest connections unread.'),
+  cache: z
+    .custom<PullDetailsCache>()
+    .default(() => new PullDetailsCache())
+    .describe('Shared with whatever forgets a pull request after a review.'),
 });
 
 /**
@@ -68,7 +72,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     PullRequestDetailsReader,
     GuestPullRequestDetailsReader
   >;
-  private readonly cache = new PullDetailsCache();
+  private readonly cache: PullDetailsCache;
 
   constructor(props: z.input<typeof cachedPullDetailsReaderPropsSchema>) {
     const valid = cachedPullDetailsReaderPropsSchema.parse(props);
@@ -79,6 +83,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       guest: valid.guest,
       guestTokens: valid.guestTokens,
     });
+    this.cache = valid.cache;
   }
 
   async read(props: { userId: string; id: string }): Promise<PullDetails> {
@@ -102,6 +107,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
       };
     }
 
+    const startedAt = this.cache.startRead();
     const details = await this.reads.read({
       target,
       id: props.id,
@@ -118,7 +124,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
           number: target.number,
         }),
     });
-    this.cache.set({ credential, id: props.id, details });
+    this.cache.set({ credential, id: props.id, details, startedAt });
     return {
       ...details,
       id: props.id,
@@ -149,6 +155,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
     targets: PullDetailsRepository;
     ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
+    cache?: PullDetailsCache;
   }): CachedPullDetailsReader {
     return new CachedPullDetailsReader({
       targets: props.targets,
@@ -162,6 +169,7 @@ export class CachedPullDetailsReader implements PullDetailsReader {
         capability: guestPullRequestDetailsCapability,
       }),
       guestTokens: props.guestTokens,
+      cache: props.cache,
     });
   }
 }

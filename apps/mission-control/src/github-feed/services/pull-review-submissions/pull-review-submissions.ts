@@ -16,8 +16,8 @@ import type { OwnedConnections } from '#src/connections/services/owned-connectio
 import type { PullReviewSubmissionRow } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
 import {
   pullReviewInputSchema,
+  type PostedPullReview,
   type PullReviewInput,
-  type PullReviewResult,
 } from '#src/github-feed/contracts/pull-reviews/pull-review-request.ts';
 import type { ReviewTarget } from '#src/github-feed/contracts/pull-reviews/review-target.ts';
 import {
@@ -36,15 +36,15 @@ import {
   ReviewFailureTranslation,
 } from '#src/github-feed/services/pull-review-submissions/review-failure-translation.ts';
 import { AfterAnswer } from '#src/github-feed/services/pull-review-submissions/after-answer.ts';
-import { ReviewReplay } from '#src/github-feed/services/pull-review-submissions/review-replay.ts';
+import { SubmissionAnswers } from '#src/github-feed/services/pull-review-submissions/submission-answers.ts';
 import {
   type PullReviewThrottle,
   WindowPullReviewThrottle,
 } from '#src/github-feed/services/pull-review-throttle/pull-review-throttle.ts';
 
 export interface PullReviewSubmissions {
-  /** Posts the review and records it. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, or `ReviewInProgressError`, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Rejects with `PullRequestUnknownError` for a pull request outside the person's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call, and `ReviewInProgressError` for a key whose review is still being posted. Once GitHub is called, every failure is recorded and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
-  submit(input: PullReviewInput): Promise<PullReviewResult>;
+  /** Posts the review and records it, answering with the connection that posted it and whether the key had been used before. A key already used answers from its record without calling GitHub: the recorded review, the stored failure's error, or `ReviewInProgressError`, and `ReviewKeyReusedError` when the key was used for a different review. A key is kept across retries of the same attempt, while it is pending or failed with `ReviewOutcomeUnknownError`; after any other failure a new key is needed to try again. Rejects with `PullRequestUnknownError` for a pull request outside the person's connections, `ReviewNotOpenError`, `ReviewHeadMovedError`, `ReviewOwnPullRequestError` and `ReviewThrottledError` before any call, and `ReviewInProgressError` for a key whose review is still being posted. Once GitHub is called, every failure is recorded and rejects with a coded error, and `ReviewOutcomeUnknownError` when GitHub may already have the review. */
+  submit(input: PullReviewInput): Promise<PostedPullReview>;
 }
 
 type GuestVault = Pick<
@@ -109,7 +109,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     this.throttle = valid.throttle;
   }
 
-  async submit(props: PullReviewInput): Promise<PullReviewResult> {
+  async submit(props: PullReviewInput): Promise<PostedPullReview> {
     const input = pullReviewInputSchema.parse(props);
     const target = await this.targets.reviewTargetFor({
       connectedBy: input.userId,
@@ -124,7 +124,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       idempotencyKey: input.idempotencyKey,
     });
     if (earlier !== null) {
-      return ReviewReplay.answer(earlier, input);
+      return SubmissionAnswers.replayed(earlier, input);
     }
 
     if (target.state !== 'open') {
@@ -158,7 +158,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
       requestedAt: new Date(),
     });
     if (replayed) {
-      return ReviewReplay.answer(row, input);
+      return SubmissionAnswers.replayed(row, input);
     }
 
     return this.post(target, input, row);
@@ -168,7 +168,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     target: ReviewTarget,
     input: ValidInput,
     row: PullReviewSubmissionRow,
-  ): Promise<PullReviewResult> {
+  ): Promise<PostedPullReview> {
     let review: SubmittedPullRequestReview;
     try {
       review = await this.callGithub(target, input);
@@ -181,7 +181,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     }
 
     const finishedAt = new Date();
-    await AfterAnswer.bestEffort(async () =>
+    await AfterAnswer.bestEffort('finish the review record', async () =>
       this.submissions.finish({
         userId: input.userId,
         id: row.id,
@@ -195,14 +195,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     );
     await this.rememberGuestAccess(target, 'granted');
 
-    return {
-      submissionId: row.id,
-      event: input.event,
-      state: review.state,
-      url: review.url,
-      submittedAt: finishedAt.toISOString(),
-      postedAs: row.postedAs,
-    };
+    return SubmissionAnswers.fresh({ row, review, finishedAt });
   }
 
   private async callGithub(
@@ -251,7 +244,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     error: Error,
   ): Promise<CodedError> {
     const translated = ReviewFailureTranslation.of(error, target);
-    await AfterAnswer.bestEffort(async () =>
+    await AfterAnswer.bestEffort('finish the failed review record', async () =>
       this.submissions.finish({
         userId: row.userId,
         id: row.id,
@@ -275,7 +268,7 @@ export class RecordedPullReviewSubmissions implements PullReviewSubmissions {
     if (target.kind !== 'guest') {
       return;
     }
-    await AfterAnswer.bestEffort(async () =>
+    await AfterAnswer.bestEffort('record guest review access', async () =>
       this.guestTokens?.recordReviewAccess({
         connectionId: target.connectionId,
         access,

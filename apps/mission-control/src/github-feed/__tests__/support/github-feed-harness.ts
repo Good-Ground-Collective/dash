@@ -8,10 +8,12 @@ import {
   guestActivityFeedCapability,
   guestPullRequestDetailsCapability,
   guestPullRequestDiffCapability,
+  guestPullRequestReviewCapability,
   type Integration,
   installationPermissionsCapability,
   pullRequestDetailsCapability,
   pullRequestDiffCapability,
+  pullRequestReviewCapability,
 } from '@dash/integrations-core';
 
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -26,6 +28,9 @@ import { FakeGuestPullDetails } from '#src/github-feed/__tests__/support/pull-de
 import { FakeGuestPullDiff } from '#src/github-feed/__tests__/support/pull-diff/fake-guest-pull-diff.ts';
 import { FakePullDiff } from '#src/github-feed/__tests__/support/pull-diff/fake-pull-diff.ts';
 import { FakeInstallationPermissions } from '#src/github-feed/__tests__/support/pull-reviews/fake-installation-permissions.ts';
+import { FakeReviewWriter } from '#src/github-feed/__tests__/support/pull-reviews/fake-review-writers.ts';
+import { InMemoryPullReviewSubmissions } from '#src/github-feed/__tests__/support/pull-reviews/in-memory-pull-review-submissions.ts';
+import { RecordingGuestTokens } from '#src/github-feed/__tests__/support/pull-reviews/recording-guest-tokens.ts';
 import { FakeOwnedGrants } from '#src/github-feed/__tests__/support/pull-reviews/fake-owned-grants.ts';
 import { FakePullDetails } from '#src/github-feed/__tests__/support/pull-details/fake-pull-details.ts';
 import { InMemoryPullDetails } from '#src/github-feed/__tests__/support/pull-details/in-memory-pull-details.ts';
@@ -34,10 +39,7 @@ import {
   FakeActivityFeed,
   fixedNow,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
-import {
-  FakeGuestActivityFeed,
-  FakeGuestTokens,
-} from '#src/github-feed/__tests__/support/guest-github-support.ts';
+import { FakeGuestActivityFeed } from '#src/github-feed/__tests__/support/guest-github-support.ts';
 import { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
 import { InMemoryGithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/__tests__/support/in-memory-github-connection-ownership.ts';
 import { InMemoryReviewBots } from '#src/github-feed/repositories/review-bots/__tests__/support/in-memory-review-bots.ts';
@@ -67,6 +69,8 @@ class FakeIntegration implements Integration {
     pullDiff: FakePullDiff;
     guestPullDiff: FakeGuestPullDiff;
     permissions: FakeInstallationPermissions;
+    ownedReviews: FakeReviewWriter;
+    guestReviews: FakeReviewWriter;
   }) {
     this.capabilities = CapabilitySet.empty()
       .with(activityFeedCapability, props.feed)
@@ -76,7 +80,9 @@ class FakeIntegration implements Integration {
       .with(guestPullRequestDetailsCapability, props.guestPullDetails)
       .with(pullRequestDiffCapability, props.pullDiff)
       .with(guestPullRequestDiffCapability, props.guestPullDiff)
-      .with(installationPermissionsCapability, props.permissions);
+      .with(installationPermissionsCapability, props.permissions)
+      .with(pullRequestReviewCapability, props.ownedReviews)
+      .with(guestPullRequestReviewCapability, props.guestReviews);
   }
 
   capability<T extends object>(capability: Capability<T>): T | undefined {
@@ -99,7 +105,10 @@ export class GithubFeedHarness {
   readonly guestPullDiff = new FakeGuestPullDiff();
   readonly permissions = new FakeInstallationPermissions();
   readonly ownedGrants = new FakeOwnedGrants();
-  readonly guestTokens = new FakeGuestTokens();
+  readonly guestTokens = new RecordingGuestTokens();
+  readonly ownedReviews = new FakeReviewWriter();
+  readonly guestReviews = new FakeReviewWriter();
+  readonly reviewSubmissions = new InMemoryPullReviewSubmissions();
   readonly records = new InMemoryGithubRecords();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
   readonly webhookEvents = new InMemoryWebhookEventRegistry();
@@ -132,6 +141,8 @@ export class GithubFeedHarness {
             pullDiff: this.pullDiff,
             guestPullDiff: this.guestPullDiff,
             permissions: this.permissions,
+            ownedReviews: this.ownedReviews,
+            guestReviews: this.guestReviews,
           }),
         ],
       }),
@@ -154,6 +165,7 @@ export class GithubFeedHarness {
       syncRequests: this.syncRequests,
       watchedChecks: this.watchedChecks,
       reviewSnoozes: this.reviewSnoozes,
+      pullReviewSubmissions: this.reviewSubmissions,
       connectionOwnership: this.connectionOwnership,
       reviewBots: this.reviewBots,
       ticketLinkRules: this.ticketLinkRules,

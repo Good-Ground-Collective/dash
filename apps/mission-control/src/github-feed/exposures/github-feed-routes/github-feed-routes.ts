@@ -3,11 +3,15 @@ import { CheckJobRoutes } from '#src/github-feed/exposures/check-job-routes/chec
 import { FeedRoutes } from '#src/github-feed/exposures/feed-routes/feed-routes.ts';
 import { PullDetailsRoutes } from '#src/github-feed/exposures/pull-details-routes/pull-details-routes.ts';
 import { PullReviewRoutes } from '#src/github-feed/exposures/pull-review-routes/pull-review-routes.ts';
+import { PullReviewSubmitRoutes } from '#src/github-feed/exposures/pull-review-routes/pull-review-submit-routes.ts';
 import { ReviewBotRoutes } from '#src/github-feed/exposures/review-bot-routes/review-bot-routes.ts';
 import { ReviewSnoozeRoutes } from '#src/github-feed/exposures/review-snooze-routes/review-snooze-routes.ts';
 import { TicketLinkRuleRoutes } from '#src/github-feed/exposures/ticket-link-rule-routes/ticket-link-rule-routes.ts';
 import { WatchedCheckRoutes } from '#src/github-feed/exposures/watched-check-routes/watched-check-routes.ts';
+import { PullDetailsCache } from '#src/github-feed/services/pull-details-reader/pull-details-cache.ts';
 import { ReadPullReviewState } from '#src/github-feed/services/pull-review-state/pull-review-state.ts';
+import { RefreshingPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/refreshing-pull-review-submissions.ts';
+import { RecordedPullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import { SeededReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
 import { OwnedTicketLinkRuleLists } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-lists.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -66,8 +70,9 @@ export class GithubFeedRoutes {
   }
 
   private static pullRoutes(props: GithubFeedRoutesProps): RouteSet[] {
+    const cache = new PullDetailsCache();
     return [
-      PullDetailsRoutes.fromRegistry(props),
+      PullDetailsRoutes.fromRegistry({ ...props, cache }),
       new PullReviewRoutes({
         states: ReadPullReviewState.fromRegistry({
           registry: props.registry,
@@ -75,6 +80,27 @@ export class GithubFeedRoutes {
           linkedAccounts: props.linkedAccounts,
           guestTokens: props.guestTokens,
           ownedGithub: props.ownedGithub,
+        }),
+        identity: props.identity,
+      }),
+      new PullReviewSubmitRoutes({
+        submissions: new RefreshingPullReviewSubmissions({
+          inner: RecordedPullReviewSubmissions.fromRegistry({
+            registry: props.registry,
+            targets: props.targets,
+            submissions: props.pullReviewSubmissions,
+            linkedAccounts: props.linkedAccounts,
+            ownedGithub: props.ownedGithub,
+            guestTokens: props.guestTokens,
+          }),
+          cache,
+          reconcile: {
+            owned: async (connectionId) =>
+              props.workflows.syncConnection({ connectionId }),
+            guest: async (connectionId) =>
+              props.workflows.syncGuestConnection({ connectionId }),
+          },
+          liveEvents: props.liveEvents,
         }),
         identity: props.identity,
       }),
