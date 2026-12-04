@@ -35,7 +35,10 @@ import { GithubGuestActivityFeed } from '#src/services/github-guest/github-guest
 import { GithubGuestGraphql } from '#src/services/github-guest/github-guest-graphql.ts';
 import { GithubGuestMentionReader } from '#src/services/github-guest/github-guest-mention-reader.ts';
 import { GithubGuestPullDetails } from '#src/services/github-guest/github-guest-pull-details.ts';
-import { GithubGuestPullDiff } from '#src/services/github-guest/github-guest-pull-diff.ts';
+import {
+  GithubGuestPullDiff,
+  guestPullDiffRememberedAnswers,
+} from '#src/services/github-guest/github-guest-pull-diff.ts';
 import { GithubGuestReviewWriter } from '#src/services/github-guest/github-guest-review-writer.ts';
 import { GithubGuestTokenInspector } from '#src/services/github-guest/github-guest-token-inspector.ts';
 import { OctokitGithubGuestTransport } from '#src/services/github-guest/github-guest-transport.ts';
@@ -107,7 +110,12 @@ export class GithubIntegration implements Integration {
       )
       .with(
         guestPullRequestDiffCapability,
-        new GithubGuestPullDiff({ reads: guestReads }),
+        new GithubGuestPullDiff({
+          reads: new EtagGithubConditionalReads({
+            transport: guestTransport,
+            maxEntries: guestPullDiffRememberedAnswers,
+          }),
+        }),
       )
       .with(
         guestPullRequestReviewCapability,

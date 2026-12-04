@@ -4,8 +4,9 @@ import {
   PullRequestRateLimitedError,
   pullRequestDiffSchema,
 } from '@dash/integrations-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { GithubPullDiffHunks } from '#src/contracts/github-pull-diff/github-pull-diff-hunks.ts';
 import { FakeGithubPullFiles } from '#src/__tests__/support/pull-files/fake-github-pull-files.ts';
 
 const query = {
@@ -37,6 +38,18 @@ describe('GithubPullDiff reading', () => {
     ]);
   });
 
+  it('reports the head commit of the pull request read', async () => {
+    const github = new FakeGithubPullFiles();
+    github.headSha = '0ddba11c0ffee';
+
+    const result = await github.diff().read(query);
+
+    expect(result.headSha).toBe('0ddba11c0ffee');
+    expect(github.calls.map(({ path }) => path)).toContain(
+      '/repos/acme-labs/storefront/pulls/7',
+    );
+  });
+
   it('pages through every file while the cap allows', async () => {
     const github = new FakeGithubPullFiles();
     github.files = FakeGithubPullFiles.manyModifiedFiles(130);
@@ -46,6 +59,18 @@ describe('GithubPullDiff reading', () => {
     expect(github.filesReads().map(({ page }) => page)).toEqual(['1', '2']);
     expect(result.files).toHaveLength(130);
     expect(result.truncated).toBe(false);
+  });
+
+  it('parses each patch once however many pages are read', async () => {
+    const parse = vi.spyOn(GithubPullDiffHunks, 'parse');
+    const github = new FakeGithubPullFiles();
+    github.files = FakeGithubPullFiles.manyModifiedFiles(250);
+
+    await github.diff().read(query);
+
+    expect(github.filesReads()).toHaveLength(3);
+    expect(parse).toHaveBeenCalledTimes(250);
+    parse.mockRestore();
   });
 
   it('stops paging once the cap cuts a patch', async () => {

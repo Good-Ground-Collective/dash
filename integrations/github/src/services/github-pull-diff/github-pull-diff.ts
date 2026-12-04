@@ -15,17 +15,16 @@ import { githubFailureStatusSchema } from '#src/contracts/github-failure-status.
 import { githubLastPageSchema } from '#src/contracts/github-guest/github-response-headers.ts';
 import {
   GithubPullDiffRecords,
-  githubPullFilesLimit,
   githubPullFilesPageSize,
 } from '#src/contracts/github-pull-diff/github-pull-diff-records.ts';
 import {
-  type GithubPullFile,
-  githubPullFilesSchema,
-} from '#src/contracts/github-pull-diff/github-pull-files-response.ts';
+  GithubPullFilePages,
+  type GithubPullFilesPage,
+} from '#src/contracts/github-pull-diff/github-pull-file-pages.ts';
+import { githubPullFilesSchema } from '#src/contracts/github-pull-diff/github-pull-files-response.ts';
+import { githubPullHeadSchema } from '#src/contracts/github-pull-diff/github-pull-head-response.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubRateLimitSignal } from '#src/services/github-graphql/github-rate-limit-signal.ts';
-
-const lastReadablePage = githubPullFilesLimit / githubPullFilesPageSize;
 
 const githubPullDiffPropsSchema = githubAppConfigSchema
   .pick({ appId: true, privateKey: true })
@@ -42,8 +41,9 @@ interface PullFilesCall {
 
 /**
  * A pull request's changed files as hunks, read as the App's installation from
- * `GET /repos/{owner}/{repo}/pulls/{pull_number}/files`, a hundred files to a page. Reading
- * stops once a patch is cut by `maxBytes`, at the last page, or at GitHub's 30th page.
+ * `GET /repos/{owner}/{repo}/pulls/{pull_number}/files`, a hundred files to a page, with the
+ * head commit from `GET /repos/{owner}/{repo}/pulls/{pull_number}`. Reading stops once a
+ * patch is cut by `maxBytes`, at the last page, or at GitHub's 30th page.
  * Rejects as `PullRequestDiffReader` says: a 404 is a missing pull request, a 403 is the App
  * lacking the permission, and a 429, or a 403 that carries rate-limit headers, is GitHub
  * limiting the App.
@@ -73,23 +73,40 @@ export class GithubPullDiff implements PullRequestDiffReader {
       pullNumber: parsed.number,
     };
 
-    const pages = await GithubPullDiff.guarded(parsed, async () => {
-      const first = await this.page({ call, number: 1 });
-      return this.pagesAfter({
-        call,
-        maxBytes: parsed.maxBytes,
-        pages: [first.files],
-        lastPage: Math.min(first.lastPage, lastReadablePage),
-      });
-    });
+    const { headSha, pages } = await GithubPullDiff.guarded(
+      parsed,
+      async () => ({
+        headSha: await this.headOf(call),
+        pages: await GithubPullFilePages.read({
+          page: (number) => this.page({ call, number }),
+          maxBytes: parsed.maxBytes,
+        }),
+      }),
+    );
 
-    return GithubPullDiffRecords.diff({ pages, maxBytes: parsed.maxBytes });
+    return {
+      headSha,
+      ...GithubPullDiffRecords.diff({ pages, maxBytes: parsed.maxBytes }),
+    };
+  }
+
+  private async headOf(call: PullFilesCall): Promise<string> {
+    const { data } = await this.request(
+      'GET /repos/{owner}/{repo}/pulls/{pull_number}',
+      {
+        headers: call.headers,
+        owner: call.owner,
+        repo: call.repo,
+        pull_number: call.pullNumber,
+      },
+    );
+    return githubPullHeadSchema.parse(data);
   }
 
   private async page(props: {
     call: PullFilesCall;
     number: number;
-  }): Promise<{ files: GithubPullFile[]; lastPage: number }> {
+  }): Promise<GithubPullFilesPage> {
     const { call } = props;
     const { data, headers } = await this.request(
       'GET /repos/{owner}/{repo}/pulls/{pull_number}/files',
@@ -106,23 +123,6 @@ export class GithubPullDiff implements PullRequestDiffReader {
       files: githubPullFilesSchema.parse(data),
       lastPage: githubLastPageSchema.safeParse(headers.link).data ?? 1,
     };
-  }
-
-  /** Reads each following page only once the one before it is in and still within the cap. */
-  private async pagesAfter(props: {
-    call: PullFilesCall;
-    maxBytes: number;
-    pages: GithubPullFile[][];
-    lastPage: number;
-  }): Promise<GithubPullFile[][]> {
-    const next = props.pages.length + 1;
-    const { truncated } = GithubPullDiffRecords.diff(props);
-    if (next > props.lastPage || truncated) {
-      return props.pages;
-    }
-
-    const { files } = await this.page({ call: props.call, number: next });
-    return this.pagesAfter({ ...props, pages: [...props.pages, files] });
   }
 
   /** A 404 from GitHub is a pull request it doesn't have, and a 403 is the App lacking the permission unless GitHub is rate-limiting it. Any other failure passes through. */

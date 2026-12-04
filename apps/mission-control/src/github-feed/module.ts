@@ -66,12 +66,12 @@ import {
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { GuestGithubSource } from '#src/github-feed/services/guest-github-source/guest-github-source.ts';
 import type { MajorBreakAttention } from '#src/github-feed/services/major-break-attention/major-break-attention.ts';
+import { RuleMajorBreakWatch } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
+import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 import {
   type PullDiffReader,
   RegistryPullDiffReader,
 } from '#src/github-feed/services/pull-diff-reader/pull-diff-reader.ts';
-import { RuleMajorBreakWatch } from '#src/github-feed/services/major-break-watch/major-break-watch.ts';
-import { OwnedGithubSource } from '#src/github-feed/services/owned-github-source/owned-github-source.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';

@@ -4,18 +4,38 @@ import {
   type GuestReply,
 } from '#src/__tests__/support/fake-guest-github.ts';
 import { EtagGithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
-import { GithubGuestPullDiff } from '#src/services/github-guest/github-guest-pull-diff.ts';
+import {
+  GithubGuestPullDiff,
+  guestPullDiffRememberedAnswers,
+} from '#src/services/github-guest/github-guest-pull-diff.ts';
 
 const connectionId = '5b0e4d1c-0000-4000-8000-000000000001';
 export const guestDiffToken = 'github_pat_acme_labs_fake';
-export const filesPath = '/repos/acme-labs/storefront/pulls/7/files';
+export const pullPath = '/repos/acme-labs/storefront/pulls/7';
+export const filesPath = `${pullPath}/files`;
+export { guestPullDiffRememberedAnswers };
+export const guestDiffHeadSha = '9f8e7d6c5b4a';
 
-/** A guest read of the files of pull request 7 of `acme-labs/storefront`, with GitHub answering 404 unless a test routes otherwise. */
+/** A guest read of the files of pull request 7 of `acme-labs/storefront`, whose head is `guestDiffHeadSha`, with GitHub answering 404 to its files unless a test routes otherwise. */
 export class GuestPullDiffFixture {
   readonly github = new FakeGuestGithub();
-  readonly diff = new GithubGuestPullDiff({
-    reads: new EtagGithubConditionalReads({ transport: this.github.transport }),
-  });
+  readonly diff: GithubGuestPullDiff;
+  private readonly connectionId: string;
+
+  constructor(props: { maxEntries?: number; connectionId?: string } = {}) {
+    this.connectionId = props.connectionId ?? connectionId;
+    this.diff = new GithubGuestPullDiff({
+      reads: new EtagGithubConditionalReads({
+        transport: this.github.transport,
+        maxEntries: props.maxEntries,
+      }),
+    });
+    this.github.on({
+      method: 'GET',
+      path: pullPath,
+      reply: { body: { head: { sha: guestDiffHeadSha } } },
+    });
+  }
 
   /** Every GET of the files answers `reply`. */
   answer(reply: GuestReply): this {
@@ -23,22 +43,24 @@ export class GuestPullDiffFixture {
     return this;
   }
 
-  /** The `files` served a hundred to a page, with a `link` header naming the last page. */
-  pagedFiles(files: GuestJson[]): this {
+  /** The `files` served a hundred to a page, with a `link` header naming the last page, and an `etag` per page when `withEtags`. */
+  pagedFiles(files: GuestJson[], withEtags = false): this {
     const lastPage = Math.max(1, Math.ceil(files.length / 100));
     this.github.on({
       method: 'GET',
       path: filesPath,
       reply: (call) => {
         const page = Number(call.query.get('page'));
+        const etag = withEtags ? { etag: `"page-${String(page)}"` } : {};
         return {
           body: files.slice((page - 1) * 100, page * 100),
           headers:
             lastPage > 1
               ? {
+                  ...etag,
                   link: `<https://api.github.com/repositories/1/pulls/7/files?per_page=100&page=${String(lastPage)}>; rel="last"`,
                 }
-              : {},
+              : etag,
         };
       },
     });
@@ -53,6 +75,11 @@ export class GuestPullDiffFixture {
   }
 
   read(maxBytes = 120_000) {
+    return this.readAs(this.connectionId, maxBytes);
+  }
+
+  /** A read as the connection `connectionId`, whose remembered answers are its own. */
+  readAs(connectionId: string, maxBytes = 120_000) {
     return this.diff.read({
       connectionId,
       token: guestDiffToken,

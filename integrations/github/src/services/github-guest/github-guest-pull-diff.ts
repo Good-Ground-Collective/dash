@@ -16,12 +16,16 @@ import {
   githubPullFilesPageSize,
 } from '#src/contracts/github-pull-diff/github-pull-diff-records.ts';
 import {
-  type GithubPullFile,
-  githubPullFilesSchema,
-} from '#src/contracts/github-pull-diff/github-pull-files-response.ts';
+  GithubPullFilePages,
+  type GithubPullFilesPage,
+} from '#src/contracts/github-pull-diff/github-pull-file-pages.ts';
+import { githubPullFilesSchema } from '#src/contracts/github-pull-diff/github-pull-files-response.ts';
+import { githubPullHeadSchema } from '#src/contracts/github-pull-diff/github-pull-head-response.ts';
 import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 
-const lastReadablePage = githubPullFilesLimit / githubPullFilesPageSize;
+/** A full read of one pull request: the pull request itself and its 30 pages of files. Remembering this many answers lets the next read of it be conditional while bounding what is kept. */
+export const guestPullDiffRememberedAnswers =
+  githubPullFilesLimit / githubPullFilesPageSize + 1;
 
 const githubGuestPullDiffPropsSchema = z.object({
   reads: z.custom<GithubConditionalReads>(),
@@ -29,10 +33,13 @@ const githubGuestPullDiffPropsSchema = z.object({
 
 /**
  * A pull request's changed files as hunks, read with a person's own token and rejecting as
- * `GuestPullRequestDiffReader` says. Each page of
- * `GET /repos/{owner}/{repo}/pulls/{pull_number}/files` is a conditional GET, a hundred
+ * `GuestPullRequestDiffReader` says. The head commit and each page of
+ * `GET /repos/{owner}/{repo}/pulls/{pull_number}/files` are conditional GETs, a hundred
  * files to a page, read one at a time and only while no patch has been cut by `maxBytes`
- * and GitHub's 30th page is not passed. Remembered pages stay in memory, which the cap keeps small.
+ * and GitHub's 30th page is not passed. `reads` remembers every page it is asked for, and
+ * the cap bounds only what is kept as hunks, not those pages, so give this reader its own
+ * `reads` holding `guestPullDiffRememberedAnswers`, which keeps one full read of a pull
+ * request and evicts the oldest answers beyond that.
  */
 export class GithubGuestPullDiff implements GuestPullRequestDiffReader {
   private readonly reads: GithubConditionalReads;
@@ -44,22 +51,39 @@ export class GithubGuestPullDiff implements GuestPullRequestDiffReader {
   async read(query: GuestPullRequestDiffQuery): Promise<PullRequestDiff> {
     const parsed = guestPullRequestDiffQuerySchema.parse(query);
 
-    const pages = await GithubGuestPullDiff.guarded(parsed, async () => {
-      const first = await this.page({ query: parsed, number: 1 });
-      return this.pagesAfter({
-        query: parsed,
-        pages: [first.files],
-        lastPage: Math.min(first.lastPage, lastReadablePage),
-      });
-    });
+    const { headSha, pages } = await GithubGuestPullDiff.guarded(
+      parsed,
+      async () => ({
+        headSha: await this.headOf(parsed),
+        pages: await GithubPullFilePages.read({
+          page: (number) => this.page({ query: parsed, number }),
+          maxBytes: parsed.maxBytes,
+        }),
+      }),
+    );
 
-    return GithubPullDiffRecords.diff({ pages, maxBytes: parsed.maxBytes });
+    return {
+      headSha,
+      ...GithubPullDiffRecords.diff({ pages, maxBytes: parsed.maxBytes }),
+    };
+  }
+
+  private async headOf(query: GuestPullRequestDiffQuery): Promise<string> {
+    const [owner = '', repo = ''] = query.repository.split('/');
+    const { data } = await this.reads.get({
+      scope: query.connectionId,
+      route: 'GET /repos/{owner}/{repo}/pulls/{pull_number}',
+      parameters: { owner, repo, pull_number: query.number },
+      token: query.token,
+      schema: githubPullHeadSchema,
+    });
+    return data;
   }
 
   private async page(props: {
     query: GuestPullRequestDiffQuery;
     number: number;
-  }): Promise<{ files: GithubPullFile[]; lastPage: number }> {
+  }): Promise<GithubPullFilesPage> {
     const { query } = props;
     const [owner = '', repo = ''] = query.repository.split('/');
     const { data, headers } = await this.reads.get({
@@ -79,25 +103,6 @@ export class GithubGuestPullDiff implements GuestPullRequestDiffReader {
       files: data,
       lastPage: githubLastPageSchema.safeParse(headers['link']).data ?? 1,
     };
-  }
-
-  /** Reads each following page only once the one before it is in and still within the cap. */
-  private async pagesAfter(props: {
-    query: GuestPullRequestDiffQuery;
-    pages: GithubPullFile[][];
-    lastPage: number;
-  }): Promise<GithubPullFile[][]> {
-    const next = props.pages.length + 1;
-    const { truncated } = GithubPullDiffRecords.diff({
-      pages: props.pages,
-      maxBytes: props.query.maxBytes,
-    });
-    if (next > props.lastPage || truncated) {
-      return props.pages;
-    }
-
-    const { files } = await this.page({ query: props.query, number: next });
-    return this.pagesAfter({ ...props, pages: [...props.pages, files] });
   }
 
   /** A 403 is the token lacking the permission, and a 404 a pull request the token cannot see. Rate limiting, a rejected token and an unavailable GitHub arrive already translated, and any other failure passes through. */

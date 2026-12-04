@@ -84,11 +84,15 @@ export const pullRequestDiffFileSchema = z.object({
 
 /** A pull request's changed files as hunks, in the provider's order. Never stored. */
 export const pullRequestDiffSchema = z.object({
+  headSha: z
+    .string()
+    .min(1)
+    .describe('The head commit the provider reports for the pull request.'),
   files: z.array(pullRequestDiffFileSchema),
   truncated: z
     .boolean()
     .describe(
-      'True when the byte cap cut a patch or the provider lists more files than it will return.',
+      'True when the byte cap cut a patch or the provider lists as many files as it will return. Once a patch is cut reading stops, so files on later pages are not listed. Exactly 3,000 files also report true.',
     ),
   bytes: z.int().nonnegative().describe('The bytes of patch text kept.'),
   maxBytes: maxBytesSchema,

@@ -134,3 +134,47 @@ describe('GithubPullDiffRecords cap', () => {
     expect(diff.truncated).toBe(true);
   });
 });
+
+describe('GithubPullDiffRecords truncated', () => {
+  it('agrees with diff at the byte cap boundary', () => {
+    const pages = [[file('a.ts', patchOf(40)), file('b.ts', null)]];
+
+    for (const maxBytes of [39, 40, 41]) {
+      expect(GithubPullDiffRecords.truncated({ pages, maxBytes })).toBe(
+        GithubPullDiffRecords.diff({ pages, maxBytes }).truncated,
+      );
+    }
+    expect(GithubPullDiffRecords.truncated({ pages, maxBytes: 40 })).toBe(
+      false,
+    );
+    expect(GithubPullDiffRecords.truncated({ pages, maxBytes: 39 })).toBe(true);
+  });
+
+  it('counts a patch that pushes the total past the cap, and nothing for a missing patch', () => {
+    const pages = [[file('a.ts', patchOf(30))], [file('b.ts', patchOf(30))]];
+
+    expect(GithubPullDiffRecords.truncated({ pages, maxBytes: 59 })).toBe(true);
+    expect(GithubPullDiffRecords.truncated({ pages, maxBytes: 60 })).toBe(
+      false,
+    );
+  });
+
+  it('agrees with diff at 3,000 files', () => {
+    const page = Array.from({ length: 100 }, (_, index) =>
+      file(`f${String(index)}.bin`, null),
+    );
+
+    for (const count of [29, 30]) {
+      const pages = Array.from({ length: count }, () => page);
+      expect(GithubPullDiffRecords.truncated({ pages, maxBytes: 100 })).toBe(
+        GithubPullDiffRecords.diff({ pages, maxBytes: 100 }).truncated,
+      );
+    }
+    expect(
+      GithubPullDiffRecords.truncated({
+        pages: Array.from({ length: 29 }, () => page),
+        maxBytes: 100,
+      }),
+    ).toBe(false);
+  });
+});

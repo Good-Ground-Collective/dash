@@ -4,6 +4,7 @@ import {
   PullRequestForbiddenError as ProviderForbiddenError,
   PullRequestNotFoundError as ProviderNotFoundError,
   PullRequestRateLimitedError as ProviderRateLimitedError,
+  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
@@ -96,6 +97,16 @@ describe('RegistryPullDiffReader choosing a connection', () => {
       },
     ]);
     expect(guest.queries).toEqual([]);
+  });
+
+  it('hands back the head the provider reports, not the stored one', async () => {
+    const { reader, owned } = Reading.readerFor();
+    owned.diff = { ...owned.diff, headSha: 'beef1234' };
+
+    const result = await Reading.read(reader, 'ada');
+
+    expect(result.target.headSha).toBe('c0ffee2');
+    expect(result.diff.headSha).toBe('beef1234');
   });
 
   it('reads a guest pull request with the person’s token', async () => {
@@ -218,6 +229,21 @@ describe('RegistryPullDiffReader guest refusals', () => {
       name: 'an unavailable GitHub',
       failure: new GuestTokenUnavailableError({ provider: 'github' }),
       error: PullRequestUnavailableError,
+    },
+    {
+      name: 'guest rate limiting',
+      failure: new TrackerRateLimitedError({
+        provider: 'github',
+        resetAt: new Date('2026-12-01T10:00:00Z'),
+      }),
+      error: PullRequestRateLimitedError,
+    },
+    {
+      name: 'a refused permission',
+      failure: new ProviderForbiddenError({
+        repository: 'acme-labs/storefront',
+      }),
+      error: PullRequestForbiddenError,
     },
   ])('answers $name from a guest read as $error.name', async (refusal) => {
     const { reader, guest } = Reading.readerFor();

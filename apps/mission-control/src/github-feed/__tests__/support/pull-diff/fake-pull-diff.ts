@@ -22,6 +22,7 @@ export class FakePullDiff implements PullRequestDiffReader {
   /** The diff every fake read answers with: one modified file of one hunk. */
   static diff(): PullRequestDiff {
     return {
+      headSha: 'f00dcafe',
       files: [
         {
           path: 'src/app.ts',

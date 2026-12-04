@@ -151,6 +151,8 @@ describe('the diff of a pull request the feed holds', () => {
 
     expect(target).toMatchObject({ connectionId: ownedId, headSha: 'sha1' });
     expect(diff).toEqual(harness.pullDiff.diff);
+    expect(diff.headSha).toBe('f00dcafe');
+    expect(diff.headSha).not.toBe(target.headSha);
     expect(harness.pullDiff.queries).toMatchObject([
       { number: 1, maxBytes: 5000 },
     ]);

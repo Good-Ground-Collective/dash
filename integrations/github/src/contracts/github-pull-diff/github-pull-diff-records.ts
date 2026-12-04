@@ -17,15 +17,35 @@ export const githubPullFilesLimit = 3000;
 /** Maps pages of GitHub's pull request files to the provider-neutral diff, within a byte cap. */
 export class GithubPullDiffRecords {
   /**
+   * Whether the pages already pass the cap or reach GitHub's file limit, so a diff over them
+   * is truncated and reading further pages adds nothing. Patches are kept in order until one
+   * would pass `maxBytes`, so a cut happens exactly when the patch bytes total more than it.
+   */
+  static truncated(props: {
+    pages: readonly (readonly GithubPullFile[])[];
+    maxBytes: number;
+  }): boolean {
+    const files = props.pages.flat();
+    const bytes = files.reduce(
+      (total, file) =>
+        total + (file.patch === null ? 0 : Buffer.byteLength(file.patch)),
+      0,
+    );
+    return bytes > props.maxBytes || files.length >= githubPullFilesLimit;
+  }
+
+  /**
    * Walks the files in GitHub's order, measuring each patch in bytes. The first patch that
    * would pass `maxBytes` is marked `cut`, and so is every patch after it, so a hunk is never
-   * split and nothing past the cap is kept. A file keeps its metadata either way. Truncated
-   * when a patch was cut or GitHub's file limit is reached.
+   * split and nothing past the cap is kept. A file keeps its metadata either way. Readers
+   * stop paging once a patch is cut, so the files of later pages are not listed at all.
+   * Truncated when a patch was cut, and also when exactly 3,000 files are listed, which is
+   * GitHub's limit. The head commit is not known from files, so readers add it.
    */
   static diff(props: {
     pages: readonly (readonly GithubPullFile[])[];
     maxBytes: number;
-  }): PullRequestDiff {
+  }): Omit<PullRequestDiff, 'headSha'> {
     const { maxBytes } = props;
     const all = props.pages.flat();
     let bytes = 0;
@@ -62,7 +82,7 @@ export class GithubPullDiffRecords {
 
     return {
       files,
-      truncated: cut || all.length >= githubPullFilesLimit,
+      truncated: GithubPullDiffRecords.truncated(props),
       bytes,
       maxBytes,
     };

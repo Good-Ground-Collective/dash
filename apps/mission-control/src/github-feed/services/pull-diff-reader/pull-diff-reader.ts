@@ -1,32 +1,20 @@
 import {
   type GuestPullRequestDiffReader,
   guestPullRequestDiffCapability,
-  GuestTokenRejectedError,
-  GuestTokenUnavailableError,
   type IntegrationRegistry,
-  PullRequestForbiddenError as ProviderForbiddenError,
-  PullRequestNotFoundError as ProviderNotFoundError,
-  PullRequestRateLimitedError as ProviderRateLimitedError,
   type PullRequestDiff,
   pullRequestDiffCapability,
   type PullRequestDiffReader,
-  TrackerRateLimitedError,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { PullRequestTarget } from '#src/github-feed/contracts/pull-details/pull-request-target.ts';
-import {
-  PullRequestForbiddenError,
-  PullRequestGuestTokenRejectedError,
-  PullRequestGuestTokenUnreadableError,
-  PullRequestRateLimitedError,
-  PullRequestUnavailableError,
-  PullRequestUnknownError,
-} from '#src/github-feed/errors.ts';
+import { PullRequestUnknownError } from '#src/github-feed/errors.ts';
 import type { PullDetailsRepository } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
+import { PullGithubReads } from '#src/github-feed/services/pull-github-reads/pull-github-reads.ts';
 
-/** A pull request's changed files, with where it was read and the head commit they were read at. */
+/** A pull request's changed files, with where it was read. `diff.headSha` is the head commit the provider reported when the files were read, and the one to pin them to; `target.headSha` is what Dash stored from its last sync and may lag behind it. */
 export interface PullDiffRead {
   target: PullRequestTarget;
   diff: PullRequestDiff;
@@ -61,21 +49,24 @@ const registryPullDiffReaderPropsSchema = z.object({
  * A pull request's diff, read from GitHub on demand. Only pull requests one of the person's
  * own unsuspended connections reaches are read, through an owned connection when one reaches
  * it and otherwise through the guest token. Nothing is held between reads, since a picker
- * reads each pull request once per run; callers pin the diff to the `headSha` of the
- * target they get back.
+ * reads each pull request once per run; callers pin the diff to its own
+ * `headSha`, the provider's, and not to the stored `headSha` of the target they get back.
  */
 export class RegistryPullDiffReader implements PullDiffReader {
   private readonly targets: PullDetailsRepository;
-  private readonly owned: PullRequestDiffReader | null;
-  private readonly guest: GuestPullRequestDiffReader | null;
-  private readonly guestTokens: Pick<GithubGuestVault, 'open'> | null;
+  private readonly reads: PullGithubReads<
+    PullRequestDiffReader,
+    GuestPullRequestDiffReader
+  >;
 
   constructor(props: z.input<typeof registryPullDiffReaderPropsSchema>) {
     const valid = registryPullDiffReaderPropsSchema.parse(props);
     this.targets = valid.targets;
-    this.owned = valid.owned;
-    this.guest = valid.guest;
-    this.guestTokens = valid.guestTokens;
+    this.reads = new PullGithubReads({
+      owned: valid.owned,
+      guest: valid.guest,
+      guestTokens: valid.guestTokens,
+    });
   }
 
   async read(props: {
@@ -91,67 +82,25 @@ export class RegistryPullDiffReader implements PullDiffReader {
       throw new PullRequestUnknownError({ id: props.nodeId });
     }
 
-    try {
-      const diff = await this.readFromGithub({ target, ...props });
-      return { target, diff };
-    } catch (error) {
-      if (error instanceof ProviderNotFoundError) {
-        throw new PullRequestUnknownError({ id: props.nodeId });
-      }
-      if (error instanceof ProviderForbiddenError) {
-        throw new PullRequestForbiddenError({ cause: error });
-      }
-      if (
-        error instanceof ProviderRateLimitedError ||
-        error instanceof TrackerRateLimitedError
-      ) {
-        throw new PullRequestRateLimitedError({ cause: error });
-      }
-      if (error instanceof GuestTokenRejectedError) {
-        throw new PullRequestGuestTokenRejectedError({ cause: error });
-      }
-      if (error instanceof GuestTokenUnavailableError) {
-        throw new PullRequestUnavailableError({ cause: error });
-      }
-      throw error;
-    }
-  }
-
-  private async readFromGithub(props: {
-    target: PullRequestTarget;
-    nodeId: string;
-    maxBytes: number;
-  }): Promise<PullRequestDiff> {
-    const { target, nodeId, maxBytes } = props;
-    const { repository, number } = target;
-    if (target.kind === 'owned') {
-      if (this.owned === null || target.installationId === null) {
-        throw new PullRequestUnknownError({ id: nodeId });
-      }
-      return this.owned.read({
-        installationId: target.installationId,
-        repository,
-        number,
-        maxBytes,
-      });
-    }
-
-    if (this.guest === null || this.guestTokens === null) {
-      throw new PullRequestUnknownError({ id: nodeId });
-    }
-    const opened = await this.guestTokens.open({
-      connectionId: target.connectionId,
+    const diff = await this.reads.read({
+      target,
+      id: props.nodeId,
+      owned: (reader, installationId) =>
+        reader.read({
+          installationId,
+          repository: target.repository,
+          number: target.number,
+          maxBytes: props.maxBytes,
+        }),
+      guest: (reader, guest) =>
+        reader.read({
+          ...guest,
+          repository: target.repository,
+          number: target.number,
+          maxBytes: props.maxBytes,
+        }),
     });
-    if (opened === null) {
-      throw new PullRequestGuestTokenUnreadableError();
-    }
-    return this.guest.read({
-      connectionId: target.connectionId,
-      token: opened.token,
-      repository,
-      number,
-      maxBytes,
-    });
+    return { target, diff };
   }
 
   static fromRegistry(props: {
@@ -159,16 +108,16 @@ export class RegistryPullDiffReader implements PullDiffReader {
     targets: PullDetailsRepository;
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
   }): RegistryPullDiffReader {
-    const github = ({ integration }: { integration: { provider: string } }) =>
-      integration.provider === 'github';
     return new RegistryPullDiffReader({
       targets: props.targets,
-      owned:
-        props.registry.offering(pullRequestDiffCapability).find(github)
-          ?.implementation ?? null,
-      guest:
-        props.registry.offering(guestPullRequestDiffCapability).find(github)
-          ?.implementation ?? null,
+      owned: PullGithubReads.github({
+        registry: props.registry,
+        capability: pullRequestDiffCapability,
+      }),
+      guest: PullGithubReads.github({
+        registry: props.registry,
+        capability: guestPullRequestDiffCapability,
+      }),
       guestTokens: props.guestTokens,
     });
   }

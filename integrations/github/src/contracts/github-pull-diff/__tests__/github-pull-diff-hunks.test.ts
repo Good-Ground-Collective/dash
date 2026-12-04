@@ -137,11 +137,12 @@ describe('GithubPullDiffHunks ranges and markers', () => {
     expect(Patch.parse('@@ -1 +1 @@\n-a\n+b')[0]?.section).toBe('');
   });
 
-  it('gives the same ids when the same patch is parsed twice', () => {
+  it('derives each id from the file path and the hunk’s range', () => {
     const patch = '@@ -1,2 +1,2 @@\n a\n-b\n+c\n@@ -9 +9 @@\n-d\n+e';
 
-    expect(Patch.parse(patch).map(({ id }) => id)).toEqual(
-      Patch.parse(patch).map(({ id }) => id),
-    );
+    expect(Patch.parse(patch).map(({ id }) => id)).toEqual([
+      'src/app.ts@-1,2+1,2',
+      'src/app.ts@-9,1+9,1',
+    ]);
   });
 });

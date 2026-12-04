@@ -4,7 +4,8 @@ import { appConfig } from '#src/__tests__/support/fake-github.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
 import { GithubPullDiff } from '#src/services/github-pull-diff/github-pull-diff.ts';
 
-const filesPath = '/repos/acme-labs/storefront/pulls/7/files';
+const pullPath = '/repos/acme-labs/storefront/pulls/7';
+const filesPath = `${pullPath}/files`;
 
 interface RecordedFilesCall {
   path: string;
@@ -22,9 +23,10 @@ interface ListedFile {
   patch: string;
 }
 
-/** Stands in for api.github.com's pull request files behind an injected `@octokit/request`, serving `files` a hundred to a page. Every route answers 200 unless given a refusal. */
+/** Stands in for api.github.com's pull request files behind an injected `@octokit/request`, serving `files` a hundred to a page. The pull request answers its head, and every read of the files answers 200 unless given a refusal. */
 export class FakeGithubPullFiles {
   readonly calls: RecordedFilesCall[] = [];
+  headSha = 'a1b2c3d4e5f6';
   files: ListedFile[] = FakeGithubPullFiles.modifiedFiles(['src/app.ts']);
   refusal: { status: number; headers: Record<string, string> } | null = null;
 
@@ -79,6 +81,9 @@ export class FakeGithubPullFiles {
         },
         { status: 201 },
       );
+    }
+    if (url.pathname === pullPath) {
+      return Response.json({ head: { sha: this.headSha } });
     }
     if (url.pathname !== filesPath) {
       return Response.json({ message: 'Not Found' }, { status: 404 });
