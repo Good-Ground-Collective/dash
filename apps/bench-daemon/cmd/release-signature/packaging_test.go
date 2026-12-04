@@ -75,6 +75,25 @@ func TestReleasePackagingProtectsInputs(t *testing.T) {
 		}
 		return err
 	}
+	failingTools := filepath.Join(root, "failing-tools")
+	sentinelHome := filepath.Join(app, "sentinel-home")
+	for _, dir := range []string{failingTools, sentinelHome} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(failingTools, "mktemp"), []byte("#!/bin/sh\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(sentinelHome, "keep")
+	write(sentinel, []byte("keep"))
+	if err := build("1.2.3", "PATH="+failingTools+string(os.PathListSeparator)+os.Getenv("PATH"), "HOME="+sentinelHome, "TMPDIR="+root); err == nil {
+		t.Fatal("build succeeded when scratch allocation failed")
+	}
+	gotSentinel, err := os.ReadFile(sentinel)
+	if err != nil || string(gotSentinel) != "keep" {
+		t.Fatalf("scratch allocation failure damaged sentinel: %v", err)
+	}
 	sshBytes, err := os.ReadFile(sshKey)
 	if err != nil {
 		t.Fatal(err)
