@@ -1,6 +1,8 @@
 import type {
   ActivityCheck,
+  ActivityDefaultBranch,
   ActivityPullRequest,
+  ActivityRepository,
   ActivityRun,
   CheckState,
 } from '@dash/integrations-core';
@@ -22,7 +24,7 @@ const failedRunConclusions: ReadonlyMap<string, ActivityRun['conclusion']> =
     ['startup_failure', 'startup_failure'],
   ]);
 
-/** What a pull request's checks and workflow runs say, as the activity records an installation's read produces. */
+/** What a commit's checks and workflow runs say, as the activity records an installation's read produces. */
 export class GithubGuestCheckRecords {
   /** Whether a head commit's checks are known. Unreadable when either read is refused, or when the check runs read is absent (404) but the statuses read is not, since the commit exists and the token is hidden from its check runs. Readable when the check runs are read and the statuses are read or absent, and when both are absent, which means the commit has none. */
   static readable(props: {
@@ -72,38 +74,112 @@ export class GithubGuestCheckRecords {
       }));
   }
 
+  /** Every check on a default branch's head, failing or not, so watch rules can name any of them. A check's job is left unnamed, since reading a job's log needs the App. */
+  static defaultBranchChecks(props: {
+    repository: ActivityRepository;
+    headSha: string;
+    checks: readonly GithubGuestCheck[];
+  }): ActivityCheck[] {
+    return props.checks.map((check) => ({
+      subjectKind: 'default_branch' as const,
+      subjectId: props.repository.externalId,
+      headSha: props.headSha,
+      ...check,
+      workflowRunId: null,
+      jobId: null,
+    }));
+  }
+
+  /** How a default branch's head stands. The state is null, never a pass, when its checks could not be read. */
+  static defaultBranch(props: {
+    repository: ActivityRepository;
+    branch: string;
+    headSha: string;
+    checks: readonly GithubGuestCheck[];
+    readable: boolean;
+    checksTruncated: boolean;
+    runs: readonly WorkflowRun[];
+  }): ActivityDefaultBranch {
+    return {
+      repositoryId: props.repository.externalId,
+      branch: props.branch,
+      headSha: props.headSha,
+      state: props.readable
+        ? (GithubGuestCheckRecords.rollup(props.checks)?.state ?? null)
+        : null,
+      checksTruncated: props.checksTruncated,
+      passedWorkflows: [
+        ...GithubGuestCheckRecords.latestRuns(props.runs).values(),
+      ]
+        .filter((run) => run.conclusion === 'success')
+        .map((run) => run.workflowName),
+    };
+  }
+
   /** The latest run of each workflow, when it failed. */
   static failedRuns(props: {
     pullRequest: ActivityPullRequest;
     runs: readonly WorkflowRun[];
   }): ActivityRun[] {
+    return GithubGuestCheckRecords.failures({
+      runs: props.runs,
+      repositoryId: props.pullRequest.repositoryId,
+      pullRequestId: props.pullRequest.externalId,
+    });
+  }
+
+  /** The latest run of each workflow on a default branch's head, when it failed. */
+  static defaultBranchRuns(props: {
+    repository: ActivityRepository;
+    runs: readonly WorkflowRun[];
+  }): ActivityRun[] {
+    return GithubGuestCheckRecords.failures({
+      runs: props.runs,
+      repositoryId: props.repository.externalId,
+      pullRequestId: null,
+    });
+  }
+
+  private static latestRuns(
+    runs: readonly WorkflowRun[],
+  ): Map<string, WorkflowRun> {
     const latest = new Map<string, WorkflowRun>();
-    for (const run of props.runs) {
+    for (const run of runs) {
       const kept = latest.get(run.workflowName);
       if (kept === undefined || run.runNumber > kept.runNumber) {
         latest.set(run.workflowName, run);
       }
     }
-    return [...latest.values()].flatMap((run) => {
-      const conclusion = failedRunConclusions.get(run.conclusion ?? '');
-      return conclusion === undefined
-        ? []
-        : [
-            {
-              provider: 'github' as const,
-              externalId: run.nodeId,
-              url: run.url,
-              repositoryId: props.pullRequest.repositoryId,
-              pullRequestId: props.pullRequest.externalId,
-              workflowName: run.workflowName,
-              runNumber: run.runNumber,
-              branch: run.branch,
-              headSha: run.headSha,
-              event: run.event,
-              conclusion,
-              updatedAt: run.updatedAt,
-            },
-          ];
-    });
+    return latest;
+  }
+
+  private static failures(props: {
+    runs: readonly WorkflowRun[];
+    repositoryId: string;
+    pullRequestId: string | null;
+  }): ActivityRun[] {
+    return [...GithubGuestCheckRecords.latestRuns(props.runs).values()].flatMap(
+      (run) => {
+        const conclusion = failedRunConclusions.get(run.conclusion ?? '');
+        return conclusion === undefined
+          ? []
+          : [
+              {
+                provider: 'github' as const,
+                externalId: run.nodeId,
+                url: run.url,
+                repositoryId: props.repositoryId,
+                pullRequestId: props.pullRequestId,
+                workflowName: run.workflowName,
+                runNumber: run.runNumber,
+                branch: run.branch,
+                headSha: run.headSha,
+                event: run.event,
+                conclusion,
+                updatedAt: run.updatedAt,
+              },
+            ];
+      },
+    );
   }
 }

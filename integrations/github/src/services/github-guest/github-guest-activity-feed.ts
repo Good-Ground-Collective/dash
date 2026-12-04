@@ -11,8 +11,6 @@ import { z } from 'zod';
 
 import {
   type GithubGuestCheck,
-  githubGuestCheckRunsSchema,
-  githubGuestCommitStatusSchema,
   githubGuestPullSchema,
   githubGuestRepositorySchema,
   githubGuestSearchSchema,
@@ -22,6 +20,15 @@ import {
 } from '#src/contracts/github-guest/github-guest-response.ts';
 import type { GithubConditionalReads } from '#src/services/github-guest/github-conditional-reads.ts';
 import { GithubGuestCheckRecords } from '#src/services/github-guest/github-guest-check-records.ts';
+import {
+  GithubGuestDefaultBranches,
+  type GuestDefaultBranches,
+} from '#src/services/github-guest/default-branches/github-guest-default-branches.ts';
+import {
+  GithubGuestHeadChecks,
+  type GuestHeadChecks,
+} from '#src/services/github-guest/head-checks/github-guest-head-checks.ts';
+import { GithubGuestOrganizationRepositories } from '#src/services/github-guest/default-branches/github-guest-organization-repositories.ts';
 import {
   GithubGuestReviewReader,
   type GuestReviewReader,
@@ -44,31 +51,36 @@ interface PullRead {
   checks: GithubGuestCheck[];
 }
 
-/** The checks found on a head commit. `readable` is false when either read is refused, or when the check runs read is absent (404) but the statuses read is not. */
-interface HeadChecks {
-  checks: GithubGuestCheck[];
-  readable: boolean;
-}
-
 /**
  * A person's work in one organization, read with their classic token and nothing else:
  * - the open pull requests that ask for their review (`review-requested:@me`);
  * - their own open pull requests (`author:@me is:open`);
  * - the open issues assigned to them (`assignee:@me is:open`);
- * - for each pull request, its head commit's check runs and statuses, and for their own, the workflow runs that failed on it.
+ * - for each pull request, its head commit's check runs and statuses, and for their own, the workflow runs that failed on it;
+ * - when the query names watched repositories or a rule that could cover some, those repositories' default branches, with their checks and workflow runs.
  *
  * Every read is conditional, so what GitHub says has not changed costs none of the token's
  * rate limit. Nothing is installed on the organization and no webhook is used. A guest token
- * reads no releases, default branches or merges, because they are not about the person, and a
- * pull request's review decision is not on the REST API, so it reads as null.
+ * reads no releases or merges, and a pull request's review decision is not on the REST API,
+ * so it reads as null.
  */
 export class GithubGuestActivityFeed implements GuestActivityFeed {
   private readonly reads: GithubConditionalReads;
   private readonly reviews: GuestReviewReader;
+  private readonly headChecks: GuestHeadChecks;
+  private readonly defaultBranches: GuestDefaultBranches;
 
   constructor(props: z.input<typeof githubGuestActivityFeedPropsSchema>) {
     this.reads = githubGuestActivityFeedPropsSchema.parse(props).reads;
     this.reviews = new GithubGuestReviewReader({ reads: this.reads });
+    this.headChecks = new GithubGuestHeadChecks({ reads: this.reads });
+    this.defaultBranches = new GithubGuestDefaultBranches({
+      reads: this.reads,
+      headChecks: this.headChecks,
+      organizationRepositories: new GithubGuestOrganizationRepositories({
+        reads: this.reads,
+      }),
+    });
   }
 
   async read(query: GuestActivityQuery): Promise<GuestActivity> {
@@ -77,18 +89,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
       route: 'GET /user',
       schema: githubGuestUserSchema,
     });
-    const review = await this.search({
-      query,
-      terms: 'is:pr is:open review-requested:@me',
-    });
-    const authored = await this.search({
-      query,
-      terms: 'is:pr is:open author:@me',
-    });
-    const assigned = await this.search({
-      query,
-      terms: 'is:issue is:open assignee:@me',
-    });
+    const { review, authored, assigned } = await this.searches(query);
 
     const reviewPulls = await this.pulls({ query, items: review.items });
     const authoredPulls = await this.pulls({
@@ -97,9 +98,11 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
       own: true,
     });
     const issues = await this.issues({ query, items: assigned.items });
+    const branches = await this.defaultBranches.read({ query });
     const repositories = [
       ...[...reviewPulls, ...authoredPulls].map(({ repository }) => repository),
       ...issues.repositories,
+      ...branches.repositories,
     ];
 
     return {
@@ -114,15 +117,42 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
       mergedPullRequests: [],
       releases: [],
       releaseReads: [],
-      failedRuns: authoredPulls.flatMap(({ runs }) => runs),
-      defaultBranches: [],
-      checks: authoredPulls.flatMap(({ pullRequest, checks }) =>
-        GithubGuestCheckRecords.failingChecks({ pullRequest, checks }),
-      ),
+      failedRuns: [
+        ...new Map(
+          [...authoredPulls.flatMap((pull) => pull.runs), ...branches.runs].map(
+            (run) => [run.externalId, run],
+          ),
+        ).values(),
+      ],
+      defaultBranches: branches.branches,
+      checks: [
+        ...authoredPulls.flatMap(({ pullRequest, checks }) =>
+          GithubGuestCheckRecords.failingChecks({ pullRequest, checks }),
+        ),
+        ...branches.checks,
+      ],
       assignedIssues: issues.issues,
-      truncated: [review, authored, assigned].some(
-        ({ totalCount, items }) => totalCount > items.length,
-      ),
+      truncated:
+        [review, authored, assigned].some(
+          ({ totalCount, items }) => totalCount > items.length,
+        ) || branches.truncated,
+    };
+  }
+
+  private async searches(query: GuestActivityQuery) {
+    return {
+      review: await this.search({
+        query,
+        terms: 'is:pr is:open review-requested:@me',
+      }),
+      authored: await this.search({
+        query,
+        terms: 'is:pr is:open author:@me',
+      }),
+      assigned: await this.search({
+        query,
+        terms: 'is:issue is:open assignee:@me',
+      }),
     };
   }
 
@@ -160,7 +190,7 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
         repo,
         pullNumber: item.number,
       });
-      const { checks, readable } = await this.checks({
+      const { checks, readable } = await this.headChecks.read({
         query: props.query,
         fullName: pull.repository.fullName,
         sha: pull.headSha,
@@ -218,42 +248,6 @@ export class GithubGuestActivityFeed implements GuestActivityFeed {
       });
     }
     return { issues, repositories: [...repositories.values()] };
-  }
-
-  /** Check runs and commit statuses of a head commit. Fine-grained tokens have no Checks permission to grant, so check runs, which is where GitHub Actions reports, can be read only when GitHub lets the token. `GithubGuestCheckRecords.readable` decides whether the two reads leave the checks known; a refusal is never taken for none. Neither fails the poll. */
-  private async checks(props: {
-    query: GuestActivityQuery;
-    fullName: string;
-    sha: string;
-  }): Promise<HeadChecks> {
-    const [owner = '', repo = ''] = props.fullName.split('/');
-    const parameters = { owner, repo, ref: props.sha, per_page: 100 };
-    const [runs, statuses] = await Promise.all([
-      this.reads.getOrRefusal({
-        scope: props.query.connectionId,
-        route: 'GET /repos/{owner}/{repo}/commits/{ref}/check-runs',
-        parameters,
-        token: props.query.token,
-        schema: githubGuestCheckRunsSchema,
-      }),
-      this.reads.getOrRefusal({
-        scope: props.query.connectionId,
-        route: 'GET /repos/{owner}/{repo}/commits/{ref}/status',
-        parameters,
-        token: props.query.token,
-        schema: githubGuestCommitStatusSchema,
-      }),
-    ]);
-    return {
-      checks: [
-        ...(runs.outcome === 'read' ? runs.data : []),
-        ...(statuses.outcome === 'read' ? statuses.data : []),
-      ],
-      readable: GithubGuestCheckRecords.readable({
-        runs: runs.outcome,
-        statuses: statuses.outcome,
-      }),
-    };
   }
 
   /** The latest run of each workflow on the pull request's head, when it failed. */

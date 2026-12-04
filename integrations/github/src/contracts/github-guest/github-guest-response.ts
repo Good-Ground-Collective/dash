@@ -68,6 +68,16 @@ export const githubGuestRepositorySchema = z
     archived: repository.archived,
   }));
 
+/** `GET /orgs/{org}/repos`, a page of the organization's repositories as activity records. */
+export const githubGuestOrganizationRepositoriesSchema = z.array(
+  githubGuestRepositorySchema,
+);
+
+/** `GET /repos/{owner}/{repo}/branches/{branch}`: the commit the branch points at. */
+export const githubGuestBranchSchema = z
+  .object({ commit: z.object({ sha: z.string().min(1) }) })
+  .transform((branch) => branch.commit.sha);
+
 const searchItemSchema = z.object({
   node_id: z.string().min(1),
   number: z.int().positive(),
