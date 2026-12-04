@@ -37,6 +37,14 @@ const reviewState = {
   actions: { approve: allowed, requestChanges: allowed, comment: allowed },
 };
 
+const picksReport = {
+  configured: true,
+  budget: { reached: false, resetsAt: '2027-01-01T12:00:00.000Z' },
+  stoppedBecause: null,
+  headSha: 'abc123',
+  picks: null,
+};
+
 class Visit {
   static of(props: {
     viewer: Viewer | null;
@@ -54,6 +62,9 @@ class Visit {
       url: new URL(`https://dash.example.test/github/pulls/${props.id}`),
       parent: async () => ({ viewer: props.viewer, recoveryCodes: null }),
       fetch: async (input) => {
+        if (String(input).includes('/review-picks/')) {
+          return Response.json(picksReport);
+        }
         if (String(input).endsWith('/review-state')) {
           props.requested?.push(String(input));
           if (props.review === 'down') {
@@ -119,6 +130,7 @@ describe('MissionControlPullViewLoader', () => {
       live: null,
       linkedTickets: [],
       review: null,
+      picks: null,
     });
   });
 
@@ -164,6 +176,23 @@ describe('MissionControlPullViewLoader', () => {
 });
 
 describe('MissionControlPullViewLoader live details', () => {
+  it('carries the picked lines read for the pull request, and none when the feed failed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const feed = SampleFeed.feed({
+      reviewRequests: [SampleFeed.asked({ id: 'PR_1' })],
+    });
+
+    const loaded = await loader.pull(
+      Visit.of({ viewer: ada, id: 'PR_1', feed }),
+    );
+    const failed = await loader.pull(
+      Visit.of({ viewer: ada, id: 'PR_1', down: true }),
+    );
+
+    expect(loaded.picks).toMatchObject({ status: 'loaded' });
+    expect(failed.picks).toBeNull();
+  });
+
   it('reads the live details of a pull request that is in the feed', async () => {
     const feed = SampleFeed.feed({
       reviewRequests: [SampleFeed.asked({ id: 'PR_1' })],
@@ -255,6 +284,7 @@ describe('MissionControlPullViewLoader objectives', () => {
     expect(Object.keys(data).sort()).toEqual([
       'linkedTickets',
       'live',
+      'picks',
       'pull',
       'review',
     ]);

@@ -66,6 +66,11 @@ export class PullView {
     return this.found.pull.repository.fullName;
   }
 
+  /** The repository's page on GitHub, such as “https://github.com/acme-labs/api”. */
+  get repositoryUrl(): string {
+    return this.found.pull.repository.url;
+  }
+
   get number(): number {
     return this.found.pull.number;
   }

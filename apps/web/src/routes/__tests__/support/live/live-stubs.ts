@@ -6,13 +6,15 @@ import { EventStreamStub } from './event-stream-stub.ts';
 import { MentionsStub } from './mentions/mentions-stub.ts';
 import { NeedsYouDiagnosticsStub } from './needs-you-diagnostics/needs-you-diagnostics-stub.ts';
 import { NeedsYouStub } from './needs-you/needs-you-stub.ts';
+import { ReviewPicksStub } from './review-picks/review-picks-stub.ts';
 import { SummariesStub } from './summaries/summaries-stub.ts';
 
-/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `SummariesStub`, `MentionsStub` and `NeedsYouDiagnosticsStub` beside them. */
+/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `SummariesStub`, `MentionsStub`, `NeedsYouDiagnosticsStub` and `ReviewPicksStub` beside them, the last also publishing on `/events`. */
 export class LiveStubs {
   private readonly events = new EventStreamStub();
   private readonly briefings = new BriefingsStub({ events: this.events });
   private readonly needsYou = new NeedsYouStub({ events: this.events });
+  private readonly reviewPicks = new ReviewPicksStub({ events: this.events });
   private readonly summaries = new SummariesStub();
   private readonly diagnostics = new NeedsYouDiagnosticsStub();
   private readonly mentions = new MentionsStub({
@@ -51,6 +53,8 @@ export class LiveStubs {
       this.events.open(props);
     } else if (pathname.startsWith('/briefing')) {
       this.briefings.serve(props);
+    } else if (pathname.startsWith('/review-picks/')) {
+      this.reviewPicks.serve(props);
     } else if (pathname.startsWith('/api/needs-you')) {
       this.needsYou.serve(props);
     } else if (
@@ -73,6 +77,7 @@ export class LiveStubs {
   reset(): void {
     this.briefings.reset();
     this.needsYou.reset();
+    this.reviewPicks.reset();
     this.agents.reset();
     this.summaries.reset();
     this.mentions.reset();

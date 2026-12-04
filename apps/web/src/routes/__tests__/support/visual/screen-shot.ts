@@ -1,7 +1,11 @@
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 
-/** Attaches a full-page screenshot to the test report. */
+/** Hides the shell's sticky top bar and floating chip, which would otherwise be painted over a part captured below them. */
+const floatingChrome = '.topbar, .needs-you { visibility: hidden !important; }';
+
+/** Attaches screenshots to the test report. */
 export class ScreenShot {
+  /** Attaches a full-page screenshot. */
   static async attach(props: {
     page: Page;
     name: string;
@@ -12,6 +16,22 @@ export class ScreenShot {
       body: await props.page.screenshot({
         fullPage: true,
         animations: 'disabled',
+      }),
+      contentType: 'image/png',
+    });
+  }
+
+  /** Attaches a screenshot of one part of the page, such as a panel, without the shell's floating chrome over it. */
+  static async attachPart(props: {
+    part: Locator;
+    name: string;
+    testInfo: TestInfo;
+  }): Promise<void> {
+    await props.part.page().evaluate(async () => document.fonts.ready);
+    await props.testInfo.attach(props.name, {
+      body: await props.part.screenshot({
+        animations: 'disabled',
+        style: floatingChrome,
       }),
       contentType: 'image/png',
     });
