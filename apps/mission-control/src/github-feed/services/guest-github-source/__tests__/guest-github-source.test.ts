@@ -8,6 +8,7 @@ import {
   guestId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
+import { InMemoryWatchedChecks } from '#src/github-feed/__tests__/support/in-memory-watched-checks.ts';
 import {
   FakeGuestActivityFeed,
   FakeGuestTokens,
@@ -22,9 +23,11 @@ import { GuestGithubSource } from '#src/github-feed/services/guest-github-source
 class Source {
   readonly feed = new FakeGuestActivityFeed();
   readonly tokens = new FakeGuestTokens();
+  readonly watchedChecks = new InMemoryWatchedChecks();
   readonly source = new GuestGithubSource({
     feed: this.feed,
     tokens: this.tokens,
+    watchedChecks: this.watchedChecks,
   });
 
   constructor() {
@@ -72,6 +75,81 @@ describe('GuestGithubSource', () => {
       'I_5',
     ]);
     expect(snapshot.truncated).toBe(false);
+  });
+});
+
+describe('GuestGithubSource default branches', () => {
+  it('asks for no default branch when the person watches nothing in the organization', async () => {
+    const { source, feed, watchedChecks } = new Source();
+    await watchedChecks.addRule({
+      userId: adaId,
+      repository: 'other-org/*',
+      pattern: '*',
+    });
+    await watchedChecks.setOverride({
+      userId: adaId,
+      repository: 'other-org/app',
+      checkName: 'build',
+      mode: 'watch',
+    });
+
+    await source.read(Source.target());
+
+    expect(feed.queries[0]?.defaultBranches).toBeUndefined();
+  });
+
+  it('asks for the default branches a rule or a watched repository names in the organization', async () => {
+    const { source, feed, watchedChecks } = new Source();
+    await watchedChecks.addRule({
+      userId: adaId,
+      repository: 'shop-*',
+      pattern: '*',
+    });
+    await watchedChecks.setOverride({
+      userId: adaId,
+      repository: 'acme/app',
+      checkName: 'build',
+      mode: 'watch',
+    });
+
+    await source.read({
+      ...Source.target(),
+      failingRepositories: ['acme/shop-api', 'other-org/shop-web'],
+    });
+
+    const watch = feed.queries[0]?.defaultBranches;
+    expect(watch?.watched).toEqual(['acme/app']);
+    expect(watch?.failing).toEqual(['acme/shop-api']);
+    expect(watch?.covers?.('acme/shop-api')).toBe(true);
+    expect(watch?.covers?.('acme/app')).toBe(false);
+  });
+});
+
+describe('GuestGithubSource default branch records', () => {
+  it('lets the passing workflows of a default branch clear a break, as an installation’s read does', async () => {
+    const { source, feed } = new Source();
+    feed.activity = {
+      ...feed.activity,
+      defaultBranches: [
+        {
+          repositoryId: 'R_app',
+          branch: 'main',
+          headSha: 'main-head',
+          state: 'success',
+          checksTruncated: false,
+          passedWorkflows: ['ci'],
+        },
+      ],
+    };
+
+    const snapshot = await source.read(Source.target());
+
+    expect(snapshot.passedWorkflows).toEqual([
+      { repositoryNodeId: 'R_app', workflowName: 'ci' },
+    ]);
+    expect(snapshot.records.repositories[0]).toMatchObject({
+      defaultBranchState: 'success',
+    });
   });
 });
 

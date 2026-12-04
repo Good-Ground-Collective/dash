@@ -63,7 +63,10 @@ describe.skipIf(databaseUrl === null)(
 
       const opened = await needsYou.open(subagentItem);
       const listed = await needsYou.listOpen(viewer);
-      const resolved = await needsYou.resolveSession(session);
+      const resolved = await needsYou.resolveSession({
+        ...session,
+        reason: 'session_ended',
+      });
 
       expect(opened).toMatchObject({ where });
       expect(listed).toMatchObject([{ where }]);

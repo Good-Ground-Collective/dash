@@ -9,7 +9,7 @@ import type {
 export class SessionEndedRule implements NeedsYouTriageRule {
   decide(state: AgentSessionState): NeedsYouDecision | null {
     return state.agentId === null && endingStatuses.includes(state.status)
-      ? { action: 'resolve', scope: 'session' }
+      ? { action: 'resolve', scope: 'session', reason: 'session_ended' }
       : null;
   }
 }

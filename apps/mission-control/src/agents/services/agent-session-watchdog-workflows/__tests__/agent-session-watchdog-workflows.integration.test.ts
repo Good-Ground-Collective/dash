@@ -119,6 +119,9 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
       dismissStopped: (props) => real.dismissStopped(props),
       replaceMajorBreaks: (props) => real.replaceMajorBreaks(props),
       listOpen: (props) => real.listOpen(props),
+      openMajorBreaks: (props) => real.openMajorBreaks(props),
+      agentQuestionsSince: (props) => real.agentQuestionsSince(props),
+      retiredSince: (props) => real.retiredSince(props),
     };
 
     const thrown = await fixture.sweepWith({

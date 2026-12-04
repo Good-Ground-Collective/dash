@@ -27,6 +27,10 @@ import {
 } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
 import type { GithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import {
+  DrizzleMajorBreakDecisionRepository,
+  type MajorBreakDecisionRepository,
+} from '#src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts';
+import {
   DrizzleGithubRecordWriter,
   type GithubRecordWriter,
 } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
@@ -97,6 +101,7 @@ const githubFeedModulePropsSchema = z.object({
   connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
   syncRequests: z.custom<SyncRequestRepository>(),
   watchedChecks: z.custom<WatchedChecksRepository>(),
+  majorBreakDecisions: z.custom<MajorBreakDecisionRepository>(),
   reviewSnoozes: z.custom<ReviewSnoozeRepository>(),
   pullReviewSubmissions: z.custom<PullReviewSubmissionRepository>(),
   connectionOwnership: z.custom<GithubConnectionOwnership>(),
@@ -170,6 +175,7 @@ export class GithubFeedModule
       majorBreaks: new RuleMajorBreakWatch({
         checks: props.watchedChecks,
         attention: props.majorBreakAttention,
+        decisions: props.majorBreakDecisions,
       }),
     });
     const syncRequests = new RecordedGithubSyncRequests({
@@ -251,7 +257,7 @@ export class GithubFeedModule
     this.guestWorkflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks, the review snoozes, who made each connection, the review bots and the ticket link rules. */
+  /** The repositories the module keeps in `database` that nothing else reads: the check jobs, the pull requests, the record writer, the sync requests, the watched checks, what was decided about each failing default-branch workflow, the review snoozes, who made each connection, the review bots and the ticket link rules. */
   static storedIn(props: { database: Database }) {
     return {
       checkJobs: new DrizzleCheckJobRepository(props),
@@ -259,6 +265,7 @@ export class GithubFeedModule
       writer: new DrizzleGithubRecordWriter(props),
       syncRequests: new DrizzleSyncRequestRepository(props),
       watchedChecks: new DrizzleWatchedChecksRepository(props),
+      majorBreakDecisions: new DrizzleMajorBreakDecisionRepository(props),
       reviewSnoozes: new DrizzleReviewSnoozeRepository(props),
       pullReviewSubmissions: new DrizzlePullReviewSubmissionRepository(props),
       connectionOwnership: new DrizzleGithubConnectionOwnership(props),
@@ -307,6 +314,7 @@ export class GithubFeedModule
           new GuestGithubSource({
             feed: implementation,
             tokens: guestTokens,
+            watchedChecks: props.watchedChecks,
           }),
       );
   }

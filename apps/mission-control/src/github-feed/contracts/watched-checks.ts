@@ -71,6 +71,16 @@ export const watchRuleParamsSchema = z.object({ id: z.uuid() });
 export type WatchMode = z.infer<typeof watchModeSchema>;
 export type WatchSource = z.infer<typeof watchSourceSchema>;
 export type WatchedState = z.infer<typeof watchedStateSchema>;
+
+/** Whether a check is watched and why: the repository's own word, the rule that covers it, or the reason nothing does. */
+export type WatchVerdict =
+  | { watched: true; source: 'repo' }
+  | {
+      watched: true;
+      source: 'rule';
+      rule: { repository: string; pattern: string };
+    }
+  | { watched: false; because: 'repository_ignored' | 'no_rule' };
 export type WatchRule = z.infer<typeof watchRuleSchema>;
 export type WatchOverride = z.infer<typeof watchOverrideSchema>;
 export type WatchOverrideKey = z.infer<typeof watchOverrideKeySchema>;

@@ -2,7 +2,7 @@
 
 Scripts and config for Dash's production database host, `dash-db`. Issue #42 has the decisions behind it; `infra/tofu` creates the box itself.
 
-`dash-db` is a 1 GB Nanode running Ubuntu 24.04. It has no public inbound traffic: the cloud firewall drops everything except Tailscale, and Mission Control on `dash-app` reaches Postgres over the tailnet, which encrypts the link with WireGuard. `pg_hba` uses `host`, not `hostssl`, so clients that don't ask for TLS still connect. Production Mission Control and DBOS use verified TLS through the app host's [database trust configuration](../app/README.md#mission-control-database-identity).
+`dash-db` is a 1 GB Nanode running Ubuntu 24.04. It has no public inbound traffic: the cloud firewall drops everything except Tailscale, and Mission Control on `dash-app` reaches Postgres over the tailnet, which encrypts the link with WireGuard. Postgres accepts network connections only over TLS from the app host’s tailnet IPv4 address, for the Mission Control role and database. Local recovery uses the Unix socket with peer authentication. Production Mission Control and DBOS use verified TLS through the app host's [database trust configuration](../app/README.md#mission-control-database-identity).
 
 ## What `provision.sh` sets up
 
@@ -23,7 +23,7 @@ On `dash-db`, it:
   - `shared_buffers = 256MB`, `effective_cache_size = 640MB`, `work_mem = 4MB`, `maintenance_work_mem = 64MB`
   - `max_connections = 50`
   - WAL archiving through pgBackRest, with `archive_timeout = 900`
-- replaces `pg_hba.conf` with `files/pg_hba.conf`: peer auth on the local socket, and scram-sha-256 from `100.64.0.0/10` for the `mission_control` role and database only
+- replaces `pg_hba.conf` with `files/pg_hba.conf`: peer auth on the local socket, and scram-sha-256 over TLS from the app host’s `/32` for the `mission_control` role and database only
 - sets `net.ipv4.ip_nonlocal_bind = 1` and orders Postgres after `tailscaled`, so Postgres binds the tailnet IP at boot even if Tailscale is not up yet
 - creates the `mission_control` role and the `mission_control` database it owns, revokes `PUBLIC` access to that database, and sets the role's password from `infra.env` on every run
 - creates the pgBackRest stanza `dash`, checks that WAL archiving works, and takes a first full backup if the repo has none
@@ -212,9 +212,17 @@ Afterwards, `dash-spare`'s installed package list was identical to a snapshot ta
 
 Other checks the same day:
 
-- **App path.** A throwaway `psql` unpacked in `/tmp` on `dash-app` (since removed) connected with `DASH_DATABASE_URL`. It saw `current_user = mission_control`, server `100.117.180.120` and client `100.107.66.72`, on PostgreSQL 18.7, both with TLS (`sslmode=prefer`) and without it (`sslmode=disable`, the node-postgres default). Connecting as `postgres` from `dash-app` was refused with `no pg_hba.conf entry`.
+- **App path.** A throwaway `psql` unpacked in `/tmp` on `dash-app` (since removed) connected with `DASH_DATABASE_URL`. It saw `current_user = mission_control`, server `100.117.180.120` and client `100.107.66.72`, on PostgreSQL 18.7, both with TLS and without it under the original admission rule. The current rule requires TLS. Connecting as `postgres` from `dash-app` was refused with `no pg_hba.conf entry`.
 - **Reboot.** After `dash-db` rebooted, Postgres was listening on `100.117.180.120:5432` and localhost, both swap devices were active, the timers were scheduled, and `pgbackrest check` passed.
 - **Cipher guard.** `provision.sh` with a wrong `DASH_PGBACKREST_CIPHER_PASS` stopped with "refusing to replace it", and archiving kept working.
 - **Failure hook.** A deliberately failing `dash-pgbackrest@bogus.service` logged `dash-db backup FAILED: dash-pgbackrest@bogus.service` under `dash-backup`. Since #48 it also alerts; see [Testing alerts](#testing-alerts).
 
 Run the test again after any change to the backup setup, and every few months anyway.
+
+## Changing the application host
+
+When replacing the app host, stage its verified database trust first. Temporarily add a second `hostssl` rule for its exact tailnet address, reload the cluster, and test a fresh application connection. Retire the old address only after traffic has moved. Keep the previous HBA file available for rollback and preserve the local peer rule for recovery.
+
+For an admission-only change, install the reviewed HBA file atomically, check `pg_hba_file_rules` for parse errors through the local postgres socket, then reload the cluster. A reload preserves existing sessions. Verify a new connection from the app, plaintext rejection, rejection from another source and a successful workflow. If validation fails, restore the previous file and reload through the local socket.
+
+If you also need to roll Mission Control back from v1.128.0 to v1.127.0 with its original deployment configuration, restore the previous admission rule first. The older client opens a plaintext Postgres connection over the tailnet. To reapply the restriction, roll the verified-TLS client forward, check a fresh connection, then reload the stricter HBA file.

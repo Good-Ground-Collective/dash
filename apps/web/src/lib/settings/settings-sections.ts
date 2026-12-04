@@ -71,6 +71,15 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     ],
   },
   {
+    label: 'Diagnostics',
+    sections: [
+      {
+        label: 'Needs you diagnostics',
+        href: '/settings/needs-you-diagnostics',
+      },
+    ],
+  },
+  {
     label: 'Briefings',
     sections: [{ label: 'Spend', href: '/settings/briefings' }],
   },

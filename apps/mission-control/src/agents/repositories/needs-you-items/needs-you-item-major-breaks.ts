@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { MajorBreakNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
@@ -90,6 +90,26 @@ export class NeedsYouItemMajorBreaks {
     });
 
     return { opened, resolved };
+  }
+
+  /** The person's open major breaks of the connection, newest first. */
+  static async openFor(props: {
+    executor: DatabaseExecutor;
+    userId: string;
+    connectionId: string;
+  }): Promise<MajorBreakNeedsYouItem[]> {
+    const rows = await props.executor
+      .select()
+      .from(needsYouItemTable)
+      .where(
+        and(
+          openMajorBreakItem,
+          eq(needsYouItemTable.ownerUserId, props.userId),
+          eq(needsYouItemTable.connectionId, props.connectionId),
+        ),
+      )
+      .orderBy(desc(needsYouItemTable.openedAt), desc(needsYouItemTable.id));
+    return rows.map((row) => NeedsYouItemRows.majorBreakItem(row));
   }
 
   private static async insert(props: {

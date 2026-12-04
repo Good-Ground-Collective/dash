@@ -129,3 +129,43 @@ describe('WatchedCheckPolicy repository exceptions', () => {
     );
   });
 });
+
+describe('WatchedCheckPolicy verdicts', () => {
+  const policy = new WatchedCheckPolicy({
+    rules: [
+      { repository: 'lps-*', pattern: 'ci' },
+      { repository: '*', pattern: 'Deploy*' },
+    ],
+    overrides: [
+      { repository: app, checkName: 'lint', mode: 'watch' },
+      { repository: app, checkName: 'Deploy to Staging', mode: 'ignore' },
+    ],
+  });
+
+  it('names the first rule that covers a check', () => {
+    expect(
+      policy.verdict({ repository: 'acme/lps-api', checkName: 'ci' }),
+    ).toEqual({
+      watched: true,
+      source: 'rule',
+      rule: { repository: 'lps-*', pattern: 'ci' },
+    });
+  });
+
+  it('puts the repository’s own word before any rule', () => {
+    expect(policy.verdict({ repository: app, checkName: 'lint' })).toEqual({
+      watched: true,
+      source: 'repo',
+    });
+    expect(
+      policy.verdict({ repository: app, checkName: 'Deploy to Staging' }),
+    ).toEqual({ watched: false, because: 'repository_ignored' });
+  });
+
+  it('says no rule matches when nothing covers the check', () => {
+    expect(policy.verdict({ repository: app, checkName: 'ci' })).toEqual({
+      watched: false,
+      because: 'no_rule',
+    });
+  });
+});
