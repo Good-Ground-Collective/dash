@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "agent.answer", "type": "string" },
+    "payload": {
+      "properties": {
+        "answeredIn": {
+          "description": "Where the question was settled: Dash or the terminal.",
+          "enum": ["dash", "terminal"],
+          "type": "string"
+        },
+        "answers": {
+          "description": "One entry per question, in order. Empty unless `outcome` is `answered`; consumers check this.",
+          "items": {
+            "properties": {
+              "other": {
+                "description": "Free text typed instead of, or beside, the labels.",
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "question": {
+                "description": "The question text this entry answers.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "selected": {
+                "description": "The labels chosen. Each must match a label the question offered; consumers check this.",
+                "items": { "maxLength": 200, "minLength": 1, "type": "string" },
+                "maxItems": 4,
+                "type": "array"
+              }
+            },
+            "required": ["question", "selected"],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "type": "array"
+        },
+        "outcome": {
+          "description": "`answered` when a person answered. `withdrawn` when the agent no longer needs an answer. `cancelled` when Dash closed the question because the session ended.",
+          "enum": ["answered", "withdrawn", "cancelled"],
+          "type": "string"
+        },
+        "questionId": {
+          "description": "The envelope `id` of the `agent.question` this settles. Names the inbox file that carries the answer.",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Set only when `outcome` is `withdrawn`; consumers check this. `away-off` when the dash-hooks relay withdrew the question because \"I'm away\" was switched off. `agent` when the agent itself no longer needs an answer.",
+          "enum": ["away-off", "agent"],
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "The harness session that asked the question.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "questionId",
+        "sessionId",
+        "outcome",
+        "answeredIn",
+        "answers"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

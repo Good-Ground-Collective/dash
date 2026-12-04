@@ -123,6 +123,33 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 
 `seq` keeps increasing for the whole life of a `sessionId`, including after `claude --resume`, which keeps the session ID. A hook persists the last `seq` per session and continues from there, so a resumed session never reuses a number. Mission Control drops a heartbeat whose `(sessionId, seq)` it has already stored. Subagents share their parent's `sessionId`, so the parent and its subagents draw from one `seq` counter. Hooks run as separate processes, and a single agent's parallel tool calls fire hooks at the same moment too, so a writer must increment the counter atomically, for example under a lock file; a plain read-then-write can hand two heartbeats the same `seq`, and the second is dropped as a duplicate. The schema checks only that `seq` is a non-negative integer.
 
+## Agent answers
+
+`agent.answer` (`agentAnswer`) settles an `agent.question`. It travels both ways, so either side can close a question: Dash writes it into the session's inbox when a person answers in Dash, and the agent writes it to the outbox when the question was answered in the terminal or no longer needs an answer. The inbox file is named by `questionId`. The envelope's `id` and `emittedAt` are the answer's own id and time.
+
+| Field        | Required | What it holds                                                                                                                     |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `questionId` | yes      | The UUID envelope `id` of the `agent.question` this settles                                                                       |
+| `sessionId`  | yes      | The harness session that asked                                                                                                    |
+| `outcome`    | yes      | One of `agentAnswerOutcomes`: `answered`, `withdrawn` or `cancelled`                                                              |
+| `reason`     | no       | `away-off` or `agent` (`agentAnswerReasons`): why a question was withdrawn                                                        |
+| `answeredIn` | yes      | `dash` or `terminal`: where the question was settled                                                                              |
+| `answers`    | yes      | 0 to 4 entries, one per question in order: `{ question, selected, other? }`. `selected` holds 0 to 4 labels, `other` is free text |
+
+Outcomes:
+
+- `answered`: a person answered. `answers` holds the answers.
+- `withdrawn`: the agent no longer needs an answer.
+- `cancelled`: Dash closed the question because the session ended.
+
+Rules the schema does not enforce, because wire schemas avoid refinements (see Keeping schemas portable), so consumers check them:
+
+- `answers` is empty unless `outcome` is `answered`.
+- `reason` is set only when `outcome` is `withdrawn`. `away-off` means the dash-hooks relay withdrew the question because "I'm away" was switched off; `agent` means the agent itself no longer needs an answer.
+- Every label in `selected` must match a label the question offered.
+
+Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000, counted as described under Length limits.
+
 ## Adding a message
 
 1. Create `src/messages/<area>.ts` and construct a `MessageDefinition` with the kind, the starting version (`1.0`) and a `z.object` payload. `src/messages/example.ts` is the model.

@@ -1,6 +1,13 @@
 export { envelopeSchema } from '#src/envelope/envelope-schema.js';
 export { MessageDefinition } from '#src/envelope/message-definition.js';
 export {
+  type AgentAnswer,
+  agentAnswer,
+  agentAnswerOutcomes,
+  agentAnswerPlaces,
+  agentAnswerReasons,
+} from '#src/messages/agent-answer.js';
+export {
   type AgentHeartbeat,
   agentHeartbeat,
   agentHeartbeatStatuses,
