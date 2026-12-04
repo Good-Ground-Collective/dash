@@ -5,7 +5,7 @@ import {
   harnessName,
   identifier,
   knownHarnesses,
-} from '#src/messages/agent-identifiers.js';
+} from '#src/messages/agent/agent-identifiers.js';
 
 /** The statuses a heartbeat can carry. Exactly one applies at a time; the README defines each. */
 export const agentHeartbeatStatuses = [

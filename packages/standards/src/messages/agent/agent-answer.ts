@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { MessageDefinition } from '#src/envelope/message-definition.js';
+import { identifier } from '#src/messages/agent/agent-identifiers.js';
 
 /** How an `agent.question` ended: a person answered it, the agent no longer needs an answer, or Dash closed it. */
 export const agentAnswerOutcomes = [
@@ -25,11 +26,9 @@ export const agentAnswer = new MessageDefinition({
       .describe(
         'The envelope `id` of the `agent.question` this settles. Names the inbox file that carries the answer.',
       ),
-    sessionId: z
-      .string()
-      .min(1)
-      .max(256)
-      .describe('The harness session that asked the question.'),
+    sessionId: identifier.describe(
+      'The harness session that asked the question.',
+    ),
     outcome: z
       .enum(agentAnswerOutcomes)
       .describe(

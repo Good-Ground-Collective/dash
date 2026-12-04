@@ -213,7 +213,7 @@ Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000
 
 ## Adding a message
 
-1. Create `src/messages/<area>.ts` and construct a `MessageDefinition` with the kind, the starting version (`1.0`) and a `z.object` payload. `src/messages/example.ts` is the model.
+1. Create `src/messages/<area>/<message>.ts` (or `src/messages/<message>.ts` for a single file) and construct a `MessageDefinition` with the kind, the starting version (`1.0`) and a `z.object` payload. `src/messages/example.ts` is the model.
 2. Add the definition to `messageRegistry` in `src/registry.ts`. Generators read the registry, so a message missing from it is missing from the generated schemas.
 3. Export it from `src/index.ts`.
 4. Run `pnpm --filter @good-ground-collective/agentic-communication-standards generate`, then `packages/standards/scripts/generate-go.sh`, and commit the new files in `schemas/` and `go/`. Do the same after any schema change.

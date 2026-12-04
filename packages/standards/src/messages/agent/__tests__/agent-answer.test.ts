@@ -6,7 +6,7 @@ import {
   agentAnswer,
   agentAnswerOutcomes,
   agentAnswerReasons,
-} from '#src/messages/agent-answer.js';
+} from '#src/messages/agent/agent-answer.js';
 
 type Payload = z.infer<typeof agentAnswer.payload>;
 
