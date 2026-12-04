@@ -120,6 +120,9 @@ export class OwnedConnections {
   }
 
   /**
+   * GitHub-only: GitHub is the only provider with a connect flow, and `GithubAuthorizeAgainError`
+   * with its `GITHUB_AUTHORIZE_AGAIN` code is the web contract for the GitHub review path.
+   *
    * Runs `write` with the person's access token, so the write is theirs. Unlike `readAsPerson`
    * it never answers null: a person who hasn't authorized the app, or whose grant the provider
    * revokes during the write, gets `GithubAuthorizeAgainError`. Any other failure passes through.
