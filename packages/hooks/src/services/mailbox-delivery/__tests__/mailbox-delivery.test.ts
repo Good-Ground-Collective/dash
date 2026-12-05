@@ -196,6 +196,55 @@ describe('MailboxDelivery when Mission Control cannot answer', () => {
   });
 });
 
+describe('MailboxDelivery when an envelope is too large for Mission Control', () => {
+  const oversized = JSON.stringify({
+    kind: 'agent.question',
+    id: 'q-big',
+    payload: { text: 'x'.repeat(5_000) },
+  });
+
+  it('sends the batch one envelope at a time, sets the oversized one aside and logs it', async () => {
+    ingest.mailboxBodyLimit = 2_000;
+    const first = await state.writeEnvelope('session-aaa', 'q-1');
+    const big = await state.writeEnvelope('session-aaa', 'q-big', oversized);
+    const last = await state.writeEnvelope('session-aaa', 'q-3');
+
+    expect(await DeliveryFixture.delivery().deliverAll()).toBe(true);
+
+    expect(ingest.oversizedMailboxRequests).toBeGreaterThan(1);
+    expect(ingest.mailboxIds).toEqual(['q-1', 'q-3']);
+    expect(await TestRelay.exists(first)).toBe(false);
+    expect(await TestRelay.exists(last)).toBe(false);
+    expect(await TestRelay.exists(big)).toBe(false);
+    expect(await readdir(path.dirname(big))).toEqual(['.q-big.json.bad']);
+    expect(await state.relayLog()).toContain('OversizedMailboxFileError');
+    expect(await DeliveryFixture.delivery().hasUndelivered()).toBe(false);
+  });
+
+  it('sets aside a lone oversized envelope without retrying it', async () => {
+    ingest.mailboxBodyLimit = 2_000;
+    const big = await state.writeEnvelope('session-aaa', 'q-big', oversized);
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    expect(ingest.oversizedMailboxRequests).toBe(1);
+    expect(await TestRelay.exists(big)).toBe(false);
+  });
+
+  it('keeps the files when the one-at-a-time retry fails for another reason', async () => {
+    ingest.mailboxBodyLimit = 2_000;
+    const first = await state.writeEnvelope('session-aaa', 'q-1');
+    await state.writeEnvelope('session-aaa', 'q-big', oversized);
+    ingest.mailboxStatus = 503;
+
+    await expect(DeliveryFixture.delivery().deliverAll()).rejects.toThrow(
+      /could not take/,
+    );
+
+    expect(await TestRelay.exists(first)).toBe(true);
+  });
+});
+
 describe('MailboxDelivery open questions', () => {
   const questionId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
 

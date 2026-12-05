@@ -187,7 +187,7 @@ describe('OutboxHeartbeatRelay mailbox delivery', () => {
     ingest.mailboxStatus = undefined;
 
     expect(await FakeTimers.runUntil(running)).toBe('drained');
-    expect(backoffs).toEqual([10, 20, 40, 40]);
+    expect(backoffs).toEqual([10, 20]);
     expect(ingest.mailboxIds).toEqual(['q-1']);
     expect(await TestRelay.exists(file)).toBe(false);
     expect(

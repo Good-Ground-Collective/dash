@@ -7,6 +7,8 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import {
   MailboxEnvelopeRejectedError,
+  MailboxRequestTooLargeError,
+  OversizedMailboxFileError,
   UnreadableMailboxFileError,
 } from '#src/errors.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
@@ -37,6 +39,8 @@ interface WaitingEnvelope {
  * to a dot-file ending `.bad` and logged. A file that can't even be renamed is logged once and ignored
  * by this instance from then on, so a lasting fault can't keep the relay alive; the next relay process
  * tries it again. When Mission Control can't take a batch it throws and every file of that batch stays.
+ * When it answers 413, the batch is sent again one envelope at a time, and an envelope it refuses even
+ * alone is renamed aside and logged like an unreadable file, so the envelopes batched with it still go.
  * A taken `agent.question` opens its question and a taken `agent.answer` closes it, recorded before
  * the files are deleted so a crash in between sends the batch again and records it again.
  */
@@ -100,7 +104,17 @@ export class MailboxDelivery {
         ) {
           continue;
         }
-        if (await this.setAside(file, String(cause))) {
+        if (
+          await this.setAside(
+            file,
+            (movedTo) =>
+              new UnreadableMailboxFileError({
+                file,
+                movedTo,
+                reason: String(cause),
+              }),
+          )
+        ) {
           setAside += 1;
         }
         continue;
@@ -108,7 +122,12 @@ export class MailboxDelivery {
       const parsed = jsonLineSchema.safeParse(text);
       if (parsed.success) {
         waiting.push({ file, envelope: parsed.data });
-      } else if (await this.setAside(file)) {
+      } else if (
+        await this.setAside(
+          file,
+          (movedTo) => new UnreadableMailboxFileError({ file, movedTo }),
+        )
+      ) {
         setAside += 1;
       }
     }
@@ -116,7 +135,10 @@ export class MailboxDelivery {
     return { waiting, setAside };
   }
 
-  private async setAside(file: string, reason?: string): Promise<boolean> {
+  private async setAside(
+    file: string,
+    describe: (movedTo: string) => Error,
+  ): Promise<boolean> {
     const movedTo = path.join(
       path.dirname(file),
       `.${path.basename(file)}.bad`,
@@ -138,17 +160,35 @@ export class MailboxDelivery {
     }
     this.log.failure({
       event: 'relay',
-      cause: new UnreadableMailboxFileError({
-        file,
-        movedTo,
-        reason,
-      }),
+      cause: describe(movedTo),
       now: new Date(),
     });
     return true;
   }
 
   private async sendBatch(batch: WaitingEnvelope[]): Promise<void> {
+    try {
+      await this.sendWhole(batch);
+    } catch (cause) {
+      if (!(cause instanceof MailboxRequestTooLargeError)) {
+        throw cause;
+      }
+      const [only] = batch;
+      if (batch.length === 1 && only !== undefined) {
+        await this.setAside(
+          only.file,
+          (movedTo) =>
+            new OversizedMailboxFileError({ file: only.file, movedTo }),
+        );
+        return;
+      }
+      for (const envelope of batch) {
+        await this.sendBatch([envelope]);
+      }
+    }
+  }
+
+  private async sendWhole(batch: WaitingEnvelope[]): Promise<void> {
     const results = await this.mailbox.send(
       batch.map(({ envelope }) => envelope),
     );

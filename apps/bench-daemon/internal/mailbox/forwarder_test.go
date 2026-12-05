@@ -53,8 +53,13 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	return newRigWithBodyLimit(t, 0)
+}
 
-	server := dashtest.New(t, dashtest.Options{APIKey: apiKey, BenchID: "bench-7", OtherAPIKeys: []string{"dash_bench_OTHER"}})
+func newRigWithBodyLimit(t *testing.T, bodyLimit int) *rig {
+	t.Helper()
+
+	server := dashtest.New(t, dashtest.Options{APIKey: apiKey, BenchID: "bench-7", OtherAPIKeys: []string{"dash_bench_OTHER"}, MailboxBodyLimit: bodyLimit})
 	client, err := dash.New(server.URL, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -445,5 +450,33 @@ func TestForwarderWaitsAfterEachFailureInsteadOfRetryingEveryPoll(t *testing.T) 
 
 	if got := attempts.Load(); got < 1 || got > 5 {
 		t.Errorf("%d attempts in 100 ms with a 40 ms backoff, want between 1 and 5, not one per 2 ms poll", got)
+	}
+}
+
+func TestForwarderSetsAsideAnOversizedEnvelopeAndDeliversTheOnesBatchedWithIt(t *testing.T) {
+	r := newRigWithBodyLimit(t, 2000)
+	small := []string{
+		r.writeQuestion(t, "s1", "a-1"),
+		r.writeQuestion(t, "s1", "c-1"),
+	}
+	oversized := r.write(t, "s1", "b-1.json", strings.Replace(question("b-1"), `"payload":{}`, `"payload":{"text":"`+strings.Repeat("x", 5000)+`"}`, 1))
+	r.start(t, r.forwarder())
+
+	aside := filepath.Join(filepath.Dir(oversized), ".b-1.json.bad")
+	waitFor(t, "the small files to be delivered and the large one set aside", func() bool {
+		return !slices.ContainsFunc(small, fileExists) && fileExists(aside)
+	})
+
+	if fileExists(oversized) {
+		t.Errorf("the oversized envelope %s is still in the outbox", oversized)
+	}
+	if diff := cmp.Diff([]string{"a-1", "c-1"}, r.server.MailboxQuestions()); diff != "" {
+		t.Errorf("stored questions (-want +got):\n%s", diff)
+	}
+	if got := r.log.text(); !strings.Contains(got, "set aside the mailbox file "+oversized) {
+		t.Errorf("relay log = %q, want it to say the oversized file was set aside", got)
+	}
+	if r.server.MailboxTooLarge() == 0 {
+		t.Error("Dash never answered 413, so the test did not exercise the oversized path")
 	}
 }

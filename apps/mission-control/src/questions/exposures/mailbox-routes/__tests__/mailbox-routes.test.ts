@@ -7,6 +7,7 @@ import {
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import { mailboxBatchBodyLimitBytes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';
 import { AnswerHandoffRequests } from '#src/questions/__tests__/support/answer-handoff-requests.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
@@ -57,6 +58,21 @@ describe('POST /api/agents/:reporterName/mailbox access', () => {
 
     expect(response.statusCode).toBe(403);
     expect(served.questions.size()).toBe(0);
+  });
+});
+
+describe('POST /api/agents/:reporterName/mailbox size limit', () => {
+  it('answers 413 to a body over the batch limit and still takes an envelope alone', async () => {
+    const oversized = {
+      kind: 'example.ping',
+      pad: 'x'.repeat(mailboxBatchBodyLimitBytes),
+    };
+
+    const refused = await served.deliverAsBench([question(), oversized]);
+    const alone = await served.deliverAsBench([question()]);
+
+    expect(refused.statusCode).toBe(413);
+    expect(alone.statusCode).toBe(200);
   });
 });
 

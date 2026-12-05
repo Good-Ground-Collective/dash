@@ -29,9 +29,10 @@ const batchHeadroomBytes = 1024 * 1024;
 
 /**
  * A full batch of the largest `agent.question` the standards accept, plus headroom, so a valid
- * batch answers per-envelope results instead of a 413 from Fastify's 1 MiB default.
+ * batch answers per-envelope results instead of a 413 from Fastify's 1 MiB default. A request body over
+ * it is refused with a 413, which the mailbox senders answer by sending one envelope at a time.
  */
-const batchBodyLimitBytes =
+export const mailboxBatchBodyLimitBytes =
   maxMailboxMessages * JsonSizeBound.maxBytes(agentQuestion.schema) +
   batchHeadroomBytes;
 
@@ -62,7 +63,7 @@ export class MailboxRoutes {
     app.post(
       '/api/agents/:reporterName/mailbox',
       {
-        bodyLimit: batchBodyLimitBytes,
+        bodyLimit: mailboxBatchBodyLimitBytes,
         onRequest: this.authentication.require('heartbeat:write'),
         schema: {
           params: agentHeartbeatParamsSchema,

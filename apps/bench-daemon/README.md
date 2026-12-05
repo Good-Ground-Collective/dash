@@ -241,6 +241,12 @@ exactly as the hooks' relay does, so either can take over from the other.
   second up to 5 minutes. A key Dash rejects slows it to one ask every 10
   minutes, and it reads the key again for every batch, so pairing the bench
   again fixes it without a restart.
+- **Oversized envelopes.** A 413 means a request body is over Mission Control's
+  size limit. The daemon does not know that limit and does not measure
+  envelopes; it sends the batch again one envelope at a time. An envelope that
+  still gets a 413 on its own is set aside like an unreadable file: renamed to
+  `.<name>.bad` and logged to `relay.log`, never sent again. The envelopes
+  batched with it are delivered as usual.
 - **Bad files.** A file that is not valid JSON, or that cannot be read for any
   reason but having vanished, is renamed to `.<name>.bad` and logged to
   `relay.log`; it is never sent. If the rename fails, that is logged once and

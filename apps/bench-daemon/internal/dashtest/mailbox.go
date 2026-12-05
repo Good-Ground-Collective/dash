@@ -3,6 +3,7 @@ package dashtest
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -21,6 +22,7 @@ type mailboxStore struct {
 	owners      map[string]string
 	questions   []string
 	refusedKeys int
+	tooLarge    int
 
 	acceptsAnswers bool
 }
@@ -61,6 +63,14 @@ func (s *Server) MailboxKeyRefusals() int {
 	s.mailbox.mu.Lock()
 	defer s.mailbox.mu.Unlock()
 	return s.mailbox.refusedKeys
+}
+
+// MailboxTooLarge is how many mailbox requests were refused with 413 for
+// being over MailboxBodyLimit.
+func (s *Server) MailboxTooLarge() int {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return s.mailbox.tooLarge
 }
 
 // SetMailboxOutage makes the mailbox route answer 503 while on, as Mission
@@ -108,10 +118,21 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if limit := s.options.MailboxBodyLimit; limit > 0 && len(raw) > limit {
+		s.mailbox.tooLarge++
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		return
+	}
+
 	var body struct {
 		Messages []json.RawMessage `json:"messages"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) == 0 || len(body.Messages) > maxMailboxMessages {
+	if err := json.Unmarshal(raw, &body); err != nil || len(body.Messages) == 0 || len(body.Messages) > maxMailboxMessages {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
