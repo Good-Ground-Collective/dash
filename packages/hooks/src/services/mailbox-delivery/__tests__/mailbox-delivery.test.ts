@@ -1,4 +1,4 @@
-import { readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -118,6 +118,39 @@ describe('MailboxDelivery batching and bad files', () => {
     expect(await state.relayLog()).toContain('UnreadableMailboxFileError');
     expect(await DeliveryFixture.delivery().hasUndelivered()).toBe(false);
   });
+});
+
+describe('MailboxDelivery unreadable entries', () => {
+  it('sets aside a directory named like an envelope and logs the read failure', async () => {
+    const sibling = await state.writeEnvelope('session-aaa', 'q-1');
+    await mkdir(path.join(path.dirname(sibling), 'q.json'));
+
+    expect(await DeliveryFixture.delivery().deliverAll()).toBe(true);
+
+    expect(await readdir(path.dirname(sibling))).toEqual(['.q.json.bad']);
+    expect(ingest.mailboxIds).toEqual(['q-1']);
+    expect(await state.relayLog()).toContain('could not be read');
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'logs once and stops counting a file it cannot rename',
+    async () => {
+      const file = await state.writeEnvelope('session-aaa', 'q-1', '{nope');
+      const delivery = DeliveryFixture.delivery();
+      await chmod(path.dirname(file), 0o500);
+      try {
+        expect(await delivery.deliverAll()).toBe(false);
+        expect(await delivery.hasUndelivered()).toBe(false);
+        expect(await delivery.deliverAll()).toBe(false);
+      } finally {
+        await chmod(path.dirname(file), 0o700);
+      }
+
+      expect(await TestRelay.exists(file)).toBe(true);
+      const log = await state.relayLog();
+      expect(log.match(/UnreadableMailboxFileError/g)).toHaveLength(1);
+    },
+  );
 });
 
 describe('MailboxDelivery when Mission Control cannot answer', () => {

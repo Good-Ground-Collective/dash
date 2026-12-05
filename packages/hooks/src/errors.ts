@@ -151,8 +151,16 @@ export class MailboxEnvelopeRejectedError extends Error {
 export class UnreadableMailboxFileError extends Error {
   override name = 'UnreadableMailboxFileError';
 
-  constructor(props: { file: string; movedTo: string }) {
-    super(`${props.file} is not JSON; moved it to ${props.movedTo}`);
+  constructor(props: {
+    file: string;
+    movedTo: string;
+    reason?: string | undefined;
+  }) {
+    const why =
+      props.reason === undefined
+        ? 'is not JSON'
+        : `could not be read (${props.reason})`;
+    super(`${props.file} ${why}; moving it to ${props.movedTo}`);
   }
 }
 

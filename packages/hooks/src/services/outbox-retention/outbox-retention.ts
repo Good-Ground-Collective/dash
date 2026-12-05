@@ -73,8 +73,8 @@ export class OutboxRetention {
 
   /**
    * Deletes each session folder under the mailbox root whose newest entry, the folder itself, its
-   * `outbox/` and `inbox/` and every file in them, is older than the cutoff. It checks again right
-   * before deleting, so a message written meanwhile keeps the folder.
+   * `outbox/` and `inbox/` and every file in them, is older than the cutoff. A folder it can't read
+   * completely is kept.
    */
   private static async pruneMailboxes(props: {
     root: string;

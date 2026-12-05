@@ -30,14 +30,17 @@ interface WaitingEnvelope {
 /**
  * Sends every session's mailbox outbox files to Mission Control, up to 100 envelopes a request, and
  * deletes each file once Mission Control has answered for it: `created`, `duplicate` or `invalid`, the
- * last logged first. A file that isn't JSON is renamed to a dot-file ending `.bad` and logged. When
- * Mission Control can't take a batch it throws and every file of that batch stays.
+ * last logged first. A file that isn't JSON, or can't be read for any reason but vanishing, is renamed
+ * to a dot-file ending `.bad` and logged. A file that can't even be renamed is logged once and ignored
+ * by this instance from then on, so a lasting fault can't keep the relay alive; the next relay process
+ * tries it again. When Mission Control can't take a batch it throws and every file of that batch stays.
  */
 export class MailboxDelivery {
   private readonly config: HooksConfig;
   private readonly mailbox: MissionControlMailbox;
   private readonly log: HookLog;
   private readonly batchSize: number;
+  private readonly stuck = new Set<string>();
 
   constructor(props: MailboxDeliveryProps) {
     const valid = mailboxDeliveryPropsSchema.parse(props);
@@ -61,8 +64,14 @@ export class MailboxDelivery {
   }
 
   /** Whether any envelope file is waiting in any session's outbox. */
-  hasUndelivered(): Promise<boolean> {
-    return MailboxOutbox.hasWaiting(this.config.mailboxRoot);
+  async hasUndelivered(): Promise<boolean> {
+    return (await this.waitingFiles()).length > 0;
+  }
+
+  private async waitingFiles(): Promise<string[]> {
+    return (await MailboxOutbox.waiting(this.config.mailboxRoot)).filter(
+      (file) => !this.stuck.has(file),
+    );
   }
 
   private async readWaiting(): Promise<{
@@ -72,9 +81,21 @@ export class MailboxDelivery {
     const waiting: WaitingEnvelope[] = [];
     let setAside = 0;
 
-    for (const file of await MailboxOutbox.waiting(this.config.mailboxRoot)) {
-      const text = await readFile(file, 'utf8').catch(() => undefined);
-      if (text === undefined) {
+    for (const file of await this.waitingFiles()) {
+      let text: string;
+      try {
+        text = await readFile(file, 'utf8');
+      } catch (cause) {
+        if (
+          cause instanceof Error &&
+          'code' in cause &&
+          cause.code === 'ENOENT'
+        ) {
+          continue;
+        }
+        if (await this.setAside(file, String(cause))) {
+          setAside += 1;
+        }
         continue;
       }
       const parsed = jsonLineSchema.safeParse(text);
@@ -88,19 +109,33 @@ export class MailboxDelivery {
     return { waiting, setAside };
   }
 
-  private async setAside(file: string): Promise<boolean> {
+  private async setAside(file: string, reason?: string): Promise<boolean> {
     const movedTo = path.join(
       path.dirname(file),
       `.${path.basename(file)}.bad`,
     );
     try {
       await rename(file, movedTo);
-    } catch {
+    } catch (cause) {
+      this.stuck.add(file);
+      this.log.failure({
+        event: 'relay',
+        cause: new UnreadableMailboxFileError({
+          file,
+          movedTo,
+          reason: String(cause),
+        }),
+        now: new Date(),
+      });
       return false;
     }
     this.log.failure({
       event: 'relay',
-      cause: new UnreadableMailboxFileError({ file, movedTo }),
+      cause: new UnreadableMailboxFileError({
+        file,
+        movedTo,
+        reason,
+      }),
       now: new Date(),
     });
     return true;

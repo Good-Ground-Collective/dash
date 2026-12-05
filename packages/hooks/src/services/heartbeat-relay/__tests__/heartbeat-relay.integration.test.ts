@@ -1,4 +1,5 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -147,6 +148,18 @@ describe('OutboxHeartbeatRelay mailbox delivery', () => {
     expect(ingest.mailboxIds).toEqual(['q-1']);
     expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
     expect(await TestRelay.exists(file)).toBe(false);
+  });
+
+  it('sets aside an unreadable entry, logs it and still drains', async () => {
+    const good = await state.writeEnvelope('session-aaa', 'q-1');
+    const directory = path.join(path.dirname(good), 'q-dir.json');
+    await mkdir(directory);
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(await readdir(path.dirname(good))).toEqual(['.q-dir.json.bad']);
+    expect(ingest.mailboxIds).toEqual(['q-1']);
+    expect(await state.relayLog()).toContain('UnreadableMailboxFileError');
   });
 
   it('delivers an envelope written while the relay was already idling', async () => {
