@@ -345,3 +345,23 @@ describe('OutboxHeartbeatRelay against retention', () => {
     expect(ingest.requests).toBe(requests);
   });
 });
+
+describe('OutboxHeartbeatRelay when only the mailbox fails', () => {
+  it('keeps delivering heartbeats at the poll pace through a mailbox outage', async () => {
+    await state.writeTurns(1);
+    await state.writeEnvelope('session-aaa', 'q-1');
+    ingest.mailboxStatus = 503;
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const sleepSpy = TestRelay.spyOnSleeps();
+
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 4);
+    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+    expect(
+      Math.max(...sleepSpy.mock.calls.map(([ms]) => ms)),
+    ).toBeLessThanOrEqual(TestRelay.POLL_MS);
+
+    ingest.mailboxStatus = undefined;
+    await FakeTimers.runUntil(running);
+  });
+});

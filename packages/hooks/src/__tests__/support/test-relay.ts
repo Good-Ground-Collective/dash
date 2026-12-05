@@ -63,6 +63,16 @@ export class TestRelay {
     return vi.spyOn(relay, 'backoffMs');
   }
 
+  /** The relay's own poll and backoff sleeps, in milliseconds, as they are requested. */
+  static spyOnSleeps(): MockInstance<(ms: number) => Promise<void>> {
+    // SAFETY: `sleep` is a private static method of the relay with exactly this signature.
+    // eslint-disable-next-line preflight/no-chained-type-assertions -- reaching a private method needs the cast through unknown
+    const relay = OutboxHeartbeatRelay as unknown as {
+      sleep: (ms: number) => Promise<void>;
+    };
+    return vi.spyOn(relay, 'sleep');
+  }
+
   static run(): Promise<RelayOutcome> {
     return FakeTimers.runUntil(TestRelay.start());
   }

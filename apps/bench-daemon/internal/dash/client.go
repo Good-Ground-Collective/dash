@@ -31,6 +31,13 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("Dash answered %s with status %d", e.Path, e.Status)
 }
 
+// TooLarge is true when Dash answered that the request body is over its size
+// limit, so a smaller request may be taken where this one was not.
+func TooLarge(err error) bool {
+	var status *StatusError
+	return errors.As(err, &status) && status.Status == http.StatusRequestEntityTooLarge
+}
+
 // RefusedAsInvalid is true when Dash answered that the request itself is wrong,
 // as opposed to being busy, down, or refusing the key.
 func RefusedAsInvalid(err error) bool {

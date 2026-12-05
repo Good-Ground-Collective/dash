@@ -53,7 +53,7 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 		if len(batch) < maxBatch {
 			continue
 		}
-		if err := f.deliver(ctx, batch); err != nil {
+		if err := f.deliver(ctx, batch, ignored); err != nil {
 			return err
 		}
 		batch = nil
@@ -61,7 +61,7 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 	if len(batch) == 0 {
 		return nil
 	}
-	return f.deliver(ctx, batch)
+	return f.deliver(ctx, batch, ignored)
 }
 
 // outboxFiles lists the complete outbox files in order. Writers build a file
@@ -101,8 +101,30 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 }
 
 // deliver sends one batch and deletes the files Dash answered for, logging
-// the envelopes it refused.
-func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile) error {
+// the envelopes it refused. When Dash says the batch is too large it sends the
+// envelopes one at a time, and sets aside one that is too large on its own, so
+// the envelopes batched with it are not held up.
+func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
+	err := f.deliverBatch(ctx, batch)
+	if !dash.TooLarge(err) {
+		return err
+	}
+	if len(batch) == 1 {
+		f.setAside(batch[0].path, err, ignored)
+		return nil
+	}
+
+	for _, file := range batch {
+		if err := f.deliver(ctx, []envelopeFile{file}, ignored); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deliverBatch sends one batch in one request and deletes the files Dash
+// answered for.
+func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) error {
 	envelopes := make([]json.RawMessage, len(batch))
 	for i, file := range batch {
 		envelopes[i] = file.raw
@@ -157,7 +179,7 @@ func (f *Forwarder) track(raw json.RawMessage) {
 	}
 }
 
-// setAside renames an unreadable or non-JSON file to a dot-file with a .bad
+// setAside renames an unreadable, non-JSON or oversized file to a dot-file with a .bad
 // suffix, which no later pass lists, and logs the move. When even that fails it
 // logs once and ignores the file until the next start.
 func (f *Forwarder) setAside(path string, cause error, ignored map[string]struct{}) {

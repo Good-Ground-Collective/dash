@@ -48,6 +48,9 @@ export class FakeIngest {
   readonly ackBatches: string[][] = [];
   readonly presenceRoute = new FakePresenceRoute();
   mailboxStatus: number | undefined;
+  /** Mailbox requests with a body over this many bytes get a 413, as Mission Control's body limit does. */
+  mailboxBodyLimit: number | undefined;
+  oversizedMailboxRequests = 0;
   answersStatus: number | undefined;
   answers: object[] = [];
   answerPolls = 0;
@@ -272,6 +275,13 @@ export class FakeIngest {
     }
     if (this.mailboxStatus !== undefined) {
       response.writeHead(this.mailboxStatus).end();
+      return;
+    }
+
+    const bytes = Number(request.headers['content-length']);
+    if (this.mailboxBodyLimit !== undefined && bytes > this.mailboxBodyLimit) {
+      this.oversizedMailboxRequests += 1;
+      response.writeHead(413).end();
       return;
     }
 
