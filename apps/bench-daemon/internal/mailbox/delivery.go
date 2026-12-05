@@ -1,0 +1,149 @@
+package mailbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+)
+
+const maxBatch = 100
+
+var errNotJSON = errors.New("not valid JSON")
+
+// envelopeFile is one outbox file read and ready to send.
+type envelopeFile struct {
+	path string
+	raw  json.RawMessage
+}
+
+// deliverAll sends every session's outbox files, at most maxBatch envelopes to
+// a request and in order of session folder then file name, and deletes a file
+// only once Dash has answered for its envelope. It returns the first error that
+// stops it, leaving that batch's files in place to be sent again. ignored holds
+// the files that could not be set aside, which are skipped.
+func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{}) error {
+	paths, err := f.outboxFiles(ignored)
+	if err != nil {
+		return err
+	}
+
+	var batch []envelopeFile
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err == nil && !json.Valid(raw) {
+			err = errNotJSON
+		}
+		if err != nil {
+			f.setAside(path, err, ignored)
+			continue
+		}
+
+		batch = append(batch, envelopeFile{path: path, raw: raw})
+		if len(batch) < maxBatch {
+			continue
+		}
+		if err := f.deliver(ctx, batch); err != nil {
+			return err
+		}
+		batch = nil
+	}
+	if len(batch) == 0 {
+		return nil
+	}
+	return f.deliver(ctx, batch)
+}
+
+// outboxFiles lists the complete outbox files in order. Writers build a file
+// under a dot-name and rename it into place, so dot-names and names not ending
+// in .json are not envelopes yet or are files set aside.
+func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
+	sessions, err := os.ReadDir(f.Root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list mailbox sessions: %w", err)
+	}
+
+	var paths []string
+	for _, session := range sessions {
+		outbox := filepath.Join(f.Root, session.Name(), "outbox")
+		entries, err := os.ReadDir(outbox)
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("list %s: %w", outbox, err)
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
+				continue
+			}
+			path := filepath.Join(outbox, name)
+			if _, skip := ignored[path]; !skip {
+				paths = append(paths, path)
+			}
+		}
+	}
+	return paths, nil
+}
+
+// deliver sends one batch and deletes the files Dash answered for, logging
+// the envelopes it refused.
+func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile) error {
+	envelopes := make([]json.RawMessage, len(batch))
+	for i, file := range batch {
+		envelopes[i] = file.raw
+	}
+
+	results, err := f.Send(ctx, envelopes)
+	if err != nil {
+		return err
+	}
+
+	for i, result := range results {
+		if result.Outcome == dash.OutcomeInvalid {
+			f.logRelay("Dash refused the mailbox envelope in %s (%s): %s", batch[i].path, result.Reason, describeIssues(result.Issues))
+		}
+		if err := os.Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)
+		}
+	}
+	return nil
+}
+
+// setAside renames an unreadable or non-JSON file to a dot-file with a .bad
+// suffix, which no later pass lists, and logs the move. When even that fails it
+// logs once and ignores the file until the next start.
+func (f *Forwarder) setAside(path string, cause error, ignored map[string]struct{}) {
+	aside := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".bad")
+	if err := os.Rename(path, aside); err != nil {
+		ignored[path] = struct{}{}
+		f.logRelay("could not set aside the mailbox file %s (%v) and will ignore it until restart: %v", path, cause, err)
+		return
+	}
+	f.logRelay("set aside the mailbox file %s as %s: %v", path, aside, cause)
+}
+
+func describeIssues(issues []dash.HeartbeatIssue) string {
+	if len(issues) == 0 {
+		return "no further detail"
+	}
+	parts := make([]string, len(issues))
+	for i, issue := range issues {
+		parts[i] = issue.Path + " " + issue.Message
+	}
+	return strings.Join(parts, "; ")
+}

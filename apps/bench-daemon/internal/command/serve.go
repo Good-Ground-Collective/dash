@@ -11,6 +11,8 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
 )
 
@@ -119,13 +121,13 @@ func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer 
 	var polled sync.WaitGroup
 	polled.Go(func() { poller.Run(running) })
 
-	err = d.forwardHeartbeats(running, bench, out, tracker)
+	err = d.forwardOutboxes(running, bench, out, tracker)
 	stop()
 	polled.Wait()
 	return err
 }
 
-// serveAll runs the sampler beside the heartbeat forwarder. If either stops
+// serveAll runs the sampler beside the outbox forwarders. If either stops
 // early the other is stopped too, and serveAll returns once both have.
 func (d *Daemon) serveAll(ctx context.Context, bench pairedBench, sampler *sampling.Sampler, out io.Writer, tracker *activity.Tracker) error {
 	running, stop := context.WithCancel(ctx)
@@ -137,10 +139,63 @@ func (d *Daemon) serveAll(ctx context.Context, bench pairedBench, sampler *sampl
 		stop()
 	})
 
-	err := d.forwardHeartbeats(running, bench, out, tracker)
+	err := d.forwardOutboxes(running, bench, out, tracker)
 	stop()
 	sampled.Wait()
 	return err
+}
+
+// forwardOutboxes forwards the mailbox beside the heartbeats until ctx is
+// cancelled, and returns once both have stopped. The mailbox forwarder's
+// trouble with Dash never stops the heartbeats, and it is only reported.
+func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.Writer, tracker *activity.Tracker) error {
+	running, stop := context.WithCancel(ctx)
+	defer stop()
+
+	var mailed sync.WaitGroup
+	mailed.Go(func() {
+		if err := d.forwardMailbox(running, bench, out); err != nil {
+			_, _ = fmt.Fprintf(out, "not forwarding the mailbox: %v\n", err)
+		}
+	})
+
+	err := d.forwardHeartbeats(running, bench, out, tracker)
+	stop()
+	mailed.Wait()
+	return err
+}
+
+// forwardMailbox sends the agents' mailbox outboxes to Dash under the bench's
+// key until ctx is cancelled, holding the same single-sender claim as heartbeat
+// forwarding. The key is read from the keychain for every batch. A Daemon with
+// no HooksState or MailboxRoot has nothing to forward.
+func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.Writer) error {
+	if d.HooksState.Root == "" || d.MailboxRoot == "" {
+		return nil
+	}
+
+	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	if err != nil {
+		return fmt.Errorf("config file: %w", err)
+	}
+	reporter := d.reporterName(bench.settings.BenchID)
+
+	forwarder := &mailbox.Forwarder{
+		Root:     d.MailboxRoot,
+		Claim:    relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
+		Out:      out,
+		RelayLog: d.HooksState.WriteRelayLog,
+		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.MailboxResult, error) {
+			current, err := d.loadPairedBench(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return client.SendMailbox(ctx, reporter, current.key, batch)
+		},
+		MinBackoff: d.Timing.MinBackoff,
+		MaxBackoff: d.Timing.MaxBackoff,
+	}
+	return forwarder.Run(ctx)
 }
 
 // forwardHeartbeats sends the hooks' outbox to Dash under the bench's key until
