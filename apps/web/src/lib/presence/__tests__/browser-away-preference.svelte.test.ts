@@ -272,3 +272,82 @@ describe('BrowserAwayPreferenceSvelte following the viewer', () => {
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 });
+
+class Reads {
+  readonly client = new StubPresenceClient({
+    read: () =>
+      new Promise<Presence>((resolve, reject) => {
+        this.release = resolve;
+        this.reject = reject;
+      }),
+  });
+
+  release: (presence: Presence) => void = () => undefined;
+  reject: (error: Error) => void = () => undefined;
+}
+
+describe('BrowserAwayPreferenceSvelte reads overtaken by newer changes', () => {
+  it('keeps a choice stored while the read was on its way', async () => {
+    const reads = new Reads();
+    const preference = new BrowserAwayPreferenceSvelte({
+      client: reads.client,
+    });
+
+    const refreshing = preference.refresh();
+    await preference.choose(true);
+    reads.release(Stored.presence(false));
+    await refreshing;
+
+    expect(preference.away).toBe(true);
+    expect(preference.failure).toBeNull();
+  });
+
+  it('keeps a live event that landed while the read was on its way', async () => {
+    const reads = new Reads();
+    const preference = new BrowserAwayPreferenceSvelte({
+      client: reads.client,
+    });
+
+    const refreshing = preference.refresh();
+    preference.apply({ away: true });
+    reads.release(Stored.presence(false));
+    await refreshing;
+
+    expect(preference.away).toBe(true);
+  });
+
+  it('applies a read nothing overtook', async () => {
+    const reads = new Reads();
+    const preference = new BrowserAwayPreferenceSvelte({
+      client: reads.client,
+    });
+
+    const refreshing = preference.refresh();
+    reads.release(Stored.presence(true));
+    await refreshing;
+
+    expect(preference.away).toBe(true);
+  });
+
+  it('still reverts a failed write, and a failed read changes nothing', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const reads = new Reads();
+    const preference = new BrowserAwayPreferenceSvelte({
+      client: new StubPresenceClient({
+        read: () => reads.client.read(),
+        set: vi.fn().mockRejectedValue(new Error('503')),
+      }),
+    });
+    preference.apply({ away: true });
+
+    await preference.choose(false);
+    expect(preference.away).toBe(true);
+    expect(preference.failure).toBe(AwayWording.FAILURE);
+
+    const refreshing = preference.refresh();
+    reads.reject(new Error('down'));
+    await refreshing;
+    expect(preference.away).toBe(true);
+    expect(preference.failure).toBe(AwayWording.FAILURE);
+  });
+});

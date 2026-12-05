@@ -21,6 +21,7 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
   private problem = $state<string | null>(null);
   private switching = 0;
   private latest = 0;
+  private generation = 0;
   private confirmed = false;
   private queue: Promise<void> = Promise.resolve();
   private signedInSession = false;
@@ -45,6 +46,7 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
     this.current = away;
     this.problem = null;
     this.latest += 1;
+    this.generation += 1;
     const mine = this.latest;
     const turn =
       this.switching === 0
@@ -60,6 +62,7 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
   /** Takes what Mission Control says, from a live event. A switch still in flight keeps what the person just chose. */
   apply(presence: Pick<Presence, 'away'>): void {
     if (this.switching > 0) return;
+    this.generation += 1;
     this.confirmed = presence.away;
     this.current = presence.away;
     this.problem = null;
@@ -72,10 +75,15 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
     if (props.signedIn) void this.refresh();
   }
 
-  /** Reads the choice from Mission Control. A failed read leaves what the pages show as it was. */
+  /**
+   * Reads the choice from Mission Control. A failed read leaves what the pages show as it was, and so does
+   * a read that a choice, a stored write or a live event overtook while it was on its way.
+   */
   async refresh(): Promise<void> {
+    const issuedAt = this.generation;
     try {
-      this.apply(await this.client.read());
+      const presence = await this.client.read();
+      if (issuedAt === this.generation) this.apply(presence);
     } catch (error) {
       console.warn(`Mission Control did not send I’m away: ${String(error)}`);
     }
@@ -83,6 +91,14 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
 
   private async store(props: { away: boolean; mine: number }): Promise<void> {
     if (props.mine !== this.latest) return;
+    try {
+      await this.settle(props);
+    } finally {
+      this.generation += 1;
+    }
+  }
+
+  private async settle(props: { away: boolean; mine: number }): Promise<void> {
     try {
       const stored = (await this.client.set({ away: props.away })).away;
       this.confirmed = stored;
