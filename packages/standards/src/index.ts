@@ -11,6 +11,7 @@ export {
   type AgentArtifact,
   agentArtifact,
   agentArtifactKinds,
+  agentArtifactMediaTypes,
   agentArtifactWidths,
 } from '#src/messages/agent/agent-artifact.js';
 export {

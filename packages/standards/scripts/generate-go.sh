@@ -46,4 +46,17 @@ perl -0pi -e '
   s/(\tif len\(plain\.Selected\) > 4 \{\n[^\n]*\n\t\}\n)/$1\tfor _, label := range plain.Selected {\n\t\tif n := utf8.RuneCountInString(label); n < 1 {\n\t\t\treturn fmt.Errorf("field %s item length: must be >= %d", "selected", 1)\n\t\t} else if n > 200 {\n\t\t\treturn fmt.Errorf("field %s item length: must be <= %d", "selected", 200)\n\t\t}\n\t}\n/ or die "selected item bounds not inserted\n";
 ' "$answer"
 
+# Likewise it does not check the items of agent.artifact `addresses`, each of which is an envelope
+# `id`, so every item is checked against the UUID pattern it emits for `artifactId`. The anchor is
+# the generated maxItems check.
+artifact="$out/agent_artifact_v1.go"
+anchor='return fmt.Errorf("field %s length: must be <= %d", "addresses", 50)'
+grep -qF "$anchor" "$artifact" || {
+  echo "generate-go.sh: anchor for the addresses item pattern not found in $artifact" >&2
+  exit 1
+}
+perl -0pi -e '
+  s/(\tif len\(plain\.Addresses\) > 50 \{\n[^\n]*\n\t\}\n)(.*?\tif matched, _ := regexp\.MatchString\((`[^`]*`), string\(plain\.ArtifactID\)\))/$1\tfor _, address := range plain.Addresses {\n\t\tif matched, _ := regexp.MatchString($3, address); !matched {\n\t\t\treturn fmt.Errorf("field %s item pattern match: must match %s", "addresses", $3)\n\t\t}\n\t}\n$2/s or die "addresses item pattern not inserted\n";
+' "$artifact"
+
 (cd "$out" && gofmt -w .)
