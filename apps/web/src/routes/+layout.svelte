@@ -12,6 +12,7 @@
   import { invalidateAll } from '$app/navigation';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpMissionControl } from '#lib/api/mission-control.ts';
+  import { HttpPresenceSettings } from '#lib/api/presence/presence-settings.ts';
   import { HttpSummarySettings } from '#lib/api/summaries/summary-settings.ts';
   import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
   import { setLiveEventStream } from '#lib/live/live-event-stream-context.ts';
@@ -22,6 +23,9 @@
   import { setNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { NeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection.ts';
   import { setNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import { setAwayPreference } from '#lib/presence/away-preference.ts';
+  import { BrowserAwayPreferenceSvelte } from '#lib/presence/browser-away-preference.svelte.ts';
+  import { PresenceLiveEvents } from '#lib/presence/presence-live-events.ts';
   import { BrowserSummaryPreferenceSvelte } from '#lib/summaries/browser-summary-preference.svelte.ts';
   import { setSummaryPreference } from '#lib/summaries/summary-preference.ts';
   import { HttpTimeZoneStore } from '#lib/time-zone/time-zone-store.ts';
@@ -69,6 +73,11 @@
   const summaryPreference = new BrowserSummaryPreferenceSvelte();
   setSummaryPreference(summaryPreference);
 
+  const awayPreference = new BrowserAwayPreferenceSvelte({
+    client: HttpPresenceSettings.inBrowser({ baseUrl: API_BASE_URL }),
+  });
+  setAwayPreference(awayPreference);
+
   const signedIn = $derived(data.viewer !== null);
 
   $effect(() => {
@@ -91,6 +100,21 @@
       ],
       refresh: () => invalidateAll(),
     }).start();
+  });
+
+  $effect(() => {
+    if (!signedIn) return;
+    return liveEvents.subscribe({
+      definition: PresenceLiveEvents.UPDATED,
+      onEvent: (presence) => awayPreference.apply(presence),
+      onOpen: ({ reconnected }) => {
+        if (reconnected) void awayPreference.refresh();
+      },
+    });
+  });
+
+  $effect(() => {
+    awayPreference.follow({ signedIn });
   });
 
   onMount(() => {
