@@ -10,6 +10,7 @@ import { CloseCases } from '#src/questions/__tests__/support/cases/close-cases.t
 import { DeliveryCases } from '#src/questions/__tests__/support/cases/delivery-cases.ts';
 import { RecordCases } from '#src/questions/__tests__/support/cases/record-cases.ts';
 import type { AgentQuestionRepositorySubject } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
+import { ItemCases } from '#src/questions/__tests__/support/cases/item-cases.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -52,6 +53,7 @@ for (const subject of [postgres, inMemory]) {
   AnswerCases.define(subject);
   CloseCases.define(subject);
   CancelSessionCases.define(subject);
+  ItemCases.define(subject);
   ClaimCases.define(subject);
   DeliveryCases.define(subject);
 }

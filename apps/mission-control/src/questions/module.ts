@@ -17,12 +17,17 @@ import {
   type AgentQuestionIntakeRepository,
   DrizzleAgentQuestionIntakeRepository,
 } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
+import {
+  type AgentQuestionClosingRepository,
+  DrizzleAgentQuestionClosingRepository,
+} from '#src/questions/repositories/agent-question-closing/agent-question-closing-repository.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import { PublishingAgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
 
 const questionsModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   intake: z.custom<AgentQuestionIntakeRepository>(),
+  closing: z.custom<AgentQuestionClosingRepository>(),
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });
@@ -30,7 +35,10 @@ const questionsModulePropsSchema = z.object({
 /**
  * Questions agents ask people: `POST /api/agents/:reporterName/mailbox` takes the `agent.question`
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
- * session's Needs you item, which `GET /api/needs-you` lists with the full question as `ask`.
+ * session's Needs you item, which `GET /api/needs-you` lists with the full question as `ask`. The same
+ * route takes the `agent.answer` an agent sends when it got its answer in the terminal or withdrew
+ * the question, and closes the question and its item. A session that ends or is lost cancels its
+ * open questions.
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -41,6 +49,7 @@ export class QuestionsModule implements HttpModule {
       authentication: props.authentication,
       ingest: new PublishingAgentQuestionIngest({
         intake: props.intake,
+        closing: props.closing,
         liveEvents: props.liveEvents,
         principals: props.principals,
       }),
@@ -57,13 +66,22 @@ export class QuestionsModule implements HttpModule {
     liveEvents: LiveEvents;
   }): QuestionsModule {
     const { database } = props;
+    const questions = new DrizzleAgentQuestionRepository({ database });
+    const items = new DrizzleNeedsYouItemRepository({ database });
+    const questionItems = new DrizzleNeedsYouItemQuestions({ database });
     return new QuestionsModule({
       authentication: props.auth.agentAuthentication,
       intake: new DrizzleAgentQuestionIntakeRepository({
         database,
-        questions: new DrizzleAgentQuestionRepository({ database }),
-        items: new DrizzleNeedsYouItemRepository({ database }),
-        questionItems: new DrizzleNeedsYouItemQuestions({ database }),
+        questions,
+        items,
+        questionItems,
+      }),
+      closing: new DrizzleAgentQuestionClosingRepository({
+        database,
+        questions,
+        items,
+        questionItems,
       }),
       liveEvents: props.liveEvents,
       principals: new DrizzleServicePrincipalRepository({ database }),

@@ -48,7 +48,13 @@ export interface AgentQuestionRepository {
   findForPrincipal(
     id: string,
     principalId: string,
+    transaction?: DatabaseExecutor | undefined,
   ): Promise<AgentQuestionRecord | null>;
+  /** Whether any question linked to the Needs you item is still open. Runs on `transaction` when given. */
+  hasOpenForItem(
+    needsYouItemId: string,
+    transaction?: DatabaseExecutor | undefined,
+  ): Promise<boolean>;
   /** Records a person's answer given in Dash, only while the question is open. */
   answer(
     id: string,
@@ -61,6 +67,7 @@ export interface AgentQuestionRepository {
     outcome: 'answered' | 'withdrawn',
     answeredIn: 'terminal',
     answer?: AgentAnswer,
+    transaction?: DatabaseExecutor | undefined,
   ): Promise<QuestionTransitionResult>;
   /** Closes an open question Dash cancelled, which was answered nowhere. */
   close(
@@ -68,10 +75,11 @@ export interface AgentQuestionRepository {
     outcome: 'cancelled',
     answeredIn: null,
   ): Promise<QuestionTransitionResult>;
-  /** Cancels every open question of the principal's session, and answers the ones it cancelled. */
+  /** Cancels every open question of the principal's session, and answers the ones it cancelled. Runs on `transaction` when given. */
   cancelSession(
     principalId: string,
     sessionId: string,
+    transaction?: DatabaseExecutor | undefined,
   ): Promise<AgentQuestionRecord[]>;
   /** The principal's questions answered in Dash and not yet delivered, oldest first and at most `agentQuestionClaimLimit`. It changes nothing, so a question not acknowledged comes back on the next claim. */
   claimAnswered(principalId: string): Promise<AgentQuestionRecord[]>;
@@ -143,17 +151,27 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   async findForPrincipal(
     id: string,
     principalId: string,
+    transaction?: DatabaseExecutor | undefined,
   ): Promise<AgentQuestionRecord | null> {
-    const [row] = await this.database.orm
-      .select()
+    const found = await this.findOn(transaction ?? this.database.orm, id);
+    return found?.principalId === principalId ? found : null;
+  }
+
+  async hasOpenForItem(
+    needsYouItemId: string,
+    transaction?: DatabaseExecutor | undefined,
+  ): Promise<boolean> {
+    const [row] = await (transaction ?? this.database.orm)
+      .select({ id: agentQuestionTable.id })
       .from(agentQuestionTable)
       .where(
         and(
-          eq(agentQuestionTable.id, id),
-          eq(agentQuestionTable.reportedBy, principalId),
+          eq(agentQuestionTable.needsYouItemId, needsYouItemId),
+          eq(agentQuestionTable.status, 'open'),
         ),
-      );
-    return row === undefined ? null : AgentQuestionRows.record(row);
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   async answer(
@@ -178,7 +196,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
         ),
       )
       .returning();
-    return this.transitionResult(id, row);
+    return this.transitionResult(this.database.orm, id, row);
   }
 
   close(
@@ -186,6 +204,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     outcome: 'answered' | 'withdrawn',
     answeredIn: 'terminal',
     answer?: AgentAnswer,
+    transaction?: DatabaseExecutor | undefined,
   ): Promise<QuestionTransitionResult>;
   close(
     id: string,
@@ -197,9 +216,10 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     outcome: AgentQuestionOutcome,
     answeredIn: 'terminal' | null,
     answer?: AgentAnswer,
+    transaction?: DatabaseExecutor | undefined,
   ): Promise<QuestionTransitionResult> {
     const now = new Date();
-    const [row] = await this.database.orm
+    const [row] = await (transaction ?? this.database.orm)
       .update(agentQuestionTable)
       .set({
         status: outcome,
@@ -215,14 +235,15 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
         ),
       )
       .returning();
-    return this.transitionResult(id, row);
+    return this.transitionResult(transaction ?? this.database.orm, id, row);
   }
 
   async cancelSession(
     principalId: string,
     sessionId: string,
+    transaction?: DatabaseExecutor | undefined,
   ): Promise<AgentQuestionRecord[]> {
-    const rows = await this.database.orm
+    const rows = await (transaction ?? this.database.orm)
       .update(agentQuestionTable)
       .set({ status: 'cancelled', closedAt: new Date() })
       .where(
@@ -293,6 +314,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   }
 
   private async transitionResult(
+    executor: DatabaseExecutor,
     id: string,
     changed: typeof agentQuestionTable.$inferSelect | undefined,
   ): Promise<QuestionTransitionResult> {
@@ -300,7 +322,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
       return { kind: 'changed', question: AgentQuestionRows.record(changed) };
     }
 
-    const current = await this.find(id);
+    const current = await this.findOn(executor, id);
     if (current === null) {
       return { kind: 'not_found' };
     }

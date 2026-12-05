@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import {
   afterAll,
   beforeAll,
@@ -37,6 +38,7 @@ class Reporting {
         repository: new InMemoryNeedsYouItems(),
         liveEvents,
         principals: { find: vi.fn().mockResolvedValue(null) },
+        questions: new RecordedSessionQuestions(),
       }),
       summaries: this.summaries,
     });

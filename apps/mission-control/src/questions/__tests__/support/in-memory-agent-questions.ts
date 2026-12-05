@@ -83,6 +83,14 @@ export class InMemoryAgentQuestions implements AgentQuestionRepository {
     return question?.principalId === principalId ? question : null;
   }
 
+  async hasOpenForItem(needsYouItemId: string): Promise<boolean> {
+    return [...this.stored.values()].some(
+      (question) =>
+        question.needsYouItemId === needsYouItemId &&
+        question.status === 'open',
+    );
+  }
+
   async answer(
     id: string,
     answer: AgentAnswer,

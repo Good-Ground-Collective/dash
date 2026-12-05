@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
@@ -63,6 +64,7 @@ export class PushDeliveryFixture {
       repository: this.items,
       liveEvents: this.liveEvents,
       principals,
+      questions: new RecordedSessionQuestions(),
     });
     this.registerWatchdog(principals);
     this.publisher = DBOS.registerWorkflow(
@@ -130,6 +132,7 @@ export class PushDeliveryFixture {
       reportedBy: reporterId,
       opened: [item],
       resolved: [],
+      cancelled: [],
     });
     return item;
   }
@@ -145,6 +148,7 @@ export class PushDeliveryFixture {
       reportedBy: reporterId,
       opened: [],
       resolved,
+      cancelled: [],
     });
   }
 
@@ -213,6 +217,7 @@ export class PushDeliveryFixture {
           repository: this.items,
           liveEvents: this.liveEvents,
           principals,
+          questions: new RecordedSessionQuestions(),
         }),
       }),
     });

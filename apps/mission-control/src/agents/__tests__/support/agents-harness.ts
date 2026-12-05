@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
@@ -293,6 +294,7 @@ export class AgentsHarness {
           liveEvents,
           principals: accounts.repository,
           summaries: new RecordedSessionSummaryRequests(),
+          sessionQuestions: new RecordedSessionQuestions(),
         }),
       ],
     }).build();

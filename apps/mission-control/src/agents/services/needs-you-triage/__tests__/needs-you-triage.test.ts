@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionId } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
@@ -12,6 +13,7 @@ import {
 } from '#src/agents/__tests__/support/watchdog-scenario.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 beforeEach(() => {
@@ -32,6 +34,7 @@ describe('Needs you owner lookup', () => {
       repository: new InMemoryNeedsYouItems(),
       liveEvents,
       principals: { find },
+      questions: new RecordedSessionQuestions(),
     });
     await scenario.hear({ seq: 1 });
     const [working] = await scenario.records.listUpdatedSince({
@@ -91,6 +94,23 @@ class ReasonRig {
     await this.triage.triage({ state, transaction: null });
   }
 
+  /** Triages what the heartbeat moved forward and announces it. */
+  async announceHeard(
+    payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
+  ): Promise<void> {
+    await this.scenario.hear(payload);
+    const states = await this.scenario.records.listUpdatedSince({
+      since: new Date(0),
+    });
+    const state = states.find(
+      ({ agentId }) => agentId === (payload.agentId ?? null),
+    );
+    if (state === undefined) throw new Error('Missing session');
+    await this.triage.announce(
+      await this.triage.triage({ state, transaction: null }),
+    );
+  }
+
   reasons(): string[] {
     return [...this.scenario.needsYouItems.resolvedReasons.values()];
   }
@@ -104,6 +124,7 @@ class ReasonRig {
         repository: scenario.needsYouItems,
         liveEvents: new InProcessLiveEvents(),
         principals: owners,
+        questions: scenario.sessionQuestions,
       }),
     });
   }
@@ -169,5 +190,80 @@ describe('Needs you triage resolved reasons', () => {
     await rig.hear({ seq: 2, status: 'working' });
 
     expect(rig.reasons()).toEqual(['session_lost', 'resumed']);
+  });
+});
+
+const askedQuestion = {
+  questionId: '00000000-0000-4000-8000-0000000000c1',
+  sessionId,
+  needsYouItemId: '00000000-0000-4000-8000-0000000000d1',
+};
+
+describe('Needs you triage session questions', () => {
+  it.each(['complete', 'failed', 'error'] as const)(
+    'cancels the session’s open questions in the same transaction when the session ends %s, and announces them to the owner',
+    async (status) => {
+      const rig = await ReasonRig.open();
+      const { sessionQuestions } = rig.scenario;
+      sessionQuestions.open.set(`${reportedBy}/${sessionId}`, [askedQuestion]);
+      // SAFETY: the in-memory repositories ignore the transaction handle, so an empty object stands for it.
+      const transaction = {} as DatabaseExecutor;
+      await rig.scenario.hear({ seq: 1, status });
+      const [state] = await rig.scenario.records.listUpdatedSince({
+        since: new Date(0),
+      });
+      if (state === undefined) throw new Error('Missing session');
+
+      const outcome = await rig.triage.triage({ state, transaction });
+      await rig.triage.announce(outcome);
+
+      expect(outcome.cancelled).toEqual([askedQuestion]);
+      expect(sessionQuestions.cancelCalls).toEqual([
+        { principalId: reportedBy, sessionId, transaction },
+      ]);
+      expect(sessionQuestions.announced).toEqual([
+        { ownerUserId: reporterOwnerId, cancelled: [askedQuestion] },
+      ]);
+    },
+  );
+
+  it.each([
+    ['a heartbeat that leaves the session working', { seq: 1 }],
+    [
+      'a subagent that ends',
+      { seq: 1, agentId: 'plan-1', status: 'complete' as const },
+    ],
+  ])('leaves the session’s questions open on %s', async (_label, payload) => {
+    const rig = await ReasonRig.open();
+
+    await rig.announceHeard(payload);
+
+    expect(rig.scenario.sessionQuestions.cancelCalls).toEqual([]);
+    expect(rig.scenario.sessionQuestions.announced).toEqual([]);
+  });
+
+  it('cancels the session’s open questions when the watchdog marks it lost, and announces them', async () => {
+    const rig = await ReasonRig.open();
+    const { sessionQuestions } = rig.scenario;
+    await rig.hear({ seq: 1 });
+    sessionQuestions.open.set(`${reportedBy}/${sessionId}`, [askedQuestion]);
+
+    await rig.scenario.sweepAfter(31);
+
+    expect(sessionQuestions.cancelCalls).toMatchObject([
+      { principalId: reportedBy, sessionId },
+    ]);
+    expect(sessionQuestions.announced).toEqual([
+      { ownerUserId: reporterOwnerId, cancelled: [askedQuestion] },
+    ]);
+  });
+
+  it('announces no question close for a lost session that had no open questions', async () => {
+    const rig = await ReasonRig.open();
+    await rig.hear({ seq: 1 });
+
+    await rig.scenario.sweepAfter(31);
+
+    expect(rig.scenario.sessionQuestions.announced).toEqual([]);
   });
 });

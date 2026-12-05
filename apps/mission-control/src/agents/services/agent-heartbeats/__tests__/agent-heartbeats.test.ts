@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { viewer } from '#src/agents/__tests__/support/needs-you-viewer.ts';
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
@@ -20,6 +21,7 @@ describe('CallerCheckedAgentHeartbeats announcement failures', () => {
       repository: needsYouItems,
       liveEvents,
       principals: { find },
+      questions: new RecordedSessionQuestions(),
     });
     const heartbeats = new CallerCheckedAgentHeartbeats({
       repository: records,
@@ -67,6 +69,7 @@ describe('CallerCheckedAgentHeartbeats carrying the caller hue', () => {
         repository: new InMemoryNeedsYouItems(),
         liveEvents,
         principals: { find: vi.fn().mockResolvedValue(null) },
+        questions: new RecordedSessionQuestions(),
       }),
       summaries: new RecordedSessionSummaryRequests(),
     });

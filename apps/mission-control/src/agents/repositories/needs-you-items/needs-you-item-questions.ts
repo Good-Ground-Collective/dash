@@ -1,7 +1,8 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import type { NeedsYouResolvedReason } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
@@ -20,6 +21,12 @@ export interface NeedsYouItemQuestions {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem | null>;
+  /** Resolves the open `needs_input` item with this id for `reason`, and answers it, or `null` when it is not open or is of another kind. Runs on `transaction` when given. */
+  resolve(props: {
+    id: string;
+    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
 }
@@ -54,6 +61,27 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
           isNull(needsYouItemTable.resolvedAt),
         ),
       );
+    const [item] = await NeedsYouItemSessions.itemsOf({ executor, rows });
+    return item ?? null;
+  }
+
+  async resolve(props: {
+    id: string;
+    reason: NeedsYouResolvedReason;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem | null> {
+    const executor = props.transaction ?? this.database.orm;
+    const rows = await executor
+      .update(needsYouItemTable)
+      .set({ resolvedAt: sql`now()`, resolvedReason: props.reason })
+      .where(
+        and(
+          eq(needsYouItemTable.id, props.id),
+          eq(needsYouItemTable.kind, 'needs_input'),
+          isNull(needsYouItemTable.resolvedAt),
+        ),
+      )
+      .returning();
     const [item] = await NeedsYouItemSessions.itemsOf({ executor, rows });
     return item ?? null;
   }

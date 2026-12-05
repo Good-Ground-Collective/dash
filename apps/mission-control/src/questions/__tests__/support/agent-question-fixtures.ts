@@ -64,6 +64,18 @@ export class AgentQuestionFixtures {
     };
   }
 
+  /** An `agent.answer` an agent sends for a question it got answered in the terminal, or withdrew when `outcome` says so, with parts of its payload replaced where a test needs it. */
+  static terminalMessage(
+    questionId: string,
+    changes: Partial<AgentAnswer['payload']> = {},
+  ): AgentAnswer {
+    return AgentQuestionFixtures.answerMessage(questionId, {
+      answeredIn: 'terminal',
+      answers: [],
+      ...changes,
+    });
+  }
+
   /** An `agent.answer` message answered in Dash, with parts of its payload replaced where a test needs it. */
   static answerMessage(
     questionId: string,
