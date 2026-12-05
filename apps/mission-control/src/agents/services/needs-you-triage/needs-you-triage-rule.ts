@@ -2,12 +2,12 @@ import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbe
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { NeedsYouResolvedReason } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
 
-/** What a rule wants done to Needs you for the session state it was shown. A resolve says why, which the item keeps. */
+/** What a rule wants done to Needs you for the session state it was shown. A resolve says why, which the item keeps. The scope `unasked-row` is `row` for an item that no open agent question is linked to: an item still asking one is left open. */
 export type NeedsYouDecision =
   | { action: 'open'; question: AgentHeartbeatQuestion | null }
   | {
       action: 'resolve';
-      scope: 'row' | 'session' | 'stopped';
+      scope: 'row' | 'unasked-row' | 'session' | 'stopped';
       reason: NeedsYouResolvedReason;
     };
 

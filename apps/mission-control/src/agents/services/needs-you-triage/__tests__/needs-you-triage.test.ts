@@ -193,6 +193,62 @@ describe('Needs you triage resolved reasons', () => {
   });
 });
 
+describe('Needs you triage items that still ask a question', () => {
+  async function askedItem(rig: ReasonRig): Promise<string> {
+    await rig.hear({ seq: 1 });
+    const item = await rig.scenario.needsYouItems.open({
+      reportedBy,
+      sessionId,
+      agentId: null,
+      question: null,
+      kind: 'needs_input',
+    });
+    if (item === null) throw new Error('Missing item');
+    rig.scenario.sessionQuestions.askedItems.add(item.id);
+    return item.id;
+  }
+
+  it('leaves the item open when a heartbeat is no longer asking', async () => {
+    const rig = await ReasonRig.open();
+    await askedItem(rig);
+
+    await rig.hear({ seq: 2, status: 'working' });
+
+    expect(rig.reasons()).toEqual([]);
+  });
+
+  it('resolves the item as session ended when the session ends, whatever is asked', async () => {
+    const rig = await ReasonRig.open();
+    await askedItem(rig);
+
+    await rig.hear({ seq: 2, status: 'complete' });
+
+    expect(rig.reasons()).toEqual(['session_ended']);
+  });
+
+  it('keeps the item and its questions when the session is lost, and opens no stopped item beside it', async () => {
+    const rig = await ReasonRig.open();
+    const itemId = await askedItem(rig);
+    const { sessionQuestions } = rig.scenario;
+    sessionQuestions.open.set(`${reportedBy}/${sessionId}`, [
+      {
+        questionId: '00000000-0000-4000-8000-0000000000c2',
+        sessionId,
+        needsYouItemId: itemId,
+      },
+    ]);
+
+    await rig.scenario.sweepAfter(31);
+
+    expect(rig.reasons()).toEqual([]);
+    expect(sessionQuestions.cancelCalls).toMatchObject([{ sparing: [itemId] }]);
+    expect(sessionQuestions.announced).toEqual([]);
+    expect(rig.scenario.needsYouItems.items.map((item) => item.kind)).toEqual([
+      'needs_input',
+    ]);
+  });
+});
+
 const askedQuestion = {
   questionId: '00000000-0000-4000-8000-0000000000c1',
   sessionId,

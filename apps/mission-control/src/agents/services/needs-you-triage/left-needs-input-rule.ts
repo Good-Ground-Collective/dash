@@ -5,7 +5,7 @@ import type {
   NeedsYouTriageRule,
 } from '#src/agents/services/needs-you-triage/needs-you-triage-rule.ts';
 
-/** A heartbeat that is no longer asking for input resolves that session or subagent's item, as answered unless the session itself has ended. */
+/** A heartbeat that is no longer asking for input resolves that session or subagent's item as `answered`, unless a mailbox question linked to the item is still open: that item stays until its last question closes. When the session itself has ended its item resolves as `session_ended` whatever is asked. */
 export class LeftNeedsInputRule implements NeedsYouTriageRule {
   decide(state: AgentSessionState): NeedsYouDecision | null {
     if (state.status === 'question') {
@@ -13,10 +13,9 @@ export class LeftNeedsInputRule implements NeedsYouTriageRule {
     }
     const ended =
       state.agentId === null && endingStatuses.includes(state.status);
-    return {
-      action: 'resolve',
-      scope: 'row',
-      reason: ended ? 'session_ended' : 'answered',
-    };
+    if (ended) {
+      return { action: 'resolve', scope: 'row', reason: 'session_ended' };
+    }
+    return { action: 'resolve', scope: 'unasked-row', reason: 'answered' };
   }
 }

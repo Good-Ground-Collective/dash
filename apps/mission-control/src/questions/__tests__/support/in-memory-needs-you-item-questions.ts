@@ -33,6 +33,19 @@ export class InMemoryNeedsYouItemQuestions implements NeedsYouItemQuestions {
     return found ?? null;
   }
 
+  async lockOpenOfSession(props: {
+    reportedBy: string;
+    sessionId: string;
+  }): Promise<AgentNeedsYouItem[]> {
+    return this.items.items.filter(
+      (item): item is AgentNeedsYouItem =>
+        item.kind === 'needs_input' &&
+        item.resolvedAt === null &&
+        item.reportedBy === props.reportedBy &&
+        item.sessionId === props.sessionId,
+    );
+  }
+
   async lockItem(props: { id: string }): Promise<AgentNeedsYouItem | null> {
     return (
       this.items.items

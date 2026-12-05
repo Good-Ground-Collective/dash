@@ -37,14 +37,14 @@ export interface HeartbeatTriageOutcome {
 }
 
 export interface NeedsYouTriage {
-  /** Runs every rule over the state a heartbeat moved forward and opens and resolves items to match, on `transaction` when given, and answers what changed without publishing it. When the rules resolve the session's items because it ended, the session's open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
+  /** Runs every rule over the state a heartbeat moved forward and opens and resolves items to match, on `transaction` when given, and answers what changed without publishing it. A heartbeat that is no longer asking leaves an item with an open agent question open. When the rules resolve the session's items because it ended, the session's open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
   triage(props: {
     state: AgentSessionState;
     transaction: DatabaseExecutor | null;
   }): Promise<HeartbeatTriageOutcome>;
   /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, and `question.closed` for each question it cancelled (`cancelled`), once they have committed, to the owner of the reporting service account. Looks nobody up when nothing changed, and publishes nothing when that account no longer exists. */
   announce(outcome: HeartbeatTriageOutcome): Promise<void>;
-  /** Resolves every open item of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. The session's open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
+  /** Resolves the open items of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. An item that still has an open agent question is left open with its question, and holds the session's slot, so no `stopped_responding` item opens beside it. The session's other open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
   sessionLost(props: {
     state: AgentSessionState;
     transaction: DatabaseExecutor | null;
@@ -119,10 +119,16 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   }): Promise<SessionLostOutcome> {
     const { state } = props;
     const transaction = props.transaction ?? undefined;
+    const asked = await this.questions.askedItemIds({
+      principalId: state.reportedBy,
+      sessionId: state.sessionId,
+      transaction: props.transaction,
+    });
     const resolved = await this.repository.resolveSession({
       reportedBy: state.reportedBy,
       sessionId: state.sessionId,
       reason: 'session_lost',
+      sparing: asked,
       transaction,
     });
     const opened = await this.repository.open({
@@ -136,6 +142,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     const cancelled = await this.questions.cancel({
       principalId: state.reportedBy,
       sessionId: state.sessionId,
+      sparing: asked,
       transaction: props.transaction,
     });
     return { reportedBy: state.reportedBy, resolved, opened, cancelled };
@@ -238,6 +245,16 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
         return this.repository.resolveOne({
           ...target,
           agentId: state.agentId,
+        });
+      case 'unasked-row':
+        return this.repository.resolveOne({
+          ...target,
+          agentId: state.agentId,
+          sparing: await this.questions.askedItemIds({
+            principalId: state.reportedBy,
+            sessionId: state.sessionId,
+            transaction: transaction ?? null,
+          }),
         });
     }
   }

@@ -23,6 +23,12 @@ export interface NeedsYouItemQuestions {
     agentId: string | null;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
+  /** Every open `needs_input` item of the session, subagents' included, locked `FOR UPDATE` until `transaction` ends, as `findOpen` locks one. Call it after `lockParent`. Runs on `transaction` when given. */
+  lockOpenOfSession(props: {
+    reportedBy: string;
+    sessionId: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem[]>;
   /** The agent item with this id as it is now, resolved or not, locked `FOR UPDATE` until `transaction` ends, or `null` when there is none. Call it after `lockParent`, so the session row lock always comes first. */
   lockItem(props: {
     id: string;
@@ -63,6 +69,28 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
       .for('update');
     const [item] = await NeedsYouItemSessions.itemsOf({ executor, rows });
     return item ?? null;
+  }
+
+  async lockOpenOfSession(props: {
+    reportedBy: string;
+    sessionId: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem[]> {
+    const executor = props.transaction ?? this.database.orm;
+    const rows = await executor
+      .select()
+      .from(needsYouItemTable)
+      .where(
+        and(
+          eq(needsYouItemTable.reportedBy, props.reportedBy),
+          eq(needsYouItemTable.sessionId, props.sessionId),
+          eq(needsYouItemTable.kind, 'needs_input'),
+          isNull(needsYouItemTable.resolvedAt),
+        ),
+      )
+      .orderBy(needsYouItemTable.id)
+      .for('update');
+    return NeedsYouItemSessions.itemsOf({ executor, rows });
   }
 
   async lockItem(props: {
