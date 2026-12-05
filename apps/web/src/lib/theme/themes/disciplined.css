@@ -138,6 +138,11 @@
   color: var(--surface);
 }
 
+:root[data-theme='disciplined'] [data-part='question-chip'] {
+  border-color: var(--line);
+  background: transparent;
+}
+
 :root[data-theme='disciplined'] .avatar {
   border: var(--border-hairline) solid var(--line);
   font-family: var(--font-display);

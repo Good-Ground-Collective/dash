@@ -1,3 +1,4 @@
+import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import type {
   AgentNeedsYouItem,
   JiraDueNeedsYouItem,
@@ -31,6 +32,39 @@ export class SampleNeedsYouItems {
       sessionSummary: null,
       openedAt: new Date(props.openedAt),
       resolvedAt: null,
+    };
+  }
+
+  /** An open item whose agent asked a full question through its mailbox. */
+  static question(props: {
+    id: string;
+    openedAt: string;
+    answerable?: boolean;
+    context?: string;
+    links?: NeedsYouAsk['links'];
+    questions?: NeedsYouAsk['questions'];
+  }): AgentNeedsYouItem & { ask: NeedsYouAsk } {
+    return {
+      ...SampleNeedsYouItems.open(props),
+      ask: {
+        context: props.context ?? 'Two calls before I build the list.',
+        links: props.links,
+        questions: props.questions ?? [
+          {
+            question: 'Which layout?',
+            header: 'Layout',
+            multiSelect: false,
+            options: [
+              { label: 'Table', description: 'Dense', preview: 'a | b' },
+              { label: 'Cards' },
+            ],
+            recommended: 'Table',
+          },
+        ],
+        blocking: true,
+        questionId: 'c0000000-0000-4000-8000-000000000001',
+        answerable: props.answerable ?? true,
+      },
     };
   }
 
