@@ -48,10 +48,7 @@ const questionsModulePropsSchema = z.object({
     z.custom<
       Pick<
         AgentQuestionRepository,
-        | 'answer'
-        | 'claimAnswered'
-        | 'markDelivered'
-        | 'listOpenForNeedsYouItem'
+        'answer' | 'claimAnswered' | 'markDelivered' | 'listOpenForNeedsYouItem'
       >
     >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
