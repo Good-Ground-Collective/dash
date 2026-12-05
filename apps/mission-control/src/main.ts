@@ -254,7 +254,7 @@ const platform = new PlatformModule({
       servicePrincipals,
       config,
     }),
-    QuestionsModule.on({ database, auth, liveEvents }),
+    QuestionsModule.on({ database, auth, liveEvents, config }),
   ],
   workflowModules: [
     agents,

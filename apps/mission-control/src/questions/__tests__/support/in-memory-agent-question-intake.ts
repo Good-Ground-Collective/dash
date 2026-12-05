@@ -2,7 +2,6 @@ import type { AgentQuestion } from '@good-ground-collective/agentic-communicatio
 import { z } from 'zod';
 
 import type { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
-import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-items/needs-you-item-asks.ts';
 import type { AgentQuestionIntakeResult } from '#src/questions/contracts/agent-question-intake-result.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
@@ -14,7 +13,7 @@ const inMemoryAgentQuestionIntakePropsSchema = z.object({
   items: z.custom<InMemoryNeedsYouItems>(),
 });
 
-/** Question intake over in-memory records, which need no transaction. Items it links also show their ask in the in-memory Needs you listing, as the Drizzle listing joins it. */
+/** Question intake over in-memory records, which need no transaction. */
 export class InMemoryAgentQuestionIntake implements AgentQuestionIntakeRepository {
   private readonly questions: InMemoryAgentQuestions;
   private readonly items: InMemoryNeedsYouItems;
@@ -29,15 +28,11 @@ export class InMemoryAgentQuestionIntake implements AgentQuestionIntakeRepositor
     principalId: string;
     message: AgentQuestion;
   }): Promise<AgentQuestionIntakeResult> {
-    const result = await AgentQuestionLinking.link({
+    return AgentQuestionLinking.link({
       questions: this.questions,
       items: this.items,
       questionItems: new InMemoryNeedsYouItemQuestions({ items: this.items }),
       ...props,
     });
-    if (result.kind === 'recorded' && result.item !== null) {
-      this.items.asks.set(result.item.id, NeedsYouItemAsks.of(result.question));
-    }
-    return result;
   }
 }

@@ -8,6 +8,7 @@ import { CancelSessionCases } from '#src/questions/__tests__/support/cases/cance
 import { ClaimCases } from '#src/questions/__tests__/support/cases/claim-cases.ts';
 import { CloseCases } from '#src/questions/__tests__/support/cases/close-cases.ts';
 import { DeliveryCases } from '#src/questions/__tests__/support/cases/delivery-cases.ts';
+import { ItemLookupCases } from '#src/questions/__tests__/support/cases/item-lookup-cases.ts';
 import { RecordCases } from '#src/questions/__tests__/support/cases/record-cases.ts';
 import type { AgentQuestionRepositorySubject } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
@@ -54,4 +55,5 @@ for (const subject of [postgres, inMemory]) {
   CancelSessionCases.define(subject);
   ClaimCases.define(subject);
   DeliveryCases.define(subject);
+  ItemLookupCases.define(subject);
 }

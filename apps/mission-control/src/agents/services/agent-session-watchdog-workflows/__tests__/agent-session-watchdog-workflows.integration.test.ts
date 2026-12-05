@@ -113,6 +113,7 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
       open: () => Promise.reject(new Error('open failed')),
       lockParent: (props) => real.lockParent(props),
       resolveOne: (props) => real.resolveOne(props),
+      resolveItem: (props) => real.resolveItem(props),
       resolveSession: (props) => real.resolveSession(props),
       resolveStopped: (props) => real.resolveStopped(props),
       findAgentItem: (props) => real.findAgentItem(props),
@@ -124,10 +125,7 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
       retiredSince: (props) => real.retiredSince(props),
     };
 
-    const thrown = await fixture.sweepWith({
-      needsYou: failing,
-      minutes: 31,
-    });
+    const thrown = await fixture.sweepWith({ needsYou: failing, minutes: 31 });
 
     expect(thrown).toBeInstanceOf(AggregateError);
     expect(await fixture.liveness()).toEqual({ quiet: 'live' });
