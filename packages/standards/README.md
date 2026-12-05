@@ -207,6 +207,7 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 | `agentId`   | no       | Set only for a subagent                                                                                                |
 | `harness`   | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters     |
 | `links`     | no       | `{ repository?, branch?, ticket?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
+| `artifacts` | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                  |
 | `context`   | yes      | Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it asks        |
 | `questions` | yes      | One to four questions, below                                                                                           |
 | `blocking`  | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                   |
@@ -214,13 +215,13 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 
 Each entry of `questions`:
 
-| Field         | Required | What it holds                                                                               |
-| ------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `question`    | yes      | The question, complete                                                                      |
-| `header`      | yes      | A short label shown as a chip                                                               |
-| `multiSelect` | no       | `true` when more than one option can be selected. Defaults to `false`                       |
-| `options`     | yes      | Two to four `{ label, description?, preview? }`. `preview` is content to compare options by |
-| `recommended` | no       | The agent's suggested answer: one option `label` of this question                           |
+| Field         | Required | What it holds                                                                                                                                                                                                                                                                   |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `question`    | yes      | The question, complete                                                                                                                                                                                                                                                          |
+| `header`      | yes      | A short label shown as a chip                                                                                                                                                                                                                                                   |
+| `multiSelect` | no       | `true` when more than one option can be selected. Defaults to `false`                                                                                                                                                                                                           |
+| `options`     | yes      | Two to four `{ label, description?, preview?, variant? }`. `preview` is content to compare options by; `variant` is `{ artifactId, key }`, the artifact variant choosing the option picks. `key` is 1 to 32 characters of `A-Za-z0-9_-`, like `agent.artifact` `variants[].key` |
+| `recommended` | no       | The agent's suggested answer: one option `label` of this question                                                                                                                                                                                                               |
 
 The envelope's `id` is the question's ID, which an `agent.answer` refers back to, and `emittedAt` is when it was asked. The payload doesn't repeat them.
 
@@ -236,6 +237,8 @@ The envelope's `id` is the question's ID, which an `agent.answer` refers back to
 | `questions[].options[].label`       | 200 characters   |
 | `questions[].options[].description` | 500 characters   |
 | `questions[].options[].preview`     | 4,000 characters |
+| `artifacts`                         | 1 to 4 entries   |
+| `questions[].options[].variant.key` | 32 characters    |
 | `questions[].recommended`           | 200 characters   |
 | `sessionId`, `agentId`, `toolUseId` | 256 characters   |
 | `links.repository`, `links.branch`  | 256 characters   |
@@ -252,8 +255,11 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - `questions[].recommended`, when present, equals one of that question's option `label`s. An `agent.answer` likewise selects only labels the question offered.
 - Each `question` text is unique within the message, and each option `label` is unique within its question. `AskUserQuestion` requires both.
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
+- Every `variant.artifactId` is listed in `artifacts`.
+- Each artifact a question references is sent before the question or in the same batch.
+  `agent.question` is at 1.1: `artifacts` and `variant` are optional additions, so it is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`, so `agent.answer` is unchanged. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 reader strips the new fields and still reads a 1.1 message.
 
-An optional attachment field may be added later as a minor version. Readers strip fields they don't know, so a reader of `1.0` still reads such a message.
+A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 
 ## Agent answers
 

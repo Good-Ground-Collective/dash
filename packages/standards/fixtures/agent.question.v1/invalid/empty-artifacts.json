@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.1",
+  "kind": "agent.question",
+  "id": "9d2e4b6a-1c3f-4a5b-8e7d-0f1a2b3c4d5e",
+  "emittedAt": "2026-11-27T09:30:00Z",
+  "payload": {
+    "sessionId": "s",
+    "harness": "codex",
+    "context": "c",
+    "questions": [
+      {
+        "question": "q",
+        "header": "h",
+        "options": [
+          {
+            "label": "a"
+          },
+          {
+            "label": "b"
+          }
+        ]
+      }
+    ],
+    "blocking": false,
+    "artifacts": []
+  }
+}
