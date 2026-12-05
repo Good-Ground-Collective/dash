@@ -94,11 +94,13 @@ export class MissionControlRefusedKeyError extends Error {
 /** Mission Control couldn't take a batch right now: unreachable, failing, or answering something unexpected. The relay retries. */
 export class MissionControlUnavailableError extends Error {
   override name = 'MissionControlUnavailableError';
+  readonly detail: string;
 
   constructor(props: { detail: string; cause?: unknown }) {
     super(`Mission Control could not take heartbeats: ${props.detail}`, {
       cause: props.cause,
     });
+    this.detail = props.detail;
   }
 }
 

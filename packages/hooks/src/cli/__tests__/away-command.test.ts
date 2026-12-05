@@ -173,3 +173,35 @@ describe('dash-hooks away failures', () => {
     expect(ingest.presenceRoute.requests).toEqual([]);
   });
 });
+
+describe('dash-hooks away presence failures', () => {
+  it.each([
+    { word: 'on', detail: 'it could not be reached' },
+    { word: 'off', detail: 'it could not be reached' },
+    { word: 'on', detail: 'it answered HTTP 500' },
+    { word: 'off', detail: 'it answered HTTP 500' },
+  ])(
+    'names a presence failure without heartbeat wording for away $word when $detail',
+    async ({ word, detail }) => {
+      if (detail.endsWith('500')) {
+        ingest.presenceRoute.status = 500;
+      } else {
+        await ingest.stop();
+      }
+
+      const run = await AwayRun.run([word]);
+
+      expect(run.code).not.toBe(0);
+      expect(run.stdout).toBe('');
+      expect(run.stderr.trimEnd().split('\n')).toHaveLength(1);
+      expect(run.stderr.startsWith('dash-hooks away:')).toBe(true);
+      expect(run.stderr).not.toMatch(/heartbeat/i);
+      if (detail.endsWith('500')) {
+        expect(run.stderr).toContain(detail);
+      }
+      expect(await AwayRun.everythingPrinted(run)).not.toContain(
+        FakeIngest.API_KEY,
+      );
+    },
+  );
+});

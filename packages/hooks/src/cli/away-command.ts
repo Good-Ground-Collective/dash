@@ -179,10 +179,15 @@ export class AwayCommand {
       cause instanceof RelayNotConfiguredError ||
       cause instanceof RelayConfigInvalidError ||
       cause instanceof RelayConfigExposedError ||
-      cause instanceof AwayUnknownError ||
-      cause instanceof MissionControlUnavailableError
+      cause instanceof AwayUnknownError
     ) {
       process.stderr.write(`dash-hooks away: ${cause.message}\n`);
+      return;
+    }
+    if (cause instanceof MissionControlUnavailableError) {
+      process.stderr.write(
+        `dash-hooks away: Mission Control is unavailable: ${cause.detail}\n`,
+      );
       return;
     }
 
