@@ -57,6 +57,9 @@
   --bad: #b42318;
   --ok-surface: #e3f3e9;
   --warn-surface: #fbeedd;
+  --away-bg: var(--warn-surface);
+  --away-ink: var(--warn);
+  --away-edge: transparent;
   --bad-surface: #fbe4e1;
   --focus-ring: var(--ink);
   --char-amber-bg: #fde9b8;
