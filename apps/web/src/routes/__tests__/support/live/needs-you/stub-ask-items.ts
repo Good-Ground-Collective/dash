@@ -18,12 +18,11 @@ export interface StubNeedsYouAsk {
   }[];
   blocking: boolean;
   questionId: string;
-  answerable: boolean;
 }
 
 /** An agent item whose mailbox question reached Mission Control. */
 export type StubAskNeedsYouItem = StubAgentNeedsYouItem & {
-  ask: StubNeedsYouAsk;
+  asks: StubNeedsYouAsk[];
 };
 
 const layoutAsk: StubNeedsYouAsk = {
@@ -69,7 +68,6 @@ const layoutAsk: StubNeedsYouAsk = {
   ],
   blocking: true,
   questionId: 'c0000000-0000-4000-8000-000000000012',
-  answerable: true,
 };
 
 const bannerAsk: StubNeedsYouAsk = {
@@ -86,7 +84,6 @@ const bannerAsk: StubNeedsYouAsk = {
   ],
   blocking: false,
   questionId: 'c0000000-0000-4000-8000-000000000013',
-  answerable: true,
 };
 
 const repeatedAsk: StubNeedsYouAsk = {
@@ -110,7 +107,20 @@ const repeatedAsk: StubNeedsYouAsk = {
   ],
   blocking: false,
   questionId: 'c0000000-0000-4000-8000-000000000016',
-  answerable: true,
+};
+
+const newerAsk: StubNeedsYouAsk = {
+  context: 'One more thing, asked after the layout.',
+  questions: [
+    {
+      question: 'Ship the table behind a flag?',
+      header: 'Flag',
+      multiSelect: false,
+      options: [{ label: 'Yes' }, { label: 'No' }],
+    },
+  ],
+  blocking: true,
+  questionId: 'c0000000-0000-4000-8000-000000000018',
 };
 
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
@@ -143,11 +153,25 @@ const sessions = [
     hue: 'teal',
     machine: 'mac-mini',
   },
+  {
+    reportedBy,
+    sessionId: 'session-ask-many-18',
+    reporterName: 'finch',
+    benchId: 'mac-mini',
+    harness: 'claude-code',
+    hue: 'teal',
+    machine: 'mac-mini',
+  },
 ] satisfies StubSession[];
 
 /** The Needs you items whose agent sent a full question, by the name tests open them with. */
 export class StubAskItems {
-  static readonly NAMES = ['ask-layout', 'ask-banner', 'ask-repeat'] as const;
+  static readonly NAMES = [
+    'ask-layout',
+    'ask-banner',
+    'ask-repeat',
+    'ask-many',
+  ] as const;
 
   /** The session behind an ask item, `null` for any other session. */
   static sessionOf(sessionId: string): StubSession | null {
@@ -168,21 +192,28 @@ export class StubAskItems {
         id: 'b0000000-0000-4000-8000-000000000014',
         agentId: 'otter',
         text: 'Which layout should the Benches page use for sessions?',
-        ask: layoutAsk,
+        asks: [layoutAsk],
       },
       'ask-banner': {
         sessionId: 'session-ask-banner-13',
         id: 'b0000000-0000-4000-8000-000000000015',
         agentId: 'heron',
         text: 'Call it .github/merge-policy.yml?',
-        ask: bannerAsk,
+        asks: [bannerAsk],
       },
       'ask-repeat': {
         sessionId: 'session-ask-repeat-16',
         id: 'b0000000-0000-4000-8000-000000000017',
         agentId: 'wren',
         text: 'Which one?',
-        ask: repeatedAsk,
+        asks: [repeatedAsk],
+      },
+      'ask-many': {
+        sessionId: 'session-ask-many-18',
+        id: 'b0000000-0000-4000-8000-000000000019',
+        agentId: 'finch',
+        text: 'Ship the table behind a flag?',
+        asks: [newerAsk, layoutAsk],
       },
     }[name];
     const { sessionId } = asked;
@@ -195,7 +226,7 @@ export class StubAskItems {
       agentId: asked.agentId,
       kind: 'needs_input',
       question: { text: asked.text },
-      ask: structuredClone(asked.ask),
+      asks: structuredClone(asked.asks),
       where: {
         harness: session?.harness ?? 'claude-code',
         machine: session?.machine ?? null,

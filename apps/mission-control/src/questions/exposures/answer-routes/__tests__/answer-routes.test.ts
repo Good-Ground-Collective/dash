@@ -278,7 +278,7 @@ describe('POST /api/needs-you/:id/answer a session with several questions', () =
 
     expect(first.statusCode).toBe(200);
     expect(await served.openNeedsYou()).toMatchObject([
-      { id: itemId, ask: { questionId: questionId, answerable: true } },
+      { id: itemId, asks: [{ questionId: questionId }] },
     ]);
     expect(served.published.map((event) => event.type)).toEqual([
       'question.closed',

@@ -1,17 +1,37 @@
+import { randomUUID } from 'node:crypto';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   bench,
   otherBench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { AnswerHandoffRequests } from '#src/questions/__tests__/support/answer-handoff-requests.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
 
 let served: QuestionsHarness;
+let handoff: AnswerHandoffRequests;
+let adaKey: string;
+let graceKey: string;
+let adaId: string;
+let graceId: string;
 
 beforeEach(async () => {
   served = await QuestionsHarness.start();
   await served.useBenchKey(bench);
+  handoff = new AnswerHandoffRequests({ served });
+  adaKey = served.benchKey();
+  const graceCookie = await served.accounts.signIn({
+    email: 'grace@example.com',
+  });
+  const created = await served.accounts.createAccount({
+    cookie: graceCookie,
+    account: otherBench,
+  });
+  graceKey = `Bearer ${created.apiKey.secret}`;
+  adaId = served.accounts.personIdOf({ email: 'ada@example.com' });
+  graceId = served.accounts.personIdOf({ email: 'grace@example.com' });
 });
 
 afterEach(async () => {
@@ -137,7 +157,7 @@ describe('POST /api/agents/:reporterName/mailbox idempotency', () => {
 
     const response = await served.deliver({
       reporterName: 'other-laptop',
-      authorization: await served.authorizationFor(otherBench),
+      authorization: graceKey,
       messages: [message],
     });
 
@@ -146,5 +166,156 @@ describe('POST /api/agents/:reporterName/mailbox idempotency', () => {
     });
     expect(served.questions.size()).toBe(1);
     expect(served.openedEvents()).toHaveLength(1);
+  });
+});
+
+describe('GET /api/agents/:reporterName/mailbox/answers order, scoping and limit', () => {
+  it('returns the oldest answers first', async () => {
+    const ids: string[] = [];
+    for (let count = 0; count < 3; count += 1) {
+      ids.push(
+        await handoff.answered({
+          reporterName: 'seth-laptop',
+          authorization: adaKey,
+          userId: adaId,
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    const response = await handoff.fetch({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+    });
+
+    expect(AnswerHandoffRequests.questionIdsOf(response)).toEqual(ids);
+  });
+
+  it('never returns another key’s answers, even for the same reporter name', async () => {
+    const adas = await handoff.answered({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      userId: adaId,
+    });
+    const graces = await handoff.answered({
+      reporterName: 'seth-laptop',
+      authorization: graceKey,
+      userId: graceId,
+    });
+
+    const forAda = await handoff.fetch({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+    });
+    const forGrace = await handoff.fetch({
+      reporterName: 'seth-laptop',
+      authorization: graceKey,
+    });
+
+    expect(AnswerHandoffRequests.questionIdsOf(forAda)).toEqual([adas]);
+    expect(AnswerHandoffRequests.questionIdsOf(forGrace)).toEqual([graces]);
+  });
+
+  it('returns no more than 100 answers', async () => {
+    for (let count = 0; count < 101; count += 1) {
+      await handoff.answered({
+        reporterName: 'seth-laptop',
+        authorization: adaKey,
+        userId: adaId,
+      });
+    }
+
+    const response = await handoff.fetch({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+    });
+
+    expect(response.body['answers']).toHaveLength(100);
+  });
+});
+
+describe('POST /api/agents/:reporterName/mailbox/answers/ack delivery', () => {
+  it('delivers acknowledged answers, which are not fetched again', async () => {
+    const kept = await handoff.answered({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      userId: adaId,
+    });
+    const acknowledged = await handoff.answered({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      userId: adaId,
+    });
+
+    const ack = await handoff.acknowledge({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      body: { questionIds: [acknowledged] },
+    });
+    const fetched = await handoff.fetch({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+    });
+
+    expect(ack).toEqual({
+      statusCode: 200,
+      body: { delivered: [acknowledged], ignoredIds: [] },
+    });
+    expect(AnswerHandoffRequests.questionIdsOf(fetched)).toEqual([kept]);
+    expect(await served.questions.find(acknowledged)).toMatchObject({
+      status: 'delivered',
+    });
+  });
+});
+
+describe('POST /api/agents/:reporterName/mailbox/answers/ack ignored ids', () => {
+  it('ignores an id acknowledged twice, unknown, or another key’s', async () => {
+    const mine = await handoff.answered({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      userId: adaId,
+    });
+    const graces = await handoff.answered({
+      reporterName: 'seth-laptop',
+      authorization: graceKey,
+      userId: graceId,
+    });
+    const unknown = randomUUID();
+    await handoff.acknowledge({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      body: { questionIds: [mine] },
+    });
+
+    const ack = await handoff.acknowledge({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      body: { questionIds: [mine, graces, unknown] },
+    });
+
+    expect(ack.body).toEqual({
+      delivered: [],
+      ignoredIds: [mine, graces, unknown],
+    });
+    expect(await served.questions.find(graces)).toMatchObject({
+      status: 'answered',
+    });
+  });
+
+  it('ignores an open question', async () => {
+    const message = question();
+    await served.deliver({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      messages: [message],
+    });
+
+    const ack = await handoff.acknowledge({
+      reporterName: 'seth-laptop',
+      authorization: adaKey,
+      body: { questionIds: [message.id] },
+    });
+
+    expect(ack.body).toEqual({ delivered: [], ignoredIds: [message.id] });
   });
 });

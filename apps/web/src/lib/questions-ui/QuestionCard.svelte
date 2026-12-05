@@ -1,36 +1,36 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { AnswerableNeedsYouItem } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import QuestionBlock from '#lib/questions-ui/QuestionBlock.svelte';
 
-  /** One ask: who asked and where it comes from, the context they wrote, then every question with its options. */
+  /** One open question: who asked and where it comes from, the context they wrote, then every question with its options. */
   let {
-    item,
+    question,
     now,
     attachment,
   }: {
-    item: AnswerableNeedsYouItem;
+    question: OpenQuestion;
     now: Date;
     /** Room for a file the agent or the person attaches. Nothing is drawn when it is not given. */
     attachment?: Snippet;
   } = $props();
 
-  let chips = $derived(QuestionWording.chips(item));
+  let chips = $derived(QuestionWording.chips(question));
 </script>
 
 <article
   class="card"
-  aria-label={`Question from ${QuestionWording.agent(item)}`}
+  aria-label={`Question from ${QuestionWording.agent(question)}`}
 >
   <header class="asker">
-    <NeedsYouItemMark {item} size={48} />
+    <NeedsYouItemMark item={question.item} size={48} />
     <div class="who">
       <p class="name-line">
-        <span class="name">{QuestionWording.agent(item)}</span>
-        <span class="byline">{QuestionWording.byline({ item, now })}</span>
+        <span class="name">{QuestionWording.agent(question)}</span>
+        <span class="byline">{QuestionWording.byline({ question, now })}</span>
       </p>
       {#if chips.length > 0}
         <ul class="chips">
@@ -63,10 +63,10 @@
     </div>
   </header>
 
-  <ContextBody source={item.ask.context} />
+  <ContextBody source={question.ask.context} />
 
-  {#each item.ask.questions as question, index (index)}
-    <QuestionBlock {question} />
+  {#each question.ask.questions as block, index (index)}
+    <QuestionBlock question={block} />
   {/each}
 
   {#if attachment !== undefined}

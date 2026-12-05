@@ -78,16 +78,17 @@ export class InMemoryAgentQuestions
     return this.stored.get(id) ?? null;
   }
 
-  async findForNeedsYouItem(
+  async listOpenForNeedsYouItem(
     needsYouItemId: string,
-  ): Promise<AgentQuestionRecord | null> {
-    const linked = [...this.stored.values()]
-      .filter((question) => question.needsYouItemId === needsYouItemId)
+  ): Promise<AgentQuestionRecord[]> {
+    return [...this.stored.values()]
+      .filter(
+        (question) =>
+          question.needsYouItemId === needsYouItemId &&
+          question.status === 'open',
+      )
       .reverse()
       .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
-    return (
-      linked.find((question) => question.status === 'open') ?? linked[0] ?? null
-    );
   }
 
   async findLinked(props: {

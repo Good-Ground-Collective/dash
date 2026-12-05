@@ -26,10 +26,10 @@ import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-items/needs
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
-/** Finds the question an item asks among stored questions. */
+/** Lists the open questions an item asks among stored questions. */
 export type ItemQuestionLookup = Pick<
   AgentQuestionRepository,
-  'findForNeedsYouItem'
+  'listOpenForNeedsYouItem'
 >;
 
 /** The most open items of one group a person is answered. */
@@ -281,10 +281,13 @@ export class InMemoryNeedsYouItems
   }
 
   private async withAsk(item: AgentNeedsYouItem): Promise<AgentNeedsYouItem> {
-    const question = await this.questions?.findForNeedsYouItem(item.id);
-    return question === null || question === undefined
+    const open = (await this.questions?.listOpenForNeedsYouItem(item.id)) ?? [];
+    return open.length === 0
       ? item
-      : { ...item, ask: NeedsYouItemAsks.of(question) };
+      : {
+          ...item,
+          asks: open.map((question) => NeedsYouItemAsks.of(question)),
+        };
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */

@@ -5,8 +5,11 @@ import type {
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
 
-/** An agent item whose `ask` is present and still open to an answer. */
-export type AnswerableNeedsYouItem = AgentNeedsYouItem & { ask: NeedsYouAsk };
+/** One open question and the agent item that carries it, which is one card in the question stack. `ask.questionId` is what an answer names. */
+export interface OpenQuestion {
+  item: AgentNeedsYouItem;
+  ask: NeedsYouAsk;
+}
 
 /** Tells the kinds of Needs you item apart for the code that shows them. */
 export class NeedsYouItemKinds {
@@ -15,14 +18,10 @@ export class NeedsYouItemKinds {
     return item.kind === 'needs_input' || item.kind === 'stopped_responding';
   }
 
-  /** An agent whose structured question is still open to an answer. */
-  static answerable(item: NeedsYouItem): item is AnswerableNeedsYouItem {
-    return (
-      NeedsYouItemKinds.agent(item) &&
-      item.ask !== undefined &&
-      item.ask !== null &&
-      item.ask.answerable
-    );
+  /** The questions an agent item has open to an answer, newest first. Nothing for any other item. */
+  static openQuestions(item: NeedsYouItem): OpenQuestion[] {
+    if (!NeedsYouItemKinds.agent(item)) return [];
+    return (item.asks ?? []).map((ask) => ({ item, ask }));
   }
 
   /** A mention of the person, the only kind a row offers Dismiss on. */
