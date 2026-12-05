@@ -116,12 +116,37 @@ func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile) error {
 	for i, result := range results {
 		if result.Outcome == dash.OutcomeInvalid {
 			f.logRelay("Dash refused the mailbox envelope in %s (%s): %s", batch[i].path, result.Reason, describeIssues(result.Issues))
+		} else {
+			f.track(batch[i].raw)
 		}
 		if err := os.Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)
 		}
 	}
 	return nil
+}
+
+// track notes an envelope Dash took: a question is now awaiting its answer, and
+// an answer the agent itself sent settles its question. Only envelopes whose
+// ids are UUIDs count, as in the hooks' relay.
+func (f *Forwarder) track(raw json.RawMessage) {
+	var envelope struct {
+		Kind    string `json:"kind"`
+		ID      string `json:"id"`
+		Payload struct {
+			QuestionID string `json:"questionId"`
+		} `json:"payload"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return
+	}
+
+	switch {
+	case envelope.Kind == "agent.question" && dash.IsUUID(envelope.ID):
+		f.Awaiting.Add(envelope.ID)
+	case envelope.Kind == "agent.answer" && dash.IsUUID(envelope.Payload.QuestionID):
+		f.Awaiting.Remove(envelope.Payload.QuestionID)
+	}
 }
 
 // setAside renames an unreadable or non-JSON file to a dot-file with a .bad

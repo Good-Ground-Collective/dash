@@ -53,6 +53,10 @@ type Forwarder struct {
 	// RelayLog receives the envelopes Dash refused and the files set aside. Nil discards them.
 	RelayLog LogFunc
 
+	// Awaiting, when set, is told which questions were delivered, so the Poller
+	// asks for their answers often, and which the agent settled itself.
+	Awaiting *Awaiting
+
 	// PollInterval is how often a caught-up Forwarder looks for new files.
 	// Zero means one second.
 	PollInterval time.Duration

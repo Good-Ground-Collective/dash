@@ -1,0 +1,192 @@
+package dashtest
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+const maxAnswers = 100
+
+// answerStore is what the fake Dash holds of the answers waiting for the
+// agents and of the owner's "I'm away" flag.
+type answerStore struct {
+	mu sync.Mutex
+
+	// refusal, when not zero, is the status every answer and presence route
+	// answers with, ahead of any other check.
+	refusal int
+
+	pending      []json.RawMessage
+	fetches      int
+	acknowledged [][]string
+
+	away       bool
+	updatedAt  *string
+	version    int
+	presenceIf []string
+}
+
+// QueueAnswer makes Mission Control hold an answer, the JSON of an
+// agent.answer, for the agents. It is handed over, oldest first, until its
+// question is acknowledged. A question id is read from payload.questionId.
+func (s *Server) QueueAnswer(envelope string) {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	s.answers.pending = append(s.answers.pending, json.RawMessage(envelope))
+}
+
+// RefuseAnswerRoutes makes the answers, acknowledgement and presence routes
+// answer with status, such as 403 for a refused key or 503 for an outage.
+// Zero makes them answer normally again.
+func (s *Server) RefuseAnswerRoutes(status int) {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	s.answers.refusal = status
+}
+
+// AnswerFetches is how many times the answers route was asked.
+func (s *Server) AnswerFetches() int {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	return s.answers.fetches
+}
+
+// AcknowledgedAnswers are the question ids of each acknowledgement taken,
+// oldest first.
+func (s *Server) AcknowledgedAnswers() [][]string {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	return slices.Clone(s.answers.acknowledged)
+}
+
+// SetPresence sets whether the owner is away and when they last changed it,
+// nil for never. Each call gives the reading a new ETag.
+func (s *Server) SetPresence(away bool, updatedAt *string) {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	s.answers.away = away
+	s.answers.updatedAt = updatedAt
+	s.answers.version++
+}
+
+// PresenceRequests are the If-None-Match values the presence route was asked
+// with, one per request that got an answer, empty for none.
+func (s *Server) PresenceRequests() []string {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	return slices.Clone(s.answers.presenceIf)
+}
+
+// authorized is true when the request carries the bench key or one of the others.
+func (s *Server) authorized(r *http.Request) bool {
+	key, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return bearer && (key == s.options.APIKey || slices.Contains(s.options.OtherAPIKeys, key))
+}
+
+func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	s.answers.fetches++
+	if !s.refused(w, r) {
+		return
+	}
+
+	pending := s.answers.pending
+	if len(pending) > maxAnswers {
+		pending = pending[:maxAnswers]
+	}
+	body, err := json.Marshal(struct {
+		Answers []json.RawMessage `json:"answers"`
+	}{append([]json.RawMessage{}, pending...)})
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	_, _ = w.Write(body)
+}
+
+func (s *Server) handleAnswerAck(w http.ResponseWriter, r *http.Request) {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	if !s.refused(w, r) {
+		return
+	}
+
+	var body struct {
+		QuestionIDs []string `json:"questionIds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.QuestionIDs) == 0 || len(body.QuestionIDs) > maxAnswers {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	s.answers.acknowledged = append(s.answers.acknowledged, slices.Clone(body.QuestionIDs))
+
+	delivered := []string{}
+	ignored := []string{}
+	for _, id := range body.QuestionIDs {
+		before := len(s.answers.pending)
+		s.answers.pending = slices.DeleteFunc(s.answers.pending, func(raw json.RawMessage) bool {
+			return questionOf(raw) == id
+		})
+		if len(s.answers.pending) < before {
+			delivered = append(delivered, id)
+		} else {
+			ignored = append(ignored, id)
+		}
+	}
+	_ = json.NewEncoder(w).Encode(map[string][]string{"delivered": delivered, "ignoredIds": ignored})
+}
+
+func (s *Server) handlePresence(w http.ResponseWriter, r *http.Request) {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	if !s.refused(w, r) {
+		return
+	}
+
+	s.answers.presenceIf = append(s.answers.presenceIf, r.Header.Get("If-None-Match"))
+	etag := `"presence-` + strconv.Itoa(s.answers.version) + `"`
+	w.Header().Set("ETag", etag)
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+
+	body, err := json.Marshal(struct {
+		Away      bool    `json:"away"`
+		UpdatedAt *string `json:"updatedAt"`
+	}{s.answers.away, s.answers.updatedAt})
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	_, _ = w.Write(body)
+}
+
+// refused answers a request that must not be served, and is false when it did.
+// The caller holds the answers lock.
+func (s *Server) refused(w http.ResponseWriter, r *http.Request) bool {
+	switch {
+	case s.answers.refusal != 0:
+		w.WriteHeader(s.answers.refusal)
+	case !s.authorized(r):
+		w.WriteHeader(http.StatusForbidden)
+	default:
+		return true
+	}
+	return false
+}
+
+func questionOf(raw json.RawMessage) string {
+	var envelope struct {
+		Payload struct {
+			QuestionID string `json:"questionId"`
+		} `json:"payload"`
+	}
+	_ = json.Unmarshal(raw, &envelope)
+	return envelope.Payload.QuestionID
+}

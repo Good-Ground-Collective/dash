@@ -251,6 +251,45 @@ exactly as the hooks' relay does, so either can take over from the other.
   service is installed the hooks' relay stands down, and files wait in the
   outboxes for the daemon.
 
+### Bringing answers back and caching "I'm away"
+
+Beside the mailbox forwarder the daemon carries the answers given in Dash back
+to the agents that asked, and keeps the owner's "I'm away" flag where the hooks
+read it. It does exactly what the hooks' relay does for these two calls (see
+`packages/hooks/README.md`), under the same reporter name and bench key, so the
+hooks read one format wherever the mailbox is sent from.
+
+- **Answers.** `GET /api/agents/<reporterName>/mailbox/answers` every 2 seconds
+  while the daemon has delivered at least one `agent.question` (Dash answered
+  `created` or `duplicate`, and its id is a UUID) whose answer it has not yet
+  seen, and every 30 seconds otherwise. A question stops being awaited when its
+  answer is written and acknowledged, or when the agent's own `agent.answer`
+  for it is delivered. The set is kept in memory only, so after a restart the
+  daemon asks every 30 seconds until it delivers a question.
+- **Writing.** Each answer is decoded as an `agent.answer` and written to
+  `<mailbox root>/<session>/inbox/<questionId>.answer.json`: built as
+  `.<name>.<pid>.tmp` in the inbox with mode 0600, then renamed, so a reader
+  never sees half a file. An existing file counts as already written, so
+  Dash handing an answer over again is harmless. The content is data, never
+  interpreted.
+- **Acknowledging.** One `POST /api/agents/<reporterName>/mailbox/answers/ack`
+  with `{"questionIds": [...]}` per fetch, naming only the questions whose file
+  is in place. An answer for a session with no folder is logged to `relay.log`
+  and acknowledged, and so is an answer that is not a valid `agent.answer` but
+  names its question by UUID. A file that cannot be written is logged and left
+  unacknowledged for the next poll.
+- **Presence.** `GET /api/agents/<reporterName>/presence` every 10 seconds,
+  presenting the last `ETag` in `If-None-Match`. The reading is kept in
+  `away.json` in the hooks' state directory as
+  `{"away": true, "updatedAt": "<time>"|null, "fetchedAt": "<time>"}`, replaced
+  atomically with mode 0600. A 304 only renews `fetchedAt`; with no reading yet
+  nothing is written, and a failed request leaves the file as it was.
+- **Trouble.** A key Dash rejects slows the call to one ask every 10 minutes. Any
+  other failure backs off, waiting twice as long after each from the call's usual
+  pace up to 5 minutes. Each call logs the start of a run of failures once and
+  its recovery once. Answers and presence are asked for apart, and neither
+  stops the forwarder.
+
 ## Installing from a release
 
 Each release of the daemon is a GitHub release tagged `bench-daemon-v<version>`

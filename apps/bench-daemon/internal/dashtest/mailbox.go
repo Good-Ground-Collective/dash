@@ -21,6 +21,8 @@ type mailboxStore struct {
 	owners      map[string]string
 	questions   []string
 	refusedKeys int
+
+	acceptsAnswers bool
 }
 
 // MailboxBatches are the sizes of the batches the mailbox route took, oldest first.
@@ -80,6 +82,15 @@ func (s *Server) ClaimMailboxID(key, id string) {
 	s.mailbox.owners[id] = key
 }
 
+// SetMailboxAcceptsAnswers makes the mailbox route store an agent.answer, and
+// answer `created` or `duplicate` for it, instead of refusing it as
+// `not-yet-supported`, which is what Mission Control does today.
+func (s *Server) SetMailboxAcceptsAnswers(on bool) {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	s.mailbox.acceptsAnswers = on
+}
+
 func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 	key, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !bearer || (key != s.options.APIKey && !slices.Contains(s.options.OtherAPIKeys, key)) {
@@ -131,6 +142,9 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 	}
 	switch envelope.Kind {
 	case "agent.answer":
+		if m.acceptsAnswers {
+			return `{"outcome":"created"}`
+		}
 		return `{"outcome":"invalid","reason":"not-yet-supported","issues":[]}`
 	case "agent.question":
 	default:

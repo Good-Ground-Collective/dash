@@ -53,6 +53,10 @@ func (d Dir) RelayPID() string { return filepath.Join(d.Root, "relay.pid") }
 // RelayLog is where problems with individual heartbeats are written.
 func (d Dir) RelayLog() string { return filepath.Join(d.Root, "relay.log") }
 
+// AwayCache holds the owner's "I'm away" flag as Mission Control last reported
+// it, for the hooks to read without asking. The Node relay writes the same file.
+func (d Dir) AwayCache() string { return filepath.Join(d.Root, "away.json") }
+
 func (d Dir) outboxFile(stem string) string {
 	return filepath.Join(d.Outbox(), stem+".jsonl")
 }
