@@ -130,6 +130,19 @@ describe('FileOpenQuestions expiry', () => {
 
     expect(restarted.expire()).toEqual([QuestionsFixture.FIRST]);
   });
+});
+
+describe('FileOpenQuestions expiry with a file that has no timestamps', () => {
+  const lifetimeMs = openQuestionLifetimeMs;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T10:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('counts a question from a file with no timestamps as opened when it was loaded', async () => {
     await writeFile(
@@ -147,6 +160,25 @@ describe('FileOpenQuestions expiry', () => {
 
     vi.advanceTimersByTime(1);
     expect(questions.expire()).toEqual([QuestionsFixture.FIRST]);
+  });
+
+  it('saves the load time of a question with no timestamp so a reload keeps it', async () => {
+    await writeFile(
+      state.config.openQuestionsPath,
+      JSON.stringify({
+        questionIds: [QuestionsFixture.FIRST],
+        pendingAckIds: [],
+      }),
+    );
+    const questions = QuestionsFixture.questions();
+    await questions.load();
+    await questions.save();
+    vi.advanceTimersByTime(lifetimeMs + 1);
+
+    const reloaded = QuestionsFixture.questions();
+    await reloaded.load();
+
+    expect(reloaded.expire()).toEqual([QuestionsFixture.FIRST]);
   });
 });
 

@@ -122,10 +122,13 @@ func (q *OpenQuestions) Load() {
 	loadedAt := q.now()
 	q.opened = make(map[string]time.Time, len(q.ids))
 	for _, id := range q.ids {
-		q.opened[id] = loadedAt
-		if ms, ok := saved.OpenedAtMs[id]; ok {
-			q.opened[id] = time.UnixMilli(ms)
+		ms, ok := saved.OpenedAtMs[id]
+		if !ok {
+			q.opened[id] = loadedAt
+			q.unsaved = true
+			continue
 		}
+		q.opened[id] = time.UnixMilli(ms)
 	}
 	q.wakeLocked(wasEmpty)
 }

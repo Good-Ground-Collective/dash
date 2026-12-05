@@ -80,13 +80,16 @@ export class FileOpenQuestions implements OpenQuestions {
 
     this.opened.clear();
     this.pending.clear();
+    this.unsaved = false;
     if (parsed.success) {
       for (const id of parsed.data.questionIds) {
-        this.opened.set(id, parsed.data.openedAtMs[id] ?? loadedAt);
+        const openedAt = parsed.data.openedAtMs[id];
+
+        this.opened.set(id, openedAt ?? loadedAt);
+        this.unsaved ||= openedAt === undefined;
       }
       parsed.data.pendingAckIds.forEach((id) => this.pending.add(id));
     }
-    this.unsaved = false;
   }
 
   noteDelivered(envelope: DeliveredEnvelope): void {

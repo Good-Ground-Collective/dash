@@ -199,6 +199,27 @@ func TestOpenQuestionsTreatsAQuestionWithNoTimestampAsOpenedWhenLoaded(t *testin
 	}
 }
 
+func TestOpenQuestionsSavesTheLoadTimeOfAQuestionWithNoTimestampSoAReloadKeepsIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "relay-open-questions.json")
+	if err := os.WriteFile(path, []byte(`{"questionIds":["`+firstQuestion+`"],"pendingAckIds":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := fixedNow()
+	questions := &mailbox.OpenQuestions{Path: path, Now: func() time.Time { return now }}
+	questions.Load()
+	if err := questions.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	now = now.Add(2 * time.Hour)
+	reloaded := &mailbox.OpenQuestions{Path: path, Now: func() time.Time { return now }}
+	reloaded.Load()
+
+	if diff := cmp.Diff([]string{firstQuestion}, reloaded.Expire()); diff != "" {
+		t.Errorf("Expire() after a reload (-want +got):\n%s", diff)
+	}
+}
+
 func TestOpenQuestionsIgnoresALateOpenOfAQuestionSettledInThisProcess(t *testing.T) {
 	tests := []struct {
 		name   string

@@ -268,18 +268,20 @@ and it starts asking at its usual pace once it takes the claim.
   UUID). It closes when its answer is written, which moves it to the pending
   acknowledgements, or when the agent's own `agent.answer` for it is delivered.
   Both sets are kept in `relay-open-questions.json` in the hooks' state
-  directory as `{"questionIds": [...], "pendingAckIds": [...], "openedAtMs":
-{"<id>": <epoch ms>}}`, the same file the hooks' relay keeps, so whichever of
-  the two sends next carries on from the other. The daemon reads it again each
-  time it takes the claim, treating a missing or damaged file as empty, a file
-  without `pendingAckIds` as owing none, and a question without an `openedAtMs`
-  entry as opened when the file was read, and replaces it atomically, only when
-  it changed, before it deletes the envelope files it delivered.
-  A question still open 65 minutes after it opened, the `dash-hooks await`
-  timeout of 3600 seconds plus a 5 minute margin, is dropped and logged to the
-  relay log, since no agent is still waiting for it; the hooks' relay applies
-  the same rule. An answer that arrives for it afterwards is still written to
-  the inbox and acknowledged. The daemon also remembers, in memory only, the last 1024 questions it
+  directory as
+  `{"questionIds": [...], "pendingAckIds": [...], "openedAtMs": {"<id>": <epoch ms>}}`,
+  the same file the hooks' relay keeps, so whichever of the two sends next
+  carries on from the other. The daemon reads it again each time it takes the
+  claim, treating a missing or damaged file as empty, a file without
+  `pendingAckIds` as owing none, and a question without an `openedAtMs` entry
+  as opened when the file was read (a time it then saves), and replaces it
+  atomically, only when it changed, before it deletes the envelope files it
+  delivered. A question still open 65 minutes after it opened, the
+  `dash-hooks await` timeout of 3600 seconds plus a 5 minute margin, is dropped
+  and logged to the relay log, since no agent is still waiting for it; the
+  hooks' relay applies the same rule. An answer that arrives for it afterwards
+  is still written to the inbox and acknowledged. The daemon also remembers, in
+  memory only, the last 1024 questions it
   settled, and ignores a late `created` or `duplicate` delivery of one of them
   (or of one whose acknowledgement is pending), so a delayed delivery cannot
   reopen a question whose answer was already written. That memory does not
