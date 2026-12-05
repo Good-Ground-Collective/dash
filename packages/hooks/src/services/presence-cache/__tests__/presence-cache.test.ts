@@ -67,7 +67,7 @@ describe('FilePresenceCache', () => {
 
     await cache.refresh();
 
-    expect(ingest.presenceRequests).toEqual([undefined, '"presence-2"']);
+    expect(ingest.presenceRoute.requests).toEqual([undefined, '"presence-2"']);
     expect(await CacheFixture.read()).toEqual({
       away: true,
       updatedAt: '2026-12-04T10:00:00.000Z',
@@ -88,7 +88,7 @@ describe('FilePresenceCache', () => {
   it('keeps the last cache and throws when Mission Control fails', async () => {
     ingest.setAway(true);
     await cache.refresh();
-    ingest.presenceStatus = 503;
+    ingest.presenceRoute.status = 503;
 
     await expect(cache.refresh()).rejects.toBeInstanceOf(
       MissionControlUnavailableError,

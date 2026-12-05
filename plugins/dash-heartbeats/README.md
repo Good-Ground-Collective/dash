@@ -40,6 +40,8 @@ So new 1.x releases reach existing installs on their own, with no plugin update.
 
 The plugin's `bin/dash-hooks` is on the Bash tool's `PATH` while the plugin is enabled, so an agent can run `dash-hooks await <questionId>` (see the [package README](../../packages/hooks/README.md#waiting-for-an-answer-to-a-non-blocking-question)). Start it in the background with `run_in_background`, keep working, and when it exits read the output file named in the wake notification: the exit code says whether the question was answered (0), timed out (2), had a bad ID (3) or was withdrawn or cancelled with no reply (4), and the output file holds the `agent.answer`, which on exit 0 is the user's reply from Dash.
 
+The same shim runs `dash-hooks away [on|off]` to read or set "I'm away" (see the [package README](../../packages/hooks/README.md#switching-im-away-from-the-command-line)); it passes every argument through, so no plugin change was needed for it.
+
 Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLUGIN_ROOT` nor `CLAUDE_PLUGIN_DATA` for Bash commands, so the shim finds the install under `${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/data/dash-heartbeats-*` and runs it, passing the exit code through. It shares its install lookup with `scripts/dash-hooks.sh` through `scripts/active-install.sh`. Unlike the hook launcher it reports a missing install with exit code 1 instead of doing nothing, because a waiter that exits quietly would wake the agent with no answer.
 
 ## Updating from 1.1.0
