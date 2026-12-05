@@ -40,6 +40,9 @@
   import { setCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import { ShellCheckInspectorSvelte } from '#lib/github-feed/check-modal/shell-check-inspector.svelte.ts';
   import CheckInspectorHost from '#lib/github-feed-ui/CheckInspectorHost.svelte';
+  import { setQuestionStack } from '#lib/questions/question-stack.ts';
+  import { ShellQuestionStackSvelte } from '#lib/questions/shell-question-stack.svelte.ts';
+  import QuestionStackHost from '#lib/questions-ui/QuestionStackHost.svelte';
   import PullToRefresh from '#lib/shell/PullToRefresh.svelte';
   import ThemeRoot from '#lib/theme-ui/ThemeRoot.svelte';
   import type { LayoutProps } from './$types';
@@ -51,6 +54,9 @@
 
   const checkInspector = new ShellCheckInspectorSvelte();
   setCheckInspector(checkInspector);
+
+  const questionStack = new ShellQuestionStackSvelte();
+  setQuestionStack(questionStack);
 
   const needsYouServer = HttpNeedsYou.inBrowser({ baseUrl: API_BASE_URL });
   const needsYou = new LiveNeedsYou({
@@ -153,5 +159,6 @@
 <ThemeRoot saved={data.appearance} viewer={data.viewer} build={data.build}>
   {@render children()}
   <CheckInspectorHost inspector={checkInspector} />
+  <QuestionStackHost stack={questionStack} />
   <PullToRefresh live={liveEvents} />
 </ThemeRoot>

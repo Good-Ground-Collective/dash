@@ -55,6 +55,9 @@ describe('RelayConfig.load', () => {
     expect(config?.batchUrl).toBe(
       'https://dash.example.com/api/agents/seth-desktop/heartbeats/batch',
     );
+    expect(config?.mailboxUrl).toBe(
+      'https://dash.example.com/api/agents/seth-desktop/mailbox',
+    );
   });
 
   it('polls every second unless DASH_RELAY_POLL_MS says otherwise, and ignores a value that is not a positive number', async () => {
