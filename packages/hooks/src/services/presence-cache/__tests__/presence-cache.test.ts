@@ -88,7 +88,7 @@ describe('FilePresenceCache', () => {
   it('keeps the last cache and throws when Mission Control fails', async () => {
     ingest.setAway(true);
     await cache.refresh();
-    ingest.answersStatus = 503;
+    ingest.presenceStatus = 503;
 
     await expect(cache.refresh()).rejects.toBeInstanceOf(
       MissionControlUnavailableError,

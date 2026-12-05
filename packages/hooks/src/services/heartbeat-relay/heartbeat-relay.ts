@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { MissionControlRefusedKeyError } from '#src/errors.js';
+import { BestEffortPresenceRefresh } from '#src/services/heartbeat-relay/presence-refresh.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import {
   MailboxAnswerPoller,
@@ -44,7 +45,8 @@ export type OutboxHeartbeatRelayProps = z.input<
 
 /**
  * How a relay run ended: `drained`, every line delivered and nothing new for the idle period;
- * `halted`, Mission Control refused the key; `busy`, another relay already runs; or `deferred`,
+ * `halted`, Mission Control refused the key; `busy`, another relay already runs or took the pid
+ * file over from this one, which then stopped without touching it; or `deferred`,
  * the bench daemon is the sender, because its service is installed or it asked this relay to hand
  * over, and the relay stopped after saving the cursor of the batch it had in flight.
  */
@@ -59,7 +61,8 @@ export interface HeartbeatRelay {
  * A relay that runs while there is something to send and exits once the outbox has been drained
  * and quiet for the idle period. While any question it delivered is still open it never exits idle:
  * it fetches the answers every `answerPollMs` and writes them to the session inboxes. Whatever it
- * does, it refreshes the cached "I'm away" flag every `presencePollMs`. One runs per state directory. While Mission Control is unreachable
+ * does, it refreshes the cached "I'm away" flag every `presencePollMs`; a failed refresh is logged
+ * and does not fail the pass. One runs per state directory. While Mission Control is unreachable
  * it backs off exponentially, with jitter, up to `maxBackoffMs`, and never drops a heartbeat; a 401
  * or 403 stops it and is remembered until the configuration changes. It checks on every poll whether
  * it may still send (`RelayPermission`) and whether the bench daemon has asked it to hand over
@@ -144,16 +147,25 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     }
   }
 
-  private async relayUntilIdle(): Promise<'drained' | 'halted' | 'deferred'> {
+  private async relayUntilIdle(): Promise<
+    'drained' | 'halted' | 'deferred' | 'busy'
+  > {
     let quietSince = Date.now();
     let failures = 0;
     let answersDueAt = 0;
-    let presenceDueAt = 0;
+    const presence = new BestEffortPresenceRefresh({
+      cache: this.presenceCache,
+      log: this.log,
+      intervalMs: this.relayConfig.presencePollMs,
+    });
     await this.openQuestions.load();
 
     for (;;) {
       if (this.mustHandOver()) {
         return 'deferred';
+      }
+      if (!this.lock.holdsLock()) {
+        return 'busy';
       }
 
       try {
@@ -165,10 +177,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
           answersDueAt = Date.now() + this.relayConfig.answerPollMs;
           answers = await this.answerPoller.pollOnce();
         }
-        if (Date.now() >= presenceDueAt) {
-          presenceDueAt = Date.now() + this.relayConfig.presencePollMs;
-          await this.presenceCache.refresh();
-        }
+        await presence.refreshIfDue();
 
         if (heartbeats || envelopes || answers) {
           quietSince = Date.now();

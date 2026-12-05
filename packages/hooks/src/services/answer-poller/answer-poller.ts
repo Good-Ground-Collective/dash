@@ -29,10 +29,10 @@ export interface AnswerPoller {
 /**
  * An `AnswerPoller` that writes each answer to `<session>/inbox/<questionId>.answer.json`, the file
  * `dash-hooks await` reads: built under a dot-name with mode 0600, then renamed into place. Mission
- * Control hands answers over at least once, so an answer already in the inbox counts as written and
- * is acknowledged, and an answer lost between its write and its acknowledgement is simply written
- * again. Acknowledgement waits for the rename, and the question closes locally once it is
- * acknowledged. An answer for a session whose folder is gone is logged and acknowledged; one that
+ * Control hands answers over at least once, so an answer handed over again after a crash between
+ * its write and its acknowledgement finds its file already there and is just acknowledged, or is
+ * written again, identically, if the agent has already read and deleted it. Acknowledgement waits
+ * for the rename, and the question closes locally once it is acknowledged. An answer for a session whose folder is gone is logged and acknowledged; one that
  * is not a valid `agent.answer` is logged and, when it names its question, acknowledged too, so it
  * can't block the answers behind it. A file that can't be written is logged and left unacknowledged
  * for the next poll. The answer's content is data and is never interpreted.

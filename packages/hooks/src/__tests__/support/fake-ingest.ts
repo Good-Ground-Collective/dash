@@ -52,6 +52,7 @@ export class FakeIngest {
   readonly presenceRequests: (string | undefined)[] = [];
   mailboxStatus: number | undefined;
   answersStatus: number | undefined;
+  presenceStatus: number | undefined;
   answers: object[] = [];
   answerPolls = 0;
   presence: FakePresence = { away: false, updatedAt: null };
@@ -206,7 +207,11 @@ export class FakeIngest {
       .end(JSON.stringify({ results }));
   }
 
-  private authorize(request: IncomingMessage, response: ServerResponse) {
+  private authenticate(
+    request: IncomingMessage,
+    response: ServerResponse,
+    failWith?: number,
+  ) {
     if (this.mode === 'refuse') {
       response.writeHead(this.refusalStatus).end();
       return false;
@@ -215,11 +220,15 @@ export class FakeIngest {
       response.writeHead(401).end();
       return false;
     }
-    if (this.answersStatus !== undefined) {
-      response.writeHead(this.answersStatus).end();
+    if (failWith !== undefined) {
+      response.writeHead(failWith).end();
       return false;
     }
     return true;
+  }
+
+  private authorize(request: IncomingMessage, response: ServerResponse) {
+    return this.authenticate(request, response, this.answersStatus);
   }
 
   private handlePresence(
@@ -227,7 +236,7 @@ export class FakeIngest {
     response: ServerResponse,
   ): void {
     this.presenceRequests.push(request.headers['if-none-match']);
-    if (!this.authorize(request, response)) {
+    if (!this.authenticate(request, response, this.presenceStatus)) {
       return;
     }
     const etag = `"presence-${this.presenceVersion}"`;
@@ -281,12 +290,7 @@ export class FakeIngest {
     response: ServerResponse,
     body: z.output<typeof mailboxBodySchema>,
   ): void {
-    if (this.mode === 'refuse') {
-      response.writeHead(this.refusalStatus).end();
-      return;
-    }
-    if (request.headers.authorization !== `Bearer ${FakeIngest.API_KEY}`) {
-      response.writeHead(401).end();
+    if (!this.authenticate(request, response)) {
       return;
     }
     if (this.mailboxStatus !== undefined) {

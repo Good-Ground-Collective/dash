@@ -3,9 +3,9 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AnswerFiles } from '#src/__tests__/support/answer-files/answer-files.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
+import { RelayFixture } from '#src/__tests__/support/relay-fixture/relay-fixture.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { TestRelay } from '#src/__tests__/support/test-relay.js';
@@ -23,6 +23,7 @@ beforeEach(async () => {
   state = new ScratchState();
   ingest = await FakeIngest.start();
   TestRelay.bind({ state, ingest });
+  RelayFixture.bind(state);
 });
 
 afterEach(async () => {
@@ -238,34 +239,6 @@ describe('OutboxHeartbeatRelay mailbox delivery stand-down', () => {
   });
 });
 
-class RelayFixture {
-  static readonly QUESTION = AnswerFiles.QUESTION_ID;
-  static readonly SESSION = 'session-a';
-
-  static answer(): object {
-    return JSON.parse(AnswerFiles.envelope());
-  }
-
-  static async openQuestion(): Promise<string> {
-    const mailbox = await state.createSession(RelayFixture.SESSION);
-    await state.writeEnvelope(RelayFixture.SESSION, RelayFixture.QUESTION);
-    return mailbox.answerFile(RelayFixture.QUESTION);
-  }
-
-  static async openQuestions(): Promise<string[]> {
-    const text = await readFile(state.config.openQuestionsPath, 'utf8');
-    return JSON.parse(text).questionIds;
-  }
-
-  static async awayCache(): Promise<{
-    away: boolean;
-    updatedAt: string | null;
-    fetchedAt: string;
-  }> {
-    return JSON.parse(await readFile(state.config.awayCachePath, 'utf8'));
-  }
-}
-
 describe('OutboxHeartbeatRelay answers', () => {
   it('writes an answer to the inbox, acknowledges it, closes the question and then exits', async () => {
     const answerFile = await RelayFixture.openQuestion();
@@ -362,5 +335,27 @@ describe('OutboxHeartbeatRelay presence', () => {
     expect(ingest.presenceRequests.length).toBeGreaterThan(0);
     expect(ingest.answerPolls).toBe(0);
     expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
+  });
+});
+
+describe('OutboxHeartbeatRelay losing relay.pid', () => {
+  it('stops within a pass, leaving the other relay pid file and the open questions alone', async () => {
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+    const questionsBefore = await readFile(
+      state.config.openQuestionsPath,
+      'utf8',
+    );
+    await writeFile(state.config.relayPidPath, String(process.ppid));
+
+    expect(await FakeTimers.runUntil(running)).toBe('busy');
+
+    expect(await readFile(state.config.relayPidPath, 'utf8')).toBe(
+      String(process.ppid),
+    );
+    expect(await readFile(state.config.openQuestionsPath, 'utf8')).toBe(
+      questionsBefore,
+    );
   });
 });
