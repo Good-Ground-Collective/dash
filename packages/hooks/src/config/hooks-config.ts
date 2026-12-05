@@ -101,6 +101,11 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'hooks.log');
   }
 
+  /** Where `dash-hooks` remembers that Mission Control moved, so later processes use the new address without asking. */
+  get apiBaseCachePath(): string {
+    return path.join(this.stateDirectory, 'api-base.json');
+  }
+
   /** One JSON file per session recording how much of its outbox Mission Control has acknowledged. */
   get relayCursorsDirectory(): string {
     return path.join(this.stateDirectory, 'relay');

@@ -1,8 +1,13 @@
 import type { ChildProcess } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
+import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
+import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 let scenario: AskScenario;
 
@@ -98,5 +103,48 @@ describe('dash-hooks pre-tool-use for a signalled routed AskUserQuestion', () =>
       answeredIn: 'terminal',
       answers: [],
     });
+  });
+});
+
+describe('dash-hooks hook path with the old Mission Control origin configured', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('starts the relay and the tee from the configured URL and makes no network request', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const configHome = scenario.state.directory;
+    await mkdir(path.join(configHome, 'dash'));
+    await writeFile(
+      path.join(configHome, 'dash', 'hooks.json'),
+      JSON.stringify({
+        apiUrl: 'https://api.dash.doublel.studio',
+        apiKey: 'dash_dev_secret-key-value',
+        reporterName: 'seth-laptop',
+        tee: {},
+      }),
+      { mode: 0o600 },
+    );
+    vi.stubEnv('XDG_CONFIG_HOME', configHome);
+    const relay = vi
+      .spyOn(RelayLauncher, 'startIfNeeded')
+      .mockReturnValue('started');
+    const tee = vi
+      .spyOn(MetricsTeeLauncher, 'startIfNeeded')
+      .mockReturnValue('started');
+
+    await DashHooksCommand['startRelay'](scenario.state.config);
+    await DashHooksCommand['startTee'](scenario.state.config);
+
+    expect(relay.mock.calls[0]?.[0].relayConfig?.apiBase).toBe(
+      'https://api.dash.doublel.studio',
+    );
+    expect(tee.mock.calls[0]?.[0].teeConfig?.dashMetricsUrl).toBe(
+      'https://api.dash.doublel.studio/api/agents/otlp/v1/metrics',
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

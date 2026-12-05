@@ -5,6 +5,7 @@ import {
   MissionControlRefusedKeyError,
   MissionControlUnavailableError,
 } from '#src/errors.js';
+import type { ApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import {
   type IngestResult,
   ingestResultsSchema,
@@ -14,6 +15,12 @@ const errorIdentifierSchema = z.string().regex(/^\w{1,64}$/);
 
 const missionControlIngestPropsSchema = z.object({
   config: z.instanceof(RelayConfig),
+  resolver: z
+    .custom<ApiBaseResolver>()
+    .optional()
+    .describe(
+      'Asked where Mission Control is after a request fails to connect, so a relay running when it moves keeps sending.',
+    ),
   timeoutMs: z.int().positive().default(30_000),
 });
 
@@ -23,13 +30,15 @@ export type MissionControlIngestProps = z.input<
 
 /** Sends batches of heartbeats to Mission Control's batch ingest route with the relay's key. */
 export class MissionControlIngest {
-  private readonly config: RelayConfig;
+  private config: RelayConfig;
+  private readonly resolver: ApiBaseResolver | undefined;
   private readonly timeoutMs: number;
 
   constructor(props: MissionControlIngestProps) {
     const valid = missionControlIngestPropsSchema.parse(props);
 
     this.config = valid.config;
+    this.resolver = valid.resolver;
     this.timeoutMs = valid.timeoutMs;
   }
 
@@ -74,6 +83,8 @@ export class MissionControlIngest {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (cause) {
+      this.config =
+        (await this.resolver?.resolveConfig(this.config)) ?? this.config;
       throw new MissionControlUnavailableError({
         detail: MissionControlIngest.describe(cause),
         cause,

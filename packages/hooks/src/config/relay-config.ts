@@ -57,6 +57,12 @@ const relayEnvironmentSchema = z.object({
 });
 
 const relayConfigPropsSchema = relaySettingsSchema.extend({
+  resolvedApiUrl: z
+    .url({ protocol: /^https?$/ })
+    .optional()
+    .describe(
+      'Where Mission Control is now, when it has moved from `apiUrl`. Every route is built from it.',
+    ),
   idleExitMs: z.int().nonnegative().default(30_000),
   pollMs: z.int().positive().default(1_000),
   answerPollMs: z
@@ -83,6 +89,7 @@ export type RelayConfigProps = z.input<typeof relayConfigPropsSchema>;
  */
 export class RelayConfig {
   readonly apiUrl: string;
+  readonly resolvedApiUrl: string | undefined;
   readonly apiKey: string;
   readonly reporterName: string;
   readonly idleExitMs: number;
@@ -94,6 +101,7 @@ export class RelayConfig {
     const valid = relayConfigPropsSchema.parse(props);
 
     this.apiUrl = valid.apiUrl;
+    this.resolvedApiUrl = valid.resolvedApiUrl;
     this.apiKey = valid.apiKey;
     this.reporterName = valid.reporterName;
     this.idleExitMs = valid.idleExitMs;
@@ -102,16 +110,19 @@ export class RelayConfig {
     this.presencePollMs = valid.presencePollMs;
   }
 
+  /** The address requests go to: `apiUrl`, unless Mission Control has moved. */
+  get apiBase(): string {
+    return (this.resolvedApiUrl ?? this.apiUrl).replace(/\/+$/, '');
+  }
+
   /** The batch ingest route for this reporter. */
   get batchUrl(): string {
-    const base = this.apiUrl.replace(/\/+$/, '');
-    return `${base}/api/agents/${encodeURIComponent(this.reporterName)}/heartbeats/batch`;
+    return `${this.reporterUrl}/heartbeats/batch`;
   }
 
   /** The routes for this reporter all start here. */
   get reporterUrl(): string {
-    const base = this.apiUrl.replace(/\/+$/, '');
-    return `${base}/api/agents/${encodeURIComponent(this.reporterName)}`;
+    return `${this.apiBase}/api/agents/${encodeURIComponent(this.reporterName)}`;
   }
 
   /** The mailbox route for this reporter. */
@@ -134,11 +145,28 @@ export class RelayConfig {
     return `${this.reporterUrl}/presence`;
   }
 
-  /** Identifies this URL, reporter and key without revealing the key, so a refused key is remembered until it changes. */
+  /**
+   * Identifies this URL, reporter and key without revealing the key, so a refused key is remembered until it changes.
+   * It hashes the configured `apiUrl`, not the resolved one: the key is the same after Mission Control moves, so a refused key stays remembered.
+   */
   get fingerprint(): string {
     return createHash('sha256')
       .update(`${this.apiUrl}\n${this.reporterName}\n${this.apiKey}`)
       .digest('hex');
+  }
+
+  /** The same configuration sending to `resolvedApiUrl`; `apiUrl` stays what the person configured. */
+  withResolvedApiUrl(resolvedApiUrl: string): RelayConfig {
+    return new RelayConfig({
+      apiUrl: this.apiUrl,
+      apiKey: this.apiKey,
+      reporterName: this.reporterName,
+      idleExitMs: this.idleExitMs,
+      pollMs: this.pollMs,
+      answerPollMs: this.answerPollMs,
+      presencePollMs: this.presencePollMs,
+      resolvedApiUrl,
+    });
   }
 
   toJSON() {

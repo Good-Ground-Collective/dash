@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { TeeConfig } from '#src/config/tee-config.js';
 import { TeePortInUseError } from '#src/errors.js';
+import { CachedApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import type { MetricsExport } from '#src/services/metrics-export/metrics-export.js';
 import {
@@ -21,6 +22,7 @@ import {
   BufferedDashExportDelivery,
   type DashExportDelivery,
 } from '#src/services/metrics-tee/dash-export-delivery.js';
+import { RecoveringDashUpstream } from '#src/services/metrics-tee/recovering-dash-upstream.js';
 import {
   HttpMetricsUpstream,
   type MetricsUpstream,
@@ -83,11 +85,9 @@ export class LocalMetricsTee implements MetricsTee {
     });
     this.delivery = new BufferedDashExportDelivery({
       buffer: this.buffer,
-      dash: new HttpMetricsUpstream({
-        url: valid.teeConfig.dashMetricsUrl,
-        headers: {
-          authorization: `Bearer ${valid.teeConfig.relayConfig.apiKey}`,
-        },
+      dash: new RecoveringDashUpstream({
+        teeConfig: valid.teeConfig,
+        resolver: new CachedApiBaseResolver({ config: valid.config }),
       }),
       log: this.log,
       pollMs: valid.pollMs,

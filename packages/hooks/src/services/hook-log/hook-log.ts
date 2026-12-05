@@ -19,6 +19,8 @@ export type FileHookLogProps = z.input<typeof fileHookLogPropsSchema>;
 /** Where a hook reports what went wrong, since it never fails the session or prints to it. */
 export interface HookLog {
   failure(props: { event: string; cause: unknown; now: Date }): void;
+  /** Something the person should know that is not a failure. */
+  notice(props: { event: string; message: string; now: Date }): void;
 }
 
 /** A `HookLog` in a size-capped file next to the outbox. Writing to it never throws. */
@@ -39,12 +41,20 @@ export class FileHookLog implements HookLog {
         ? (props.cause.stack ?? `${props.cause.name}: ${props.cause.message}`)
         : String(props.cause);
 
+    this.append({ event: props.event, detail, now: props.now });
+  }
+
+  notice(props: { event: string; message: string; now: Date }): void {
+    this.append({ event: props.event, detail: props.message, now: props.now });
+  }
+
+  private append(props: { event: string; detail: string; now: Date }): void {
     try {
       mkdirSync(path.dirname(this.logPath), { recursive: true });
       this.rotateIfFull();
       appendFileSync(
         this.logPath,
-        `${props.now.toISOString()} ${props.event || '-'} pid=${process.pid} ${detail}\n`,
+        `${props.now.toISOString()} ${props.event || '-'} pid=${process.pid} ${props.detail}\n`,
       );
     } catch {
       return;

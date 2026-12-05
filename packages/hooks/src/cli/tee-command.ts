@@ -1,6 +1,7 @@
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { TeeConfig } from '#src/config/tee-config.js';
 import { TeeNotConfiguredError } from '#src/errors.js';
+import { CachedApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { LocalMetricsTee } from '#src/services/metrics-tee/metrics-tee.js';
 import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
@@ -28,7 +29,14 @@ export class TeeCommand {
         return;
       }
 
-      const tee = new LocalMetricsTee({ config, teeConfig });
+      const tee = new LocalMetricsTee({
+        config,
+        teeConfig: teeConfig.withRelayConfig(
+          await new CachedApiBaseResolver({ config }).resolveConfig(
+            teeConfig.relayConfig,
+          ),
+        ),
+      });
       await tee.start();
       await tee.idle();
       await tee.stop();

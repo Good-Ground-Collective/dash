@@ -6,6 +6,7 @@ import {
   MissionControlRefusedKeyError,
   OpenQuestionExpiredError,
 } from '#src/errors.js';
+import { CachedApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import { BestEffortPresenceRefresh } from '#src/services/heartbeat-relay/presence-refresh.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import {
@@ -99,12 +100,19 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     this.maxBackoffMs = valid.maxBackoffMs;
     this.log = new FileHookLog({ logPath: valid.config.relayLogPath });
     this.lock = new RelayLock({ pidPath: valid.config.relayPidPath });
+    const resolver = new CachedApiBaseResolver({ config: valid.config });
     this.delivery = new OutboxDelivery({
       config: valid.config,
-      ingest: new MissionControlIngest({ config: valid.relayConfig }),
+      ingest: new MissionControlIngest({
+        config: valid.relayConfig,
+        resolver,
+      }),
       log: this.log,
     });
-    const mailbox = new MissionControlMailbox({ config: valid.relayConfig });
+    const mailbox = new MissionControlMailbox({
+      config: valid.relayConfig,
+      resolver,
+    });
     this.openQuestions = new FileOpenQuestions({
       filePath: valid.config.openQuestionsPath,
     });
