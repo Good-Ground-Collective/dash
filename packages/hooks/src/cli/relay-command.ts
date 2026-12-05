@@ -1,6 +1,7 @@
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { RelayNotConfiguredError } from '#src/errors.js';
+import { CachedApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import { OutboxHeartbeatRelay } from '#src/services/heartbeat-relay/heartbeat-relay.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 
@@ -23,7 +24,9 @@ export class RelayCommand {
 
       const outcome = await new OutboxHeartbeatRelay({
         config,
-        relayConfig,
+        relayConfig: await new CachedApiBaseResolver({ config }).resolveConfig(
+          relayConfig,
+        ),
       }).run();
       process.exitCode = outcome === 'halted' ? 1 : 0;
     } catch (cause) {

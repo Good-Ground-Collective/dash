@@ -75,6 +75,29 @@ describe('TeeConfig.load', () => {
       },
     ]);
   });
+});
+
+describe('TeeConfig after Mission Control moves', () => {
+  it('builds the OTLP metrics URL from the resolved base once Mission Control has moved', async () => {
+    ConfigFile.write({
+      ...relaySettings,
+      apiUrl: 'https://api.dash.doublel.studio',
+      tee: { port: 4400 },
+    });
+
+    const config = await TeeConfig.load({ XDG_CONFIG_HOME: configHome });
+    const moved = config?.withRelayConfig(
+      config.relayConfig.withResolvedApiUrl('https://dash.doublel.studio/mc'),
+    );
+
+    expect(config?.dashMetricsUrl).toBe(
+      'https://api.dash.doublel.studio/api/agents/otlp/v1/metrics',
+    );
+    expect(moved?.dashMetricsUrl).toBe(
+      'https://dash.doublel.studio/mc/api/agents/otlp/v1/metrics',
+    );
+    expect(moved?.port).toBe(4400);
+  });
 
   it('defaults to the OTLP/HTTP port and no extra upstreams for an empty tee section', async () => {
     ConfigFile.write({ ...relaySettings, tee: {} });
