@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { RelayConfig } from '#src/config/relay-config.js';
 import {
+  MailboxRequestTooLargeError,
   MissionControlRefusedKeyError,
   MissionControlUnavailableError,
 } from '#src/errors.js';
@@ -46,7 +47,8 @@ export class MissionControlMailbox {
 
   /**
    * One result per envelope, in order. Throws `MissionControlRefusedKeyError` on a 401 or 403,
-   * which retrying can't fix, and `MissionControlUnavailableError` for anything worth retrying.
+   * which retrying can't fix, `MailboxRequestTooLargeError` on a 413, and `MissionControlUnavailableError`
+   * for anything worth retrying.
    */
   async send(messages: unknown[]): Promise<MailboxResult[]> {
     const response = await this.request(this.config.mailboxUrl, {
@@ -54,6 +56,10 @@ export class MissionControlMailbox {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ messages }),
     });
+    if (response.status === 413) {
+      await response.body?.cancel();
+      throw new MailboxRequestTooLargeError();
+    }
     await MissionControlMailbox.requireOk(response);
 
     const parsed = mailboxResultsSchema.safeParse(

@@ -104,6 +104,26 @@ export class MissionControlUnavailableError extends Error {
   }
 }
 
+/** Mission Control refused a mailbox request for being over its size limit. Sending the envelopes one at a time finds which one is too large. */
+export class MailboxRequestTooLargeError extends Error {
+  override name = 'MailboxRequestTooLargeError';
+
+  constructor() {
+    super('Mission Control answered HTTP 413 to a mailbox request');
+  }
+}
+
+/** A mailbox envelope too large for Mission Control even alone. The relay renames it aside rather than retry it. */
+export class OversizedMailboxFileError extends Error {
+  override name = 'OversizedMailboxFileError';
+
+  constructor(props: { file: string; movedTo: string }) {
+    super(
+      `${props.file} is larger than Mission Control accepts; moving it to ${props.movedTo}`,
+    );
+  }
+}
+
 /** Mission Control answered `invalid` for one heartbeat. The relay skips past it so it can't hold up the rest. */
 export class HeartbeatRejectedError extends Error {
   override name = 'HeartbeatRejectedError';
