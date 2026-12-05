@@ -44,7 +44,7 @@ export interface NeedsYouTriage {
   }): Promise<HeartbeatTriageOutcome>;
   /** Publishes `needs-you.resolved` for each item `triage` resolved and `needs-you.opened` for each it opened, and `question.closed` for each question it cancelled (`cancelled`), once they have committed, to the owner of the reporting service account. Looks nobody up when nothing changed, and publishes nothing when that account no longer exists. */
   announce(outcome: HeartbeatTriageOutcome): Promise<void>;
-  /** Resolves the open items of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. An item that still has an open agent question is left open with its question, and holds the session's slot, so no `stopped_responding` item opens beside it. The session's other open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
+  /** Resolves the open items of the session whose own row the watchdog just marked lost and opens one `stopped_responding` item for it, on `transaction` when given, and answers what changed without publishing it. The session's own item that still has an open agent question is left open with its question, and holds the session's slot, so no `stopped_responding` item opens beside it; a subagent's asked item holds only that subagent's slot and does not block it. The session's other open questions are moved to cancelled in the same transaction and returned in `cancelled`. */
   sessionLost(props: {
     state: AgentSessionState;
     transaction: DatabaseExecutor | null;

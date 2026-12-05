@@ -79,6 +79,29 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'Postgres subagent items that ask a question, when the subagent completes',
+  () => {
+    it('keeps a subagent item and its asks when the subagent reports complete while the session works', async () => {
+      const world = await AskingSessionWorld.open(
+        AgentQuestionsDatabase.required(store),
+      );
+      await world.heartbeat();
+      await world.heartbeat({ agentId: 'plan-1' });
+      const { questionId, itemId } = await world.ask('plan-1');
+
+      await world.heartbeat({ agentId: 'plan-1', status: 'complete' });
+      await world.heartbeat({ status: 'working' });
+
+      expect(await world.stored(itemId)).toMatchObject({ resolvedAt: null });
+      expect(await world.statusOf(questionId)).toBe('open');
+      expect(await world.listed()).toMatchObject([
+        { id: itemId, agentId: 'plan-1', asks: [{ questionId }] },
+      ]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'Postgres items that ask a question, when it closes or the session ends',
   () => {
     it('resolves the item as answered once its last open question closes', async () => {
