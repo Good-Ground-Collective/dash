@@ -300,6 +300,90 @@ func TestServeMovesAfterTransportFailuresAndExitsOnce(t *testing.T) {
 	}
 }
 
+func serveThroughMove(t *testing.T, b bench, net *network, edit func()) error {
+	t.Helper()
+
+	net.setOldHostOut(true)
+	var cutover atomic.Bool
+	net.probe = func(int) bool { return cutover.Load() }
+	b.daemon.Timing = sampling.Timing{MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond}
+	var clock atomic.Int64
+	start := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	b.daemon.Clock = func() time.Time { return start.Add(time.Duration(clock.Load())) }
+
+	served := make(chan error, 1)
+	go func() { served <- b.daemon.Serve(t.Context()) }()
+
+	waitFor(t, "a probe after the first transport failure", func() bool { return net.probeCount() >= 2 })
+	edit()
+	cutover.Store(true)
+	clock.Store(int64(61 * time.Second))
+
+	select {
+	case err := <-served:
+		return err
+	case <-time.After(20 * time.Second):
+		t.Fatal("Serve() did not exit after the move")
+		return nil
+	}
+}
+
+func TestServeKeepsSettingsChangedWhileRunningWhenItMoves(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	net := newNetwork(server, never)
+	b := pairedAt(t, dash.LegacyAPIURL, net)
+
+	err := serveThroughMove(t, b, net, func() {
+		on := true
+		if err := b.daemon.Settings.Save(settings.Settings{APIURL: dash.LegacyAPIURL, BenchID: "bench-8", AutoUpdate: &on}); err != nil {
+			t.Fatalf("Save() failed: %v", err)
+		}
+	})
+
+	if !errors.Is(err, command.ErrMovedAddress) {
+		t.Fatalf("Serve() = %v, want ErrMovedAddress", err)
+	}
+	got := savedSettings(t, b)
+	if got.APIURL != dash.CurrentAPIURL || got.BenchID != "bench-8" || got.AutoUpdateOff() {
+		t.Errorf("saved settings = %+v, want the new address with the new bench id and autoUpdate kept", got)
+	}
+	info, err := os.Stat(b.daemon.Settings.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("config file mode = %v, want 0600", info.Mode().Perm())
+	}
+}
+
+func TestServeLeavesARepairedConfigAloneWhenItMoves(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	net := newNetwork(server, never)
+	b := pairedAt(t, dash.LegacyAPIURL, net)
+
+	var edited []byte
+	err := serveThroughMove(t, b, net, func() {
+		if err := b.daemon.Settings.Save(settings.Settings{APIURL: "https://elsewhere.example.com", BenchID: "bench-9"}); err != nil {
+			t.Fatalf("Save() failed: %v", err)
+		}
+		var readErr error
+		if edited, readErr = os.ReadFile(b.daemon.Settings.Path()); readErr != nil {
+			t.Fatal(readErr)
+		}
+	})
+
+	if !errors.Is(err, command.ErrMovedAddress) {
+		t.Fatalf("Serve() = %v, want ErrMovedAddress", err)
+	}
+	after, readErr := os.ReadFile(b.daemon.Settings.Path())
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(after) != string(edited) {
+		t.Errorf("config file = %q, want it byte-identical to %q", after, edited)
+	}
+}
+
 func TestPairResolvesTheOldAddressToTheNewOne(t *testing.T) {
 	server := newServer(t, dashtest.Options{})
 	net := newNetwork(server, always)

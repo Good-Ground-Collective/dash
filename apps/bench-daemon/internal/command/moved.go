@@ -29,15 +29,24 @@ func (d *Daemon) now() time.Time {
 	return time.Now()
 }
 
-// adoptMovedAddress saves current as the bench's API URL, keeping every other
-// field the config file holds.
-func (d *Daemon) adoptMovedAddress(bench pairedBench) error {
-	moved := bench.settings
-	moved.APIURL = dash.CurrentAPIURL
-	if err := d.Settings.Save(moved); err != nil {
-		return fmt.Errorf("save the new address %s: %w", dash.CurrentAPIURL, err)
+// adoptMovedAddress reads the config file afresh and, when its API URL is still
+// the old origin, saves Mission Control's new address in its place and keeps
+// every other field as the file holds it now. A file whose address is no longer
+// the old origin was re-paired or edited while the daemon ran; it is left alone
+// and adopted reports false. A file that cannot be read or saved is an error.
+func (d *Daemon) adoptMovedAddress() (adopted bool, err error) {
+	fresh, err := d.Settings.Load()
+	if err != nil {
+		return false, fmt.Errorf("read the settings before saving the new address: %w", err)
 	}
-	return nil
+	if !dash.IsLegacy(fresh.APIURL) {
+		return false, nil
+	}
+	fresh.APIURL = dash.CurrentAPIURL
+	if err := d.Settings.Save(fresh); err != nil {
+		return false, fmt.Errorf("save the new address %s: %w", dash.CurrentAPIURL, err)
+	}
+	return true, nil
 }
 
 // followMovedAddress returns bench with Mission Control's new address in place
@@ -49,7 +58,7 @@ func (d *Daemon) followMovedAddress(ctx context.Context, bench pairedBench, out 
 		return bench
 	}
 
-	saveErr := d.adoptMovedAddress(bench)
+	_, saveErr := d.adoptMovedAddress()
 	bench.settings.APIURL = dash.CurrentAPIURL
 	if saveErr != nil {
 		_, _ = fmt.Fprintf(out, "Mission Control moved to %s, but the bench could not save it: %v\n", dash.CurrentAPIURL, saveErr)
@@ -117,11 +126,16 @@ func (w *movedWatcher) lookForNewAddress(ctx context.Context) {
 	if _, found := dash.ResolveBaseURL(ctx, w.daemon.HTTPClient, w.bench.settings.APIURL); !found {
 		return
 	}
-	if err := w.daemon.adoptMovedAddress(w.bench); err != nil {
+	adopted, err := w.daemon.adoptMovedAddress()
+	if err != nil {
 		_, _ = fmt.Fprintf(w.out, "Mission Control moved to %s, but the bench could not save it, will try again: %v\n", dash.CurrentAPIURL, err)
 		return
 	}
 	w.moved = true
-	_, _ = fmt.Fprintf(w.out, "Mission Control moved to %s; the bench saved it and is exiting so its service restarts on the new address.\n", dash.CurrentAPIURL)
+	if adopted {
+		_, _ = fmt.Fprintf(w.out, "Mission Control moved to %s; the bench saved it and is exiting so its service restarts on the new address.\n", dash.CurrentAPIURL)
+	} else {
+		_, _ = fmt.Fprintf(w.out, "Mission Control moved to %s; the settings changed while the bench ran, so it left them as they are and is exiting to read them.\n", dash.CurrentAPIURL)
+	}
 	w.stop(ErrMovedAddress)
 }
