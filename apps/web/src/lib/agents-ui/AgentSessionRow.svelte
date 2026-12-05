@@ -134,7 +134,9 @@
         </p>
         {#if stillWorking}
           <p class="sub">
-            {AgentWording.stillWorking(session.subagents.length)}
+            {AgentWording.stillWorking(
+              SubagentRollup.working(session.subagents),
+            )}
           </p>
           <AgentActivityText activity={session.parent} />
         {/if}
