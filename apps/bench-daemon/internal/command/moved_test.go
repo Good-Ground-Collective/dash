@@ -40,10 +40,11 @@ type network struct {
 	server *dashtest.Server
 	probe  func(attempt int) bool
 
-	mu         sync.Mutex
-	requests   []sentRequest
-	probes     int
-	oldHostOut bool
+	mu           sync.Mutex
+	requests     []sentRequest
+	probes       int
+	oldHostOut   bool
+	oldHostHangs bool
 }
 
 func newNetwork(server *dashtest.Server, probe func(attempt int) bool) *network {
@@ -83,7 +84,7 @@ func (n *network) RoundTrip(request *http.Request) (*http.Response, error) {
 	if isProbe {
 		n.probes++
 	}
-	attempt, out := n.probes, n.oldHostOut
+	attempt, out, hangs := n.probes, n.oldHostOut, n.oldHostHangs
 	n.mu.Unlock()
 
 	switch {
@@ -91,6 +92,9 @@ func (n *network) RoundTrip(request *http.Request) (*http.Response, error) {
 		return respond(request, http.StatusOK, "application/json", healthJSON), nil
 	case isProbe:
 		return respond(request, http.StatusNotFound, "text/html", webApp404), nil
+	case sent.host == oldHost && hangs:
+		<-request.Context().Done()
+		return nil, request.Context().Err()
 	case sent.host == oldHost && out:
 		return nil, errors.New("tls: failed to verify certificate")
 	case sent.host == oldHost:
@@ -439,5 +443,67 @@ func TestStatusReportsTheSavedAddressWithoutProbing(t *testing.T) {
 	}
 	if got := net.probeCount(); got != 0 {
 		t.Errorf("probes = %d, want 0", got)
+	}
+}
+
+// hangOldHost makes requests to the old host wait for their own context to end
+// and fail with its error, as an unresponsive host does under a request deadline.
+func (n *network) hangOldHost() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.oldHostHangs = true
+}
+
+func TestServeMovesWhenTheOldHostFailsOnARequestDeadline(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	var cutover atomic.Bool
+	net := newNetwork(server, func(int) bool { return cutover.Load() })
+	net.hangOldHost()
+	b := pairedAt(t, dash.LegacyAPIURL, net)
+	b.daemon.HTTPClient = &http.Client{Transport: net, Timeout: 20 * time.Millisecond}
+	b.daemon.Timing = sampling.Timing{MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond}
+	var clock atomic.Int64
+	start := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	b.daemon.Clock = func() time.Time { return start.Add(time.Duration(clock.Load())) }
+
+	served := make(chan error, 1)
+	go func() { served <- b.daemon.Serve(t.Context()) }()
+
+	waitFor(t, "a probe after a request to the old host timed out", func() bool { return net.probeCount() >= 2 })
+	cutover.Store(true)
+	clock.Store(int64(61 * time.Second))
+
+	select {
+	case err := <-served:
+		if !errors.Is(err, command.ErrMovedAddress) {
+			t.Fatalf("Serve() = %v, want ErrMovedAddress", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("Serve() did not exit after the move")
+	}
+	if got := savedSettings(t, b).APIURL; got != dash.CurrentAPIURL {
+		t.Errorf("saved API URL = %q, want %q", got, dash.CurrentAPIURL)
+	}
+}
+
+func TestServeDoesNotProbeAfterItsContextIsCancelled(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	net := newNetwork(server, never)
+	net.hangOldHost()
+	b := pairedAt(t, dash.LegacyAPIURL, net)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	served := make(chan error, 1)
+	go func() { served <- b.daemon.Serve(ctx) }()
+
+	waitFor(t, "a request to the old host", func() bool {
+		return net.count(func(r sentRequest) bool { return r.host == oldHost }) > 0
+	})
+	cancel()
+	<-served
+
+	if got := net.probeCount(); got != 1 {
+		t.Errorf("probes = %d, want only the one at startup", got)
 	}
 }

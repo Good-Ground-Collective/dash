@@ -71,8 +71,10 @@ func (d *Daemon) followMovedAddress(ctx context.Context, bench pairedBench, out 
 // watchForMove returns bench with an HTTP client that notices requests to the
 // old Mission Control address failing at the transport, and then looks for the
 // new address. When it finds it, it saves it and calls stop with
-// ErrMovedAddress. A bench at any other address keeps the Daemon's client.
-func (d *Daemon) watchForMove(bench pairedBench, out io.Writer, stop context.CancelCauseFunc) pairedBench {
+// ErrMovedAddress. ctx is the daemon's serve context: the watcher probes under
+// it, not under a request's context, and stops probing once it is done. A bench
+// at any other address keeps the Daemon's client.
+func (d *Daemon) watchForMove(ctx context.Context, bench pairedBench, out io.Writer, stop context.CancelCauseFunc) pairedBench {
 	if !dash.IsLegacy(bench.settings.APIURL) {
 		return bench
 	}
@@ -85,7 +87,7 @@ func (d *Daemon) watchForMove(bench pairedBench, out io.Writer, stop context.Can
 	if next == nil {
 		next = http.DefaultTransport
 	}
-	client.Transport = &movedWatcher{daemon: d, bench: bench, out: out, stop: stop, next: next}
+	client.Transport = &movedWatcher{ctx: ctx, daemon: d, bench: bench, out: out, stop: stop, next: next}
 	bench.http = &client
 	return bench
 }
@@ -93,6 +95,7 @@ func (d *Daemon) watchForMove(bench pairedBench, out io.Writer, stop context.Can
 // movedWatcher passes requests on and, when one fails to reach the old
 // Mission Control address, probes for the new one, at most once a minute.
 type movedWatcher struct {
+	ctx    context.Context
 	daemon *Daemon
 	bench  pairedBench
 	out    io.Writer
@@ -107,13 +110,13 @@ type movedWatcher struct {
 // RoundTrip sends request and reports a transport failure to the watcher.
 func (w *movedWatcher) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := w.next.RoundTrip(request)
-	if err != nil && request.Context().Err() == nil {
-		w.lookForNewAddress(request.Context())
+	if err != nil && w.ctx.Err() == nil {
+		w.lookForNewAddress()
 	}
 	return response, err
 }
 
-func (w *movedWatcher) lookForNewAddress(ctx context.Context) {
+func (w *movedWatcher) lookForNewAddress() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -123,7 +126,7 @@ func (w *movedWatcher) lookForNewAddress(ctx context.Context) {
 	}
 	w.probed = now
 
-	if _, found := dash.ResolveBaseURL(ctx, w.daemon.HTTPClient, w.bench.settings.APIURL); !found {
+	if _, found := dash.ResolveBaseURL(w.ctx, w.daemon.HTTPClient, w.bench.settings.APIURL); !found {
 		return
 	}
 	adopted, err := w.daemon.adoptMovedAddress()

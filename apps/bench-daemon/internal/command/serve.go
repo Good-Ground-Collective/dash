@@ -50,7 +50,7 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 
 	out := shared(d.Out)
 	bench = d.followMovedAddress(ctx, bench, out)
-	bench = d.watchForMove(bench, out, stopMoved)
+	bench = d.watchForMove(ctx, bench, out, stopMoved)
 
 	answer, reached, err := d.startingConfig(ctx, bench)
 	if err != nil {
