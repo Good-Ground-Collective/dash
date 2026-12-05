@@ -10,7 +10,7 @@ import type { AgentQuestionRepository } from '#src/questions/repositories/agent-
 
 /** Stores a question and ties it to the Needs you item that asks the person. */
 export class AgentQuestionLinking {
-  /** Stores the question, and when it is new links it to the open `needs_input` item of its session or subagent, opening one when there is none. A session that can't take an item, because a lost-session item holds its slot or its session's own row or the subagent's own row has ended, leaves the question stored and unlinked. Runs on `transaction` when given. */
+  /** Stores the question, and when it is new links it to the open `needs_input` item of its session or subagent, opening one when there is none. When a lost-session (`stopped_responding`) item holds the session's slot, the question proves the session is alive, so that item is resolved as `resumed` and the `needs_input` item is opened in its place, in the same transaction, and the resolved item is answered in `resolved`. A session whose own row or the subagent's own row has ended can't take an item and leaves the question stored and unlinked. Runs on `transaction` when given. */
   static async link(props: {
     questions: AgentQuestionRepository;
     items: NeedsYouItemRepository;
@@ -50,30 +50,26 @@ export class AgentQuestionLinking {
     if (recorded.kind !== 'recorded') {
       return recorded;
     }
-    if (parentEnded) {
-      return { kind: 'recorded', question: recorded.question, item: null };
+    const { item, resolved } = parentEnded
+      ? { item: null, resolved: [] }
+      : await AgentQuestionLinking.openItem({
+          items,
+          questionItems,
+          session,
+          message,
+        });
+    if (item !== null) {
+      await questions.linkNeedsYouItem({
+        id: message.id,
+        needsYouItemId: item.id,
+        transaction,
+      });
     }
-
-    const item = await AgentQuestionLinking.openItem({
-      items,
-      questionItems,
-      session,
-      message,
-    });
-    if (item === null) {
-      return { kind: 'recorded', question: recorded.question, item: null };
-    }
-
-    await questions.linkNeedsYouItem({
-      id: message.id,
-      needsYouItemId: item.id,
-      transaction,
-    });
-    return {
-      kind: 'recorded',
-      question: { ...recorded.question, needsYouItemId: item.id },
-      item,
-    };
+    const question =
+      item === null
+        ? recorded.question
+        : { ...recorded.question, needsYouItemId: item.id };
+    return { kind: 'recorded', question, item, resolved };
   }
 
   private static async openItem(props: {
@@ -86,19 +82,70 @@ export class AgentQuestionLinking {
       transaction: DatabaseExecutor | undefined;
     };
     message: AgentQuestion;
-  }): Promise<AgentNeedsYouItem | null> {
+  }): Promise<{
+    item: AgentNeedsYouItem | null;
+    resolved: AgentNeedsYouItem[];
+  }> {
     const { items, questionItems, session } = props;
     const open = await questionItems.findOpen(session);
     if (open !== null) {
-      return open;
+      return { item: open, resolved: [] };
     }
 
+    const headline = AgentQuestionLinking.headline(props.message);
     const opened = await items.open({
       ...session,
-      question: AgentQuestionLinking.headline(props.message),
+      question: headline,
       kind: 'needs_input',
     });
-    return opened ?? questionItems.findOpen(session);
+    if (opened !== null) {
+      return { item: opened, resolved: [] };
+    }
+
+    const found = await questionItems.findOpen(session);
+    if (found !== null || session.agentId !== null) {
+      return { item: found, resolved: [] };
+    }
+
+    return AgentQuestionLinking.replaceStopped({
+      items,
+      questionItems,
+      session,
+      headline,
+    });
+  }
+
+  /** Resolves the session's `stopped_responding` item as `resumed` and opens the `needs_input` item in its place. When nothing was resolved, another intake for the session got there first, so the item it opened is the one to link, and nothing is reported as resolved so the owner is pushed once. */
+  private static async replaceStopped(props: {
+    items: NeedsYouItemRepository;
+    questionItems: NeedsYouItemQuestions;
+    session: {
+      reportedBy: string;
+      sessionId: string;
+      agentId: string | null;
+      transaction: DatabaseExecutor | undefined;
+    };
+    headline: AgentHeartbeatQuestion;
+  }): Promise<{
+    item: AgentNeedsYouItem | null;
+    resolved: AgentNeedsYouItem[];
+  }> {
+    const { items, questionItems, session, headline } = props;
+    const resolved = await items.resolveStopped({
+      reportedBy: session.reportedBy,
+      sessionId: session.sessionId,
+      reason: 'resumed',
+      transaction: session.transaction,
+    });
+    if (resolved.length === 0) {
+      return { item: await questionItems.findOpen(session), resolved };
+    }
+    const replacement = await items.open({
+      ...session,
+      question: headline,
+      kind: 'needs_input',
+    });
+    return { item: replacement, resolved };
   }
 
   /** The first question in the shape a heartbeat reports, so pushes and older pages that read `question` have words to show. */
