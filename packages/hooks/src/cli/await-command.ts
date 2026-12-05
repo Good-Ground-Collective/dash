@@ -11,10 +11,17 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { AwaitUsageError, UnreadableAnswerError } from '#src/errors.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import { awaitTimeoutMs } from '#src/services/open-questions/open-question-lifetime.js';
+
+const maxTimeoutSeconds = awaitTimeoutMs / 1000;
 
 const awaitArgumentsSchema = z.object({
   questionId: z.uuid(),
-  timeoutSeconds: z.coerce.number().positive().optional(),
+  timeoutSeconds: z.coerce
+    .number()
+    .positive()
+    .max(maxTimeoutSeconds)
+    .default(maxTimeoutSeconds),
 });
 
 /**
@@ -24,7 +31,8 @@ const awaitArgumentsSchema = z.object({
  * says what happened: 0 answered, 2 timed out, 3 bad arguments, 4 the question was withdrawn or
  * cancelled so there is no reply, 1 anything else, which goes to `hooks.log`. A file that is not
  * an `agent.answer` for this question is "anything else". The answer file is left for the agent
- * to read and delete.
+ * to read and delete. It waits at most the await timeout, the default and the largest `--timeout`,
+ * because the relay stops fetching a question's answer soon after.
  */
 export class AwaitCommand {
   static readonly EXIT_ANSWERED = 0;
@@ -44,8 +52,7 @@ export class AwaitCommand {
 
       const outcome = await waiter.wait({
         questionId,
-        timeoutMs:
-          timeoutSeconds === undefined ? undefined : timeoutSeconds * 1000,
+        timeoutMs: timeoutSeconds * 1000,
       });
 
       if (outcome.status === 'answered') {
@@ -128,8 +135,7 @@ export class AwaitCommand {
 
       if (!parsed.success || positionals.length !== 1) {
         throw new AwaitUsageError({
-          detail:
-            'Give exactly one question ID that is a UUID, and a --timeout that is a positive number of seconds',
+          detail: `Give exactly one question ID that is a UUID, and a --timeout that is a positive number of seconds up to ${maxTimeoutSeconds}`,
         });
       }
 

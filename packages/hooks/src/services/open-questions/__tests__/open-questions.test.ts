@@ -1,9 +1,10 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import type { DeliveredEnvelope } from '#src/services/open-questions/delivered-envelope.js';
+import { openQuestionLifetimeMs } from '#src/services/open-questions/open-question-lifetime.js';
 import { FileOpenQuestions } from '#src/services/open-questions/open-questions.js';
 
 let state: ScratchState;
@@ -72,7 +73,7 @@ describe('FileOpenQuestions', () => {
 
     expect(
       JSON.parse(await readFile(state.config.openQuestionsPath, 'utf8')),
-    ).toEqual({ questionIds: [], pendingAckIds: [] });
+    ).toEqual({ questionIds: [], pendingAckIds: [], openedAtMs: {} });
   });
 
   it('starts empty from a damaged file', async () => {
@@ -83,6 +84,101 @@ describe('FileOpenQuestions', () => {
 
     expect(questions.size).toBe(0);
     expect(questions.pendingAckSize).toBe(0);
+  });
+});
+
+describe('FileOpenQuestions expiry', () => {
+  const lifetimeMs = openQuestionLifetimeMs;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T10:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('drops a question open past the await timeout plus margin and keeps a newer one', async () => {
+    const questions = QuestionsFixture.questions();
+    questions.noteDelivered(QuestionsFixture.asked(QuestionsFixture.FIRST));
+    vi.advanceTimersByTime(60_000);
+    questions.noteDelivered(QuestionsFixture.asked(QuestionsFixture.SECOND));
+
+    vi.advanceTimersByTime(lifetimeMs - 60_000);
+    expect(questions.expire()).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    expect(questions.expire()).toEqual([QuestionsFixture.FIRST]);
+    expect(questions.size).toBe(1);
+
+    await questions.save();
+    expect(
+      JSON.parse(await readFile(state.config.openQuestionsPath, 'utf8'))
+        .questionIds,
+    ).toEqual([QuestionsFixture.SECOND]);
+  });
+
+  it('remembers when a question opened across a restart', async () => {
+    const questions = QuestionsFixture.questions();
+    questions.noteDelivered(QuestionsFixture.asked(QuestionsFixture.FIRST));
+    await questions.save();
+    vi.advanceTimersByTime(lifetimeMs + 1);
+
+    const restarted = QuestionsFixture.questions();
+    await restarted.load();
+
+    expect(restarted.expire()).toEqual([QuestionsFixture.FIRST]);
+  });
+});
+
+describe('FileOpenQuestions expiry with a file that has no timestamps', () => {
+  const lifetimeMs = openQuestionLifetimeMs;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T10:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('counts a question from a file with no timestamps as opened when it was loaded', async () => {
+    await writeFile(
+      state.config.openQuestionsPath,
+      JSON.stringify({
+        questionIds: [QuestionsFixture.FIRST],
+        pendingAckIds: [],
+      }),
+    );
+    const questions = QuestionsFixture.questions();
+    await questions.load();
+
+    vi.advanceTimersByTime(lifetimeMs);
+    expect(questions.expire()).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    expect(questions.expire()).toEqual([QuestionsFixture.FIRST]);
+  });
+
+  it('saves the load time of a question with no timestamp so a reload keeps it', async () => {
+    await writeFile(
+      state.config.openQuestionsPath,
+      JSON.stringify({
+        questionIds: [QuestionsFixture.FIRST],
+        pendingAckIds: [],
+      }),
+    );
+    const questions = QuestionsFixture.questions();
+    await questions.load();
+    await questions.save();
+    vi.advanceTimersByTime(lifetimeMs + 1);
+
+    const reloaded = QuestionsFixture.questions();
+    await reloaded.load();
+
+    expect(reloaded.expire()).toEqual([QuestionsFixture.FIRST]);
   });
 });
 
@@ -111,7 +207,11 @@ describe('FileOpenQuestions pending acknowledgements', () => {
 
     expect(
       JSON.parse(await readFile(state.config.openQuestionsPath, 'utf8')),
-    ).toEqual({ questionIds: [], pendingAckIds: [QuestionsFixture.SECOND] });
+    ).toEqual({
+      questionIds: [],
+      pendingAckIds: [QuestionsFixture.SECOND],
+      openedAtMs: {},
+    });
   });
 
   it('loads an old-shape file with nothing pending', async () => {

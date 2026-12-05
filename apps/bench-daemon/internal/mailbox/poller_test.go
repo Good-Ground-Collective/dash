@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -133,6 +134,60 @@ func answerFor(questionID, session string) string {
 
 func acknowledged(p *pollerRig) func() bool {
 	return func() bool { return len(p.server.AcknowledgedAnswers()) > 0 }
+}
+
+func (p *pollerRig) openQuestionAged(age time.Duration) {
+	var elapsed atomic.Int64
+	start := time.Now()
+	p.questions.Now = func() time.Time { return start.Add(time.Duration(elapsed.Load())) }
+	p.questions.Open(firstQuestion)
+	elapsed.Store(int64(age))
+}
+
+func TestPollerDropsAndLogsAQuestionNobodyAnsweredWithinTheAwaitTimeout(t *testing.T) {
+	p := newPollerRig(t)
+	p.openQuestionAged(time.Hour + 5*time.Minute + time.Second)
+	stop := p.run(t)
+
+	waitFor(t, "the stale question to be dropped", func() bool { return !p.questions.Any() })
+	stop()
+
+	if got := p.log.text(); !strings.Contains(got, firstQuestion) || !strings.Contains(got, "await timeout") {
+		t.Errorf("relay log = %q, want the dropped question", got)
+	}
+}
+
+func TestPollerKeepsAQuestionStillWithinTheAwaitTimeout(t *testing.T) {
+	p := newPollerRig(t)
+	p.openQuestionAged(time.Hour)
+	stop := p.run(t)
+
+	time.Sleep(50 * time.Millisecond)
+	stop()
+
+	if !p.questions.Any() {
+		t.Error("Any() = false, want the question still open within the await timeout")
+	}
+}
+
+func TestPollerStillWritesAndAcknowledgesTheAnswerToAnExpiredQuestion(t *testing.T) {
+	p := newPollerRig(t)
+	p.session(t, "s1")
+	p.openQuestionAged(2 * time.Hour)
+	p.questions.Expire()
+	p.server.QueueAnswer(answerFor(firstQuestion, "s1"))
+	stop := p.run(t)
+
+	waitFor(t, "the acknowledgement", acknowledged(p))
+	waitFor(t, "the acknowledgement to be confirmed", func() bool { return !p.questions.Any() })
+	stop()
+
+	if _, err := os.Stat(p.inboxFile("s1", firstQuestion)); err != nil {
+		t.Errorf("answer file missing: %v", err)
+	}
+	if diff := cmp.Diff([][]string{{firstQuestion}}, p.server.AcknowledgedAnswers()); diff != "" {
+		t.Errorf("acknowledgements (-want +got):\n%s", diff)
+	}
 }
 
 func TestPollerWritesAnAnswerIntoTheInboxAndAcknowledgesIt(t *testing.T) {

@@ -303,3 +303,14 @@ export class AnswerSessionGoneError extends Error {
     );
   }
 }
+
+/** A question stayed open past the await timeout plus its margin with no answer, so the relay stopped waiting for it. */
+export class OpenQuestionExpiredError extends Error {
+  override name = 'OpenQuestionExpiredError';
+
+  constructor(props: { questionId: string }) {
+    super(
+      `Question ${props.questionId} dropped: no answer came within the await timeout, so no agent is still waiting`,
+    );
+  }
+}

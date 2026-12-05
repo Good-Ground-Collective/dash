@@ -6,12 +6,27 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 )
 
 const openQuestionsMode = 0o600
+
+const (
+	// awaitTimeout is how long the hooks' await command is asked to wait for an
+	// answer before the agent gives up on it.
+	awaitTimeout = time.Hour
+
+	// awaitMargin is the extra time a question stays open after awaitTimeout,
+	// so an answer that lands as the agent gives up is still brought back.
+	awaitMargin = 5 * time.Minute
+
+	// openQuestionLifetime is how long a question stays open without an answer:
+	// past it no agent can still be waiting.
+	openQuestionLifetime = awaitTimeout + awaitMargin
+)
 
 // settledMemory is how many settled question ids are remembered; the oldest
 // is forgotten first.
@@ -20,8 +35,14 @@ const settledMemory = 1024
 // OpenQuestions is the questions the sender has delivered to Dash whose answer
 // is not yet written, and the questions whose answer is written but not yet
 // acknowledged to Dash. It is kept in the file the hooks' relay keeps, as
-// {"questionIds": [...], "pendingAckIds": [...]}, so whichever sender runs next
-// carries on from the other.
+// {"questionIds": [...], "pendingAckIds": [...], "openedAtMs": {"<id>": <epoch
+// ms>}}, so whichever sender runs next carries on from the other. A question
+// with no openedAtMs entry, as in a file written before they were kept, counts
+// as opened when the file was loaded.
+//
+// A question still open after the await timeout plus a margin is dropped by
+// Expire, as no agent is still waiting for it; an answer that arrives for it
+// afterwards is written and acknowledged like any other.
 //
 // The ids settled in this process are also remembered, up to settledMemory of
 // them, so a delivery of a question that completes after its answer was dealt
@@ -35,8 +56,12 @@ type OpenQuestions struct {
 	// Path is the file the set is kept in.
 	Path string
 
+	// Now is the current time. A nil Now means time.Now.
+	Now func() time.Time
+
 	mu      sync.Mutex
 	ids     []string
+	opened  map[string]time.Time
 	pending []string
 	settled []string
 	unsaved bool
@@ -48,8 +73,9 @@ type OpenQuestions struct {
 // openQuestionsFile is the content of the file. A file without pendingAckIds
 // has none pending.
 type openQuestionsFile struct {
-	QuestionIDs   *[]string `json:"questionIds"`
-	PendingAckIDs []string  `json:"pendingAckIds"`
+	QuestionIDs   *[]string        `json:"questionIds"`
+	PendingAckIDs []string         `json:"pendingAckIds"`
+	OpenedAtMs    map[string]int64 `json:"openedAtMs"`
 }
 
 func (q *OpenQuestions) signal() chan struct{} {
@@ -77,7 +103,7 @@ func (q *OpenQuestions) Load() {
 	defer q.mu.Unlock()
 
 	wasEmpty := q.emptyLocked()
-	q.ids, q.pending, q.unsaved = nil, nil, false
+	q.ids, q.pending, q.opened, q.unsaved = nil, nil, nil, false
 
 	raw, err := os.ReadFile(q.Path)
 	if err != nil {
@@ -93,6 +119,17 @@ func (q *OpenQuestions) Load() {
 	}
 	q.ids = slices.Compact(slices.Clone(*saved.QuestionIDs))
 	q.pending = slices.Compact(slices.Clone(saved.PendingAckIDs))
+	loadedAt := q.now()
+	q.opened = make(map[string]time.Time, len(q.ids))
+	for _, id := range q.ids {
+		ms, ok := saved.OpenedAtMs[id]
+		if !ok {
+			q.opened[id] = loadedAt
+			q.unsaved = true
+			continue
+		}
+		q.opened[id] = time.UnixMilli(ms)
+	}
 	q.wakeLocked(wasEmpty)
 }
 
@@ -112,9 +149,38 @@ func (q *OpenQuestions) Open(questionID string) {
 	wasEmpty := q.emptyLocked()
 	if !slices.Contains(q.ids, questionID) {
 		q.ids = append(q.ids, questionID)
+		q.markOpenedLocked(questionID)
 		q.unsaved = true
 	}
 	q.wakeLocked(wasEmpty)
+}
+
+// Expire drops the questions open longer than the await timeout plus its
+// margin, and answers with their ids, oldest first. A nil *OpenQuestions
+// expires nothing.
+func (q *OpenQuestions) Expire() []string {
+	if q == nil {
+		return nil
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	expiredBefore := q.now().Add(-openQuestionLifetime)
+	var expired []string
+	for _, id := range q.ids {
+		if q.opened[id].Before(expiredBefore) {
+			expired = append(expired, id)
+		}
+	}
+	if len(expired) == 0 {
+		return nil
+	}
+	q.ids = slices.DeleteFunc(q.ids, func(id string) bool { return slices.Contains(expired, id) })
+	for _, id := range expired {
+		delete(q.opened, id)
+	}
+	q.unsaved = true
+	return expired
 }
 
 // Settle closes the question with no acknowledgement owed, because the agent
@@ -194,10 +260,15 @@ func (q *OpenQuestions) Save() error {
 		return nil
 	}
 
+	openedAt := make(map[string]int64, len(q.ids))
+	for _, id := range q.ids {
+		openedAt[id] = q.opened[id].UnixMilli()
+	}
 	content, err := json.Marshal(struct {
-		QuestionIDs   []string `json:"questionIds"`
-		PendingAckIDs []string `json:"pendingAckIds"`
-	}{nonNil(q.ids), nonNil(q.pending)})
+		QuestionIDs   []string         `json:"questionIds"`
+		PendingAckIDs []string         `json:"pendingAckIds"`
+		OpenedAtMs    map[string]int64 `json:"openedAtMs"`
+	}{nonNil(q.ids), nonNil(q.pending), openedAt})
 	if err != nil {
 		return fmt.Errorf("encode the open questions: %w", err)
 	}
@@ -218,8 +289,23 @@ func (q *OpenQuestions) settleLocked(questionID string) {
 	before := len(q.ids)
 	q.ids = slices.DeleteFunc(q.ids, func(id string) bool { return id == questionID })
 	if len(q.ids) != before {
+		delete(q.opened, questionID)
 		q.unsaved = true
 	}
+}
+
+func (q *OpenQuestions) markOpenedLocked(questionID string) {
+	if q.opened == nil {
+		q.opened = map[string]time.Time{}
+	}
+	q.opened[questionID] = q.now()
+}
+
+func (q *OpenQuestions) now() time.Time {
+	if q.Now == nil {
+		return time.Now()
+	}
+	return q.Now()
 }
 
 func (q *OpenQuestions) emptyLocked() bool { return len(q.ids) == 0 && len(q.pending) == 0 }

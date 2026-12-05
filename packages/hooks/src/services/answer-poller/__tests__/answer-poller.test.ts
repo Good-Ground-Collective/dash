@@ -45,6 +45,7 @@ afterEach(async () => {
 interface StoredQuestions {
   questionIds: string[];
   pendingAckIds: string[];
+  openedAtMs: Record<string, number>;
 }
 
 class PollerFixture {
@@ -282,6 +283,7 @@ describe('MailboxAnswerPoller a lost acknowledgement', () => {
     expect(await PollerFixture.stored()).toEqual({
       questionIds: [],
       pendingAckIds: [PollerFixture.QUESTION],
+      openedAtMs: {},
     });
     ingest.answers = [];
     ingest.acked.push(PollerFixture.QUESTION);
@@ -293,6 +295,7 @@ describe('MailboxAnswerPoller a lost acknowledgement', () => {
     expect(await PollerFixture.stored()).toEqual({
       questionIds: [],
       pendingAckIds: [],
+      openedAtMs: {},
     });
   });
 });
