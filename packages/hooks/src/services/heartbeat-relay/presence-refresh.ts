@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { MissionControlUnavailableError } from '#src/errors.js';
+import { MissionControlRefusedKeyError } from '#src/errors.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import type { PresenceCache } from '#src/services/presence-cache/presence-cache.js';
 
@@ -19,8 +19,8 @@ export interface PresenceRefresher {
 }
 
 /**
- * A `PresenceRefresher` for which presence is best-effort: a route that is unavailable is logged,
- * once per run of consecutive failures, and swallowed, so a failing presence call never blocks the
+ * A `PresenceRefresher` for which presence is best-effort: any failure but a refused key, including failing to write the cache file, is logged,
+ * once per run of consecutive failures, and swallowed, so a failing presence refresh never blocks the
  * relay's idle exit or delays heartbeats. The next attempt waits a full interval and the cache keeps
  * its last content. `MissionControlRefusedKeyError` still propagates, as the key is refused for
  * every route.
@@ -49,7 +49,7 @@ export class BestEffortPresenceRefresh implements PresenceRefresher {
       await this.cache.refresh();
       this.failing = false;
     } catch (cause) {
-      if (!(cause instanceof MissionControlUnavailableError)) {
+      if (cause instanceof MissionControlRefusedKeyError) {
         throw cause;
       }
       if (!this.failing) {

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -60,6 +60,18 @@ describe('OutboxHeartbeatRelay presence failures', () => {
 
     expect(await FakeTimers.runUntil(running)).toBe('drained');
     expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+    expect(backoffSpy).not.toHaveBeenCalled();
+  });
+
+  it('logs a failure to write away.json once, without backing off, and still exits idle', async () => {
+    await mkdir(state.config.awayCachePath, { recursive: true });
+    const backoffSpy = TestRelay.spyOnBackoff();
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(
+      (await state.relayLog()).match(/EISDIR|ENOTEMPTY|EEXIST|EPERM/g),
+    ).toHaveLength(1);
     expect(backoffSpy).not.toHaveBeenCalled();
   });
 
