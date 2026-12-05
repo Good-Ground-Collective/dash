@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SendHaptic } from '#lib/questions/answering/sending/send-haptic.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { FeedQuestionSender } from '#lib/questions/answering/sending/feed-question-sender.ts';
 import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
@@ -43,16 +44,24 @@ class Closings implements QuestionClosings {
   start = (): (() => void) => () => {};
 }
 
+class Haptic implements SendHaptic {
+  confirmed = 0;
+  confirmSent = (): void => {
+    this.confirmed += 1;
+  };
+}
+
 class Sending {
   static setup() {
     const feed = new Feed();
     const closings = new Closings();
+    const haptic = new Haptic();
     const question = Asking.card();
     const draft = new QuestionDraftSvelte({ ask: question.ask });
     draft.pick(0, 0);
     draft.pick(1, 1);
-    const sender = new FeedQuestionSender({ feed, closings });
-    return { feed, closings, question, draft, sender };
+    const sender = new FeedQuestionSender({ feed, closings, haptic });
+    return { feed, closings, haptic, question, draft, sender };
   }
 }
 
@@ -112,5 +121,52 @@ describe('FeedQuestionSender', () => {
     await first;
 
     expect(feed.sent).toHaveLength(1);
+  });
+});
+
+describe('FeedQuestionSender haptic', () => {
+  it('requests one haptic only once the send is confirmed', async () => {
+    const { feed, haptic, question, draft, sender } = Sending.setup();
+    feed.release = () => {};
+
+    const pending = sender.send({ question, draft });
+    expect(haptic.confirmed).toBe(0);
+    feed.release?.();
+    await pending;
+
+    expect(haptic.confirmed).toBe(1);
+  });
+
+  it('requests no haptic when the send fails, including a failed Retry', async () => {
+    const { feed, haptic, question, draft, sender } = Sending.setup();
+    feed.failure = new Error('offline');
+
+    await sender.send({ question, draft });
+    await sender.send({ question, draft });
+
+    expect(feed.sent).toHaveLength(2);
+    expect(haptic.confirmed).toBe(0);
+  });
+
+  it('requests a haptic when Retry succeeds after a failure', async () => {
+    const { feed, haptic, question, draft, sender } = Sending.setup();
+    feed.failure = new Error('offline');
+    await sender.send({ question, draft });
+    feed.failure = null;
+
+    await sender.send({ question, draft });
+
+    expect(haptic.confirmed).toBe(1);
+  });
+
+  it('requests no haptic when the question had already closed', async () => {
+    const { feed, haptic, question, draft, sender } = Sending.setup();
+    feed.failure = new QuestionClosedAnswerError({
+      closed: { outcome: 'answered', answeredIn: 'dash' },
+    });
+
+    await sender.send({ question, draft });
+
+    expect(haptic.confirmed).toBe(0);
   });
 });
