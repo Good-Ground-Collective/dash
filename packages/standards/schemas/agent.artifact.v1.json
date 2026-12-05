@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "agent.artifact", "type": "string" },
+    "payload": {
+      "properties": {
+        "addresses": {
+          "description": "The envelope `id`s of the `artifact.comment` messages this version answers.",
+          "items": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "agentId": {
+          "description": "Set only for a subagent, so readers can roll it up under its parent session.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "artifactId": {
+          "description": "Identifies the artifact across its versions. The envelope `id` identifies this version.",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "What the artifact is. Each variant's `mediaType` must agree; consumers check this.",
+          "enum": ["html", "image", "markdown", "mermaid"],
+          "type": "string"
+        },
+        "links": {
+          "description": "Where the artifact comes from, so a reader can join it to a ticket or pull request.",
+          "properties": {
+            "branch": {
+              "description": "The branch the agent is working on.",
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "pullRequest": {
+              "description": "The pull request, as a reference such as `#34` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "repository": {
+              "description": "The repository, such as `owner/name`.",
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "ticket": {
+              "description": "The ticket, as a reference such as `#12` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "sessionId": {
+          "description": "The harness session that made the artifact.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "description": "The artifact as titled for a reader.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "variants": {
+          "description": "One to four alternatives of the artifact to compare.",
+          "items": {
+            "properties": {
+              "content": {
+                "description": "The content, referenced by hash.",
+                "properties": {
+                  "bytes": {
+                    "description": "The size of the content in bytes.",
+                    "maximum": 2097152,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "mediaType": {
+                    "description": "The content type. Must agree with `kind`; consumers check this.",
+                    "enum": [
+                      "text/html",
+                      "text/markdown",
+                      "text/vnd.mermaid",
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/svg+xml"
+                    ],
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "description": "Names the content file under the session mailbox `artifacts/` folder. A consumer verifies it against the bytes.",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": ["sha256", "bytes", "mediaType"],
+                "type": "object"
+              },
+              "description": {
+                "description": "How this variant differs from the others.",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "key": {
+                "description": "Names the variant. Unique within the message; consumers check this.",
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              "label": {
+                "description": "The variant as labelled for a reader.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["key", "label", "content"],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array"
+        },
+        "version": {
+          "description": "The version of the artifact. A revision keeps `artifactId` and raises this.",
+          "maximum": 999,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "widths": {
+          "description": "The widths the artifact is designed for. Distinct values; consumers check this.",
+          "items": { "enum": ["compact", "wide"], "type": "string" },
+          "maxItems": 2,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "sessionId",
+        "artifactId",
+        "version",
+        "title",
+        "kind",
+        "widths",
+        "variants"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

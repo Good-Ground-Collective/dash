@@ -8,6 +8,12 @@ export {
   agentAnswerReasons,
 } from '#src/messages/agent/agent-answer.js';
 export {
+  type AgentArtifact,
+  agentArtifact,
+  agentArtifactKinds,
+  agentArtifactWidths,
+} from '#src/messages/agent/agent-artifact.js';
+export {
   type AgentHeartbeat,
   agentHeartbeat,
   agentHeartbeatStatuses,

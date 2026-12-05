@@ -81,6 +81,8 @@ Each agent session has a mailbox on the machine it runs on. The agent writes mes
 <root>/
 └── <sessionStem>/
     ├── session.json                    optional descriptor
+    ├── artifacts/                      content files an agent.artifact references
+    │   └── <sha256>
     ├── outbox/                         agent → Dash
     │   └── <envelope id>.json
     └── inbox/                          Dash → agent
@@ -107,6 +109,14 @@ A session's folder is `<root>/<sessionStem>/`. `<sessionStem>` is the session ID
 - **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer files it has read.
 - **Permissions.** Folders are mode `0700` and files are mode `0600`; the mailbox holds what the agent asked and what the person answered.
 - **Descriptor.** `session.json` is optional and reads `{ "role": "orchestrator" | "worker" }`. A session with no descriptor is a worker.
+
+### Session mailbox: artifact content
+
+An `agent.artifact` carries no content, only a SHA-256 for each variant. The bytes live beside the envelope, in the session's own folder:
+
+- **Location.** `<session>/artifacts/<sha256>`, named by the 64 lowercase hex characters of the hash and with no `.json` suffix. The folder is `artifacts/`, not `outbox/`, because forwarders glob `outbox/*.json`. It is per session, so deleting one session's content never breaks another's.
+- **Writing.** The writer creates a dot-prefixed temporary file in `artifacts/`, then renames it to the final name, with mode `0600`, as for every other mailbox file. It writes the content **before** the envelope that references it, so a reader that sees the envelope always finds the file.
+- **Cleaning up.** The forwarder deletes a content file only once no remaining outbox envelope references its hash. Two variants, or two versions, with the same bytes share one file.
 
 ### Resolving paths
 
@@ -272,6 +282,61 @@ Rules the schema does not enforce, because wire schemas avoid refinements (see K
 - An `answers` entry with `selected: []` and no `other` is a skipped question. It is valid and consumers accept it; it is kept so `answers` stays one entry per question, in order.
 
 Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000, counted as described under Length limits.
+
+## Agent artifacts
+
+`agent.artifact` (`agentArtifact`) is how an agent hands Dash something to look at: a mockup, a diagram, a document or an image, in one or more variants and versions. It is metadata only. It describes one version of one artifact and references each variant's content by SHA-256; the bytes never travel inside the envelope (see [Session mailbox: artifact content](#session-mailbox-artifact-content)). The envelope's `id` identifies this version and `emittedAt` is when it was made.
+
+| Field        | Required | What it holds                                                                                                                 |
+| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | yes      | The harness session that made the artifact                                                                                    |
+| `agentId`    | no       | Set only for a subagent                                                                                                       |
+| `artifactId` | yes      | A UUID that stays the same across versions                                                                                    |
+| `version`    | yes      | An integer from 1 to 999. A revision keeps `artifactId` and raises it                                                         |
+| `title`      | yes      | The artifact as titled for a reader                                                                                           |
+| `kind`       | yes      | One of `agentArtifactKinds`: `html`, `image`, `markdown` or `mermaid`                                                         |
+| `widths`     | yes      | One or two of `agentArtifactWidths`: `compact` and `wide`                                                                     |
+| `links`      | no       | The same `{ repository?, branch?, ticket?, pullRequest? }` as on `agent.question`, so Objective detail can join it to tickets |
+| `variants`   | yes      | One to four alternatives, below                                                                                               |
+| `addresses`  | no       | 0 to 50 UUIDs: the ids of the `artifact.comment` messages this version answers                                                |
+
+Each entry of `variants`:
+
+| Field               | Required | What it holds                                                                                                                      |
+| ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `key`               | yes      | 1 to 32 characters of `[A-Za-z0-9_-]`                                                                                              |
+| `label`             | yes      | The variant as labelled for a reader                                                                                               |
+| `description`       | no       | How the variant differs from the others                                                                                            |
+| `content.sha256`    | yes      | 64 lowercase hex characters: the SHA-256 of the content, which names its file                                                      |
+| `content.bytes`     | yes      | The size of the content, 1 to 2,097,152                                                                                            |
+| `content.mediaType` | yes      | One of `text/html`, `text/markdown`, `text/vnd.mermaid`, `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml`. A closed enum |
+
+### Limits
+
+| Field                               | Limit             |
+| ----------------------------------- | ----------------- |
+| `version`                           | 1 to 999          |
+| `title`                             | 200 characters    |
+| `widths`                            | 1 to 2 entries    |
+| `variants`                          | 1 to 4 entries    |
+| `variants[].key`                    | 32 characters     |
+| `variants[].label`                  | 200 characters    |
+| `variants[].description`            | 500 characters    |
+| `variants[].content.bytes`          | 2,097,152 (2 MiB) |
+| `addresses`                         | 50 entries        |
+| `sessionId`, `agentId`              | 256 characters    |
+| `links.repository`, `links.branch`  | 256 characters    |
+| `links.ticket`, `links.pullRequest` | 512 characters    |
+
+Strings are at least one character, and limits count UTF-16 code units as described under [Length limits](#length-limits). Every field is bounded, so a consumer can size the largest possible message.
+
+### Rules consumers check
+
+The schema can't express these, because wire schemas use no `refine`. A writer must follow them and a consumer must check them:
+
+- Variant `key`s are unique within the message, and so are `widths`.
+- `kind` and each variant's `mediaType` agree: `html` with `text/html`, `markdown` with `text/markdown`, `mermaid` with `text/vnd.mermaid`, and `image` with `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml`.
+- A consumer verifies `content.sha256` against the bytes of the content file, and `content.bytes` against its size, before it renders them.
 
 ## Adding a message
 
