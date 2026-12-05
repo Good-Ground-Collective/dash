@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
 
 import {
@@ -29,6 +28,7 @@ import {
   type AskedQuestions,
   askedQuestionsSchema,
 } from '#src/services/dash-ask-router/asked-questions-schema.js';
+import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const dashAskRouterPropsSchema = z.object({
@@ -161,7 +161,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
     const question = agentQuestion.schema.parse({
       schemaVersion: agentQuestion.version,
       kind: agentQuestion.kind,
-      id: randomUUID(),
+      id: OrderedEnvelopeId.at(invocation.now.getTime()),
       emittedAt: invocation.now.toISOString(),
       payload: MailboxDashAskRouter.payload(input, asked),
     });
@@ -257,7 +257,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
     const withdrawal = agentAnswer.schema.parse({
       schemaVersion: agentAnswer.version,
       kind: agentAnswer.kind,
-      id: randomUUID(),
+      id: OrderedEnvelopeId.after(props.question.id, Date.now()),
       emittedAt: new Date().toISOString(),
       payload: {
         questionId: props.question.id,

@@ -10,11 +10,14 @@ import {
   agentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 import type { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
+import { expect } from 'vitest';
+import { z } from 'zod';
 
 import {
   type HookRun,
   HookProcess,
 } from '#src/__tests__/support/hook-process/hook-process.js';
+import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import {
@@ -97,6 +100,19 @@ export class AskScenario {
 
   async mailbox(): Promise<SessionMailbox> {
     return this.state.createSession(AskScenario.SESSION);
+  }
+
+  /** The envelope kinds in the order the relay would deliver them, via `MailboxOutbox.waiting`. */
+  async relayedKinds(): Promise<string[]> {
+    const files = await MailboxOutbox.waiting(this.state.config.mailboxRoot);
+    return Promise.all(
+      files.map(async (file) => {
+        expect(path.basename(file)).toMatch(/^[0-9a-f-]{36}\.json$/);
+        return z
+          .object({ kind: z.string() })
+          .parse(JSON.parse(await readFile(file, 'utf8'))).kind;
+      }),
+    );
   }
 
   /** The questions and withdrawals in the outbox, each parsed with its standards schema. */

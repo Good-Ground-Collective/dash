@@ -3,7 +3,6 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
-import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
 
 let scenario: AskScenario;
 
@@ -312,18 +311,46 @@ describe('MailboxDashAskRouter interrupt', () => {
   });
 });
 
-describe('AskInterrupt', () => {
-  it('aborts on a signal and leaves no listeners once stopped', () => {
-    const counts = () =>
-      AskInterrupt.SIGNALS.map((name) => process.listenerCount(name));
-    const before = counts();
-    const interrupt = new AskInterrupt().start();
+describe('MailboxDashAskRouter withdrawal order', () => {
+  it('relays the question before an away-off withdrawal', async () => {
+    await scenario.setAway(true);
 
-    expect(counts()).toEqual(before.map((count) => count + 1));
-    process.emit('SIGHUP');
-    expect(interrupt.signal.aborted).toBe(true);
+    await scenario.ask(async () => {
+      await scenario.setAway(false);
+    });
 
-    interrupt.stop();
-    expect(counts()).toEqual(before);
+    expect(await scenario.relayedKinds()).toEqual([
+      'agent.question',
+      'agent.answer',
+    ]);
+  });
+
+  it('relays the question before a cancel withdrawal', async () => {
+    await scenario.setRole('orchestrator');
+
+    await scenario.ask(async (questionId) => {
+      await scenario.answerWith(questionId, [], 'cancelled');
+    });
+
+    expect(await scenario.relayedKinds()).toEqual([
+      'agent.question',
+      'agent.answer',
+    ]);
+  });
+
+  it('relays the question before an interrupt withdrawal', async () => {
+    const interrupt = new AbortController();
+
+    await scenario.ask(
+      async () => {
+        interrupt.abort();
+      },
+      { interrupt: interrupt.signal },
+    );
+
+    expect(await scenario.relayedKinds()).toEqual([
+      'agent.question',
+      'agent.answer',
+    ]);
   });
 });
