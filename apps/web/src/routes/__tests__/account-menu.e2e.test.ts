@@ -66,6 +66,10 @@ test('the keyboard reaches settings from the menu', async () => {
   await page
     .getByRole('button', { name: 'Account, signed in as Ada Lovelace' })
     .press('Enter');
+  await expect(
+    page.getByRole('menuitemcheckbox', { name: /I'm away/u }),
+  ).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Enter');
 
@@ -262,7 +266,8 @@ test('on a phone the open account menu sits above the top bar', async () => {
   await page
     .getByRole('button', { name: 'Account, signed in as Ada Lovelace' })
     .click();
-  const heading = page.getByRole('menu').getByText('Ada Lovelace');
+  const sheet = page.getByRole('dialog', { name: 'Ada Lovelace' });
+  const heading = sheet.getByText('Ada Lovelace');
   await expect(heading).toBeVisible();
 
   await expect.poll(async () => PhoneLayout.isCovered(heading)).toBe(false);
@@ -277,7 +282,7 @@ test('on a phone the open account menu sits above the top bar', async () => {
   expect(monoLoaded).toBe(true);
 
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(sheet).toBeHidden();
   await page.setViewportSize(desktop);
 });
 

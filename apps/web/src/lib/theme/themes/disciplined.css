@@ -60,6 +60,9 @@
   --bad: #b42318;
   --ok-surface: var(--surface);
   --warn-surface: var(--surface);
+  --away-bg: var(--mark);
+  --away-ink: var(--ink);
+  --away-edge: var(--line);
   --bad-surface: var(--surface);
   --focus-ring: var(--ink);
   --char-amber-bg: #ffd873;
