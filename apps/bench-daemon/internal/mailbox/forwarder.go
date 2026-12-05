@@ -1,0 +1,194 @@
+// Package mailbox carries the agents' mailbox envelopes from the outbox
+// folders the dash hooks write on a bench to Mission Control. It follows the
+// same rules as the hooks' own relay, so either can send a bench's mailbox
+// without an envelope being lost or sent twice.
+package mailbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
+)
+
+const (
+	defaultPollInterval = time.Second
+	defaultRejectedPoll = 10 * time.Minute
+	releaseTimeout      = 5 * time.Second
+)
+
+// SendFunc sends one batch of envelopes to Dash and answers one result per
+// envelope. Any error means the batch was not taken and will be sent again;
+// dash.ErrKeyRejected means Dash refuses the key.
+type SendFunc func(ctx context.Context, envelopes []json.RawMessage) ([]dash.MailboxResult, error)
+
+// LogFunc writes one line to relay.log.
+type LogFunc func(now time.Time, format string, args ...any)
+
+// Forwarder sends the agents' mailbox outboxes to Dash for as long as it runs.
+// While it runs it holds the claim the hooks check before starting a relay, so
+// the two never send at once, and it lets the claim go when it stops.
+//
+// An envelope's file is deleted only when Dash has answered for it. While Dash
+// is unreachable the files stay where they are and the Forwarder retries,
+// waiting twice as long after each failure up to MaxBackoff.
+type Forwarder struct {
+	// Root is the folder holding one folder per session, each with an outbox/.
+	Root string
+
+	// Claim is the single-sender claim shared with heartbeat forwarding and the hooks.
+	Claim relaylock.Lock
+
+	Send SendFunc
+
+	// Out receives a line when sending starts failing and when it recovers. Nil discards them.
+	Out io.Writer
+
+	// RelayLog receives the envelopes Dash refused and the files set aside. Nil discards them.
+	RelayLog LogFunc
+
+	// PollInterval is how often a caught-up Forwarder looks for new files.
+	// Zero means one second.
+	PollInterval time.Duration
+
+	// MinBackoff and MaxBackoff bound the wait between attempts while Dash is
+	// unreachable. Zero means one second and five minutes.
+	MinBackoff time.Duration
+	MaxBackoff time.Duration
+
+	// RejectedPoll is how long Run waits to ask again after Dash refuses the
+	// key. Zero means ten minutes.
+	RejectedPoll time.Duration
+}
+
+// Run forwards the outboxes until ctx is done, which is not an error. Like the
+// heartbeat forwarder it takes the claim before every pass, and sends nothing
+// while another live process holds it. A key Dash refuses slows Run to one ask
+// every RejectedPoll, in case the bench is paired again.
+func (f *Forwarder) Run(ctx context.Context) error {
+	defer f.giveUpClaim(ctx)
+
+	failures := 0
+	waiting := false
+	rejected := false
+	ignored := map[string]struct{}{}
+	for {
+		holding, err := f.Claim.Acquire(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		if !holding {
+			f.waitForClaim(&waiting, err)
+			if !sleep(ctx, f.pollInterval()) {
+				return nil
+			}
+			continue
+		}
+		if waiting {
+			waiting = false
+			f.say("took over sending the mailbox")
+		}
+
+		err = f.deliverAll(ctx, ignored)
+		if ctx.Err() != nil {
+			return nil
+		}
+
+		wait := f.pollInterval()
+		switch {
+		case errors.Is(err, dash.ErrKeyRejected):
+			if !rejected {
+				f.say("Dash rejected the bench key, keeping the mailbox and asking again later: %v", err)
+			}
+			rejected = true
+			failures = 0
+			wait = f.rejectedPoll()
+		case err != nil:
+			if failures == 0 {
+				f.say("could not send the mailbox, keeping it and retrying: %v", err)
+			}
+			failures++
+			rejected = false
+			wait = backoff.Delay(failures, f.MinBackoff, f.MaxBackoff)
+		default:
+			if failures > 0 || rejected {
+				f.say("the mailbox is reaching Dash again")
+			}
+			failures = 0
+			rejected = false
+		}
+
+		if !sleep(ctx, wait) {
+			return nil
+		}
+	}
+}
+
+// waitForClaim says why Run is not sending, once per wait.
+func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
+	if *waiting {
+		return
+	}
+	*waiting = true
+
+	if acquireErr != nil {
+		f.say("could not take over sending the mailbox, retrying: %v", acquireErr)
+		return
+	}
+	f.say("another process is sending the mailbox; taking over when it lets go")
+}
+
+// giveUpClaim lets go of the claim. It uses a context of its own, so the claim
+// is still given up when ctx is what ended Run.
+func (f *Forwarder) giveUpClaim(ctx context.Context) {
+	releasing, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+	defer cancel()
+	if err := f.Claim.Release(releasing); err != nil {
+		f.say("could not give up the mailbox claim: %v", err)
+	}
+}
+
+func (f *Forwarder) pollInterval() time.Duration {
+	if f.PollInterval == 0 {
+		return defaultPollInterval
+	}
+	return f.PollInterval
+}
+
+func (f *Forwarder) rejectedPoll() time.Duration {
+	if f.RejectedPoll == 0 {
+		return defaultRejectedPoll
+	}
+	return f.RejectedPoll
+}
+
+func (f *Forwarder) say(format string, args ...any) {
+	if f.Out != nil {
+		_, _ = fmt.Fprintf(f.Out, format+"\n", args...)
+	}
+}
+
+func (f *Forwarder) logRelay(format string, args ...any) {
+	if f.RelayLog != nil {
+		f.RelayLog(time.Now(), format, args...)
+	}
+}
+
+// sleep waits for d and reports false if ctx ended first.
+func sleep(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}

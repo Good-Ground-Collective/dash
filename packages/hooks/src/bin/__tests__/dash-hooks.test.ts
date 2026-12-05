@@ -83,6 +83,54 @@ describe('dash-hooks', () => {
   });
 });
 
+describe('dash-hooks relay mailbox', () => {
+  it('starts from a hook that wrote no heartbeat when a mailbox envelope is waiting, and delivers it', async () => {
+    const ingest = await FakeIngest.start();
+    try {
+      const file = await state.writeEnvelope('session-aaa', 'q-1');
+      const absentState = path.join(state.directory, 'absent-state');
+      const payload = RecordedPayloads.for('pre-tool-use', {
+        cwd: state.directory,
+        transcriptPath: 'unused',
+      });
+
+      await HookProcess.run({
+        stateDirectory: absentState,
+        command: 'pre-tool-use',
+        stdin: JSON.stringify({
+          ...payload,
+          tool_name: 'Read',
+          tool_input: { file_path: 'README.md' },
+        }),
+        env: {
+          ...HookProcess.relayEnv(ingest.url),
+          AGENTIC_STATE_DIR: state.config.mailboxRoot,
+        },
+      });
+
+      for (let waited = 0; waited < 10_000; waited += 10) {
+        if (ingest.mailboxIds.length > 0) {
+          break;
+        }
+        await sleep(10);
+      }
+      while (
+        await stat(file).then(
+          () => true,
+          () => false,
+        )
+      ) {
+        await sleep(10);
+      }
+
+      expect(ingest.mailboxIds).toEqual(['q-1']);
+      expect(ingest.stored).toEqual([]);
+    } finally {
+      await ingest.stop();
+    }
+  }, 15_000);
+});
+
 describe('dash-hooks relay', () => {
   it('starts from a hook, delivers the heartbeat and exits once the outbox is drained', async () => {
     const ingest = await FakeIngest.start();

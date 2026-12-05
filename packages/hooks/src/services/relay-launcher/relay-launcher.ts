@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 
 import type { HooksConfig } from '#src/config/hooks-config.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
@@ -42,6 +43,7 @@ export class RelayLauncher {
       return 'running';
     }
 
+    mkdirSync(config.stateDirectory, { recursive: true });
     const relay = spawn(props.executable, [...props.args, 'relay'], {
       cwd: config.stateDirectory,
       detached: true,

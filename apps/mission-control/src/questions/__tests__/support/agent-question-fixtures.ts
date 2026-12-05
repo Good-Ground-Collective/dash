@@ -89,4 +89,12 @@ export class AgentQuestionFixtures {
       },
     };
   }
+
+  /** The JSON body a person sends to answer `questionId` with one entry choosing `selected`. */
+  static answerBody(
+    questionId: string,
+    selected: string[] = ['In memory'],
+  ): string {
+    return JSON.stringify({ questionId, answers: [{ selected }] });
+  }
 }

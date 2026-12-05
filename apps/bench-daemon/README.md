@@ -216,6 +216,41 @@ uninstall` removes the file, and the hooks' relay sends again. This replaces
   from the file; the daemon never uses its key. Until agents are registered to
   benches, a bench key may report under any name.
 
+### Forwarding the mailbox
+
+The same forwarding carries the agents' session mailboxes. The daemon lists
+`<mailbox root>/<session>/outbox/*.json` for every session folder, where the
+mailbox root is `$AGENTIC_STATE_DIR`, else `$XDG_STATE_HOME/agentic`, else
+`~/.local/state/agentic`, the standards package's lookup, and posts the
+envelopes, such as an `agent.question`, to `POST /api/agents/<reporterName>/mailbox`
+under the same reporter name and bench key as the heartbeats. It delivers
+exactly as the hooks' relay does, so either can take over from the other.
+
+- **What is sent.** One envelope per file, in order of session folder and then
+  file name, at most 100 to a request. Names starting with `.` and names not
+  ending `.json` are ignored: writers build a dot-file and rename it into place.
+  It looks again every second.
+- **Which answers delete the file.** Dash answers one result per envelope.
+  `created`, `duplicate` and `invalid` each delete that envelope's file, after
+  Dash has answered for it; `invalid` first writes the reason and its issues to
+  `relay.log` in the hooks' state directory. A daemon stopped mid-request sends
+  the batch again, and Dash answers `duplicate`.
+- **What keeps files.** A network error, a 5xx, any other refusal or an answer
+  that is not one result per envelope leaves every file of the batch in place,
+  and the daemon retries, waiting twice as long after each failure from 1
+  second up to 5 minutes. A key Dash rejects slows it to one ask every 10
+  minutes, and it reads the key again for every batch, so pairing the bench
+  again fixes it without a restart.
+- **Bad files.** A file that is not valid JSON, or that cannot be read for any
+  reason but having vanished, is renamed to `.<name>.bad` and logged to
+  `relay.log`; it is never sent. If the rename fails, that is logged once and
+  the daemon ignores the file until it restarts.
+- **One sender.** The mailbox forwarder takes the same `relay.pid` claim as the
+  heartbeat forwarder before every pass and gives it up when the daemon stops,
+  so the daemon and a hooks relay never send the same mailbox at once. While the
+  service is installed the hooks' relay stands down, and files wait in the
+  outboxes for the daemon.
+
 ## Installing from a release
 
 Each release of the daemon is a GitHub release tagged `bench-daemon-v<version>`
@@ -380,7 +415,8 @@ line, arguments, a path or an environment.
 - `internal/sampling` decides what is reported when, `internal/machine` reads
   the computer, `internal/harness` finds the harnesses, and `internal/backlog`
   keeps the samples Dash has not taken.
-- `internal/heartbeats` forwards the hooks' outbox to Dash, and
+- `internal/heartbeats` forwards the hooks' outbox to Dash,
+  `internal/mailbox` forwards the agents' mailbox outboxes, and
   `internal/relaylock` and `internal/filelease` are the claims it shares with
   the hooks.
 - `internal/keychain`, `internal/systemdcreds` and `internal/settings` hold

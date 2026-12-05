@@ -4,7 +4,9 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { MissionControlRefusedKeyError } from '#src/errors.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
+import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
 import { MissionControlIngest } from '#src/services/mission-control-ingest/mission-control-ingest.js';
+import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 import { OutboxDelivery } from '#src/services/outbox-delivery/outbox-delivery.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
@@ -36,7 +38,7 @@ export type OutboxHeartbeatRelayProps = z.input<
  */
 export type RelayOutcome = 'drained' | 'halted' | 'busy' | 'deferred';
 
-/** Carries heartbeats from the local outbox to Mission Control. */
+/** Carries heartbeats from the local outbox, and envelopes from session mailboxes, to Mission Control. */
 export interface HeartbeatRelay {
   run(): Promise<RelayOutcome>;
 }
@@ -57,6 +59,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly log: HookLog;
   private readonly lock: RelayLock;
   private readonly delivery: OutboxDelivery;
+  private readonly mailboxDelivery: MailboxDelivery;
 
   constructor(props: OutboxHeartbeatRelayProps) {
     const valid = outboxHeartbeatRelayPropsSchema.parse(props);
@@ -70,6 +73,11 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     this.delivery = new OutboxDelivery({
       config: valid.config,
       ingest: new MissionControlIngest({ config: valid.relayConfig }),
+      log: this.log,
+    });
+    this.mailboxDelivery = new MailboxDelivery({
+      config: valid.config,
+      mailbox: new MissionControlMailbox({ config: valid.relayConfig }),
       log: this.log,
     });
   }
@@ -97,8 +105,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         await this.lock.release();
       }
 
-      const more =
-        outcome === 'drained' && (await this.delivery.hasUndelivered());
+      const more = outcome === 'drained' && (await this.hasUndelivered());
       if (!more || this.mustHandOver() || !(await this.lock.acquire())) {
         return outcome;
       }
@@ -115,7 +122,9 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       }
 
       try {
-        if (await this.delivery.deliverAll()) {
+        const heartbeats = await this.delivery.deliverAll();
+        const envelopes = await this.mailboxDelivery.deliverAll();
+        if (heartbeats || envelopes) {
           quietSince = Date.now();
         } else if (Date.now() - quietSince >= this.relayConfig.idleExitMs) {
           return 'drained';
@@ -134,6 +143,13 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         await OutboxHeartbeatRelay.sleep(this.backoffMs(failures));
       }
     }
+  }
+
+  private async hasUndelivered(): Promise<boolean> {
+    return (
+      (await this.delivery.hasUndelivered()) ||
+      (await this.mailboxDelivery.hasUndelivered())
+    );
   }
 
   private async halt(cause: MissionControlRefusedKeyError): Promise<void> {
