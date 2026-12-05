@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -55,7 +56,7 @@ func TestOpenQuestionsLoadsWhatTheRelayKeepsAndTreatsAMissingOrDamagedFileAsEmpt
 
 func TestOpenQuestionsSavesOnlyWhatChangedAsTheRelaysFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state", "relay-open-questions.json")
-	questions := &mailbox.OpenQuestions{Path: path}
+	questions := &mailbox.OpenQuestions{Path: path, Now: fixedNow}
 
 	if err := questions.Save(); err != nil {
 		t.Fatal(err)
@@ -74,7 +75,7 @@ func TestOpenQuestionsSavesOnlyWhatChangedAsTheRelaysFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"questionIds":["` + firstQuestion + `"],"pendingAckIds":["` + secondQuestion + `"]}`
+	want := `{"questionIds":["` + firstQuestion + `"],"pendingAckIds":["` + secondQuestion + `"],"openedAtMs":{"` + firstQuestion + `":` + fixedNowMs + `}}`
 	if string(raw) != want {
 		t.Errorf("file = %s, want %s", raw, want)
 	}
@@ -102,7 +103,7 @@ func TestOpenQuestionsSavesOnlyWhatChangedAsTheRelaysFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, err = os.ReadFile(path)
-	if err != nil || string(raw) != `{"questionIds":[],"pendingAckIds":[]}` {
+	if err != nil || string(raw) != `{"questionIds":[],"pendingAckIds":[],"openedAtMs":{}}` {
 		t.Errorf("file = %s, %v; want both sets empty", raw, err)
 	}
 }
@@ -126,6 +127,77 @@ func TestOpenQuestionsWakesOnlyWhenTheSetGoesFromEmptyToNot(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+const fixedNowMs = "1796385600000"
+
+func fixedNow() time.Time { return time.UnixMilli(1796385600000) }
+
+func TestOpenQuestionsExpireDropsOnlyTheQuestionsOpenPastTheAwaitTimeoutAndMargin(t *testing.T) {
+	now := fixedNow()
+	questions := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json"), Now: func() time.Time { return now }}
+	questions.Open(firstQuestion)
+	now = now.Add(30 * time.Minute)
+	questions.Open(secondQuestion)
+
+	now = now.Add(time.Hour - 30*time.Minute + 5*time.Minute)
+	if got := questions.Expire(); len(got) != 0 {
+		t.Fatalf("Expire() = %v at exactly the timeout plus margin, want nothing yet", got)
+	}
+
+	now = now.Add(time.Second)
+	if diff := cmp.Diff([]string{firstQuestion}, questions.Expire()); diff != "" {
+		t.Errorf("Expire() (-want +got):\n%s", diff)
+	}
+	if !questions.Any() {
+		t.Error("Any() = false, want the newer question still open")
+	}
+
+	now = now.Add(time.Hour)
+	if diff := cmp.Diff([]string{secondQuestion}, questions.Expire()); diff != "" {
+		t.Errorf("Expire() (-want +got):\n%s", diff)
+	}
+	if questions.Any() {
+		t.Error("Any() = true after every question expired")
+	}
+}
+
+func TestOpenQuestionsKeepsWhenAQuestionOpenedAcrossARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "relay-open-questions.json")
+	now := fixedNow()
+	first := &mailbox.OpenQuestions{Path: path, Now: func() time.Time { return now }}
+	first.Open(firstQuestion)
+	if err := first.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	now = now.Add(2 * time.Hour)
+	restarted := &mailbox.OpenQuestions{Path: path, Now: func() time.Time { return now }}
+	restarted.Load()
+
+	if diff := cmp.Diff([]string{firstQuestion}, restarted.Expire()); diff != "" {
+		t.Errorf("Expire() after a restart (-want +got):\n%s", diff)
+	}
+}
+
+func TestOpenQuestionsTreatsAQuestionWithNoTimestampAsOpenedWhenLoaded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "relay-open-questions.json")
+	if err := os.WriteFile(path, []byte(`{"questionIds":["`+firstQuestion+`"],"pendingAckIds":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := fixedNow()
+	questions := &mailbox.OpenQuestions{Path: path, Now: func() time.Time { return now }}
+
+	questions.Load()
+	now = now.Add(time.Hour)
+	if got := questions.Expire(); len(got) != 0 {
+		t.Errorf("Expire() = %v an hour after loading, want nothing", got)
+	}
+
+	now = now.Add(5*time.Minute + time.Second)
+	if diff := cmp.Diff([]string{firstQuestion}, questions.Expire()); diff != "" {
+		t.Errorf("Expire() (-want +got):\n%s", diff)
+	}
+}
 
 func TestOpenQuestionsIgnoresALateOpenOfAQuestionSettledInThisProcess(t *testing.T) {
 	tests := []struct {
@@ -173,7 +245,7 @@ func TestOpenQuestionsDoesNotOpenAQuestionStillPendingAcknowledgement(t *testing
 }
 
 func TestOpenQuestionsForgetsTheOldestSettledQuestionsBeyondItsBound(t *testing.T) {
-	questions := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json")}
+	questions := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json"), Now: fixedNow}
 	id := func(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
 	const bound = 1024
 	for n := 0; n <= bound; n++ {
@@ -190,7 +262,7 @@ func TestOpenQuestionsForgetsTheOldestSettledQuestionsBeyondItsBound(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"questionIds":["` + id(0) + `"],"pendingAckIds":[]}`
+	want := `{"questionIds":["` + id(0) + `"],"pendingAckIds":[],"openedAtMs":{"` + id(0) + `":` + fixedNowMs + `}}`
 	if string(raw) != want {
 		t.Errorf("file = %s, want %s (only the evicted id opens)", raw, want)
 	}

@@ -44,6 +44,23 @@ export class RelayFixture {
     );
   }
 
+  /** Saves each question as opened that many milliseconds ago, as a relay that delivered it then would have. */
+  static async saveOpenQuestionsAged(
+    ageByQuestion: Record<string, number>,
+  ): Promise<void> {
+    const now = Date.now();
+    await writeFile(
+      RelayFixture.state().config.openQuestionsPath,
+      JSON.stringify({
+        questionIds: Object.keys(ageByQuestion),
+        pendingAckIds: [],
+        openedAtMs: Object.fromEntries(
+          Object.entries(ageByQuestion).map(([id, ageMs]) => [id, now - ageMs]),
+        ),
+      }),
+    );
+  }
+
   /** Until the returned spy is restored, Mission Control answers every acknowledgement with no ids at all. */
   static confirmNothing() {
     return vi

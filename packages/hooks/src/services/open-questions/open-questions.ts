@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import type { DeliveredEnvelope } from '#src/services/open-questions/delivered-envelope.js';
+import { openQuestionLifetimeMs } from '#src/services/open-questions/open-question-lifetime.js';
 
 const openQuestionsPropsSchema = z.object({
   filePath: z.string().startsWith('/'),
@@ -16,6 +17,7 @@ const openQuestionsFileSchema = jsonLineSchema.pipe(
   z.object({
     questionIds: z.array(z.uuid()),
     pendingAckIds: z.array(z.uuid()).default([]),
+    openedAtMs: z.record(z.string(), z.number()).default({}),
   }),
 );
 
@@ -41,14 +43,16 @@ export interface OpenQuestions {
   moveToPendingAck(questionId: string): void;
   /** Forgets acknowledgements Mission Control has confirmed, as delivered or already ignored. */
   dropPendingAck(questionIds: readonly string[]): void;
+  /** Drops the questions open longer than the await timeout plus its margin and returns their ids; an answer that still arrives for one is handled as for any other question. */
+  expire(): readonly string[];
   /** Writes the set if it changed since it was loaded or last saved. */
   save(): Promise<void>;
 }
 
-/** Open questions kept in one JSON file, `{"questionIds": [...], "pendingAckIds": [...]}`, replaced atomically so a killed relay leaves it whole. */
+/** Open questions kept in one JSON file, `{"questionIds": [...], "pendingAckIds": [...], "openedAtMs": {"<id>": <epoch ms>}}`, where a question with no `openedAtMs` entry counts as opened when the file was loaded, replaced atomically so a killed relay leaves it whole. */
 export class FileOpenQuestions implements OpenQuestions {
   private readonly filePath: string;
-  private readonly ids = new Set<string>();
+  private readonly opened = new Map<string, number>();
   private readonly pending = new Set<string>();
   private unsaved = false;
 
@@ -57,7 +61,7 @@ export class FileOpenQuestions implements OpenQuestions {
   }
 
   get size(): number {
-    return this.ids.size;
+    return this.opened.size;
   }
 
   get pendingAckSize(): number {
@@ -72,10 +76,14 @@ export class FileOpenQuestions implements OpenQuestions {
     const text = await readFile(this.filePath, 'utf8').catch(() => undefined);
     const parsed = openQuestionsFileSchema.safeParse(text);
 
-    this.ids.clear();
+    const loadedAt = Date.now();
+
+    this.opened.clear();
     this.pending.clear();
     if (parsed.success) {
-      parsed.data.questionIds.forEach((id) => this.ids.add(id));
+      for (const id of parsed.data.questionIds) {
+        this.opened.set(id, parsed.data.openedAtMs[id] ?? loadedAt);
+      }
       parsed.data.pendingAckIds.forEach((id) => this.pending.add(id));
     }
     this.unsaved = false;
@@ -90,9 +98,22 @@ export class FileOpenQuestions implements OpenQuestions {
   }
 
   settle(questionId: string): void {
-    if (this.ids.delete(questionId)) {
+    if (this.opened.delete(questionId)) {
       this.unsaved = true;
     }
+  }
+
+  expire(): readonly string[] {
+    const expiredBefore = Date.now() - openQuestionLifetimeMs;
+    const expired = [...this.opened]
+      .filter(([, openedAt]) => openedAt < expiredBefore)
+      .map(([id]) => id);
+
+    expired.forEach((id) => this.opened.delete(id));
+    if (expired.length > 0) {
+      this.unsaved = true;
+    }
+    return expired;
   }
 
   moveToPendingAck(questionId: string): void {
@@ -121,8 +142,9 @@ export class FileOpenQuestions implements OpenQuestions {
     await writeFile(
       temporary,
       JSON.stringify({
-        questionIds: [...this.ids],
+        questionIds: [...this.opened.keys()],
         pendingAckIds: [...this.pending],
+        openedAtMs: Object.fromEntries(this.opened),
       }),
     );
     await rename(temporary, this.filePath);
@@ -130,8 +152,8 @@ export class FileOpenQuestions implements OpenQuestions {
   }
 
   private open(questionId: string): void {
-    if (!this.ids.has(questionId)) {
-      this.ids.add(questionId);
+    if (!this.opened.has(questionId)) {
+      this.opened.set(questionId, Date.now());
       this.unsaved = true;
     }
   }
