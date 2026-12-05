@@ -83,20 +83,24 @@ describe('NeedsYouSelection', () => {
   });
 });
 
-describe('NeedsYouSelection answerable', () => {
-  it('lists the agents whose question is open to an answer, newest first, one card each', () => {
+describe('NeedsYouSelection questions', () => {
+  it('lists every open question, one card each, items in the order shown and newest question first within one', () => {
     const older = SampleNeedsYouItems.question({
       id: 'aaaaaaaa-0000-4000-8000-000000000007',
       openedAt: '2026-11-27T08:00:00Z',
+      questionIds: ['c0000000-0000-4000-8000-000000000071'],
     });
     const newer = SampleNeedsYouItems.question({
       id: 'aaaaaaaa-0000-4000-8000-000000000008',
       openedAt: '2026-11-27T09:00:00Z',
+      questionIds: [
+        'c0000000-0000-4000-8000-000000000082',
+        'c0000000-0000-4000-8000-000000000081',
+      ],
     });
-    const answered = SampleNeedsYouItems.question({
+    const answered = SampleNeedsYouItems.open({
       id: 'aaaaaaaa-0000-4000-8000-000000000009',
       openedAt: '2026-11-27T10:00:00Z',
-      answerable: false,
     });
 
     const selection = new NeedsYouSelection({
@@ -104,14 +108,17 @@ describe('NeedsYouSelection answerable', () => {
         .items,
     });
 
-    expect(selection.answerable.map(({ id }) => id)).toEqual([
-      newer.id,
-      older.id,
+    expect(
+      selection.questions.map((card) => [card.item.id, card.ask.questionId]),
+    ).toEqual([
+      [newer.id, 'c0000000-0000-4000-8000-000000000082'],
+      [newer.id, 'c0000000-0000-4000-8000-000000000081'],
+      [older.id, 'c0000000-0000-4000-8000-000000000071'],
     ]);
     expect(selection.count).toBe(5);
   });
 
-  it('has no cards when no question carries an ask', () => {
-    expect(new NeedsYouSelection({ items }).answerable).toEqual([]);
+  it('has no cards when no item carries an open question', () => {
+    expect(new NeedsYouSelection({ items }).questions).toEqual([]);
   });
 });

@@ -79,6 +79,11 @@ export class QuestionsHarness {
     this.benchAuthorization = await this.authorizationFor(account);
   }
 
+  /** The `authorization` header of the bench key `useBenchKey` created. */
+  benchKey(): string {
+    return this.benchAuthorization;
+  }
+
   /** Delivers `messages` with the bench key, as `seth-laptop` unless `reporterName` says otherwise. */
   async deliverAsBench(
     messages: unknown[],
@@ -221,8 +226,8 @@ export class QuestionsHarness {
 
   /** The id of the open item the question asked, which an answer goes to. */
   async itemOf(questionId: string): Promise<string> {
-    const [item] = (await this.openNeedsYou()).filter(
-      (candidate) => candidate.ask?.questionId === questionId,
+    const [item] = (await this.openNeedsYou()).filter((candidate) =>
+      candidate.asks?.some((ask) => ask.questionId === questionId),
     );
     if (item === undefined) {
       throw new Error(`No open item asks question ${questionId}`);

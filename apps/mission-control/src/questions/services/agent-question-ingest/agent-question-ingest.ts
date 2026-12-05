@@ -8,7 +8,6 @@ import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { AgentQuestionClosingResult } from '#src/questions/contracts/agent-question-closing-result.ts';
-import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
   MailboxAnswer,
   MailboxItem,
@@ -17,11 +16,14 @@ import type {
 } from '#src/questions/contracts/mailbox-batch.ts';
 import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
 import type { AgentQuestionClosingRepository } from '#src/questions/repositories/agent-question-closing/agent-question-closing-repository.ts';
+import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
 
 const publishingAgentQuestionIngestPropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   closing: z.custom<AgentQuestionClosingRepository>(),
+  questions:
+    z.custom<Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>>(),
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });
@@ -35,10 +37,14 @@ export interface AgentQuestionIngest {
   }): Promise<MailboxResult[]>;
 }
 
-/** Closes a question the agent reports ended in the terminal and announces it once the close has committed: `needs-you.resolved` for the item it settled and `question.closed` for the card. Announces each new question as `needs-you.opened` for the item that asks the person, to the owner of the reporting account, once the question has committed. The push bridge sends one push per item, so a question that reuses the item a heartbeat opened announces that item again, now with its `ask`, and is not pushed twice. */
+/** Closes a question the agent reports ended in the terminal and announces it once the close has committed: `needs-you.resolved` for the item it settled and `question.closed` for the card. Announces each new question as `needs-you.opened` for the item that asks the person, to the owner of the reporting account, once the question has committed. The push bridge sends one push per item, so a question that reuses the item a heartbeat opened announces that item again, now with every open question as `asks`, and is not pushed twice. */
 export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private readonly intake: AgentQuestionIntakeRepository;
   private readonly closing: AgentQuestionClosingRepository;
+  private readonly questions: Pick<
+    AgentQuestionRepository,
+    'listOpenForNeedsYouItem'
+  >;
   private readonly liveEvents: LiveEvents;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
 
@@ -46,6 +52,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     const parsed = publishingAgentQuestionIngestPropsSchema.parse(props);
     this.intake = parsed.intake;
     this.closing = parsed.closing;
+    this.questions = parsed.questions;
     this.liveEvents = parsed.liveEvents;
     this.principals = parsed.principals;
   }
@@ -161,7 +168,6 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       await this.announce({
         principalId: props.principalId,
         item: taken.item,
-        question: taken.question,
       });
     }
     return { outcome: 'created', questionId: taken.question.id };
@@ -170,19 +176,19 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private async announce(props: {
     principalId: string;
     item: AgentNeedsYouItem;
-    question: AgentQuestionRecord;
   }): Promise<void> {
     try {
       const principal = await this.principals.find({ id: props.principalId });
       if (principal?.ownerUserId == null) {
         return;
       }
+      const open = await this.questions.listOpenForNeedsYouItem(props.item.id);
       this.liveEvents.publish({
         type: 'needs-you.opened',
         audience: { kind: 'person', userId: principal.ownerUserId },
         data: z.json().parse({
           ...props.item,
-          ask: NeedsYouItemAsks.of(props.question),
+          asks: open.map((question) => NeedsYouItemAsks.of(question)),
         }),
       });
     } catch (error) {

@@ -6,18 +6,18 @@ import {
   type AgentQuestionRepositorySubject,
 } from '#src/questions/__tests__/support/cases/agent-question-case-suite.ts';
 
-/** Finding the question a Needs you item asks. */
+/** Listing the open questions a Needs you item asks. */
 export class ItemLookupCases {
   static define(subject: AgentQuestionRepositorySubject): void {
-    ItemLookupCases.prefersOpenQuestion(subject);
-    ItemLookupCases.findsNothingForUnlinkedItem(subject);
+    ItemLookupCases.listsOpenQuestionsNewestFirst(subject);
+    ItemLookupCases.listsNothingForUnlinkedItem(subject);
   }
 
-  private static prefersOpenQuestion(
+  private static listsOpenQuestionsNewestFirst(
     subject: AgentQuestionRepositorySubject,
   ): void {
     AgentQuestionCaseSuite.case(
-      "finds the item's open question, else its newest linked one",
+      "lists the item's open questions newest first and leaves closed ones out",
       subject,
       async (repository) => {
         const needsYouItemId = await subject.needsYouItemId();
@@ -26,31 +26,35 @@ export class ItemLookupCases {
         await repository().close(closed.id, 'withdrawn', 'terminal');
 
         expect(
-          (await repository().findForNeedsYouItem(needsYouItemId))?.id,
-        ).toBe(closed.id);
+          await repository().listOpenForNeedsYouItem(needsYouItemId),
+        ).toEqual([]);
 
-        const open = AgentQuestionFixtures.recording({ needsYouItemId });
-        await repository().record(open);
+        const older = AgentQuestionFixtures.recording({ needsYouItemId });
+        await repository().record(older);
+        const newer = AgentQuestionFixtures.recording({ needsYouItemId });
+        await repository().record(newer);
 
         expect(
-          (await repository().findForNeedsYouItem(needsYouItemId))?.id,
-        ).toBe(open.id);
+          (await repository().listOpenForNeedsYouItem(needsYouItemId)).map(
+            ({ id }) => id,
+          ),
+        ).toEqual([newer.id, older.id]);
       },
     );
   }
 
-  private static findsNothingForUnlinkedItem(
+  private static listsNothingForUnlinkedItem(
     subject: AgentQuestionRepositorySubject,
   ): void {
     AgentQuestionCaseSuite.case(
-      'finds nothing for an item no question is linked to',
+      'lists nothing for an item no question is linked to',
       subject,
       async (repository) => {
         expect(
-          await repository().findForNeedsYouItem(
+          await repository().listOpenForNeedsYouItem(
             await subject.needsYouItemId(),
           ),
-        ).toBeNull();
+        ).toEqual([]);
       },
     );
   }

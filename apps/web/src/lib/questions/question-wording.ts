@@ -1,5 +1,5 @@
 import type { NeedsYouAskQuestion } from '#lib/needs-you/needs-you-ask-contracts.ts';
-import type { AnswerableNeedsYouItem } from '#lib/needs-you/needs-you-item-kinds.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
 
 /** One of the places a question comes from, shown as a chip; `href` is set only for an https address. */
@@ -24,9 +24,10 @@ export class QuestionWording {
     return `asked ${Math.floor(elapsed / day)}d ago`;
   }
 
-  /** “claude-code · studio-mini · asked 4m ago”, leaving out what the item's session has not reported. */
-  static byline(props: { item: AnswerableNeedsYouItem; now: Date }): string {
-    const { item, now } = props;
+  /** “claude-code · studio-mini · asked 4m ago”, leaving out what the item's session has not reported. The age is the item's, as a question carries no time of its own. */
+  static byline(props: { question: OpenQuestion; now: Date }): string {
+    const { item } = props.question;
+    const { now } = props;
     return [
       item.where?.harness,
       item.where === null
@@ -39,13 +40,13 @@ export class QuestionWording {
   }
 
   /** The agent that asked, as a Needs you row names it. */
-  static agent(item: AnswerableNeedsYouItem): string {
-    return NeedsYouWording.agent(item);
+  static agent(question: OpenQuestion): string {
+    return NeedsYouWording.agent(question.item);
   }
 
   /** The chips for the links the agent sent, in reading order. */
-  static chips(item: AnswerableNeedsYouItem): QuestionLinkChip[] {
-    const links = item.ask.links;
+  static chips(question: OpenQuestion): QuestionLinkChip[] {
+    const links = question.ask.links;
     if (links === undefined) return [];
     const keys = ['repository', 'branch', 'ticket', 'pullRequest'] as const;
 
@@ -63,9 +64,9 @@ export class QuestionWording {
   }
 
   /** Whether the agent is stopped until the person answers, in the agent's name. */
-  static waiting(item: AnswerableNeedsYouItem): string {
-    const agent = QuestionWording.agent(item);
-    return item.ask.blocking
+  static waiting(question: OpenQuestion): string {
+    const agent = QuestionWording.agent(question);
+    return question.ask.blocking
       ? `${agent} is waiting for your answer.`
       : `${agent} keeps working while this waits.`;
   }

@@ -206,7 +206,7 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)('Needs you listing asks', () => {
-  it('lists the question on its item, answerable while it is open and not after it is answered', async () => {
+  it('lists the open question on its item and nothing once it is answered', async () => {
     const { intake, items, questions } = world;
     const message = AgentQuestionFixtures.message();
     await intake.intake({ principalId, message });
@@ -220,18 +220,19 @@ describe.skipIf(databaseUrl === null)('Needs you listing asks', () => {
     const [answered] = await items.listOpen({ userId: questionIds.ada });
 
     expect(open).toMatchObject({
-      ask: {
-        questionId: message.id,
-        context: message.payload.context,
-        questions: message.payload.questions,
-        blocking: true,
-        answerable: true,
-      },
+      asks: [
+        {
+          questionId: message.id,
+          context: message.payload.context,
+          questions: message.payload.questions,
+          blocking: true,
+        },
+      ],
     });
-    expect(answered).toMatchObject({ ask: { answerable: false } });
+    expect(answered).not.toHaveProperty('asks');
   });
 
-  it('leaves ask off an item no question is linked to', async () => {
+  it('leaves asks off an item no question is linked to', async () => {
     const { items } = world;
     await items.open({
       reportedBy: principalId,
@@ -243,34 +244,37 @@ describe.skipIf(databaseUrl === null)('Needs you listing asks', () => {
 
     const [item] = await items.listOpen({ userId: questionIds.ada });
 
-    expect(item).not.toHaveProperty('ask');
+    expect(item).not.toHaveProperty('asks');
   });
 });
 
 describe.skipIf(databaseUrl === null)(
   'Needs you listing asks with several questions on one item',
   () => {
-    it('shows the older open question when the newer one linked to the item is answered', async () => {
+    it('lists every open question newest first and leaves the answered one out', async () => {
       const { intake, items, questions } = world;
-      const older = AgentQuestionFixtures.message();
-      const newer = AgentQuestionFixtures.message();
-      await intake.intake({ principalId, message: older });
-      await intake.intake({ principalId, message: newer });
+      const oldest = AgentQuestionFixtures.message();
+      const answered = AgentQuestionFixtures.message();
+      const newest = AgentQuestionFixtures.message();
+      for (const message of [oldest, answered, newest]) {
+        await intake.intake({ principalId, message });
+      }
 
       await questions.answer(
-        newer.id,
-        AgentQuestionFixtures.answerMessage(newer.id),
+        answered.id,
+        AgentQuestionFixtures.answerMessage(answered.id),
         questionIds.ada,
       );
       const listed = await items.listOpen({ userId: questionIds.ada });
 
       expect(listed).toHaveLength(1);
       expect(listed[0]).toMatchObject({
-        ask: { questionId: older.id, answerable: true },
+        asks: [{ questionId: newest.id }, { questionId: oldest.id }],
       });
+      expect(listed[0]).toHaveProperty('asks.length', 2);
     });
 
-    it('shows the newest question, not answerable, when every question linked to the item is answered', async () => {
+    it('lists no asks when every question linked to the item is answered', async () => {
       const { intake, items, questions } = world;
       const older = AgentQuestionFixtures.message();
       const newer = AgentQuestionFixtures.message();
@@ -286,9 +290,7 @@ describe.skipIf(databaseUrl === null)(
       }
       const listed = await items.listOpen({ userId: questionIds.ada });
 
-      expect(listed[0]).toMatchObject({
-        ask: { questionId: newer.id, answerable: false },
-      });
+      expect(listed[0]).not.toHaveProperty('asks');
     });
   },
 );

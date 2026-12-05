@@ -39,6 +39,7 @@ import {
   type AgentQuestionRepository,
   DrizzleAgentQuestionRepository,
 } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { PrincipalAgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import { PublishingAgentQuestionAnswering } from '#src/questions/services/agent-question-answering/agent-question-answering.ts';
 import { PublishingAgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
 
@@ -48,7 +49,13 @@ const questionsModulePropsSchema = z.object({
   closing: z.custom<AgentQuestionClosingRepository>(),
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  questions: z.custom<Pick<AgentQuestionRepository, 'answer'>>(),
+  questions:
+    z.custom<
+      Pick<
+        AgentQuestionRepository,
+        'answer' | 'claimAnswered' | 'markDelivered' | 'listOpenForNeedsYouItem'
+      >
+    >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
   items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
@@ -59,10 +66,12 @@ const questionsModulePropsSchema = z.object({
 /**
  * Questions agents ask people: `POST /api/agents/:reporterName/mailbox` takes the `agent.question`
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
- * session's Needs you item, which `GET /api/needs-you` lists with the full question as `ask`. The same
- * route takes the `agent.answer` an agent sends when it got its answer in the terminal or withdrew
- * the question, and closes the question and its item. A session that ends or is lost cancels its
- * open questions. `POST /api/needs-you/:id/answer` lets the signed-in owner answer it.
+ * session's Needs you item, which `GET /api/needs-you` lists with every open question as `asks`.
+ * The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
+ * withdrew the question, and closes the question and its item. A session that ends or is lost
+ * cancels its open questions. `POST /api/needs-you/:id/answer` lets the signed-in owner answer it,
+ * and the same forwarder key fetches the answer from `GET /api/agents/:reporterName/mailbox/answers`
+ * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`.
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -74,9 +83,11 @@ export class QuestionsModule implements HttpModule {
       ingest: new PublishingAgentQuestionIngest({
         intake: props.intake,
         closing: props.closing,
+        questions: props.questions,
         liveEvents: props.liveEvents,
         principals: props.principals,
       }),
+      handoff: new PrincipalAgentAnswerHandoff({ questions: props.questions }),
     });
     const answerRoutes = new AnswerRoutes({
       answering: new PublishingAgentQuestionAnswering({

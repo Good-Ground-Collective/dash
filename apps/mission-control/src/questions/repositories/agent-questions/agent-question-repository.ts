@@ -44,10 +44,10 @@ export interface AgentQuestionRepository {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<void>;
   find(id: string): Promise<AgentQuestionRecord | null>;
-  /** The question the Needs you item asks, as the item's `ask` shows it: the newest open question linked to it, or the newest linked when none is open. `null` when none is linked. */
-  findForNeedsYouItem(
+  /** The open questions linked to the Needs you item, newest first, as the item's `asks` show them. */
+  listOpenForNeedsYouItem(
     needsYouItemId: string,
-  ): Promise<AgentQuestionRecord | null>;
+  ): Promise<AgentQuestionRecord[]>;
   /** The question, or `null` when it does not exist or the principal did not ask it. */
   findForPrincipal(
     id: string,
@@ -147,16 +147,20 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     return this.findOn(this.database.orm, id);
   }
 
-  async findForNeedsYouItem(
+  async listOpenForNeedsYouItem(
     needsYouItemId: string,
-  ): Promise<AgentQuestionRecord | null> {
+  ): Promise<AgentQuestionRecord[]> {
     const rows = await this.database.orm
       .select()
       .from(agentQuestionTable)
-      .where(eq(agentQuestionTable.needsYouItemId, needsYouItemId))
+      .where(
+        and(
+          eq(agentQuestionTable.needsYouItemId, needsYouItemId),
+          eq(agentQuestionTable.status, 'open'),
+        ),
+      )
       .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
-    const shown = rows.find((row) => row.status === 'open') ?? rows[0];
-    return shown === undefined ? null : AgentQuestionRows.record(shown);
+    return rows.map((row) => AgentQuestionRows.record(row));
   }
 
   async findForPrincipal(
