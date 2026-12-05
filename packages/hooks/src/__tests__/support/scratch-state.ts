@@ -1,5 +1,5 @@
 import { mkdtempSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -7,6 +7,7 @@ import {
   type AgentHeartbeat,
   agentHeartbeat,
 } from '@good-ground-collective/agentic-communication-standards';
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import {
@@ -37,6 +38,7 @@ export class ScratchState {
     this.directory = mkdtempSync(path.join(tmpdir(), 'dash-hooks-'));
     this.config = new HooksConfig({
       stateDirectory: this.directory,
+      mailboxRoot: path.join(this.directory, 'mailbox'),
       machine: 'test-machine',
     });
   }
@@ -121,6 +123,22 @@ export class ScratchState {
       idleExitMs: 50,
       pollMs,
     });
+  }
+
+  /** Writes one envelope file into a session's mailbox outbox, as an agent would, and returns its path. */
+  async writeEnvelope(
+    sessionId: string,
+    id: string,
+    contents: string = JSON.stringify({ kind: 'agent.question', id }),
+  ): Promise<string> {
+    const outbox = new SessionMailbox({
+      root: this.config.mailboxRoot,
+      sessionId,
+    }).outboxDirectory;
+    await mkdir(outbox, { recursive: true });
+    const file = path.join(outbox, `${id}.json`);
+    await writeFile(file, contents);
+    return file;
   }
 
   /** Records the bench daemon's service as installed, the way `bench-daemon install` does. */

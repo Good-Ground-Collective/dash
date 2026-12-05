@@ -1,0 +1,191 @@
+import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
+import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { TestRelay } from '#src/__tests__/support/test-relay.js';
+import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
+import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
+
+let state: ScratchState;
+let ingest: FakeIngest;
+
+beforeEach(async () => {
+  state = new ScratchState();
+  ingest = await FakeIngest.start();
+});
+
+afterEach(async () => {
+  await ingest.stop();
+  await state.remove();
+});
+
+class DeliveryFixture {
+  static delivery(): MailboxDelivery {
+    return new MailboxDelivery({
+      config: state.config,
+      mailbox: new MissionControlMailbox({
+        config: state.relayConfig(ingest.url),
+      }),
+      log: new FileHookLog({ logPath: state.config.relayLogPath }),
+    });
+  }
+}
+
+describe('MailboxDelivery', () => {
+  it('posts every session’s envelopes and deletes each file once it is created', async () => {
+    const first = await state.writeEnvelope('session-aaa', 'q-1');
+    const second = await state.writeEnvelope('session-bbb', 'q-2');
+
+    expect(await DeliveryFixture.delivery().deliverAll()).toBe(true);
+
+    expect(ingest.mailboxIds).toEqual(['q-1', 'q-2']);
+    expect(await TestRelay.exists(first)).toBe(false);
+    expect(await TestRelay.exists(second)).toBe(false);
+    expect(await DeliveryFixture.delivery().deliverAll()).toBe(false);
+  });
+
+  it('deletes a file Mission Control already stored', async () => {
+    await state.writeEnvelope('session-aaa', 'q-1');
+    await DeliveryFixture.delivery().deliverAll();
+    const again = await state.writeEnvelope('session-aaa', 'q-1');
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    expect(ingest.mailboxIds).toEqual(['q-1', 'q-1']);
+    expect(await TestRelay.exists(again)).toBe(false);
+  });
+
+  it('logs the reason for an invalid envelope, then deletes its file and the rest still go', async () => {
+    ingest.invalidMailboxIds.set('q-bad', 'unknown-kind');
+    const bad = await state.writeEnvelope('session-aaa', 'q-bad');
+    const good = await state.writeEnvelope('session-aaa', 'q-good');
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    expect(await TestRelay.exists(bad)).toBe(false);
+    expect(await TestRelay.exists(good)).toBe(false);
+    const log = await state.relayLog();
+    expect(log).toContain('MailboxEnvelopeRejectedError');
+    expect(log).toContain('unknown-kind');
+    expect(log).toContain(bad);
+  });
+});
+
+describe('MailboxDelivery batching and bad files', () => {
+  it('sends at most 100 envelopes a request', async () => {
+    for (let index = 0; index < 120; index += 1) {
+      await state.writeEnvelope(
+        'session-aaa',
+        `q-${String(index).padStart(3, '0')}`,
+      );
+    }
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    expect(ingest.mailboxBatchSizes).toEqual([100, 20]);
+    expect(await DeliveryFixture.delivery().hasUndelivered()).toBe(false);
+  });
+
+  it('ignores dot-files and files that do not end in .json', async () => {
+    const hidden = await state.writeEnvelope('session-aaa', '.q-hidden');
+    const other = path.join(path.dirname(hidden), 'notes.txt');
+    await state.writeEnvelope('session-aaa', 'q-1');
+    await writeFile(other, 'x');
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    expect(ingest.mailboxIds).toEqual(['q-1']);
+    expect(await TestRelay.exists(hidden)).toBe(true);
+    expect(await TestRelay.exists(other)).toBe(true);
+  });
+
+  it('renames a file that is not JSON to a .bad dot-file, logs it and never sends it', async () => {
+    const broken = await state.writeEnvelope(
+      'session-aaa',
+      'q-broken',
+      '{nope',
+    );
+
+    expect(await DeliveryFixture.delivery().deliverAll()).toBe(true);
+
+    expect(ingest.requests).toBe(0);
+    expect(await TestRelay.exists(broken)).toBe(false);
+    expect(await readdir(path.dirname(broken))).toEqual(['.q-broken.json.bad']);
+    expect(await state.relayLog()).toContain('UnreadableMailboxFileError');
+    expect(await DeliveryFixture.delivery().hasUndelivered()).toBe(false);
+  });
+});
+
+describe('MailboxDelivery unreadable entries', () => {
+  it('sets aside a directory named like an envelope and logs the read failure', async () => {
+    const sibling = await state.writeEnvelope('session-aaa', 'q-1');
+    await mkdir(path.join(path.dirname(sibling), 'q.json'));
+
+    expect(await DeliveryFixture.delivery().deliverAll()).toBe(true);
+
+    expect(await readdir(path.dirname(sibling))).toEqual(['.q.json.bad']);
+    expect(ingest.mailboxIds).toEqual(['q-1']);
+    expect(await state.relayLog()).toContain('could not be read');
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'logs once and stops counting a file it cannot rename',
+    async () => {
+      const file = await state.writeEnvelope('session-aaa', 'q-1', '{nope');
+      const delivery = DeliveryFixture.delivery();
+      await chmod(path.dirname(file), 0o500);
+      try {
+        expect(await delivery.deliverAll()).toBe(false);
+        expect(await delivery.hasUndelivered()).toBe(false);
+        expect(await delivery.deliverAll()).toBe(false);
+      } finally {
+        await chmod(path.dirname(file), 0o700);
+      }
+
+      expect(await TestRelay.exists(file)).toBe(true);
+      const log = await state.relayLog();
+      expect(log.match(/UnreadableMailboxFileError/g)).toHaveLength(1);
+    },
+  );
+});
+
+describe('MailboxDelivery when Mission Control cannot answer', () => {
+  it('keeps every file when Mission Control answers 5xx', async () => {
+    ingest.mailboxStatus = 503;
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+
+    await expect(DeliveryFixture.delivery().deliverAll()).rejects.toThrow(
+      /Mission Control could not take heartbeats/,
+    );
+
+    expect(await TestRelay.exists(file)).toBe(true);
+    expect(await DeliveryFixture.delivery().hasUndelivered()).toBe(true);
+  });
+
+  it('keeps every file when Mission Control is unreachable', async () => {
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+    await ingest.stop();
+
+    await expect(DeliveryFixture.delivery().deliverAll()).rejects.toThrow(
+      /Mission Control could not take/,
+    );
+
+    expect(await TestRelay.exists(file)).toBe(true);
+    await ingest.restart();
+  });
+
+  it('throws the refused-key error on 401 and keeps the file', async () => {
+    ingest.mode = 'refuse';
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+
+    await expect(DeliveryFixture.delivery().deliverAll()).rejects.toThrow(
+      /answered 401 to the relay's API key/,
+    );
+
+    expect(await TestRelay.exists(file)).toBe(true);
+  });
+});

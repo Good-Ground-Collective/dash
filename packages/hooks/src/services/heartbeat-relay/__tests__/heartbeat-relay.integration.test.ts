@@ -1,4 +1,5 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,8 @@ import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { TestRelay } from '#src/__tests__/support/test-relay.js';
+import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
+import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
 import { OutboxDelivery } from '#src/services/outbox-delivery/outbox-delivery.js';
 import { RelayCursorStore } from '#src/services/relay-cursor-store/relay-cursor-store.js';
 import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
@@ -132,5 +135,104 @@ describe('FakeTimers.runUntil', () => {
     expect(await running).toBe('drained');
     expect(ingest.requests).toBe(1);
     expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+  });
+});
+
+describe('OutboxHeartbeatRelay mailbox delivery', () => {
+  it('delivers mailbox envelopes and heartbeats in one run and deletes the files', async () => {
+    await state.writeTurns(1);
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(ingest.mailboxIds).toEqual(['q-1']);
+    expect(ingest.seqs()).toEqual(TestRelay.seqsUpTo(2));
+    expect(await TestRelay.exists(file)).toBe(false);
+  });
+
+  it('sets aside an unreadable entry, logs it and still drains', async () => {
+    const good = await state.writeEnvelope('session-aaa', 'q-1');
+    const directory = path.join(path.dirname(good), 'q-dir.json');
+    await mkdir(directory);
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(await readdir(path.dirname(good))).toEqual(['.q-dir.json.bad']);
+    expect(ingest.mailboxIds).toEqual(['q-1']);
+    expect(await state.relayLog()).toContain('UnreadableMailboxFileError');
+  });
+
+  it('delivers an envelope written while the relay was already idling', async () => {
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 1);
+
+    await state.writeEnvelope('session-aaa', 'q-late');
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(ingest.mailboxIds).toEqual(['q-late']);
+  });
+
+  it('keeps the files through an outage, backs off, and delivers them once Mission Control returns', async () => {
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+    ingest.mailboxStatus = 503;
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const backoffSpy = TestRelay.spyOnBackoff();
+
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+    const backoffs = backoffSpy.mock.results.map((result) => result.value);
+    expect(await TestRelay.exists(file)).toBe(true);
+    ingest.mailboxStatus = undefined;
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(backoffs).toEqual([10, 20, 40, 40]);
+    expect(ingest.mailboxIds).toEqual(['q-1']);
+    expect(await TestRelay.exists(file)).toBe(false);
+    expect(
+      (await state.relayLog()).match(/MissionControlUnavailableError/g),
+    ).toHaveLength(1);
+  });
+});
+
+describe('OutboxHeartbeatRelay mailbox delivery stand-down', () => {
+  it('halts on a refused key and keeps the files', async () => {
+    ingest.mode = 'refuse';
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+
+    expect(await TestRelay.run()).toBe('halted');
+
+    expect(await TestRelay.exists(file)).toBe(true);
+    expect(
+      RelayHaltRecord.isHalted(
+        state.config.relayHaltPath,
+        state.relayConfig(ingest.url).fingerprint,
+      ),
+    ).toBe(true);
+  });
+
+  it('stays down on a machine whose bench daemon service is installed', async () => {
+    await state.installBenchService();
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+
+    expect(await TestRelay.run()).toBe('deferred');
+
+    expect(ingest.requests).toBe(0);
+    expect(await TestRelay.exists(file)).toBe(true);
+  });
+
+  it('delivers an envelope written while it was exiting, after letting go of the lock', async () => {
+    const file = await state.writeEnvelope('session-aaa', 'q-1');
+    const release = RelayLock.prototype.release;
+    vi.spyOn(RelayLock.prototype, 'release').mockImplementationOnce(
+      async function (this: RelayLock) {
+        await state.writeEnvelope('session-aaa', 'q-2');
+        return release.call(this);
+      },
+    );
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(ingest.mailboxIds).toEqual(['q-1', 'q-2']);
+    expect(await TestRelay.exists(file)).toBe(false);
   });
 });

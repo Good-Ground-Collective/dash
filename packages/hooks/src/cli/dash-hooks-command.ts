@@ -6,12 +6,13 @@ import { TeeConfig } from '#src/config/tee-config.js';
 import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
  * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
- * always exits 0 and prints nothing. After writing a heartbeat it starts the relay if none is
+ * always exits 0 and prints nothing. After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
  * `dash-hooks tee` run those themselves. `dash-hooks await` is not a hook: it waits for an answer
  * for as long as it is asked to, so it runs before the deadline below is armed.
@@ -52,8 +53,13 @@ export class DashHooksCommand {
         stdin,
         now: new Date(),
       });
-      if (heartbeat !== undefined) {
+      if (
+        heartbeat !== undefined ||
+        (await MailboxOutbox.hasWaiting(config.mailboxRoot))
+      ) {
         await DashHooksCommand.startRelay(config);
+      }
+      if (heartbeat !== undefined) {
         await DashHooksCommand.startTee(config);
       }
     } catch (cause) {
