@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "agent.artifact",
+  "id": "5f9b3d70-1c2e-4a48-8d6b-8e4f2c0a3b71",
+  "emittedAt": "2026-11-27T09:30:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "artifactId": "6c1f8a42-7d3b-4e95-9a10-5b2e4c7d8f01",
+    "version": 2,
+    "title": "Widget cache settings page",
+    "kind": "html",
+    "widths": ["compact"],
+    "variants": [
+      {
+        "key": "main",
+        "label": "Settings page",
+        "content": {
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "bytes": 1024,
+          "mediaType": "text/html"
+        }
+      }
+    ],
+    "agentId": "a1b2c3d4",
+    "addresses": ["not-a-uuid", "c8b4e6a2-3d5f-4a79-9c1b-2f4a6e8d0b3c"]
+  }
+}
