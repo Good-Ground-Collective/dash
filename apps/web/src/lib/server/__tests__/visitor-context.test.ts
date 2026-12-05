@@ -124,6 +124,70 @@ describe('VisitorContext client hints', () => {
   });
 });
 
+describe('VisitorContext server-side fetches to Mission Control on the app origin', () => {
+  const appOrigin = 'https://web.example.test';
+
+  class Network {
+    readonly sent: Request[] = [];
+    readonly fetch: typeof globalThis.fetch = async (input) => {
+      this.sent.push(new Request(input));
+      return new Response(null, { status: 204 });
+    };
+  }
+
+  it('goes over the network, not through SvelteKit, with the session cookie and Origin', async () => {
+    const network = new Network();
+    const internal = new Network();
+    const context = new CookieVisitorContext({
+      apiBaseUrl: `${appOrigin}/mc`,
+      network: network.fetch,
+    });
+
+    await context.fetchAsVisitor({
+      request: new Request(`${appOrigin}/mc/api/auth/sign-out`, {
+        method: 'POST',
+      }),
+      browserCookie: 'dash-mode=dark; __Host-better-auth.session_token=abc',
+      appOrigin,
+      fetch: internal.fetch,
+    });
+
+    expect(internal.sent).toHaveLength(0);
+    expect(network.sent).toHaveLength(1);
+    expect(network.sent[0]?.headers.get('cookie')).toBe(
+      '__Host-better-auth.session_token=abc',
+    );
+    expect(network.sent[0]?.headers.get('origin')).toBe(appOrigin);
+  });
+
+  it('adds no Origin to a same-origin read, and leaves the app own routes to SvelteKit', async () => {
+    const network = new Network();
+    const internal = new Network();
+    const context = new CookieVisitorContext({
+      apiBaseUrl: `${appOrigin}/mc`,
+      network: network.fetch,
+    });
+
+    await context.fetchAsVisitor({
+      request: new Request(`${appOrigin}/mc/api/auth/get-session`),
+      browserCookie: null,
+      appOrigin,
+      fetch: internal.fetch,
+    });
+    await context.fetchAsVisitor({
+      request: new Request(`${appOrigin}/settings`),
+      browserCookie: null,
+      appOrigin,
+      fetch: internal.fetch,
+    });
+
+    expect(network.sent[0]?.headers.get('origin')).toBeNull();
+    expect(internal.sent.map((request) => request.url)).toEqual([
+      `${appOrigin}/settings`,
+    ]);
+  });
+});
+
 describe('VisitorContext server-side fetches', () => {
   it('sends the visitor cookie to Mission Control only', async () => {
     const sent: Request[] = [];
@@ -131,6 +195,10 @@ describe('VisitorContext server-side fetches', () => {
       sent.push(new Request(input));
       return new Response(null, { status: 204 });
     };
+    const visitorContext = new CookieVisitorContext({
+      apiBaseUrl: 'https://api.example.test',
+      network: fetch,
+    });
 
     for (const url of [
       'https://api.example.test/api/auth/get-session',

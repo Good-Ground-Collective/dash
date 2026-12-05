@@ -64,7 +64,8 @@ marker stops the application rather than silently selecting a transport.
 From a machine with IPv4, IPv6, Python 3 and curl, run the command once with
 the serving host's public addresses and once with the standby's public addresses.
 It connects directly to each supplied address on port 443 while preserving the
-production hostname for TLS and HTTP. It makes four GET requests and leaves
+production hostname for TLS and HTTP. Mission Control answers on that same
+hostname under `/mc`. It makes four GET requests and leaves
 all public DNS records and application routing in place.
 
 ```sh
@@ -73,7 +74,7 @@ python3 infra/hosts/app/check_standby_ingress.py "$PUBLIC_IPV4" "$PUBLIC_IPV6"
 
 All four rows must say `OK`. Each connection must present a certificate curl
 trusts for the public hostname and return HTTP 200. Web must return `ok`, and
-the API must report healthy database and workflow checks. A timeout, redirect,
+Mission Control's `/mc/healthz` must report healthy database and workflow checks. A timeout, redirect,
 wrong response, or TLS failure returns a nonzero exit status.
 
 To stage a standby while the primary serves traffic, install a certificate for

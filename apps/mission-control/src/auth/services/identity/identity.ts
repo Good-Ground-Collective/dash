@@ -22,19 +22,23 @@ import {
   type Recovery,
 } from '#src/auth/services/recovery/recovery.ts';
 import { type Setup, TokenSetup } from '#src/auth/services/setup/setup.ts';
-import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
+import {
+  publicBaseUrlSchema,
+  webOriginSchema,
+} from '#src/platform/definitions/config/app-config.ts';
 
 const daySeconds = 60 * 60 * 24;
 const sessionLifetimeSeconds = 30 * daySeconds;
 const sessionRefreshAfterSeconds = daySeconds;
+const hostCookiePrefix = '__Host-better-auth';
 
 export const identitySettingsSchema = z.object({
   secret: z
     .string()
     .min(32)
     .describe('Signs session cookies and encrypts Better Auth secrets.'),
-  baseUrl: webOriginSchema.describe(
-    "Mission Control's public origin, such as https://api.dash.doublel.studio.",
+  baseUrl: publicBaseUrlSchema.describe(
+    "Mission Control's public address on the web app's host, such as https://dash.doublel.studio/mc.",
   ),
   webOrigin: webOriginSchema.describe(
     'The web app, where passkey ceremonies run. Its host is the passkey relying party id.',
@@ -45,16 +49,11 @@ export const identitySettingsSchema = z.object({
     .describe(
       'Origins allowed to make credentialed calls: the CORS allowlist.',
     ),
-  cookieDomain: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      'Shares the session cookie with this domain and its subdomains. Unset keeps it host-only.',
-    ),
   secureCookies: z
     .boolean()
-    .describe('Marks cookies `Secure` and gives them the `__Secure-` prefix.'),
+    .describe(
+      'Marks cookies `Secure` and `__Host-` prefixed, which keeps them host-only and unsettable by any other host.',
+    ),
 });
 
 export type IdentitySettings = z.input<typeof identitySettingsSchema>;
@@ -74,7 +73,7 @@ export const betterAuthSessionSchema = z.object({
 });
 
 export interface Identity {
-  /** Mission Control's public origin, which relative request URLs resolve against. */
+  /** Mission Control's public address, which relative request URLs resolve against. */
   readonly baseUrl: string;
   readonly basePath: string;
   /** Better Auth's server API and context, for plugins and tests that need its internals. */
@@ -103,7 +102,13 @@ const globallyThrottledPaths = [
 
 /**
  * Better Auth configured for Dash: principals in `user`, passkeys as the only sign-in, 30-day
- * sliding sessions in an HttpOnly, SameSite=Lax cookie, fresh for 15 minutes after sign-in. The origin check is pinned on because Better Auth skips it when
+ * sliding sessions in an HttpOnly, SameSite=Lax cookie, fresh for 15 minutes after sign-in. Where
+ * cookies are secure, every one Better Auth sets is named `__Host-better-auth.*` with `Secure` and
+ * `Path=/` and no `Domain`, so no other host under the site can set or shadow it. Better Auth's own
+ * `useSecureCookies` would prepend `__Secure-` to that name, so it stays off and the prefix and
+ * `Secure` attribute are set directly. Better Auth takes a `baseURL` path as its route prefix and
+ * ignores `basePath`, but the proxy strips `/mc` before a request arrives, so it is given the origin
+ * alone and routes `/api/auth/*`. The origin check is pinned on because Better Auth skips it when
  * NODE_ENV is `test`, which would let tests pass that production would fail. The rate limiter is
  * pinned on for the same reason: Better Auth otherwise enables it only when NODE_ENV is `production`.
  * It keys on the client address, which isn't trusted behind the proxy, so it skips the setup and
@@ -142,7 +147,7 @@ export class BetterAuthIdentity implements Identity {
     });
     this.auth = betterAuth<BetterAuthOptions>({
       appName: 'Dash',
-      baseURL: settings.baseUrl,
+      baseURL: new URL(settings.baseUrl).origin,
       basePath: this.basePath,
       secret: settings.secret,
       database: props.storage,
@@ -162,12 +167,13 @@ export class BetterAuthIdentity implements Identity {
       advanced: {
         database: { generateId: 'uuid' },
         disableOriginCheck: false,
-        useSecureCookies: settings.secureCookies,
-        defaultCookieAttributes: { httpOnly: true, sameSite: 'lax' },
-        crossSubDomainCookies:
-          settings.cookieDomain === undefined
-            ? { enabled: false }
-            : { enabled: true, domain: settings.cookieDomain },
+        useSecureCookies: false,
+        ...(settings.secureCookies && { cookiePrefix: hostCookiePrefix }),
+        defaultCookieAttributes: {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: settings.secureCookies,
+        },
       },
       rateLimit: {
         enabled: true,

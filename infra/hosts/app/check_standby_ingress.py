@@ -1,4 +1,4 @@
-"""Check both Dash routes on a specific ingress host without changing public DNS."""
+"""Check both Dash routes, the web app and Mission Control under /mc, on a specific ingress host without changing public DNS."""
 
 import argparse
 import ipaddress
@@ -7,19 +7,20 @@ import subprocess
 import sys
 
 
-WEB = "dash.doublel.studio"
-API = "api.dash.doublel.studio"
+HOST = "dash.doublel.studio"
+WEB = "/healthz"
+API = "/mc/healthz"
 
 
-def probe(host, address, port=443):
-    """Return a diagnostic on failure, or None on success."""
+def probe(path, address, port=443, host=HOST):
+    """Return a diagnostic on failure, or None on success. `path` is the web app's or Mission Control's health path on the one host."""
     target = str(address) if address.version == 4 else f"[{address}]"
     response = subprocess.run(
         [
             "curl", "-q", "--silent", "--show-error", "--noproxy", "*",
             "--connect-timeout", "3", "--max-time", "10", "--max-filesize", "65536",
             "--resolve", f"{host}:{port}:{target}", "--write-out", "\n%{http_code}",
-            f"https://{host}:{port}/healthz",
+            f"https://{host}:{port}{path}",
         ],
         capture_output=True,
     )
@@ -28,7 +29,7 @@ def probe(host, address, port=443):
     body, _, code = response.stdout.rpartition(b"\n")
     if code != b"200":
         return f"HTTP {code.decode(errors='replace')}"
-    if host == WEB:
+    if path == WEB:
         return None if body.rstrip(b"\r\n") == b"ok" else "unexpected web health response"
     try:
         health = json.loads(body)
@@ -53,10 +54,10 @@ def main(argv=None):
     if args.ipv6.ipv4_mapped is not None:
         parser.error("an IPv4-mapped address cannot test the IPv6 route")
     failed = False
-    for host in (WEB, API):
+    for path in (WEB, API):
         for address in (args.ipv4, args.ipv6):
-            error = probe(host, address)
-            print(f"{host} IPv{address.version} {address}  {error or 'OK'}", flush=True)
+            error = probe(path, address)
+            print(f"{HOST}{path} IPv{address.version} {address}  {error or 'OK'}", flush=True)
             if error:
                 failed = True
     return int(failed)

@@ -7,7 +7,7 @@ export const connectPathsPropsSchema = z.object({
     .url({ protocol: /^https?$/u })
     .transform((url) => url.replace(/\/+$/u, ''))
     .describe(
-      "Mission Control's public origin, where the provider sends people back.",
+      "Mission Control's public address, which may carry a path prefix, where the provider sends people back.",
     ),
 });
 

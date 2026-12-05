@@ -7,7 +7,8 @@ servers:
       - 100.107.66.72
 
 proxy:
-  host: api.dash.doublel.studio
+  host: dash.doublel.studio
+  path_prefix: /mc
   ssl: true
   app_port: 3000
   healthcheck:
@@ -31,7 +32,7 @@ builder:
 
 env:
   clear:
-    BETTER_AUTH_URL: https://api.dash.doublel.studio
+    BETTER_AUTH_URL: https://dash.doublel.studio/mc
     LOG_LEVEL: info
     WEB_PUSH_SUBJECT: https://dash.doublel.studio
     PGSSLMODE: verify-full

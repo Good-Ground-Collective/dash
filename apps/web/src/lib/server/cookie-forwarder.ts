@@ -13,6 +13,8 @@ export type OriginCookieForwarderProps = z.input<
 /** Decides which server-side requests carry the browser's cookies. */
 export interface CookieForwarder {
   forward(props: CookieForwarding): Request;
+  /** Whether `request` is addressed to Mission Control, whatever origin it shares with the app. */
+  reachesMissionControl(request: Request): boolean;
 }
 
 /** A server-side request, the browser's Cookie header, and the origin the app is served from. */
@@ -23,24 +25,38 @@ export interface CookieForwarding {
 }
 
 /**
- * Sends only the session cookie, and only to Mission Control's origin. Every cross-origin request
- * is marked `credentials: 'omit'`, because SvelteKit's server fetch otherwise re-attaches every
- * browser cookie to hosts under the app's. Same-origin requests are left to SvelteKit.
+ * Sends only the session cookie, and only to Mission Control's address: its origin and path prefix,
+ * which in production share the app's host under `/mc`. Every other cross-origin request is marked
+ * `credentials: 'omit'`, because SvelteKit's server fetch otherwise re-attaches every browser
+ * cookie to hosts under the app's. Other same-origin requests are left to SvelteKit.
  */
 export class OriginCookieForwarder implements CookieForwarder {
   private readonly apiOrigin: string;
+  private readonly apiPath: string;
 
   constructor(props: OriginCookieForwarderProps) {
-    this.apiOrigin = new URL(
+    const base = new URL(
       originCookieForwarderPropsSchema.parse(props).apiBaseUrl,
-    ).origin;
+    );
+    this.apiOrigin = base.origin;
+    this.apiPath = base.pathname.replace(/\/+$/u, '');
+  }
+
+  reachesMissionControl(request: Request): boolean {
+    const url = new URL(request.url);
+    return (
+      url.origin === this.apiOrigin &&
+      (url.pathname === this.apiPath ||
+        url.pathname.startsWith(`${this.apiPath}/`))
+    );
   }
 
   forward(props: CookieForwarding): Request {
-    const origin = new URL(props.request.url).origin;
-    if (origin === props.appOrigin) return props.request;
-    if (origin !== this.apiOrigin) {
-      return new Request(props.request, { credentials: 'omit' });
+    if (!this.reachesMissionControl(props.request)) {
+      const sameOrigin = new URL(props.request.url).origin === props.appOrigin;
+      return sameOrigin
+        ? props.request
+        : new Request(props.request, { credentials: 'omit' });
     }
 
     const session = (props.cookie ?? '')
