@@ -112,6 +112,44 @@ describe('QuestionWording', () => {
   });
 });
 
+describe('QuestionWording previews', () => {
+  it('never shows a preview that belongs to an option other than the recommended or first', () => {
+    const base = {
+      question: 'Q',
+      header: 'H',
+      multiSelect: false,
+      options: [
+        { label: 'A' },
+        { label: 'B' },
+        { label: 'C', preview: 'third' },
+      ],
+    };
+
+    expect(QuestionWording.preview({ ...base, recommended: 'B' })).toBeNull();
+    expect(QuestionWording.preview(base)).toBeNull();
+    expect(
+      QuestionWording.previewOption({ ...base, recommended: 'B' }),
+    ).toBeNull();
+  });
+
+  it('names the option whose preview it shows', () => {
+    const base = {
+      question: 'Q',
+      header: 'H',
+      multiSelect: false,
+      options: [
+        { label: 'A', preview: 'first' },
+        { label: 'B', preview: 'second' },
+      ],
+    };
+
+    expect(QuestionWording.previewOption({ ...base, recommended: 'B' })).toBe(
+      'B',
+    );
+    expect(QuestionWording.previewOption(base)).toBe('A');
+  });
+});
+
 describe('QuestionCard', () => {
   it('shows who asked, the chips and the context above every question', () => {
     const html = Asking.card(twoQuestions);

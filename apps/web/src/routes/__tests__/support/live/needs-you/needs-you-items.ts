@@ -175,7 +175,7 @@ export class NeedsYouItems {
         resolvedAt: null,
       };
     }
-    if (name === 'ask-layout' || name === 'ask-banner') {
+    if (StubAskItems.isName(name)) {
       return StubAskItems.named(name, props);
     }
     if (name === 'deploy') return NeedsYouItems.deploy(props.minutesAgo);

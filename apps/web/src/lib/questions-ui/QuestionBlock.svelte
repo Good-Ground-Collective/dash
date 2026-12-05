@@ -5,6 +5,7 @@
   let { question }: { question: NeedsYouAskQuestion } = $props();
 
   let preview = $derived(QuestionWording.preview(question));
+  let previewOf = $derived(QuestionWording.previewOption(question));
   let hint = $derived(QuestionWording.pickHint(question.multiSelect));
 </script>
 
@@ -16,7 +17,7 @@
   </p>
   <div class="answers" data-preview={preview !== null}>
     <ul class="options">
-      {#each question.options as option, index (option.label)}
+      {#each question.options as option, index (index)}
         <li
           class="option"
           data-recommended={option.label === question.recommended}
@@ -40,9 +41,7 @@
       </li>
     </ul>
     {#if preview !== null}
-      <pre
-        class="preview"
-        aria-label="Preview of the recommended option">{preview}</pre>
+      <pre class="preview" aria-label="Preview of {previewOf}">{preview}</pre>
     {/if}
   </div>
 </section>

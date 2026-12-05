@@ -75,18 +75,25 @@ export class QuestionWording {
     return multiSelect ? 'Pick any' : null;
   }
 
-  /** The preview shown beside a single-choice question's options: the recommended option's, else the first option's, else the first any option has. `null` when no option has one or the question takes several answers. */
+  /** The preview shown beside a single-choice question's options: the recommended option's, else the first option's. `null` when that option has none, or the question takes several answers. */
   static preview(question: NeedsYouAskQuestion): string | null {
-    if (question.multiSelect) return null;
-    const shown =
+    return QuestionWording.previewed(question)?.preview ?? null;
+  }
+
+  /** The label of the option whose preview `preview` returns, `null` when there is none. */
+  static previewOption(question: NeedsYouAskQuestion): string | null {
+    const shown = QuestionWording.previewed(question);
+    return shown?.preview === undefined ? null : shown.label;
+  }
+
+  private static previewed(
+    question: NeedsYouAskQuestion,
+  ): NeedsYouAskQuestion['options'][number] | undefined {
+    if (question.multiSelect) return undefined;
+    return (
       question.options.find(
         (option) => option.label === question.recommended,
-      ) ?? question.options[0];
-    return (
-      shown?.preview ??
-      question.options.find((option) => option.preview !== undefined)
-        ?.preview ??
-      null
+      ) ?? question.options[0]
     );
   }
 

@@ -140,7 +140,7 @@ test('a card shows who asked, the links, safe context and every question', async
   await expect(dialog.getByText('Recommended')).toHaveCount(1);
   await expect(dialog.getByRole('button', { name: 'Other…' })).toHaveCount(2);
   await expect(dialog.getByRole('button', { name: 'Later' })).toBeVisible();
-  const preview = dialog.getByLabel('Preview of the recommended option');
+  const preview = dialog.getByLabel('Preview of Dense table');
   await expect(preview).toContainText('SESSIONS');
   const list = await dialog.locator('ul.options').first().boundingBox();
   const panel = await preview.boundingBox();
@@ -192,7 +192,7 @@ test('at 390px the stack is full screen with no horizontal scroll and 44px targe
     expect(target?.height).toBeGreaterThanOrEqual(44);
   }
   const panel = await Stack.dialog()
-    .getByLabel('Preview of the recommended option')
+    .getByLabel('Preview of Dense table')
     .boundingBox();
   const options = await Stack.dialog()
     .locator('ul.options')
@@ -201,5 +201,25 @@ test('at 390px the stack is full screen with no horizontal scroll and 44px targe
   expect(panel?.y).toBeGreaterThan(
     (options?.y ?? 0) + (options?.height ?? 0) - 1,
   );
+  await page.keyboard.press('Escape');
+});
+
+test('repeated option labels and repeated question text all render without an error', async () => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await Stack.scenario('repeats');
+  await page.goto('/');
+  await briefing.listening();
+
+  await Stack.openFromBubble();
+
+  const dialog = Stack.dialog();
+  await expect(dialog.getByText('Which one?')).toHaveCount(2);
+  await expect(dialog.locator('li.option')).toHaveCount(4);
+  await expect(dialog.getByText('Same', { exact: true })).toHaveCount(2);
+  await expect(dialog.getByText('first copy')).toBeVisible();
+  await expect(dialog.getByText('second copy')).toBeVisible();
+  await expect(dialog.getByText('Beta')).toBeVisible();
+  expect(errors).toEqual([]);
   await page.keyboard.press('Escape');
 });

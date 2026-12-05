@@ -89,6 +89,30 @@ const bannerAsk: StubNeedsYouAsk = {
   answerable: true,
 };
 
+const repeatedAsk: StubNeedsYouAsk = {
+  context: 'The agent repeated itself.',
+  questions: [
+    {
+      question: 'Which one?',
+      header: 'First',
+      multiSelect: false,
+      options: [
+        { label: 'Same', description: 'first copy' },
+        { label: 'Same', description: 'second copy' },
+      ],
+    },
+    {
+      question: 'Which one?',
+      header: 'Second',
+      multiSelect: false,
+      options: [{ label: 'Alpha' }, { label: 'Beta' }],
+    },
+  ],
+  blocking: false,
+  questionId: 'c0000000-0000-4000-8000-000000000016',
+  answerable: true,
+};
+
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 
 const sessions = [
@@ -110,41 +134,68 @@ const sessions = [
     hue: 'amber',
     machine: 'dash-spare',
   },
+  {
+    reportedBy,
+    sessionId: 'session-ask-repeat-16',
+    reporterName: 'wren',
+    benchId: 'mac-mini',
+    harness: 'claude-code',
+    hue: 'teal',
+    machine: 'mac-mini',
+  },
 ] satisfies StubSession[];
 
 /** The Needs you items whose agent sent a full question, by the name tests open them with. */
 export class StubAskItems {
-  static readonly NAMES = ['ask-layout', 'ask-banner'] as const;
+  static readonly NAMES = ['ask-layout', 'ask-banner', 'ask-repeat'] as const;
 
   /** The session behind an ask item, `null` for any other session. */
   static sessionOf(sessionId: string): StubSession | null {
     return sessions.find((entry) => entry.sessionId === sessionId) ?? null;
   }
 
+  static isName(name: string): name is (typeof StubAskItems.NAMES)[number] {
+    return StubAskItems.NAMES.some((known) => known === name);
+  }
+
   static named(
     name: (typeof StubAskItems.NAMES)[number],
     props: { minutesAgo: number },
   ): StubAskNeedsYouItem {
-    const layout = name === 'ask-layout';
-    const sessionId = layout
-      ? 'session-ask-layout-12'
-      : 'session-ask-banner-13';
+    const asked = {
+      'ask-layout': {
+        sessionId: 'session-ask-layout-12',
+        id: 'b0000000-0000-4000-8000-000000000014',
+        agentId: 'otter',
+        text: 'Which layout should the Benches page use for sessions?',
+        ask: layoutAsk,
+      },
+      'ask-banner': {
+        sessionId: 'session-ask-banner-13',
+        id: 'b0000000-0000-4000-8000-000000000015',
+        agentId: 'heron',
+        text: 'Call it .github/merge-policy.yml?',
+        ask: bannerAsk,
+      },
+      'ask-repeat': {
+        sessionId: 'session-ask-repeat-16',
+        id: 'b0000000-0000-4000-8000-000000000017',
+        agentId: 'wren',
+        text: 'Which one?',
+        ask: repeatedAsk,
+      },
+    }[name];
+    const { sessionId } = asked;
     const session = sessions.find((entry) => entry.sessionId === sessionId);
 
     return {
-      id: layout
-        ? 'b0000000-0000-4000-8000-000000000014'
-        : 'b0000000-0000-4000-8000-000000000015',
+      id: asked.id,
       reportedBy,
       sessionId,
-      agentId: layout ? 'otter' : 'heron',
+      agentId: asked.agentId,
       kind: 'needs_input',
-      question: {
-        text: layout
-          ? 'Which layout should the Benches page use for sessions?'
-          : 'Call it .github/merge-policy.yml?',
-      },
-      ask: structuredClone(layout ? layoutAsk : bannerAsk),
+      question: { text: asked.text },
+      ask: structuredClone(asked.ask),
       where: {
         harness: session?.harness ?? 'claude-code',
         machine: session?.machine ?? null,

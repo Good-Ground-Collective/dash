@@ -65,7 +65,7 @@
 
   <ContextBody source={item.ask.context} />
 
-  {#each item.ask.questions as question (question.question)}
+  {#each item.ask.questions as question, index (index)}
     <QuestionBlock {question} />
   {/each}
 
