@@ -9,6 +9,7 @@ import sys
 
 WEB = "dash.doublel.studio"
 API = "api.dash.doublel.studio"
+ARTIFACTS = "artifacts.doublel.studio"
 
 
 def probe(host, address, port=443):
@@ -26,6 +27,8 @@ def probe(host, address, port=443):
     if response.returncode:
         return response.stderr.decode(errors="replace").strip() or f"curl exited {response.returncode}"
     body, _, code = response.stdout.rpartition(b"\n")
+    if host == ARTIFACTS:
+        return None if code != b"000" else "no HTTP response"
     if code != b"200":
         return f"HTTP {code.decode(errors='replace')}"
     if host == WEB:
@@ -53,7 +56,7 @@ def main(argv=None):
     if args.ipv6.ipv4_mapped is not None:
         parser.error("an IPv4-mapped address cannot test the IPv6 route")
     failed = False
-    for host in (WEB, API):
+    for host in (WEB, API, ARTIFACTS):
         for address in (args.ipv4, args.ipv6):
             error = probe(host, address)
             print(f"{host} IPv{address.version} {address}  {error or 'OK'}", flush=True)
