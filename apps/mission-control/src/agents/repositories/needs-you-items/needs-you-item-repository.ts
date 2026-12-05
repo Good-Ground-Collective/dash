@@ -56,11 +56,12 @@ export interface NeedsYouItemRepository {
     agentId?: string | null | undefined;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<boolean>;
-  /** Resolves the open item of one session or subagent for `reason`, and answers it, or nothing when it had none. Runs on `transaction` when given. */
+  /** Resolves the open item of one session or subagent for `reason`, and answers it, or nothing when it had none or it is among the ids in `sparing`. Runs on `transaction` when given. */
   resolveOne(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
+    sparing?: readonly string[] | undefined;
     reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
@@ -70,10 +71,11 @@ export interface NeedsYouItemRepository {
     reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Resolves every open item of a session and its subagents for `reason`. Runs on `transaction` when given. */
+  /** Resolves every open item of a session and its subagents for `reason`, except the ids in `sparing`. Runs on `transaction` when given. */
   resolveSession(props: {
     reportedBy: string;
     sessionId: string;
+    sparing?: readonly string[] | undefined;
     reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
@@ -189,13 +191,9 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     });
   }
 
-  async resolveOne(props: {
-    reportedBy: string;
-    sessionId: string;
-    agentId: string | null;
-    reason: NeedsYouResolvedReason;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<AgentNeedsYouItem[]> {
+  async resolveOne(
+    props: Parameters<NeedsYouItemRepository['resolveOne']>[0],
+  ): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       NeedsYouItemResolving.oneOf(props),
       props.reason,
@@ -215,12 +213,9 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     );
   }
 
-  async resolveSession(props: {
-    reportedBy: string;
-    sessionId: string;
-    reason: NeedsYouResolvedReason;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<AgentNeedsYouItem[]> {
+  async resolveSession(
+    props: Parameters<NeedsYouItemRepository['resolveSession']>[0],
+  ): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       NeedsYouItemResolving.sessionOf(props),
       props.reason,

@@ -8,9 +8,12 @@ import type { DatabaseExecutor } from '#src/platform/services/database/database.
 export class RecordedSessionQuestions implements SessionQuestions {
   /** The questions that are open, by `principalId/sessionId`. */
   readonly open = new Map<string, CancelledSessionQuestion[]>();
+  /** The ids of the items that still have an open question, which `askedItemIds` answers. */
+  readonly askedItems = new Set<string>();
   readonly cancelCalls: {
     principalId: string;
     sessionId: string;
+    sparing?: readonly string[] | undefined;
     transaction: DatabaseExecutor | null;
   }[] = [];
   readonly announced: {
@@ -21,13 +24,27 @@ export class RecordedSessionQuestions implements SessionQuestions {
   async cancel(props: {
     principalId: string;
     sessionId: string;
+    sparing?: readonly string[] | undefined;
     transaction: DatabaseExecutor | null;
   }): Promise<CancelledSessionQuestion[]> {
     this.cancelCalls.push(props);
     const key = `${props.principalId}/${props.sessionId}`;
-    const cancelled = this.open.get(key) ?? [];
-    this.open.delete(key);
+    const sparing = props.sparing ?? [];
+    const questions = this.open.get(key) ?? [];
+    const cancelled = questions.filter(
+      (question) => !sparing.includes(question.needsYouItemId ?? ''),
+    );
+    const kept = questions.filter((question) => !cancelled.includes(question));
+    if (kept.length === 0) {
+      this.open.delete(key);
+    } else {
+      this.open.set(key, kept);
+    }
     return cancelled;
+  }
+
+  async askedItemIds(): Promise<string[]> {
+    return [...this.askedItems];
   }
 
   announce(props: {

@@ -17,6 +17,7 @@ import type {
 } from '#src/questions/contracts/agent-question-results.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import { AgentQuestionRows } from '#src/questions/repositories/agent-questions/agent-question-rows.ts';
+import { AgentQuestionSessionScope } from '#src/questions/repositories/agent-questions/agent-question-session-scope.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
 const drizzleAgentQuestionRepositoryPropsSchema = z.object({
@@ -74,11 +75,12 @@ export interface AgentQuestionRepository {
     outcome: 'cancelled',
     answeredIn: null,
   ): Promise<QuestionTransitionResult>;
-  /** Cancels every open question of the principal's session, and answers the ones it cancelled. Runs on `transaction` when given. */
+  /** Cancels every open question of the principal's session, except those linked to an item in `sparing`, and answers the ones it cancelled. Runs on `transaction` when given. */
   cancelSession(
     principalId: string,
     sessionId: string,
     transaction?: DatabaseExecutor | undefined,
+    sparing?: readonly string[] | undefined,
   ): Promise<AgentQuestionRecord[]>;
   /** The principal's questions answered in Dash and not yet delivered, oldest first and at most `agentQuestionClaimLimit`. It changes nothing, so a question not acknowledged comes back on the next claim. */
   claimAnswered(principalId: string): Promise<AgentQuestionRecord[]>;
@@ -240,16 +242,17 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     principalId: string,
     sessionId: string,
     transaction?: DatabaseExecutor | undefined,
+    sparing: readonly string[] = [],
   ): Promise<AgentQuestionRecord[]> {
     const rows = await (transaction ?? this.database.orm)
       .update(agentQuestionTable)
       .set({ status: 'cancelled', closedAt: new Date() })
       .where(
-        and(
-          eq(agentQuestionTable.reportedBy, principalId),
-          eq(agentQuestionTable.sessionId, sessionId),
-          eq(agentQuestionTable.status, 'open'),
-        ),
+        AgentQuestionSessionScope.openUnspared({
+          principalId,
+          sessionId,
+          sparing,
+        }),
       )
       .returning();
     return rows.map((row) => AgentQuestionRows.record(row));

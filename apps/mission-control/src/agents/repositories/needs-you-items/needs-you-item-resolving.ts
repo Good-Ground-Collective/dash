@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 
 import { agentNeedsYouKinds } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
@@ -14,21 +14,25 @@ export class NeedsYouItemResolving {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
+    sparing?: readonly string[] | undefined;
   }): ReturnType<typeof and> {
     return and(
       eq(needsYouItemTable.reportedBy, props.reportedBy),
       eq(needsYouItemTable.sessionId, props.sessionId),
       eq(needsYouItemTable.agentId, NeedsYouItemRows.agentId(props.agentId)),
+      NeedsYouItemResolving.notSpared(props.sparing),
     );
   }
 
   static sessionOf(props: {
     reportedBy: string;
     sessionId: string;
+    sparing?: readonly string[] | undefined;
   }): ReturnType<typeof and> {
     return and(
       eq(needsYouItemTable.reportedBy, props.reportedBy),
       eq(needsYouItemTable.sessionId, props.sessionId),
+      NeedsYouItemResolving.notSpared(props.sparing),
     );
   }
 
@@ -61,5 +65,13 @@ export class NeedsYouItemResolving {
       .where(and(props.scope, isNull(needsYouItemTable.resolvedAt)))
       .returning();
     return NeedsYouItemSessions.itemsOf({ executor: props.executor, rows });
+  }
+
+  private static notSpared(
+    sparing: readonly string[] | undefined,
+  ): ReturnType<typeof notInArray> | undefined {
+    return sparing === undefined || sparing.length === 0
+      ? undefined
+      : notInArray(needsYouItemTable.id, [...sparing]);
   }
 }

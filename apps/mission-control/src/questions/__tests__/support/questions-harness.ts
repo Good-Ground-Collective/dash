@@ -22,6 +22,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
 import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
+import { InMemoryNeedsYouItemQuestions } from '#src/questions/__tests__/support/in-memory-needs-you-item-questions.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
@@ -284,6 +285,10 @@ export class QuestionsHarness {
           summaries: new RecordedSessionSummaryRequests(),
           sessionQuestions: new StoredSessionQuestions({
             questions,
+            links: questions,
+            questionItems: new InMemoryNeedsYouItemQuestions({
+              items: needsYouItems,
+            }),
             liveEvents,
           }),
         }),

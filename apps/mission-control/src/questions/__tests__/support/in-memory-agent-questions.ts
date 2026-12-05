@@ -3,6 +3,7 @@ import type {
   AgentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
   MarkDeliveredResult,
@@ -161,13 +162,16 @@ export class InMemoryAgentQuestions
   async cancelSession(
     principalId: string,
     sessionId: string,
+    _transaction?: DatabaseExecutor | undefined,
+    sparing: readonly string[] = [],
   ): Promise<AgentQuestionRecord[]> {
     const cancelled: AgentQuestionRecord[] = [];
     for (const question of this.stored.values()) {
       if (
         question.principalId === principalId &&
         question.sessionId === sessionId &&
-        question.status === 'open'
+        question.status === 'open' &&
+        !sparing.includes(question.needsYouItemId ?? '')
       ) {
         const changed = {
           ...question,

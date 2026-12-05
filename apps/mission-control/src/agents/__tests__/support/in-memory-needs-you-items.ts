@@ -148,12 +148,14 @@ export class InMemoryNeedsYouItems
     sessionId: string;
     agentId: string | null;
     reason: NeedsYouResolvedReason;
+    sparing?: readonly string[] | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
         item.sessionId === props.sessionId &&
-        item.agentId === props.agentId,
+        item.agentId === props.agentId &&
+        !(props.sparing ?? []).includes(item.id),
       props.reason,
     );
   }
@@ -162,11 +164,13 @@ export class InMemoryNeedsYouItems
     reportedBy: string;
     sessionId: string;
     reason: NeedsYouResolvedReason;
+    sparing?: readonly string[] | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
       (item) =>
         item.reportedBy === props.reportedBy &&
-        item.sessionId === props.sessionId,
+        item.sessionId === props.sessionId &&
+        !(props.sparing ?? []).includes(item.id),
       props.reason,
     );
   }
