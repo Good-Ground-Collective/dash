@@ -10,9 +10,9 @@ import (
 	"net/http"
 )
 
-// ErrUnreadableAnswer means Dash answered a batch of heartbeats with something
-// other than one known result per heartbeat, so none of them can be counted as stored.
-var ErrUnreadableAnswer = errors.New("Dash's answer did not have one result per heartbeat")
+// ErrUnreadableAnswer means Dash answered a batch of heartbeats or mailbox envelopes with something
+// other than one known result per message, so none of them can be counted as stored.
+var ErrUnreadableAnswer = errors.New("Dash's answer did not have one result per message")
 
 // Outcomes Dash reports for a heartbeat. All three mean the sender can move past it.
 const (

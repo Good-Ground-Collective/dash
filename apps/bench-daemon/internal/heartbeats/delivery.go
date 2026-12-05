@@ -85,10 +85,10 @@ func (f *Forwarder) send(ctx context.Context, stem string, sent *batch) error {
 		if result.Outcome != dash.OutcomeInvalid {
 			continue
 		}
-		f.Dir.writeRelayLog(now, "Dash refused a heartbeat from %s%s: %s", outbox, seqLabel(sent.entries[i].seq), describeIssues(result.Issues))
+		f.Dir.WriteRelayLog(now, "Dash refused a heartbeat from %s%s: %s", outbox, seqLabel(sent.entries[i].seq), describeIssues(result.Issues))
 	}
 	for _, offset := range sent.unreadableOffsets {
-		f.Dir.writeRelayLog(now, "outbox line at byte %d of %s is not JSON and was passed over", offset, outbox)
+		f.Dir.WriteRelayLog(now, "outbox line at byte %d of %s is not JSON and was passed over", offset, outbox)
 	}
 	return nil
 }
@@ -160,7 +160,7 @@ func (f *Forwarder) removeIfFinished(ctx context.Context, stem string, cursor Cu
 		return f.Dir.removeCursor(stem)
 	})
 	if err != nil && ctx.Err() == nil {
-		f.Dir.writeRelayLog(time.Now(), "could not clean up the finished session %s: %v", stem, err)
+		f.Dir.WriteRelayLog(time.Now(), "could not clean up the finished session %s: %v", stem, err)
 	}
 }
 
