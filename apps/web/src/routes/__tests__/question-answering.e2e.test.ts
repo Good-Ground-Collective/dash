@@ -163,11 +163,17 @@ test('a failed send keeps the card and the picks, and Retry resends the same ans
   );
   await expect(stack.option(/Dense table/u, true)).toBeVisible();
   await expect(stack.counter()).toHaveText('1 of 2');
+  await expect(stack.option('1 Tool')).toBeDisabled();
+  await expect(stack.option(/Dense table/u)).toBeDisabled();
+  await stack.option('1 Tool').click({ force: true });
   await stack.dialog().getByRole('button', { name: 'Retry' }).click();
 
   await expect(stack.counter()).toHaveText('1 of 1');
   const [first, second] = await stack.received();
   expect(second).toEqual(first);
+  expect(first?.body.answers.every((entry) => entry.selected.length > 0)).toBe(
+    true,
+  );
 });
 
 const closings = [

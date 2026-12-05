@@ -28,7 +28,7 @@
   const optionKeys = ['1', '2', '3', '4'];
 
   let chips = $derived(QuestionWording.chips(question));
-  let locked = $derived(closing !== null || draft.sendState === 'sending');
+  let locked = $derived(closing !== null || draft.sendState !== 'idle');
 
   function keepsKeysForItself(event: KeyboardEvent): boolean {
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
