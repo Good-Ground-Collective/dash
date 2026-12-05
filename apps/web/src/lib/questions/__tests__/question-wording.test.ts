@@ -4,6 +4,7 @@ import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-nee
 import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { QuestionWording } from '#lib/questions/question-wording.ts';
+import { QuestionDraftSvelte } from '#lib/questions/answering/draft/question-draft.svelte.ts';
 import QuestionCard from '#lib/questions-ui/QuestionCard.svelte';
 
 const now = new Date('2026-12-04T12:00:00.000Z');
@@ -30,7 +31,8 @@ class Asking {
       links: { repository: 'dash', branch: 'feat/109' },
       questions,
     });
-    return render(QuestionCard, { props: { question, now } }).body;
+    const draft = new QuestionDraftSvelte({ ask: question.ask });
+    return render(QuestionCard, { props: { question, now, draft } }).body;
   }
 }
 
@@ -92,7 +94,9 @@ describe('QuestionWording', () => {
       { key: 'pullRequest', label: 'PR #412', href: null },
     ]);
   });
+});
 
+describe('QuestionWording links', () => {
   it('never links a script address', () => {
     const [chip] = QuestionWording.chips(
       Asking.open({ links: { ticket: 'javascript:alert(1)' } }),
@@ -112,10 +116,54 @@ describe('QuestionWording', () => {
       'second',
     );
     expect(QuestionWording.preview(base)).toBe('first');
+    expect(QuestionWording.preview({ ...base, recommended: 'B' }, [0])).toBe(
+      'first',
+    );
     expect(QuestionWording.preview({ ...base, multiSelect: true })).toBeNull();
     expect(
       QuestionWording.preview({ ...base, options: [{ label: 'A' }] }),
     ).toBeNull();
+  });
+});
+
+describe('QuestionWording byline', () => {
+  it('shows the age of its own question, not of the item that carries it', () => {
+    const item = SampleNeedsYouItems.question({
+      id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      openedAt: '2026-12-04T09:00:00.000Z',
+      askedAt: '2026-12-04T11:59:40.000Z',
+    });
+    const [ask] = item.asks;
+    if (ask === undefined) throw new Error('The sample item asks a question');
+
+    expect(QuestionWording.byline({ question: { item, ask }, now })).toBe(
+      'claude-code · studio-mini · asked just now',
+    );
+  });
+});
+
+describe('QuestionWording yes and no', () => {
+  const base = { question: 'Q', header: 'H', multiSelect: false };
+
+  it.each([
+    [['Yes', 'No'], true],
+    [['no', ' YES '], true],
+    [['Yes', 'No', 'Maybe'], false],
+    [['Yes', 'Later'], false],
+  ])('reads %j as a quick row: %s', (labels, quick) => {
+    const options = labels.map((label) => ({ label }));
+
+    expect(QuestionWording.isYesNo({ ...base, options })).toBe(quick);
+  });
+
+  it('never makes a quick row of a question that takes several answers', () => {
+    expect(
+      QuestionWording.isYesNo({
+        ...base,
+        multiSelect: true,
+        options: [{ label: 'Yes' }, { label: 'No' }],
+      }),
+    ).toBe(false);
   });
 });
 

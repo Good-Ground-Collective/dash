@@ -1,4 +1,4 @@
-import { StubAskItems } from './stub-ask-items.ts';
+import { StubAskItems, type StubNeedsYouAsk } from './stub-ask-items.ts';
 import {
   StubMentionItems,
   type StubMentionNeedsYouItem,
@@ -56,6 +56,7 @@ export interface StubAgentNeedsYouItem {
     reporterName: string;
     hue: string;
   } | null;
+  asks?: StubNeedsYouAsk[];
   openedAt: string;
   resolvedAt: string | null;
 }

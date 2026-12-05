@@ -18,14 +18,17 @@ export interface StubNeedsYouAsk {
   }[];
   blocking: boolean;
   questionId: string;
+  openedAt: string;
 }
+
+type StubAskBody = Omit<StubNeedsYouAsk, 'openedAt'>;
 
 /** An agent item whose mailbox question reached Mission Control. */
 export type StubAskNeedsYouItem = StubAgentNeedsYouItem & {
   asks: StubNeedsYouAsk[];
 };
 
-const layoutAsk: StubNeedsYouAsk = {
+const layoutAsk: StubAskBody = {
   context:
     'Each session now carries its bench, harness and current tool. Before I build the list I need two calls from you:\n\n- A dense table fits about 20 rows on a laptop; cards fit about 8.\n- The `Tool` column is new, so it can go if it is **noise**.',
   links: {
@@ -70,7 +73,7 @@ const layoutAsk: StubNeedsYouAsk = {
   questionId: 'c0000000-0000-4000-8000-000000000012',
 };
 
-const bannerAsk: StubNeedsYouAsk = {
+const bannerAsk: StubAskBody = {
   context:
     'The merge policy file needs a name. <img src=x onerror=alert(1)> Tooling already reads _.github/_, so see [the policy](https://example.com/merge-policy.md).',
   links: { repository: 'flight-rules', ticket: '#388' },
@@ -86,7 +89,7 @@ const bannerAsk: StubNeedsYouAsk = {
   questionId: 'c0000000-0000-4000-8000-000000000013',
 };
 
-const repeatedAsk: StubNeedsYouAsk = {
+const repeatedAsk: StubAskBody = {
   context: 'The agent repeated itself.',
   questions: [
     {
@@ -109,7 +112,7 @@ const repeatedAsk: StubNeedsYouAsk = {
   questionId: 'c0000000-0000-4000-8000-000000000016',
 };
 
-const newerAsk: StubNeedsYouAsk = {
+const newerAsk: StubAskBody = {
   context: 'One more thing, asked after the layout.',
   questions: [
     {
@@ -218,6 +221,9 @@ export class StubAskItems {
     }[name];
     const { sessionId } = asked;
     const session = sessions.find((entry) => entry.sessionId === sessionId);
+    const openedAt = new Date(
+      Date.now() - props.minutesAgo * 60_000,
+    ).toISOString();
 
     return {
       id: asked.id,
@@ -226,7 +232,7 @@ export class StubAskItems {
       agentId: asked.agentId,
       kind: 'needs_input',
       question: { text: asked.text },
-      asks: structuredClone(asked.asks),
+      asks: StubAskItems.datedAsks(asked.asks, openedAt),
       where: {
         harness: session?.harness ?? 'claude-code',
         machine: session?.machine ?? null,
@@ -234,8 +240,18 @@ export class StubAskItems {
         reporterName: session?.reporterName ?? 'agent',
         hue: session?.hue ?? 'neutral',
       },
-      openedAt: new Date(Date.now() - props.minutesAgo * 60_000).toISOString(),
+      openedAt,
       resolvedAt: null,
     };
+  }
+
+  private static datedAsks(
+    asks: StubAskBody[],
+    openedAt: string,
+  ): StubNeedsYouAsk[] {
+    return asks.map((ask, index) => ({
+      ...structuredClone(ask),
+      openedAt: new Date(Date.parse(openedAt) - index * 60_000).toISOString(),
+    }));
   }
 }

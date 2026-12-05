@@ -40,6 +40,7 @@ export class SampleNeedsYouItems {
     id: string;
     openedAt: string;
     questionIds?: string[];
+    askedAt?: string;
     context?: string;
     links?: NeedsYouAsk['links'];
     questions?: NeedsYouAsk['questions'];
@@ -71,6 +72,7 @@ export class SampleNeedsYouItems {
           ],
           blocking: true,
           questionId,
+          openedAt: new Date(props.askedAt ?? props.openedAt),
         }),
       ),
     };

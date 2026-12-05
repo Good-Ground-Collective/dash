@@ -2,9 +2,12 @@ import { createSubscriber } from 'svelte/reactivity';
 import { z } from 'zod';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 import type {
+  NeedsYouAnswers,
   NeedsYouDismissals,
   NeedsYouReads,
 } from '#lib/needs-you/http-needs-you.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
 import type {
   AgentNeedsYouItem,
   MentionNeedsYouItem,
@@ -35,6 +38,9 @@ export const liveNeedsYouPropsSchema = z.object({
   dismissals: z.custom<NeedsYouDismissals>(
     (value) => value instanceof Object && 'dismiss' in value,
   ),
+  answers: z.custom<NeedsYouAnswers>(
+    (value) => value instanceof Object && 'answer' in value,
+  ),
 });
 
 export type LiveNeedsYouProps = z.input<typeof liveNeedsYouPropsSchema>;
@@ -55,6 +61,11 @@ export interface NeedsYouFeed {
   dismiss(item: AgentNeedsYouItem): Promise<void>;
   /** Dismisses a mention's item in Mission Control, which hides the mention for good, and drops the item from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismissMention(item: MentionNeedsYouItem): Promise<void>;
+  /** Sends the answers to the question, one entry per question in order, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. */
+  answer(props: {
+    question: OpenQuestion;
+    answers: readonly QuestionAnswerEntry[];
+  }): Promise<void>;
   /** Follows Mission Control's live events until the returned function is called. */
   start(): () => void;
 }
@@ -64,6 +75,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
   private readonly stream: LiveEventStream;
   private readonly reads: NeedsYouReads;
   private readonly dismissals: NeedsYouDismissals;
+  private readonly answers: NeedsYouAnswers;
   private readonly changed = new Set<() => void>();
   private readonly track = createSubscriber((update) => {
     this.changed.add(update);
@@ -81,6 +93,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
     this.stream = valid.stream;
     this.reads = valid.reads;
     this.dismissals = valid.dismissals;
+    this.answers = valid.answers;
     this.open = OpenNeedsYouItems.of(valid.initial);
   }
 
@@ -135,6 +148,21 @@ export class LiveNeedsYou implements NeedsYouFeed {
     const resolved = { ...item, resolvedAt: new Date() };
     this.record({ type: 'resolved', item: resolved });
     this.replace(this.open.resolved(resolved));
+  }
+
+  async answer(props: {
+    question: OpenQuestion;
+    answers: readonly QuestionAnswerEntry[];
+  }): Promise<void> {
+    const { item, ask } = props.question;
+    await this.answers.answer({
+      itemId: item.id,
+      questionId: ask.questionId,
+      answers: props.answers,
+    });
+    this.replace(
+      this.open.answered({ itemId: item.id, questionId: ask.questionId }),
+    );
   }
 
   start(): () => void {

@@ -2,17 +2,28 @@
   import { Dialog } from 'bits-ui';
   import { untrack } from 'svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
+  import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
+  import type { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
+  import type { QuestionSender } from '#lib/questions/answering/sending/question-sender.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
+  import QuestionAnswerBar from '#lib/questions-ui/QuestionAnswerBar.svelte';
   import QuestionCard from '#lib/questions-ui/QuestionCard.svelte';
 
   /** The open questions agents are waiting on, one card each, in a modal over the page and full screen on a phone. */
   let {
     cards,
+    deck,
+    closings,
+    sender,
     startItemId,
     now,
     onClose,
   }: {
     cards: readonly OpenQuestion[];
+    deck: QuestionDeckSvelte;
+    closings: QuestionClosings;
+    sender: QuestionSender;
     startItemId: string | null;
     now: Date;
     onClose: () => void;
@@ -25,22 +36,48 @@
           .questionId ?? null,
     ),
   );
+  let lastPosition = 0;
   let total = $derived(cards.length);
+  let found = $derived(
+    cards.findIndex((card) => card.ask.questionId === currentId),
+  );
   let position = $derived(
-    Math.max(
-      0,
-      cards.findIndex((card) => card.ask.questionId === currentId),
-    ),
+    found === -1 ? Math.min(lastPosition, Math.max(0, total - 1)) : found,
   );
   let card = $derived(cards[position]);
+  let draft = $derived(card === undefined ? undefined : deck.draftOf(card));
+  let closed = $derived(
+    card === undefined ? null : closings.closing(card.ask.questionId),
+  );
+  let closing = $derived(
+    card === undefined || closed === null
+      ? null
+      : QuestionClosingWording.of({
+          closed: closed.state,
+          reason: closed.reason,
+          agent: QuestionWording.agent(card),
+        }),
+  );
+
+  $effect.pre(() => {
+    lastPosition = position;
+    if (card !== undefined && card.ask.questionId !== currentId) {
+      currentId = card.ask.questionId;
+    }
+  });
 
   function step(direction: 1 | -1): void {
     const next = cards[(position + direction + total) % total];
     if (next !== undefined) currentId = next.ask.questionId;
   }
+
+  function later(): void {
+    if (total < 2) onClose();
+    else step(1);
+  }
 </script>
 
-{#if card !== undefined}
+{#if card !== undefined && draft !== undefined}
   <Dialog.Root
     open={true}
     onOpenChange={(open) => {
@@ -105,13 +142,16 @@
               </header>
               <div class="body">
                 {#key card.ask.questionId}
-                  <QuestionCard question={card} {now} />
+                  <QuestionCard question={card} {now} {draft} {closing} />
                 {/key}
               </div>
-              <footer>
-                <p class="waiting">{QuestionWording.waiting(card)}</p>
-                <button type="button" class="later" disabled>Later</button>
-              </footer>
+              <QuestionAnswerBar
+                agent={QuestionWording.agent(card)}
+                {draft}
+                {closing}
+                onSend={() => sender.send({ question: card, draft })}
+                onLater={later}
+              />
             </section>
           </div>
         {/snippet}
@@ -213,36 +253,10 @@
   }
 
   .body {
+    flex: 1 1 auto;
     min-height: 0;
     padding: var(--space-4) var(--space-5);
     overflow-y: auto;
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-5);
-    border-top: var(--border-divider) solid var(--line-divider);
-  }
-
-  .waiting {
-    flex: 1 1 auto;
-    font-size: var(--font-size-xs);
-    color: var(--ink-muted);
-  }
-
-  .later {
-    min-height: var(--touch-target);
-    padding: 0 var(--space-4);
-    border: 0;
-    background: none;
-    font-weight: var(--font-weight-medium);
-    color: var(--ink-muted);
-  }
-
-  .later:disabled {
-    cursor: not-allowed;
   }
 
   @media (width < 40rem) {
@@ -271,11 +285,6 @@
 
     .body {
       padding: var(--space-4);
-    }
-
-    footer {
-      padding: var(--space-3) var(--space-4)
-        calc(var(--space-3) + env(safe-area-inset-bottom));
     }
   }
 </style>

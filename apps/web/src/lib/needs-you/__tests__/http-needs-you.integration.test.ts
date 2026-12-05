@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
+import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
+
+const itemId = 'aaaaaaaa-0000-4000-8000-000000000001';
+const questionId = 'c0000000-0000-4000-8000-000000000001';
+
+class RecordingFetch {
+  readonly calls: { url: string; init: RequestInit | undefined }[] = [];
+  private readonly response: () => Response;
+
+  constructor(props: { response: () => Response }) {
+    this.response = props.response;
+  }
+
+  readonly fetch: typeof fetch = async (input, init) => {
+    this.calls.push({ url: String(input), init });
+    return this.response();
+  };
+}
+
+class Answering {
+  static client(recording: RecordingFetch): HttpNeedsYou {
+    return new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: recording.fetch,
+    });
+  }
+
+  static async refusal(response: () => Response): Promise<Error | null> {
+    return Answering.client(new RecordingFetch({ response }))
+      .answer({ itemId, questionId, answers: [{ selected: ['Table'] }] })
+      .then(
+        () => null,
+        (error: Error) => error,
+      );
+  }
+}
+
+describe('HttpNeedsYou answer', () => {
+  it('posts the question id and one entry per question as JSON with credentials', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json({ payload: { questionId } }),
+    });
+
+    await Answering.client(recording).answer({
+      itemId,
+      questionId,
+      answers: [
+        { selected: ['Tool', 'Started'] },
+        { selected: [], other: 'Both' },
+      ],
+    });
+
+    expect(recording.calls[0]?.url).toBe(
+      `https://api.example.test/mc/api/needs-you/${itemId}/answer`,
+    );
+    expect(recording.calls[0]?.init).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        questionId,
+        answers: [
+          { selected: ['Tool', 'Started'] },
+          { selected: [], other: 'Both' },
+        ],
+      }),
+    });
+  });
+});
+
+describe('HttpNeedsYou answer refused', () => {
+  it('rejects with how the question ended when Mission Control answers 409', async () => {
+    const closed = {
+      outcome: 'answered',
+      answeredIn: 'dash',
+      answers: [{ question: 'Which layout?', selected: ['Cards'] }],
+    };
+
+    const error = await Answering.refusal(() =>
+      Response.json(
+        { statusCode: 409, code: 'QUESTION_CLOSED', closed },
+        { status: 409 },
+      ),
+    );
+
+    expect(error).toBeInstanceOf(QuestionClosedAnswerError);
+    expect(error).toMatchObject({ closed });
+  });
+
+  it('rejects with Mission Control’s code for any other refusal', async () => {
+    const error = await Answering.refusal(() =>
+      Response.json({ code: 'QUESTION_NOT_FOUND' }, { status: 404 }),
+    );
+
+    expect(error).toBeInstanceOf(MissionControlError);
+    expect(error).toMatchObject({ status: 404, code: 'QUESTION_NOT_FOUND' });
+  });
+
+  it('treats a 409 without how the question ended as any other refusal', async () => {
+    const error = await Answering.refusal(() =>
+      Response.json({ code: 'CONFLICT' }, { status: 409 }),
+    );
+
+    expect(error).toBeInstanceOf(MissionControlError);
+    expect(error).toMatchObject({ status: 409, code: 'CONFLICT' });
+  });
+});
