@@ -111,29 +111,23 @@ describe('AgentWording.stateChip', () => {
 describe('AgentWording for a session waiting on a question', () => {
   const openedAt = new Date('2026-11-27T11:56:00.000Z');
   const now = new Date('2026-11-27T12:00:00.000Z');
-  const ask = SampleNeedsYouItems.question({
+  const [ask] = SampleNeedsYouItems.question({
     id: 'b0000000-0000-4000-8000-000000000001',
     openedAt: openedAt.toISOString(),
-  }).ask;
+  }).asks;
+  if (ask === undefined) throw new Error('the sample asks a question');
 
   it('puts the first question after “Asks:”', () => {
     expect(AgentWording.asking(ask)).toBe('Asks: Which layout?');
   });
 
   it('counts the questions and says how long ago they were asked', () => {
-    const [question] = ask.questions;
-    if (question === undefined) throw new Error('the sample asks a question');
-
-    expect(AgentWording.askedLine({ ask, openedAt, now })).toBe(
+    expect(AgentWording.askedLine({ count: 1, openedAt, now })).toBe(
       '1 question · asked 4m ago',
     );
-    expect(
-      AgentWording.askedLine({
-        ask: { ...ask, questions: [question, question] },
-        openedAt,
-        now,
-      }),
-    ).toBe('2 questions · asked 4m ago');
+    expect(AgentWording.askedLine({ count: 3, openedAt, now })).toBe(
+      '3 questions · asked 4m ago',
+    );
   });
 
   it('says an orchestrator is still working, with its subagents when it has them', () => {

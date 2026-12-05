@@ -140,11 +140,11 @@ export class AgentWording {
 
   /** “2 questions · asked 4m ago”. */
   static askedLine(props: {
-    ask: NeedsYouAsk;
+    count: number;
     openedAt: Date;
     now: Date;
   }): string {
-    const count = props.ask.questions.length;
+    const { count } = props;
     const questions = `${count} ${count === 1 ? 'question' : 'questions'}`;
     return `${questions} · ${QuestionWording.asked(props)}`;
   }

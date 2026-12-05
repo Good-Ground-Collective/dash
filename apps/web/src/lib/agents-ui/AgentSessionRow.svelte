@@ -39,9 +39,10 @@
       ? `${harness} · ${SubagentRollup.total(session.subagents)}`
       : harness,
   );
-  let waitingOn = $derived(
-    AgentSessionActivity.waitingOn(session, needsYou.current.answerable),
+  let openQuestions = $derived(
+    AgentSessionActivity.openQuestionsOf(session, needsYou.current.questions),
   );
+  let waitingOn = $derived(openQuestions[0] ?? null);
   let stillWorking = $derived(
     AgentSessionActivity.status(session) === 'working',
   );
@@ -127,8 +128,11 @@
         <p class="asks">{AgentWording.asking(waitingOn.ask)}</p>
         <p class="sub">
           {AgentWording.askedLine({
-            ask: waitingOn.ask,
-            openedAt: waitingOn.openedAt,
+            count: openQuestions.reduce(
+              (total, open) => total + open.ask.questions.length,
+              0,
+            ),
+            openedAt: waitingOn.item.openedAt,
             now,
           })}
         </p>
@@ -158,7 +162,7 @@
           type="button"
           aria-label={`Answer ${session.reporterName}`}
           onclick={() => {
-            questionStack.open(waitingOn.id);
+            questionStack.open(waitingOn.item.id);
           }}
         >
           Answer

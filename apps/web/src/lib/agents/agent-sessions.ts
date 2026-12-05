@@ -8,7 +8,7 @@ import type {
   Subagent,
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentSessionActivity } from '#lib/agents/agent-session-activity.ts';
-import type { AnswerableNeedsYouItem } from '#lib/needs-you/needs-you-item-kinds.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 /** How many sessions are working and how many have gone quiet. What needs the person is the Needs you selection's to say, because it spans more than sessions. */
 export interface AgentStats {
@@ -48,7 +48,7 @@ export class AgentSessions {
   }
 
   /** Sessions the page counts as `working` are those whose own status is working, so a session stopped on a question or a block is never counted as working. */
-  summary(waiting: readonly AnswerableNeedsYouItem[]): AgentSummary {
+  summary(waiting: readonly OpenQuestion[]): AgentSummary {
     const active = this.list.filter((session) =>
       AgentSessionActivity.isActive(session),
     );

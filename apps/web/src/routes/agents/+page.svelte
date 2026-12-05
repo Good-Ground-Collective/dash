@@ -66,7 +66,7 @@
       <h1 id="agents-title">Agents</h1>
       {#if feed.loaded}
         <AgentSummaryLine
-          summary={sessions.summary(needsYou.current.answerable)}
+          summary={sessions.summary(needsYou.current.questions)}
         />
       {/if}
     </div>
