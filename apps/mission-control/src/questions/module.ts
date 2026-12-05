@@ -38,7 +38,7 @@ const questionsModulePropsSchema = z.object({
   questions:
     z.custom<Pick<AgentQuestionRepository, 'findForNeedsYouItem' | 'answer'>>(),
   items:
-    z.custom<Pick<NeedsYouItemRepository, 'findAgentItem' | 'resolveOne'>>(),
+    z.custom<Pick<NeedsYouItemRepository, 'findAgentItem' | 'resolveItem'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   webOrigins: z.array(z.string()).readonly(),
 });

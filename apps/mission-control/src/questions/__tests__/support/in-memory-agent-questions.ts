@@ -80,6 +80,7 @@ export class InMemoryAgentQuestions implements AgentQuestionRepository {
   ): Promise<AgentQuestionRecord | null> {
     const linked = [...this.stored.values()]
       .filter((question) => question.needsYouItemId === needsYouItemId)
+      .reverse()
       .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
     return (
       linked.find((question) => question.status === 'open') ?? linked[0] ?? null

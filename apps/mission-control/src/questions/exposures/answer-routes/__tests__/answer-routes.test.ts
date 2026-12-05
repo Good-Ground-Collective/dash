@@ -262,3 +262,50 @@ describe('POST /api/needs-you/:id/answer browser writes', () => {
     expect((await served.questions.find(questionId))?.status).toBe('open');
   });
 });
+
+describe('POST /api/needs-you/:id/answer a session with several questions', () => {
+  it('keeps the item listed with the other question until the last one is answered', async () => {
+    const newest = AgentQuestionFixtures.message();
+    await served.deliverAsBench([newest]);
+    served.published.length = 0;
+
+    const first = await served.answer({ itemId, payload: dashChoice });
+
+    expect(first.statusCode).toBe(200);
+    expect(await served.openNeedsYou()).toMatchObject([
+      { id: itemId, ask: { questionId: questionId, answerable: true } },
+    ]);
+    expect(served.published.map((event) => event.type)).toEqual([
+      'question.closed',
+    ]);
+
+    const second = await served.answer({ itemId, payload: dashChoice });
+
+    expect(second.statusCode).toBe(200);
+    expect(await served.openNeedsYou()).toEqual([]);
+    expect(served.published.map((event) => event.type)).toEqual([
+      'question.closed',
+      'needs-you.resolved',
+      'question.closed',
+    ]);
+  });
+
+  it('leaves an unrelated item holding the session slot open', async () => {
+    await served.needsYouItems.resolveItem({
+      id: itemId,
+      reason: 'session_ended',
+    });
+    const later = AgentQuestionFixtures.message();
+    await served.deliverAsBench([later]);
+    const laterItemId = await served.itemOf(later.id);
+    served.published.length = 0;
+
+    const response = await served.answer({ itemId, payload: dashChoice });
+
+    expect(response.statusCode).toBe(200);
+    expect(await served.openNeedsYou()).toMatchObject([{ id: laterItemId }]);
+    expect(served.published.map((event) => event.type)).toEqual([
+      'question.closed',
+    ]);
+  });
+});

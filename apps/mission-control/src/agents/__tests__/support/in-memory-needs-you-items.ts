@@ -1,5 +1,4 @@
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
-import type { NeedsYouAsk } from '#src/agents/contracts/needs-you-ask.ts';
 import type {
   AgentNeedsYouItem,
   MajorBreakNeedsYouItem,
@@ -12,6 +11,7 @@ import type {
 } from '#src/agents/repositories/needs-you-items/needs-you-item-diagnostics.ts';
 import type { AgentNeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
+import { InMemoryItemSessions } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-sessions.ts';
 import type {
   InMemoryAgentRecords,
   InMemoryRollbackParticipant,
@@ -22,7 +22,15 @@ import type {
   MajorBreakRead,
   MajorBreakReplacement,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
+import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-items/needs-you-item-asks.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+
+/** Finds the question an item asks among stored questions. */
+export type ItemQuestionLookup = Pick<
+  AgentQuestionRepository,
+  'findForNeedsYouItem'
+>;
 
 /** The most open items of one group a person is answered. */
 const openItemLimit = 100;
@@ -33,8 +41,6 @@ export class InMemoryNeedsYouItems
 {
   readonly items: NeedsYouItem[] = [];
   readonly mentions = new InMemoryMentionItems({ items: this.items });
-  /** The question each item asks, by item id, as the listing joins it from stored questions. */
-  readonly asks = new Map<string, NeedsYouAsk>();
   /** Why each resolved agent item closed, by item id. */
   readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
   private readonly breakSources = new Map<
@@ -43,10 +49,17 @@ export class InMemoryNeedsYouItems
   >();
   private readonly breakLastRuns = new Map<string, Date>();
   private readonly records: InMemoryAgentRecords | undefined;
+  private readonly questions: ItemQuestionLookup | undefined;
 
-  /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. */
-  constructor(props: { records?: InMemoryAgentRecords } = {}) {
+  /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. `questions` is where the question an item asks is looked up, as the Drizzle listing joins it from stored questions. */
+  constructor(
+    props: {
+      records?: InMemoryAgentRecords;
+      questions?: ItemQuestionLookup;
+    } = {},
+  ) {
     this.records = props.records;
+    this.questions = props.questions;
     props.records?.enlist(this);
   }
 
@@ -107,8 +120,11 @@ export class InMemoryNeedsYouItems
       agentId: props.agentId,
       question: props.question,
       kind: props.kind,
-      where: this.whereOf(props),
-      sessionSummary: this.sessionSummaryOf(props),
+      where: InMemoryItemSessions.whereOf({ records: this.records, ...props }),
+      sessionSummary: InMemoryItemSessions.summaryOf({
+        records: this.records,
+        ...props,
+      }),
       openedAt: new Date().toISOString(),
       resolvedAt: null,
     };
@@ -174,6 +190,13 @@ export class InMemoryNeedsYouItems
     return found !== undefined && InMemoryNeedsYouItems.isAgentItem(found)
       ? this.withCurrentWhere(found)
       : null;
+  }
+
+  async resolveItem(props: {
+    id: string;
+    reason: NeedsYouResolvedReason;
+  }): Promise<AgentNeedsYouItem[]> {
+    return this.resolveWhere((item) => item.id === props.id, props.reason);
   }
 
   async dismissStopped(props: { id: string }): Promise<AgentNeedsYouItem[]> {
@@ -244,65 +267,35 @@ export class InMemoryNeedsYouItems
     const attention = visible.filter(
       (item) => item.kind !== 'stopped_responding',
     );
-    return [
+    const shown = [
       ...attention.slice(0, openItemLimit),
       ...lost.slice(0, openItemLimit),
-    ]
-      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
-      .map((item) =>
+    ].toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+    return Promise.all(
+      shown.map(async (item) =>
         InMemoryNeedsYouItems.isAgentItem(item)
           ? this.withAsk(this.withCurrentWhere(item))
           : item,
-      );
+      ),
+    );
   }
 
-  private withAsk(item: AgentNeedsYouItem): AgentNeedsYouItem {
-    const ask = this.asks.get(item.id);
-    return ask === undefined ? item : { ...item, ask };
+  private async withAsk(item: AgentNeedsYouItem): Promise<AgentNeedsYouItem> {
+    const question = await this.questions?.findForNeedsYouItem(item.id);
+    return question === null || question === undefined
+      ? item
+      : { ...item, ask: NeedsYouItemAsks.of(question) };
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */
   private withCurrentWhere(item: AgentNeedsYouItem): AgentNeedsYouItem {
     return {
       ...item,
-      where: this.whereOf(item),
-      sessionSummary: this.sessionSummaryOf(item),
-    };
-  }
-
-  private sessionSummaryOf(props: {
-    reportedBy: string;
-    sessionId: string;
-  }): AgentNeedsYouItem['sessionSummary'] {
-    const own = this.records
-      ?.sessionStates(props)
-      .find((state) => state.agentId === null);
-    if (own?.summary === null || own?.summary === undefined) return null;
-    return { text: own.summary, shortText: own.shortSummary };
-  }
-
-  private whereOf(props: {
-    reportedBy: string;
-    sessionId: string;
-  }): AgentNeedsYouItem['where'] {
-    const states = this.records?.sessionStates(props) ?? [];
-    const own = states.find((state) => state.agentId === null);
-    const source =
-      own ??
-      states.toSorted(
-        (a, b) =>
-          a.startedAt.localeCompare(b.startedAt) ||
-          (a.agentId ?? '').localeCompare(b.agentId ?? ''),
-      )[0];
-
-    if (source === undefined) return null;
-
-    return {
-      harness: source.harness,
-      machine: own?.machine ?? null,
-      benchId: source.benchId,
-      reporterName: source.reporterName,
-      hue: source.hue,
+      where: InMemoryItemSessions.whereOf({ records: this.records, ...item }),
+      sessionSummary: InMemoryItemSessions.summaryOf({
+        records: this.records,
+        ...item,
+      }),
     };
   }
 

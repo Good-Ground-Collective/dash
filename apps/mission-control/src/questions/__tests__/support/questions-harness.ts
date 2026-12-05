@@ -219,8 +219,8 @@ export class QuestionsHarness {
   static async start(): Promise<QuestionsHarness> {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
-    const needsYouItems = new InMemoryNeedsYouItems({ records });
     const questions = new InMemoryAgentQuestions();
+    const needsYouItems = new InMemoryNeedsYouItems({ records, questions });
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
     liveEvents.subscribe((event) => published.push(event));

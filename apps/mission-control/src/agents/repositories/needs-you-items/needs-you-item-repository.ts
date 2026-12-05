@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
@@ -24,6 +24,7 @@ import {
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
 import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/needs-you-item-listing.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
+import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import {
   needsYouItemTable,
@@ -60,6 +61,12 @@ export interface NeedsYouItemRepository {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
+    reason: NeedsYouResolvedReason;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem[]>;
+  /** Resolves the item with this id for `reason` when it is still open, and answers it, or nothing when it is already resolved or does not exist. Unlike `resolveOne` it never touches another item of the same session. Runs on `transaction` when given. */
+  resolveItem(props: {
+    id: string;
     reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
@@ -190,11 +197,19 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
-      and(
-        eq(needsYouItemTable.reportedBy, props.reportedBy),
-        eq(needsYouItemTable.sessionId, props.sessionId),
-        eq(needsYouItemTable.agentId, NeedsYouItemRows.agentId(props.agentId)),
-      ),
+      NeedsYouItemResolving.oneOf(props),
+      props.reason,
+      props.transaction,
+    );
+  }
+
+  async resolveItem(props: {
+    id: string;
+    reason: NeedsYouResolvedReason;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<AgentNeedsYouItem[]> {
+    return this.resolveWhere(
+      NeedsYouItemResolving.agentItem(props),
       props.reason,
       props.transaction,
     );
@@ -207,10 +222,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
-      and(
-        eq(needsYouItemTable.reportedBy, props.reportedBy),
-        eq(needsYouItemTable.sessionId, props.sessionId),
-      ),
+      NeedsYouItemResolving.sessionOf(props),
       props.reason,
       props.transaction,
     );
@@ -223,11 +235,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
-      and(
-        eq(needsYouItemTable.reportedBy, props.reportedBy),
-        eq(needsYouItemTable.sessionId, props.sessionId),
-        eq(needsYouItemTable.kind, 'stopped_responding'),
-      ),
+      NeedsYouItemResolving.stoppedOf(props),
       props.reason,
       props.transaction,
     );
@@ -315,12 +323,10 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     reason: NeedsYouResolvedReason,
     transaction?: DatabaseExecutor,
   ): Promise<AgentNeedsYouItem[]> {
-    const executor = transaction ?? this.database.orm;
-    const rows = await executor
-      .update(needsYouItemTable)
-      .set({ resolvedAt: sql`now()`, resolvedReason: reason })
-      .where(and(scope, isNull(needsYouItemTable.resolvedAt)))
-      .returning();
-    return NeedsYouItemSessions.itemsOf({ executor, rows });
+    return NeedsYouItemResolving.open({
+      executor: transaction ?? this.database.orm,
+      scope,
+      reason,
+    });
   }
 }
