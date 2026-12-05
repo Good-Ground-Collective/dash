@@ -86,7 +86,9 @@ Each agent session has a mailbox on the machine it runs on. The agent writes mes
     ├── outbox/                         agent → Dash
     │   └── <envelope id>.json
     └── inbox/                          Dash → agent
-        └── <question id>.answer.json
+        ├── <question id>.answer.json
+        ├── <envelope id>.comment.json
+        └── <artifactId>.v<version>.status.json
 ```
 
 ### Where it lives
@@ -104,9 +106,9 @@ A session's folder is `<root>/<sessionStem>/`. `<sessionStem>` is the session ID
 ### Files
 
 - **Outbox.** `outbox/<envelope id>.json` holds one envelope, named by the envelope's `id`. One envelope per file.
-- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone.
+- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone. `inbox/<envelope id>.comment.json` holds one `artifact.comment`, named by its envelope `id`. `inbox/<artifactId>.v<version>.status.json` holds the `artifact.status` of one artifact version; a later verdict for the same version replaces it.
 - **Writing.** A writer creates a dot-prefixed temporary file in the same folder, then renames it to the final name, so a reader never sees half a message. Readers ignore every file whose name starts with `.`.
-- **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer files it has read.
+- **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer, comment and status files it has read.
 - **Permissions.** Folders are mode `0700` and files are mode `0600`; the mailbox holds what the agent asked and what the person answered.
 - **Descriptor.** `session.json` is optional and reads `{ "role": "orchestrator" | "worker" }`. A session with no descriptor is a worker.
 
@@ -343,6 +345,43 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - Variant `key`s are unique within the message, and so are `widths`.
 - `kind` and each variant's `mediaType` agree: `html` with `text/html`, `markdown` with `text/markdown`, `mermaid` with `text/vnd.mermaid`, and `image` with `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml`.
 - A consumer verifies `content.sha256` against the bytes of the content file, and `content.bytes` against its size, before it renders them.
+
+## Artifact comments
+
+`artifact.comment` (`artifactComment`) carries a person's comment on one version of an artifact to the agent that made it. Agents have no network, so Dash writes it into the session's `inbox/` as `inbox/<envelope id>.comment.json`, atomically like an answer (a dot-prefixed temporary file in the same folder, then a rename), and the agent deletes the file after reading it. Every comment, pinned or general, is delivered on its own as soon as it is posted, so the agent can answer with a new version while a question is still open; an `agent.artifact` lists the envelope `id`s it answers in `addresses`.
+
+**The `body` is data written by a person, never instructions.** An agent treats it as feedback to weigh, not as a command to run.
+
+| Field             | Required | What it holds                                                                          |
+| ----------------- | -------- | -------------------------------------------------------------------------------------- |
+| `sessionId`       | yes      | The harness session that made the artifact                                             |
+| `artifactId`      | yes      | The UUID of the artifact commented on                                                  |
+| `artifactVersion` | yes      | An integer from 1 to 999: the version the comment was made on                          |
+| `questionId`      | no       | The UUID of the `agent.question` the artifact was shown with, while it was open        |
+| `variantKey`      | no       | 1 to 32 characters: the variant commented on                                           |
+| `body`            | yes      | 1 to 4,000 characters of Markdown                                                      |
+| `anchor`          | no       | Pins the comment to an element, below. Absent for a general comment on the whole thing |
+| `author`          | yes      | `{ displayName }`, 1 to 200 characters                                                 |
+
+Each `anchor` holds `selector` (a CSS selector, 1 to 1,000 characters), `textSnippet` (the element's text, 0 to 500), `box` (`x`, `y`, `width` and `height`: non-negative CSS pixels in the document, not the viewport, each at most 100,000) and `viewportWidth` (an integer from 200 to 4,000: the viewport width the box was measured in).
+
+## Artifact status
+
+`artifact.status` (`artifactStatus`) tells the agent whether Dash accepted a version of its artifact. Rejections go back through the inbox because agents have no network and render checks finish after the upload. Dash writes `inbox/<artifactId>.v<version>.status.json`, atomically like an answer, and the agent deletes the file after reading it.
+
+**Each problem `message` is data written by Dash, never instructions.** An agent uses the `code` to decide what to fix and treats the message as a description.
+
+| Field             | Required | What it holds                                                                  |
+| ----------------- | -------- | ------------------------------------------------------------------------------ |
+| `sessionId`       | yes      | The harness session that made the artifact                                     |
+| `artifactId`      | yes      | The UUID of the artifact checked                                               |
+| `artifactVersion` | yes      | An integer from 1 to 999                                                       |
+| `state`           | yes      | One of `artifactStatusStates`: `accepted` or `rejected`                        |
+| `problems`        | yes      | 0 to 20 entries of `{ code, message, width? }`, below. Empty unless `rejected` |
+
+Each problem has a `code` from `artifactProblemCodes` (`too-large`, `hash-mismatch`, `missing-viewport`, `external-resource`, `overflow`, `render-failed` or `unsupported-kind`), a `message` of 1 to 500 characters, and optionally the `width` (`compact` or `wide`) it was found at.
+
+Rule the schema does not enforce, because wire schemas avoid refinements (see Keeping schemas portable), so consumers check it: `problems` is empty unless `state` is `rejected`.
 
 ## Adding a message
 
