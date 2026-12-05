@@ -7,7 +7,7 @@ import type { AgentQuestionRepository } from '#src/questions/repositories/agent-
 
 /** Closes a question its agent reported ended in the terminal and settles the Needs you item that asked it. */
 export class AgentQuestionClosing {
-  /** Closes the principal's open question, and resolves its item unless another open question is still linked to it. The session's lock is taken before any item write, as the intake does. Runs on `transaction` when given. */
+  /** Closes the principal's open question, and resolves its item unless another open question is still linked to it. The session's row is locked first and then the item's row `FOR UPDATE`, so closes of questions sharing an item, and an intake linking one, run one at a time and the last close sees every other. Runs on `transaction` when given. */
   static async close(props: {
     questions: AgentQuestionRepository;
     items: NeedsYouItemRepository;
@@ -39,6 +39,9 @@ export class AgentQuestionClosing {
       agentId: found.agentId,
       transaction,
     });
+    if (found.needsYouItemId !== null) {
+      await questionItems.lock({ id: found.needsYouItemId, transaction });
+    }
     const closed = await questions.close(
       found.id,
       answer.payload.outcome,

@@ -16,13 +16,18 @@ const drizzleNeedsYouItemQuestionsPropsSchema = z.object({
 });
 
 export interface NeedsYouItemQuestions {
-  /** The open `needs_input` item of the session or subagent, or `null` when it has none. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
+  /** The open `needs_input` item of the session or subagent, or `null` when it has none. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given, and then locks the item `FOR UPDATE`, so a close resolving it commits first and the lookup then finds no open item. */
   findOpen(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
+  /** Locks the item row `FOR UPDATE` until `transaction` ends, so closes and intakes of questions sharing the item run one at a time. Take it after `lockParent`, so the session row lock always comes before the item row lock. */
+  lock(props: {
+    id: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<void>;
   /** Resolves the open `needs_input` item with this id for `reason`, and answers it, or `null` when it is not open or is of another kind. Runs on `transaction` when given. */
   resolve(props: {
     id: string;
@@ -46,7 +51,7 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
     const executor = props.transaction ?? this.database.orm;
-    const rows = await executor
+    const query = executor
       .select()
       .from(needsYouItemTable)
       .where(
@@ -61,8 +66,22 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
           isNull(needsYouItemTable.resolvedAt),
         ),
       );
+    const rows = await (props.transaction === undefined
+      ? query
+      : query.for('update'));
     const [item] = await NeedsYouItemSessions.itemsOf({ executor, rows });
     return item ?? null;
+  }
+
+  async lock(props: {
+    id: string;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<void> {
+    await (props.transaction ?? this.database.orm)
+      .select({ id: needsYouItemTable.id })
+      .from(needsYouItemTable)
+      .where(eq(needsYouItemTable.id, props.id))
+      .for('update');
   }
 
   async resolve(props: {

@@ -4,10 +4,12 @@ import type {
   CancelledSessionQuestion,
   SessionQuestions,
 } from '#src/agents/services/session-questions/session-questions.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 

@@ -34,6 +34,8 @@ export class InMemoryNeedsYouItemQuestions implements NeedsYouItemQuestions {
     return found ?? null;
   }
 
+  async lock(): Promise<void> {}
+
   async resolve(props: {
     id: string;
     reason: NeedsYouResolvedReason;
