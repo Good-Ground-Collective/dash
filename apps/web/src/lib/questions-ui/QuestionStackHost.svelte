@@ -9,7 +9,7 @@
 
   const selection = getNeedsYouSelection();
 
-  let cards = $derived(selection.current.answerable);
+  let cards = $derived(selection.current.questions);
   let now = $state(new Date());
 
   $effect(() => {

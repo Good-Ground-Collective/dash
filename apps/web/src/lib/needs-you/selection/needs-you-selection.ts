@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import {
-  type AnswerableNeedsYouItem,
   NeedsYouItemKinds,
+  type OpenQuestion,
 } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 export const needsYouSelectionPropsSchema = z.object({
@@ -31,9 +31,9 @@ export class NeedsYouSelection {
       .items.filter((item) => item.kind !== 'stopped_responding');
   }
 
-  /** The agents with a question open to an answer, one card each, in the order the items are shown. */
-  get answerable(): readonly AnswerableNeedsYouItem[] {
-    return this.items.filter(NeedsYouItemKinds.answerable);
+  /** Every question open to an answer, one card each, in the order the items are shown and newest first within an item. */
+  get questions(): readonly OpenQuestion[] {
+    return this.items.flatMap(NeedsYouItemKinds.openQuestions);
   }
 
   get count(): number {

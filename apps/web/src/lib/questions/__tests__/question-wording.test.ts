@@ -2,28 +2,35 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { QuestionWording } from '#lib/questions/question-wording.ts';
 import QuestionCard from '#lib/questions-ui/QuestionCard.svelte';
 
 const now = new Date('2026-12-04T12:00:00.000Z');
 
 class Asking {
-  static item(props: { links?: NeedsYouAsk['links'] } = {}) {
-    return SampleNeedsYouItems.question({
+  static open(
+    props: {
+      links?: NeedsYouAsk['links'];
+      questions?: NeedsYouAsk['questions'];
+    } = {},
+  ): OpenQuestion {
+    const item = SampleNeedsYouItems.question({
       id: 'aaaaaaaa-0000-4000-8000-000000000001',
       openedAt: '2026-12-04T11:56:00.000Z',
       ...props,
     });
+    const [ask] = item.asks;
+    if (ask === undefined) throw new Error('The sample item asks a question');
+    return { item, ask };
   }
 
   static card(questions: NeedsYouAsk['questions']): string {
-    const item = SampleNeedsYouItems.question({
-      id: 'aaaaaaaa-0000-4000-8000-000000000001',
-      openedAt: '2026-12-04T11:56:00.000Z',
+    const question = Asking.open({
       links: { repository: 'dash', branch: 'feat/109' },
       questions,
     });
-    return render(QuestionCard, { props: { item, now } }).body;
+    return render(QuestionCard, { props: { question, now } }).body;
   }
 }
 
@@ -59,14 +66,14 @@ describe('QuestionWording', () => {
   });
 
   it('puts the harness, the machine and the age in the byline', () => {
-    expect(QuestionWording.byline({ item: Asking.item(), now })).toBe(
+    expect(QuestionWording.byline({ question: Asking.open(), now })).toBe(
       'claude-code · studio-mini · asked 4m ago',
     );
   });
 
   it('makes a chip for each link present, linking only an https address', () => {
     const chips = QuestionWording.chips(
-      Asking.item({
+      Asking.open({
         links: {
           repository: 'dash',
           pullRequest: '#412',
@@ -88,7 +95,7 @@ describe('QuestionWording', () => {
 
   it('never links a script address', () => {
     const [chip] = QuestionWording.chips(
-      Asking.item({ links: { ticket: 'javascript:alert(1)' } }),
+      Asking.open({ links: { ticket: 'javascript:alert(1)' } }),
     );
 
     expect(chip?.href).toBeNull();

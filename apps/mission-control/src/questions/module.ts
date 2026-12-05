@@ -48,7 +48,7 @@ const questionsModulePropsSchema = z.object({
     z.custom<
       Pick<
         AgentQuestionRepository,
-        'answer' | 'claimAnswered' | 'markDelivered'
+        'answer' | 'claimAnswered' | 'markDelivered' | 'listOpenForNeedsYouItem'
       >
     >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
@@ -61,7 +61,7 @@ const questionsModulePropsSchema = z.object({
 /**
  * Questions agents ask people: `POST /api/agents/:reporterName/mailbox` takes the `agent.question`
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
- * session's Needs you item, which `GET /api/needs-you` lists with the full question as `ask`.
+ * session's Needs you item, which `GET /api/needs-you` lists with every open question as `asks`.
  * `POST /api/needs-you/:id/answer` lets the signed-in owner answer it, and the same forwarder key
  * fetches the answer from `GET /api/agents/:reporterName/mailbox/answers` and acknowledges it at
  * `POST /api/agents/:reporterName/mailbox/answers/ack`.
@@ -75,6 +75,7 @@ export class QuestionsModule implements HttpModule {
       authentication: props.authentication,
       ingest: new PublishingAgentQuestionIngest({
         intake: props.intake,
+        questions: props.questions,
         liveEvents: props.liveEvents,
         principals: props.principals,
       }),

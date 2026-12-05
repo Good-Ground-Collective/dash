@@ -12,11 +12,13 @@ import type {
   MailboxQuestion,
   MailboxResult,
 } from '#src/questions/contracts/mailbox-batch.ts';
-import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
+import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
 
 const publishingAgentQuestionIngestPropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
+  questions:
+    z.custom<Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>>(),
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });
@@ -30,15 +32,20 @@ export interface AgentQuestionIngest {
   }): Promise<MailboxResult[]>;
 }
 
-/** Announces each new question as `needs-you.opened` for the item that asks the person, to the owner of the reporting account, once the question has committed. The push bridge sends one push per item, so a question that reuses the item a heartbeat opened announces that item again, now with its `ask`, and is not pushed twice. */
+/** Announces each new question as `needs-you.opened` for the item that asks the person, to the owner of the reporting account, once the question has committed. The push bridge sends one push per item, so a question that reuses the item a heartbeat opened announces that item again, now with every open question as `asks`, and is not pushed twice. */
 export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private readonly intake: AgentQuestionIntakeRepository;
+  private readonly questions: Pick<
+    AgentQuestionRepository,
+    'listOpenForNeedsYouItem'
+  >;
   private readonly liveEvents: LiveEvents;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
 
   constructor(props: z.input<typeof publishingAgentQuestionIngestPropsSchema>) {
     const parsed = publishingAgentQuestionIngestPropsSchema.parse(props);
     this.intake = parsed.intake;
+    this.questions = parsed.questions;
     this.liveEvents = parsed.liveEvents;
     this.principals = parsed.principals;
   }
@@ -81,7 +88,6 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       await this.announce({
         principalId: props.principalId,
         item: taken.item,
-        question: taken.question,
       });
     }
     return { outcome: 'created', questionId: taken.question.id };
@@ -90,19 +96,19 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private async announce(props: {
     principalId: string;
     item: AgentNeedsYouItem;
-    question: AgentQuestionRecord;
   }): Promise<void> {
     try {
       const principal = await this.principals.find({ id: props.principalId });
       if (principal?.ownerUserId == null) {
         return;
       }
+      const open = await this.questions.listOpenForNeedsYouItem(props.item.id);
       this.liveEvents.publish({
         type: 'needs-you.opened',
         audience: { kind: 'person', userId: principal.ownerUserId },
         data: z.json().parse({
           ...props.item,
-          ask: NeedsYouItemAsks.of(props.question),
+          asks: open.map((question) => NeedsYouItemAsks.of(question)),
         }),
       });
     } catch (error) {

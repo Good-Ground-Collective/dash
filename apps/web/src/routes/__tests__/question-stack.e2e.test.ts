@@ -204,6 +204,28 @@ test('at 390px the stack is full screen with no horizontal scroll and 44px targe
   await page.keyboard.press('Escape');
 });
 
+test('one item with several open questions shows one card for each, and the counter counts them', async () => {
+  await Stack.scenario('many-asks');
+  await page.goto('/');
+  await briefing.listening();
+
+  await Stack.openFromBubble();
+
+  const dialog = Stack.dialog();
+  await expect(Stack.counter()).toHaveText('1 of 2');
+  await expect(dialog).toContainText('finch');
+  await expect(dialog).toContainText('Ship the table behind a flag?');
+
+  await dialog.getByRole('button', { name: 'Next question' }).click();
+
+  await expect(Stack.counter()).toHaveText('2 of 2');
+  await expect(dialog).toContainText('finch');
+  await expect(
+    dialog.getByText('Which layout should the Benches page use for sessions?'),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
 test('repeated option labels and repeated question text all render without an error', async () => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

@@ -13,6 +13,7 @@ const scenarioSchema = z.enum([
   'orphans',
   'asks',
   'repeats',
+  'many-asks',
 ]);
 
 const scenarioItems = {
@@ -22,6 +23,7 @@ const scenarioItems = {
   orphans: ['orphan', 'orphan-untitled'],
   asks: ['ask-layout', 'ask-banner'],
   repeats: ['ask-repeat'],
+  'many-asks': ['ask-many'],
 } satisfies Record<z.infer<typeof scenarioSchema>, string[]>;
 
 /** The shared event stream the stub publishes on. */

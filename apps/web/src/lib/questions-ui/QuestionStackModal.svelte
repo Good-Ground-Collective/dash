@@ -1,38 +1,42 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
   import { untrack } from 'svelte';
-  import type { AnswerableNeedsYouItem } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import QuestionCard from '#lib/questions-ui/QuestionCard.svelte';
 
-  /** The questions agents are waiting on, one card each, in a modal over the page and full screen on a phone. */
+  /** The open questions agents are waiting on, one card each, in a modal over the page and full screen on a phone. */
   let {
     cards,
     startItemId,
     now,
     onClose,
   }: {
-    cards: readonly AnswerableNeedsYouItem[];
+    cards: readonly OpenQuestion[];
     startItemId: string | null;
     now: Date;
     onClose: () => void;
   } = $props();
 
   let currentId = $state<string | null>(
-    untrack(() => startItemId ?? cards[0]?.id ?? null),
+    untrack(
+      () =>
+        (cards.find((card) => card.item.id === startItemId) ?? cards[0])?.ask
+          .questionId ?? null,
+    ),
   );
   let total = $derived(cards.length);
   let position = $derived(
     Math.max(
       0,
-      cards.findIndex((card) => card.id === currentId),
+      cards.findIndex((card) => card.ask.questionId === currentId),
     ),
   );
   let card = $derived(cards[position]);
 
   function step(direction: 1 | -1): void {
     const next = cards[(position + direction + total) % total];
-    if (next !== undefined) currentId = next.id;
+    if (next !== undefined) currentId = next.ask.questionId;
   }
 </script>
 
@@ -100,8 +104,8 @@
                 </Dialog.Close>
               </header>
               <div class="body">
-                {#key card.id}
-                  <QuestionCard item={card} {now} />
+                {#key card.ask.questionId}
+                  <QuestionCard question={card} {now} />
                 {/key}
               </div>
               <footer>

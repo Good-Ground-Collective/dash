@@ -65,11 +65,11 @@ export const agentNeedsYouItemSchema = z.object({
     .describe(
       '`null` when the agent reported needing input without asking anything.',
     ),
-  ask: needsYouAskSchema
-    .nullable()
+  asks: z
+    .array(needsYouAskSchema)
     .optional()
     .describe(
-      'The full question, when the agent asked it through its mailbox. Absent on items no mailbox question has reached.',
+      'Every question the agent asked through its mailbox that is still open, newest first. Absent on items with none open.',
     ),
   where: needsYouWhereSchema
     .nullable()
