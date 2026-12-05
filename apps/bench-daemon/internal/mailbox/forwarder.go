@@ -53,6 +53,16 @@ type Forwarder struct {
 	// RelayLog receives the envelopes Dash refused and the files set aside. Nil discards them.
 	RelayLog LogFunc
 
+	// Questions, when set, is told which questions were delivered, so the
+	// Poller asks for their answers often, and which the agent settled itself.
+	// It is read from its file each time Run takes the claim, and saved before
+	// the files of the envelopes it was told about are deleted.
+	Questions *OpenQuestions
+
+	// Holding, when set, tells whether Run holds Claim, so the Poller asks
+	// Dash only while this process is the sender. Nil signals nothing.
+	Holding *Holding
+
 	// PollInterval is how often a caught-up Forwarder looks for new files.
 	// Zero means one second.
 	PollInterval time.Duration
@@ -78,11 +88,18 @@ func (f *Forwarder) Run(ctx context.Context) error {
 	waiting := false
 	rejected := false
 	ignored := map[string]struct{}{}
+	sending := false
 	for {
 		holding, err := f.Claim.Acquire(ctx)
 		if ctx.Err() != nil {
+			f.Holding.Set(false)
 			return nil
 		}
+		if holding && !sending {
+			f.Questions.Load()
+		}
+		sending = holding
+		f.Holding.Set(holding)
 		if !holding {
 			f.waitForClaim(&waiting, err)
 			if !sleep(ctx, f.pollInterval()) {
@@ -147,6 +164,7 @@ func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
 // giveUpClaim lets go of the claim. It uses a context of its own, so the claim
 // is still given up when ctx is what ended Run.
 func (f *Forwarder) giveUpClaim(ctx context.Context) {
+	f.Holding.Set(false)
 	releasing, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
 	if err := f.Claim.Release(releasing); err != nil {

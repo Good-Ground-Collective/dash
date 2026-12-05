@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, utimesSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { tmpdir, uptime } from 'node:os';
 import path from 'node:path';
 
@@ -69,5 +69,18 @@ describe('RelayLock', () => {
 
     expect(lock.isHeld()).toBe(false);
     expect(await lock.acquire()).toBe(true);
+  });
+
+  it('holds the lock only while the pid file names this process', async () => {
+    const lock = new RelayLock({ pidPath });
+
+    expect(lock.holdsLock()).toBe(false);
+    await lock.acquire();
+    expect(lock.holdsLock()).toBe(true);
+    await writeFile(pidPath, String(process.ppid));
+    expect(lock.holdsLock()).toBe(false);
+    expect(lock.isHeld()).toBe(true);
+    await rm(pidPath);
+    expect(lock.holdsLock()).toBe(false);
   });
 });

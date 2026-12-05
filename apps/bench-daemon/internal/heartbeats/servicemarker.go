@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 )
 
 // ServiceMarker is the file `bench-daemon install` writes in the hooks' state
@@ -32,7 +34,7 @@ func (d Dir) MarkServiceInstalled(unitPath string) error {
 	if err != nil {
 		return fmt.Errorf("encode service marker: %w", err)
 	}
-	return writeFileAtomically(d.ServiceMarker(), raw)
+	return atomicfile.Write(d.ServiceMarker(), raw, 0o644)
 }
 
 // ClearServiceMarker removes the marker, so the hooks' relay sends again. It
@@ -45,7 +47,7 @@ func (d Dir) ClearServiceMarker() error {
 }
 
 func (d Dir) requestTakeover() error {
-	return writeFileAtomically(d.RelayTakeover(), []byte(strconv.Itoa(os.Getpid())))
+	return atomicfile.Write(d.RelayTakeover(), []byte(strconv.Itoa(os.Getpid())), 0o644)
 }
 
 // withdrawTakeover removes the takeover request if it is this process's.
@@ -55,18 +57,4 @@ func (d Dir) withdrawTakeover() {
 		return
 	}
 	_ = os.Remove(d.RelayTakeover())
-}
-
-func writeFileAtomically(target string, content []byte) error {
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(target), err)
-	}
-	temporary := target + "." + strconv.Itoa(os.Getpid()) + ".tmp"
-	if err := os.WriteFile(temporary, content, 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", target, err)
-	}
-	if err := os.Rename(temporary, target); err != nil {
-		return fmt.Errorf("save %s: %w", target, err)
-	}
-	return nil
 }

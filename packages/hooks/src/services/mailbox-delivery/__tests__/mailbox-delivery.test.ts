@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { TestRelay } from '#src/__tests__/support/test-relay.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
+import { FileOpenQuestions } from '#src/services/open-questions/open-questions.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 
 let state: ScratchState;
@@ -24,13 +25,18 @@ afterEach(async () => {
 });
 
 class DeliveryFixture {
-  static delivery(): MailboxDelivery {
+  static delivery(
+    openQuestions = new FileOpenQuestions({
+      filePath: state.config.openQuestionsPath,
+    }),
+  ): MailboxDelivery {
     return new MailboxDelivery({
       config: state.config,
       mailbox: new MissionControlMailbox({
         config: state.relayConfig(ingest.url),
       }),
       log: new FileHookLog({ logPath: state.config.relayLogPath }),
+      openQuestions,
     });
   }
 }
@@ -187,5 +193,53 @@ describe('MailboxDelivery when Mission Control cannot answer', () => {
     );
 
     expect(await TestRelay.exists(file)).toBe(true);
+  });
+});
+
+describe('MailboxDelivery open questions', () => {
+  const questionId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
+
+  async function savedQuestionIds(): Promise<string[]> {
+    const text = await readFile(state.config.openQuestionsPath, 'utf8');
+    return JSON.parse(text).questionIds;
+  }
+
+  it('opens the question of a taken agent.question and saves it before the file goes', async () => {
+    await state.writeEnvelope('session-aaa', questionId);
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    expect(await savedQuestionIds()).toEqual([questionId]);
+  });
+
+  it('closes the question once the agent’s own agent.answer for it is taken', async () => {
+    const questions = new FileOpenQuestions({
+      filePath: state.config.openQuestionsPath,
+    });
+    await state.writeEnvelope('session-aaa', questionId);
+    await DeliveryFixture.delivery(questions).deliverAll();
+    await state.writeEnvelope(
+      'session-aaa',
+      'withdrawal',
+      JSON.stringify({
+        kind: 'agent.answer',
+        id: 'withdrawal',
+        payload: { questionId },
+      }),
+    );
+
+    await DeliveryFixture.delivery(questions).deliverAll();
+
+    expect(await savedQuestionIds()).toEqual([]);
+  });
+
+  it('opens nothing for an envelope Mission Control rejects, or whose id is not a UUID', async () => {
+    await state.writeEnvelope('session-aaa', questionId);
+    await state.writeEnvelope('session-aaa', 'q-1');
+    ingest.invalidMailboxIds.set(questionId, 'malformed');
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    expect(await TestRelay.exists(state.config.openQuestionsPath)).toBe(false);
   });
 });

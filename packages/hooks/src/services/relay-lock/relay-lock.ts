@@ -63,6 +63,11 @@ export class RelayLock {
     return holder !== undefined && RelayLock.isAlive(holder);
   }
 
+  /** Whether the pid file currently names this process; `false` once another relay has taken the lock over or the file is gone. */
+  holdsLock(): boolean {
+    return this.holder() === process.pid;
+  }
+
   /** The pid file's process ID, `undefined` when there is none or it was written before this boot. */
   private holder(): number | undefined {
     let text: string;
