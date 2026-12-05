@@ -107,6 +107,30 @@ export class AgentQuestionLinking {
       return { item: found, resolved: [] };
     }
 
+    return AgentQuestionLinking.replaceStopped({
+      items,
+      questionItems,
+      session,
+      headline,
+    });
+  }
+
+  /** Resolves the session's `stopped_responding` item as `resumed` and opens the `needs_input` item in its place. When nothing was resolved, another intake for the session got there first, so the item it opened is the one to link, and nothing is reported as resolved so the owner is pushed once. */
+  private static async replaceStopped(props: {
+    items: NeedsYouItemRepository;
+    questionItems: NeedsYouItemQuestions;
+    session: {
+      reportedBy: string;
+      sessionId: string;
+      agentId: string | null;
+      transaction: DatabaseExecutor | undefined;
+    };
+    headline: AgentHeartbeatQuestion;
+  }): Promise<{
+    item: AgentNeedsYouItem | null;
+    resolved: AgentNeedsYouItem[];
+  }> {
+    const { items, questionItems, session, headline } = props;
     const resolved = await items.resolveStopped({
       reportedBy: session.reportedBy,
       sessionId: session.sessionId,
@@ -114,7 +138,7 @@ export class AgentQuestionLinking {
       transaction: session.transaction,
     });
     if (resolved.length === 0) {
-      return { item: null, resolved };
+      return { item: await questionItems.findOpen(session), resolved };
     }
     const replacement = await items.open({
       ...session,
