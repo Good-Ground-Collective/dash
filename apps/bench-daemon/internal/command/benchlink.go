@@ -72,6 +72,32 @@ func (l benchLink) FetchCommands(ctx context.Context) (dash.CommandBatch, error)
 	return l.client.FetchCommands(ctx, l.benchID, key)
 }
 
+func (l benchLink) reporter() string { return l.daemon.reporterName(l.benchID) }
+
+func (l benchLink) FetchAnswers(ctx context.Context) (dash.AnswerBatch, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.AnswerBatch{}, err
+	}
+	return l.client.FetchAnswers(ctx, l.reporter(), key)
+}
+
+func (l benchLink) AckAnswers(ctx context.Context, questionIDs []string) (dash.AnswerAck, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.AnswerAck{}, err
+	}
+	return l.client.AckAnswers(ctx, l.reporter(), key, questionIDs)
+}
+
+func (l benchLink) FetchPresence(ctx context.Context, etag string) (dash.Presence, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.Presence{}, err
+	}
+	return l.client.FetchPresence(ctx, l.reporter(), key, etag)
+}
+
 func (l benchLink) ReportResult(ctx context.Context, message standards.BenchCommandResultV2) error {
 	key, err := l.key(ctx)
 	if err != nil {

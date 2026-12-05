@@ -88,6 +88,7 @@ type Server struct {
 	reports        reportStore
 	commands       commandStore
 	mailbox        mailboxStore
+	answers        answerStore
 	deliveries     []ReceivedHeartbeat
 	stored         map[storedHeartbeat]bool
 	rows           []ReceivedHeartbeat
@@ -124,6 +125,9 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("POST /api/benches/{benchID}/commands/results", server.handleCommandResult)
 	mux.HandleFunc("POST /api/agents/{reporterName}/heartbeats/batch", server.handleHeartbeatBatch)
 	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox", server.handleMailbox)
+	mux.HandleFunc("GET /api/agents/{reporterName}/mailbox/answers", server.handleAnswers)
+	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox/answers/ack", server.handleAnswerAck)
+	mux.HandleFunc("GET /api/agents/{reporterName}/presence", server.handlePresence)
 
 	server.Server = httptest.NewServer(mux)
 	t.Cleanup(server.Close)

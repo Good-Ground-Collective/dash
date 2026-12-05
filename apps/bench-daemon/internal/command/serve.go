@@ -167,8 +167,12 @@ func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.
 
 // forwardMailbox sends the agents' mailbox outboxes to Dash under the bench's
 // key until ctx is cancelled, holding the same single-sender claim as heartbeat
-// forwarding. The key is read from the keychain for every batch. A Daemon with
-// no HooksState or MailboxRoot has nothing to forward.
+// forwarding, and beside it brings the answers back into the session inboxes
+// and caches the owner's "I'm away" flag. The key is read from the keychain for
+// every request. A Daemon with no HooksState or MailboxRoot has nothing to
+// forward. The answers and presence are asked for only while this process holds
+// that claim, as the hooks' relay does, so a bench is served by one sender; the
+// answers' trouble with Dash never stops the forwarding.
 func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.Writer) error {
 	if d.HooksState.Root == "" || d.MailboxRoot == "" {
 		return nil
@@ -179,12 +183,40 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		return fmt.Errorf("config file: %w", err)
 	}
 	reporter := d.reporterName(bench.settings.BenchID)
+	questions := &mailbox.OpenQuestions{Path: d.HooksState.OpenQuestions()}
+	holding := &mailbox.Holding{}
+
+	timing := d.MailboxTiming
+	if timing.MinBackoff == 0 {
+		timing.MinBackoff = d.Timing.MinBackoff
+	}
+	if timing.MaxBackoff == 0 {
+		timing.MaxBackoff = d.Timing.MaxBackoff
+	}
+	poller := &mailbox.Poller{
+		Link:      benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
+		Root:      d.MailboxRoot,
+		AwayCache: d.HooksState.AwayCache(),
+		Questions: questions,
+		Holding:   holding,
+		Out:       out,
+		RelayLog:  d.HooksState.WriteRelayLog,
+		Timing:    timing,
+	}
+
+	running, stop := context.WithCancel(ctx)
+	defer stop()
+
+	var polled sync.WaitGroup
+	polled.Go(func() { poller.Run(running) })
 
 	forwarder := &mailbox.Forwarder{
-		Root:     d.MailboxRoot,
-		Claim:    relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
-		Out:      out,
-		RelayLog: d.HooksState.WriteRelayLog,
+		Questions: questions,
+		Holding:   holding,
+		Root:      d.MailboxRoot,
+		Claim:     relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
+		Out:       out,
+		RelayLog:  d.HooksState.WriteRelayLog,
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.MailboxResult, error) {
 			current, err := d.loadPairedBench(ctx)
 			if err != nil {
@@ -195,7 +227,10 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		MinBackoff: d.Timing.MinBackoff,
 		MaxBackoff: d.Timing.MaxBackoff,
 	}
-	return forwarder.Run(ctx)
+	err = forwarder.Run(running)
+	stop()
+	polled.Wait()
+	return err
 }
 
 // forwardHeartbeats sends the hooks' outbox to Dash under the bench's key until

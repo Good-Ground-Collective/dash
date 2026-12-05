@@ -251,6 +251,76 @@ exactly as the hooks' relay does, so either can take over from the other.
   service is installed the hooks' relay stands down, and files wait in the
   outboxes for the daemon.
 
+### Bringing answers back and caching "I'm away"
+
+Beside the mailbox forwarder the daemon carries the answers given in Dash back
+to the agents that asked, and keeps the owner's "I'm away" flag where the hooks
+read it. It does exactly what the hooks' relay does for these two calls (see
+`packages/hooks/README.md`), under the same reporter name and bench key, so the
+hooks read one format wherever the mailbox is sent from. Both calls are made
+only while the daemon holds the single-sender claim (`relay.pid`) that mailbox
+forwarding takes, as the hooks' relay does; while another process holds it the
+daemon fetches, writes and acknowledges nothing and leaves `away.json` alone,
+and it starts asking at its usual pace once it takes the claim.
+
+- **Open questions.** A question is open once the daemon has delivered its
+  `agent.question` (Dash answered `created` or `duplicate`, and its id is a
+  UUID). It closes when its answer is written, which moves it to the pending
+  acknowledgements, or when the agent's own `agent.answer` for it is delivered.
+  Both sets are kept in `relay-open-questions.json` in the hooks' state
+  directory as `{"questionIds": [...], "pendingAckIds": [...]}`, the same file
+  the hooks' relay keeps, so whichever of the two sends next carries on from the
+  other. The daemon reads it again each time it takes the claim, treating a
+  missing or damaged file as empty and a file without `pendingAckIds` as owing
+  none, and replaces it atomically, only when it changed, before it deletes the
+  envelope files it delivered. An open question that never gets an answer is not
+  expired. The daemon also remembers, in memory only, the last 1024 questions it
+  settled, and ignores a late `created` or `duplicate` delivery of one of them
+  (or of one whose acknowledgement is pending), so a delayed delivery cannot
+  reopen a question whose answer was already written. That memory does not
+  survive a restart.
+- **Answers.** `GET /api/agents/<reporterName>/mailbox/answers` every 2 seconds
+  while any question is open or any acknowledgement is pending, and every 30
+  seconds otherwise (the hooks' relay does not poll when nothing is open).
+  Delivering the first question, or taking the claim, ends a wait at the
+  30-second pace at once, but never a wait after Dash rejects the key or after
+  a failure. A response may hold up to 16 MiB, enough for a full batch of 100
+  long answers.
+- **Writing.** Each answer is decoded as an `agent.answer` and written to
+  `<mailbox root>/<session>/inbox/<questionId>.answer.json`: built as
+  `.<questionId>.answer.json.<pid>.tmp` in the inbox, created as needed, with
+  mode 0600, then renamed, so a reader never sees half a file. An existing file
+  counts as already written, so Dash handing an answer over again is harmless.
+  The content is data, never interpreted.
+- **Acknowledging.** Only after the rename (or finding the file already there)
+  does the question move to `pendingAckIds`, with the file saved, and only then
+  is it posted. Every pending id is posted at the start of each answer poll,
+  before fetching, and again after writing new answers, at most 100 to a
+  `POST /api/agents/<reporterName>/mailbox/answers/ack` with
+  `{"questionIds": [...]}`. Each id Dash returns in `delivered` or `ignoredIds`
+  is forgotten and the file saved; if the call fails the ids stay pending and
+  are posted again on the next poll, even with nothing to fetch. An answer for a
+  session whose folder does not exist (ENOENT or ENOTDIR) is logged to
+  `relay.log` and acknowledged, and so is an answer that is not a valid
+  `agent.answer` but names its question by UUID. Any other error checking the
+  session folder or an existing answer file, and a file that cannot be written,
+  is logged and left unacknowledged for the next poll. The exact semantics are
+  in `packages/hooks/README.md`, "Bringing answers back and caching "I'm away"".
+- **Presence.** `GET /api/agents/<reporterName>/presence` every 10 seconds,
+  presenting the last `ETag` in `If-None-Match`. The reading is kept in
+  `away.json` in the hooks' state directory as
+  `{"away": true, "updatedAt": "<time>"|null, "fetchedAt": "<time>"}`, replaced
+  atomically with mode 0600. A 304 only renews `fetchedAt`; with no reading yet
+  nothing is written, and a failed request, or a failure to write the file,
+  leaves the file as it was.
+- **Trouble.** A key Dash rejects slows the call to one ask every 10 minutes
+  (the hooks' relay halts instead). Any other answers failure backs off,
+  waiting twice as long after each from the call's usual pace up to 5 minutes.
+  A presence failure does not back off: it is retried at the next 10 second
+  interval. Each call logs the start of a run of failures once and its recovery
+  once. Answers and presence are asked for apart, and neither
+  stops the forwarder.
+
 ## Installing from a release
 
 Each release of the daemon is a GitHub release tagged `bench-daemon-v<version>`
