@@ -193,7 +193,7 @@ describe('MailboxDashAskRouter answer mapping', () => {
 });
 
 describe('MailboxDashAskRouter cancel and failure', () => {
-  it('lets the terminal dialog appear when Dash cancelled the question, without writing a withdrawal', async () => {
+  it('lets the terminal dialog appear and withdraws when Dash cancelled the question', async () => {
     await scenario.setRole('orchestrator');
     let file = '';
 
@@ -203,7 +203,13 @@ describe('MailboxDashAskRouter cancel and failure', () => {
 
     expect(output).toBeUndefined();
     await expect(stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
-    expect((await scenario.outbox()).answers).toEqual([]);
+    const { questions, answers } = await scenario.outbox();
+    expect(answers[0]?.payload).toMatchObject({
+      questionId: questions[0]?.id,
+      outcome: 'withdrawn',
+      reason: 'agent',
+      answeredIn: 'terminal',
+    });
   });
 
   it('withdraws and fails when the answer file is not an agent.answer for the question', async () => {

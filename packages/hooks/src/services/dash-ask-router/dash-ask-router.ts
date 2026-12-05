@@ -20,7 +20,7 @@ import {
   FileMailboxWriter,
   type MailboxWriter,
 } from '#src/services/mailbox-writer/mailbox-writer.js';
-import { FileAwayFlag } from '#src/services/presence-cache/away-flag.js';
+import { PresenceFile } from '#src/services/presence-cache/presence-file.js';
 import { AnswerMapper } from '#src/services/dash-ask-router/answer-mapper.js';
 import {
   type AskedQuestions,
@@ -112,7 +112,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
   private readonly pollIntervalMs: number;
   private readonly holdMs: number;
   private readonly writer: MailboxWriter;
-  private readonly awayFlag: FileAwayFlag;
+  private readonly presence: PresenceFile;
 
   constructor(props: DashAskRouterProps) {
     const valid = dashAskRouterPropsSchema.parse(props);
@@ -121,7 +121,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
     this.pollIntervalMs = valid.pollIntervalMs;
     this.holdMs = Math.max(1, valid.timeoutMs - valid.withdrawMarginMs);
     this.writer = valid.writer;
-    this.awayFlag = new FileAwayFlag({ cachePath: valid.config.awayCachePath });
+    this.presence = new PresenceFile({ config: valid.config });
   }
 
   async routes(invocation: DashAskInvocation): Promise<boolean> {
@@ -144,7 +144,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
 
     return (
       (await this.isOrchestrator(this.mailbox(input.data.sessionId))) ||
-      (await this.awayFlag.isAway())
+      (await this.isAway())
     );
   }
 
@@ -200,7 +200,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
     const abort = new AbortController();
     const watcher = props.watchAway
       ? setInterval(() => {
-          void this.awayFlag.isAway().then((away) => {
+          void this.isAway().then((away) => {
             if (!away) {
               abort.abort();
             }
@@ -231,6 +231,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
       const answer = AnswerMapper.read(question.id, outcome);
       await rm(outcome.file, { force: true });
       if (answer.outcome !== 'answered') {
+        await this.withdraw({ mailbox, question, reason: 'agent' });
         return undefined;
       }
 
@@ -281,6 +282,11 @@ export class MailboxDashAskRouter implements DashAskRouter {
       root: this.config.mailboxRoot,
       sessionId,
     });
+  }
+
+  /** A missing or unreadable `away.json` means not away. */
+  private async isAway(): Promise<boolean> {
+    return (await this.presence.read())?.away === true;
   }
 
   /** A missing or unreadable descriptor means a worker. */
