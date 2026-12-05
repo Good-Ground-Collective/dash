@@ -1,0 +1,220 @@
+package mailbox
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+	"sync"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+)
+
+const openQuestionsMode = 0o600
+
+// OpenQuestions is the questions the sender has delivered to Dash whose answer
+// is not yet written, and the questions whose answer is written but not yet
+// acknowledged to Dash. It is kept in the file the hooks' relay keeps, as
+// {"questionIds": [...], "pendingAckIds": [...]}, so whichever sender runs next
+// carries on from the other.
+//
+// It is safe for concurrent use, and a nil *OpenQuestions holds nothing and
+// ignores every change.
+type OpenQuestions struct {
+	// Path is the file the set is kept in.
+	Path string
+
+	mu      sync.Mutex
+	ids     []string
+	pending []string
+	unsaved bool
+
+	once sync.Once
+	wake chan struct{}
+}
+
+// openQuestionsFile is the content of the file. A file without pendingAckIds
+// has none pending.
+type openQuestionsFile struct {
+	QuestionIDs   *[]string `json:"questionIds"`
+	PendingAckIDs []string  `json:"pendingAckIds"`
+}
+
+func (q *OpenQuestions) signal() chan struct{} {
+	q.once.Do(func() { q.wake = make(chan struct{}, 1) })
+	return q.wake
+}
+
+// Wake receives a value when the set goes from holding nothing to holding a
+// question or an acknowledgement, so a waiting Poller asks at the busy pace at
+// once. A nil *OpenQuestions never wakes.
+func (q *OpenQuestions) Wake() <-chan struct{} {
+	if q == nil {
+		return nil
+	}
+	return q.signal()
+}
+
+// Load replaces what is held with what was last saved. A missing or damaged
+// file, or one with an id that is not a UUID, means nothing is held.
+func (q *OpenQuestions) Load() {
+	if q == nil {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	wasEmpty := q.emptyLocked()
+	q.ids, q.pending, q.unsaved = nil, nil, false
+
+	raw, err := os.ReadFile(q.Path)
+	if err != nil {
+		return
+	}
+	var saved openQuestionsFile
+	if err := json.Unmarshal(raw, &saved); err != nil || saved.QuestionIDs == nil {
+		return
+	}
+	allIDs := slices.Concat(*saved.QuestionIDs, saved.PendingAckIDs)
+	if slices.ContainsFunc(allIDs, func(id string) bool { return !dash.IsUUID(id) }) {
+		return
+	}
+	q.ids = slices.Compact(slices.Clone(*saved.QuestionIDs))
+	q.pending = slices.Compact(slices.Clone(saved.PendingAckIDs))
+	q.wakeLocked(wasEmpty)
+}
+
+// Open notes that Dash took the question.
+func (q *OpenQuestions) Open(questionID string) {
+	if q == nil {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	wasEmpty := q.emptyLocked()
+	if !slices.Contains(q.ids, questionID) {
+		q.ids = append(q.ids, questionID)
+		q.unsaved = true
+	}
+	q.wakeLocked(wasEmpty)
+}
+
+// Settle closes the question with no acknowledgement owed, because the agent
+// answered it itself.
+func (q *OpenQuestions) Settle(questionID string) {
+	if q == nil {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.settleLocked(questionID)
+}
+
+// MoveToPendingAck closes the question, open or not, and owes Dash an
+// acknowledgement, because its answer is dealt with locally.
+func (q *OpenQuestions) MoveToPendingAck(questionID string) {
+	if q == nil {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	wasEmpty := q.emptyLocked()
+	q.settleLocked(questionID)
+	if !slices.Contains(q.pending, questionID) {
+		q.pending = append(q.pending, questionID)
+		q.unsaved = true
+	}
+	q.wakeLocked(wasEmpty)
+}
+
+// DropPendingAck forgets acknowledgements Dash has confirmed.
+func (q *OpenQuestions) DropPendingAck(questionIDs []string) {
+	if q == nil {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	before := len(q.pending)
+	q.pending = slices.DeleteFunc(q.pending, func(id string) bool { return slices.Contains(questionIDs, id) })
+	if len(q.pending) != before {
+		q.unsaved = true
+	}
+}
+
+// PendingAck is the questions whose acknowledgement is still to be sent or
+// confirmed, oldest first.
+func (q *OpenQuestions) PendingAck() []string {
+	if q == nil {
+		return nil
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return slices.Clone(q.pending)
+}
+
+// Any is true while a question is open or an acknowledgement is pending.
+func (q *OpenQuestions) Any() bool {
+	if q == nil {
+		return false
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return !q.emptyLocked()
+}
+
+// Save writes the set if it changed since it was loaded or last saved,
+// replacing the file atomically.
+func (q *OpenQuestions) Save() error {
+	if q == nil {
+		return nil
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if !q.unsaved {
+		return nil
+	}
+
+	content, err := json.Marshal(struct {
+		QuestionIDs   []string `json:"questionIds"`
+		PendingAckIDs []string `json:"pendingAckIds"`
+	}{nonNil(q.ids), nonNil(q.pending)})
+	if err != nil {
+		return fmt.Errorf("encode the open questions: %w", err)
+	}
+	if err := atomicfile.Write(q.Path, content, openQuestionsMode); err != nil {
+		return err
+	}
+	q.unsaved = false
+	return nil
+}
+
+func (q *OpenQuestions) settleLocked(questionID string) {
+	before := len(q.ids)
+	q.ids = slices.DeleteFunc(q.ids, func(id string) bool { return id == questionID })
+	if len(q.ids) != before {
+		q.unsaved = true
+	}
+}
+
+func (q *OpenQuestions) emptyLocked() bool { return len(q.ids) == 0 && len(q.pending) == 0 }
+
+func (q *OpenQuestions) wakeLocked(wasEmpty bool) {
+	if !wasEmpty || q.emptyLocked() {
+		return
+	}
+	select {
+	case q.signal() <- struct{}{}:
+	default:
+	}
+}
+
+func nonNil(ids []string) []string {
+	if ids == nil {
+		return []string{}
+	}
+	return ids
+}

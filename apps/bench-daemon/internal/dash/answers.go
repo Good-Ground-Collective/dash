@@ -95,22 +95,30 @@ func readAnswers(messages []json.RawMessage) AnswerBatch {
 	return batch
 }
 
+// AnswerAck is Dash's reply to an acknowledgement: the questions it marked and
+// the ones it ignored, such as those it had already marked.
+type AnswerAck struct {
+	Delivered  []string `json:"delivered"`
+	IgnoredIDs []string `json:"ignoredIds"`
+}
+
 // AckAnswers tells Dash the answers to these questions are in their agents'
 // inboxes, so it stops handing them over. Naming one Dash already marked is
-// not an error. It returns ErrKeyRejected when Dash refuses the key.
-func (c *Client) AckAnswers(ctx context.Context, reporterName, key string, questionIDs []string) error {
+// not an error: it comes back in IgnoredIDs. It returns ErrKeyRejected when
+// Dash refuses the key.
+func (c *Client) AckAnswers(ctx context.Context, reporterName, key string, questionIDs []string) (AnswerAck, error) {
 	target := c.base.JoinPath("api/agents", reporterName, "mailbox/answers/ack")
 
 	body, err := json.Marshal(struct {
 		QuestionIDs []string `json:"questionIds"`
 	}{questionIDs})
 	if err != nil {
-		return fmt.Errorf("encode the acknowledgement: %w", err)
+		return AnswerAck{}, fmt.Errorf("encode the acknowledgement: %w", err)
 	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("build request: %w", err)
+		return AnswerAck{}, fmt.Errorf("build request: %w", err)
 	}
 	request.Header.Set("Authorization", "Bearer "+key)
 	request.Header.Set("Content-Type", "application/json")
@@ -118,11 +126,19 @@ func (c *Client) AckAnswers(ctx context.Context, reporterName, key string, quest
 
 	response, err := c.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("reach Dash: %w", err)
+		return AnswerAck{}, fmt.Errorf("reach Dash: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	return checkAnswered(response, target.Path)
+	if err := checkAnswered(response, target.Path); err != nil {
+		return AnswerAck{}, err
+	}
+
+	var ack AnswerAck
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswerBytes)).Decode(&ack); err != nil {
+		return AnswerAck{}, fmt.Errorf("read the acknowledgement: %w", ErrUnreadableAnswer)
+	}
+	return ack, nil
 }
 
 // Presence is the owner's "I'm away" flag as Dash holds it. When NotModified

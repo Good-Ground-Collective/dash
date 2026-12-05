@@ -57,6 +57,10 @@ func (d Dir) RelayLog() string { return filepath.Join(d.Root, "relay.log") }
 // it, for the hooks to read without asking. The Node relay writes the same file.
 func (d Dir) AwayCache() string { return filepath.Join(d.Root, "away.json") }
 
+// OpenQuestions holds the questions delivered to Mission Control whose answer
+// is not yet written or acknowledged. The Node relay keeps the same file.
+func (d Dir) OpenQuestions() string { return filepath.Join(d.Root, "relay-open-questions.json") }
+
 func (d Dir) outboxFile(stem string) string {
 	return filepath.Join(d.Outbox(), stem+".jsonl")
 }

@@ -20,9 +20,17 @@ type answerStore struct {
 	// answers with, ahead of any other check.
 	refusal int
 
+	// ackRefusal, when not zero, is the status the acknowledgement route alone
+	// answers with.
+	ackRefusal int
+
 	pending      []json.RawMessage
 	fetches      int
 	acknowledged [][]string
+	ackAttempts  int
+	// ackFetches is how many fetches had been asked when each acknowledgement
+	// was taken.
+	ackFetches []int
 
 	away       bool
 	updatedAt  *string
@@ -48,6 +56,30 @@ func (s *Server) RefuseAnswerRoutes(status int) {
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
 	s.answers.refusal = status
+}
+
+// RefuseAcknowledgements makes the acknowledgement route alone answer with
+// status, such as 503. Zero makes it answer normally again.
+func (s *Server) RefuseAcknowledgements(status int) {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	s.answers.ackRefusal = status
+}
+
+// AcknowledgementAttempts is how many times the acknowledgement route was
+// asked, taken or not.
+func (s *Server) AcknowledgementAttempts() int {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	return s.answers.ackAttempts
+}
+
+// FetchesAtEachAcknowledgement is how many times the answers route had been
+// asked when each acknowledgement was taken, oldest first.
+func (s *Server) FetchesAtEachAcknowledgement() []int {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	return slices.Clone(s.answers.ackFetches)
 }
 
 // AnswerFetches is how many times the answers route was asked.
@@ -122,6 +154,11 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAnswerAck(w http.ResponseWriter, r *http.Request) {
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
+	s.answers.ackAttempts++
+	if s.answers.ackRefusal != 0 {
+		w.WriteHeader(s.answers.ackRefusal)
+		return
+	}
 	if s.refused(w, r) {
 		return
 	}
@@ -134,6 +171,7 @@ func (s *Server) handleAnswerAck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.answers.acknowledged = append(s.answers.acknowledged, slices.Clone(body.QuestionIDs))
+	s.answers.ackFetches = append(s.answers.ackFetches, s.answers.fetches)
 
 	delivered := []string{}
 	ignored := []string{}

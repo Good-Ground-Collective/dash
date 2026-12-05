@@ -183,7 +183,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		return fmt.Errorf("config file: %w", err)
 	}
 	reporter := d.reporterName(bench.settings.BenchID)
-	awaiting := &mailbox.Awaiting{}
+	questions := &mailbox.OpenQuestions{Path: d.HooksState.OpenQuestions()}
 	holding := &mailbox.Holding{}
 
 	timing := d.MailboxTiming
@@ -197,7 +197,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		Link:      benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
 		Root:      d.MailboxRoot,
 		AwayCache: d.HooksState.AwayCache(),
-		Awaiting:  awaiting,
+		Questions: questions,
 		Holding:   holding,
 		Out:       out,
 		RelayLog:  d.HooksState.WriteRelayLog,
@@ -211,12 +211,12 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	polled.Go(func() { poller.Run(running) })
 
 	forwarder := &mailbox.Forwarder{
-		Awaiting: awaiting,
-		Holding:  holding,
-		Root:     d.MailboxRoot,
-		Claim:    relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
-		Out:      out,
-		RelayLog: d.HooksState.WriteRelayLog,
+		Questions: questions,
+		Holding:   holding,
+		Root:      d.MailboxRoot,
+		Claim:     relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
+		Out:       out,
+		RelayLog:  d.HooksState.WriteRelayLog,
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.MailboxResult, error) {
 			current, err := d.loadPairedBench(ctx)
 			if err != nil {

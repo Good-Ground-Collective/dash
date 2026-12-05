@@ -82,10 +82,10 @@ func (l benchLink) FetchAnswers(ctx context.Context) (dash.AnswerBatch, error) {
 	return l.client.FetchAnswers(ctx, l.reporter(), key)
 }
 
-func (l benchLink) AckAnswers(ctx context.Context, questionIDs []string) error {
+func (l benchLink) AckAnswers(ctx context.Context, questionIDs []string) (dash.AnswerAck, error) {
 	key, err := l.key(ctx)
 	if err != nil {
-		return err
+		return dash.AnswerAck{}, err
 	}
 	return l.client.AckAnswers(ctx, l.reporter(), key, questionIDs)
 }

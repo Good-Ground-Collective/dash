@@ -114,10 +114,17 @@ func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile) error {
 	}
 
 	for i, result := range results {
+		if result.Outcome != dash.OutcomeInvalid {
+			f.track(batch[i].raw)
+		}
+	}
+	if err := f.Questions.Save(); err != nil {
+		return fmt.Errorf("save the open questions: %w", err)
+	}
+
+	for i, result := range results {
 		if result.Outcome == dash.OutcomeInvalid {
 			f.logRelay("Dash refused the mailbox envelope in %s (%s): %s", batch[i].path, result.Reason, describeIssues(result.Issues))
-		} else {
-			f.track(batch[i].raw)
 		}
 		if err := os.Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)
@@ -126,9 +133,10 @@ func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile) error {
 	return nil
 }
 
-// track notes an envelope Dash took: a question is now awaiting its answer, and
-// an answer the agent itself sent settles its question. Only envelopes whose
-// ids are UUIDs count, as in the hooks' relay.
+// track notes an envelope Dash took: a question is now open, and an answer the
+// agent itself sent settles its question. Only envelopes whose ids are UUIDs
+// count, as in the hooks' relay. The caller saves the set before it deletes
+// the envelopes' files, so a crash in between records them again.
 func (f *Forwarder) track(raw json.RawMessage) {
 	var envelope struct {
 		Kind    string `json:"kind"`
@@ -143,9 +151,9 @@ func (f *Forwarder) track(raw json.RawMessage) {
 
 	switch {
 	case envelope.Kind == "agent.question" && dash.IsUUID(envelope.ID):
-		f.Awaiting.Add(envelope.ID)
+		f.Questions.Open(envelope.ID)
 	case envelope.Kind == "agent.answer" && dash.IsUUID(envelope.Payload.QuestionID):
-		f.Awaiting.Remove(envelope.Payload.QuestionID)
+		f.Questions.Settle(envelope.Payload.QuestionID)
 	}
 }
 

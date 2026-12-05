@@ -50,7 +50,7 @@ func (l clientLink) FetchAnswers(ctx context.Context) (dash.AnswerBatch, error) 
 	return l.rig.client.FetchAnswers(ctx, "seth-laptop", *l.rig.key.Load())
 }
 
-func (l clientLink) AckAnswers(ctx context.Context, ids []string) error {
+func (l clientLink) AckAnswers(ctx context.Context, ids []string) (dash.AnswerAck, error) {
 	return l.rig.client.AckAnswers(ctx, "seth-laptop", *l.rig.key.Load(), ids)
 }
 
@@ -60,22 +60,22 @@ func (l clientLink) FetchPresence(ctx context.Context, etag string) (dash.Presen
 
 type pollerRig struct {
 	*rig
-	awaiting *mailbox.Awaiting
-	out      *syncedBuffer
-	away     string
-	poller   *mailbox.Poller
+	questions *mailbox.OpenQuestions
+	out       *syncedBuffer
+	away      string
+	poller    *mailbox.Poller
 }
 
 func newPollerRig(t *testing.T) *pollerRig {
 	t.Helper()
 
 	r := newRig(t)
-	p := &pollerRig{rig: r, awaiting: &mailbox.Awaiting{}, out: &syncedBuffer{}, away: filepath.Join(t.TempDir(), "state", "away.json")}
+	p := &pollerRig{rig: r, questions: &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "state", "relay-open-questions.json")}, out: &syncedBuffer{}, away: filepath.Join(t.TempDir(), "state", "away.json")}
 	p.poller = &mailbox.Poller{
 		Link:      clientLink{rig: r},
 		Root:      r.root,
 		AwayCache: p.away,
-		Awaiting:  p.awaiting,
+		Questions: p.questions,
 		Out:       p.out,
 		RelayLog:  r.log.write,
 		Timing: mailbox.Timing{
@@ -139,11 +139,11 @@ func TestPollerWritesAnAnswerIntoTheInboxAndAcknowledgesIt(t *testing.T) {
 	p := newPollerRig(t)
 	p.session(t, "s1")
 	p.server.QueueAnswer(answerFor(firstQuestion, "s1"))
-	p.awaiting.Add(firstQuestion)
+	p.questions.Open(firstQuestion)
 	stop := p.run(t)
 
 	waitFor(t, "the acknowledgement", acknowledged(p))
-	waitFor(t, "the question to stop being awaited", func() bool { return !p.awaiting.Any() })
+	waitFor(t, "the question to stop being awaited", func() bool { return !p.questions.Any() })
 	stop()
 
 	file := p.inboxFile("s1", firstQuestion)
@@ -176,7 +176,7 @@ func TestPollerWritesAnAnswerIntoTheInboxAndAcknowledgesIt(t *testing.T) {
 	if diff := cmp.Diff([][]string{{firstQuestion}}, p.server.AcknowledgedAnswers()); diff != "" {
 		t.Errorf("acknowledgements (-want +got):\n%s", diff)
 	}
-	if p.awaiting.Any() {
+	if p.questions.Any() {
 		t.Error("the question is still awaited after its answer was written and acknowledged")
 	}
 }
@@ -188,7 +188,7 @@ func TestPollerAcknowledgesNothingWhileTheAnswerCannotBeWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.server.QueueAnswer(answerFor(firstQuestion, "s1"))
-	p.awaiting.Add(firstQuestion)
+	p.questions.Open(firstQuestion)
 	stop := p.run(t)
 
 	waitFor(t, "the failed write to be logged", func() bool {
@@ -198,7 +198,7 @@ func TestPollerAcknowledgesNothingWhileTheAnswerCannotBeWritten(t *testing.T) {
 	if acks := p.server.AcknowledgedAnswers(); len(acks) != 0 {
 		t.Fatalf("acknowledged %v before the answer was written", acks)
 	}
-	if !p.awaiting.Any() {
+	if !p.questions.Any() {
 		t.Error("the question stopped being awaited before its answer was written")
 	}
 
@@ -261,13 +261,13 @@ func TestPollerRedeliversAnAnswerUntilItIsAcknowledged(t *testing.T) {
 func TestPollerLogsAndAcknowledgesAnAnswerForASessionWithNoFolder(t *testing.T) {
 	p := newPollerRig(t)
 	p.server.QueueAnswer(answerFor(firstQuestion, "gone"))
-	p.awaiting.Add(firstQuestion)
+	p.questions.Open(firstQuestion)
 	stop := p.run(t)
 
 	// The poller stops awaiting a question only once Dash has answered the
 	// acknowledgement, a moment after the fake records it.
 	waitFor(t, "the acknowledgement", acknowledged(p))
-	waitFor(t, "the question to stop being awaited", func() bool { return !p.awaiting.Any() })
+	waitFor(t, "the question to stop being awaited", func() bool { return !p.questions.Any() })
 	stop()
 
 	if diff := cmp.Diff([][]string{{firstQuestion}}, p.server.AcknowledgedAnswers()); diff != "" {
@@ -312,7 +312,7 @@ func TestPollerAsksQuicklyOnlyWhileAQuestionAwaitsItsAnswer(t *testing.T) {
 		t.Fatalf("asked %d times at an hour's idle pace, want 1", got)
 	}
 
-	p.awaiting.Add(firstQuestion)
+	p.questions.Open(firstQuestion)
 	waitFor(t, "frequent asking", func() bool { return p.server.AnswerFetches() >= 8 })
 	stop()
 }
@@ -326,7 +326,7 @@ func TestPollerAsksQuicklyAsSoonAsAQuestionIsAwaitedWhileSleepingAtALongIdlePace
 	waitFor(t, "the first ask", func() bool { return p.server.AnswerFetches() >= 1 })
 	time.Sleep(50 * time.Millisecond)
 
-	p.awaiting.Add(firstQuestion)
+	p.questions.Open(firstQuestion)
 	waitFor(t, "the answers to be asked for again", func() bool { return p.server.AnswerFetches() >= 3 })
 }
 
@@ -338,7 +338,7 @@ func TestPollerDoesNotLetAWakeCutShortTheRejectedWait(t *testing.T) {
 	p.run(t)
 
 	waitFor(t, "the first ask", func() bool { return p.server.AnswerFetches() >= 1 })
-	p.awaiting.Add(firstQuestion)
+	p.questions.Open(firstQuestion)
 	time.Sleep(100 * time.Millisecond)
 	if got := p.server.AnswerFetches(); got != 1 {
 		t.Fatalf("asked %d times, want the rejected wait to hold at 1", got)
@@ -356,7 +356,7 @@ func TestPollerDoesNotLetAWakeCutShortTheBackoffWait(t *testing.T) {
 	waitFor(t, "the failure to be reported", func() bool {
 		return strings.Contains(p.out.String(), "could not ask Dash for answers")
 	})
-	p.awaiting.Add(firstQuestion)
+	p.questions.Open(firstQuestion)
 	time.Sleep(100 * time.Millisecond)
 	if got := p.server.AnswerFetches(); got != 1 {
 		t.Fatalf("asked %d times, want the backoff wait to hold at 1", got)
@@ -365,9 +365,9 @@ func TestPollerDoesNotLetAWakeCutShortTheBackoffWait(t *testing.T) {
 
 func TestPollerStopsAwaitingAQuestionTheForwarderSawTheAgentSettle(t *testing.T) {
 	r := newRig(t)
-	awaiting := &mailbox.Awaiting{}
+	awaiting := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json")}
 	forwarder := r.forwarder()
-	forwarder.Awaiting = awaiting
+	forwarder.Questions = awaiting
 
 	r.server.SetMailboxAcceptsAnswers(true)
 	r.writeQuestion(t, "s1", firstQuestion)
@@ -381,9 +381,9 @@ func TestPollerStopsAwaitingAQuestionTheForwarderSawTheAgentSettle(t *testing.T)
 
 func TestForwarderDoesNotAwaitAQuestionDashRefused(t *testing.T) {
 	r := newRig(t)
-	awaiting := &mailbox.Awaiting{}
+	awaiting := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json")}
 	forwarder := r.forwarder()
-	forwarder.Awaiting = awaiting
+	forwarder.Questions = awaiting
 
 	r.server.ClaimMailboxID("dash_bench_OTHER", firstQuestion)
 	path := r.writeQuestion(t, "s1", firstQuestion)

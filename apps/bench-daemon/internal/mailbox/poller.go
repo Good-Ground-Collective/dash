@@ -23,8 +23,9 @@ type Link interface {
 	// FetchAnswers asks for the answers waiting, oldest first, marking none.
 	FetchAnswers(ctx context.Context) (dash.AnswerBatch, error)
 
-	// AckAnswers tells Dash these answers are in their inboxes.
-	AckAnswers(ctx context.Context, questionIDs []string) error
+	// AckAnswers tells Dash these answers are in their inboxes, and answers
+	// which it marked and which it ignored.
+	AckAnswers(ctx context.Context, questionIDs []string) (dash.AnswerAck, error)
 
 	// FetchPresence asks whether the owner is away; etag is the last reading's.
 	FetchPresence(ctx context.Context, etag string) (dash.Presence, error)
@@ -33,7 +34,7 @@ type Link interface {
 // Timing says how often the Poller asks. A zero value takes its default.
 type Timing struct {
 	// BusyPoll is how often answers are fetched while a delivered question has
-	// no answer yet. Default 2 seconds.
+	// no answer yet or an acknowledgement is pending. Default 2 seconds.
 	BusyPoll time.Duration
 
 	// IdlePoll is how often answers are fetched otherwise. Default 30 seconds.
@@ -71,10 +72,11 @@ type Poller struct {
 	// AwayCache is the file the owner's "I'm away" flag is kept in.
 	AwayCache string
 
-	// Awaiting says whether the Forwarder has delivered a question still
-	// without its answer. The Poller removes a question once its answer is
-	// written and acknowledged. Nil means none is ever awaited.
-	Awaiting *Awaiting
+	// Questions is the set the Forwarder opens as it delivers questions, kept
+	// in the file the hooks' relay keeps. The Poller moves a question to its
+	// pending acknowledgements once its answer is written, and forgets it once
+	// Dash has taken the acknowledgement. Nil means none is ever open.
+	Questions *OpenQuestions
 
 	// Out receives a line when asking Dash starts failing and when it recovers,
 	// once per run of failures. Nil discards them.
@@ -103,15 +105,15 @@ type Poller struct {
 func (p *Poller) Run(ctx context.Context) {
 	var running sync.WaitGroup
 	running.Go(func() {
-		p.keep(ctx, "answers", p.pollAnswers, []<-chan struct{}{p.Awaiting.Wake(), p.Holding.Wake()}, func() time.Duration {
-			if p.Awaiting.Any() {
+		p.keep(ctx, "answers", p.pollAnswers, true, []<-chan struct{}{p.Questions.Wake(), p.Holding.Wake()}, func() time.Duration {
+			if p.Questions.Any() {
 				return orDefault(p.Timing.BusyPoll, defaultBusyPoll)
 			}
 			return orDefault(p.Timing.IdlePoll, defaultIdlePoll)
 		})
 	})
 	running.Go(func() {
-		p.keep(ctx, "presence", p.refreshPresence, []<-chan struct{}{p.Holding.Wake()}, func() time.Duration {
+		p.keep(ctx, "presence", p.refreshPresence, false, []<-chan struct{}{p.Holding.Wake()}, func() time.Duration {
 			return orDefault(p.Timing.PresencePoll, defaultPresencePoll)
 		})
 	})
@@ -119,11 +121,12 @@ func (p *Poller) Run(ctx context.Context) {
 }
 
 // keep calls ask until ctx ends, waiting pace between calls that succeed, the
-// rejected pace after Dash refuses the key and a backoff, never shorter than
-// pace, after any other failure. It says so once when asking starts failing and
-// once when it recovers. A value on wakes ends a wait at the usual pace early,
+// rejected pace after Dash refuses the key and, when backingOff, a backoff,
+// never shorter than pace, after any other failure; presence does not back off
+// and asks again at its next interval. It says so once when asking starts
+// failing and once when it recovers. A value on wakes ends a wait at the usual pace early,
 // but never a rejected or backoff wait.
-func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context) error, wakes []<-chan struct{}, pace func() time.Duration) {
+func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context) error, backingOff bool, wakes []<-chan struct{}, pace func() time.Duration) {
 	failures := 0
 	rejected := false
 	for {
@@ -156,7 +159,9 @@ func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context
 			}
 			failures++
 			rejected = false
-			wait = max(wait, backoff.Delay(failures, p.Timing.MinBackoff, p.Timing.MaxBackoff))
+			if backingOff {
+				wait = max(wait, backoff.Delay(failures, p.Timing.MinBackoff, p.Timing.MaxBackoff))
+			}
 		default:
 			if failures > 0 || rejected {
 				p.say("asking Dash for %s works again", what)
