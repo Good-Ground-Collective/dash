@@ -6,6 +6,34 @@ import {
   identifier,
 } from '#src/messages/agent/agent-identifiers.js';
 
+/** The bounded `links` object shared by `agent.question` and `agent.artifact`. Each message adds its own `.optional()` and description. */
+export const agentLinks = z.object({
+  repository: z
+    .string()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe('The repository, such as `owner/name`.'),
+  branch: z
+    .string()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe('The branch the agent is working on.'),
+  ticket: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe('The ticket, as a reference such as `#12` or a URL.'),
+  pullRequest: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe('The pull request, as a reference such as `#34` or a URL.'),
+});
+
 const optionLabel = z.string().min(1).max(200);
 
 /** What an agent writes to its mailbox outbox when it needs a person, in `AskUserQuestion` shape. */
@@ -24,33 +52,7 @@ export const agentQuestion = new MessageDefinition({
     harness: harnessName.describe(
       'The harness the agent runs in. An open enum: a known value such as `claude-code`, or any lowercase dotted or dashed name.',
     ),
-    links: z
-      .object({
-        repository: z
-          .string()
-          .min(1)
-          .max(256)
-          .optional()
-          .describe('The repository, such as `owner/name`.'),
-        branch: z
-          .string()
-          .min(1)
-          .max(256)
-          .optional()
-          .describe('The branch the agent is working on.'),
-        ticket: z
-          .string()
-          .min(1)
-          .max(512)
-          .optional()
-          .describe('The ticket, as a reference such as `#12` or a URL.'),
-        pullRequest: z
-          .string()
-          .min(1)
-          .max(512)
-          .optional()
-          .describe('The pull request, as a reference such as `#34` or a URL.'),
-      })
+    links: agentLinks
       .optional()
       .describe('Where the question comes from, so a reader can open it.'),
     context: z
