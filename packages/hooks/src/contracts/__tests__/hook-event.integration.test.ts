@@ -1,10 +1,13 @@
 /* eslint-disable max-lines -- one file per source file, and the launcher scenarios share its sandbox */
-import { realpath } from 'node:fs/promises';
+import { readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { PluginLauncherSandbox } from '#src/__tests__/support/plugin-launcher-sandbox.js';
+import {
+  PluginLauncherSandbox,
+  pluginRoot,
+} from '#src/__tests__/support/plugin-launcher-sandbox.js';
 
 const oneDay = 24 * 60;
 
@@ -411,6 +414,62 @@ describe('dash-heartbeats launcher checks the pin on every hook call', () => {
     await sandbox.settle();
 
     expect(await sandbox.npmCalls()).toEqual([]);
+    expect(await sandbox.hooksLogLines()).toEqual([]);
+  });
+});
+
+describe('dash-heartbeats launcher throttles pin installs', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('runs a failing install once and warns once across calls inside the retry window', async () => {
+    await sandbox.installLegacy('1.6.1', '^1.3.0');
+
+    for (const event of ['pre-tool-use', 'post-tool-use', 'pre-tool-use']) {
+      await sandbox.run([event], { STUB_NPM_MODE: 'fail' });
+      await sandbox.settle();
+    }
+
+    expect(await sandbox.npmCalls()).toHaveLength(1);
+    const lines = await sandbox.hooksLogLines();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('is below the plugin pin');
+  });
+
+  it('retries the install once the retry window has passed', async () => {
+    await sandbox.installLegacy('1.6.1', '^1.3.0');
+
+    await sandbox.run(['pre-tool-use'], { STUB_NPM_MODE: 'fail' });
+    await sandbox.settle();
+    await sandbox.run(['pre-tool-use'], {
+      STUB_NPM_MODE: 'fail',
+      DASH_HOOKS_PIN_RETRY_MINUTES: '0',
+    });
+    await sandbox.settle();
+
+    expect(await sandbox.npmCalls()).toHaveLength(2);
+  });
+
+  it('moves a legacy install that meets the pin under installs/ without a warning', async () => {
+    await sandbox.installLegacy(await sandbox.pinnedVersion(), '^1.12.0');
+    await writeFile(
+      path.join(sandbox.pluginData, 'package.json'),
+      await readFile(path.join(pluginRoot, 'package.json')),
+    );
+
+    await sandbox.run(['pre-tool-use']);
+    await sandbox.waitForNpmCalls(1);
+    await sandbox.settle();
+
+    expect(await sandbox.currentInstall()).toContain('/installs/');
     expect(await sandbox.hooksLogLines()).toEqual([]);
   });
 });

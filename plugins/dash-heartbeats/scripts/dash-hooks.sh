@@ -11,6 +11,8 @@ mkdir -p "$data" && data=$(cd "$data" && pwd -P) || exit 0
 
 refresh_minutes=${DASH_HOOKS_REFRESH_MINUTES:-1440}
 retire_minutes=${DASH_HOOKS_RETIRE_MINUTES:-1440}
+pin_retry_minutes=${DASH_HOOKS_PIN_RETRY_MINUTES:-5}
+pin_attempt="$data/pin-install.attempt"
 stamp="$data/refresh.stamp"
 installs="$data/installs"
 current="$data/current"
@@ -113,13 +115,17 @@ install_pinned() {
   rmdir "$data/install.lock"
 }
 
-install_in_background() {
-  take_lock || return 0
-  [ "${1:-}" = stamp ] && touch "$stamp"
+run_held_install_in_background() {
   (
     stage_and_swap
     rmdir "$data/install.lock"
   ) </dev/null >/dev/null 2>&1 &
+}
+
+install_in_background() {
+  take_lock || return 0
+  [ "${1:-}" = stamp ] && touch "$stamp"
+  run_held_install_in_background
 }
 
 refresh_in_background() {
@@ -175,13 +181,21 @@ start_session() {
   fi
 }
 
+pin_is_met_by_staged_install() {
+  [ -n "$1" ] && [ "$1" != "$data" ] && cmp -s "$root/package.json" "$1/package.json" && satisfies_pin "$1"
+}
+
 check_pin_in_background() {
   active=$(active_install "$current" "$data")
-  if [ -n "$active" ] && cmp -s "$root/package.json" "$active/package.json" && satisfies_pin "$active"; then
+  pin_is_met_by_staged_install "$active" && return 0
+  take_lock || return 0
+  if is_recent "$pin_attempt" "$pin_retry_minutes"; then
+    rmdir "$data/install.lock"
     return 0
   fi
+  touch "$pin_attempt"
   [ -n "$active" ] && ! satisfies_pin "$active" && warn_below_pin "$active"
-  install_in_background
+  run_held_install_in_background
 }
 
 event=${1:-}
