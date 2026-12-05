@@ -1,3 +1,5 @@
+import type { ChildProcess } from 'node:child_process';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
@@ -69,6 +71,32 @@ describe('dash-hooks pre-tool-use for AskUserQuestion', () => {
     expect(answers[0]?.payload).toMatchObject({
       outcome: 'withdrawn',
       reason: 'away-off',
+    });
+  });
+});
+
+describe('dash-hooks pre-tool-use for a signalled routed AskUserQuestion', () => {
+  it('withdraws the question and exits 0 with no output when a routed hook is sent SIGTERM', async () => {
+    await scenario.setRole('orchestrator');
+
+    let child: ChildProcess | undefined;
+    const running = scenario.runProcess((started) => {
+      child = started;
+    });
+    await scenario.waitForQuestionId();
+    child?.kill('SIGTERM');
+    const result = await running;
+
+    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+    const { questions, answers } = await scenario.outbox();
+    expect(answers).toHaveLength(1);
+    expect(answers[0]?.payload).toEqual({
+      questionId: questions[0]?.id,
+      sessionId: AskScenario.SESSION,
+      outcome: 'withdrawn',
+      reason: 'agent',
+      answeredIn: 'terminal',
+      answers: [],
     });
   });
 });

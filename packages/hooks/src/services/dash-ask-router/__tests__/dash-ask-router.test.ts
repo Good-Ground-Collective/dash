@@ -3,6 +3,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
 
 let scenario: AskScenario;
 
@@ -283,5 +284,46 @@ describe('MailboxDashAskRouter withdrawal', () => {
       reason: 'agent',
       answeredIn: 'terminal',
     });
+  });
+});
+
+describe('MailboxDashAskRouter interrupt', () => {
+  it('withdraws once with reason agent and returns nothing when interrupted while waiting', async () => {
+    const interrupt = new AbortController();
+
+    const output = await scenario.ask(
+      async () => {
+        interrupt.abort();
+      },
+      { interrupt: interrupt.signal },
+    );
+
+    expect(output).toBeUndefined();
+    const { questions, answers } = await scenario.outbox();
+    expect(answers).toHaveLength(1);
+    expect(answers[0]?.payload).toEqual({
+      questionId: questions[0]?.id,
+      sessionId: AskScenario.SESSION,
+      outcome: 'withdrawn',
+      reason: 'agent',
+      answeredIn: 'terminal',
+      answers: [],
+    });
+  });
+});
+
+describe('AskInterrupt', () => {
+  it('aborts on a signal and leaves no listeners once stopped', () => {
+    const counts = () =>
+      AskInterrupt.SIGNALS.map((name) => process.listenerCount(name));
+    const before = counts();
+    const interrupt = new AskInterrupt().start();
+
+    expect(counts()).toEqual(before.map((count) => count + 1));
+    process.emit('SIGHUP');
+    expect(interrupt.signal.aborted).toBe(true);
+
+    interrupt.stop();
+    expect(counts()).toEqual(before);
   });
 });

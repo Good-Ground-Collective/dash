@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -128,9 +129,14 @@ export class AskScenario {
   /** Asks, and when the question lands in the outbox runs `respond` with its ID, as Dash would after the relay forwards it. */
   ask(
     respond: (questionId: string) => Promise<void>,
-    options: { subject?: MailboxDashAskRouter; stdin?: string } = {},
+    options: {
+      subject?: MailboxDashAskRouter;
+      stdin?: string;
+      interrupt?: AbortSignal;
+    } = {},
   ) {
     return (options.subject ?? this.router()).ask({
+      interrupt: options.interrupt,
       ...this.invocation(
         options.stdin === undefined ? {} : { stdin: options.stdin },
       ),
@@ -172,8 +178,9 @@ export class AskScenario {
   }
 
   /** Runs the real `dash-hooks pre-tool-use` process for the raw questions. */
-  runProcess(): Promise<HookRun> {
+  runProcess(onStart?: (child: ChildProcess) => void): Promise<HookRun> {
     return HookProcess.run({
+      onStart,
       stateDirectory: this.state.directory,
       command: 'pre-tool-use',
       stdin: this.stdin({ cwd: this.state.directory }),

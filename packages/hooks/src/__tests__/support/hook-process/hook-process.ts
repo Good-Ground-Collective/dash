@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { type ChildProcess, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
@@ -49,6 +49,7 @@ export class HookProcess {
     stdin: string;
     env?: Record<string, string>;
     args?: string[];
+    onStart?: ((child: ChildProcess) => void) | undefined;
   }): Promise<HookRun> {
     return new Promise((resolve) => {
       const child = execFile(
@@ -59,6 +60,7 @@ export class HookProcess {
           resolve({ code: child.exitCode, stdout, stderr });
         },
       );
+      props.onStart?.(child);
       child.stdin?.end(props.stdin);
     });
   }

@@ -5,6 +5,7 @@ import { RelayConfig } from '#src/config/relay-config.js';
 import { TeeConfig } from '#src/config/tee-config.js';
 import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
 import type { HookHarness } from '#src/contracts/hook-harness.js';
+import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
 import { MailboxDashAskRouter } from '#src/services/dash-ask-router/dash-ask-router.js';
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
@@ -106,11 +107,18 @@ export class DashHooksCommand {
     }
     clearTimeout(props.deadline);
 
-    const output = await router.ask({
-      ...props.invocation,
-      now: new Date(),
-      onQuestionWritten: () => DashHooksCommand.startRelay(props.config),
-    });
+    const interrupt = new AskInterrupt().start();
+    let output;
+    try {
+      output = await router.ask({
+        ...props.invocation,
+        now: new Date(),
+        onQuestionWritten: () => DashHooksCommand.startRelay(props.config),
+        interrupt: interrupt.signal,
+      });
+    } finally {
+      interrupt.stop();
+    }
     if (output !== undefined) {
       process.stdout.write(`${JSON.stringify(output)}\n`);
     }

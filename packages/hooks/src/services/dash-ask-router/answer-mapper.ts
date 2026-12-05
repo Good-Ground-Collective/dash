@@ -7,8 +7,32 @@ import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { UnreadableAnswerError } from '#src/errors.js';
 import type { AskedQuestions } from '#src/services/dash-ask-router/asked-questions-schema.js';
 
+/** What the hook prints so Claude Code runs `AskUserQuestion` with the answers already given. */
+export interface DashAskOutput {
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse';
+    permissionDecision: 'allow';
+    permissionDecisionReason: string;
+    updatedInput: { questions: unknown[]; answers: Record<string, string> };
+  };
+}
+
 /** Reads the answer file Dash wrote and turns it into the `answers` of `AskUserQuestion`'s input. */
 export class AnswerMapper {
+  static output(
+    questions: unknown[],
+    answers: Record<string, string>,
+  ): DashAskOutput {
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'allow',
+        permissionDecisionReason: 'Answered in Dash',
+        updatedInput: { questions, answers },
+      },
+    };
+  }
+
   static read(
     questionId: string,
     outcome: { file: string; content: string },

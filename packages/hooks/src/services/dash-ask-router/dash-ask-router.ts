@@ -21,7 +21,10 @@ import {
   type MailboxWriter,
 } from '#src/services/mailbox-writer/mailbox-writer.js';
 import { PresenceFile } from '#src/services/presence-cache/presence-file.js';
-import { AnswerMapper } from '#src/services/dash-ask-router/answer-mapper.js';
+import {
+  AnswerMapper,
+  type DashAskOutput,
+} from '#src/services/dash-ask-router/answer-mapper.js';
 import {
   type AskedQuestions,
   askedQuestionsSchema,
@@ -67,15 +70,7 @@ const rawAskSchema = jsonLineSchema.pipe(
   }),
 );
 
-/** What the hook prints so Claude Code runs `AskUserQuestion` with the answers already given. */
-export interface DashAskOutput {
-  hookSpecificOutput: {
-    hookEventName: 'PreToolUse';
-    permissionDecision: 'allow';
-    permissionDecisionReason: string;
-    updatedInput: { questions: unknown[]; answers: Record<string, string> };
-  };
-}
+export type { DashAskOutput };
 
 /** One `PreToolUse` invocation, as the hook received it. */
 export interface DashAskInvocation {
@@ -93,11 +88,13 @@ export interface DashAskRouter {
    * Writes the question, calls `onQuestionWritten` so the relay can forward it, and waits. Returns
    * what to print when Dash answered, and `undefined` when the terminal dialog should appear
    * instead: the question was withdrawn, cancelled, or went unanswered until the timeout.
+   * When `interrupt` aborts, the question is withdrawn with reason `agent` and nothing is returned.
    */
   ask(
     invocation: DashAskInvocation & {
       now: Date;
       onQuestionWritten: () => Promise<void>;
+      interrupt?: AbortSignal | undefined;
     },
   ): Promise<DashAskOutput | undefined>;
 }
@@ -152,6 +149,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
     invocation: DashAskInvocation & {
       now: Date;
       onQuestionWritten: () => Promise<void>;
+      interrupt?: AbortSignal | undefined;
     },
   ): Promise<DashAskOutput | undefined> {
     const stdin = invocation.stdin.trim();
@@ -178,6 +176,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
         asked,
         questions: raw.tool_input.questions,
         now: invocation.now,
+        interrupt: invocation.interrupt,
         watchAway: !(await this.isOrchestrator(mailbox)),
       });
     } catch (cause) {
@@ -194,6 +193,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
     asked: AskedQuestions;
     questions: unknown[];
     now: Date;
+    interrupt: AbortSignal | undefined;
     watchAway: boolean;
   }): Promise<DashAskOutput | undefined> {
     const { mailbox, question } = props;
@@ -216,15 +216,20 @@ export class MailboxDashAskRouter implements DashAskRouter {
       }).wait({
         questionId: question.id,
         timeoutMs: this.holdMs,
-        signal: abort.signal,
+        signal:
+          props.interrupt === undefined
+            ? abort.signal
+            : AbortSignal.any([abort.signal, props.interrupt]),
       });
 
-      if (outcome.status === 'cancelled') {
-        await this.withdraw({ mailbox, question, reason: 'away-off' });
-        return undefined;
-      }
-      if (outcome.status === 'timed-out') {
-        await this.withdraw({ mailbox, question, reason: 'agent' });
+      const interrupted = props.interrupt?.aborted === true;
+      if (interrupted || outcome.status !== 'answered') {
+        const awayOff = !interrupted && outcome.status === 'cancelled';
+        await this.withdraw({
+          mailbox,
+          question,
+          reason: awayOff ? 'away-off' : 'agent',
+        });
         return undefined;
       }
 
@@ -235,17 +240,10 @@ export class MailboxDashAskRouter implements DashAskRouter {
         return undefined;
       }
 
-      return {
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'allow',
-          permissionDecisionReason: 'Answered in Dash',
-          updatedInput: {
-            questions: props.questions,
-            answers: AnswerMapper.answers(props.asked, answer),
-          },
-        },
-      };
+      return AnswerMapper.output(
+        props.questions,
+        AnswerMapper.answers(props.asked, answer),
+      );
     } finally {
       clearInterval(watcher);
     }
