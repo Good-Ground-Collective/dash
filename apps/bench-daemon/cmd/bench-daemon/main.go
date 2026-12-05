@@ -26,6 +26,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/systemdcreds"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const requestTimeout = 30 * time.Second
@@ -58,6 +59,11 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("find the home directory: %w", err)
 	}
 
+	mailboxRoot, err := standards.MailboxRoot(os.Getenv, home)
+	if err != nil {
+		return fmt.Errorf("find the mailbox folder: %w", err)
+	}
+
 	backlogPath := backlog.DefaultPath(os.Getenv, home)
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, serviceErr := newServiceInstaller(configDir)
@@ -78,6 +84,7 @@ func run(ctx context.Context) error {
 
 		HooksState:      heartbeats.ResolveDir(os.Getenv, home),
 		HooksConfigPath: heartbeats.ResolveHooksConfigPath(os.Getenv, home),
+		MailboxRoot:     mailboxRoot,
 		Getenv:          os.Getenv,
 
 		ServiceErr: serviceErr,
