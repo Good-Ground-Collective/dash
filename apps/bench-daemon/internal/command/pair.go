@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
@@ -25,7 +26,7 @@ func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
 		return err
 	}
 
-	apiURL, err := d.resolveAPIURL(apiURL)
+	apiURL, err := d.resolveAPIURL(ctx, apiURL)
 	if err != nil {
 		return err
 	}
@@ -73,16 +74,21 @@ func (d *Daemon) probeKeys(ctx context.Context) error {
 	return nil
 }
 
-func (d *Daemon) resolveAPIURL(given string) (string, error) {
-	if given != "" {
-		return given, nil
+// resolveAPIURL is where to pair: the address given, or the one from an
+// earlier pairing. The old Mission Control address is replaced by the new one
+// once the new one answers.
+func (d *Daemon) resolveAPIURL(ctx context.Context, given string) (string, error) {
+	apiURL := given
+	if apiURL == "" {
+		earlier, err := d.Settings.Load()
+		if errors.Is(err, settings.ErrNotConfigured) {
+			return "", ErrNoAPIURL
+		}
+		if err != nil {
+			return "", err
+		}
+		apiURL = earlier.APIURL
 	}
-	earlier, err := d.Settings.Load()
-	if errors.Is(err, settings.ErrNotConfigured) {
-		return "", ErrNoAPIURL
-	}
-	if err != nil {
-		return "", err
-	}
-	return earlier.APIURL, nil
+	resolved, _ := dash.ResolveBaseURL(ctx, d.HTTPClient, apiURL)
+	return resolved, nil
 }

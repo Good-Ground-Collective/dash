@@ -38,6 +38,39 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
 - `bench-daemon unpair` removes the key and the config from this machine. It
   does not revoke the key in Dash.
 
+## Mission Control's address
+
+Mission Control moved from `https://api.dash.doublel.studio` to
+`https://dash.doublel.studio/mc`, and the old host stops answering at the
+cutover. A bench paired before the move saved the old address as `apiUrl` in
+its config file, and the daemon follows the move by itself:
+
+- When the saved `apiUrl` is exactly `https://api.dash.doublel.studio`, with or
+  without a trailing slash, `run` and `pair` first ask
+  `https://dash.doublel.studio/mc/healthz` with a plain request that carries no
+  bench key. Before the cutover that path belongs to the web app and answers a
+  404 page, so the daemon keeps the old address. After it, the path answers
+  Mission Control's health JSON (an object with `status` and `checks`), and the
+  daemon saves `https://dash.doublel.studio/mc` as `apiUrl` and uses it from
+  then on. Any other answer, or no answer within a few seconds, keeps the old
+  address. `pair --api-url https://api.dash.doublel.studio` after the cutover
+  pairs against the new address.
+- A daemon that is already running when the cutover happens sees its requests
+  to the old host fail at the connection or the TLS handshake. It then asks
+  again, at most once a minute. When the new address answers, it saves it,
+  says so once, and exits with an error so launchd (`KeepAlive`) or systemd
+  (`Restart=always`) starts it again on the new address. A daemon run by hand
+  with `bench-daemon run` exits the same way and says to start it again.
+- Any other saved address, such as a self-hosted or local one, is never probed
+  and never rewritten. `status` reports the saved address and does not probe.
+- The save keeps the bench id and `autoUpdate`, and replaces the file
+  atomically with mode `0600`. The kept config in `last-config.json` is keyed
+  on the address, so the first start on the new address fetches the config once.
+
+A bench with automatic updates off does not get this change by itself. Update
+it by hand with `bench-daemon update` before the cutover, or re-pair it with
+`bench-daemon pair --api-url https://dash.doublel.studio/mc`.
+
 ## Where things live
 
 The key is in the macOS Keychain or the Linux Secret Service under the service

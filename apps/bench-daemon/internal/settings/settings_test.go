@@ -132,3 +132,32 @@ func TestSaveKeepsTheAutoUpdateFlag(t *testing.T) {
 		t.Errorf("Load() mismatch (-want +got):\n%s", diff)
 	}
 }
+
+func TestSaveReplacesTheFileAtomically(t *testing.T) {
+	file := settings.NewFile(t.TempDir())
+	if err := file.Save(settings.Settings{APIURL: "https://api.dash.doublel.studio", BenchID: "bench-7"}); err != nil {
+		t.Fatalf("first Save() failed: %v", err)
+	}
+	if err := os.Chmod(file.Path(), 0o644); err != nil {
+		t.Fatalf("Chmod(%q) failed: %v", file.Path(), err)
+	}
+
+	if err := file.Save(settings.Settings{APIURL: "https://dash.doublel.studio/mc", BenchID: "bench-7"}); err != nil {
+		t.Fatalf("second Save() failed: %v", err)
+	}
+
+	info, err := os.Stat(file.Path())
+	if err != nil {
+		t.Fatalf("Stat(%q) failed: %v", file.Path(), err)
+	}
+	if got, want := info.Mode().Perm(), os.FileMode(0o600); got != want {
+		t.Errorf("config file mode after replacing it = %v, want %v", got, want)
+	}
+	entries, err := os.ReadDir(filepath.Dir(file.Path()))
+	if err != nil {
+		t.Fatalf("ReadDir failed: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("config directory holds %d entries after Save, want only the config file", len(entries))
+	}
+}
