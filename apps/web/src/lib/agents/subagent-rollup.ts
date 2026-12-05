@@ -23,6 +23,14 @@ export class SubagentRollup {
     return parts.filter((text) => text !== '').join(', ');
   }
 
+  /** Subagents still doing work and reachable: working status, any liveness but lost. Stale ones count since they are still working. */
+  static working(subagents: readonly Subagent[]): number {
+    return subagents.filter(
+      (subagent) =>
+        subagent.status === 'working' && subagent.liveness !== 'lost',
+    ).length;
+  }
+
   static total(subagents: readonly Subagent[]): string {
     const count = subagents.length;
     return `${count} subagent${count === 1 ? '' : 's'}`;

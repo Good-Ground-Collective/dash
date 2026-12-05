@@ -4,14 +4,23 @@ import type {
   AgentSession,
   AgentSessionState,
   AgentSessionUsageTotals,
+  AgentStatus,
   Subagent,
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentSessionActivity } from '#lib/agents/agent-session-activity.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 /** How many sessions are working and how many have gone quiet. What needs the person is the Needs you selection's to say, because it spans more than sessions. */
 export interface AgentStats {
   active: number;
   staleOrLost: number;
+}
+
+/** The page's one-line count: sessions at work, sessions waiting on the person, and live sessions that are idle. */
+export interface AgentSummary {
+  working: number;
+  waitingOnYou: number;
+  idle: number;
 }
 
 /** The sessions on the Agents page. Each `agent.session.updated` row folds into its session, so a subagent never becomes a session of its own. */
@@ -35,6 +44,20 @@ export class AgentSessions {
       staleOrLost: this.list.filter(
         (session) => AgentSessionActivity.liveness(session) !== 'live',
       ).length,
+    };
+  }
+
+  /** Sessions the page counts as `working` are those whose own status is working, so a session stopped on a question or a block is never counted as working. */
+  summary(waiting: readonly OpenQuestion[]): AgentSummary {
+    const active = this.list.filter((session) =>
+      AgentSessionActivity.isActive(session),
+    );
+    return {
+      working: AgentSessions.countWith(active, 'working'),
+      waitingOnYou: this.list.filter(
+        (session) => AgentSessionActivity.waitingOn(session, waiting) !== null,
+      ).length,
+      idle: AgentSessions.countWith(active, 'waiting'),
     };
   }
 
@@ -72,6 +95,16 @@ export class AgentSessions {
 
   static of(list: readonly AgentSession[]): AgentSessions {
     return new AgentSessions(list);
+  }
+
+  /** How many of `sessions` the session itself reports as `status`; a session only its subagents have reported has no status and counts for none. */
+  private static countWith(
+    sessions: readonly AgentSession[],
+    status: AgentStatus,
+  ): number {
+    return sessions.filter(
+      (session) => AgentSessionActivity.status(session) === status,
+    ).length;
   }
 
   private static withParent(props: {
