@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
-/** What a person sends to answer a question: one entry per question, in order. Dash copies the question text from what was asked. */
+/** What a person sends to answer a question: its id and one entry per question, in order. Dash copies the question text from what was asked. */
 export const questionAnswerRequestSchema = z.object({
+  questionId: z
+    .uuid()
+    .describe(
+      'The question the person saw, so a later question is never answered by mistake.',
+    ),
   answers: z
     .array(
       z.object({

@@ -12,20 +12,22 @@ import {
   QuestionNotFoundError,
   QuestionNotYoursError,
 } from '#src/questions/errors.ts';
+import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { AgentQuestionSettlementRepository } from '#src/questions/repositories/agent-question-settlement/agent-question-settlement-repository.ts';
 import { AgentAnswerEnvelopes } from '#src/questions/services/agent-question-answering/agent-answer-envelopes.ts';
 
 const publishingAgentQuestionAnsweringPropsSchema = z.object({
-  questions:
-    z.custom<Pick<AgentQuestionRepository, 'findForNeedsYouItem' | 'answer'>>(),
-  items:
-    z.custom<Pick<NeedsYouItemRepository, 'findAgentItem' | 'resolveItem'>>(),
+  questions: z.custom<Pick<AgentQuestionRepository, 'answer'>>(),
+  links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
+  items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
+  settlement: z.custom<AgentQuestionSettlementRepository>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
 });
 
 export interface AgentQuestionAnswering {
-  /** Answers the question asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner. Rejects with `QuestionNotFoundError` for an item with no question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
+  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner. Rejects with `QuestionNotFoundError` for an item that does not exist or does not ask that question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
   answer(props: {
     itemId: string;
     userId: string;
@@ -34,14 +36,10 @@ export interface AgentQuestionAnswering {
 }
 
 export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering {
-  private readonly questions: Pick<
-    AgentQuestionRepository,
-    'findForNeedsYouItem' | 'answer'
-  >;
-  private readonly items: Pick<
-    NeedsYouItemRepository,
-    'findAgentItem' | 'resolveItem'
-  >;
+  private readonly questions: Pick<AgentQuestionRepository, 'answer'>;
+  private readonly links: Pick<AgentQuestionLinkRepository, 'findLinked'>;
+  private readonly items: Pick<NeedsYouItemRepository, 'findAgentItem'>;
+  private readonly settlement: AgentQuestionSettlementRepository;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly liveEvents: LiveEvents;
 
@@ -50,7 +48,9 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
   ) {
     const parsed = publishingAgentQuestionAnsweringPropsSchema.parse(props);
     this.questions = parsed.questions;
+    this.links = parsed.links;
     this.items = parsed.items;
+    this.settlement = parsed.settlement;
     this.principals = parsed.principals;
     this.liveEvents = parsed.liveEvents;
   }
@@ -70,7 +70,10 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
       throw new QuestionNotYoursError();
     }
 
-    const question = await this.questions.findForNeedsYouItem(item.id);
+    const question = await this.links.findLinked({
+      id: props.request.questionId,
+      needsYouItemId: item.id,
+    });
     if (question === null) {
       throw new QuestionNotFoundError();
     }
@@ -98,17 +101,6 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     return envelope;
   }
 
-  private async resolveWhenNothingIsAsked(
-    item: AgentNeedsYouItem,
-  ): Promise<AgentNeedsYouItem[]> {
-    if (item.resolvedAt !== null) return [];
-
-    const shown = await this.questions.findForNeedsYouItem(item.id);
-    if (shown?.status === 'open') return [];
-
-    return this.items.resolveItem({ id: item.id, reason: 'answered' });
-  }
-
   /** Tells the owner the question closed, and resolves the item the answer was given under once it is still unresolved and no other question linked to it is open. The answer is already stored, so a failure here is logged and not raised. */
   private async settle(props: {
     item: AgentNeedsYouItem;
@@ -116,7 +108,9 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     envelope: AgentAnswer;
   }): Promise<void> {
     try {
-      const resolved = await this.resolveWhenNothingIsAsked(props.item);
+      const resolved = await this.settlement.resolveWhenNothingIsAsked(
+        props.item,
+      );
       const audience = { kind: 'person', userId: props.userId } as const;
 
       for (const item of resolved) {

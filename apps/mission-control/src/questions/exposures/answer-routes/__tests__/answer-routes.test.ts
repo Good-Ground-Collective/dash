@@ -8,7 +8,7 @@ let served: QuestionsHarness;
 let questionId: string;
 let itemId: string;
 
-const dashChoice = JSON.stringify({ answers: [{ selected: ['In memory'] }] });
+let dashChoice: string;
 
 beforeEach(async () => {
   served = await QuestionsHarness.start();
@@ -17,6 +17,7 @@ beforeEach(async () => {
   await served.deliverAsBench([message]);
   questionId = message.id;
   itemId = await served.itemOf(questionId);
+  dashChoice = AgentQuestionFixtures.answerBody(questionId);
 });
 
 afterEach(async () => {
@@ -73,6 +74,7 @@ describe('POST /api/needs-you/:id/answer answering', () => {
     const response = await served.answer({
       itemId,
       payload: JSON.stringify({
+        questionId,
         answers: [{ selected: [], other: 'Use Redis' }],
       }),
     });
@@ -90,7 +92,7 @@ describe('POST /api/needs-you/:id/answer a closed question', () => {
 
     const second = await served.answer({
       itemId,
-      payload: JSON.stringify({ answers: [{ selected: ['On disk'] }] }),
+      payload: AgentQuestionFixtures.answerBody(questionId, ['On disk']),
     });
 
     expect(second).toMatchObject({
@@ -178,7 +180,7 @@ describe('POST /api/needs-you/:id/answer a question that cannot be answered', ()
   ])('answers 400 for %s and leaves the question open', async (_, body) => {
     const response = await served.answer({
       itemId,
-      payload: JSON.stringify(body),
+      payload: JSON.stringify({ questionId, ...body }),
     });
 
     expect(response.statusCode).toBe(400);
@@ -269,7 +271,10 @@ describe('POST /api/needs-you/:id/answer a session with several questions', () =
     await served.deliverAsBench([newest]);
     served.published.length = 0;
 
-    const first = await served.answer({ itemId, payload: dashChoice });
+    const first = await served.answer({
+      itemId,
+      payload: AgentQuestionFixtures.answerBody(newest.id),
+    });
 
     expect(first.statusCode).toBe(200);
     expect(await served.openNeedsYou()).toMatchObject([

@@ -24,6 +24,14 @@ import {
   DrizzleAgentQuestionIntakeRepository,
 } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
 import {
+  type AgentQuestionSettlementRepository,
+  DrizzleAgentQuestionSettlementRepository,
+} from '#src/questions/repositories/agent-question-settlement/agent-question-settlement-repository.ts';
+import {
+  type AgentQuestionLinkRepository,
+  DrizzleAgentQuestionLinkRepository,
+} from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
+import {
   type AgentQuestionRepository,
   DrizzleAgentQuestionRepository,
 } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
@@ -35,10 +43,10 @@ const questionsModulePropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  questions:
-    z.custom<Pick<AgentQuestionRepository, 'findForNeedsYouItem' | 'answer'>>(),
-  items:
-    z.custom<Pick<NeedsYouItemRepository, 'findAgentItem' | 'resolveItem'>>(),
+  questions: z.custom<Pick<AgentQuestionRepository, 'answer'>>(),
+  links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
+  items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
+  settlement: z.custom<AgentQuestionSettlementRepository>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   webOrigins: z.array(z.string()).readonly(),
 });
@@ -65,7 +73,9 @@ export class QuestionsModule implements HttpModule {
     const answerRoutes = new AnswerRoutes({
       answering: new PublishingAgentQuestionAnswering({
         questions: props.questions,
+        links: props.links,
         items: props.items,
+        settlement: props.settlement,
         principals: props.principals,
         liveEvents: props.liveEvents,
       }),
@@ -88,16 +98,25 @@ export class QuestionsModule implements HttpModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
     const items = new DrizzleNeedsYouItemRepository({ database });
+    const questionItems = new DrizzleNeedsYouItemQuestions({ database });
+    const links = new DrizzleAgentQuestionLinkRepository({ database });
     return new QuestionsModule({
       authentication: props.auth.agentAuthentication,
       intake: new DrizzleAgentQuestionIntakeRepository({
         database,
         questions,
         items,
-        questionItems: new DrizzleNeedsYouItemQuestions({ database }),
+        questionItems,
       }),
       questions,
+      links,
       items,
+      settlement: new DrizzleAgentQuestionSettlementRepository({
+        database,
+        questions: links,
+        items,
+        questionItems,
+      }),
       identity: props.auth.identity,
       webOrigins: props.config.corsOrigins,
       liveEvents: props.liveEvents,

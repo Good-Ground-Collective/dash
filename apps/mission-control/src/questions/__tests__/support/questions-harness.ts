@@ -20,6 +20,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
+import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 
@@ -253,7 +254,12 @@ export class QuestionsHarness {
           liveEvents,
           principals: accounts.repository,
           questions,
+          links: questions,
           items: needsYouItems,
+          settlement: new InMemoryAgentQuestionSettlement({
+            questions,
+            items: needsYouItems,
+          }),
           identity: accounts.auth.identity,
           webOrigins: [harnessWebOrigin],
         }),

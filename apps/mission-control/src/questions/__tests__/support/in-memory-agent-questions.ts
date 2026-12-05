@@ -10,13 +10,16 @@ import type {
   RecordQuestionResult,
 } from '#src/questions/contracts/agent-question-results.ts';
 import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import {
   agentQuestionClaimLimit,
   type AgentQuestionRepository,
 } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
 /** Agent questions held in memory, with the same rules as the Postgres repository. */
-export class InMemoryAgentQuestions implements AgentQuestionRepository {
+export class InMemoryAgentQuestions
+  implements AgentQuestionRepository, AgentQuestionLinkRepository
+{
   private readonly stored = new Map<string, AgentQuestionRecord>();
 
   size(): number {
@@ -84,6 +87,24 @@ export class InMemoryAgentQuestions implements AgentQuestionRepository {
       .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
     return (
       linked.find((question) => question.status === 'open') ?? linked[0] ?? null
+    );
+  }
+
+  async findLinked(props: {
+    id: string;
+    needsYouItemId: string;
+  }): Promise<AgentQuestionRecord | null> {
+    const question = this.stored.get(props.id);
+    return question?.needsYouItemId === props.needsYouItemId ? question : null;
+  }
+
+  async hasOpenForNeedsYouItem(props: {
+    needsYouItemId: string;
+  }): Promise<boolean> {
+    return [...this.stored.values()].some(
+      (question) =>
+        question.needsYouItemId === props.needsYouItemId &&
+        question.status === 'open',
     );
   }
 
