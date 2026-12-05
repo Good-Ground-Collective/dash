@@ -74,9 +74,12 @@ python3 infra/hosts/app/check_standby_ingress.py "$PUBLIC_IPV4" "$PUBLIC_IPV6"
 All six rows must say `OK`. Each connection must present a certificate curl
 trusts for the public hostname and return HTTP 200. Web must return `ok`, and
 the API must report healthy database and workflow checks. The artifact origin
-(`artifacts.doublel.studio`) must present a trusted certificate and answer with
-any HTTP status, because nothing serves content there yet. A timeout, redirect,
-wrong response, or TLS failure returns a nonzero exit status.
+(`artifacts.doublel.studio`) must present a trusted certificate. Its probe
+passes on any HTTP response, including a redirect, and fails only on a
+connection, timeout or TLS error. Until the proxy serves a certificate for that
+name (#675), the two artifact rows fail with a TLS error and the command exits
+nonzero. For the web and API rows, a timeout, redirect, wrong response, or TLS
+failure returns a nonzero exit status.
 
 To stage a standby while the primary serves traffic, install a certificate for
 all three production names on the standby. A separate key can be issued through
