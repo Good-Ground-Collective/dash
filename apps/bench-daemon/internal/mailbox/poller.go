@@ -57,6 +57,9 @@ type Timing struct {
 // the hooks read it. It does what the hooks' relay does for these two calls,
 // so the hook reads one format wherever the bench's mailbox is sent from.
 //
+// When Holding is set the Poller asks only while it is held, as the hooks'
+// relay asks only while it holds the claim.
+//
 // Answers and presence are asked for apart, each on its own pace and with its
 // own trouble: neither waits on the other.
 type Poller struct {
@@ -81,6 +84,11 @@ type Poller struct {
 	RelayLog LogFunc
 
 	Timing Timing
+
+	// Holding, when set, is the claim the Poller asks under: while it is not
+	// held the Poller makes no request and keeps ticking at its usual pace.
+	// Nil means no claim is needed.
+	Holding *Holding
 
 	// Now is the current time. A nil Now means time.Now.
 	Now func() time.Time
@@ -118,6 +126,13 @@ func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context
 	failures := 0
 	rejected := false
 	for {
+		if p.Holding != nil && !p.Holding.Held() {
+			if !sleep(ctx, pace()) {
+				return
+			}
+			continue
+		}
+
 		err := ask(ctx)
 		if ctx.Err() != nil {
 			return

@@ -91,7 +91,7 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
 	s.answers.fetches++
-	if !s.refused(w, r) {
+	if s.refused(w, r) {
 		return
 	}
 
@@ -112,7 +112,7 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAnswerAck(w http.ResponseWriter, r *http.Request) {
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
-	if !s.refused(w, r) {
+	if s.refused(w, r) {
 		return
 	}
 
@@ -144,7 +144,7 @@ func (s *Server) handleAnswerAck(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePresence(w http.ResponseWriter, r *http.Request) {
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
-	if !s.refused(w, r) {
+	if s.refused(w, r) {
 		return
 	}
 
@@ -167,8 +167,8 @@ func (s *Server) handlePresence(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// refused answers a request that must not be served, and is false when it did.
-// The caller holds the answers lock.
+// refused answers a request that must not be served, and is true when it did,
+// so the caller serves nothing more. The caller holds the answers lock.
 func (s *Server) refused(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case s.answers.refusal != 0:
@@ -176,9 +176,9 @@ func (s *Server) refused(w http.ResponseWriter, r *http.Request) bool {
 	case !s.authorized(r):
 		w.WriteHeader(http.StatusForbidden)
 	default:
-		return true
+		return false
 	}
-	return false
+	return true
 }
 
 func questionOf(raw json.RawMessage) string {

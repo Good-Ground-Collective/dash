@@ -57,6 +57,10 @@ type Forwarder struct {
 	// asks for their answers often, and which the agent settled itself.
 	Awaiting *Awaiting
 
+	// Holding, when set, tells whether Run holds Claim, so the Poller asks
+	// Dash only while this process is the sender. Nil signals nothing.
+	Holding *Holding
+
 	// PollInterval is how often a caught-up Forwarder looks for new files.
 	// Zero means one second.
 	PollInterval time.Duration
@@ -84,6 +88,7 @@ func (f *Forwarder) Run(ctx context.Context) error {
 	ignored := map[string]struct{}{}
 	for {
 		holding, err := f.Claim.Acquire(ctx)
+		f.Holding.Set(holding && ctx.Err() == nil)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -151,6 +156,7 @@ func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
 // giveUpClaim lets go of the claim. It uses a context of its own, so the claim
 // is still given up when ctx is what ended Run.
 func (f *Forwarder) giveUpClaim(ctx context.Context) {
+	f.Holding.Set(false)
 	releasing, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
 	if err := f.Claim.Release(releasing); err != nil {

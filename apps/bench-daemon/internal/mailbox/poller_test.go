@@ -142,6 +142,7 @@ func TestPollerWritesAnAnswerIntoTheInboxAndAcknowledgesIt(t *testing.T) {
 	stop := p.run(t)
 
 	waitFor(t, "the acknowledgement", acknowledged(p))
+	waitFor(t, "the question to stop being awaited", func() bool { return !p.awaiting.Any() })
 	stop()
 
 	file := p.inboxFile("s1", firstQuestion)
@@ -517,5 +518,32 @@ func TestPollerStopsWhenTheContextEnds(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run() did not return after its context ended")
+	}
+}
+
+func TestPollerAsksNothingWithoutTheClaimAndResumesWhenItHoldsIt(t *testing.T) {
+	p := newPollerRig(t)
+	holding := &mailbox.Holding{}
+	p.poller.Holding = holding
+	p.run(t)
+
+	time.Sleep(100 * time.Millisecond)
+	if got := p.server.AnswerFetches(); got != 0 {
+		t.Fatalf("asked for answers %d times without the claim, want 0", got)
+	}
+	if got := p.server.PresenceRequests(); len(got) != 0 {
+		t.Fatalf("asked for presence %d times without the claim, want 0", len(got))
+	}
+
+	holding.Set(true)
+	waitFor(t, "answers to be asked for", func() bool { return p.server.AnswerFetches() >= 1 })
+	waitFor(t, "presence to be asked for", func() bool { return len(p.server.PresenceRequests()) >= 1 })
+
+	holding.Set(false)
+	time.Sleep(50 * time.Millisecond)
+	before := p.server.AnswerFetches()
+	time.Sleep(100 * time.Millisecond)
+	if got := p.server.AnswerFetches(); got != before {
+		t.Errorf("answers asked %d more times after the claim was lost, want none", got-before)
 	}
 }

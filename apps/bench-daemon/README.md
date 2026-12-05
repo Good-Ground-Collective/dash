@@ -257,7 +257,11 @@ Beside the mailbox forwarder the daemon carries the answers given in Dash back
 to the agents that asked, and keeps the owner's "I'm away" flag where the hooks
 read it. It does exactly what the hooks' relay does for these two calls (see
 `packages/hooks/README.md`), under the same reporter name and bench key, so the
-hooks read one format wherever the mailbox is sent from.
+hooks read one format wherever the mailbox is sent from. Both calls are made
+only while the daemon holds the single-sender claim (`relay.pid`) that mailbox
+forwarding takes, as the hooks' relay does; while another process holds it the
+daemon fetches, writes and acknowledges nothing and leaves `away.json` alone,
+and it starts asking at its usual pace once it takes the claim.
 
 - **Answers.** `GET /api/agents/<reporterName>/mailbox/answers` every 2 seconds
   while the daemon has delivered at least one `agent.question` (Dash answered

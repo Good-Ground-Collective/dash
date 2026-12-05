@@ -170,7 +170,9 @@ func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.
 // forwarding, and beside it brings the answers back into the session inboxes
 // and caches the owner's "I'm away" flag. The key is read from the keychain for
 // every request. A Daemon with no HooksState or MailboxRoot has nothing to
-// forward. The answers' trouble with Dash never stops the forwarding.
+// forward. The answers and presence are asked for only while this process holds
+// that claim, as the hooks' relay does, so a bench is served by one sender; the
+// answers' trouble with Dash never stops the forwarding.
 func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.Writer) error {
 	if d.HooksState.Root == "" || d.MailboxRoot == "" {
 		return nil
@@ -182,6 +184,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	}
 	reporter := d.reporterName(bench.settings.BenchID)
 	awaiting := &mailbox.Awaiting{}
+	holding := &mailbox.Holding{}
 
 	timing := d.MailboxTiming
 	if timing.MinBackoff == 0 {
@@ -195,6 +198,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		Root:      d.MailboxRoot,
 		AwayCache: d.HooksState.AwayCache(),
 		Awaiting:  awaiting,
+		Holding:   holding,
 		Out:       out,
 		RelayLog:  d.HooksState.WriteRelayLog,
 		Timing:    timing,
@@ -208,6 +212,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 
 	forwarder := &mailbox.Forwarder{
 		Awaiting: awaiting,
+		Holding:  holding,
 		Root:     d.MailboxRoot,
 		Claim:    relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
 		Out:      out,

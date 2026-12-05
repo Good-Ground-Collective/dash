@@ -80,16 +80,20 @@ func (p *Poller) settle(answer standards.AgentAnswerV1) (string, error) {
 		return "", nil
 	}
 
-	if _, err := os.Stat(session); errors.Is(err, fs.ErrNotExist) {
+	_, err = os.Stat(session)
+	if errors.Is(err, fs.ErrNotExist) {
 		p.logRelay("dropped the answer to question %s: session %s has no mailbox folder", questionID, answer.Payload.SessionID)
 		return questionID, nil
-	} else if err != nil {
+	}
+	if err != nil {
 		return "", err
 	}
 
-	if _, err := os.Lstat(file); err == nil {
+	_, err = os.Lstat(file)
+	if err == nil {
 		return questionID, nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
 
