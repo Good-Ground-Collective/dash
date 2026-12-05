@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { z } from 'zod';
@@ -71,6 +72,7 @@ export class DbosWatchdogFixture {
           repository: this.store.needsYou,
           liveEvents: this.liveEvents,
           principals: await ReporterOwners.of(Object.values(reporterIds)),
+          questions: new RecordedSessionQuestions(),
         }),
       }),
     });
@@ -159,6 +161,7 @@ export class DbosWatchdogFixture {
         repository: props.needsYou,
         liveEvents: this.liveEvents,
         principals: await ReporterOwners.of(Object.values(reporterIds)),
+        questions: new RecordedSessionQuestions(),
       }),
     });
     try {

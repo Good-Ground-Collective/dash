@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
@@ -158,6 +159,7 @@ export class SessionSummaryWorkflowsFixture {
         repository: new InMemoryNeedsYouItems(),
         liveEvents: this.liveEvents,
         principals: this.principals,
+        questions: new RecordedSessionQuestions(),
       }),
       summaries: this.workflows,
     });

@@ -17,6 +17,7 @@ import {
   type AgentHeartbeats,
   CallerCheckedAgentHeartbeats,
 } from '#src/agents/services/agent-heartbeats/agent-heartbeats.ts';
+import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { SessionSummaryRequests } from '#src/agents/services/session-summary-requests/session-summary-requests.ts';
 import { PublishingAgentUsageIntake } from '#src/agents/services/agent-usage-intake/agent-usage-intake.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
@@ -37,6 +38,7 @@ const agentsModulePropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   summaries: z.custom<SessionSummaryRequests>(),
+  sessionQuestions: z.custom<SessionQuestions>(),
 });
 
 /**
@@ -60,6 +62,7 @@ export class AgentsModule implements HttpModule, WorkflowModule {
       repository: props.needsYouRepository,
       liveEvents: props.liveEvents,
       principals: props.principals,
+      questions: props.sessionQuestions,
     });
     this.heartbeats = new CallerCheckedAgentHeartbeats({
       repository: props.heartbeatRepository,

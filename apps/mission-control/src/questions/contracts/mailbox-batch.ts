@@ -1,4 +1,7 @@
-import { agentQuestion } from '@good-ground-collective/agentic-communication-standards';
+import {
+  agentAnswer,
+  agentQuestion,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { agentHeartbeatIssueSchema } from '#src/agents/contracts/agent-heartbeat.ts';
@@ -25,17 +28,28 @@ export const mailboxQuestionSchema = agentQuestion.schema.refine(
 
 export type MailboxQuestion = z.output<typeof mailboxQuestionSchema>;
 
+/** An `agent.answer` an agent sends: the question was answered in the terminal or withdrawn. An answer given in Dash travels the other way, and `cancelled` is Dash's to give. */
+export const mailboxAnswerSchema = agentAnswer.schema.extend({
+  payload: agentAnswer.payload.extend({
+    outcome: z.enum(['answered', 'withdrawn']),
+    answeredIn: z.literal('terminal'),
+  }),
+});
+
+export type MailboxAnswer = z.output<typeof mailboxAnswerSchema>;
+
 export const mailboxInvalidReasonSchema = z
-  .enum(['malformed', 'unknown-kind', 'not-yet-supported', 'id-in-use'])
+  .enum(['malformed', 'unknown-kind', 'unknown-question', 'id-in-use'])
   .describe(
-    '`malformed` is not a valid `agent.question`, `unknown-kind` is a kind this route does not take, `not-yet-supported` is a kind it knows but does not take yet, and `id-in-use` is a question id another key already stored.',
+    '`malformed` is not a valid `agent.question` or an `agent.answer` an agent may send, `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, and `id-in-use` is a question id another key already stored.',
   );
 
 export type MailboxInvalidReason = z.infer<typeof mailboxInvalidReasonSchema>;
 
-/** One envelope of a batch, sorted into a question to store or the reason it can't be. */
+/** One envelope of a batch, sorted into a question to store, an answer to apply, or the reason it can't be. */
 export type MailboxItem =
-  | { valid: true; message: MailboxQuestion }
+  | { valid: true; kind: 'question'; message: MailboxQuestion }
+  | { valid: true; kind: 'answer'; message: MailboxAnswer }
   | {
       valid: false;
       reason: MailboxInvalidReason;
@@ -43,6 +57,20 @@ export type MailboxItem =
     };
 
 const envelopeKindSchema = z.object({ kind: z.string() });
+
+/** What an envelope that failed its schema reports. */
+class MailboxMalformed {
+  static item(error: z.ZodError): MailboxItem {
+    return {
+      valid: false,
+      reason: 'malformed',
+      issues: error.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        message: issue.message,
+      })),
+    };
+  }
+}
 
 const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
   const kind = envelopeKindSchema.safeParse(envelope);
@@ -53,8 +81,11 @@ const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
       issues: [{ path: 'kind', message: 'An envelope needs a `kind`.' }],
     };
   }
-  if (kind.data.kind === 'agent.answer') {
-    return { valid: false, reason: 'not-yet-supported', issues: [] };
+  if (kind.data.kind === agentAnswer.kind) {
+    const parsed = mailboxAnswerSchema.safeParse(envelope);
+    return parsed.success
+      ? { valid: true, kind: 'answer', message: parsed.data }
+      : MailboxMalformed.item(parsed.error);
   }
   if (kind.data.kind !== agentQuestion.kind) {
     return { valid: false, reason: 'unknown-kind', issues: [] };
@@ -62,15 +93,8 @@ const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
 
   const parsed = mailboxQuestionSchema.safeParse(envelope);
   return parsed.success
-    ? { valid: true, message: parsed.data }
-    : {
-        valid: false,
-        reason: 'malformed',
-        issues: parsed.error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        })),
-      };
+    ? { valid: true, kind: 'question', message: parsed.data }
+    : MailboxMalformed.item(parsed.error);
 });
 
 export const mailboxBatchSchema = z.object({
@@ -86,10 +110,14 @@ export const mailboxBatchSchema = z.object({
 export const mailboxResultSchema = z.discriminatedUnion('outcome', [
   z
     .object({ outcome: z.literal('created'), questionId: z.uuid() })
-    .describe('Stored for the first time.'),
+    .describe(
+      'A question stored for the first time, or an answer that closed its open question.',
+    ),
   z
     .object({ outcome: z.literal('duplicate'), questionId: z.uuid() })
-    .describe('This key already stored the question.'),
+    .describe(
+      'This key already stored the question, or the answer found the question already closed.',
+    ),
   z
     .object({
       outcome: z.literal('invalid'),

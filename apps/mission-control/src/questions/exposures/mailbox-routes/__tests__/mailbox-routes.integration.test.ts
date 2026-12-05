@@ -61,15 +61,13 @@ describe('POST /api/agents/:reporterName/mailbox results', () => {
     });
   });
 
-  it('accepts agent.answer as a known kind and answers it as not yet supported', async () => {
-    const answer = AgentQuestionFixtures.answerMessage(question().id);
+  it('answers an agent.answer for a question that was never stored as invalid', async () => {
+    const answer = AgentQuestionFixtures.terminalMessage(question().id);
 
     const response = await served.deliverAsBench([answer]);
 
     expect(response.body).toEqual({
-      results: [
-        { outcome: 'invalid', reason: 'not-yet-supported', issues: [] },
-      ],
+      results: [{ outcome: 'invalid', reason: 'unknown-question', issues: [] }],
     });
   });
 });

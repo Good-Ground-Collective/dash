@@ -52,6 +52,7 @@ import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-r
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
 import { PresenceModule } from '#src/presence/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
+import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
@@ -152,6 +153,7 @@ const agents = new AgentsModule({
   liveEvents,
   principals: servicePrincipals,
   summaries: summaries.requests,
+  sessionQuestions: StoredSessionQuestions.on({ database, liveEvents }),
 });
 const benches = new BenchesModule({
   authentication: auth.agentAuthentication,

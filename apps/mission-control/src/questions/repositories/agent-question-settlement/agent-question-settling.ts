@@ -4,6 +4,12 @@ import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 
+/** The item a question was asked under, as far as settling it needs to know. */
+export type SettledItem = Pick<
+  AgentNeedsYouItem,
+  'id' | 'reportedBy' | 'sessionId' | 'agentId'
+>;
+
 /** Resolves the Needs you item an answered question was asked under, when nothing else is asked there. */
 export class AgentQuestionSettling {
   /** Locks the item's session or subagent rows `FOR SHARE`, then the item row `FOR UPDATE`, reads it again under that lock, and resolves it as answered only while it is unresolved and no question linked to it is open. Answers the items it resolved. The item lock is the one intake takes before linking a question, so a question linked first is seen here and one that comes after finds the item resolved. Runs on `transaction` when given. */
@@ -11,7 +17,7 @@ export class AgentQuestionSettling {
     items: Pick<NeedsYouItemRepository, 'lockParent' | 'resolveItem'>;
     questionItems: Pick<NeedsYouItemQuestions, 'lockItem'>;
     questions: Pick<AgentQuestionLinkRepository, 'hasOpenForNeedsYouItem'>;
-    item: AgentNeedsYouItem;
+    item: SettledItem;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]> {
     const { items, questionItems, questions, item, transaction } = props;
