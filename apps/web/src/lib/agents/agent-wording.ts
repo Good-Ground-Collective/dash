@@ -3,6 +3,8 @@ import type {
   AgentLiveness,
   AgentStatus,
 } from '#lib/agents/agent-session-contracts.ts';
+import { QuestionWording } from '#lib/questions/question-wording.ts';
+import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import type { knownHarnesses } from '@good-ground-collective/agentic-communication-standards';
 
 export type AgentTone = 'ok' | 'warn' | 'bad' | 'muted';
@@ -129,6 +131,28 @@ export class AgentWording {
   /** “30 minutes”, “2 hours”: whole hours from two hours up. */
   static duration(minutes: number): string {
     return minutes >= 120 ? `${minutes / 60} hours` : `${minutes} minutes`;
+  }
+
+  /** “Asks: Which layout?”, the first question the agent put. */
+  static asking(ask: NeedsYouAsk): string {
+    return `Asks: ${ask.questions[0]?.question ?? ''}`;
+  }
+
+  /** “2 questions · asked 4m ago”. */
+  static askedLine(props: {
+    ask: NeedsYouAsk;
+    openedAt: Date;
+    now: Date;
+  }): string {
+    const count = props.ask.questions.length;
+    const questions = `${count} ${count === 1 ? 'question' : 'questions'}`;
+    return `${questions} · ${QuestionWording.asked(props)}`;
+  }
+
+  /** What an orchestrator that is still working says while it waits on an answer. */
+  static stillWorking(subagents: number): string {
+    if (subagents === 0) return 'Still working';
+    return `Still working · ${subagents} ${subagents === 1 ? 'subagent' : 'subagents'}`;
   }
 
   /** What failed, as the agent reported it. */

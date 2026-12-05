@@ -43,9 +43,16 @@ export class SampleNeedsYouItems {
     context?: string;
     links?: NeedsYouAsk['links'];
     questions?: NeedsYouAsk['questions'];
+    sessionId?: string;
+    reportedBy?: string;
+    agentId?: string | null;
   }): AgentNeedsYouItem & { ask: NeedsYouAsk } {
+    const base = SampleNeedsYouItems.open(props);
     return {
-      ...SampleNeedsYouItems.open(props),
+      ...base,
+      sessionId: props.sessionId ?? base.sessionId,
+      reportedBy: props.reportedBy ?? base.reportedBy,
+      agentId: props.agentId === undefined ? base.agentId : props.agentId,
       ask: {
         context: props.context ?? 'Two calls before I build the list.',
         links: props.links,

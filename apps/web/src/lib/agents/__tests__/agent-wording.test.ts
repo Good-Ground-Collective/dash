@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SampleAgentSessions } from '#lib/agents/__tests__/support/sample-agent-sessions.ts';
 import { AgentWording } from '#lib/agents/agent-wording.ts';
+import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
 const { activity } = SampleAgentSessions;
 
@@ -104,5 +105,40 @@ describe('AgentWording.stateChip', () => {
       note: null,
     });
     expect(AgentWording.stateChip(null, 'live').label).toBe('Subagents only');
+  });
+});
+
+describe('AgentWording for a session waiting on a question', () => {
+  const openedAt = new Date('2026-11-27T11:56:00.000Z');
+  const now = new Date('2026-11-27T12:00:00.000Z');
+  const ask = SampleNeedsYouItems.question({
+    id: 'b0000000-0000-4000-8000-000000000001',
+    openedAt: openedAt.toISOString(),
+  }).ask;
+
+  it('puts the first question after “Asks:”', () => {
+    expect(AgentWording.asking(ask)).toBe('Asks: Which layout?');
+  });
+
+  it('counts the questions and says how long ago they were asked', () => {
+    const [question] = ask.questions;
+    if (question === undefined) throw new Error('the sample asks a question');
+
+    expect(AgentWording.askedLine({ ask, openedAt, now })).toBe(
+      '1 question · asked 4m ago',
+    );
+    expect(
+      AgentWording.askedLine({
+        ask: { ...ask, questions: [question, question] },
+        openedAt,
+        now,
+      }),
+    ).toBe('2 questions · asked 4m ago');
+  });
+
+  it('says an orchestrator is still working, with its subagents when it has them', () => {
+    expect(AgentWording.stillWorking(0)).toBe('Still working');
+    expect(AgentWording.stillWorking(1)).toBe('Still working · 1 subagent');
+    expect(AgentWording.stillWorking(2)).toBe('Still working · 2 subagents');
   });
 });

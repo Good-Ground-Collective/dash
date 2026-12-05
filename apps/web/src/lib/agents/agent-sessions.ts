@@ -7,11 +7,19 @@ import type {
   Subagent,
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentSessionActivity } from '#lib/agents/agent-session-activity.ts';
+import type { AnswerableNeedsYouItem } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 /** How many sessions are working and how many have gone quiet. What needs the person is the Needs you selection's to say, because it spans more than sessions. */
 export interface AgentStats {
   active: number;
   staleOrLost: number;
+}
+
+/** The page's one-line count: sessions at work, sessions waiting on the person, and live sessions that are idle. */
+export interface AgentSummary {
+  working: number;
+  waitingOnYou: number;
+  idle: number;
 }
 
 /** The sessions on the Agents page. Each `agent.session.updated` row folds into its session, so a subagent never becomes a session of its own. */
@@ -35,6 +43,22 @@ export class AgentSessions {
       staleOrLost: this.list.filter(
         (session) => AgentSessionActivity.liveness(session) !== 'live',
       ).length,
+    };
+  }
+
+  summary(waiting: readonly AnswerableNeedsYouItem[]): AgentSummary {
+    const active = this.list.filter((session) =>
+      AgentSessionActivity.isActive(session),
+    );
+    const idle = active.filter(
+      (session) => AgentSessionActivity.status(session) === 'waiting',
+    ).length;
+    return {
+      working: active.length - idle,
+      waitingOnYou: this.list.filter(
+        (session) => AgentSessionActivity.waitingOn(session, waiting) !== null,
+      ).length,
+      idle,
     };
   }
 

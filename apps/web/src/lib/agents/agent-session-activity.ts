@@ -4,6 +4,7 @@ import type {
   AgentSession,
   AgentStatus,
 } from '#lib/agents/agent-session-contracts.ts';
+import type { AnswerableNeedsYouItem } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 const endedStatuses: readonly AgentStatus[] = ['complete', 'failed', 'error'];
 
@@ -59,5 +60,14 @@ export class AgentSessionActivity {
       (activity) =>
         activity.question !== null || activity.status === 'question',
     );
+  }
+
+  /** The open question a session or any of its subagents is waiting on, matched by reporter and session; the first of `items` when several are open. `null` when none is. */
+  static waitingOn(
+    session: AgentSession,
+    items: readonly AnswerableNeedsYouItem[],
+  ): AnswerableNeedsYouItem | null {
+    const key = AgentSessionActivity.key(session);
+    return items.find((item) => AgentSessionActivity.key(item) === key) ?? null;
   }
 }

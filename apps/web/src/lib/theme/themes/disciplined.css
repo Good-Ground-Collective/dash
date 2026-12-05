@@ -143,6 +143,14 @@
   background: transparent;
 }
 
+:root[data-theme='disciplined']
+  [data-part='waiting-on-you']
+  .pill[data-tone='warn'] {
+  border-color: var(--warn);
+  background: var(--warn-surface);
+  color: var(--warn);
+}
+
 :root[data-theme='disciplined'] .avatar {
   border: var(--border-hairline) solid var(--line);
   font-family: var(--font-display);
