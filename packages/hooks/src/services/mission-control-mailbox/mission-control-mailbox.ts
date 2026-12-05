@@ -13,6 +13,7 @@ import {
 } from '#src/services/mission-control-mailbox/answer-exchange.js';
 import {
   type PresenceReading,
+  type PresenceState,
   presenceSchema,
 } from '#src/services/mission-control-mailbox/presence-reading.js';
 import {
@@ -132,6 +133,26 @@ export class MissionControlMailbox {
       ...parsed.data,
       etag: response.headers.get('etag') ?? undefined,
     };
+  }
+
+  /** Sets the owner's "I'm away" flag and returns what Mission Control now holds. Fails as `send` does. */
+  async setPresence(away: boolean): Promise<PresenceState> {
+    const response = await this.request(this.config.presenceUrl, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ away }),
+    });
+    await MissionControlMailbox.requireOk(response);
+
+    const parsed = presenceSchema.safeParse(
+      await response.json().catch(() => undefined),
+    );
+    if (!parsed.success) {
+      throw new MissionControlUnavailableError({
+        detail: 'its answer did not say whether the owner is away',
+      });
+    }
+    return parsed.data;
   }
 
   private async request(

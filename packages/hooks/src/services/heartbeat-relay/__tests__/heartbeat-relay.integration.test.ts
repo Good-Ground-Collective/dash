@@ -326,8 +326,8 @@ describe('OutboxHeartbeatRelay presence', () => {
     const running = TestRelay.start();
     await FakeTimers.fire(running, 20);
 
-    expect(ingest.presenceRequests[0]).toBeUndefined();
-    expect(ingest.presenceRequests[1]).toMatch(/^"presence-/);
+    expect(ingest.presenceRoute.requests[0]).toBeUndefined();
+    expect(ingest.presenceRoute.requests[1]).toMatch(/^"presence-/);
     expect(await RelayFixture.awayCache()).toMatchObject({
       away: true,
       updatedAt: '2026-12-04T10:00:00.000Z',
@@ -344,7 +344,7 @@ describe('OutboxHeartbeatRelay presence', () => {
   it('polls presence, and no answers, with no question open', async () => {
     expect(await TestRelay.run()).toBe('drained');
 
-    expect(ingest.presenceRequests.length).toBeGreaterThan(0);
+    expect(ingest.presenceRoute.requests.length).toBeGreaterThan(0);
     expect(ingest.answerPolls).toBe(0);
     expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
   });

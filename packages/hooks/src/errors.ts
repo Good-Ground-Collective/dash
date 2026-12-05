@@ -239,6 +239,27 @@ export class UnreadableMetricsExportError extends Error {
   }
 }
 
+/** `dash-hooks away` was run with anything but `on`, `off` or nothing. */
+export class AwayUsageError extends Error {
+  override name = 'AwayUsageError';
+
+  constructor() {
+    super('Usage: dash-hooks away [on|off]');
+  }
+}
+
+/** `dash-hooks away` could not read the flag from Mission Control and the cache has no usable copy. */
+export class AwayUnknownError extends Error {
+  override name = 'AwayUnknownError';
+
+  constructor(props: { cause: unknown }) {
+    super(
+      'Mission Control could not be reached and there is no cached "I\'m away" flag',
+      { cause: props.cause },
+    );
+  }
+}
+
 /** `dash-hooks await` was run without a question ID that is a UUID, or with a timeout that is not a positive number of seconds. */
 export class AwaitUsageError extends Error {
   override name = 'AwaitUsageError';

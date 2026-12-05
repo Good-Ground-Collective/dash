@@ -8,6 +8,8 @@ import { text } from 'node:stream/consumers';
 
 import { z } from 'zod';
 
+import { FakePresenceRoute } from '#src/__tests__/support/fake-presence/fake-presence-route.js';
+
 const batchSchema = z.object({
   heartbeats: z.array(
     z.looseObject({
@@ -19,11 +21,6 @@ const batchSchema = z.object({
 const mailboxBodySchema = z.object({
   messages: z.array(z.looseObject({ id: z.string() })),
 });
-
-interface FakePresence {
-  away: boolean;
-  updatedAt: string | null;
-}
 
 const namedAnswerSchema = z.looseObject({
   payload: z.looseObject({ questionId: z.string() }),
@@ -49,19 +46,16 @@ export class FakeIngest {
   readonly invalidMailboxIds = new Map<string, string>();
   readonly acked: string[] = [];
   readonly ackBatches: string[][] = [];
-  readonly presenceRequests: (string | undefined)[] = [];
+  readonly presenceRoute = new FakePresenceRoute();
   mailboxStatus: number | undefined;
   answersStatus: number | undefined;
-  presenceStatus: number | undefined;
   answers: object[] = [];
   answerPolls = 0;
-  presence: FakePresence = { away: false, updatedAt: null };
   mode: FakeIngestMode = 'up';
   refusalStatus: 401 | 403 = 401;
   requests = 0;
   sent = 0;
 
-  private presenceVersion = 1;
   private server: Server;
   private hung: (() => void) | undefined;
   private readonly hangs: Promise<void>;
@@ -129,8 +123,7 @@ export class FakeIngest {
 
   /** Changes the owner's flag, so the next presence request gets a new `ETag`. */
   setAway(away: boolean): void {
-    this.presence = { away, updatedAt: '2026-12-04T10:00:00.000Z' };
-    this.presenceVersion += 1;
+    this.presenceRoute.set(away);
   }
 
   seqs(): number[] {
@@ -157,7 +150,9 @@ export class FakeIngest {
   ): Promise<void> {
     const base = `/api/agents/${FakeIngest.REPORTER}`;
     if (request.url === `${base}/presence`) {
-      this.handlePresence(request, response);
+      await this.presenceRoute.handle(request, response, (failWith) =>
+        this.authenticate(request, response, failWith),
+      );
       return;
     }
     if (request.url === `${base}/mailbox/answers`) {
@@ -229,24 +224,6 @@ export class FakeIngest {
 
   private authorize(request: IncomingMessage, response: ServerResponse) {
     return this.authenticate(request, response, this.answersStatus);
-  }
-
-  private handlePresence(
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): void {
-    this.presenceRequests.push(request.headers['if-none-match']);
-    if (!this.authenticate(request, response, this.presenceStatus)) {
-      return;
-    }
-    const etag = `"presence-${this.presenceVersion}"`;
-    if (request.headers['if-none-match'] === etag) {
-      response.writeHead(304, { etag }).end();
-      return;
-    }
-    response
-      .writeHead(200, { 'content-type': 'application/json', etag })
-      .end(JSON.stringify(this.presence));
   }
 
   private handleAnswers(
