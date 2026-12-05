@@ -58,7 +58,7 @@ Add `--filter <package>` to run a task in one package, for example `pnpm turbo r
 
 ## Web app
 
-`apps/web` is SvelteKit with adapter-node. Start it with `pnpm --filter @dash/web dev`. It calls Mission Control at `API_BASE_URL` (default `https://api.dash.doublel.studio`); set it to a local Mission Control, for example `API_BASE_URL=http://localhost:3000`. The shell renders without Mission Control.
+`apps/web` is SvelteKit with adapter-node. Start it with `pnpm --filter @dash/web dev`. It calls Mission Control at `API_BASE_URL` (default `https://dash.doublel.studio/mc`); set it to a local Mission Control, for example `API_BASE_URL=http://localhost:3000`. The shell renders without Mission Control.
 
 The theme comes from the `dash-theme` and `dash-mode` cookies (`characters`; `light` or `dark`), applied to `<html>` during server rendering. Theme tokens live in `apps/web/src/lib/theme/`. Components take colour, type, spacing, radius and shadow from those custom properties.
 
@@ -108,7 +108,7 @@ Each module under `src/` is a folder with a `module.ts`, and its routes register
 
 `src/auth` runs [Better Auth](https://www.better-auth.com) under `/api/auth`, stored in Postgres through Drizzle. Better Auth's `user` table holds every principal, and its `kind` column says what it is: `user` for a person, `service` for a bench or agent. A service principal has a `service_profile` row naming its owner, gets a synthetic `svc-<id>@service.invalid` email and can't hold a web session or register a passkey.
 
-Sessions last 30 days and slide forward once a day old. The session cookie is HttpOnly and SameSite=Lax. In production it is also Secure and set on `dash.doublel.studio`, so the web app's server can read it. Locally it is host-only and works over plain http. Origins in the CORS allowlist are Better Auth's trusted origins.
+Sessions last 30 days and slide forward once a day old. The session cookie is HttpOnly and SameSite=Lax. In production it is also Secure and named `__Host-better-auth.session_token` with `Path=/` and no `Domain`, so only `dash.doublel.studio` can set it and no other host under `doublel.studio` can shadow it. Mission Control is reached on that same host under `/mc`, which is how the web app's server and the browser both send it. Locally it is `better-auth.session_token`, host-only, and works over plain http. Origins in the CORS allowlist are Better Auth's trusted origins.
 
 People sign in only with passkeys. The relying party is the web app: RP ID `dash.doublel.studio` and origin `https://dash.doublel.studio` in production, `localhost` and `DEV_WEB_ORIGIN` locally. Adding, renaming or removing a passkey needs a passkey sign-in from the last 15 minutes, and nobody can remove their last passkey.
 
@@ -124,7 +124,7 @@ There's no email fallback. Someone who has lost every passkey gets back in with 
 - **Logs.** Passkey registration sends a setup or recovery enrolment as `?context=`, so Mission Control logs request paths without their query strings. kamal-proxy's access log on `dash-app` still records full URLs, query strings included, so an unspent enrolment can be read there until it expires (10 or 15 minutes). Only someone with host access can read that log, and they can already run the break-glass command.
 - **Break glass.** `dash admin recover <email>`, run in the Mission Control container, prints a link to `/recover/passkey` on the web app that registers a new passkey for that person. It works once and expires after 15 minutes. Shell access to `dash-app` over the tailnet is the root of trust, so the command needs no other proof. See [Deploying by hand](#deploying-by-hand) for how to run it. Locally, `pnpm dash admin recover <email>` runs it against the Compose database.
 
-`BETTER_AUTH_SECRET` (at least 32 characters, for example from `openssl rand -base64 32`) signs the cookies, and `BETTER_AUTH_URL` is Mission Control's public origin. `.env.example` has a placeholder secret for local use only, and production refuses it. In production `BETTER_AUTH_URL` must be https and on `dash.doublel.studio` or a subdomain, or browsers would drop the session cookie.
+`BETTER_AUTH_SECRET` (at least 32 characters, for example from `openssl rand -base64 32`) signs the cookies, and `BETTER_AUTH_URL` is Mission Control's public address, an origin plus the `/mc` path prefix kamal-proxy strips. `.env.example` has a placeholder secret for local use only, and production refuses it. In production `BETTER_AUTH_URL` must be https and on `dash.doublel.studio` itself, because the host-only session cookie belongs to that one host.
 
 Mission Control's tests don't need Postgres, and CI runs none: auth tests use Better Auth's memory adapter, and repositories are tested through in-memory fakes. Behaviour that lives in Postgres (transactions, foreign keys, check constraints) is checked by hand against the Compose database when a migration changes it.
 
@@ -197,7 +197,7 @@ Dash's Needs you count is what Mission Control holds open for a person, less the
 
 ## Deploys
 
-Production is one Linode box, `dash-app`, running both apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio` and Mission Control at `https://api.dash.doublel.studio`. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `deploy`, an unprivileged user with no sudo and no password that the CI key alone can log in as (see [`infra/hosts/app`](infra/hosts/app/README.md)).
+Production is one Linode box, `dash-app`, running both apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio` and Mission Control on the same host at `https://dash.doublel.studio/mc`, where kamal-proxy routes the `/mc` path prefix to it and strips the prefix. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `deploy`, an unprivileged user with no sudo and no password that the CI key alone can log in as (see [`infra/hosts/app`](infra/hosts/app/README.md)).
 
 Images live on GHCR as `ghcr.io/good-ground-collective/dash-web` and `ghcr.io/good-ground-collective/dash-mission-control`, tagged with the commit SHA and, when CI releases them, with the version (`v1.2.0`). They are built for linux/amd64 with Node 24 slim, run as the `node` user, and get the GitHub Packages token only as a BuildKit secret in a build stage that never ships. `bin/image` builds an app's image, then runs `bin/image-secret-scan`, which fails if the image history, config or filesystem holds a token, a private key, a `.npmrc` or `.env` file, or the value of any production secret. Only then does `--push` publish it, with one more tag per `--tag`. Each image carries `APP_VERSION` (the first `--tag`, or `dev`) and `APP_COMMIT` (the commit SHA) as runtime environment: the web app shows them in the account menu and Mission Control adds them to `/healthz`. `bin/test-image-secret-scan` checks the scan itself against a canary image with planted credentials.
 

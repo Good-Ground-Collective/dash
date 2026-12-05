@@ -18,6 +18,17 @@ describe('ConnectPaths', () => {
     });
   });
 
+  it('keeps a proxy path prefix in the callback the provider is sent back to', () => {
+    const paths = new ConnectPaths({
+      provider: 'github',
+      baseUrl: 'https://dash.doublel.studio/mc',
+    });
+
+    expect(paths.callbackUrl).toBe(
+      'https://dash.doublel.studio/mc/integrations/github/callback',
+    );
+  });
+
   it.each([
     { provider: 'github', baseUrl: 'not a url' },
     { provider: 'github', baseUrl: 'ftp://api.example.com' },

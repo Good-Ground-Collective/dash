@@ -9,10 +9,10 @@ export const variables = defineEnvVars({
   API_BASE_URL: {
     public: true,
     schema: missionControlBaseUrlSchema.default(
-      'https://api.dash.doublel.studio',
+      'https://dash.doublel.studio/mc',
     ),
     description:
-      'Base URL of Mission Control. The browser and server-side rendering both call it.',
+      "Base URL of Mission Control, which the proxy serves under `/mc` on the web app's host so the host-only session cookie reaches it. The browser and server-side rendering both call it.",
   },
   APP_VERSION: {
     schema: optionalValidator,

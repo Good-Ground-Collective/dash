@@ -58,7 +58,10 @@ import type { WebhookEventRegistry } from '#src/connections/services/webhook-eve
 import { DbosWebhookRetention } from '#src/connections/services/webhook-retention/webhook-retention.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
-import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
+import {
+  publicBaseUrlSchema,
+  webOriginSchema,
+} from '#src/platform/definitions/config/app-config.ts';
 
 const connectionsModulePropsSchema = z.object({
   registry: z.custom<IntegrationRegistry>(),
@@ -134,7 +137,7 @@ const connectionsModulePropsSchema = z.object({
     .describe(
       'Where the GitHub Projects followed on each connection are kept, and who is told when they change. Null leaves the Project follow routes off.',
     ),
-  baseUrl: webOriginSchema,
+  baseUrl: publicBaseUrlSchema,
   webOrigin: webOriginSchema,
   listeners: z
     .array(z.custom<ConnectListener>())
