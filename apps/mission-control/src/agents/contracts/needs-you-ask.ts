@@ -10,6 +10,9 @@ export const needsYouAskSchema = agentQuestion.payload
       .describe(
         'The id of the `agent.question` message, which an answer names.',
       ),
+    openedAt: z.iso
+      .datetime({ offset: true })
+      .describe('When the agent asked this question.'),
   });
 
 export type NeedsYouAsk = z.infer<typeof needsYouAskSchema>;

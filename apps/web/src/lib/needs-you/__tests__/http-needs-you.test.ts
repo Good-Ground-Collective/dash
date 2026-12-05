@@ -95,6 +95,7 @@ describe('HttpNeedsYou asks', () => {
       ],
       blocking: true,
       questionId: 'c0000000-0000-4000-8000-000000000001',
+      openedAt: '2026-11-27T12:03:00.000Z',
     };
     const needsYou = new HttpNeedsYou({
       baseUrl: 'https://api.example.test/mc',
@@ -111,6 +112,9 @@ describe('HttpNeedsYou asks', () => {
     });
     expect(item).toMatchObject({
       asks: [{ questions: [{ multiSelect: false, recommended: 'Table' }] }],
+    });
+    expect(item).toMatchObject({
+      asks: [{ openedAt: new Date('2026-11-27T12:03:00.000Z') }],
     });
   });
 });
@@ -237,6 +241,7 @@ describe('LiveNeedsYou dismissing a mention over HTTP', () => {
       }),
       reads: needsYou,
       dismissals: needsYou,
+      answers: needsYou,
     });
 
     await expect(feed.dismissMention(mentioned)).rejects.toBeInstanceOf(

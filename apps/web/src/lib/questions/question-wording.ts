@@ -24,7 +24,7 @@ export class QuestionWording {
     return `asked ${Math.floor(elapsed / day)}d ago`;
   }
 
-  /** “claude-code · studio-mini · asked 4m ago”, leaving out what the item's session has not reported. The age is the item's, as a question carries no time of its own. */
+  /** “claude-code · studio-mini · asked 4m ago”, leaving out what the item's session has not reported. The age is the question's own, as an item can carry several questions asked at different times. */
   static byline(props: { question: OpenQuestion; now: Date }): string {
     const { item } = props.question;
     const { now } = props;
@@ -33,7 +33,7 @@ export class QuestionWording {
       item.where === null
         ? undefined
         : (item.where.machine ?? item.where.benchId),
-      QuestionWording.asked({ openedAt: item.openedAt, now }),
+      QuestionWording.asked({ openedAt: props.question.ask.openedAt, now }),
     ]
       .filter((part): part is string => part !== undefined && part !== null)
       .join(' · ');
@@ -76,21 +76,39 @@ export class QuestionWording {
     return multiSelect ? 'Pick any' : null;
   }
 
-  /** The preview shown beside a single-choice question's options: the recommended option's, else the first option's. `null` when that option has none, or the question takes several answers. */
-  static preview(question: NeedsYouAskQuestion): string | null {
-    return QuestionWording.previewed(question)?.preview ?? null;
+  /** The preview shown beside a single-choice question's options: the option picked, else the recommended option's, else the first option's. `null` when that option has none, or the question takes several answers. `picked` holds option positions, as repeated labels cannot name an option. */
+  static preview(
+    question: NeedsYouAskQuestion,
+    picked: readonly number[] = [],
+  ): string | null {
+    return QuestionWording.previewed(question, picked)?.preview ?? null;
   }
 
   /** The label of the option whose preview `preview` returns, `null` when there is none. */
-  static previewOption(question: NeedsYouAskQuestion): string | null {
-    const shown = QuestionWording.previewed(question);
+  static previewOption(
+    question: NeedsYouAskQuestion,
+    picked: readonly number[] = [],
+  ): string | null {
+    const shown = QuestionWording.previewed(question, picked);
     return shown?.preview === undefined ? null : shown.label;
+  }
+
+  /** Whether the options are exactly a yes and a no, which a card shows as one quick row of two buttons. */
+  static isYesNo(question: NeedsYouAskQuestion): boolean {
+    if (question.multiSelect || question.options.length !== 2) return false;
+    const labels = question.options.map((option) =>
+      option.label.trim().toLowerCase(),
+    );
+    return labels.includes('yes') && labels.includes('no');
   }
 
   private static previewed(
     question: NeedsYouAskQuestion,
+    picked: readonly number[],
   ): NeedsYouAskQuestion['options'][number] | undefined {
     if (question.multiSelect) return undefined;
+    const [first] = picked;
+    if (first !== undefined) return question.options[first];
     return (
       question.options.find(
         (option) => option.label === question.recommended,

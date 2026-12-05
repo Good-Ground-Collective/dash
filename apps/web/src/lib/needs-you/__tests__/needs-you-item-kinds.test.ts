@@ -65,6 +65,7 @@ class RenderedRow {
       lostSession: () => null,
       dismiss: async () => {},
       dismissMention: async () => {},
+      answer: async () => {},
       start: () => () => {},
     };
     return render(RowHarness, { props: { item, feed } }).body;

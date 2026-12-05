@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { AskAnswerStub } from './ask-answer-stub.ts';
 import {
   NeedsYouItems,
   type StubNeedsYouItem,
@@ -47,22 +48,29 @@ const itemNameSchema = z.enum(NeedsYouItems.NAMES);
  * /api/needs-you/__stub/open?item=` opens a named item as a heartbeat would, `POST
  * /api/needs-you/__stub/resolve?item=` resolves it, `POST /api/needs-you/__stub/fail` makes
  * the next list answer 503 once, and `POST /api/needs-you/__stub/fail-dismiss` does the same for
- * the next `POST /api/needs-you/:id/dismiss`, which resolves a lost agent's item.
+ * the next `POST /api/needs-you/:id/dismiss`, which resolves a lost agent's item. `AskAnswerStub` serves
+ * answering a question and closing one from elsewhere.
  */
 export class NeedsYouStub {
   private open = new Map<string, StubNeedsYouItem>();
   private failNext = false;
   private failNextDismiss = false;
   private readonly events: NeedsYouEvents;
+  private readonly asks: AskAnswerStub;
 
   constructor(props: { events: NeedsYouEvents }) {
     this.events = props.events;
+    this.asks = new AskAnswerStub({
+      items: () => this.open,
+      events: props.events,
+    });
   }
 
   reset(): void {
     this.open = new Map();
     this.failNext = false;
     this.failNextDismiss = false;
+    this.asks.reset();
   }
 
   /** Closes the open Needs you item of a mention that was hidden, as Mission Control does, and tells the open pages. */
@@ -96,11 +104,18 @@ export class NeedsYouStub {
     url: URL;
     signedIn: boolean;
   }): void {
-    const reply = this.route(props);
-    props.response.writeHead(reply.status, {
-      'content-type': 'application/json',
-    });
-    props.response.end(JSON.stringify(reply.body));
+    if (AskAnswerStub.serves(props.url.pathname)) {
+      void this.asks
+        .serve(props)
+        .then((reply) => this.respond(props.response, reply));
+      return;
+    }
+    this.respond(props.response, this.route(props));
+  }
+
+  private respond(response: ServerResponse, reply: StubJson): void {
+    response.writeHead(reply.status, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(reply.body));
   }
 
   private route(props: {

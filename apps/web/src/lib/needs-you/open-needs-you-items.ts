@@ -1,4 +1,5 @@
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
+import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 /** The items waiting on the person: agents and objectives newest first, then mentions most urgent first (newest first among equals), then Jira issues earliest due first, so what is overdue or due today leads the week. Each change returns a new list. */
 export class OpenNeedsYouItems {
@@ -23,6 +24,22 @@ export class OpenNeedsYouItems {
   resolved(item: NeedsYouItem): OpenNeedsYouItems {
     return OpenNeedsYouItems.of(
       this.items.filter((existing) => existing.id !== item.id),
+    );
+  }
+
+  /** The item without the question that was answered, or gone when that was its last open question. */
+  answered(props: { itemId: string; questionId: string }): OpenNeedsYouItems {
+    return OpenNeedsYouItems.of(
+      this.items.flatMap((item) => {
+        if (item.id !== props.itemId || !NeedsYouItemKinds.agent(item)) {
+          return [item];
+        }
+        const asks = (item.asks ?? []).filter(
+          (ask) => ask.questionId !== props.questionId,
+        );
+        if (asks.length === 0) return [];
+        return [{ ...item, asks }];
+      }),
     );
   }
 

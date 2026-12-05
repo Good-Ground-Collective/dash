@@ -1,0 +1,167 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
+import { BrowserLiveEventStream } from '#lib/live/browser-live-event-stream.ts';
+import { LiveQuestionClosings } from '#lib/questions/answering/closing/live-question-closings.ts';
+import { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
+import { Asking } from '#lib/questions/answering/__tests__/support/asking.ts';
+
+const first = Asking.card({
+  itemId: 'aaaaaaaa-0000-4000-8000-000000000001',
+  questionId: 'c0000000-0000-4000-8000-000000000001',
+});
+const second = Asking.card({
+  itemId: 'aaaaaaaa-0000-4000-8000-000000000002',
+  questionId: 'c0000000-0000-4000-8000-000000000002',
+});
+const third = Asking.card({
+  itemId: 'aaaaaaaa-0000-4000-8000-000000000003',
+  questionId: 'c0000000-0000-4000-8000-000000000003',
+});
+
+class Deck {
+  static ids(deck: QuestionDeckSvelte): string[] {
+    return deck.cards.map((card) => card.ask.questionId.slice(-1));
+  }
+
+  static started() {
+    const closings = new LiveQuestionClosings({
+      stream: new BrowserLiveEventStream({
+        baseUrl: 'https://api.example.test',
+      }),
+    });
+    closings.start();
+    return { closings, deck: new QuestionDeckSvelte({ closings }) };
+  }
+
+  static closeInTerminal(question: typeof first): void {
+    FakeEventSource.latest().send({
+      type: 'question.closed',
+      data: JSON.stringify({
+        questionId: question.ask.questionId,
+        sessionId: question.item.sessionId,
+        needsYouItemId: question.item.id,
+        outcome: 'answered',
+        answeredIn: 'terminal',
+        reason: null,
+      }),
+    });
+  }
+}
+
+beforeEach(() => {
+  FakeEventSource.INSTANCES = [];
+  vi.stubGlobal('EventSource', FakeEventSource);
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('QuestionDeckSvelte', () => {
+  it('shows the open questions in the order given', () => {
+    const { deck } = Deck.started();
+
+    deck.observe([second, first]);
+
+    expect(Deck.ids(deck)).toEqual(['2', '1']);
+  });
+
+  it('drops a question this tab answered as soon as it leaves the list', () => {
+    const { closings, deck } = Deck.started();
+    deck.observe([first, second]);
+    closings.markSent(first.ask.questionId);
+
+    deck.observe([second]);
+
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('holds a question that left the list for a moment, then drops it when nothing closed it', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+
+    vi.advanceTimersByTime(1500);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('keeps a question that closed just after it left the list in its place for four seconds, then drops it', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second, third]);
+
+    deck.observe([first, third]);
+    Deck.closeInTerminal(second);
+    deck.observe([first, third]);
+    vi.advanceTimersByTime(1500);
+    deck.observe([first, third]);
+    expect(Deck.ids(deck)).toEqual(['1', '2', '3']);
+
+    vi.advanceTimersByTime(2500);
+    deck.observe([first, third]);
+    expect(Deck.ids(deck)).toEqual(['1', '3']);
+  });
+
+  it('drops a closed question that is still listed once its four seconds are over', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    Deck.closeInTerminal(first);
+
+    vi.advanceTimersByTime(4000);
+    deck.observe([first, second]);
+
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+});
+
+describe('QuestionDeckSvelte pending sends and drafts', () => {
+  it('releases a failed draft once its question closes, so the card leaves after its four seconds', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.draftOf(first).beginSend();
+    deck.draftOf(first).failSend();
+
+    Deck.closeInTerminal(first);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+
+    vi.advanceTimersByTime(4000);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('never drops a question whose send is on its way or waiting on Retry', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.draftOf(first).beginSend();
+    deck.draftOf(first).failSend();
+
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+
+    deck.draftOf(first).endSend();
+    deck.observe([second]);
+    vi.advanceTimersByTime(1500);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('keeps a draft while its card is in the stack and forgets it after', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    const draft = deck.draftOf(first);
+    draft.pick(0, 1);
+
+    deck.observe([second, first]);
+    expect(deck.draftOf(first)).toBe(draft);
+
+    deck.observe([second]);
+    vi.advanceTimersByTime(1500);
+    deck.observe([second]);
+    expect(deck.draftOf(first)).not.toBe(draft);
+  });
+});

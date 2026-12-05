@@ -130,6 +130,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
           outcome: 'answered',
           answeredIn: 'dash',
           reason: null,
+          answers: props.envelope.payload.answers,
         }),
       );
     } catch (error) {

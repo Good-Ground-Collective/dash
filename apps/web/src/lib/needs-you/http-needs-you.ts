@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
+import {
+  jsonTextSchema,
+  MissionControlEndpoint,
+} from '#lib/api/mission-control-endpoint.ts';
 import {
   type FilteredMention,
   filteredMentionSchema,
@@ -11,6 +14,12 @@ import {
   type NeedsYouItem,
   needsYouItemsSchema,
 } from '#lib/needs-you/needs-you-contracts.ts';
+import {
+  type QuestionAnswerEntry,
+  questionAnswerAcceptedSchema,
+  questionClosedResponseSchema,
+} from '#lib/questions/answering/question-answer-contracts.ts';
+import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
 
 export const httpNeedsYouPropsSchema = z.object({
   baseUrl: missionControlBaseUrlSchema,
@@ -37,8 +46,22 @@ export interface NeedsYouDismissals {
   }): Promise<FilteredMention>;
 }
 
-/** Calls Mission Control's `GET /api/needs-you`, `POST /api/needs-you/:id/dismiss` and `POST /mentions/dismiss` with credentials. */
-export class HttpNeedsYou implements NeedsYouReads, NeedsYouDismissals {
+/** What the signed-in person can answer from the card stack. */
+export interface NeedsYouAnswers {
+  /** Answers a question an agent asked under the item, one entry per question in order. Rejects with a `QuestionClosedAnswerError` carrying how it ended when the question is no longer open, with a `MissionControlError` when Mission Control refuses otherwise, or with a network error when it can't be reached. */
+  answer(props: {
+    itemId: string;
+    questionId: string;
+    answers: readonly QuestionAnswerEntry[];
+  }): Promise<void>;
+}
+
+const closedConflictSchema = jsonTextSchema.pipe(questionClosedResponseSchema);
+
+/** Calls Mission Control's `GET /api/needs-you`, `POST /api/needs-you/:id/dismiss`, `POST /api/needs-you/:id/answer` and `POST /mentions/dismiss` with credentials. */
+export class HttpNeedsYou
+  implements NeedsYouReads, NeedsYouDismissals, NeedsYouAnswers
+{
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
   private readonly timeoutMs: number;
@@ -70,6 +93,41 @@ export class HttpNeedsYou implements NeedsYouReads, NeedsYouDismissals {
       path,
       response,
       schema: agentNeedsYouItemSchema,
+    });
+  }
+
+  async answer(props: {
+    itemId: string;
+    questionId: string;
+    answers: readonly QuestionAnswerEntry[];
+  }): Promise<void> {
+    const path = `api/needs-you/${encodeURIComponent(props.itemId)}/answer`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        questionId: props.questionId,
+        answers: props.answers,
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+
+    if (response.status === 409) {
+      const conflict = closedConflictSchema.safeParse(
+        await response.clone().text(),
+      );
+      if (conflict.success) {
+        throw new QuestionClosedAnswerError({ closed: conflict.data.closed });
+      }
+    }
+    await this.endpoint.read({
+      path,
+      response,
+      schema: questionAnswerAcceptedSchema,
     });
   }
 

@@ -1,49 +1,128 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { NeedsYouAskQuestion } from '#lib/needs-you/needs-you-ask-contracts.ts';
+  import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
 
-  let { question }: { question: NeedsYouAskQuestion } = $props();
+  /** One question of an ask: its options to pick from, "Other…" for free text, and the preview of the option picked. */
+  let {
+    question,
+    index,
+    draft,
+    locked,
+    struck,
+  }: {
+    question: NeedsYouAskQuestion;
+    /** Where the question sits in the ask, which the draft keeps its answer under. */
+    index: number;
+    draft: QuestionDraft;
+    /** Whether the answer can no longer change: a send is on its way or the question has closed. */
+    locked: boolean;
+    /** Whether nobody is waiting on the question any more. */
+    struck: boolean;
+  } = $props();
 
-  let preview = $derived(QuestionWording.preview(question));
-  let previewOf = $derived(QuestionWording.previewOption(question));
+  const keyedOptions = 4;
+
+  let picked = $derived(draft.picked(index));
+  let otherOpen = $derived(draft.otherOpen(index));
+  let preview = $derived(
+    otherOpen && !question.multiSelect
+      ? null
+      : QuestionWording.preview(question, picked),
+  );
+  let previewOf = $derived(QuestionWording.previewOption(question, picked));
   let hint = $derived(QuestionWording.pickHint(question.multiSelect));
+  let quick = $derived(QuestionWording.isYesNo(question));
+  let field = $state<HTMLTextAreaElement>();
+  let fieldId = $props.id();
+
+  async function toggleOther(): Promise<void> {
+    draft.toggleOther(index);
+    await tick();
+    if (draft.otherOpen(index)) field?.focus();
+  }
+
+  function leaveFocus(
+    event: FocusEvent & { currentTarget: HTMLElement },
+  ): void {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    draft.focus(null);
+  }
 </script>
 
-<section class="question" aria-label={question.header}>
+<section
+  class="question"
+  aria-label={question.header}
+  onfocusin={() => draft.focus(index)}
+  onfocusout={leaveFocus}
+>
   <p class="heading">
     <span class="chip" data-part="question-chip">{question.header}</span>
-    <span class="text">{question.question}</span>
+    <span class="text" data-struck={struck}>{question.question}</span>
     {#if hint !== null}<span class="hint">{hint}</span>{/if}
   </p>
   <div class="answers" data-preview={preview !== null}>
-    <ul class="options">
-      {#each question.options as option, index (index)}
+    <ul class="options" data-multi={question.multiSelect} data-quick={quick}>
+      {#each question.options as option, optionIndex (optionIndex)}
         <li
           class="option"
           data-recommended={option.label === question.recommended}
         >
-          <span class="key">{index + 1}</span>
-          <span class="words">
-            <span class="label">
-              {option.label}
-              {#if option.label === question.recommended}
-                <span class="badge">Recommended</span>
+          <button
+            type="button"
+            class="pick"
+            aria-pressed={picked.includes(optionIndex)}
+            disabled={locked}
+            onclick={() => draft.pick(index, optionIndex)}
+          >
+            {#if optionIndex < keyedOptions}
+              <span class="key">{optionIndex + 1}</span>
+            {/if}
+            <span class="words">
+              <span class="label">
+                {option.label}
+                {#if option.label === question.recommended}
+                  <span class="badge">Recommended</span>
+                {/if}
+              </span>
+              {#if option.description !== undefined}
+                <span class="description">{option.description}</span>
               {/if}
             </span>
-            {#if option.description !== undefined}
-              <span class="description">{option.description}</span>
-            {/if}
-          </span>
+          </button>
         </li>
       {/each}
       <li class="other">
-        <button type="button" disabled>Other…</button>
+        <button
+          type="button"
+          aria-pressed={otherOpen}
+          disabled={locked}
+          onclick={toggleOther}
+        >
+          Other…
+        </button>
       </li>
     </ul>
     {#if preview !== null}
       <pre class="preview" aria-label="Preview of {previewOf}">{preview}</pre>
     {/if}
   </div>
+  {#if otherOpen}
+    <div class="free-text" data-part="question-other">
+      <label for={fieldId}>Other</label>
+      <textarea
+        id={fieldId}
+        bind:this={field}
+        rows="3"
+        maxlength="4000"
+        disabled={locked}
+        value={draft.otherText(index)}
+        oninput={(event) => draft.typeOther(index, event.currentTarget.value)}
+      ></textarea>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -51,6 +130,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    min-width: 0;
   }
 
   .heading {
@@ -77,6 +157,11 @@
     overflow-wrap: anywhere;
   }
 
+  .text[data-struck='true'] {
+    color: var(--ink-muted);
+    text-decoration: line-through;
+  }
+
   .hint {
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
@@ -97,21 +182,87 @@
     list-style: none;
   }
 
-  .option {
+  .options[data-multi='true'] {
+    flex-flow: row wrap;
+  }
+
+  .options[data-quick='true'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .option,
+  .other {
     display: flex;
+    min-width: 0;
+  }
+
+  .options:not([data-multi='true']) .option,
+  .options:not([data-multi='true']) .other,
+  .options[data-quick='true'] .other {
+    grid-column: 1 / -1;
+  }
+
+  .options[data-quick='true'] .option {
+    grid-column: auto;
+  }
+
+  .pick,
+  .other button {
+    display: flex;
+    flex: 1 1 auto;
     align-items: center;
     gap: var(--space-3);
+    min-width: 0;
     min-height: 3.5rem;
     padding: var(--space-2) var(--space-3);
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-control);
     background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .pick:hover:not(:disabled) {
+    border-color: var(--ink-muted);
+  }
+
+  .pick[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--faint);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  .options[data-multi='true'] .pick {
+    min-height: var(--touch-target);
+    padding: 0 var(--space-3);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .options[data-multi='true'] .pick[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--surface);
+    box-shadow: none;
+  }
+
+  .options[data-quick='true'] .pick {
+    justify-content: center;
+    font-size: var(--font-size-xl);
+    font-weight: 700;
+  }
+
+  .pick:disabled,
+  .other button:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
 
   .key {
     font-family: var(--font-mono);
     font-size: var(--font-size-2xs);
-    color: var(--ink-muted);
+    opacity: 0.7;
   }
 
   .words {
@@ -122,6 +273,11 @@
     overflow-wrap: anywhere;
   }
 
+  .options[data-multi='true'] .words,
+  .options[data-quick='true'] .words {
+    flex: 0 1 auto;
+  }
+
   .label {
     display: flex;
     flex-wrap: wrap;
@@ -130,28 +286,37 @@
     font-weight: var(--font-weight-semibold);
   }
 
+  .options[data-multi='true'] .label {
+    font-weight: inherit;
+  }
+
   .badge {
     padding: 0 var(--space-2);
     border-radius: var(--radius-pill);
     background: var(--mark);
+    color: var(--ink);
     font-size: 0.625rem;
     font-weight: 700;
   }
 
   .description {
     font-size: var(--font-size-xs);
-    color: var(--ink-muted);
+    font-weight: var(--font-weight-regular);
+    opacity: 0.75;
   }
 
   .other button {
+    justify-content: center;
     min-height: var(--touch-target);
     padding: 0 var(--space-4);
-    border: var(--border-hairline) dashed var(--line);
-    border-radius: var(--radius-control);
-    background: var(--surface);
+    border-style: dashed;
     font-weight: var(--font-weight-medium);
-    color: var(--ink-muted);
-    cursor: not-allowed;
+  }
+
+  .other button[aria-pressed='true'] {
+    border-style: solid;
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
   }
 
   .preview {
@@ -166,6 +331,40 @@
     font-size: var(--font-size-2xs);
     line-height: 1.55;
     white-space: pre;
+  }
+
+  .free-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: var(--border-hairline) solid var(--ink);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+  }
+
+  .free-text:focus-within {
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  .free-text label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .free-text textarea {
+    min-height: calc(var(--touch-target) * 1.5);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    line-height: 1.45;
+    resize: none;
+  }
+
+  .free-text textarea:focus-visible {
+    outline: none;
   }
 
   @media (width >= 40rem) {

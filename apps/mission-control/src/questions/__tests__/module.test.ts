@@ -154,10 +154,13 @@ describe('GET /api/needs-you asks', () => {
           },
         ],
         blocking: true,
+        openedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/u),
       },
     ]);
   });
+});
 
+describe('GET /api/needs-you asks of one session', () => {
   it('lists every open question of the session newest first, and announces them all', async () => {
     const older = question();
     const newer = question();
@@ -167,7 +170,16 @@ describe('GET /api/needs-you asks', () => {
 
     const [item] = await served.openNeedsYou();
     expect(item).toMatchObject({
-      asks: [{ questionId: newer.id }, { questionId: older.id }],
+      asks: [
+        {
+          questionId: newer.id,
+          openedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/u),
+        },
+        {
+          questionId: older.id,
+          openedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/u),
+        },
+      ],
     });
     expect(served.openedEvents().at(-1)).toMatchObject({
       data: { asks: [{ questionId: newer.id }, { questionId: older.id }] },

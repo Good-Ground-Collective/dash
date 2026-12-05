@@ -2,9 +2,12 @@ import { createSubscriber } from 'svelte/reactivity';
 import { z } from 'zod';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 import type {
+  NeedsYouAnswers,
   NeedsYouDismissals,
   NeedsYouReads,
 } from '#lib/needs-you/http-needs-you.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
 import type {
   AgentNeedsYouItem,
   MentionNeedsYouItem,
@@ -17,10 +20,9 @@ import { OpenNeedsYouItems } from '#lib/needs-you/open-needs-you-items.ts';
 const maxResyncAttempts = 3;
 
 /** A Needs you event the live client applied. */
-interface NeedsYouChange {
-  type: 'opened' | 'resolved';
-  item: NeedsYouItem;
-}
+type NeedsYouChange =
+  | { type: 'opened' | 'resolved'; item: NeedsYouItem }
+  | { type: 'answered'; itemId: string; questionId: string };
 
 export const liveNeedsYouPropsSchema = z.object({
   initial: z
@@ -34,6 +36,9 @@ export const liveNeedsYouPropsSchema = z.object({
   ),
   dismissals: z.custom<NeedsYouDismissals>(
     (value) => value instanceof Object && 'dismiss' in value,
+  ),
+  answers: z.custom<NeedsYouAnswers>(
+    (value) => value instanceof Object && 'answer' in value,
   ),
 });
 
@@ -55,6 +60,11 @@ export interface NeedsYouFeed {
   dismiss(item: AgentNeedsYouItem): Promise<void>;
   /** Dismisses a mention's item in Mission Control, which hides the mention for good, and drops the item from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismissMention(item: MentionNeedsYouItem): Promise<void>;
+  /** Sends the answers to the question, one entry per question in order, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. */
+  answer(props: {
+    question: OpenQuestion;
+    answers: readonly QuestionAnswerEntry[];
+  }): Promise<void>;
   /** Follows Mission Control's live events until the returned function is called. */
   start(): () => void;
 }
@@ -64,6 +74,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
   private readonly stream: LiveEventStream;
   private readonly reads: NeedsYouReads;
   private readonly dismissals: NeedsYouDismissals;
+  private readonly answers: NeedsYouAnswers;
   private readonly changed = new Set<() => void>();
   private readonly track = createSubscriber((update) => {
     this.changed.add(update);
@@ -81,6 +92,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
     this.stream = valid.stream;
     this.reads = valid.reads;
     this.dismissals = valid.dismissals;
+    this.answers = valid.answers;
     this.open = OpenNeedsYouItems.of(valid.initial);
   }
 
@@ -137,6 +149,25 @@ export class LiveNeedsYou implements NeedsYouFeed {
     this.replace(this.open.resolved(resolved));
   }
 
+  async answer(props: {
+    question: OpenQuestion;
+    answers: readonly QuestionAnswerEntry[];
+  }): Promise<void> {
+    const { item, ask } = props.question;
+    await this.answers.answer({
+      itemId: item.id,
+      questionId: ask.questionId,
+      answers: props.answers,
+    });
+    const change = {
+      type: 'answered',
+      itemId: item.id,
+      questionId: ask.questionId,
+    } as const;
+    this.record(change);
+    this.replace(this.open.answered(change));
+  }
+
   start(): () => void {
     const stopOpened = this.stream.subscribe({
       definition: NeedsYouLiveEvents.OPENED,
@@ -178,13 +209,12 @@ export class LiveNeedsYou implements NeedsYouFeed {
     open: OpenNeedsYouItems,
     seen: readonly NeedsYouChange[],
   ): OpenNeedsYouItems {
-    return seen.reduce(
-      (current, change) =>
-        change.type === 'opened'
-          ? current.opened(change.item)
-          : current.resolved(change.item),
-      open,
-    );
+    return seen.reduce((current, change) => {
+      if (change.type === 'answered') return current.answered(change);
+      return change.type === 'opened'
+        ? current.opened(change.item)
+        : current.resolved(change.item);
+    }, open);
   }
 
   /** An event that lands while the read is in flight makes the read stale, so it goes again. When every attempt is overtaken, the last one applies its read and then the events that landed during it, which are newer than the read. A read that fails leaves the list as it is. */

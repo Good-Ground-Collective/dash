@@ -59,6 +59,13 @@ describe('POST /api/needs-you/:id/answer answering', () => {
     const types = served.published.map((event) => event.type);
     expect(types).toContain('needs-you.resolved');
     expect(types).toContain('question.closed');
+  });
+});
+
+describe('POST /api/needs-you/:id/answer telling the owner', () => {
+  it('tells the owner the question closed in Dash with the winning answers', async () => {
+    await served.answer({ itemId, payload: dashChoice });
+
     expect(
       served.published.find((event) => event.type === 'question.closed'),
     ).toMatchObject({
@@ -66,7 +73,17 @@ describe('POST /api/needs-you/:id/answer answering', () => {
         kind: 'person',
         userId: served.accounts.personIdOf({ email: 'ada@example.com' }),
       },
-      data: { questionId, outcome: 'answered', answeredIn: 'dash' },
+      data: {
+        questionId,
+        outcome: 'answered',
+        answeredIn: 'dash',
+        answers: [
+          {
+            question: 'Which approach should the widget cache use?',
+            selected: ['In memory'],
+          },
+        ],
+      },
     });
   });
 
