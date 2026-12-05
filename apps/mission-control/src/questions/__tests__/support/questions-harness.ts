@@ -54,6 +54,7 @@ export class QuestionsHarness {
   readonly cookie: string;
   private nextSeq = 0;
   private benchAuthorization = '';
+  private benchPrincipalId = '';
 
   private constructor(props: z.input<typeof questionsHarnessPropsSchema>) {
     const parsed = questionsHarnessPropsSchema.parse(props);
@@ -76,7 +77,17 @@ export class QuestionsHarness {
 
   /** Creates a bench key that `deliverAsBench` and `heartbeatAsBench` use. */
   async useBenchKey(account: NewServiceAccount): Promise<void> {
-    this.benchAuthorization = await this.authorizationFor(account);
+    const created = await this.accounts.createAccount({
+      cookie: this.cookie,
+      account,
+    });
+    this.benchAuthorization = `Bearer ${created.apiKey.secret}`;
+    this.benchPrincipalId = created.serviceAccount.id;
+  }
+
+  /** The id of the service account `useBenchKey` created, which reports as `reportedBy`. */
+  benchPrincipal(): string {
+    return this.benchPrincipalId;
   }
 
   /** The `authorization` header of the bench key `useBenchKey` created. */
