@@ -45,7 +45,7 @@
             "type": "command",
             "command": "dash-hooks",
             "args": ["pre-tool-use"],
-            "timeout": 10
+            "timeout": 3600
           }
         ]
       }

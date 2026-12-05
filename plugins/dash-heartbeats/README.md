@@ -19,7 +19,7 @@ Then, in Claude Code:
 
 ## How it works
 
-The plugin carries no code of its own. `package.json` pins a `dash-hooks` range (`^1.7.0`), and `scripts/dash-hooks.sh` installs it into the plugin's data directory (`${CLAUDE_PLUGIN_DATA}`) and runs it for every hook in `hooks/hooks.json`. `install.log` in the data directory records the latest install or refresh. Until the package is installed, or if an install fails, every hook does nothing and the session carries on.
+The plugin carries no code of its own. `package.json` pins a `dash-hooks` range (`^1.12.0`), and `scripts/dash-hooks.sh` installs it into the plugin's data directory (`${CLAUDE_PLUGIN_DATA}`) and runs it for every hook in `hooks/hooks.json`. `install.log` in the data directory records the latest install or refresh. Until the package is installed, or if an install fails, every hook does nothing and the session carries on.
 
 Every install and refresh is staged, then swapped in whole, so a hook never runs from a half-written install:
 
@@ -31,7 +31,7 @@ Every install and refresh is staged, then swapped in whole, so a hook never runs
 
 On each `SessionStart` the launcher keeps that install current:
 
-- **Out of range:** if the plugin's `package.json` changed, or the installed `dash-hooks` is missing or falls outside the pinned range (1.1.0 installed against `^1.7.0`, say), it stages a new install and the session waits a few seconds for it.
+- **Out of range:** if the plugin's `package.json` changed, or the installed `dash-hooks` is missing or falls outside the pinned range (1.1.0 installed against `^1.12.0`, say), it stages a new install and the session waits a few seconds for it.
 - **Daily refresh:** otherwise, at most once every 24 hours (`refresh.stamp` in the data directory records the last attempt), it stages the newest release in the pinned range in the background, so session start never waits.
 
 So new 1.x releases reach existing installs on their own, with no plugin update. A 2.x release is outside the range and needs the pin raised in `package.json`, with `version` in `.claude-plugin/plugin.json` set to match so Claude Code picks the change up. A test in `packages/hooks` keeps the two in step.
@@ -43,6 +43,10 @@ The plugin's `bin/dash-hooks` is on the Bash tool's `PATH` while the plugin is e
 The same shim runs `dash-hooks away [on|off]` to read or set "I'm away" (see the [package README](../../packages/hooks/README.md#switching-im-away-from-the-command-line)); it passes every argument through, so no plugin change was needed for it.
 
 Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLUGIN_ROOT` nor `CLAUDE_PLUGIN_DATA` for Bash commands, so the shim finds the install under `${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/data/dash-heartbeats-*` and runs it, passing the exit code through. It shares its install lookup with `scripts/dash-hooks.sh` through `scripts/active-install.sh`. Unlike the hook launcher it reports a missing install with exit code 1 instead of doing nothing, because a waiter that exits quietly would wake the agent with no answer.
+
+## Questions routed to Dash
+
+The `PreToolUse` hook for `AskUserQuestion` can send the question to Dash and answer the tool from Dash's reply: always for an orchestrator session (`session.json` with `{"role": "orchestrator"}` in the session's mailbox folder), and for any other session only while "I'm away" is on. Because the hook then waits for a person, its `timeout` in `hooks/hooks.json` is 3600 seconds, and it withdraws the question a few seconds before that so the terminal dialog appears instead. Without either condition it only records the heartbeat. The rules are in the [package README](../../packages/hooks/README.md#sending-a-plain-askuserquestion-to-dash).
 
 ## Updating from 1.1.0
 
