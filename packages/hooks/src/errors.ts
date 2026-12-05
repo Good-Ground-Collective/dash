@@ -94,11 +94,13 @@ export class MissionControlRefusedKeyError extends Error {
 /** Mission Control couldn't take a batch right now: unreachable, failing, or answering something unexpected. The relay retries. */
 export class MissionControlUnavailableError extends Error {
   override name = 'MissionControlUnavailableError';
+  readonly detail: string;
 
   constructor(props: { detail: string; cause?: unknown }) {
     super(`Mission Control could not take heartbeats: ${props.detail}`, {
       cause: props.cause,
     });
+    this.detail = props.detail;
   }
 }
 
@@ -235,6 +237,27 @@ export class UnreadableMetricsExportError extends Error {
   constructor(props: { exportPath: string }) {
     super(
       `Discarded the buffered metrics export ${props.exportPath}: it is not readable`,
+    );
+  }
+}
+
+/** `dash-hooks away` was run with anything but `on`, `off` or nothing. */
+export class AwayUsageError extends Error {
+  override name = 'AwayUsageError';
+
+  constructor() {
+    super('Usage: dash-hooks away [on|off]');
+  }
+}
+
+/** `dash-hooks away` could not read the flag from Mission Control and the cache has no usable copy. */
+export class AwayUnknownError extends Error {
+  override name = 'AwayUnknownError';
+
+  constructor(props: { cause: unknown }) {
+    super(
+      'Mission Control could not be reached and there is no cached "I\'m away" flag',
+      { cause: props.cause },
     );
   }
 }

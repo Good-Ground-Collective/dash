@@ -37,7 +37,7 @@ export interface AgentQuestionIngest {
   }): Promise<MailboxResult[]>;
 }
 
-/** Closes a question the agent reports ended in the terminal and announces it once the close has committed: `needs-you.resolved` for the item it settled and `question.closed` for the card. Announces each new question as `needs-you.opened` for the item that asks the person, to the owner of the reporting account, once the question has committed. The push bridge sends one push per item, so a question that reuses the item a heartbeat opened announces that item again, now with every open question as `asks`, and is not pushed twice. */
+/** Closes a question the agent reports ended in the terminal and announces it once the close has committed: `needs-you.resolved` for the item it settled and `question.closed` for the card. Announces each new question as `needs-you.opened` for the item that asks the person, to the owner of the reporting account, once the question has committed. The push bridge sends one push per item, so a question that reuses the item a heartbeat opened announces that item again, now with every open question as `asks`, and is not pushed twice. A question that finds a lost-session item holding its session's slot resolves it as `resumed`, announced as `needs-you.resolved` before the new item's `needs-you.opened`. */
 export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private readonly intake: AgentQuestionIntakeRepository;
   private readonly closing: AgentQuestionClosingRepository;
@@ -164,10 +164,11 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       return { outcome: 'duplicate', questionId: taken.question.id };
     }
 
-    if (taken.item !== null) {
+    if (taken.item !== null || taken.resolved.length > 0) {
       await this.announce({
         principalId: props.principalId,
         item: taken.item,
+        resolved: taken.resolved,
       });
     }
     return { outcome: 'created', questionId: taken.question.id };
@@ -175,17 +176,32 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
 
   private async announce(props: {
     principalId: string;
-    item: AgentNeedsYouItem;
+    item: AgentNeedsYouItem | null;
+    resolved: AgentNeedsYouItem[];
   }): Promise<void> {
     try {
       const principal = await this.principals.find({ id: props.principalId });
       if (principal?.ownerUserId == null) {
         return;
       }
+      const audience = {
+        kind: 'person',
+        userId: principal.ownerUserId,
+      } as const;
+      for (const stale of props.resolved) {
+        this.liveEvents.publish({
+          type: 'needs-you.resolved',
+          audience,
+          data: z.json().parse(stale),
+        });
+      }
+      if (props.item === null) {
+        return;
+      }
       const open = await this.questions.listOpenForNeedsYouItem(props.item.id);
       this.liveEvents.publish({
         type: 'needs-you.opened',
-        audience: { kind: 'person', userId: principal.ownerUserId },
+        audience,
         data: z.json().parse({
           ...props.item,
           asks: open.map((question) => NeedsYouItemAsks.of(question)),
