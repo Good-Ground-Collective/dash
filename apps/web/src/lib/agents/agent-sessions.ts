@@ -4,6 +4,7 @@ import type {
   AgentSession,
   AgentSessionState,
   AgentSessionUsageTotals,
+  AgentStatus,
   Subagent,
 } from '#lib/agents/agent-session-contracts.ts';
 import { AgentSessionActivity } from '#lib/agents/agent-session-activity.ts';
@@ -46,19 +47,17 @@ export class AgentSessions {
     };
   }
 
+  /** Sessions the page counts as `working` are those whose own status is working, so a session stopped on a question or a block is never counted as working. */
   summary(waiting: readonly AnswerableNeedsYouItem[]): AgentSummary {
     const active = this.list.filter((session) =>
       AgentSessionActivity.isActive(session),
     );
-    const idle = active.filter(
-      (session) => AgentSessionActivity.status(session) === 'waiting',
-    ).length;
     return {
-      working: active.length - idle,
+      working: AgentSessions.countWith(active, 'working'),
       waitingOnYou: this.list.filter(
         (session) => AgentSessionActivity.waitingOn(session, waiting) !== null,
       ).length,
-      idle,
+      idle: AgentSessions.countWith(active, 'waiting'),
     };
   }
 
@@ -96,6 +95,16 @@ export class AgentSessions {
 
   static of(list: readonly AgentSession[]): AgentSessions {
     return new AgentSessions(list);
+  }
+
+  /** How many of `sessions` the session itself reports as `status`; a session only its subagents have reported has no status and counts for none. */
+  private static countWith(
+    sessions: readonly AgentSession[],
+    status: AgentStatus,
+  ): number {
+    return sessions.filter(
+      (session) => AgentSessionActivity.status(session) === status,
+    ).length;
   }
 
   private static withParent(props: {

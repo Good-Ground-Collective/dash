@@ -93,3 +93,70 @@ describe('AgentSessions.summary', () => {
     });
   });
 });
+
+describe('AgentSessions.summary by session status', () => {
+  const openAsk = (sessionId: string): ReturnType<typeof question> =>
+    question({
+      ...asked,
+      id: 'b0000000-0000-4000-8000-000000000001',
+      sessionId,
+    });
+
+  it('counts a session stopped on a question as waiting on you, not working', () => {
+    const sessions = AgentSessions.of([
+      session('one', { parent: { status: 'question' } }),
+    ]);
+
+    expect(sessions.summary([openAsk('one')])).toEqual({
+      working: 0,
+      waitingOnYou: 1,
+      idle: 0,
+    });
+  });
+
+  it('counts a blocked session as neither working nor waiting on you', () => {
+    const sessions = AgentSessions.of([
+      session('one', { parent: { status: 'blocked' } }),
+    ]);
+
+    expect(sessions.summary([])).toEqual({
+      working: 0,
+      waitingOnYou: 0,
+      idle: 0,
+    });
+  });
+
+  it('counts a working session with an open ask in both', () => {
+    const sessions = AgentSessions.of([session('one')]);
+
+    expect(sessions.summary([openAsk('one')])).toEqual({
+      working: 1,
+      waitingOnYou: 1,
+      idle: 0,
+    });
+  });
+
+  it('counts a waiting session as idle only', () => {
+    const sessions = AgentSessions.of([
+      session('one', { parent: { status: 'waiting' } }),
+    ]);
+
+    expect(sessions.summary([])).toEqual({
+      working: 0,
+      waitingOnYou: 0,
+      idle: 1,
+    });
+  });
+
+  it('counts a session only its subagents have reported as not working, as its row shows it', () => {
+    const sessions = AgentSessions.of([
+      session('one', { parent: null, subagents: [subagent('worker')] }),
+    ]);
+
+    expect(sessions.summary([])).toEqual({
+      working: 0,
+      waitingOnYou: 0,
+      idle: 0,
+    });
+  });
+});
