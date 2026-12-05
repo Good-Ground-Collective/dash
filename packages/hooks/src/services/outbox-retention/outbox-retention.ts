@@ -10,7 +10,7 @@ type PruneFailure = { file: string; cause: unknown };
 type PruneResult = { removed: string[]; failures: PruneFailure[] };
 
 /**
- * Deletes outbox and session files nobody has written to for longer than the configured retention.
+ * Deletes outbox and session files, and session mailbox folders, nobody has written to for longer than the configured retention.
  * An outbox's relay cursor goes first, so a session resumed later, whose new outbox may reuse the old
  * file's inode, is relayed from its start. Both go under the session's own lock, the one the hooks and
  * the relay write under, and only if the outbox is still unwritten-to once the lock is held.
@@ -53,12 +53,70 @@ export class OutboxRetention {
         now.getTime() - config.sessionRetentionDays * OutboxRetention.DAY_MS,
     });
 
-    const failures = [...outbox.failures, ...sessions.failures];
+    const mailboxes = await OutboxRetention.pruneMailboxes({
+      root: config.mailboxRoot,
+      cutoffMs:
+        now.getTime() - config.outboxRetentionDays * OutboxRetention.DAY_MS,
+    });
+
+    const failures = [
+      ...outbox.failures,
+      ...sessions.failures,
+      ...mailboxes.failures,
+    ];
     if (failures.length > 0) {
       throw new OutboxRetentionError({ failures });
     }
 
-    return [...outbox.removed, ...sessions.removed];
+    return [...outbox.removed, ...sessions.removed, ...mailboxes.removed];
+  }
+
+  /**
+   * Deletes each session folder under the mailbox root whose newest entry, the folder itself, its
+   * `outbox/` and `inbox/` and every file in them, is older than the cutoff. It checks again right
+   * before deleting, so a message written meanwhile keeps the folder.
+   */
+  private static async pruneMailboxes(props: {
+    root: string;
+    cutoffMs: number;
+  }): Promise<PruneResult> {
+    const entries = await readdir(props.root, { withFileTypes: true }).catch(
+      () => [],
+    );
+    const result: PruneResult = { removed: [], failures: [] };
+
+    for (const entry of entries.filter((candidate) =>
+      candidate.isDirectory(),
+    )) {
+      const folder = path.join(props.root, entry.name);
+      try {
+        if ((await OutboxRetention.newestMtime(folder)) < props.cutoffMs) {
+          await rm(folder, { force: true, recursive: true });
+          result.removed.push(folder);
+        }
+      } catch (cause) {
+        result.failures.push({ file: folder, cause });
+      }
+    }
+
+    return result;
+  }
+
+  /** The latest modification time of a folder and everything in it. An entry that vanishes mid-walk counts as touched, so a folder racing with its writer is kept. */
+  private static async newestMtime(folder: string): Promise<number> {
+    try {
+      let newest = (await stat(folder)).mtimeMs;
+      for (const entry of await readdir(folder, { withFileTypes: true })) {
+        const child = path.join(folder, entry.name);
+        const modified = entry.isDirectory()
+          ? await OutboxRetention.newestMtime(child)
+          : (await stat(child)).mtimeMs;
+        newest = Math.max(newest, modified);
+      }
+      return newest;
+    } catch {
+      return Number.POSITIVE_INFINITY;
+    }
   }
 
   private static async pruneDirectory(props: {

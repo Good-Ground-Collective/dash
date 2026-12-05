@@ -160,3 +160,60 @@ describe('OutboxRetention in sessions', () => {
     expect(await RetentionFixture.exists(legacy)).toBe(false);
   });
 });
+
+describe('OutboxRetention in mailboxes', () => {
+  const sessionFolder = (name: string) =>
+    path.join(state.config.mailboxRoot, name);
+
+  it('deletes a session folder nothing has touched for 7 days, with its outbox and inbox', async () => {
+    const file = await state.writeEnvelope('session-old', 'q-1');
+    const inbox = path.join(sessionFolder('session-old'), 'inbox');
+    await mkdir(inbox);
+    const answer = path.join(inbox, 'q-1.answer.json');
+    await writeFile(answer, '{}');
+    for (const entry of [
+      file,
+      answer,
+      path.dirname(file),
+      inbox,
+      sessionFolder('session-old'),
+    ]) {
+      await utimes(entry, longAgo, longAgo);
+    }
+
+    const removed = await OutboxRetention.prune(state.config, now);
+
+    expect(removed).toEqual([sessionFolder('session-old')]);
+    expect(await RetentionFixture.exists(sessionFolder('session-old'))).toBe(
+      false,
+    );
+    expect(await RetentionFixture.exists(state.config.mailboxRoot)).toBe(true);
+  });
+
+  it('keeps a folder whose newest file is recent even when everything else is old', async () => {
+    const old = await state.writeEnvelope('session-busy', 'q-old');
+    const fresh = await state.writeEnvelope('session-busy', 'q-new');
+    await utimes(old, longAgo, longAgo);
+    await utimes(fresh, now, now);
+    for (const entry of [path.dirname(old), sessionFolder('session-busy')]) {
+      await utimes(entry, longAgo, longAgo);
+    }
+
+    expect(await OutboxRetention.prune(state.config, now)).toEqual([]);
+    expect(await RetentionFixture.exists(old)).toBe(true);
+  });
+
+  it('keeps a folder inside the retention period', async () => {
+    const file = await state.writeEnvelope('session-new', 'q-1');
+    const sixDaysAgo = new Date(now.getTime() - 6 * OutboxRetention.DAY_MS);
+    for (const entry of [
+      file,
+      path.dirname(file),
+      sessionFolder('session-new'),
+    ]) {
+      await utimes(entry, sixDaysAgo, sixDaysAgo);
+    }
+
+    expect(await OutboxRetention.prune(state.config, now)).toEqual([]);
+  });
+});

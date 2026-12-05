@@ -62,3 +62,29 @@ describe('HooksConfig.fromEnvironment outbox retention', () => {
     expect(config.outboxRetentionDays).toBe(days);
   });
 });
+
+describe('HooksConfig.fromEnvironment mailbox root', () => {
+  it('uses an absolute AGENTIC_STATE_DIR as is', () => {
+    const config = HooksConfig.fromEnvironment({
+      AGENTIC_STATE_DIR: '/var/agentic',
+      XDG_STATE_HOME: '/xdg',
+    });
+
+    expect(config.mailboxRoot).toBe('/var/agentic');
+  });
+
+  it('puts the root under an absolute XDG_STATE_HOME and ignores DASH_STATE_DIR', () => {
+    const config = HooksConfig.fromEnvironment({
+      DASH_STATE_DIR: '/var/dash',
+      XDG_STATE_HOME: '/xdg',
+    });
+
+    expect(config.mailboxRoot).toBe('/xdg/agentic');
+  });
+
+  it('falls back to ~/.local/state/agentic', () => {
+    expect(HooksConfig.fromEnvironment({}).mailboxRoot).toBe(
+      path.join(homedir(), '.local', 'state', 'agentic'),
+    );
+  });
+});

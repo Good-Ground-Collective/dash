@@ -92,6 +92,12 @@ export class RelayConfig {
     return `${base}/api/agents/${encodeURIComponent(this.reporterName)}/heartbeats/batch`;
   }
 
+  /** The mailbox route for this reporter. */
+  get mailboxUrl(): string {
+    const base = this.apiUrl.replace(/\/+$/, '');
+    return `${base}/api/agents/${encodeURIComponent(this.reporterName)}/mailbox`;
+  }
+
   /** Identifies this URL, reporter and key without revealing the key, so a refused key is remembered until it changes. */
   get fingerprint(): string {
     return createHash('sha256')

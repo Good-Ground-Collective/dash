@@ -16,6 +16,10 @@ const batchSchema = z.object({
   ),
 });
 
+const mailboxBodySchema = z.object({
+  messages: z.array(z.looseObject({ id: z.string() })),
+});
+
 const addressSchema = z.looseObject({ port: z.int().positive() });
 
 /** `up` answers normally; `refuse` answers `refusalStatus`; `store-then-hang` stores the batch and never answers, like a crash after the commit. */
@@ -29,6 +33,10 @@ export type FakeIngestMode = 'up' | 'refuse' | 'store-then-hang';
 export class FakeIngest {
   readonly stored: { sessionId: string; seq: number }[] = [];
   readonly invalidSeqs = new Set<number>();
+  readonly mailboxIds: string[] = [];
+  readonly mailboxBatchSizes: number[] = [];
+  readonly invalidMailboxIds = new Map<string, string>();
+  mailboxStatus: number | undefined;
   mode: FakeIngestMode = 'up';
   refusalStatus: 401 | 403 = 401;
   requests = 0;
@@ -126,7 +134,12 @@ export class FakeIngest {
       this.requestHeld?.();
       await this.gate;
     }
-    const body = batchSchema.parse(JSON.parse(await text(request)));
+    const raw = JSON.parse(await text(request));
+    if (request.url === `/api/agents/${FakeIngest.REPORTER}/mailbox`) {
+      this.handleMailbox(request, response, mailboxBodySchema.parse(raw));
+      return;
+    }
+    const body = batchSchema.parse(raw);
     const expectedPath = `/api/agents/${FakeIngest.REPORTER}/heartbeats/batch`;
     const authorized =
       request.headers.authorization === `Bearer ${FakeIngest.API_KEY}`;
@@ -150,6 +163,47 @@ export class FakeIngest {
       this.hung?.();
       return;
     }
+    response
+      .writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ results }));
+  }
+
+  private handleMailbox(
+    request: IncomingMessage,
+    response: ServerResponse,
+    body: z.output<typeof mailboxBodySchema>,
+  ): void {
+    if (this.mode === 'refuse') {
+      response.writeHead(this.refusalStatus).end();
+      return;
+    }
+    if (request.headers.authorization !== `Bearer ${FakeIngest.API_KEY}`) {
+      response.writeHead(401).end();
+      return;
+    }
+    if (this.mailboxStatus !== undefined) {
+      response.writeHead(this.mailboxStatus).end();
+      return;
+    }
+
+    const { messages } = body;
+    this.mailboxBatchSizes.push(messages.length);
+    const results = messages.map(({ id }) => {
+      const reason = this.invalidMailboxIds.get(id);
+      if (reason !== undefined) {
+        return {
+          outcome: 'invalid',
+          reason,
+          issues: [{ path: 'payload', message: 'rejected by the test' }],
+        };
+      }
+      const seen = this.mailboxIds.includes(id);
+      this.mailboxIds.push(id);
+      return {
+        outcome: seen ? 'duplicate' : 'created',
+        questionId: '00000000-0000-4000-8000-000000000000',
+      };
+    });
     response
       .writeHead(200, { 'content-type': 'application/json' })
       .end(JSON.stringify({ results }));

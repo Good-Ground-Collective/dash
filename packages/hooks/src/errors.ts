@@ -130,6 +130,32 @@ export class UnreadableOutboxLineError extends Error {
   }
 }
 
+/** Mission Control answered `invalid` for one mailbox envelope. The relay deletes the file so it can't be sent again for nothing. */
+export class MailboxEnvelopeRejectedError extends Error {
+  override name = 'MailboxEnvelopeRejectedError';
+
+  constructor(props: {
+    file: string;
+    reason: string;
+    issues: { path: string; message: string }[];
+  }) {
+    super(
+      `Mission Control rejected ${props.file} as ${props.reason}${props.issues
+        .map(({ path, message }) => `; ${path || '(root)'} ${message}`)
+        .join('')}`,
+    );
+  }
+}
+
+/** A mailbox outbox file that isn't JSON. The relay renames it aside rather than retry it. */
+export class UnreadableMailboxFileError extends Error {
+  override name = 'UnreadableMailboxFileError';
+
+  constructor(props: { file: string; movedTo: string }) {
+    super(`${props.file} is not JSON; moved it to ${props.movedTo}`);
+  }
+}
+
 /** An upstream refused the tee's credentials. Exports bound for it stay buffered and are retried, since a key can be fixed while the laptop runs. */
 export class MetricsUpstreamRefusedError extends Error {
   override name = 'MetricsUpstreamRefusedError';
