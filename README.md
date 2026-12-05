@@ -308,6 +308,8 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
    Replacing the pair stops pushes to every browser that subscribed with the old key: each one has to subscribe again.
 
+   Mission Control keeps artifacts in the private `dash-artifacts` bucket (see `infra/tofu/README.md`), and refuses to start in production without it. `deploy/mission-control.yml` sets `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_REGION`, `ARTIFACT_S3_BUCKET` and `ARTIFACT_ORIGIN`, and the read-write key arrives as the `ARTIFACT_S3_ACCESS_KEY_ID` and `ARTIFACT_S3_SECRET_ACCESS_KEY` secrets. All six are set or none are, and outside production none means artifacts have nowhere to be stored.
+
 9. Delete the repository-level `DASH_BETTER_AUTH_SECRET` and `DASH_DATABASE_URL` secrets, so only `main` deploys can read them: `gh secret delete DASH_BETTER_AUTH_SECRET` and `gh secret delete DASH_DATABASE_URL`.
 
 ### Deploying by hand

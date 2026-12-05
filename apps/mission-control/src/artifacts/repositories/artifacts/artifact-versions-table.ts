@@ -1,0 +1,58 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import type {
+  ArtifactProblem,
+  ArtifactVariant,
+  ArtifactWidth,
+} from '#src/artifacts/contracts/artifact-records.ts';
+import { artifactVersionStatuses } from '#src/artifacts/definitions/artifact-version-statuses/artifact-version-statuses.ts';
+import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
+
+/**
+ * Each version of an artifact, as the `agent.artifact` message that reported it described it. It is deleted with its artifact.
+ *
+ * `id` is that message's envelope id, so recording the same message again changes nothing. A version is `pending` until Dash has checked it; then it is `accepted` and may be shown, or `rejected` with the `problems` found, and it stays that way. `variants` name the content by hash, and the bytes live in `artifact_object`.
+ */
+export const artifactVersionTable = pgTable(
+  'artifact_version',
+  {
+    id: uuid('id').primaryKey(),
+    artifactId: uuid('artifact_id')
+      .notNull()
+      .references(() => artifactTable.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    widths: text('widths').array().$type<ArtifactWidth[]>().notNull(),
+    variants: jsonb('variants').$type<ArtifactVariant[]>().notNull(),
+    addresses: uuid('addresses')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    status: text('status', { enum: artifactVersionStatuses })
+      .notNull()
+      .default('pending'),
+    problems: jsonb('problems').$type<ArtifactProblem[]>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('artifact_version_artifact_version_unique').on(
+      table.artifactId,
+      table.version,
+    ),
+    check(
+      'artifact_version_status_check',
+      sql`${table.status} in ('pending', 'accepted', 'rejected')`,
+    ),
+  ],
+);

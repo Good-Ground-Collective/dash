@@ -34,6 +34,7 @@ catalog:
   '@typescript-eslint/parser': 8.74.0
   ajv: 8.20.0
   ajv-formats: 3.0.1
+  aws4fetch: 1.0.20
   better-auth: 1.7.28
   bits-ui: 2.22.0
   conventional-changelog-conventionalcommits: 9.3.1

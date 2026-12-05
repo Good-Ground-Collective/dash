@@ -28,6 +28,7 @@
     "@fastify/cors": "catalog:",
     "@good-ground-collective/agentic-communication-standards": "workspace:*",
     "@opentelemetry/otlp-transformer": "catalog:",
+    "aws4fetch": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
