@@ -70,6 +70,10 @@ type Options struct {
 	// WithoutCompleteLink makes the code answer leave out verification_uri_complete.
 	WithoutCompleteLink bool
 
+	// MailboxBodyLimit, when set, makes the mailbox route answer 413 to a
+	// request body over that many bytes, as Mission Control does.
+	MailboxBodyLimit int
+
 	// ConfigStatus, when set, replaces the bench config answer with that status.
 	ConfigStatus int
 }
