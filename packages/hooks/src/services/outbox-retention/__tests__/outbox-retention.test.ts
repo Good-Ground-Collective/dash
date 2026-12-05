@@ -217,3 +217,23 @@ describe('OutboxRetention in mailboxes', () => {
     expect(await OutboxRetention.prune(state.config, now)).toEqual([]);
   });
 });
+
+describe('OutboxRetention against a concurrent mailbox writer', () => {
+  it('keeps a file published into an expired folder after the scan, and does not report the folder removed', async () => {
+    const folder = path.join(state.config.mailboxRoot, 'session-resumed');
+    const old = await state.writeEnvelope('session-resumed', 'q-old');
+    const outbox = path.dirname(old);
+    for (const entry of [old, outbox, folder]) {
+      await utimes(entry, longAgo, longAgo);
+    }
+    const published = path.join(outbox, 'q-new.json');
+
+    const removed = await OutboxRetention.prune(state.config, now, {
+      afterMailboxScan: () => writeFile(published, '{}'),
+    });
+
+    expect(removed).toEqual([]);
+    expect(await RetentionFixture.exists(published)).toBe(true);
+    expect(await RetentionFixture.exists(old)).toBe(false);
+  });
+});
