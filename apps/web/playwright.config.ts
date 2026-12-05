@@ -41,7 +41,7 @@ const baseStubProjects = [
   { name: 'time-zone', port: 4332 },
   { name: 'needs-you', port: 4333 },
   { name: 'needs-you-agreement', port: 4357 },
-  { name: 'question-stack', port: 4400 },
+  { name: 'question-stack', port: 4342 },
   { name: 'agents', port: 4334 },
   { name: 'since-yesterday', port: 4336 },
   { name: 'watched-checks', port: 4338 },
