@@ -76,6 +76,11 @@ export class QuestionsHarness {
     this.benchAuthorization = await this.authorizationFor(account);
   }
 
+  /** The `authorization` header of the bench key `useBenchKey` created. */
+  benchKey(): string {
+    return this.benchAuthorization;
+  }
+
   /** Delivers `messages` with the bench key, as `seth-laptop` unless `reporterName` says otherwise. */
   async deliverAsBench(
     messages: unknown[],
