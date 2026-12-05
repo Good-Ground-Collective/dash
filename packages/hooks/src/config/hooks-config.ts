@@ -106,6 +106,19 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'relay');
   }
 
+  /**
+   * The questions the relay has delivered and not yet seen settled. Kept beside `relay/`, not in it:
+   * the relay deletes every JSON file there that is not a live session's cursor.
+   */
+  get openQuestionsPath(): string {
+    return path.join(this.stateDirectory, 'relay-open-questions.json');
+  }
+
+  /** The owner's "I'm away" flag as Mission Control last reported it, cached for the hooks. */
+  get awayCachePath(): string {
+    return path.join(this.stateDirectory, 'away.json');
+  }
+
   /** Holds the running relay's process ID, so hooks start one only when none is running. */
   get relayPidPath(): string {
     return path.join(this.stateDirectory, 'relay.pid');

@@ -12,11 +12,14 @@ import {
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
+import { deliveredEnvelopeSchema } from '#src/services/open-questions/delivered-envelope.js';
+import type { OpenQuestions } from '#src/services/open-questions/open-questions.js';
 
 const mailboxDeliveryPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
   mailbox: z.instanceof(MissionControlMailbox),
   log: z.custom<HookLog>(),
+  openQuestions: z.custom<OpenQuestions>(),
   batchSize: z.int().positive().max(100).default(100),
 });
 
@@ -34,11 +37,14 @@ interface WaitingEnvelope {
  * to a dot-file ending `.bad` and logged. A file that can't even be renamed is logged once and ignored
  * by this instance from then on, so a lasting fault can't keep the relay alive; the next relay process
  * tries it again. When Mission Control can't take a batch it throws and every file of that batch stays.
+ * A taken `agent.question` opens its question and a taken `agent.answer` closes it, recorded before
+ * the files are deleted so a crash in between sends the batch again and records it again.
  */
 export class MailboxDelivery {
   private readonly config: HooksConfig;
   private readonly mailbox: MissionControlMailbox;
   private readonly log: HookLog;
+  private readonly openQuestions: OpenQuestions;
   private readonly batchSize: number;
   private readonly stuck = new Set<string>();
 
@@ -48,6 +54,7 @@ export class MailboxDelivery {
     this.config = valid.config;
     this.mailbox = valid.mailbox;
     this.log = valid.log;
+    this.openQuestions = valid.openQuestions;
     this.batchSize = valid.batchSize;
   }
 
@@ -145,6 +152,16 @@ export class MailboxDelivery {
     const results = await this.mailbox.send(
       batch.map(({ envelope }) => envelope),
     );
+
+    for (const [index, result] of results.entries()) {
+      const delivered = deliveredEnvelopeSchema.safeParse(
+        batch[index]?.envelope,
+      );
+      if (result.outcome !== 'invalid' && delivered.success) {
+        this.openQuestions.noteDelivered(delivered.data);
+      }
+    }
+    await this.openQuestions.save();
 
     for (const [index, result] of results.entries()) {
       const file = batch[index]?.file ?? '';

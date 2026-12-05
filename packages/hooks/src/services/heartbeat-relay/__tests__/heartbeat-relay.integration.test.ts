@@ -1,10 +1,11 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
+import { RelayFixture } from '#src/__tests__/support/relay-fixture/relay-fixture.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { TestRelay } from '#src/__tests__/support/test-relay.js';
@@ -22,6 +23,7 @@ beforeEach(async () => {
   state = new ScratchState();
   ingest = await FakeIngest.start();
   TestRelay.bind({ state, ingest });
+  RelayFixture.bind(state);
 });
 
 afterEach(async () => {
@@ -234,5 +236,138 @@ describe('OutboxHeartbeatRelay mailbox delivery stand-down', () => {
 
     expect(ingest.mailboxIds).toEqual(['q-1', 'q-2']);
     expect(await TestRelay.exists(file)).toBe(false);
+  });
+});
+
+describe('OutboxHeartbeatRelay answers', () => {
+  it('writes an answer to the inbox, acknowledges it, closes the question and then exits', async () => {
+    const answerFile = await RelayFixture.openQuestion();
+    ingest.answers = [RelayFixture.answer()];
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(
+      JSON.parse(await readFile(answerFile, 'utf8')).payload,
+    ).toMatchObject({ questionId: RelayFixture.QUESTION, outcome: 'answered' });
+    expect(ingest.ackBatches).toEqual([[RelayFixture.QUESTION]]);
+    expect(await RelayFixture.openQuestions()).toEqual([]);
+  });
+});
+
+describe('OutboxHeartbeatRelay idle exit with an open question', () => {
+  it('stays running, and fetches the answer that arrives later', async () => {
+    const answerFile = await RelayFixture.openQuestion();
+
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 40);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(true);
+    expect(ingest.answerPolls).toBeGreaterThan(0);
+    expect(await TestRelay.exists(answerFile)).toBe(false);
+
+    ingest.answers = [RelayFixture.answer()];
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(await TestRelay.exists(answerFile)).toBe(true);
+    expect(ingest.acked).toEqual([RelayFixture.QUESTION]);
+  });
+
+  it('does not exit idle while only an acknowledgement is owed, and exits once it is confirmed', async () => {
+    await RelayFixture.owePendingAck();
+    const confirming = RelayFixture.confirmNothing();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 40);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(true);
+    confirming.mockRestore();
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(await RelayFixture.pendingAckIds()).toEqual([]);
+  });
+
+  it('keeps the question open across a relay restart and still fetches its answer', async () => {
+    const answerFile = await RelayFixture.openQuestion();
+    const first = TestRelay.start();
+    await FakeTimers.fire(first, 3);
+    await state.installBenchService();
+    expect(await FakeTimers.runUntil(first)).toBe('deferred');
+    await state.uninstallBenchService();
+    expect(await RelayFixture.openQuestions()).toEqual([RelayFixture.QUESTION]);
+    ingest.answers = [RelayFixture.answer()];
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(await TestRelay.exists(answerFile)).toBe(true);
+  });
+
+  it('still stops on a refused key', async () => {
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+
+    ingest.mode = 'refuse';
+
+    expect(await FakeTimers.runUntil(running)).toBe('halted');
+  });
+
+  it('still hands over to the bench daemon', async () => {
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+
+    await state.installBenchService();
+
+    expect(await FakeTimers.runUntil(running)).toBe('deferred');
+  });
+});
+
+describe('OutboxHeartbeatRelay presence', () => {
+  it('caches the flag, asks again with the ETag it was given and follows a change', async () => {
+    ingest.setAway(true);
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 20);
+
+    expect(ingest.presenceRequests[0]).toBeUndefined();
+    expect(ingest.presenceRequests[1]).toMatch(/^"presence-/);
+    expect(await RelayFixture.awayCache()).toMatchObject({
+      away: true,
+      updatedAt: '2026-12-04T10:00:00.000Z',
+    });
+
+    ingest.setAway(false);
+    await FakeTimers.fire(running, 20);
+    expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
+
+    ingest.answers = [RelayFixture.answer()];
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+  });
+
+  it('polls presence, and no answers, with no question open', async () => {
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(ingest.presenceRequests.length).toBeGreaterThan(0);
+    expect(ingest.answerPolls).toBe(0);
+    expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
+  });
+});
+
+describe('OutboxHeartbeatRelay losing relay.pid', () => {
+  it('stops within a pass, leaving the other relay pid file and the open questions alone', async () => {
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+    const questionsBefore = await readFile(
+      state.config.openQuestionsPath,
+      'utf8',
+    );
+    await writeFile(state.config.relayPidPath, String(process.ppid));
+
+    expect(await FakeTimers.runUntil(running)).toBe('busy');
+
+    expect(await readFile(state.config.relayPidPath, 'utf8')).toBe(
+      String(process.ppid),
+    );
+    expect(await readFile(state.config.openQuestionsPath, 'utf8')).toBe(
+      questionsBefore,
+    );
   });
 });

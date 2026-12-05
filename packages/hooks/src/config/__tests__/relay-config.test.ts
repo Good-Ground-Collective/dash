@@ -141,3 +141,25 @@ describe('RelayConfig', () => {
     expect(config.fingerprint).not.toContain(apiKey);
   });
 });
+
+describe('RelayConfig answers and presence', () => {
+  it('fetches answers every 2 seconds and presence every 10, and names their routes', () => {
+    const config = new RelayConfig({
+      apiUrl: 'https://dash.example.com/',
+      apiKey,
+      reporterName: 'seth-laptop',
+    });
+
+    expect(config.answerPollMs).toBe(2_000);
+    expect(config.presencePollMs).toBe(10_000);
+    expect(config.answersUrl).toBe(
+      'https://dash.example.com/api/agents/seth-laptop/mailbox/answers',
+    );
+    expect(config.answersAckUrl).toBe(
+      'https://dash.example.com/api/agents/seth-laptop/mailbox/answers/ack',
+    );
+    expect(config.presenceUrl).toBe(
+      'https://dash.example.com/api/agents/seth-laptop/presence',
+    );
+  });
+});
