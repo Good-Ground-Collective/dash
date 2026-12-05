@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import { Wire } from '#lib/needs-you/__tests__/support/wire.ts';
 import { Following } from '#lib/needs-you/__tests__/support/following.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
@@ -71,5 +73,46 @@ describe('LiveNeedsYou answer', () => {
     ).rejects.toThrow('offline');
 
     expect(feed.items).toEqual([only]);
+  });
+});
+
+describe('LiveNeedsYou answer during a resync', () => {
+  beforeEach(() => {
+    FakeEventSource.INSTANCES = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('replays an answer accepted during the last read, so its question stays gone', async () => {
+    const { feed, reads } = Following.of({ initial: [] });
+    feed.start();
+    reads.listOpen = async () => {
+      const attempt = reads.calls;
+      reads.calls += 1;
+      if (attempt < 2) {
+        FakeEventSource.latest().send({
+          type: 'needs-you.opened',
+          data: Wire.frame(other),
+        });
+      } else {
+        await feed.answer({
+          question: Cards.of(asking, newer),
+          answers: [{ selected: ['Table'] }],
+        });
+      }
+      return [asking];
+    };
+
+    FakeEventSource.latest().open();
+    await Following.flush();
+
+    expect(reads.calls).toBe(3);
+    const listed = feed.items.find((item) => item.id === asking.id);
+    expect(listed).toMatchObject({ asks: [{ questionId: older }] });
   });
 });

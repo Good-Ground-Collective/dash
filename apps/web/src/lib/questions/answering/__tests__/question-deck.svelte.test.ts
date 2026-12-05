@@ -119,6 +119,21 @@ describe('QuestionDeckSvelte', () => {
 });
 
 describe('QuestionDeckSvelte pending sends and drafts', () => {
+  it('releases a failed draft once its question closes, so the card leaves after its four seconds', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.draftOf(first).beginSend();
+    deck.draftOf(first).failSend();
+
+    Deck.closeInTerminal(first);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+
+    vi.advanceTimersByTime(4000);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
   it('never drops a question whose send is on its way or waiting on Retry', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);

@@ -20,10 +20,9 @@ import { OpenNeedsYouItems } from '#lib/needs-you/open-needs-you-items.ts';
 const maxResyncAttempts = 3;
 
 /** A Needs you event the live client applied. */
-interface NeedsYouChange {
-  type: 'opened' | 'resolved';
-  item: NeedsYouItem;
-}
+type NeedsYouChange =
+  | { type: 'opened' | 'resolved'; item: NeedsYouItem }
+  | { type: 'answered'; itemId: string; questionId: string };
 
 export const liveNeedsYouPropsSchema = z.object({
   initial: z
@@ -160,9 +159,13 @@ export class LiveNeedsYou implements NeedsYouFeed {
       questionId: ask.questionId,
       answers: props.answers,
     });
-    this.replace(
-      this.open.answered({ itemId: item.id, questionId: ask.questionId }),
-    );
+    const change = {
+      type: 'answered',
+      itemId: item.id,
+      questionId: ask.questionId,
+    } as const;
+    this.record(change);
+    this.replace(this.open.answered(change));
   }
 
   start(): () => void {
@@ -206,13 +209,12 @@ export class LiveNeedsYou implements NeedsYouFeed {
     open: OpenNeedsYouItems,
     seen: readonly NeedsYouChange[],
   ): OpenNeedsYouItems {
-    return seen.reduce(
-      (current, change) =>
-        change.type === 'opened'
-          ? current.opened(change.item)
-          : current.resolved(change.item),
-      open,
-    );
+    return seen.reduce((current, change) => {
+      if (change.type === 'answered') return current.answered(change);
+      return change.type === 'opened'
+        ? current.opened(change.item)
+        : current.resolved(change.item);
+    }, open);
   }
 
   /** An event that lands while the read is in flight makes the read stale, so it goes again. When every attempt is overtaken, the last one applies its read and then the events that landed during it, which are newer than the read. A read that fails leaves the list as it is. */

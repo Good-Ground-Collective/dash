@@ -57,8 +57,8 @@ export class QuestionDeckSvelte {
 
     for (const card of next) this.draftOf(card);
     const staying = new Set(next.map((card) => card.ask.questionId));
-    for (const [questionId, draft] of this.drafts) {
-      if (!staying.has(questionId) && !draft.pending) {
+    for (const questionId of this.drafts.keys()) {
+      if (!staying.has(questionId) && !this.holdsDraft(questionId)) {
         this.drafts.delete(questionId);
       }
     }
@@ -84,7 +84,7 @@ export class QuestionDeckSvelte {
           !this.graced.has(questionId) &&
           this.closings.closing(questionId) === null &&
           !this.closings.sentFromHere(questionId) &&
-          !(this.drafts.get(questionId)?.pending ?? false),
+          !this.holdsDraft(questionId),
       );
     for (const questionId of departed) {
       this.graced.add(questionId);
@@ -112,7 +112,12 @@ export class QuestionDeckSvelte {
   }
 
   private isPending(card: OpenQuestion): boolean {
-    return this.drafts.get(card.ask.questionId)?.pending ?? false;
+    return this.holdsDraft(card.ask.questionId);
+  }
+
+  private holdsDraft(questionId: string): boolean {
+    const pending = this.drafts.get(questionId)?.pending ?? false;
+    return pending && this.closings.closing(questionId) === null;
   }
 
   private isLeaving(card: OpenQuestion): boolean {
