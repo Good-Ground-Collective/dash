@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one file per source file, and the launcher scenarios share its sandbox */
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -90,13 +91,14 @@ describe('dash-heartbeats launcher leaves working installs alone', () => {
     await sandbox.remove();
   });
 
-  it('makes no npm call for events other than session start', async () => {
-    await sandbox.installDashHooks('1.1.0');
+  it('makes no npm call for events other than session start while the install satisfies the pin', async () => {
+    await sandbox.installDashHooks(await sandbox.pinnedVersion());
 
     await sandbox.run(['session-end']);
 
     expect(await sandbox.npmCalls()).toEqual([]);
     expect(await sandbox.hookCalls()).toEqual(['session-end']);
+    expect(await sandbox.hooksLogLines()).toEqual([]);
   });
 
   it('keeps the existing install working when the reinstall fails', async () => {
@@ -341,5 +343,74 @@ describe('dash-heartbeats launcher migrates a flat install without a gap in hear
     expect(
       await sandbox.exists(path.join(sandbox.pluginData, 'package.json')),
     ).toBe(false);
+  });
+});
+
+describe('dash-heartbeats launcher checks the pin on every hook call', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('installs the pin in the background and warns when a legacy install is below it', async () => {
+    await sandbox.installLegacy('1.6.1', '^1.3.0');
+
+    await sandbox.run(['pre-tool-use']);
+    await sandbox.waitForNpmCalls(1);
+    await sandbox.settle();
+
+    expect(await sandbox.hookCalls()).toEqual(['pre-tool-use']);
+    expect(await sandbox.installedVersion(await sandbox.currentInstall())).toBe(
+      await sandbox.pinnedVersion(),
+    );
+    expect(await sandbox.hooksLogLines()).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^\\d{4}-\\d{2}-\\d{2}T[\\d:]+Z pre-tool-use pid=\\d+ dash-hooks 1\\.6\\.1 is below the plugin pin \\^${(await sandbox.pinnedVersion()).replaceAll('.', '\\.')}$`,
+        ),
+      ),
+    ]);
+  });
+
+  it('runs the next call from the new install', async () => {
+    await sandbox.installLegacy('1.6.1', '^1.3.0');
+
+    await sandbox.run(['pre-tool-use']);
+    await sandbox.settle();
+    await sandbox.run(['post-tool-use']);
+
+    const invoked = await sandbox.invokedPaths();
+    expect(invoked).toHaveLength(2);
+    expect(invoked[1]).toContain('/installs/');
+    expect(await sandbox.npmCalls()).toHaveLength(1);
+  });
+
+  it('starts no second install while one is running', async () => {
+    await sandbox.installLegacy('1.6.1', '^1.3.0');
+
+    await sandbox.run(['pre-tool-use'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
+    await sandbox.run(['pre-tool-use'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.releaseNpm();
+    await sandbox.settle();
+
+    expect(await sandbox.npmCalls()).toHaveLength(1);
+  });
+
+  it('starts no install and writes no log line when the install satisfies the pin', async () => {
+    await sandbox.installDashHooks(await sandbox.pinnedVersion());
+    await sandbox.stampAged(0);
+
+    await sandbox.run(['pre-tool-use']);
+    await sandbox.settle();
+
+    expect(await sandbox.npmCalls()).toEqual([]);
+    expect(await sandbox.hooksLogLines()).toEqual([]);
   });
 });
