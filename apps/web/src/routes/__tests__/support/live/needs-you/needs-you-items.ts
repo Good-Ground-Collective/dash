@@ -1,3 +1,4 @@
+import { StubAskItems } from './stub-ask-items.ts';
 import {
   StubMentionItems,
   type StubMentionNeedsYouItem,
@@ -104,6 +105,7 @@ export class NeedsYouItems {
     'deploy',
     'mention-calm',
     'mention-urgent',
+    ...StubAskItems.NAMES,
   ] as const;
 
   /** The session an item came from, for the items that have one. The rest show without where their agent runs. */
@@ -123,6 +125,8 @@ export class NeedsYouItems {
     ) {
       return null;
     }
+    const asked = StubAskItems.sessionOf(item.sessionId);
+    if (asked !== null) return asked;
     const base = { reportedBy: item.reportedBy, sessionId: item.sessionId };
     if (item.sessionId === 'session-outbox-1') {
       return {
@@ -170,6 +174,9 @@ export class NeedsYouItems {
         openedAt: NeedsYouItems.minutesAgo(props.minutesAgo),
         resolvedAt: null,
       };
+    }
+    if (name === 'ask-layout' || name === 'ask-banner') {
+      return StubAskItems.named(name, props);
     }
     if (name === 'deploy') return NeedsYouItems.deploy(props.minutesAgo);
     if (name === 'mention-calm' || name === 'mention-urgent') {

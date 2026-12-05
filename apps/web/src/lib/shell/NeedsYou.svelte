@@ -7,20 +7,31 @@
   import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import { getQuestionStack } from '#lib/questions/question-stack.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();
   const selection = getNeedsYouSelection();
+  const questionStack = getQuestionStack();
 
   let count = $derived(selection.current.count);
   let now = $state(new Date());
   let announcement = $state('');
   let announcedCount = selection.current.count;
   let open = $state(false);
+  let hasQuestions = $derived(selection.current.answerable.length > 0);
 
   afterNavigate(() => {
-    open = NeedsYouPanelLink.requested(page.url.searchParams);
+    const requested = NeedsYouPanelLink.requested(page.url.searchParams);
+    open = requested && !hasQuestions;
+    if (requested && hasQuestions) questionStack.open();
+    else questionStack.close();
   });
+
+  function setOpen(next: boolean): void {
+    if (next && hasQuestions) questionStack.open();
+    else open = next;
+  }
 
   $effect(() => {
     if (count === announcedCount) return;
@@ -39,7 +50,7 @@
 
 <div class="needs-you">
   <p class="visually-hidden" aria-live="polite">{announcement}</p>
-  <Popover.Root bind:open>
+  <Popover.Root bind:open={() => open, setOpen}>
     <Popover.Trigger>
       {#snippet child({ props })}
         <button

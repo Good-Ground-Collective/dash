@@ -80,6 +80,41 @@ describe('HttpNeedsYou', () => {
   });
 });
 
+describe('HttpNeedsYou asks', () => {
+  it('keeps the ask an agent item carries, with a single choice by default', async () => {
+    const ask = {
+      context: 'Two calls before I build the list.',
+      links: { repository: 'dash', pullRequest: '#412' },
+      questions: [
+        {
+          question: 'Which layout?',
+          header: 'Layout',
+          options: [{ label: 'Table', preview: 'a | b' }, { label: 'Cards' }],
+          recommended: 'Table',
+        },
+      ],
+      blocking: true,
+      questionId: 'c0000000-0000-4000-8000-000000000001',
+      answerable: true,
+    };
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: new RecordingFetch({
+        response: () => Response.json({ items: [{ ...wire.items[0], ask }] }),
+      }).fetch,
+    });
+
+    const [item] = await needsYou.listOpen();
+
+    expect(item).toMatchObject({
+      ask: { answerable: true, links: { pullRequest: '#412' } },
+    });
+    expect(item).toMatchObject({
+      ask: { questions: [{ multiSelect: false, recommended: 'Table' }] },
+    });
+  });
+});
+
 describe('HttpNeedsYou dismiss', () => {
   const lost = {
     ...wire.items[0],
