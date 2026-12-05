@@ -48,6 +48,7 @@ class ClosingRace {
     this.closing = new DrizzleAgentQuestionClosingRepository({
       database: database.database,
       questions: database.questions,
+      links: database.links,
       items: new DrizzleNeedsYouItemRepository({
         database: database.database,
       }),
@@ -66,6 +67,7 @@ class ClosingRace {
     const held = database.orm.transaction(async (transaction) => {
       const result = await AgentQuestionClosing.close({
         questions: this.database.questions,
+        links: this.database.links,
         items: new DrizzleNeedsYouItemRepository({ database }),
         questionItems: new DrizzleNeedsYouItemQuestions({ database }),
         principalId,
@@ -147,9 +149,9 @@ describe.skipIf(databaseUrl === null)('Postgres concurrent closes', () => {
       kind: 'closed',
       item: { id: needsYouItemId },
     });
-    expect(await race.database.questions.hasOpenForItem(needsYouItemId)).toBe(
-      false,
-    );
+    expect(
+      await race.database.links.hasOpenForNeedsYouItem({ needsYouItemId }),
+    ).toBe(false);
     expect(await race.itemResolvedAt(needsYouItemId)).not.toBeNull();
   });
 

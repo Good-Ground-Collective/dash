@@ -121,6 +121,50 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleNeedsYouItemRepository resolving by id',
+  () => {
+    it('resolves only the item with that id, once, and never the item that holds its session slot', async () => {
+      const { needsYou } = AgentRecordsDatabase.required(store);
+      const first = await needsYou.open({
+        ...session,
+        agentId: null,
+        question,
+        kind,
+      });
+      await needsYou.resolveOne({
+        ...session,
+        agentId: null,
+        reason: 'session_ended',
+      });
+      const second = await needsYou.open({
+        ...session,
+        agentId: null,
+        question,
+        kind,
+      });
+
+      const stale = await needsYou.resolveItem({
+        id: first?.id ?? '',
+        reason: 'answered',
+      });
+      const current = await needsYou.resolveItem({
+        id: second?.id ?? '',
+        reason: 'answered',
+      });
+      const again = await needsYou.resolveItem({
+        id: second?.id ?? '',
+        reason: 'answered',
+      });
+
+      expect(stale).toEqual([]);
+      expect(current).toMatchObject([{ id: second?.id }]);
+      expect(current[0]?.resolvedAt).not.toBeNull();
+      expect(again).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleNeedsYouItemRepository kind',
   () => {
     it('carries an item’s kind, and resolves only a session’s stopped_responding item on request', async () => {

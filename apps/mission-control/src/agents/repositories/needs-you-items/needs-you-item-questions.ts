@@ -1,8 +1,8 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
-import type { NeedsYouResolvedReason } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
+import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
@@ -16,22 +16,16 @@ const drizzleNeedsYouItemQuestionsPropsSchema = z.object({
 });
 
 export interface NeedsYouItemQuestions {
-  /** The open `needs_input` item of the session or subagent, or `null` when it has none. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given, and then locks the item `FOR UPDATE`, so a close resolving it commits first and the lookup then finds no open item. */
+  /** The open `needs_input` item of the session or subagent, or `null` when it has none, locking that row `FOR UPDATE` until `transaction` ends so a resolution of it waits, and a resolution that came first is seen. Call it after `lockParent`. A session is its `(reportedBy, sessionId)`. Runs on `transaction` when given. */
   findOpen(props: {
     reportedBy: string;
     sessionId: string;
     agentId: string | null;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
-  /** Locks the item row `FOR UPDATE` until `transaction` ends, so closes and intakes of questions sharing the item run one at a time. Take it after `lockParent`, so the session row lock always comes before the item row lock. */
-  lock(props: {
+  /** The agent item with this id as it is now, resolved or not, locked `FOR UPDATE` until `transaction` ends, or `null` when there is none. Call it after `lockParent`, so the session row lock always comes first. */
+  lockItem(props: {
     id: string;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<void>;
-  /** Resolves the open `needs_input` item with this id for `reason`, and answers it, or `null` when it is not open or is of another kind. Runs on `transaction` when given. */
-  resolve(props: {
-    id: string;
-    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null>;
 }
@@ -51,7 +45,7 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
     const executor = props.transaction ?? this.database.orm;
-    const query = executor
+    const rows = await executor
       .select()
       .from(needsYouItemTable)
       .where(
@@ -65,43 +59,26 @@ export class DrizzleNeedsYouItemQuestions implements NeedsYouItemQuestions {
           eq(needsYouItemTable.kind, 'needs_input'),
           isNull(needsYouItemTable.resolvedAt),
         ),
-      );
-    const rows = await (props.transaction === undefined
-      ? query
-      : query.for('update'));
+      )
+      .for('update');
     const [item] = await NeedsYouItemSessions.itemsOf({ executor, rows });
     return item ?? null;
   }
 
-  async lock(props: {
+  async lockItem(props: {
     id: string;
-    transaction?: DatabaseExecutor | undefined;
-  }): Promise<void> {
-    await (props.transaction ?? this.database.orm)
-      .select({ id: needsYouItemTable.id })
-      .from(needsYouItemTable)
-      .where(eq(needsYouItemTable.id, props.id))
-      .for('update');
-  }
-
-  async resolve(props: {
-    id: string;
-    reason: NeedsYouResolvedReason;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
     const executor = props.transaction ?? this.database.orm;
     const rows = await executor
-      .update(needsYouItemTable)
-      .set({ resolvedAt: sql`now()`, resolvedReason: props.reason })
-      .where(
-        and(
-          eq(needsYouItemTable.id, props.id),
-          eq(needsYouItemTable.kind, 'needs_input'),
-          isNull(needsYouItemTable.resolvedAt),
-        ),
-      )
-      .returning();
-    const [item] = await NeedsYouItemSessions.itemsOf({ executor, rows });
+      .select()
+      .from(needsYouItemTable)
+      .where(NeedsYouItemResolving.agentItem(props))
+      .for('update');
+    const [item] = await NeedsYouItemSessions.itemsOf({
+      executor,
+      rows,
+    });
     return item ?? null;
   }
 }

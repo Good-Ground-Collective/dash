@@ -82,3 +82,36 @@ describe('NeedsYouSelection', () => {
     expect(new NeedsYouSelection({ items: [] }).count).toBe(0);
   });
 });
+
+describe('NeedsYouSelection answerable', () => {
+  it('lists the agents whose question is open to an answer, newest first, one card each', () => {
+    const older = SampleNeedsYouItems.question({
+      id: 'aaaaaaaa-0000-4000-8000-000000000007',
+      openedAt: '2026-11-27T08:00:00Z',
+    });
+    const newer = SampleNeedsYouItems.question({
+      id: 'aaaaaaaa-0000-4000-8000-000000000008',
+      openedAt: '2026-11-27T09:00:00Z',
+    });
+    const answered = SampleNeedsYouItems.question({
+      id: 'aaaaaaaa-0000-4000-8000-000000000009',
+      openedAt: '2026-11-27T10:00:00Z',
+      answerable: false,
+    });
+
+    const selection = new NeedsYouSelection({
+      items: OpenNeedsYouItems.of([older, question, newer, answered, broken])
+        .items,
+    });
+
+    expect(selection.answerable.map(({ id }) => id)).toEqual([
+      newer.id,
+      older.id,
+    ]);
+    expect(selection.count).toBe(5);
+  });
+
+  it('has no cards when no question carries an ask', () => {
+    expect(new NeedsYouSelection({ items }).answerable).toEqual([]);
+  });
+});

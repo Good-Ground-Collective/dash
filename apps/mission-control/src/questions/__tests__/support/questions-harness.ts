@@ -21,6 +21,7 @@ import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
+import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
@@ -193,6 +194,42 @@ export class QuestionsHarness {
     return this.published.filter((event) => event.type === type);
   }
 
+  /** Posts `payload` to `/api/needs-you/:itemId/answer` with `headers` laid over a JSON content type, the web origin and the signed-in owner's cookie. */
+  async answer(props: {
+    itemId: string;
+    payload: string;
+    headers?: Record<string, string | undefined>;
+  }): Promise<MailboxResponse> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/api/needs-you/${props.itemId}/answer`,
+      headers: Object.fromEntries(
+        Object.entries({
+          'content-type': 'application/json',
+          origin: harnessWebOrigin,
+          cookie: this.cookie,
+          ...props.headers,
+        }).filter(([, value]) => value !== undefined),
+      ),
+      payload: props.payload,
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
+  /** The id of the open item the question asked, which an answer goes to. */
+  async itemOf(questionId: string): Promise<string> {
+    const [item] = (await this.openNeedsYou()).filter(
+      (candidate) => candidate.ask?.questionId === questionId,
+    );
+    if (item === undefined) {
+      throw new Error(`No open item asks question ${questionId}`);
+    }
+    return item.id;
+  }
+
   /** The `needs-you.opened` events published so far. */
   openedEvents(): LiveEvent[] {
     return this.published.filter((event) => event.type === 'needs-you.opened');
@@ -205,8 +242,8 @@ export class QuestionsHarness {
   static async start(): Promise<QuestionsHarness> {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
-    const needsYouItems = new InMemoryNeedsYouItems({ records });
     const questions = new InMemoryAgentQuestions();
+    const needsYouItems = new InMemoryNeedsYouItems({ records, questions });
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
     liveEvents.subscribe((event) => published.push(event));
@@ -234,18 +271,11 @@ export class QuestionsHarness {
             liveEvents,
           }),
         }),
-        new QuestionsModule({
-          authentication: accounts.auth.agentAuthentication,
-          intake: new InMemoryAgentQuestionIntake({
-            questions,
-            items: needsYouItems,
-          }),
-          closing: new InMemoryAgentQuestionClosing({
-            questions,
-            items: needsYouItems,
-          }),
+        QuestionsHarness.questionsModule({
+          accounts,
+          questions,
+          needsYouItems,
           liveEvents,
-          principals: accounts.repository,
         }),
       ],
     }).build();
@@ -256,6 +286,37 @@ export class QuestionsHarness {
       published,
       app,
       cookie: await accounts.signIn(),
+    });
+  }
+
+  private static questionsModule(props: {
+    accounts: ServiceAccountHarness;
+    questions: InMemoryAgentQuestions;
+    needsYouItems: InMemoryNeedsYouItems;
+    liveEvents: InProcessLiveEvents;
+  }): QuestionsModule {
+    const { accounts, questions, needsYouItems, liveEvents } = props;
+    return new QuestionsModule({
+      authentication: props.accounts.auth.agentAuthentication,
+      intake: new InMemoryAgentQuestionIntake({
+        questions,
+        items: needsYouItems,
+      }),
+      closing: new InMemoryAgentQuestionClosing({
+        questions,
+        items: needsYouItems,
+      }),
+      liveEvents,
+      principals: accounts.repository,
+      questions,
+      links: questions,
+      items: needsYouItems,
+      settlement: new InMemoryAgentQuestionSettlement({
+        questions,
+        items: needsYouItems,
+      }),
+      identity: accounts.auth.identity,
+      webOrigins: [harnessWebOrigin],
     });
   }
 }

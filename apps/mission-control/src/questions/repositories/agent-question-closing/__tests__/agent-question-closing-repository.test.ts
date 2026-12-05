@@ -61,6 +61,7 @@ class ClosingWorld {
       closing: new DrizzleAgentQuestionClosingRepository({
         database: database.database,
         questions: database.questions,
+        links: database.links,
         items: new DrizzleNeedsYouItemRepository({
           database: database.database,
         }),
@@ -92,9 +93,9 @@ describe.skipIf(databaseUrl === null)('Postgres terminal close', () => {
       question: { status: 'withdrawn', answeredIn: 'terminal' },
       item: { id: needsYouItemId },
     });
-    expect(await world.database.questions.hasOpenForItem(needsYouItemId)).toBe(
-      false,
-    );
+    expect(
+      await world.database.links.hasOpenForNeedsYouItem({ needsYouItemId }),
+    ).toBe(false);
   });
 
   it('leaves the item waiting while another question is still open on it', async () => {

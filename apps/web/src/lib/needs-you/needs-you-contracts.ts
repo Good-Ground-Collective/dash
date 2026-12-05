@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { needsYouAskSchema } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import { reportedCharacterHueSchema } from '#lib/theme/character-hue.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
@@ -63,6 +64,12 @@ export const agentNeedsYouItemSchema = z.object({
     .nullable()
     .describe(
       '`null` when the agent reported needing input without asking anything.',
+    ),
+  ask: needsYouAskSchema
+    .nullable()
+    .optional()
+    .describe(
+      'The full question, when the agent asked it through its mailbox. Absent on items no mailbox question has reached.',
     ),
   where: needsYouWhereSchema
     .nullable()

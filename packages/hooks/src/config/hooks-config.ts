@@ -1,6 +1,7 @@
 import { homedir, hostname } from 'node:os';
 import path from 'node:path';
 
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 const absolutePathSchema = z.string().regex(/^\//);
@@ -13,6 +14,7 @@ const environmentSchema = z
       .describe(
         'Overrides the whole state directory: outbox, sessions and log; ignored unless absolute.',
       ),
+    AGENTIC_STATE_DIR: z.string().optional(),
     XDG_STATE_HOME: absolutePathSchema
       .optional()
       .catch(undefined)
@@ -28,6 +30,7 @@ const environmentSchema = z
   .transform((env) => ({
     stateDirectory: env.DASH_STATE_DIR,
     xdgStateHome: env.XDG_STATE_HOME,
+    agenticStateDirectory: env.AGENTIC_STATE_DIR,
     outboxRetentionDays: env.DASH_OUTBOX_RETENTION_DAYS,
   }));
 
@@ -37,6 +40,12 @@ const hooksConfigPropsSchema = z.object({
     .min(1)
     .describe(
       'Holds `outbox/`, `sessions/` and `hooks.log`. Defaults to `$XDG_STATE_HOME/dash`.',
+    ),
+  mailboxRoot: z
+    .string()
+    .startsWith('/')
+    .describe(
+      "The folder holding every session's mailbox, as `SessionMailbox.root` resolves it.",
     ),
   outboxRetentionDays: z.int().positive().default(7),
   sessionRetentionDays: z
@@ -61,6 +70,7 @@ export type HooksConfigProps = z.input<typeof hooksConfigPropsSchema>;
 /** Where the hooks keep their state and how long they keep it. */
 export class HooksConfig {
   readonly stateDirectory: string;
+  readonly mailboxRoot: string;
   readonly outboxRetentionDays: number;
   readonly sessionRetentionDays: number;
   readonly livenessIntervalMs: number;
@@ -70,6 +80,7 @@ export class HooksConfig {
     const valid = hooksConfigPropsSchema.parse(props);
 
     this.stateDirectory = valid.stateDirectory;
+    this.mailboxRoot = valid.mailboxRoot;
     this.outboxRetentionDays = valid.outboxRetentionDays;
     this.sessionRetentionDays = valid.sessionRetentionDays;
     this.livenessIntervalMs = valid.livenessIntervalMs;
@@ -149,6 +160,13 @@ export class HooksConfig {
 
     return new HooksConfig({
       stateDirectory: env.stateDirectory ?? path.join(stateHome, 'dash'),
+      mailboxRoot: SessionMailbox.root(
+        {
+          AGENTIC_STATE_DIR: env.agenticStateDirectory,
+          XDG_STATE_HOME: env.xdgStateHome,
+        },
+        homedir(),
+      ),
       outboxRetentionDays: env.outboxRetentionDays,
       machine: hostname().slice(0, 256) || undefined,
     });

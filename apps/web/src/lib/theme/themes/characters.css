@@ -50,6 +50,7 @@
   --ink: #1b1a18;
   --ink-muted: #5f5b55;
   --faint: #f0eeea;
+  --mark: var(--faint);
   --ok: #1b7046;
   --warn: #a14c06;
   --review: #4a6a94;

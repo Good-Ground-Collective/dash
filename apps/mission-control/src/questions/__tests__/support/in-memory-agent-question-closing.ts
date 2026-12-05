@@ -30,6 +30,7 @@ export class InMemoryAgentQuestionClosing implements AgentQuestionClosingReposit
   }): Promise<AgentQuestionClosingResult> {
     return AgentQuestionClosing.close({
       questions: this.questions,
+      links: this.questions,
       items: this.items,
       questionItems: new InMemoryNeedsYouItemQuestions({ items: this.items }),
       ...props,
