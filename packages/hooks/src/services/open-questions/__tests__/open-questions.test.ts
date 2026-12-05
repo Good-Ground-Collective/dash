@@ -72,7 +72,7 @@ describe('FileOpenQuestions', () => {
 
     expect(
       JSON.parse(await readFile(state.config.openQuestionsPath, 'utf8')),
-    ).toEqual({ questionIds: [] });
+    ).toEqual({ questionIds: [], pendingAckIds: [] });
   });
 
   it('starts empty from a damaged file', async () => {
@@ -82,5 +82,61 @@ describe('FileOpenQuestions', () => {
     await questions.load();
 
     expect(questions.size).toBe(0);
+    expect(questions.pendingAckSize).toBe(0);
+  });
+});
+
+describe('FileOpenQuestions pending acknowledgements', () => {
+  it('moves a question, open or not, to pending acknowledgement and keeps it across a restart until dropped', async () => {
+    const questions = QuestionsFixture.questions();
+    questions.noteDelivered({
+      kind: 'agent.question',
+      id: QuestionsFixture.FIRST,
+    });
+    questions.moveToPendingAck(QuestionsFixture.FIRST);
+    questions.moveToPendingAck(QuestionsFixture.SECOND);
+    await questions.save();
+
+    const restarted = QuestionsFixture.questions();
+    await restarted.load();
+
+    expect(restarted.size).toBe(0);
+    expect(restarted.pendingAckIds).toEqual([
+      QuestionsFixture.FIRST,
+      QuestionsFixture.SECOND,
+    ]);
+
+    restarted.dropPendingAck([QuestionsFixture.FIRST]);
+    await restarted.save();
+
+    expect(
+      JSON.parse(await readFile(state.config.openQuestionsPath, 'utf8')),
+    ).toEqual({ questionIds: [], pendingAckIds: [QuestionsFixture.SECOND] });
+  });
+
+  it('loads an old-shape file with nothing pending', async () => {
+    await writeFile(
+      state.config.openQuestionsPath,
+      JSON.stringify({ questionIds: [QuestionsFixture.FIRST] }),
+    );
+    const questions = QuestionsFixture.questions();
+
+    await questions.load();
+
+    expect(questions.size).toBe(1);
+    expect(questions.pendingAckSize).toBe(0);
+  });
+
+  it('starts with nothing pending from a damaged file', async () => {
+    await writeFile(
+      state.config.openQuestionsPath,
+      '{"questionIds": [], "pendingAckIds": 7',
+    );
+    const questions = QuestionsFixture.questions();
+
+    await questions.load();
+
+    expect(questions.size).toBe(0);
+    expect(questions.pendingAckSize).toBe(0);
   });
 });

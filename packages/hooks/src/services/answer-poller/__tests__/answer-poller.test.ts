@@ -7,7 +7,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnswerFiles } from '#src/__tests__/support/answer-files/answer-files.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
@@ -36,22 +36,41 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await ingest.stop();
   await state.remove();
 });
+
+interface StoredQuestions {
+  questionIds: string[];
+  pendingAckIds: string[];
+}
 
 class PollerFixture {
   static readonly QUESTION = AnswerFiles.QUESTION_ID;
   static readonly OTHER_QUESTION = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c99';
   static readonly SESSION = 'session-a';
 
-  static poller(): MailboxAnswerPoller {
+  static async stored(): Promise<StoredQuestions> {
+    return JSON.parse(await readFile(state.config.openQuestionsPath, 'utf8'));
+  }
+
+  static loseNextAck(reason: string): void {
+    vi.spyOn(
+      MissionControlMailbox.prototype,
+      'ackAnswers',
+    ).mockRejectedValueOnce(new Error(reason));
+  }
+
+  static poller(
+    questions: FileOpenQuestions = openQuestions,
+  ): MailboxAnswerPoller {
     return new MailboxAnswerPoller({
       config: state.config,
       mailbox: new MissionControlMailbox({
         config: state.relayConfig(ingest.url),
       }),
-      openQuestions,
+      openQuestions: questions,
       log: new FileHookLog({ logPath: state.config.relayLogPath }),
     });
   }
@@ -191,5 +210,84 @@ describe('MailboxAnswerPoller answers it cannot deliver', () => {
     await expect(PollerFixture.poller().pollOnce()).rejects.toBeInstanceOf(
       MissionControlRefusedKeyError,
     );
+  });
+});
+
+describe('MailboxAnswerPoller a lost acknowledgement', () => {
+  it('saves the id as pending before acknowledging, then repeats a lost acknowledgement without any answer to fetch', async () => {
+    const mailbox = await state.createSession(PollerFixture.SESSION);
+    ingest.answers = [PollerFixture.answer()];
+    PollerFixture.loseNextAck('reply lost');
+
+    await expect(PollerFixture.poller().pollOnce()).rejects.toThrow(
+      'reply lost',
+    );
+
+    expect(
+      await TestRelay.exists(mailbox.answerFile(PollerFixture.QUESTION)),
+    ).toBe(true);
+    expect(await PollerFixture.stored()).toEqual({
+      questionIds: [],
+      pendingAckIds: [PollerFixture.QUESTION],
+    });
+    ingest.answers = [];
+    ingest.acked.push(PollerFixture.QUESTION);
+
+    expect(await PollerFixture.poller().pollOnce()).toBe(true);
+
+    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(openQuestions.size + openQuestions.pendingAckSize).toBe(0);
+    expect(await PollerFixture.stored()).toEqual({
+      questionIds: [],
+      pendingAckIds: [],
+    });
+  });
+});
+
+describe('MailboxAnswerPoller owed acknowledgements', () => {
+  it('acknowledges after a restart what was pending when the relay died between the save and the acknowledgement', async () => {
+    await state.createSession(PollerFixture.SESSION);
+    ingest.answers = [PollerFixture.answer()];
+    PollerFixture.loseNextAck('killed');
+    await expect(PollerFixture.poller().pollOnce()).rejects.toThrow('killed');
+    ingest.answers = [];
+    const restarted = new FileOpenQuestions({
+      filePath: state.config.openQuestionsPath,
+    });
+    await restarted.load();
+    expect(restarted.pendingAckIds).toEqual([PollerFixture.QUESTION]);
+
+    expect(await PollerFixture.poller(restarted).pollOnce()).toBe(true);
+
+    expect(ingest.acked).toEqual([PollerFixture.QUESTION]);
+    expect(restarted.pendingAckSize).toBe(0);
+  });
+
+  it('acknowledges what is owed even when fetching the answers fails', async () => {
+    openQuestions.moveToPendingAck(PollerFixture.QUESTION);
+    vi.spyOn(MissionControlMailbox.prototype, 'fetchAnswers').mockRejectedValue(
+      new Error('fetch down'),
+    );
+
+    await expect(PollerFixture.poller().pollOnce()).rejects.toThrow(
+      'fetch down',
+    );
+
+    expect(ingest.acked).toEqual([PollerFixture.QUESTION]);
+    expect(openQuestions.pendingAckSize).toBe(0);
+  });
+
+  it('sends owed acknowledgements 100 at a time', async () => {
+    const ids = Array.from(
+      { length: 101 },
+      (_, index) =>
+        `0198f3c2-7d5e-7a41-9b0c-${String(index).padStart(12, '0')}`,
+    );
+    ids.forEach((id) => openQuestions.moveToPendingAck(id));
+
+    await PollerFixture.poller().pollOnce();
+
+    expect(ingest.ackBatches.map((batch) => batch.length)).toEqual([100, 1]);
+    expect(openQuestions.pendingAckSize).toBe(0);
   });
 });

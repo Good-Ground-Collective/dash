@@ -59,7 +59,7 @@ export interface HeartbeatRelay {
 
 /**
  * A relay that runs while there is something to send and exits once the outbox has been drained
- * and quiet for the idle period. While any question it delivered is still open it never exits idle:
+ * and quiet for the idle period. While any question it delivered is still open, or its answer unacknowledged, it never exits idle:
  * it fetches the answers every `answerPollMs` and writes them to the session inboxes. Whatever it
  * does, it refreshes the cached "I'm away" flag every `presencePollMs`; a failed refresh is logged
  * and does not fail the pass. One runs per state directory. While Mission Control is unreachable
@@ -173,7 +173,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         const envelopes = await this.mailboxDelivery.deliverAll();
 
         let answers = false;
-        if (this.openQuestions.size > 0 && Date.now() >= answersDueAt) {
+        if (this.hasOutstandingAnswers() && Date.now() >= answersDueAt) {
           answersDueAt = Date.now() + this.relayConfig.answerPollMs;
           answers = await this.answerPoller.pollOnce();
         }
@@ -182,7 +182,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         if (heartbeats || envelopes || answers) {
           quietSince = Date.now();
         } else if (
-          this.openQuestions.size === 0 &&
+          !this.hasOutstandingAnswers() &&
           Date.now() - quietSince >= this.relayConfig.idleExitMs
         ) {
           return 'drained';
@@ -201,6 +201,10 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         await OutboxHeartbeatRelay.sleep(this.backoffMs(failures));
       }
     }
+  }
+
+  private hasOutstandingAnswers(): boolean {
+    return this.openQuestions.size > 0 || this.openQuestions.pendingAckSize > 0;
   }
 
   private async hasUndelivered(): Promise<boolean> {

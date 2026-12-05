@@ -13,30 +13,43 @@ const openQuestionsPropsSchema = z.object({
 export type OpenQuestionsProps = z.input<typeof openQuestionsPropsSchema>;
 
 const openQuestionsFileSchema = jsonLineSchema.pipe(
-  z.object({ questionIds: z.array(z.uuid()) }),
+  z.object({
+    questionIds: z.array(z.uuid()),
+    pendingAckIds: z.array(z.uuid()).default([]),
+  }),
 );
 
 /**
- * The questions an agent has asked through the relay that nobody has settled yet. While any is open
- * the relay keeps running to fetch its answer.
+ * The questions an agent has asked through the relay that nobody has settled yet, and the ones whose
+ * answer is in the inbox but not yet acknowledged to Mission Control. While either set holds an id
+ * the relay keeps running: to fetch the answer, or to repeat the acknowledgement.
  */
 export interface OpenQuestions {
   /** How many questions are open. */
   readonly size: number;
+  /** How many questions have their answer written and still await acknowledgement. */
+  readonly pendingAckSize: number;
+  /** The question ids whose acknowledgement is still to be sent or confirmed. */
+  readonly pendingAckIds: readonly string[];
   /** Replaces what is held with what was last saved; a missing or damaged file means none are open. */
   load(): Promise<void>;
   /** Opens the question when Mission Control took an `agent.question`, and closes it when the agent's own `agent.answer` was taken. */
   noteDelivered(envelope: DeliveredEnvelope): void;
-  /** Closes the question because its answer has been written to the inbox. */
+  /** Closes the question without an acknowledgement owed, because the agent answered it itself. */
   settle(questionId: string): void;
+  /** Closes the question, open or not, and owes Mission Control an acknowledgement, because its answer is dealt with locally. */
+  moveToPendingAck(questionId: string): void;
+  /** Forgets acknowledgements Mission Control has confirmed, as delivered or already ignored. */
+  dropPendingAck(questionIds: readonly string[]): void;
   /** Writes the set if it changed since it was loaded or last saved. */
   save(): Promise<void>;
 }
 
-/** Open questions kept in one JSON file, `{"questionIds": [...]}`, replaced atomically so a killed relay leaves it whole. */
+/** Open questions kept in one JSON file, `{"questionIds": [...], "pendingAckIds": [...]}`, replaced atomically so a killed relay leaves it whole. */
 export class FileOpenQuestions implements OpenQuestions {
   private readonly filePath: string;
   private readonly ids = new Set<string>();
+  private readonly pending = new Set<string>();
   private unsaved = false;
 
   constructor(props: OpenQuestionsProps) {
@@ -47,13 +60,23 @@ export class FileOpenQuestions implements OpenQuestions {
     return this.ids.size;
   }
 
+  get pendingAckSize(): number {
+    return this.pending.size;
+  }
+
+  get pendingAckIds(): readonly string[] {
+    return [...this.pending];
+  }
+
   async load(): Promise<void> {
     const text = await readFile(this.filePath, 'utf8').catch(() => undefined);
     const parsed = openQuestionsFileSchema.safeParse(text);
 
     this.ids.clear();
-    for (const id of parsed.success ? parsed.data.questionIds : []) {
-      this.ids.add(id);
+    this.pending.clear();
+    if (parsed.success) {
+      parsed.data.questionIds.forEach((id) => this.ids.add(id));
+      parsed.data.pendingAckIds.forEach((id) => this.pending.add(id));
     }
     this.unsaved = false;
   }
@@ -72,6 +95,22 @@ export class FileOpenQuestions implements OpenQuestions {
     }
   }
 
+  moveToPendingAck(questionId: string): void {
+    this.settle(questionId);
+    if (!this.pending.has(questionId)) {
+      this.pending.add(questionId);
+      this.unsaved = true;
+    }
+  }
+
+  dropPendingAck(questionIds: readonly string[]): void {
+    for (const questionId of questionIds) {
+      if (this.pending.delete(questionId)) {
+        this.unsaved = true;
+      }
+    }
+  }
+
   async save(): Promise<void> {
     if (!this.unsaved) {
       return;
@@ -79,7 +118,13 @@ export class FileOpenQuestions implements OpenQuestions {
     const temporary = `${this.filePath}.${process.pid}.tmp`;
 
     await mkdir(path.dirname(this.filePath), { recursive: true });
-    await writeFile(temporary, JSON.stringify({ questionIds: [...this.ids] }));
+    await writeFile(
+      temporary,
+      JSON.stringify({
+        questionIds: [...this.ids],
+        pendingAckIds: [...this.pending],
+      }),
+    );
     await rename(temporary, this.filePath);
     this.unsaved = false;
   }

@@ -11,6 +11,8 @@ import type { PendingAnswer } from '#src/services/mission-control-mailbox/answer
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 import type { OpenQuestions } from '#src/services/open-questions/open-questions.js';
 
+const ackBatchSize = 100;
+
 const answerPollerPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
   mailbox: z.instanceof(MissionControlMailbox),
@@ -32,8 +34,10 @@ export interface AnswerPoller {
  * Control hands answers over at least once, so an answer handed over again after a crash between
  * its write and its acknowledgement finds its file already there and is just acknowledged, or is
  * written again, identically, if the agent has already read and deleted it. Acknowledgement waits
- * for the rename, and the question closes locally once it is acknowledged. An answer for a session whose folder is gone is logged and acknowledged; one that
- * is not a valid `agent.answer` is logged and, when it names its question, acknowledged too, so it
+ * for the rename: the question moves to the pending-acknowledgement set, saved before the call, and
+ * leaves it once Mission Control confirms or already knew the id, so an acknowledgement whose reply
+ * was lost is repeated on every poll, without waiting for another answer. An answer for a session
+ * whose folder is gone is logged and acknowledged; one that is not a valid `agent.answer` is logged and, when it names its question, acknowledged too, so it
  * can't block the answers behind it. A file that can't be written is logged and left unacknowledged
  * for the next poll. The answer's content is data and is never interpreted.
  */
@@ -53,27 +57,35 @@ export class MailboxAnswerPoller implements AnswerPoller {
   }
 
   async pollOnce(): Promise<boolean> {
+    const retried = await this.acknowledgePending();
+
     const answers = await this.mailbox.fetchAnswers();
     if (answers.length === 0) {
-      return false;
+      return retried;
     }
 
-    const settled = new Set<string>();
     for (const answer of answers) {
       const questionId = await this.settle(answer);
       if (questionId !== undefined) {
-        settled.add(questionId);
+        this.openQuestions.moveToPendingAck(questionId);
       }
     }
+    await this.openQuestions.save();
+    await this.acknowledgePending();
+    return true;
+  }
 
-    if (settled.size > 0) {
-      await this.mailbox.ackAnswers([...settled]);
-      for (const questionId of settled) {
-        this.openQuestions.settle(questionId);
-      }
+  /** Sends every owed acknowledgement, 100 at a time; whatever Mission Control confirms or already knew is forgotten. `true` when any was owed. */
+  private async acknowledgePending(): Promise<boolean> {
+    const owed = this.openQuestions.pendingAckIds;
+    for (let start = 0; start < owed.length; start += ackBatchSize) {
+      const { delivered, ignoredIds } = await this.mailbox.ackAnswers(
+        owed.slice(start, start + ackBatchSize),
+      );
+      this.openQuestions.dropPendingAck([...delivered, ...ignoredIds]);
       await this.openQuestions.save();
     }
-    return true;
+    return owed.length > 0;
   }
 
   private async settle(pending: PendingAnswer): Promise<string | undefined> {

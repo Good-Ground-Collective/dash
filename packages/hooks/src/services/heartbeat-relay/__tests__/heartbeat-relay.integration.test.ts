@@ -271,6 +271,18 @@ describe('OutboxHeartbeatRelay idle exit with an open question', () => {
     expect(ingest.acked).toEqual([RelayFixture.QUESTION]);
   });
 
+  it('does not exit idle while only an acknowledgement is owed, and exits once it is confirmed', async () => {
+    await RelayFixture.owePendingAck();
+    const confirming = RelayFixture.confirmNothing();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 40);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(true);
+    confirming.mockRestore();
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(await RelayFixture.pendingAckIds()).toEqual([]);
+  });
+
   it('keeps the question open across a relay restart and still fetches its answer', async () => {
     const answerFile = await RelayFixture.openQuestion();
     const first = TestRelay.start();

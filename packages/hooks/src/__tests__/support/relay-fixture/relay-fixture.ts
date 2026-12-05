@@ -1,7 +1,10 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+
+import { vi } from 'vitest';
 
 import { AnswerFiles } from '#src/__tests__/support/answer-files/answer-files.js';
 import type { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 
 interface RelayFixtureBinding {
   state?: ScratchState;
@@ -28,6 +31,32 @@ export class RelayFixture {
     const mailbox = await state.createSession(RelayFixture.SESSION);
     await state.writeEnvelope(RelayFixture.SESSION, RelayFixture.QUESTION);
     return mailbox.answerFile(RelayFixture.QUESTION);
+  }
+
+  /** Leaves only an owed acknowledgement for the question, as a relay killed between saving it and sending it would. */
+  static async owePendingAck(): Promise<void> {
+    await writeFile(
+      RelayFixture.state().config.openQuestionsPath,
+      JSON.stringify({
+        questionIds: [],
+        pendingAckIds: [RelayFixture.QUESTION],
+      }),
+    );
+  }
+
+  /** Until the returned spy is restored, Mission Control answers every acknowledgement with no ids at all. */
+  static confirmNothing() {
+    return vi
+      .spyOn(MissionControlMailbox.prototype, 'ackAnswers')
+      .mockResolvedValue({ delivered: [], ignoredIds: [] });
+  }
+
+  static async pendingAckIds(): Promise<string[]> {
+    const text = await readFile(
+      RelayFixture.state().config.openQuestionsPath,
+      'utf8',
+    );
+    return JSON.parse(text).pendingAckIds;
   }
 
   static async openQuestions(): Promise<string[]> {
