@@ -43,7 +43,10 @@ const questionsModulePropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  questions: z.custom<Pick<AgentQuestionRepository, 'answer'>>(),
+  questions:
+    z.custom<
+      Pick<AgentQuestionRepository, 'answer' | 'listOpenForNeedsYouItem'>
+    >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
   items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
@@ -54,7 +57,7 @@ const questionsModulePropsSchema = z.object({
 /**
  * Questions agents ask people: `POST /api/agents/:reporterName/mailbox` takes the `agent.question`
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
- * session's Needs you item, which `GET /api/needs-you` lists with the full question as `ask`.
+ * session's Needs you item, which `GET /api/needs-you` lists with every open question as `asks`.
  * `POST /api/needs-you/:id/answer` lets the signed-in owner answer it.
  */
 export class QuestionsModule implements HttpModule {
@@ -66,6 +69,7 @@ export class QuestionsModule implements HttpModule {
       authentication: props.authentication,
       ingest: new PublishingAgentQuestionIngest({
         intake: props.intake,
+        questions: props.questions,
         liveEvents: props.liveEvents,
         principals: props.principals,
       }),

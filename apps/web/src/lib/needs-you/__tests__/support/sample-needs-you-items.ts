@@ -35,36 +35,37 @@ export class SampleNeedsYouItems {
     };
   }
 
-  /** An open item whose agent asked a full question through its mailbox. */
+  /** An open item whose agent asked full questions through its mailbox, one per id in `questionIds`, newest first. */
   static question(props: {
     id: string;
     openedAt: string;
-    answerable?: boolean;
+    questionIds?: string[];
     context?: string;
     links?: NeedsYouAsk['links'];
     questions?: NeedsYouAsk['questions'];
-  }): AgentNeedsYouItem & { ask: NeedsYouAsk } {
+  }): AgentNeedsYouItem & { asks: NeedsYouAsk[] } {
     return {
       ...SampleNeedsYouItems.open(props),
-      ask: {
-        context: props.context ?? 'Two calls before I build the list.',
-        links: props.links,
-        questions: props.questions ?? [
-          {
-            question: 'Which layout?',
-            header: 'Layout',
-            multiSelect: false,
-            options: [
-              { label: 'Table', description: 'Dense', preview: 'a | b' },
-              { label: 'Cards' },
-            ],
-            recommended: 'Table',
-          },
-        ],
-        blocking: true,
-        questionId: 'c0000000-0000-4000-8000-000000000001',
-        answerable: props.answerable ?? true,
-      },
+      asks: (props.questionIds ?? ['c0000000-0000-4000-8000-000000000001']).map(
+        (questionId) => ({
+          context: props.context ?? 'Two calls before I build the list.',
+          links: props.links,
+          questions: props.questions ?? [
+            {
+              question: 'Which layout?',
+              header: 'Layout',
+              multiSelect: false,
+              options: [
+                { label: 'Table', description: 'Dense', preview: 'a | b' },
+                { label: 'Cards' },
+              ],
+              recommended: 'Table',
+            },
+          ],
+          blocking: true,
+          questionId,
+        }),
+      ),
     };
   }
 

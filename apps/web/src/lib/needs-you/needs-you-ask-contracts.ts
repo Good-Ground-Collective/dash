@@ -20,7 +20,7 @@ export const needsYouAskQuestionSchema = z.object({
     .describe('The label of the option the agent suggests.'),
 });
 
-/** The question an agent asked, as Mission Control puts it on the item that asks the person. */
+/** An open question an agent asked, as Mission Control puts it on the item that asks the person. */
 export const needsYouAskSchema = z.object({
   context: z
     .string()
@@ -41,9 +41,6 @@ export const needsYouAskSchema = z.object({
   questionId: z
     .uuid()
     .describe('The id of the `agent.question` message, which an answer names.'),
-  answerable: z
-    .boolean()
-    .describe('Whether the question is still open to an answer.'),
 });
 
 export type NeedsYouAskOption = z.infer<typeof needsYouAskOptionSchema>;

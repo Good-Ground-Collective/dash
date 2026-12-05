@@ -42,14 +42,14 @@ describe('POST /api/agents/:reporterName/mailbox Needs you', () => {
     expect(served.openedEvents()).toMatchObject([
       {
         audience: { kind: 'person', userId: ownerId },
-        data: { id: items[0]?.id, ask: { questionId: message.id } },
+        data: { id: items[0]?.id, asks: [{ questionId: message.id }] },
       },
     ]);
   });
 });
 
 describe('POST /api/agents/:reporterName/mailbox linking', () => {
-  it('links the question to the open item a question heartbeat opened, and announces that item again with its ask', async () => {
+  it('links the question to the open item a question heartbeat opened, and announces that item again with its asks', async () => {
     await served.heartbeatAsBench({
       sessionId: session,
       status: 'question',
@@ -65,7 +65,7 @@ describe('POST /api/agents/:reporterName/mailbox linking', () => {
     expect(items[0]?.id).toBe(opened?.id);
     expect(served.openedEvents()).toMatchObject([
       { data: { id: opened?.id } },
-      { data: { id: opened?.id, ask: { questionId: message.id } } },
+      { data: { id: opened?.id, asks: [{ questionId: message.id }] } },
     ]);
     expect(await served.questions.find(message.id)).toMatchObject({
       needsYouItemId: opened?.id,
@@ -119,13 +119,13 @@ describe('POST /api/agents/:reporterName/mailbox subagent linking', () => {
     await served.deliverAsBench([message]);
 
     expect(await served.openNeedsYou()).toMatchObject([
-      { agentId: 'explore-1', ask: { questionId: message.id } },
+      { agentId: 'explore-1', asks: [{ questionId: message.id }] },
     ]);
   });
 });
 
-describe('GET /api/needs-you ask', () => {
-  it('lists the full question as ask on GET /api/needs-you', async () => {
+describe('GET /api/needs-you asks', () => {
+  it('lists the full question in asks on GET /api/needs-you', async () => {
     const message = question();
     message.payload.links = { repository: 'acme/widgets', branch: 'cache' };
     const [first] = message.payload.questions;
@@ -136,28 +136,45 @@ describe('GET /api/needs-you ask', () => {
     await served.deliverAsBench([message]);
 
     const [item] = await served.openNeedsYou();
-    expect(item?.ask).toEqual({
-      questionId: message.id,
-      context: 'I am adding a cache to the widgets.',
-      links: { repository: 'acme/widgets', branch: 'cache' },
-      questions: [
-        {
-          question: 'Which approach should the widget cache use?',
-          header: 'Cache',
-          multiSelect: false,
-          options: [
-            { label: 'In memory', description: 'Fast, lost on restart' },
-            { label: 'On disk', preview: 'const cache = disk();' },
-          ],
-          recommended: 'In memory',
-        },
-      ],
-      blocking: true,
-      answerable: true,
+    expect(item?.asks).toEqual([
+      {
+        questionId: message.id,
+        context: 'I am adding a cache to the widgets.',
+        links: { repository: 'acme/widgets', branch: 'cache' },
+        questions: [
+          {
+            question: 'Which approach should the widget cache use?',
+            header: 'Cache',
+            multiSelect: false,
+            options: [
+              { label: 'In memory', description: 'Fast, lost on restart' },
+              { label: 'On disk', preview: 'const cache = disk();' },
+            ],
+            recommended: 'In memory',
+          },
+        ],
+        blocking: true,
+      },
+    ]);
+  });
+
+  it('lists every open question of the session newest first, and announces them all', async () => {
+    const older = question();
+    const newer = question();
+
+    await served.deliverAsBench([older]);
+    await served.deliverAsBench([newer]);
+
+    const [item] = await served.openNeedsYou();
+    expect(item).toMatchObject({
+      asks: [{ questionId: newer.id }, { questionId: older.id }],
+    });
+    expect(served.openedEvents().at(-1)).toMatchObject({
+      data: { asks: [{ questionId: newer.id }, { questionId: older.id }] },
     });
   });
 
-  it('leaves ask off an item no question is linked to', async () => {
+  it('leaves asks off an item no question is linked to', async () => {
     await served.heartbeatAsBench({
       sessionId: session,
       status: 'question',
@@ -166,6 +183,6 @@ describe('GET /api/needs-you ask', () => {
 
     const [item] = await served.openNeedsYou();
 
-    expect(item).not.toHaveProperty('ask');
+    expect(item).not.toHaveProperty('asks');
   });
 });

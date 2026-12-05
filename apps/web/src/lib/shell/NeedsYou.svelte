@@ -19,7 +19,7 @@
   let announcement = $state('');
   let announcedCount = selection.current.count;
   let open = $state(false);
-  let hasQuestions = $derived(selection.current.answerable.length > 0);
+  let hasQuestions = $derived(selection.current.questions.length > 0);
 
   afterNavigate(() => {
     const requested = NeedsYouPanelLink.requested(page.url.searchParams);
