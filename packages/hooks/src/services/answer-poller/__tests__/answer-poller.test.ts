@@ -1,0 +1,195 @@
+import {
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { AnswerFiles } from '#src/__tests__/support/answer-files/answer-files.js';
+import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
+import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { TestRelay } from '#src/__tests__/support/test-relay.js';
+import { MissionControlRefusedKeyError } from '#src/errors.js';
+import { MailboxAnswerPoller } from '#src/services/answer-poller/answer-poller.js';
+import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
+import { FileOpenQuestions } from '#src/services/open-questions/open-questions.js';
+
+let state: ScratchState;
+let ingest: FakeIngest;
+let openQuestions: FileOpenQuestions;
+
+beforeEach(async () => {
+  state = new ScratchState();
+  ingest = await FakeIngest.start();
+  openQuestions = new FileOpenQuestions({
+    filePath: state.config.openQuestionsPath,
+  });
+  openQuestions.noteDelivered({
+    kind: 'agent.question',
+    id: PollerFixture.QUESTION,
+  });
+});
+
+afterEach(async () => {
+  await ingest.stop();
+  await state.remove();
+});
+
+class PollerFixture {
+  static readonly QUESTION = AnswerFiles.QUESTION_ID;
+  static readonly OTHER_QUESTION = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c99';
+  static readonly SESSION = 'session-a';
+
+  static poller(): MailboxAnswerPoller {
+    return new MailboxAnswerPoller({
+      config: state.config,
+      mailbox: new MissionControlMailbox({
+        config: state.relayConfig(ingest.url),
+      }),
+      openQuestions,
+      log: new FileHookLog({ logPath: state.config.relayLogPath }),
+    });
+  }
+
+  static answer(questionId: string = PollerFixture.QUESTION): object {
+    return JSON.parse(AnswerFiles.envelope({ questionId }));
+  }
+}
+
+describe('MailboxAnswerPoller writing', () => {
+  it('reports nothing handled when no answer is waiting', async () => {
+    expect(await PollerFixture.poller().pollOnce()).toBe(false);
+
+    expect(ingest.ackBatches).toEqual([]);
+  });
+
+  it('writes the answer under its question id with mode 0600 and no temporary file left, then acknowledges it', async () => {
+    const mailbox = await state.createSession(PollerFixture.SESSION);
+    ingest.answers = [PollerFixture.answer()];
+
+    expect(await PollerFixture.poller().pollOnce()).toBe(true);
+
+    const file = mailbox.answerFile(PollerFixture.QUESTION);
+    expect(await readFile(file, 'utf8')).toBe(AnswerFiles.ANSWER);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect(await readdir(mailbox.inboxDirectory)).toEqual([
+      `${PollerFixture.QUESTION}.answer.json`,
+    ]);
+    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(openQuestions.size).toBe(0);
+  });
+
+  it('does not acknowledge an answer whose file could not be written, and writes it on a later poll', async () => {
+    const mailbox = await state.createSession(PollerFixture.SESSION);
+    await writeFile(mailbox.inboxDirectory, 'not a directory');
+    ingest.answers = [PollerFixture.answer()];
+
+    await PollerFixture.poller().pollOnce();
+
+    expect(ingest.ackBatches).toEqual([]);
+    expect(openQuestions.size).toBe(1);
+
+    await rm(mailbox.inboxDirectory);
+    await PollerFixture.poller().pollOnce();
+
+    expect(
+      await TestRelay.exists(mailbox.answerFile(PollerFixture.QUESTION)),
+    ).toBe(true);
+    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+  });
+});
+
+describe('MailboxAnswerPoller redelivery', () => {
+  it('writes the same file again when the answer is handed over after a crash between write and acknowledgement', async () => {
+    const mailbox = await state.createSession(PollerFixture.SESSION);
+    ingest.answers = [PollerFixture.answer()];
+    await PollerFixture.poller().pollOnce();
+    const written = await readFile(
+      mailbox.answerFile(PollerFixture.QUESTION),
+      'utf8',
+    );
+    ingest.acked.length = 0;
+    await rm(mailbox.answerFile(PollerFixture.QUESTION));
+
+    await PollerFixture.poller().pollOnce();
+
+    expect(
+      await readFile(mailbox.answerFile(PollerFixture.QUESTION), 'utf8'),
+    ).toBe(written);
+    expect(ingest.ackBatches).toEqual([
+      [PollerFixture.QUESTION],
+      [PollerFixture.QUESTION],
+    ]);
+  });
+
+  it('leaves an answer already in the inbox alone and still acknowledges it', async () => {
+    const mailbox = await state.createSession(PollerFixture.SESSION);
+    await mkdir(mailbox.inboxDirectory, { recursive: true });
+    await writeFile(
+      mailbox.answerFile(PollerFixture.QUESTION),
+      'written earlier',
+    );
+    ingest.answers = [PollerFixture.answer()];
+
+    await PollerFixture.poller().pollOnce();
+
+    expect(
+      await readFile(mailbox.answerFile(PollerFixture.QUESTION), 'utf8'),
+    ).toBe('written earlier');
+    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+  });
+});
+
+describe('MailboxAnswerPoller answers it cannot deliver', () => {
+  it('acknowledges and logs an answer whose session folder is gone, writing nothing', async () => {
+    ingest.answers = [PollerFixture.answer()];
+
+    await PollerFixture.poller().pollOnce();
+
+    expect(await TestRelay.exists(state.config.mailboxRoot)).toBe(false);
+    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(openQuestions.size).toBe(0);
+    expect(await state.relayLog()).toContain('AnswerSessionGoneError');
+  });
+
+  it('logs an invalid answer, acknowledges it when it names its question, and handles the valid ones around it', async () => {
+    const mailbox = await state.createSession(PollerFixture.SESSION);
+    ingest.answers = [
+      { payload: { questionId: PollerFixture.QUESTION, outcome: 'maybe' } },
+      PollerFixture.answer(PollerFixture.OTHER_QUESTION),
+    ];
+
+    await PollerFixture.poller().pollOnce();
+
+    expect(ingest.ackBatches).toEqual([
+      [PollerFixture.QUESTION, PollerFixture.OTHER_QUESTION],
+    ]);
+    expect(await readdir(mailbox.inboxDirectory)).toEqual([
+      `${PollerFixture.OTHER_QUESTION}.answer.json`,
+    ]);
+    expect(await state.relayLog()).toContain('InvalidAnswerError');
+  });
+
+  it('only logs an invalid answer that names no question, since it cannot be acknowledged', async () => {
+    ingest.answers = [{ payload: {} }];
+
+    expect(await PollerFixture.poller().pollOnce()).toBe(true);
+
+    expect(ingest.ackBatches).toEqual([]);
+    expect(await state.relayLog()).toContain('InvalidAnswerError');
+  });
+
+  it('throws the refused-key error on a 403', async () => {
+    ingest.mode = 'refuse';
+    ingest.refusalStatus = 403;
+
+    await expect(PollerFixture.poller().pollOnce()).rejects.toBeInstanceOf(
+      MissionControlRefusedKeyError,
+    );
+  });
+});

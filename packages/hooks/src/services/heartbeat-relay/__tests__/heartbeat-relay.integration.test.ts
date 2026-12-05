@@ -1,8 +1,9 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AnswerFiles } from '#src/__tests__/support/answer-files/answer-files.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
@@ -234,5 +235,132 @@ describe('OutboxHeartbeatRelay mailbox delivery stand-down', () => {
 
     expect(ingest.mailboxIds).toEqual(['q-1', 'q-2']);
     expect(await TestRelay.exists(file)).toBe(false);
+  });
+});
+
+class RelayFixture {
+  static readonly QUESTION = AnswerFiles.QUESTION_ID;
+  static readonly SESSION = 'session-a';
+
+  static answer(): object {
+    return JSON.parse(AnswerFiles.envelope());
+  }
+
+  static async openQuestion(): Promise<string> {
+    const mailbox = await state.createSession(RelayFixture.SESSION);
+    await state.writeEnvelope(RelayFixture.SESSION, RelayFixture.QUESTION);
+    return mailbox.answerFile(RelayFixture.QUESTION);
+  }
+
+  static async openQuestions(): Promise<string[]> {
+    const text = await readFile(state.config.openQuestionsPath, 'utf8');
+    return JSON.parse(text).questionIds;
+  }
+
+  static async awayCache(): Promise<{
+    away: boolean;
+    updatedAt: string | null;
+    fetchedAt: string;
+  }> {
+    return JSON.parse(await readFile(state.config.awayCachePath, 'utf8'));
+  }
+}
+
+describe('OutboxHeartbeatRelay answers', () => {
+  it('writes an answer to the inbox, acknowledges it, closes the question and then exits', async () => {
+    const answerFile = await RelayFixture.openQuestion();
+    ingest.answers = [RelayFixture.answer()];
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(
+      JSON.parse(await readFile(answerFile, 'utf8')).payload,
+    ).toMatchObject({ questionId: RelayFixture.QUESTION, outcome: 'answered' });
+    expect(ingest.ackBatches).toEqual([[RelayFixture.QUESTION]]);
+    expect(await RelayFixture.openQuestions()).toEqual([]);
+  });
+});
+
+describe('OutboxHeartbeatRelay idle exit with an open question', () => {
+  it('stays running, and fetches the answer that arrives later', async () => {
+    const answerFile = await RelayFixture.openQuestion();
+
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 40);
+    expect(await TestRelay.exists(state.config.relayPidPath)).toBe(true);
+    expect(ingest.answerPolls).toBeGreaterThan(0);
+    expect(await TestRelay.exists(answerFile)).toBe(false);
+
+    ingest.answers = [RelayFixture.answer()];
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(await TestRelay.exists(answerFile)).toBe(true);
+    expect(ingest.acked).toEqual([RelayFixture.QUESTION]);
+  });
+
+  it('keeps the question open across a relay restart and still fetches its answer', async () => {
+    const answerFile = await RelayFixture.openQuestion();
+    const first = TestRelay.start();
+    await FakeTimers.fire(first, 3);
+    await state.installBenchService();
+    expect(await FakeTimers.runUntil(first)).toBe('deferred');
+    await state.uninstallBenchService();
+    expect(await RelayFixture.openQuestions()).toEqual([RelayFixture.QUESTION]);
+    ingest.answers = [RelayFixture.answer()];
+
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(await TestRelay.exists(answerFile)).toBe(true);
+  });
+
+  it('still stops on a refused key', async () => {
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+
+    ingest.mode = 'refuse';
+
+    expect(await FakeTimers.runUntil(running)).toBe('halted');
+  });
+
+  it('still hands over to the bench daemon', async () => {
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+
+    await state.installBenchService();
+
+    expect(await FakeTimers.runUntil(running)).toBe('deferred');
+  });
+});
+
+describe('OutboxHeartbeatRelay presence', () => {
+  it('caches the flag, asks again with the ETag it was given and follows a change', async () => {
+    ingest.setAway(true);
+    await RelayFixture.openQuestion();
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 20);
+
+    expect(ingest.presenceRequests[0]).toBeUndefined();
+    expect(ingest.presenceRequests[1]).toMatch(/^"presence-/);
+    expect(await RelayFixture.awayCache()).toMatchObject({
+      away: true,
+      updatedAt: '2026-12-04T10:00:00.000Z',
+    });
+
+    ingest.setAway(false);
+    await FakeTimers.fire(running, 20);
+    expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
+
+    ingest.answers = [RelayFixture.answer()];
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+  });
+
+  it('polls presence, and no answers, with no question open', async () => {
+    expect(await TestRelay.run()).toBe('drained');
+
+    expect(ingest.presenceRequests.length).toBeGreaterThan(0);
+    expect(ingest.answerPolls).toBe(0);
+    expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
   });
 });

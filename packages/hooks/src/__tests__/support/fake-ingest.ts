@@ -20,6 +20,17 @@ const mailboxBodySchema = z.object({
   messages: z.array(z.looseObject({ id: z.string() })),
 });
 
+interface FakePresence {
+  away: boolean;
+  updatedAt: string | null;
+}
+
+const namedAnswerSchema = z.looseObject({
+  payload: z.looseObject({ questionId: z.string() }),
+});
+
+const ackBodySchema = z.object({ questionIds: z.array(z.string()) });
+
 const addressSchema = z.looseObject({ port: z.int().positive() });
 
 /** `up` answers normally; `refuse` answers `refusalStatus`; `store-then-hang` stores the batch and never answers, like a crash after the commit. */
@@ -36,12 +47,20 @@ export class FakeIngest {
   readonly mailboxIds: string[] = [];
   readonly mailboxBatchSizes: number[] = [];
   readonly invalidMailboxIds = new Map<string, string>();
+  readonly acked: string[] = [];
+  readonly ackBatches: string[][] = [];
+  readonly presenceRequests: (string | undefined)[] = [];
   mailboxStatus: number | undefined;
+  answersStatus: number | undefined;
+  answers: object[] = [];
+  answerPolls = 0;
+  presence: FakePresence = { away: false, updatedAt: null };
   mode: FakeIngestMode = 'up';
   refusalStatus: 401 | 403 = 401;
   requests = 0;
   sent = 0;
 
+  private presenceVersion = 1;
   private server: Server;
   private hung: (() => void) | undefined;
   private readonly hangs: Promise<void>;
@@ -107,6 +126,12 @@ export class FakeIngest {
     await this.listen();
   }
 
+  /** Changes the owner's flag, so the next presence request gets a new `ETag`. */
+  setAway(away: boolean): void {
+    this.presence = { away, updatedAt: '2026-12-04T10:00:00.000Z' };
+    this.presenceVersion += 1;
+  }
+
   seqs(): number[] {
     return this.stored.map(({ seq }) => seq);
   }
@@ -129,12 +154,25 @@ export class FakeIngest {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
+    const base = `/api/agents/${FakeIngest.REPORTER}`;
+    if (request.url === `${base}/presence`) {
+      this.handlePresence(request, response);
+      return;
+    }
+    if (request.url === `${base}/mailbox/answers`) {
+      this.handleAnswers(request, response);
+      return;
+    }
     this.requests += 1;
     if (this.gate !== undefined) {
       this.requestHeld?.();
       await this.gate;
     }
     const raw = JSON.parse(await text(request));
+    if (request.url === `${base}/mailbox/answers/ack`) {
+      this.handleAck(request, response, ackBodySchema.parse(raw));
+      return;
+    }
     if (request.url === `/api/agents/${FakeIngest.REPORTER}/mailbox`) {
       this.handleMailbox(request, response, mailboxBodySchema.parse(raw));
       return;
@@ -166,6 +204,76 @@ export class FakeIngest {
     response
       .writeHead(200, { 'content-type': 'application/json' })
       .end(JSON.stringify({ results }));
+  }
+
+  private authorize(request: IncomingMessage, response: ServerResponse) {
+    if (this.mode === 'refuse') {
+      response.writeHead(this.refusalStatus).end();
+      return false;
+    }
+    if (request.headers.authorization !== `Bearer ${FakeIngest.API_KEY}`) {
+      response.writeHead(401).end();
+      return false;
+    }
+    if (this.answersStatus !== undefined) {
+      response.writeHead(this.answersStatus).end();
+      return false;
+    }
+    return true;
+  }
+
+  private handlePresence(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    this.presenceRequests.push(request.headers['if-none-match']);
+    if (!this.authorize(request, response)) {
+      return;
+    }
+    const etag = `"presence-${this.presenceVersion}"`;
+    if (request.headers['if-none-match'] === etag) {
+      response.writeHead(304, { etag }).end();
+      return;
+    }
+    response
+      .writeHead(200, { 'content-type': 'application/json', etag })
+      .end(JSON.stringify(this.presence));
+  }
+
+  private handleAnswers(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    this.answerPolls += 1;
+    if (!this.authorize(request, response)) {
+      return;
+    }
+    const pending = this.answers.filter((answer) => {
+      const named = namedAnswerSchema.safeParse(answer);
+      return !(
+        named.success && this.acked.includes(named.data.payload.questionId)
+      );
+    });
+    response
+      .writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ answers: pending }));
+  }
+
+  private handleAck(
+    request: IncomingMessage,
+    response: ServerResponse,
+    body: z.output<typeof ackBodySchema>,
+  ): void {
+    if (!this.authorize(request, response)) {
+      return;
+    }
+    this.ackBatches.push(body.questionIds);
+    const delivered = body.questionIds.filter((id) => !this.acked.includes(id));
+    const ignoredIds = body.questionIds.filter((id) => this.acked.includes(id));
+    this.acked.push(...delivered);
+    response
+      .writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ delivered, ignoredIds }));
   }
 
   private handleMailbox(

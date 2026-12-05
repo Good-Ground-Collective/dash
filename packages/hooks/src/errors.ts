@@ -258,3 +258,25 @@ export class UnreadableAnswerError extends Error {
     super(`The answer file ${props.file} is not usable: ${props.detail}`);
   }
 }
+
+/** An answer Mission Control handed over that is not a valid `agent.answer`. The relay acknowledges it when it can name the question, so it is not handed over again. */
+export class InvalidAnswerError extends Error {
+  override name = 'InvalidAnswerError';
+
+  constructor(props: { questionId: string | undefined; issues: string[] }) {
+    super(
+      `Mission Control sent an invalid answer${props.questionId === undefined ? '' : ` for question ${props.questionId}`}: ${props.issues.join('; ')}`,
+    );
+  }
+}
+
+/** An answer arrived for a session whose mailbox folder no longer exists. The relay acknowledges it and writes nothing. */
+export class AnswerSessionGoneError extends Error {
+  override name = 'AnswerSessionGoneError';
+
+  constructor(props: { questionId: string; sessionId: string }) {
+    super(
+      `Answer to question ${props.questionId} dropped: session ${props.sessionId} has no mailbox folder any more`,
+    );
+  }
+}

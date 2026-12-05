@@ -4,10 +4,22 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { MissionControlRefusedKeyError } from '#src/errors.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
+import {
+  MailboxAnswerPoller,
+  type AnswerPoller,
+} from '#src/services/answer-poller/answer-poller.js';
 import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
 import { MissionControlIngest } from '#src/services/mission-control-ingest/mission-control-ingest.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
+import {
+  FileOpenQuestions,
+  type OpenQuestions,
+} from '#src/services/open-questions/open-questions.js';
 import { OutboxDelivery } from '#src/services/outbox-delivery/outbox-delivery.js';
+import {
+  FilePresenceCache,
+  type PresenceCache,
+} from '#src/services/presence-cache/presence-cache.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
 import { RelayPermission } from '#src/services/relay-permission/relay-permission.js';
@@ -45,7 +57,9 @@ export interface HeartbeatRelay {
 
 /**
  * A relay that runs while there is something to send and exits once the outbox has been drained
- * and quiet for the idle period. One runs per state directory. While Mission Control is unreachable
+ * and quiet for the idle period. While any question it delivered is still open it never exits idle:
+ * it fetches the answers every `answerPollMs` and writes them to the session inboxes. Whatever it
+ * does, it refreshes the cached "I'm away" flag every `presencePollMs`. One runs per state directory. While Mission Control is unreachable
  * it backs off exponentially, with jitter, up to `maxBackoffMs`, and never drops a heartbeat; a 401
  * or 403 stops it and is remembered until the configuration changes. It checks on every poll whether
  * it may still send (`RelayPermission`) and whether the bench daemon has asked it to hand over
@@ -60,6 +74,9 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly lock: RelayLock;
   private readonly delivery: OutboxDelivery;
   private readonly mailboxDelivery: MailboxDelivery;
+  private readonly openQuestions: OpenQuestions;
+  private readonly answerPoller: AnswerPoller;
+  private readonly presenceCache: PresenceCache;
 
   constructor(props: OutboxHeartbeatRelayProps) {
     const valid = outboxHeartbeatRelayPropsSchema.parse(props);
@@ -75,10 +92,25 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       ingest: new MissionControlIngest({ config: valid.relayConfig }),
       log: this.log,
     });
+    const mailbox = new MissionControlMailbox({ config: valid.relayConfig });
+    this.openQuestions = new FileOpenQuestions({
+      filePath: valid.config.openQuestionsPath,
+    });
     this.mailboxDelivery = new MailboxDelivery({
       config: valid.config,
-      mailbox: new MissionControlMailbox({ config: valid.relayConfig }),
+      mailbox,
       log: this.log,
+      openQuestions: this.openQuestions,
+    });
+    this.answerPoller = new MailboxAnswerPoller({
+      config: valid.config,
+      mailbox,
+      openQuestions: this.openQuestions,
+      log: this.log,
+    });
+    this.presenceCache = new FilePresenceCache({
+      config: valid.config,
+      mailbox,
     });
   }
 
@@ -115,6 +147,9 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private async relayUntilIdle(): Promise<'drained' | 'halted' | 'deferred'> {
     let quietSince = Date.now();
     let failures = 0;
+    let answersDueAt = 0;
+    let presenceDueAt = 0;
+    await this.openQuestions.load();
 
     for (;;) {
       if (this.mustHandOver()) {
@@ -124,9 +159,23 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       try {
         const heartbeats = await this.delivery.deliverAll();
         const envelopes = await this.mailboxDelivery.deliverAll();
-        if (heartbeats || envelopes) {
+
+        let answers = false;
+        if (this.openQuestions.size > 0 && Date.now() >= answersDueAt) {
+          answersDueAt = Date.now() + this.relayConfig.answerPollMs;
+          answers = await this.answerPoller.pollOnce();
+        }
+        if (Date.now() >= presenceDueAt) {
+          presenceDueAt = Date.now() + this.relayConfig.presencePollMs;
+          await this.presenceCache.refresh();
+        }
+
+        if (heartbeats || envelopes || answers) {
           quietSince = Date.now();
-        } else if (Date.now() - quietSince >= this.relayConfig.idleExitMs) {
+        } else if (
+          this.openQuestions.size === 0 &&
+          Date.now() - quietSince >= this.relayConfig.idleExitMs
+        ) {
           return 'drained';
         }
         failures = 0;
