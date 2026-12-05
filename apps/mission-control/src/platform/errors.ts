@@ -36,6 +36,17 @@ export class UntrustedOriginError extends Error {
   }
 }
 
+/** Thrown while registering a write route that doesn't declare who calls it. */
+export class UndeclaredWriteRouteError extends Error {
+  override name = 'UndeclaredWriteRouteError';
+
+  constructor(props: { method: string; url: string; problem: string }) {
+    super(
+      `${props.method} ${props.url} must declare config.writes as { kind: 'browser' } or { kind: 'machine', reason }: ${props.problem}`,
+    );
+  }
+}
+
 /** A schema whose largest JSON can't be bounded, such as one with an array and no `maxItems`. */
 export class UnboundedJsonSchemaError extends Error {
   override name = 'UnboundedJsonSchemaError';

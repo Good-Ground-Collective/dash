@@ -12,6 +12,7 @@ import type { AgentHeartbeats } from '#src/agents/services/agent-heartbeats/agen
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { JsonSizeBound } from '#src/platform/services/json-size-bound/json-size-bound.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const agentHeartbeatsRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -48,6 +49,9 @@ export class AgentHeartbeatsRoutes {
     app.post(
       '/api/agents/:reporterName/heartbeats',
       {
+        config: RouteWrites.machine(
+          'An agent forwarder sends heartbeats with a heartbeat:write API key.',
+        ),
         onRequest: this.authentication.require('heartbeat:write'),
         schema: {
           params: agentHeartbeatParamsSchema,
@@ -71,6 +75,9 @@ export class AgentHeartbeatsRoutes {
     app.post(
       '/api/agents/:reporterName/heartbeats/batch',
       {
+        config: RouteWrites.machine(
+          'An agent forwarder sends heartbeats with a heartbeat:write API key.',
+        ),
         bodyLimit: batchBodyLimitBytes,
         onRequest: this.authentication.require('heartbeat:write'),
         schema: {

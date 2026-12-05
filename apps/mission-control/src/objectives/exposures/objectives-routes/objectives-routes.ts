@@ -22,6 +22,7 @@ import type { ObjectiveOrphanResolution } from '#src/objectives/services/objecti
 import type { ObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * `GET /objectives`, the signed-in person's initiatives and epics read from what the last
@@ -79,6 +80,7 @@ export class ObjectivesRoutes {
     app.patch(
       '/objectives/:id/overlay',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: overlayParamsSchema,
           body: overlayChangesSchema,
@@ -110,6 +112,7 @@ export class ObjectivesRoutes {
     app.post(
       '/objectives/orphans/:nodeId/resolve',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: orphanParamsSchema,
           body: orphanResolutionSchema,

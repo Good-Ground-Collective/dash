@@ -6,6 +6,14 @@ import {
   UntrustedOriginError,
 } from '#src/platform/errors.ts';
 
+/** The HTTP methods that change state. */
+export const writeMethods: ReadonlySet<string> = new Set([
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+]);
+
 const browserWriteGuardPropsSchema = z.object({
   origins: z
     .array(z.string())
@@ -16,9 +24,10 @@ const browserWriteGuardPropsSchema = z.object({
 });
 
 /**
- * Guards a plain Fastify route that a signed-in browser writes to, which has no CSRF check of its
- * own: the request must be JSON and must come from one of Dash's web origins. A request with no
- * `Origin` header is refused, since a browser always sends one with a write.
+ * Guards a route that a signed-in browser writes to, ahead of any CSRF check of its own: the
+ * request must come from one of Dash's web origins, compared exactly, and a request that has a
+ * body must be JSON. A request with no `Origin` header is refused, since a browser always sends
+ * one with a write.
  */
 export class BrowserWriteGuard {
   private readonly origins: readonly string[];
@@ -27,21 +36,44 @@ export class BrowserWriteGuard {
     this.origins = browserWriteGuardPropsSchema.parse(props).origins;
   }
 
-  /** A Fastify `onRequest` hook, so it runs before the body is read. Rejects with `UnsupportedWriteMediaTypeError` (415) or `UntrustedOriginError` (403). */
-  hook(): (request: FastifyRequest) => Promise<void> {
+  /** A Fastify `onRequest` hook, so it runs before the body is read. Reads and requests to `exceptPaths` pass unchecked, so a route that serves both reads and writes can carry it. Rejects with `UntrustedOriginError` (403) or `UnsupportedWriteMediaTypeError` (415). */
+  hook(props?: {
+    exceptPaths?: readonly string[];
+  }): (request: FastifyRequest) => Promise<void> {
+    const exceptPaths = props?.exceptPaths ?? [];
     return async (request) => {
-      const mediaType = (request.headers['content-type'] ?? '')
-        .split(';')[0]
-        ?.trim()
-        .toLowerCase();
-      if (mediaType !== 'application/json') {
-        throw new UnsupportedWriteMediaTypeError();
+      if (!writeMethods.has(request.method)) {
+        return;
+      }
+      if (exceptPaths.includes(request.url.split('?', 1)[0] ?? '')) {
+        return;
       }
 
       const origin = request.headers.origin;
       if (origin === undefined || !this.origins.includes(origin)) {
         throw new UntrustedOriginError();
       }
+
+      if (
+        this.hasBody(request) &&
+        this.mediaType(request) !== 'application/json'
+      ) {
+        throw new UnsupportedWriteMediaTypeError();
+      }
     };
+  }
+
+  private hasBody(request: FastifyRequest): boolean {
+    return (
+      Number(request.headers['content-length'] ?? 0) > 0 ||
+      request.headers['transfer-encoding'] !== undefined
+    );
+  }
+
+  private mediaType(request: FastifyRequest): string | undefined {
+    return (request.headers['content-type'] ?? '')
+      .split(';')[0]
+      ?.trim()
+      .toLowerCase();
   }
 }

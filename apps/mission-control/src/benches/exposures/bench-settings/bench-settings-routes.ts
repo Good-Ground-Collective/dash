@@ -11,6 +11,7 @@ import {
 import { BenchesSignInRequiredError } from '#src/benches/errors.ts';
 import type { OwnedBenchSettings } from '#src/benches/services/owned-bench-settings/owned-bench-settings.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const benchSettingsRoutesPropsSchema = z.object({
   settings: z.custom<OwnedBenchSettings>(),
@@ -62,6 +63,7 @@ export class BenchSettingsRoutes {
     app.put(
       '/api/benches/:benchId/settings',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: benchConfigParamsSchema,
           body: benchConfigOverridesSchema,

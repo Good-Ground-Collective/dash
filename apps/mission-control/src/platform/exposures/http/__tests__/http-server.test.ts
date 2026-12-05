@@ -1,7 +1,10 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import { UndeclaredWriteRouteError } from '#src/platform/errors.ts';
 import { CapturedLog } from '#src/platform/exposures/http/__tests__/support/captured-log.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
@@ -138,4 +141,107 @@ describe('HttpServer CORS preflight', () => {
       );
     },
   );
+});
+
+/** Starts a server with one module, as the write route declarations see it. */
+class WriteRoutesServer {
+  static async start(
+    plugin: FastifyPluginAsyncZod,
+  ): Promise<ZodFastifyInstance> {
+    const app = await new HttpServer({
+      config: {
+        corsOrigins: ['https://dash.doublel.studio'],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [{ plugin }],
+    }).build();
+    await app.ready();
+    return app;
+  }
+}
+
+describe('HttpServer write route declarations', () => {
+  let app: ZodFastifyInstance | undefined;
+
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+  });
+
+  it.each(['post', 'put', 'patch', 'delete'] as const)(
+    'refuses to start with a %s route that declares neither kind',
+    async (method) => {
+      const starting = WriteRoutesServer.start(async (scope) => {
+        scope[method]('/things/:id', () => ({ ok: true }));
+      });
+
+      await expect(starting).rejects.toThrow(UndeclaredWriteRouteError);
+      await expect(starting).rejects.toThrow(
+        `${method.toUpperCase()} /things/:id`,
+      );
+    },
+  );
+
+  it('names every method of a route that serves several', async () => {
+    const starting = WriteRoutesServer.start(async (scope) => {
+      scope.route({
+        method: ['GET', 'POST'],
+        url: '/mixed',
+        handler: () => ({ ok: true }),
+      });
+    });
+
+    await expect(starting).rejects.toThrow('GET|POST /mixed');
+  });
+
+  it.each([
+    ['an unknown kind', { kind: 'either' }],
+    ['a machine kind without a reason', { kind: 'machine' }],
+    ['a machine reason on several lines', { kind: 'machine', reason: 'a\nb' }],
+  ])('refuses %s', async (_name, writes) => {
+    const starting = WriteRoutesServer.start(async (scope) => {
+      scope.post(
+        '/things',
+        // SAFETY: the test declares a kind the type forbids, to see registration refuse it.
+        { config: { writes } as never },
+        () => ({ ok: true }),
+      );
+    });
+
+    await expect(starting).rejects.toThrow('POST /things');
+  });
+});
+
+describe('HttpServer routes that need no origin', () => {
+  let app: ZodFastifyInstance | undefined;
+
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+  });
+
+  it('asks a read route for no declaration', async () => {
+    app = await WriteRoutesServer.start(async (scope) => {
+      scope.get('/things', () => ({ ok: true }));
+    });
+
+    const response = await app.inject({ url: '/things' });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('attaches nothing to a machine route', async () => {
+    app = await WriteRoutesServer.start(async (scope) => {
+      scope.post(
+        '/hook',
+        { config: RouteWrites.machine('A forwarder calls it with a key.') },
+        () => ({ ok: true }),
+      );
+    });
+
+    const response = await app.inject({ method: 'POST', url: '/hook' });
+
+    expect(response.statusCode).toBe(200);
+  });
 });

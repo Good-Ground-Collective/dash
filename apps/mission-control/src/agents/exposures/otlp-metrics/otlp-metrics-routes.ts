@@ -8,6 +8,7 @@ import type { AgentUsageIntake } from '#src/agents/services/agent-usage-intake/a
 import { otlpMetricsDecoder } from '#src/agents/services/otlp-metrics-decoder/otlp-metrics-decoder.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const otlpMetricsRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -53,6 +54,9 @@ export class OtlpMetricsRoutes {
     app.post(
       '/api/agents/otlp/v1/metrics',
       {
+        config: RouteWrites.machine(
+          'An agent forwarder sends OTLP metrics with a telemetry:write API key.',
+        ),
         onRequest: this.authentication.require('telemetry:write'),
         schema: {
           body: otlpMetricsRequestSchema,

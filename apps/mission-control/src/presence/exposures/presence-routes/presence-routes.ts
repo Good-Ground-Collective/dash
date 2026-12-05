@@ -8,7 +8,6 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import { EntityTag } from '#src/benches/services/entity-tag/entity-tag.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import type { BrowserWriteGuard } from '#src/platform/exposures/http/browser-write-guard.ts';
 import {
   presenceReporterParamsSchema,
   presenceSchema,
@@ -19,19 +18,19 @@ import {
   PresenceSignInRequiredError,
 } from '#src/presence/errors.ts';
 import type { PresenceKeeping } from '#src/presence/services/presence-keeping/presence-keeping.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const presenceRoutesPropsSchema = z.object({
   presence: z.custom<PresenceKeeping>(),
   authentication: z.custom<AgentAuthentication>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  browserWrites: z.custom<BrowserWriteGuard>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
 /**
  * Whether a person is away, which decides whether their agents' questions go to Dash.
  * `GET` and `PUT /api/people/me/presence` are for the signed-in person, and the `PUT` takes JSON
- * from a Dash web origin only. `GET` and `PUT /api/agents/:reporterName/presence` are for a key
+ * from a Dash web origin only, which `HttpServer` enforces. `GET` and `PUT /api/agents/:reporterName/presence` are for a key
  * with `heartbeat:write`, and read or write the flag of the person who owns the key. Every key
  * `GET` carries an `ETag`, and one sent back in `If-None-Match` answers 304 while nothing changed.
  */
@@ -39,7 +38,6 @@ export class PresenceRoutes {
   private readonly presence: PresenceKeeping;
   private readonly authentication: AgentAuthentication;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
-  private readonly browserWrites: BrowserWriteGuard;
   private readonly person: SignedInPerson;
 
   constructor(input: z.input<typeof presenceRoutesPropsSchema>) {
@@ -47,7 +45,6 @@ export class PresenceRoutes {
     this.presence = props.presence;
     this.authentication = props.authentication;
     this.principals = props.principals;
-    this.browserWrites = props.browserWrites;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -67,7 +64,7 @@ export class PresenceRoutes {
     app.put(
       '/api/people/me/presence',
       {
-        onRequest: this.browserWrites.hook(),
+        config: RouteWrites.browser(),
         schema: {
           body: presenceUpdateSchema,
           response: { 200: presenceSchema },
@@ -110,6 +107,9 @@ export class PresenceRoutes {
     app.put(
       '/api/agents/:reporterName/presence',
       {
+        config: RouteWrites.machine(
+          "An agent forwarder sets I'm away with a heartbeat:write API key.",
+        ),
         onRequest: this.authentication.require('heartbeat:write'),
         schema: {
           params: presenceReporterParamsSchema,

@@ -19,6 +19,7 @@ import type { BriefingWorkflows } from '#src/briefing/services/briefing-workflow
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -78,7 +79,10 @@ export class BriefingRoutes {
 
     app.post(
       '/briefing/regenerate',
-      { schema: { response: { 202: regenerateAcceptedSchema } } },
+      {
+        config: RouteWrites.browser(),
+        schema: { response: { 202: regenerateAcceptedSchema } },
+      },
       async (request, reply) => {
         const userId = await this.signedIn(request);
         if (this.settings === null) {

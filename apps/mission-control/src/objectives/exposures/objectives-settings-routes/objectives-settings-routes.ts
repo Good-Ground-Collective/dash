@@ -10,6 +10,7 @@ import {
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ObjectivesSettingsRepository } from '#src/objectives/repositories/objectives-settings/objectives-settings-repository.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * `GET /objectives/settings` and `PUT /objectives/settings`: the /objectives filter the
@@ -38,6 +39,7 @@ export class ObjectivesSettingsRoutes {
     app.put(
       '/objectives/settings',
       {
+        config: RouteWrites.browser(),
         schema: {
           body: objectivesFilterBodySchema,
           response: { 200: objectivesFilterSchema },

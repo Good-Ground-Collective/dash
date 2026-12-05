@@ -20,6 +20,7 @@ import { MentionSignInRequiredError } from '#src/mentions/errors.ts';
 import type { MentionBudget } from '#src/mentions/services/mention-budget/mention-budget.ts';
 import type { MentionVerdictReview } from '#src/mentions/services/mention-verdict-review/mention-verdict-review.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -71,6 +72,7 @@ export class MentionRoutes {
     app.put(
       '/mentions/:id/override',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: mentionIdParamsSchema,
           body: mentionOverrideSchema,
@@ -89,6 +91,7 @@ export class MentionRoutes {
     app.post(
       '/mentions/dismiss',
       {
+        config: RouteWrites.browser(),
         schema: {
           body: mentionDismissalSchema,
           response: { 200: filteredMentionSchema },

@@ -11,6 +11,7 @@ import { benchReportParamsSchema } from '#src/benches/contracts/bench-report.ts'
 import { BenchesSignInRequiredError } from '#src/benches/errors.ts';
 import type { HarnessUpdates } from '#src/benches/services/harness-updates/harness-updates.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const benchHarnessUpdatesRoutesPropsSchema = z.object({
   updates: z.custom<HarnessUpdates>(),
@@ -54,6 +55,7 @@ export class BenchHarnessUpdatesRoutes {
     app.post(
       '/api/benches/:benchId/harness-updates',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: benchReportParamsSchema,
           body: requestHarnessUpdateSchema,

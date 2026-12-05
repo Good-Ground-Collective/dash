@@ -9,6 +9,7 @@ import {
 import { benchReportParamsSchema } from '#src/benches/contracts/bench-report.ts';
 import type { BenchCommands } from '#src/benches/services/bench-commands/bench-commands.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const benchCommandsRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -53,6 +54,9 @@ export class BenchCommandsRoutes {
     app.post(
       '/api/benches/:benchId/commands/results',
       {
+        config: RouteWrites.machine(
+          'A bench daemon reports command results with a bench:harness-update API key.',
+        ),
         onRequest: this.authentication.require('bench:harness-update'),
         schema: {
           params: benchReportParamsSchema,

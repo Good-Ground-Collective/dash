@@ -9,6 +9,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { PersonTimeZones } from '#src/auth/services/person-time-zones/person-time-zones.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const timeZoneRoutesPropsSchema = z.object({
   timeZones: z.custom<PersonTimeZones>(),
@@ -29,7 +30,10 @@ export class TimeZoneRoutes {
   register(app: ZodFastifyInstance): void {
     app.post(
       '/api/people/me/time-zone',
-      { schema: { response: { 200: personTimeZoneSchema } } },
+      {
+        config: RouteWrites.browser(),
+        schema: { response: { 200: personTimeZoneSchema } },
+      },
       async (request) => {
         const personId = await this.person.of(request);
         if (personId === null) {

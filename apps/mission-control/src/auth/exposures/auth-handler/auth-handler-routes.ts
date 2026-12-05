@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /** Connection-level headers that describe the hop, not the message. */
 const hopHeaders: ReadonlySet<string> = new Set([
@@ -10,6 +11,12 @@ const hopHeaders: ReadonlySet<string> = new Set([
   'keep-alive',
   'transfer-encoding',
 ]);
+
+/** The device-flow endpoints, under the base path, a bench calls without a browser, so no `Origin`: it authenticates with a device code. */
+const benchDeviceFlowEndpoints: readonly string[] = [
+  '/device/code',
+  '/bench-pairing/key',
+];
 
 /**
  * Mounts Better Auth under its base path. Each Fastify request becomes a Web `Request` with
@@ -34,6 +41,11 @@ export class AuthHandlerRoutes {
 
     app.route({
       method: ['GET', 'POST'],
+      config: RouteWrites.browser({
+        exceptPaths: benchDeviceFlowEndpoints.map(
+          (endpoint) => `${this.identity.basePath}${endpoint}`,
+        ),
+      }),
       url: `${this.identity.basePath}/*`,
       handler: async (request, reply) => {
         const response = await this.identity.handle(this.toRequest(request));

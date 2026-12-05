@@ -14,6 +14,7 @@ import {
 } from '#src/github-feed/errors.ts';
 import type { WatchedChecksRepository } from '#src/github-feed/repositories/watched-checks/watched-checks-repository.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const watchedChecksPath = '/integrations/github/watched-checks';
 
@@ -44,6 +45,7 @@ export class WatchedCheckRoutes {
     app.post(
       `${watchedChecksPath}/rules`,
       {
+        config: RouteWrites.browser(),
         schema: {
           body: addWatchRuleBodySchema,
           response: { 201: watchedChecksSchema },
@@ -58,7 +60,10 @@ export class WatchedCheckRoutes {
 
     app.delete(
       `${watchedChecksPath}/rules/:id`,
-      { schema: { params: watchRuleParamsSchema, response } },
+      {
+        config: RouteWrites.browser(),
+        schema: { params: watchRuleParamsSchema, response },
+      },
       async (request) => {
         const userId = await this.signedIn(request);
         const removed = await this.checks.removeRule({
@@ -72,9 +77,21 @@ export class WatchedCheckRoutes {
       },
     );
 
+    this.registerOverrides({ app, response });
+  }
+
+  private registerOverrides(props: {
+    app: ZodFastifyInstance;
+    response: { 200: typeof watchedChecksSchema };
+  }): void {
+    const { app, response } = props;
+
     app.put(
       `${watchedChecksPath}/overrides`,
-      { schema: { body: watchOverrideSchema, response } },
+      {
+        config: RouteWrites.browser(),
+        schema: { body: watchOverrideSchema, response },
+      },
       async (request) => {
         const userId = await this.signedIn(request);
         await this.checks.setOverride({ userId, ...request.body });
@@ -84,7 +101,10 @@ export class WatchedCheckRoutes {
 
     app.delete(
       `${watchedChecksPath}/overrides`,
-      { schema: { querystring: watchOverrideKeySchema, response } },
+      {
+        config: RouteWrites.browser(),
+        schema: { querystring: watchOverrideKeySchema, response },
+      },
       async (request) => {
         const userId = await this.signedIn(request);
         await this.checks.clearOverride({ userId, ...request.query });

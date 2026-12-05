@@ -17,6 +17,7 @@ import {
 } from '#src/questions/contracts/mailbox-batch.ts';
 import type { AgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import type { AgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const mailboxRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -63,6 +64,9 @@ export class MailboxRoutes {
     app.post(
       '/api/agents/:reporterName/mailbox',
       {
+        config: RouteWrites.machine(
+          'An agent forwarder carries its mailbox with a heartbeat:write API key.',
+        ),
         bodyLimit: mailboxBatchBodyLimitBytes,
         onRequest: this.authentication.require('heartbeat:write'),
         schema: {
@@ -100,6 +104,9 @@ export class MailboxRoutes {
     app.post(
       '/api/agents/:reporterName/mailbox/answers/ack',
       {
+        config: RouteWrites.machine(
+          'An agent forwarder carries its mailbox with a heartbeat:write API key.',
+        ),
         onRequest: this.authentication.require('heartbeat:write'),
         schema: {
           params: agentHeartbeatParamsSchema,

@@ -19,6 +19,7 @@ import {
 } from '#src/summaries/contracts/summary-settings.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { SpendSummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 class Served {
   readonly settings = new InMemorySummarySettings();
@@ -36,8 +37,13 @@ class Served {
       timeZone: 'America/New_York',
     });
     this.app ??= await new HttpServer({
-      config: { corsOrigins: [], environment: 'test', logLevel: 'silent' },
+      config: {
+        corsOrigins: [BrowserOrigin.DASH_ORIGIN],
+        environment: 'test',
+        logLevel: 'silent',
+      },
       modules: [
+        BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN),
         new SummariesModule({
           settings: this.settings,
           spend: this.spend,

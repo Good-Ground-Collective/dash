@@ -15,6 +15,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const needsYouRoutesPropsSchema = z.object({
   items: z.custom<NeedsYouItemRepository>(),
@@ -56,6 +57,7 @@ export class NeedsYouRoutes {
     app.post(
       '/api/needs-you/:id/dismiss',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: z.object({ id: z.uuid() }),
           response: { 200: agentNeedsYouItemSchema },

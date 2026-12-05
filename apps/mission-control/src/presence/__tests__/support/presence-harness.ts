@@ -144,7 +144,6 @@ export class PresenceHarness {
           liveEvents: this.liveEvents,
           authentication: new KnownKeyAuthentication(),
           principals: new KnownKeyOwners(),
-          webOrigins: [webOrigin],
           identity: {
             session: async ({ headers }): Promise<PrincipalSession | null> => {
               const userId = /session=(?<id>[\w-]+)/u.exec(

@@ -14,6 +14,7 @@ import {
   PushSignInRequiredError,
 } from '#src/push/errors.ts';
 import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const pushRoutesPropsSchema = z.object({
   subscriptions:
@@ -55,7 +56,10 @@ export class PushRoutes {
 
     app.post(
       '/api/push/subscriptions',
-      { schema: { body: pushSubscriptionSchema } },
+      {
+        config: RouteWrites.browser(),
+        schema: { body: pushSubscriptionSchema },
+      },
       async (request, reply) => {
         const userId = await this.signedIn(request);
         this.requirePushOn();
@@ -71,7 +75,10 @@ export class PushRoutes {
 
     app.delete(
       '/api/push/subscriptions',
-      { schema: { body: pushUnsubscribeSchema } },
+      {
+        config: RouteWrites.browser(),
+        schema: { body: pushUnsubscribeSchema },
+      },
       async (request, reply) => {
         const userId = await this.signedIn(request);
         this.requirePushOn();

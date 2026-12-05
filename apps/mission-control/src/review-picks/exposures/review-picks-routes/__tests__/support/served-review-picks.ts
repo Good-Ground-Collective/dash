@@ -22,6 +22,7 @@ import {
   WindowReviewPickReevaluationThrottle,
 } from '#src/review-picks/services/review-pick-reevaluation-throttle/review-pick-reevaluation-throttle.ts';
 import { FixedOwnerTimeZone } from '#src/spend/__tests__/support/fixed-owner-time-zone.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 class ReadablePulls implements Pick<PullDetailsRepository, 'pullRequestFor'> {
   asked: { connectedBy: string; nodeId: string }[] = [];
@@ -133,8 +134,13 @@ export class ServedReviewPicks {
       },
     });
     this.app ??= await new HttpServer({
-      config: { corsOrigins: [], environment: 'test', logLevel: 'silent' },
+      config: {
+        corsOrigins: [BrowserOrigin.DASH_ORIGIN],
+        environment: 'test',
+        logLevel: 'silent',
+      },
       modules: [
+        BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN),
         {
           plugin: async (app) => {
             routes.register(app);

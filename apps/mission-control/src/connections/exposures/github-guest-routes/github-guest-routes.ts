@@ -21,6 +21,7 @@ import {
   VaultedGithubGuests,
 } from '#src/connections/services/github-guests/github-guests.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * The GitHub organizations a person reads as a guest, with a classic token that has the `repo` and `read:org` scopes:
@@ -57,6 +58,7 @@ export class GithubGuestRoutes {
     app.post(
       '/api/github/guests',
       {
+        config: RouteWrites.browser(),
         schema: {
           body: githubGuestBodySchema,
           response: { 201: githubGuestAddedSchema },
@@ -73,6 +75,7 @@ export class GithubGuestRoutes {
     app.delete(
       '/api/github/guests/:id',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: githubGuestParamsSchema,
           response: { 200: githubGuestsSchema },

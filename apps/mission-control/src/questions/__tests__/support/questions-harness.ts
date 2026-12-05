@@ -337,7 +337,6 @@ export class QuestionsHarness {
         items: needsYouItems,
       }),
       identity: accounts.auth.identity,
-      webOrigins: [harnessWebOrigin],
     });
   }
 }

@@ -14,6 +14,7 @@ import {
 import { SummarySignInRequiredError } from '#src/summaries/errors.ts';
 import type { SummarySettingsRepository } from '#src/summaries/repositories/summary-settings/summary-settings-repository.ts';
 import type { SummaryBudget } from '#src/summaries/services/summary-budget/summary-budget.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -57,6 +58,7 @@ export class SummarySettingsRoutes {
     app.put(
       '/summaries/settings',
       {
+        config: RouteWrites.browser(),
         schema: {
           body: summarySettingsUpdateSchema,
           response: { 200: summarySettingsSchema },
