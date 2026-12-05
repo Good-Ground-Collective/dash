@@ -3,6 +3,7 @@
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import { BrowserSendHaptic } from '#lib/questions/answering/sending/browser-send-haptic.ts';
   import { FeedQuestionSender } from '#lib/questions/answering/sending/feed-question-sender.ts';
   import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
   import { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
@@ -17,6 +18,7 @@
   const sender = new FeedQuestionSender({
     feed: getNeedsYouFeed(),
     closings,
+    haptic: new BrowserSendHaptic(),
   });
 
   let cards = $derived(deck.cards);

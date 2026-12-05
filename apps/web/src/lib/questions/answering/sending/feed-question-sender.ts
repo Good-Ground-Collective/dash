@@ -4,6 +4,7 @@ import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
 import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
 import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
+import type { SendHaptic } from '#lib/questions/answering/sending/send-haptic.ts';
 import type { QuestionSender } from '#lib/questions/answering/sending/question-sender.ts';
 
 export const feedQuestionSenderPropsSchema = z.object({
@@ -12,6 +13,9 @@ export const feedQuestionSenderPropsSchema = z.object({
   ),
   closings: z.custom<QuestionClosings>(
     (value) => value instanceof Object && 'markSent' in value,
+  ),
+  haptic: z.custom<SendHaptic>(
+    (value) => value instanceof Object && 'confirmSent' in value,
   ),
 });
 
@@ -23,11 +27,13 @@ export type FeedQuestionSenderProps = z.input<
 export class FeedQuestionSender implements QuestionSender {
   private readonly feed: Pick<NeedsYouFeed, 'answer'>;
   private readonly closings: QuestionClosings;
+  private readonly haptic: SendHaptic;
 
   constructor(props: FeedQuestionSenderProps) {
     const valid = feedQuestionSenderPropsSchema.parse(props);
     this.feed = valid.feed;
     this.closings = valid.closings;
+    this.haptic = valid.haptic;
   }
 
   async send(props: {
@@ -43,6 +49,7 @@ export class FeedQuestionSender implements QuestionSender {
     try {
       await this.feed.answer({ question, answers: draft.answers() });
       draft.endSend();
+      this.haptic.confirmSent();
     } catch (error) {
       if (error instanceof QuestionClosedAnswerError) {
         this.closings.recordClosed({ questionId, state: error.closed });
