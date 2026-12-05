@@ -88,11 +88,20 @@ describe('dash-hooks relay mailbox', () => {
     const ingest = await FakeIngest.start();
     try {
       const file = await state.writeEnvelope('session-aaa', 'q-1');
+      const absentState = path.join(state.directory, 'absent-state');
+      const payload = RecordedPayloads.for('pre-tool-use', {
+        cwd: state.directory,
+        transcriptPath: 'unused',
+      });
 
       await HookProcess.run({
-        stateDirectory: state.directory,
-        command: 'stop',
-        stdin: 'not json',
+        stateDirectory: absentState,
+        command: 'pre-tool-use',
+        stdin: JSON.stringify({
+          ...payload,
+          tool_name: 'Read',
+          tool_input: { file_path: 'README.md' },
+        }),
         env: {
           ...HookProcess.relayEnv(ingest.url),
           AGENTIC_STATE_DIR: state.config.mailboxRoot,
