@@ -164,13 +164,12 @@ test('the pill is highlighted yellow in disciplined and warn tinted in character
   await expect(pill).toBeVisible();
 
   const colours = async (theme: string, mode: string) => {
-    await page.evaluate(
-      ({ theme, mode }) => {
-        document.documentElement.dataset['theme'] = theme;
-        document.documentElement.dataset['mode'] = mode;
-      },
-      { theme, mode },
-    );
+    await page.request.post(`${missionControl}/api/auth/appearance/update`, {
+      data: { theme, mode },
+    });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(pill).toBeVisible();
     return pill.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
