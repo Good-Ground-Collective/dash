@@ -37,7 +37,7 @@ describe('OutboxHeartbeatRelay presence failures', () => {
       const running = TestRelay.start();
       await FakeTimers.fire(running, 2);
       const cacheBefore = await readFile(state.config.awayCachePath, 'utf8');
-      ingest.presenceStatus = status;
+      ingest.presenceRoute.status = status;
 
       expect(await FakeTimers.runUntil(running)).toBe('drained');
 
@@ -51,7 +51,7 @@ describe('OutboxHeartbeatRelay presence failures', () => {
   );
 
   it('delivers a heartbeat appended during the failure on the next pass, without backing off', async () => {
-    ingest.presenceStatus = 500;
+    ingest.presenceRoute.status = 500;
     const backoffSpy = TestRelay.spyOnBackoff();
     const running = TestRelay.start();
     await FakeTimers.fire(running, 2);
@@ -76,7 +76,7 @@ describe('OutboxHeartbeatRelay presence failures', () => {
   });
 
   it.each([401, 403])('still halts on a %i from presence', async (status) => {
-    ingest.presenceStatus = status;
+    ingest.presenceRoute.status = status;
 
     expect(await TestRelay.run()).toBe('halted');
 

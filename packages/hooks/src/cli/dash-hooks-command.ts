@@ -17,7 +17,7 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
  * always exits 0 and prints nothing, except when it answers a plain `AskUserQuestion` for Dash
  * (see `MailboxDashAskRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
- * `dash-hooks tee` run those themselves. `dash-hooks await` is not a hook: it waits for an answer
+ * `dash-hooks tee` run those themselves. `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits for an answer
  * for as long as it is asked to, so it runs before the deadline below is armed.
  */
 export class DashHooksCommand {
@@ -33,6 +33,11 @@ export class DashHooksCommand {
     if (args[0] === 'await') {
       const awaiting = await import('#src/cli/await-command.js');
       await awaiting.AwaitCommand.main(args);
+      return;
+    }
+    if (args[0] === 'away') {
+      const away = await import('#src/cli/away-command.js');
+      await away.AwayCommand.main(args);
       return;
     }
     if (args[0] === 'tee') {

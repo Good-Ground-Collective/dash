@@ -2,7 +2,7 @@
 
 Claude Code and Codex hooks that turn session events into [`agent.heartbeat`](../standards/README.md#agent-heartbeats) messages and append them to a local outbox. A relay sends the outbox to Mission Control later, so a heartbeat survives Mission Control restarting or the laptop going offline.
 
-The package has three commands. `dash-hooks <event>` reads the hook payload Claude Code writes to stdin. It never fails the session: whatever goes wrong, it prints nothing, exits 0 and writes the error to a log file. `dash-hooks relay` sends the outbox to Mission Control; the hooks start it in the background (see [Sending the outbox to Mission Control](#sending-the-outbox-to-mission-control)). `dash-hooks tee` forwards Claude Code's OpenTelemetry metrics to Dash and any other collector (see [Sending token and cost usage](#sending-token-and-cost-usage-to-mission-control)).
+The package has five commands. `dash-hooks <event>` reads the hook payload Claude Code writes to stdin. It never fails the session: whatever goes wrong, it prints nothing, exits 0 and writes the error to a log file. `dash-hooks relay` sends the outbox to Mission Control; the hooks start it in the background (see [Sending the outbox to Mission Control](#sending-the-outbox-to-mission-control)). `dash-hooks tee` forwards Claude Code's OpenTelemetry metrics to Dash and any other collector (see [Sending token and cost usage](#sending-token-and-cost-usage-to-mission-control)). `dash-hooks away [on|off]` shows or sets "I'm away" (see [Switching "I'm away" from the command line](#switching-im-away-from-the-command-line)). `dash-hooks await` is described under [Waiting for an answer](#waiting-for-an-answer-to-a-non-blocking-question).
 
 ## Install
 
@@ -241,6 +241,16 @@ Most agents ask with `AskUserQuestion`, not the mailbox. When the `PreToolUse` h
 - **The answer.** It waits for `inbox/<questionId>.answer.json`. On `answered` it prints `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"Answered in Dash","updatedInput":{"questions":<raw questions>,"answers":{"<question text>":"<answer>"}}}}`, deletes the file and exits 0. Each answer is the "Other" text when there is one, else the selected labels joined with a comma and a space (Claude Code reads those as separate selections for a multi-select). A skipped question has no entry. Questions are matched to answers by text, falling back to order.
 - **Falling through.** The hook prints nothing and exits 0, so the terminal dialog appears, when Dash cancelled the question, when the answer file is not an `agent.answer` for the question (also logged to `hooks.log`), or when the hook withdraws. It withdraws by writing an `agent.answer` with `outcome: withdrawn` and `answeredIn: terminal` to the outbox: `reason: away-off` when a worker session sees "I'm away" switch off (checked every second; an orchestrator does not stop waiting for that), and `reason: agent` when time runs out.
 - **Timeout.** `hooks.json` gives the `AskUserQuestion` `PreToolUse` hook a `timeout` of 3600 seconds, and the hook withdraws 5 seconds before that, since Claude Code kills a hook that runs to its timeout. If Dash answers in the moment between a withdrawal and its delivery, Mission Control keeps the Dash answer, but the hook has already released the dialog; the stray answer file is left for retention to remove.
+
+## Switching "I'm away" from the command line
+
+`dash-hooks away [on|off]` reads or sets the owner's "I'm away" flag in Mission Control, for example just before closing a laptop. It is not a hook and starts no relay. It uses the same configuration as the relay (`hooks.json` and the `DASH_API_URL`, `DASH_API_KEY` and `DASH_REPORTER_NAME` overrides) and the same key, which needs `heartbeat:write`.
+
+- `dash-hooks away` asks `GET /api/agents/<reporterName>/presence` and prints `I'm away: on (changed <time>)` or `I'm away: off`, then refreshes `away.json`. When Mission Control can't be reached it prints the cached state and its age instead, such as `I'm away: on (changed <time>) (from the cache, 5m old; Mission Control is unreachable)`, and exits 0. With no cache either it is an error.
+- `dash-hooks away on` and `dash-hooks away off` send `PUT /api/agents/<reporterName>/presence` with `{"away": true|false}`, then write `away.json` in the format described under [Bringing answers back and caching "I'm away"](#bringing-answers-back-and-caching-im-away), so the hooks see the change at once, then print the new state. The running relay's poller picks the change up on its next presence interval, and every other forwarder sees it within its poll. If the `PUT` fails nothing is written.
+- **Errors.** Missing or invalid configuration, a refused key (401 or 403), or Mission Control unreachable when setting prints one line to stderr and exits 1; the key is never printed or logged. Arguments other than `on` or `off` print the usage and exit 3.
+
+The plugin's `bin/dash-hooks` shim passes every argument through, so the command works from a Claude Code Bash command as soon as the plugin has installed a `dash-hooks` that has it.
 
 ## Using it as a library
 
