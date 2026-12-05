@@ -59,6 +59,18 @@ const relayEnvironmentSchema = z.object({
 const relayConfigPropsSchema = relaySettingsSchema.extend({
   idleExitMs: z.int().nonnegative().default(30_000),
   pollMs: z.int().positive().default(1_000),
+  answerPollMs: z
+    .int()
+    .positive()
+    .default(2_000)
+    .describe(
+      'How often a relay with an open question fetches the answers waiting for it.',
+    ),
+  presencePollMs: z
+    .int()
+    .positive()
+    .default(10_000)
+    .describe('How often a relay refreshes the cached "I\'m away" flag.'),
 });
 
 export type RelayConfigProps = z.input<typeof relayConfigPropsSchema>;
@@ -75,6 +87,8 @@ export class RelayConfig {
   readonly reporterName: string;
   readonly idleExitMs: number;
   readonly pollMs: number;
+  readonly answerPollMs: number;
+  readonly presencePollMs: number;
 
   constructor(props: RelayConfigProps) {
     const valid = relayConfigPropsSchema.parse(props);
@@ -84,6 +98,8 @@ export class RelayConfig {
     this.reporterName = valid.reporterName;
     this.idleExitMs = valid.idleExitMs;
     this.pollMs = valid.pollMs;
+    this.answerPollMs = valid.answerPollMs;
+    this.presencePollMs = valid.presencePollMs;
   }
 
   /** The batch ingest route for this reporter. */
@@ -92,10 +108,30 @@ export class RelayConfig {
     return `${base}/api/agents/${encodeURIComponent(this.reporterName)}/heartbeats/batch`;
   }
 
+  /** The routes for this reporter all start here. */
+  get reporterUrl(): string {
+    const base = this.apiUrl.replace(/\/+$/, '');
+    return `${base}/api/agents/${encodeURIComponent(this.reporterName)}`;
+  }
+
   /** The mailbox route for this reporter. */
   get mailboxUrl(): string {
-    const base = this.apiUrl.replace(/\/+$/, '');
-    return `${base}/api/agents/${encodeURIComponent(this.reporterName)}/mailbox`;
+    return `${this.reporterUrl}/mailbox`;
+  }
+
+  /** Where the answers given in Dash wait for this reporter to fetch them. */
+  get answersUrl(): string {
+    return `${this.mailboxUrl}/answers`;
+  }
+
+  /** Where the reporter acknowledges the answers it has written to an inbox. */
+  get answersAckUrl(): string {
+    return `${this.answersUrl}/ack`;
+  }
+
+  /** Where the owner's "I'm away" flag is read. */
+  get presenceUrl(): string {
+    return `${this.reporterUrl}/presence`;
   }
 
   /** Identifies this URL, reporter and key without revealing the key, so a refused key is remembered until it changes. */
@@ -111,6 +147,8 @@ export class RelayConfig {
       reporterName: this.reporterName,
       idleExitMs: this.idleExitMs,
       pollMs: this.pollMs,
+      answerPollMs: this.answerPollMs,
+      presencePollMs: this.presencePollMs,
     };
   }
 

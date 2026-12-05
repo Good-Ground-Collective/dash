@@ -6,6 +6,16 @@ import {
   MissionControlUnavailableError,
 } from '#src/errors.js';
 import {
+  type AnswerAcknowledgement,
+  answerAcknowledgementSchema,
+  type PendingAnswer,
+  pendingAnswersSchema,
+} from '#src/services/mission-control-mailbox/answer-exchange.js';
+import {
+  type PresenceReading,
+  presenceSchema,
+} from '#src/services/mission-control-mailbox/presence-reading.js';
+import {
   type MailboxResult,
   mailboxResultsSchema,
 } from '#src/services/mission-control-mailbox/mailbox-result.js';
@@ -21,7 +31,7 @@ export type MissionControlMailboxProps = z.input<
   typeof missionControlMailboxPropsSchema
 >;
 
-/** Sends batches of mailbox envelopes to Mission Control's mailbox route with the relay's key. */
+/** Talks to Mission Control's mailbox, answers and presence routes with the relay's key. */
 export class MissionControlMailbox {
   private readonly config: RelayConfig;
   private readonly timeoutMs: number;
@@ -38,18 +48,12 @@ export class MissionControlMailbox {
    * which retrying can't fix, and `MissionControlUnavailableError` for anything worth retrying.
    */
   async send(messages: unknown[]): Promise<MailboxResult[]> {
-    const response = await this.post(messages);
-
-    if (response.status === 401 || response.status === 403) {
-      await response.body?.cancel();
-      throw new MissionControlRefusedKeyError({ status: response.status });
-    }
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new MissionControlUnavailableError({
-        detail: `it answered HTTP ${response.status}`,
-      });
-    }
+    const response = await this.request(this.config.mailboxUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages }),
+    });
+    await MissionControlMailbox.requireOk(response);
 
     const parsed = mailboxResultsSchema.safeParse(
       await response.json().catch(() => undefined),
@@ -62,21 +66,104 @@ export class MissionControlMailbox {
     return parsed.data.results;
   }
 
-  private async post(messages: unknown[]): Promise<Response> {
+  /**
+   * The answers waiting for this reporter, oldest first and at most 100, each checked against the
+   * standards `agent.answer` schema. Fetching marks nothing; only `ackAnswers` does. Fails as `send` does.
+   */
+  async fetchAnswers(): Promise<PendingAnswer[]> {
+    const response = await this.request(this.config.answersUrl, {
+      method: 'GET',
+    });
+    await MissionControlMailbox.requireOk(response);
+
+    const parsed = pendingAnswersSchema.safeParse(
+      await response.json().catch(() => undefined),
+    );
+    if (!parsed.success) {
+      throw new MissionControlUnavailableError({
+        detail: 'its answer did not list the pending answers',
+      });
+    }
+    return parsed.data.answers;
+  }
+
+  /** Tells Mission Control these answers are in their inboxes, 1 to 100 question IDs. Acknowledging twice is not an error. */
+  async ackAnswers(questionIds: string[]): Promise<AnswerAcknowledgement> {
+    const response = await this.request(this.config.answersAckUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ questionIds }),
+    });
+    await MissionControlMailbox.requireOk(response);
+
+    const parsed = answerAcknowledgementSchema.safeParse(
+      await response.json().catch(() => undefined),
+    );
+    if (!parsed.success) {
+      throw new MissionControlUnavailableError({
+        detail: 'its answer did not say which answers it delivered',
+      });
+    }
+    return parsed.data;
+  }
+
+  /** The owner's "I'm away" flag; `unchanged` when `etag` is still current. Fails as `send` does. */
+  async fetchPresence(etag: string | undefined): Promise<PresenceReading> {
+    const response = await this.request(this.config.presenceUrl, {
+      method: 'GET',
+      headers: etag === undefined ? {} : { 'if-none-match': etag },
+    });
+    if (response.status === 304) {
+      await response.body?.cancel();
+      return { status: 'unchanged' };
+    }
+    await MissionControlMailbox.requireOk(response);
+
+    const parsed = presenceSchema.safeParse(
+      await response.json().catch(() => undefined),
+    );
+    if (!parsed.success) {
+      throw new MissionControlUnavailableError({
+        detail: 'its answer did not say whether the owner is away',
+      });
+    }
+    return {
+      status: 'changed',
+      ...parsed.data,
+      etag: response.headers.get('etag') ?? undefined,
+    };
+  }
+
+  private async request(
+    url: string,
+    init: { method: string; headers?: Record<string, string>; body?: string },
+  ): Promise<Response> {
     try {
-      return await fetch(this.config.mailboxUrl, {
-        method: 'POST',
+      return await fetch(url, {
+        ...init,
         headers: {
           authorization: `Bearer ${this.config.apiKey}`,
-          'content-type': 'application/json',
+          ...init.headers,
         },
-        body: JSON.stringify({ messages }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (cause) {
       throw new MissionControlUnavailableError({
         detail: MissionControlMailbox.describe(cause),
         cause,
+      });
+    }
+  }
+
+  private static async requireOk(response: Response): Promise<void> {
+    if (response.status === 401 || response.status === 403) {
+      await response.body?.cancel();
+      throw new MissionControlRefusedKeyError({ status: response.status });
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new MissionControlUnavailableError({
+        detail: `it answered HTTP ${response.status}`,
       });
     }
   }

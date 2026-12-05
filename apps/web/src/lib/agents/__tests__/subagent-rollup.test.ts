@@ -111,4 +111,28 @@ describe('SubagentRollup totals', () => {
       '101 subagents',
     );
   });
+
+  it('counts only working, reachable subagents as still working', () => {
+    const subagents = [
+      ...Many.of({ working: 1, complete: 2, failed: 1 }),
+      SampleAgentSessions.subagent('gone', {
+        status: 'working',
+        liveness: 'lost',
+      }),
+    ];
+
+    expect(SubagentRollup.working(subagents)).toBe(1);
+  });
+
+  it('counts stale working subagents because they are still working', () => {
+    const subagents = [
+      SampleAgentSessions.subagent('quiet', {
+        status: 'working',
+        liveness: 'stale',
+      }),
+      ...Many.of({ complete: 1 }),
+    ];
+
+    expect(SubagentRollup.working(subagents)).toBe(1);
+  });
 });

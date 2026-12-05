@@ -8,6 +8,7 @@
   import { HttpAgentSessions } from '#lib/agents/http-agent-sessions.ts';
   import { LiveAgentSessions } from '#lib/agents/live-agent-sessions.ts';
   import AgentBenchGroup from '#lib/agents-ui/AgentBenchGroup.svelte';
+  import AgentSummaryLine from '#lib/agents-ui/AgentSummaryLine.svelte';
   import AgentStatsStrip from '#lib/agents-ui/AgentStatsStrip.svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
@@ -61,7 +62,14 @@
 
 <section class="agents" aria-labelledby="agents-title">
   <header class="intro">
-    <h1 id="agents-title">Agents</h1>
+    <div class="title-line">
+      <h1 id="agents-title">Agents</h1>
+      {#if feed.loaded}
+        <AgentSummaryLine
+          summary={sessions.summary(needsYou.current.questions)}
+        />
+      {/if}
+    </div>
     <p class="muted">
       Every session at once, updating as agents report. Subagents roll up under
       their session.
@@ -118,6 +126,13 @@
   .intro {
     display: grid;
     gap: var(--space-1);
+  }
+
+  .title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
   }
 
   h1 {

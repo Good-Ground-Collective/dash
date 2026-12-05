@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
@@ -25,6 +26,7 @@ export class WatchdogScenario {
   readonly needsYouItems: InMemoryNeedsYouItems;
   readonly published: LiveEvent[] = [];
   readonly watchdog: PublishingAgentSessionWatchdog;
+  readonly sessionQuestions = new RecordedSessionQuestions();
 
   constructor(props: z.input<typeof watchdogScenarioPropsSchema>) {
     const { principals, needsYouItems } =
@@ -39,6 +41,7 @@ export class WatchdogScenario {
         repository: this.needsYouItems,
         liveEvents,
         principals,
+        questions: this.sessionQuestions,
       }),
     });
   }

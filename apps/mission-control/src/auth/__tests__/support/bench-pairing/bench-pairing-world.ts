@@ -1,3 +1,4 @@
+import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
@@ -249,6 +250,7 @@ export class BenchPairingWorld {
           liveEvents: new InProcessLiveEvents(),
           principals: servicePrincipals,
           summaries: new RecordedSessionSummaryRequests(),
+          sessionQuestions: new RecordedSessionQuestions(),
         }),
       ],
     }).build();

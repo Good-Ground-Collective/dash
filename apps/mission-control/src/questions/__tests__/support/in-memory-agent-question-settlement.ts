@@ -5,7 +5,10 @@ import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts'
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { InMemoryNeedsYouItemQuestions } from '#src/questions/__tests__/support/in-memory-needs-you-item-questions.ts';
 import type { AgentQuestionSettlementRepository } from '#src/questions/repositories/agent-question-settlement/agent-question-settlement-repository.ts';
-import { AgentQuestionSettling } from '#src/questions/repositories/agent-question-settlement/agent-question-settling.ts';
+import {
+  AgentQuestionSettling,
+  type SettledItem,
+} from '#src/questions/repositories/agent-question-settlement/agent-question-settling.ts';
 
 const inMemoryAgentQuestionSettlementPropsSchema = z.object({
   questions: z.custom<InMemoryAgentQuestions>(),
@@ -26,7 +29,7 @@ export class InMemoryAgentQuestionSettlement implements AgentQuestionSettlementR
   }
 
   async resolveWhenNothingIsAsked(
-    item: AgentNeedsYouItem,
+    item: SettledItem,
   ): Promise<AgentNeedsYouItem[]> {
     return AgentQuestionSettling.resolveWhenNothingIsAsked({
       items: this.items,

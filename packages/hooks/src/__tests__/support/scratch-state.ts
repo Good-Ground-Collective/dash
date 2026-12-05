@@ -122,6 +122,8 @@ export class ScratchState {
       reporterName: FakeIngest.REPORTER,
       idleExitMs: 50,
       pollMs,
+      answerPollMs: 20,
+      presencePollMs: 40,
     });
   }
 
@@ -139,6 +141,16 @@ export class ScratchState {
     const file = path.join(outbox, `${id}.json`);
     await writeFile(file, contents);
     return file;
+  }
+
+  /** Makes the session's mailbox folder exist, as it does once the session has written anything. */
+  async createSession(sessionId: string): Promise<SessionMailbox> {
+    const mailbox = new SessionMailbox({
+      root: this.config.mailboxRoot,
+      sessionId,
+    });
+    await mkdir(mailbox.sessionDirectory, { recursive: true });
+    return mailbox;
   }
 
   /** Records the bench daemon's service as installed, the way `bench-daemon install` does. */

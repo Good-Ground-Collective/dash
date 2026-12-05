@@ -19,10 +19,13 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
 import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
+import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
+import { InMemoryAgentQuestionClosing } from '#src/questions/__tests__/support/in-memory-agent-question-closing.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
 
@@ -177,6 +180,25 @@ export class QuestionsHarness {
       );
   }
 
+  /** Asks a question through the mailbox with the bench key, and answers its id and the id of the item that asks it. */
+  async ask(): Promise<{ id: string; itemId: string }> {
+    const message = AgentQuestionFixtures.message();
+    await this.deliverAsBench([message]);
+    const [item] = await this.openNeedsYou();
+    if (item === undefined) throw new Error('The question opens an item');
+    return { id: message.id, itemId: item.id };
+  }
+
+  /** The signed-in person who owns the bench. */
+  ownerId(): string {
+    return this.accounts.personIdOf({ email: 'ada@example.com' });
+  }
+
+  /** The events of `type` published so far. */
+  eventsOf(type: string): LiveEvent[] {
+    return this.published.filter((event) => event.type === type);
+  }
+
   /** Posts `payload` to `/api/needs-you/:itemId/answer` with `headers` laid over a JSON content type, the web origin and the signed-in owner's cookie. */
   async answer(props: {
     itemId: string;
@@ -249,24 +271,16 @@ export class QuestionsHarness {
           liveEvents,
           principals: accounts.repository,
           summaries: new RecordedSessionSummaryRequests(),
+          sessionQuestions: new StoredSessionQuestions({
+            questions,
+            liveEvents,
+          }),
         }),
-        new QuestionsModule({
-          authentication: accounts.auth.agentAuthentication,
-          intake: new InMemoryAgentQuestionIntake({
-            questions,
-            items: needsYouItems,
-          }),
-          liveEvents,
-          principals: accounts.repository,
+        QuestionsHarness.questionsModule({
+          accounts,
           questions,
-          links: questions,
-          items: needsYouItems,
-          settlement: new InMemoryAgentQuestionSettlement({
-            questions,
-            items: needsYouItems,
-          }),
-          identity: accounts.auth.identity,
-          webOrigins: [harnessWebOrigin],
+          needsYouItems,
+          liveEvents,
         }),
       ],
     }).build();
@@ -277,6 +291,37 @@ export class QuestionsHarness {
       published,
       app,
       cookie: await accounts.signIn(),
+    });
+  }
+
+  private static questionsModule(props: {
+    accounts: ServiceAccountHarness;
+    questions: InMemoryAgentQuestions;
+    needsYouItems: InMemoryNeedsYouItems;
+    liveEvents: InProcessLiveEvents;
+  }): QuestionsModule {
+    const { accounts, questions, needsYouItems, liveEvents } = props;
+    return new QuestionsModule({
+      authentication: props.accounts.auth.agentAuthentication,
+      intake: new InMemoryAgentQuestionIntake({
+        questions,
+        items: needsYouItems,
+      }),
+      closing: new InMemoryAgentQuestionClosing({
+        questions,
+        items: needsYouItems,
+      }),
+      liveEvents,
+      principals: accounts.repository,
+      questions,
+      links: questions,
+      items: needsYouItems,
+      settlement: new InMemoryAgentQuestionSettlement({
+        questions,
+        items: needsYouItems,
+      }),
+      identity: accounts.auth.identity,
+      webOrigins: [harnessWebOrigin],
     });
   }
 }

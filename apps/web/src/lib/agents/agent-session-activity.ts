@@ -4,6 +4,7 @@ import type {
   AgentSession,
   AgentStatus,
 } from '#lib/agents/agent-session-contracts.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 const endedStatuses: readonly AgentStatus[] = ['complete', 'failed', 'error'];
 
@@ -59,5 +60,24 @@ export class AgentSessionActivity {
       (activity) =>
         activity.question !== null || activity.status === 'question',
     );
+  }
+
+  /** Every open question a session or any of its subagents is waiting on, matched by reporter and session, in the order of `questions`. */
+  static openQuestionsOf(
+    session: AgentSession,
+    questions: readonly OpenQuestion[],
+  ): OpenQuestion[] {
+    const key = AgentSessionActivity.key(session);
+    return questions.filter(
+      (question) => AgentSessionActivity.key(question.item) === key,
+    );
+  }
+
+  /** The first open question a session or any of its subagents is waiting on. `null` when none is. */
+  static waitingOn(
+    session: AgentSession,
+    questions: readonly OpenQuestion[],
+  ): OpenQuestion | null {
+    return AgentSessionActivity.openQuestionsOf(session, questions)[0] ?? null;
   }
 }

@@ -6,6 +6,7 @@ import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts'
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
 import type { QuestionAnswerRequest } from '#src/questions/contracts/question-answer-request.ts';
 import {
   QuestionClosedError,
@@ -120,17 +121,17 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
           data: z.json().parse(item),
         });
       }
-      this.liveEvents.publish({
-        type: 'question.closed',
-        audience,
-        data: {
+      this.liveEvents.publish(
+        QuestionClosedEvent.of({
+          userId: props.userId,
           questionId: props.envelope.payload.questionId,
           sessionId: props.envelope.payload.sessionId,
           needsYouItemId: props.item.id,
           outcome: 'answered',
           answeredIn: 'dash',
-        },
-      });
+          reason: null,
+        }),
+      );
     } catch (error) {
       DBOS.logger.warn(
         `Could not settle the item of an answered question: ${String(error)}`,
