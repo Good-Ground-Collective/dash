@@ -20,6 +20,10 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
   private current = $state(false);
   private problem = $state<string | null>(null);
   private switching = 0;
+  private latest = 0;
+  private confirmed = false;
+  private queue: Promise<void> = Promise.resolve();
+  private signedInSession = false;
 
   constructor(props: BrowserAwayPreferenceProps) {
     this.client = browserAwayPreferencePropsSchema.parse(props).client;
@@ -33,27 +37,39 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
     return this.problem;
   }
 
-  async choose(away: boolean): Promise<void> {
-    const before = this.current;
+  /**
+   * Shows a choice at once and stores it. Writes go to Mission Control one at a time, in the order chosen,
+   * and a choice a newer one has replaced is never sent, so the last choice is what ends up stored.
+   */
+  choose(away: boolean): Promise<void> {
     this.current = away;
     this.problem = null;
+    this.latest += 1;
+    const mine = this.latest;
+    const turn =
+      this.switching === 0
+        ? this.store({ away, mine })
+        : this.queue.then(() => this.store({ away, mine }));
     this.switching += 1;
-    try {
-      this.current = (await this.client.set({ away })).away;
-    } catch (error) {
-      console.warn(`Mission Control did not store I’m away: ${String(error)}`);
-      this.current = before;
-      this.problem = AwayWording.FAILURE;
-    } finally {
+    this.queue = turn.finally(() => {
       this.switching -= 1;
-    }
+    });
+    return turn;
   }
 
   /** Takes what Mission Control says, from a live event. A switch still in flight keeps what the person just chose. */
   apply(presence: Pick<Presence, 'away'>): void {
     if (this.switching > 0) return;
+    this.confirmed = presence.away;
     this.current = presence.away;
     this.problem = null;
+  }
+
+  /** Follows whether a person is signed in: reads the choice once on signing in, and never while signed out. */
+  follow(props: { signedIn: boolean }): void {
+    if (props.signedIn === this.signedInSession) return;
+    this.signedInSession = props.signedIn;
+    if (props.signedIn) void this.refresh();
   }
 
   /** Reads the choice from Mission Control. A failed read leaves what the pages show as it was. */
@@ -62,6 +78,20 @@ export class BrowserAwayPreferenceSvelte implements AwayPreference {
       this.apply(await this.client.read());
     } catch (error) {
       console.warn(`Mission Control did not send I’m away: ${String(error)}`);
+    }
+  }
+
+  private async store(props: { away: boolean; mine: number }): Promise<void> {
+    if (props.mine !== this.latest) return;
+    try {
+      const stored = (await this.client.set({ away: props.away })).away;
+      this.confirmed = stored;
+      if (props.mine === this.latest) this.current = stored;
+    } catch (error) {
+      console.warn(`Mission Control did not store I’m away: ${String(error)}`);
+      if (props.mine !== this.latest) return;
+      this.current = this.confirmed;
+      this.problem = AwayWording.FAILURE;
     }
   }
 }

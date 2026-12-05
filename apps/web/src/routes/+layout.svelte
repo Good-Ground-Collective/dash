@@ -113,9 +113,12 @@
     });
   });
 
+  $effect(() => {
+    awayPreference.follow({ signedIn });
+  });
+
   onMount(() => {
     if (data.viewer === null) return;
-    void awayPreference.refresh();
     void summaryPreference.refresh(
       HttpSummarySettings.inBrowser({ baseUrl: API_BASE_URL }),
     );

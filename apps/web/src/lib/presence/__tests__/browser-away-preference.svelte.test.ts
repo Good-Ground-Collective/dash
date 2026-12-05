@@ -156,3 +156,119 @@ describe('BrowserAwayPreferenceSvelte after a failure or an event', () => {
     expect(preference.away).toBe(true);
   });
 });
+
+class Writes {
+  readonly writes: {
+    resolve: (presence: Presence) => void;
+    reject: (error: Error) => void;
+  }[] = [];
+
+  readonly client = new StubPresenceClient({
+    set: () =>
+      new Promise<Presence>((resolve, reject) => {
+        this.writes.push({ resolve, reject });
+      }),
+  });
+
+  static settle(): Promise<void> {
+    return new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+describe('BrowserAwayPreferenceSvelte overlapping choices', () => {
+  it('stores the last choice, after the earlier one, whichever answer comes late', async () => {
+    const { client, writes } = new Writes();
+    const preference = new BrowserAwayPreferenceSvelte({ client });
+
+    const first = preference.choose(true);
+    const second = preference.choose(false);
+    expect(preference.away).toBe(false);
+    expect(client.sets).toEqual([true]);
+
+    writes[0]?.resolve(Stored.presence(true));
+    await first;
+    expect(preference.away).toBe(false);
+    await Writes.settle();
+    expect(client.sets).toEqual([true, false]);
+
+    writes[1]?.resolve(Stored.presence(false));
+    await second;
+    expect(preference.away).toBe(false);
+    expect(preference.failure).toBeNull();
+  });
+
+  it('never sends a choice a newer one has already replaced', async () => {
+    const { client, writes } = new Writes();
+    const preference = new BrowserAwayPreferenceSvelte({ client });
+
+    const first = preference.choose(true);
+    const second = preference.choose(false);
+    const third = preference.choose(true);
+    writes[0]?.resolve(Stored.presence(true));
+    await Promise.all([first, second]);
+    await Writes.settle();
+    writes[1]?.resolve(Stored.presence(true));
+    await third;
+
+    expect(client.sets).toEqual([true, true]);
+    expect(preference.away).toBe(true);
+  });
+
+  it('keeps the later choice when the earlier one fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client, writes } = new Writes();
+    const preference = new BrowserAwayPreferenceSvelte({ client });
+
+    const first = preference.choose(true);
+    const second = preference.choose(false);
+    writes[0]?.reject(new Error('503'));
+    await first;
+    expect(preference.away).toBe(false);
+    expect(preference.failure).toBeNull();
+    await Writes.settle();
+    writes[1]?.resolve(Stored.presence(false));
+    await second;
+
+    expect(preference.away).toBe(false);
+    expect(preference.failure).toBeNull();
+  });
+});
+
+describe('BrowserAwayPreferenceSvelte overlapping failures', () => {
+  it('goes back to what Mission Control last held when the latest choice fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client, writes } = new Writes();
+    const preference = new BrowserAwayPreferenceSvelte({ client });
+
+    const first = preference.choose(true);
+    writes[0]?.resolve(Stored.presence(true));
+    await first;
+    const second = preference.choose(false);
+    writes[1]?.reject(new Error('503'));
+    await second;
+
+    expect(preference.away).toBe(true);
+    expect(preference.failure).toBe(AwayWording.FAILURE);
+  });
+});
+
+describe('BrowserAwayPreferenceSvelte following the viewer', () => {
+  it('reads once on signing in without a remount, and never while signed out', async () => {
+    const read = vi.fn(async () => Stored.presence(true));
+    const preference = new BrowserAwayPreferenceSvelte({
+      client: new StubPresenceClient({ read }),
+    });
+
+    preference.follow({ signedIn: false });
+    expect(read).not.toHaveBeenCalled();
+
+    preference.follow({ signedIn: true });
+    preference.follow({ signedIn: true });
+    await vi.waitFor(() => expect(preference.away).toBe(true));
+    expect(read).toHaveBeenCalledTimes(1);
+
+    preference.follow({ signedIn: false });
+    preference.follow({ signedIn: true });
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  });
+});
