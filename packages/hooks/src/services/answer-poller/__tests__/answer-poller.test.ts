@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   readFile,
   readdir,
@@ -212,6 +213,58 @@ describe('MailboxAnswerPoller answers it cannot deliver', () => {
     );
   });
 });
+
+describe.skipIf(process.getuid?.() === 0)(
+  'MailboxAnswerPoller a folder that cannot be checked',
+  () => {
+    const locked = async (directory: string, check: () => Promise<void>) => {
+      await chmod(directory, 0o000);
+      try {
+        await PollerFixture.poller().pollOnce();
+        await check();
+      } finally {
+        await chmod(directory, 0o755);
+      }
+    };
+
+    it('leaves the answer unacknowledged when the session folder cannot be checked, and delivers it once the error clears', async () => {
+      const mailbox = await state.createSession(PollerFixture.SESSION);
+      ingest.answers = [PollerFixture.answer()];
+
+      await locked(state.config.mailboxRoot, async () => {
+        expect(ingest.ackBatches).toEqual([]);
+        expect(openQuestions.size).toBe(1);
+        expect(openQuestions.pendingAckSize).toBe(0);
+        expect(await state.relayLog()).toContain('EACCES');
+        expect(await state.relayLog()).not.toContain('AnswerSessionGoneError');
+      });
+      expect(await readdir(mailbox.sessionDirectory)).not.toContain('inbox');
+
+      await PollerFixture.poller().pollOnce();
+
+      expect(
+        await readFile(mailbox.answerFile(PollerFixture.QUESTION), 'utf8'),
+      ).toBe(AnswerFiles.ANSWER);
+      expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    });
+
+    it('treats an existing-answer check that fails as a write failure, not as absent', async () => {
+      const mailbox = await state.createSession(PollerFixture.SESSION);
+      await mkdir(mailbox.inboxDirectory, { recursive: true });
+      ingest.answers = [PollerFixture.answer()];
+
+      await locked(mailbox.inboxDirectory, async () => {
+        expect(ingest.ackBatches).toEqual([]);
+        expect(openQuestions.size).toBe(1);
+        expect(await state.relayLog()).toContain('EACCES');
+      });
+
+      await PollerFixture.poller().pollOnce();
+
+      expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    });
+  },
+);
 
 describe('MailboxAnswerPoller a lost acknowledgement', () => {
   it('saves the id as pending before acknowledging, then repeats a lost acknowledgement without any answer to fetch', async () => {

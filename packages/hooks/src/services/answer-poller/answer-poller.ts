@@ -37,9 +37,10 @@ export interface AnswerPoller {
  * for the rename: the question moves to the pending-acknowledgement set, saved before the call, and
  * leaves it once Mission Control confirms or already knew the id, so an acknowledgement whose reply
  * was lost is repeated on every poll, without waiting for another answer. An answer for a session
- * whose folder is gone is logged and acknowledged; one that is not a valid `agent.answer` is logged and, when it names its question, acknowledged too, so it
- * can't block the answers behind it. A file that can't be written is logged and left unacknowledged
- * for the next poll. The answer's content is data and is never interpreted.
+ * whose folder is gone (does not exist) is logged and acknowledged; one that is not a valid `agent.answer` is logged and, when it names its question, acknowledged too, so it
+ * can't block the answers behind it. A file that can't be written, or a session folder or
+ * existing answer file that can't be checked for any reason but not existing, is logged and left
+ * unacknowledged for the next poll. The answer's content is data and is never interpreted.
  */
 export class MailboxAnswerPoller implements AnswerPoller {
   private readonly config: HooksConfig;
@@ -104,12 +105,11 @@ export class MailboxAnswerPoller implements AnswerPoller {
       root: this.config.mailboxRoot,
       sessionId,
     });
-    if (!(await MailboxAnswerPoller.exists(mailbox.sessionDirectory))) {
-      this.fail(new AnswerSessionGoneError({ questionId, sessionId }));
-      return questionId;
-    }
-
     try {
+      if (!(await MailboxAnswerPoller.exists(mailbox.sessionDirectory))) {
+        this.fail(new AnswerSessionGoneError({ questionId, sessionId }));
+        return questionId;
+      }
       await MailboxAnswerPoller.writeOnce(
         mailbox.answerFile(questionId),
         JSON.stringify(pending.answer),
@@ -147,10 +147,18 @@ export class MailboxAnswerPoller implements AnswerPoller {
     }
   }
 
+  /** `false` only when nothing is there (ENOENT, or ENOTDIR for a path through a non-folder); any other failure to look is thrown, never read as absent or present. */
   private static async exists(target: string): Promise<boolean> {
     return stat(target).then(
       () => true,
-      () => false,
+      (cause: unknown) => {
+        const code =
+          cause instanceof Error && 'code' in cause ? cause.code : '';
+        if (code === 'ENOENT' || code === 'ENOTDIR') {
+          return false;
+        }
+        throw cause;
+      },
     );
   }
 }
