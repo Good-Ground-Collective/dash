@@ -13,11 +13,21 @@ import (
 
 const openQuestionsMode = 0o600
 
+// settledMemory is how many settled question ids are remembered; the oldest
+// is forgotten first.
+const settledMemory = 1024
+
 // OpenQuestions is the questions the sender has delivered to Dash whose answer
 // is not yet written, and the questions whose answer is written but not yet
 // acknowledged to Dash. It is kept in the file the hooks' relay keeps, as
 // {"questionIds": [...], "pendingAckIds": [...]}, so whichever sender runs next
 // carries on from the other.
+//
+// The ids settled in this process are also remembered, up to settledMemory of
+// them, so a delivery of a question that completes after its answer was dealt
+// with does not open it again. That memory is not kept in the file and does not
+// survive a restart: a question delivered late after a restart can still open
+// and then stay open, since Dash no longer returns an acknowledged answer.
 //
 // It is safe for concurrent use, and a nil *OpenQuestions holds nothing and
 // ignores every change.
@@ -28,6 +38,7 @@ type OpenQuestions struct {
 	mu      sync.Mutex
 	ids     []string
 	pending []string
+	settled []string
 	unsaved bool
 
 	once sync.Once
@@ -85,7 +96,9 @@ func (q *OpenQuestions) Load() {
 	q.wakeLocked(wasEmpty)
 }
 
-// Open notes that Dash took the question.
+// Open notes that Dash took the question. It ignores a question whose
+// acknowledgement is pending or that was settled in this process, as a late
+// delivery of it must not undo that.
 func (q *OpenQuestions) Open(questionID string) {
 	if q == nil {
 		return
@@ -93,6 +106,9 @@ func (q *OpenQuestions) Open(questionID string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
+	if slices.Contains(q.pending, questionID) || slices.Contains(q.settled, questionID) {
+		return
+	}
 	wasEmpty := q.emptyLocked()
 	if !slices.Contains(q.ids, questionID) {
 		q.ids = append(q.ids, questionID)
@@ -193,6 +209,12 @@ func (q *OpenQuestions) Save() error {
 }
 
 func (q *OpenQuestions) settleLocked(questionID string) {
+	if !slices.Contains(q.settled, questionID) {
+		q.settled = append(q.settled, questionID)
+		if len(q.settled) > settledMemory {
+			q.settled = slices.Clone(q.settled[len(q.settled)-settledMemory:])
+		}
+	}
 	before := len(q.ids)
 	q.ids = slices.DeleteFunc(q.ids, func(id string) bool { return id == questionID })
 	if len(q.ids) != before {

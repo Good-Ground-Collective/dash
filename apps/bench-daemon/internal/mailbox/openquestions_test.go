@@ -1,6 +1,7 @@
 package mailbox_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -125,3 +126,72 @@ func TestOpenQuestionsWakesOnlyWhenTheSetGoesFromEmptyToNot(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestOpenQuestionsIgnoresALateOpenOfAQuestionSettledInThisProcess(t *testing.T) {
+	tests := []struct {
+		name   string
+		settle func(*mailbox.OpenQuestions)
+	}{
+		{"answer written", func(q *mailbox.OpenQuestions) { q.MoveToPendingAck(firstQuestion) }},
+		{"agent answered", func(q *mailbox.OpenQuestions) { q.Settle(firstQuestion) }},
+		{"acknowledgement confirmed", func(q *mailbox.OpenQuestions) {
+			q.MoveToPendingAck(firstQuestion)
+			q.DropPendingAck([]string{firstQuestion})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			questions := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json")}
+			tt.settle(questions)
+			questions.DropPendingAck([]string{firstQuestion})
+
+			questions.Open(firstQuestion)
+			questions.Load()
+			questions.Open(firstQuestion)
+
+			if questions.Any() {
+				t.Errorf("Any() = true, want the settled question to stay closed")
+			}
+		})
+	}
+}
+
+func TestOpenQuestionsDoesNotOpenAQuestionStillPendingAcknowledgement(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "relay-open-questions.json")
+	if err := os.WriteFile(path, []byte(`{"questionIds":[],"pendingAckIds":["`+firstQuestion+`"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	questions := &mailbox.OpenQuestions{Path: path}
+	questions.Load()
+
+	questions.Open(firstQuestion)
+	questions.DropPendingAck([]string{firstQuestion})
+
+	if questions.Any() {
+		t.Errorf("Any() = true, want the pending question not to have opened")
+	}
+}
+
+func TestOpenQuestionsForgetsTheOldestSettledQuestionsBeyondItsBound(t *testing.T) {
+	questions := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json")}
+	id := func(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
+	const bound = 1024
+	for n := 0; n <= bound; n++ {
+		questions.Settle(id(n))
+	}
+
+	questions.Open(id(0))
+	questions.Open(id(1))
+
+	if err := questions.Save(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(questions.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"questionIds":["` + id(0) + `"],"pendingAckIds":[]}`
+	if string(raw) != want {
+		t.Errorf("file = %s, want %s (only the evicted id opens)", raw, want)
+	}
+}

@@ -274,7 +274,11 @@ and it starts asking at its usual pace once it takes the claim.
   missing or damaged file as empty and a file without `pendingAckIds` as owing
   none, and replaces it atomically, only when it changed, before it deletes the
   envelope files it delivered. An open question that never gets an answer is not
-  expired.
+  expired. The daemon also remembers, in memory only, the last 1024 questions it
+  settled, and ignores a late `created` or `duplicate` delivery of one of them
+  (or of one whose acknowledgement is pending), so a delayed delivery cannot
+  reopen a question whose answer was already written. That memory does not
+  survive a restart.
 - **Answers.** `GET /api/agents/<reporterName>/mailbox/answers` every 2 seconds
   while any question is open or any acknowledgement is pending, and every 30
   seconds otherwise (the hooks' relay does not poll when nothing is open).
