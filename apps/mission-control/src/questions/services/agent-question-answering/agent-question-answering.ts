@@ -1,0 +1,140 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import type { AgentAnswer } from '@good-ground-collective/agentic-communication-standards';
+import { z } from 'zod';
+
+import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { QuestionAnswerRequest } from '#src/questions/contracts/question-answer-request.ts';
+import {
+  QuestionClosedError,
+  QuestionNotFoundError,
+  QuestionNotYoursError,
+} from '#src/questions/errors.ts';
+import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { AgentAnswerEnvelopes } from '#src/questions/services/agent-question-answering/agent-answer-envelopes.ts';
+
+const publishingAgentQuestionAnsweringPropsSchema = z.object({
+  questions:
+    z.custom<Pick<AgentQuestionRepository, 'findForNeedsYouItem' | 'answer'>>(),
+  items:
+    z.custom<Pick<NeedsYouItemRepository, 'findAgentItem' | 'resolveOne'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
+  liveEvents: z.custom<LiveEvents>(),
+});
+
+export interface AgentQuestionAnswering {
+  /** Answers the question asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner. Rejects with `QuestionNotFoundError` for an item with no question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
+  answer(props: {
+    itemId: string;
+    userId: string;
+    request: QuestionAnswerRequest;
+  }): Promise<AgentAnswer>;
+}
+
+export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering {
+  private readonly questions: Pick<
+    AgentQuestionRepository,
+    'findForNeedsYouItem' | 'answer'
+  >;
+  private readonly items: Pick<
+    NeedsYouItemRepository,
+    'findAgentItem' | 'resolveOne'
+  >;
+  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
+  private readonly liveEvents: LiveEvents;
+
+  constructor(
+    props: z.input<typeof publishingAgentQuestionAnsweringPropsSchema>,
+  ) {
+    const parsed = publishingAgentQuestionAnsweringPropsSchema.parse(props);
+    this.questions = parsed.questions;
+    this.items = parsed.items;
+    this.principals = parsed.principals;
+    this.liveEvents = parsed.liveEvents;
+  }
+
+  async answer(props: {
+    itemId: string;
+    userId: string;
+    request: QuestionAnswerRequest;
+  }): Promise<AgentAnswer> {
+    const item = await this.items.findAgentItem({ id: props.itemId });
+    if (item === null) {
+      throw new QuestionNotFoundError();
+    }
+
+    const principal = await this.principals.find({ id: item.reportedBy });
+    if (principal?.ownerUserId !== props.userId) {
+      throw new QuestionNotYoursError();
+    }
+
+    const question = await this.questions.findForNeedsYouItem(item.id);
+    if (question === null) {
+      throw new QuestionNotFoundError();
+    }
+    if (question.status !== 'open') {
+      throw new QuestionClosedError(question);
+    }
+
+    const envelope = AgentAnswerEnvelopes.answeredInDash({
+      question,
+      request: props.request,
+    });
+    const result = await this.questions.answer(
+      question.id,
+      envelope,
+      props.userId,
+    );
+    if (result.kind === 'not_found') {
+      throw new QuestionNotFoundError();
+    }
+    if (result.kind === 'not_open') {
+      throw new QuestionClosedError(result.question);
+    }
+
+    await this.settle({ item, userId: props.userId, envelope });
+    return envelope;
+  }
+
+  /** Resolves the item the answer was given under and tells the owner. The answer is already stored, so a failure here is logged and not raised. */
+  private async settle(props: {
+    item: AgentNeedsYouItem;
+    userId: string;
+    envelope: AgentAnswer;
+  }): Promise<void> {
+    try {
+      const resolved = await this.items.resolveOne({
+        reportedBy: props.item.reportedBy,
+        sessionId: props.item.sessionId,
+        agentId: props.item.agentId,
+        reason: 'answered',
+      });
+      const audience = { kind: 'person', userId: props.userId } as const;
+
+      for (const item of resolved) {
+        this.liveEvents.publish({
+          type: 'needs-you.resolved',
+          audience,
+          data: z.json().parse(item),
+        });
+      }
+      this.liveEvents.publish({
+        type: 'question.closed',
+        audience,
+        data: {
+          questionId: props.envelope.payload.questionId,
+          sessionId: props.envelope.payload.sessionId,
+          needsYouItemId: props.item.id,
+          outcome: 'answered',
+          answeredIn: 'dash',
+        },
+      });
+    } catch (error) {
+      DBOS.logger.warn(
+        `Could not settle the item of an answered question: ${String(error)}`,
+      );
+    }
+  }
+}

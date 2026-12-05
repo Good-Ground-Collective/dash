@@ -2,22 +2,32 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { DrizzleNeedsYouItemQuestions } from '#src/agents/repositories/needs-you-items/needs-you-item-questions.ts';
-import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import {
+  DrizzleNeedsYouItemRepository,
+  type NeedsYouItemRepository,
+} from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import {
   DrizzleServicePrincipalRepository,
   type ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import { BrowserWriteGuard } from '#src/platform/exposures/http/browser-write-guard.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { AnswerRoutes } from '#src/questions/exposures/answer-routes/answer-routes.ts';
 import { MailboxRoutes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';
 import {
   type AgentQuestionIntakeRepository,
   DrizzleAgentQuestionIntakeRepository,
 } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
-import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import {
+  type AgentQuestionRepository,
+  DrizzleAgentQuestionRepository,
+} from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { PublishingAgentQuestionAnswering } from '#src/questions/services/agent-question-answering/agent-question-answering.ts';
 import { PublishingAgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
 
 const questionsModulePropsSchema = z.object({
@@ -25,12 +35,19 @@ const questionsModulePropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   liveEvents: z.custom<LiveEvents>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
+  questions:
+    z.custom<Pick<AgentQuestionRepository, 'findForNeedsYouItem' | 'answer'>>(),
+  items:
+    z.custom<Pick<NeedsYouItemRepository, 'findAgentItem' | 'resolveOne'>>(),
+  identity: z.custom<Pick<Identity, 'session'>>(),
+  webOrigins: z.array(z.string()).readonly(),
 });
 
 /**
  * Questions agents ask people: `POST /api/agents/:reporterName/mailbox` takes the `agent.question`
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
  * session's Needs you item, which `GET /api/needs-you` lists with the full question as `ask`.
+ * `POST /api/needs-you/:id/answer` lets the signed-in owner answer it.
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -45,26 +62,44 @@ export class QuestionsModule implements HttpModule {
         principals: props.principals,
       }),
     });
+    const answerRoutes = new AnswerRoutes({
+      answering: new PublishingAgentQuestionAnswering({
+        questions: props.questions,
+        items: props.items,
+        principals: props.principals,
+        liveEvents: props.liveEvents,
+      }),
+      browserWrites: new BrowserWriteGuard({ origins: props.webOrigins }),
+      identity: props.identity,
+    });
     this.plugin = async (app) => {
       routes.register(app);
+      answerRoutes.register(app);
     };
   }
 
-  /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. */
+  /** Wires the module from what the composition root already holds. The web origins that may answer are the CORS allowlist. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. */
   static on(props: {
     database: Database;
-    auth: Pick<AuthModule, 'agentAuthentication'>;
+    auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
+    config: { corsOrigins: readonly string[] };
   }): QuestionsModule {
     const { database } = props;
+    const questions = new DrizzleAgentQuestionRepository({ database });
+    const items = new DrizzleNeedsYouItemRepository({ database });
     return new QuestionsModule({
       authentication: props.auth.agentAuthentication,
       intake: new DrizzleAgentQuestionIntakeRepository({
         database,
-        questions: new DrizzleAgentQuestionRepository({ database }),
-        items: new DrizzleNeedsYouItemRepository({ database }),
+        questions,
+        items,
         questionItems: new DrizzleNeedsYouItemQuestions({ database }),
       }),
+      questions,
+      items,
+      identity: props.auth.identity,
+      webOrigins: props.config.corsOrigins,
       liveEvents: props.liveEvents,
       principals: new DrizzleServicePrincipalRepository({ database }),
     });

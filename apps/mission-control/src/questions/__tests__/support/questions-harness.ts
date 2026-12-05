@@ -171,6 +171,42 @@ export class QuestionsHarness {
       );
   }
 
+  /** Posts `payload` to `/api/needs-you/:itemId/answer` with `headers` laid over a JSON content type, the web origin and the signed-in owner's cookie. */
+  async answer(props: {
+    itemId: string;
+    payload: string;
+    headers?: Record<string, string | undefined>;
+  }): Promise<MailboxResponse> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/api/needs-you/${props.itemId}/answer`,
+      headers: Object.fromEntries(
+        Object.entries({
+          'content-type': 'application/json',
+          origin: harnessWebOrigin,
+          cookie: this.cookie,
+          ...props.headers,
+        }).filter(([, value]) => value !== undefined),
+      ),
+      payload: props.payload,
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
+  /** The id of the open item the question asked, which an answer goes to. */
+  async itemOf(questionId: string): Promise<string> {
+    const [item] = (await this.openNeedsYou()).filter(
+      (candidate) => candidate.ask?.questionId === questionId,
+    );
+    if (item === undefined) {
+      throw new Error(`No open item asks question ${questionId}`);
+    }
+    return item.id;
+  }
+
   /** The `needs-you.opened` events published so far. */
   openedEvents(): LiveEvent[] {
     return this.published.filter((event) => event.type === 'needs-you.opened');
@@ -216,6 +252,10 @@ export class QuestionsHarness {
           }),
           liveEvents,
           principals: accounts.repository,
+          questions,
+          items: needsYouItems,
+          identity: accounts.auth.identity,
+          webOrigins: [harnessWebOrigin],
         }),
       ],
     }).build();

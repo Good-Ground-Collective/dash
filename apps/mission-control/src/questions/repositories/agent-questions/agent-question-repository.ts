@@ -2,7 +2,7 @@ import type {
   AgentAnswer,
   AgentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -44,6 +44,10 @@ export interface AgentQuestionRepository {
     transaction?: DatabaseExecutor | undefined;
   }): Promise<void>;
   find(id: string): Promise<AgentQuestionRecord | null>;
+  /** The question the Needs you item asks, as the item's `ask` shows it: the newest open question linked to it, or the newest linked when none is open. `null` when none is linked. */
+  findForNeedsYouItem(
+    needsYouItemId: string,
+  ): Promise<AgentQuestionRecord | null>;
   /** The question, or `null` when it does not exist or the principal did not ask it. */
   findForPrincipal(
     id: string,
@@ -138,6 +142,18 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
 
   async find(id: string): Promise<AgentQuestionRecord | null> {
     return this.findOn(this.database.orm, id);
+  }
+
+  async findForNeedsYouItem(
+    needsYouItemId: string,
+  ): Promise<AgentQuestionRecord | null> {
+    const rows = await this.database.orm
+      .select()
+      .from(agentQuestionTable)
+      .where(eq(agentQuestionTable.needsYouItemId, needsYouItemId))
+      .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
+    const shown = rows.find((row) => row.status === 'open') ?? rows[0];
+    return shown === undefined ? null : AgentQuestionRows.record(shown);
   }
 
   async findForPrincipal(

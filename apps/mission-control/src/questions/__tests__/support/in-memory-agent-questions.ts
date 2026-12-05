@@ -75,6 +75,17 @@ export class InMemoryAgentQuestions implements AgentQuestionRepository {
     return this.stored.get(id) ?? null;
   }
 
+  async findForNeedsYouItem(
+    needsYouItemId: string,
+  ): Promise<AgentQuestionRecord | null> {
+    const linked = [...this.stored.values()]
+      .filter((question) => question.needsYouItemId === needsYouItemId)
+      .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
+    return (
+      linked.find((question) => question.status === 'open') ?? linked[0] ?? null
+    );
+  }
+
   async findForPrincipal(
     id: string,
     principalId: string,
