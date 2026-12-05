@@ -80,6 +80,8 @@ export class PluginLauncherSandbox {
   readonly installs = path.join(this.pluginData, 'installs');
   readonly hooksTemplate = path.join(this.directory, 'dash-hooks-template');
   readonly release = path.join(this.directory, 'release');
+  readonly stateDirectory = path.join(this.directory, 'state');
+  readonly hooksLog = path.join(this.stateDirectory, 'hooks.log');
   /** Name of the install directory under `installs/` that `installDashHooks` seeds in the staged layout. */
   readonly seedInstall = 'seed-0';
 
@@ -130,6 +132,18 @@ export class PluginLauncherSandbox {
     }
   }
 
+  /**
+   * Seeds the legacy flat layout: only a `node_modules` holding dash-hooks `version` beside a
+   * `package.json` that pins `range`, with no `current` link and no `installs/`.
+   */
+  async installLegacy(version: string, range: string): Promise<void> {
+    await this.installDashHooks(version, 'flat');
+    await writeFile(
+      path.join(this.pluginData, 'package.json'),
+      JSON.stringify({ dependencies: { [hooksPackage]: range } }),
+    );
+  }
+
   /** Adds a complete install named `name` under `installs/` that no longer is `current` and was last touched `minutes` ago. */
   async installRetired(name: string, minutes: number): Promise<void> {
     const directory = path.join(this.installs, name);
@@ -178,6 +192,7 @@ export class PluginLauncherSandbox {
       PATH: `${this.binDirectory}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
       CLAUDE_PLUGIN_ROOT: pluginRoot,
       CLAUDE_PLUGIN_DATA: this.pluginData,
+      DASH_STATE_DIR: this.stateDirectory,
       STUB_RECORD: this.record,
       STUB_DASH_HOOKS: this.hooksTemplate,
       STUB_RELEASE: this.release,
@@ -191,6 +206,12 @@ export class PluginLauncherSandbox {
     await promisify(execFile)(launcherScript, args, {
       env: await this.environment(env),
     });
+  }
+
+  /** The lines the launcher wrote to `hooks.log`. */
+  async hooksLogLines(): Promise<string[]> {
+    const text = await readFile(this.hooksLog, 'utf8').catch(() => '');
+    return text.split('\n').filter((line) => line !== '');
   }
 
   /** Lets a stub `npm` in `hold` mode finish its install. */
