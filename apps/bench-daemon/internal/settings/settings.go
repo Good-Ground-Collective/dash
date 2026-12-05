@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 )
 
 // ErrNotConfigured means no config file exists yet, so the bench has never paired.
@@ -85,7 +87,7 @@ func (f File) AutoUpdate() (*bool, error) {
 	return stored.AutoUpdate, nil
 }
 
-// Save writes the settings, creating the directory for them when needed.
+// Save writes the settings atomically, creating the directory for them when needed.
 func (f File) Save(s Settings) error {
 	if err := s.Validate(); err != nil {
 		return err
@@ -98,7 +100,7 @@ func (f File) Save(s Settings) error {
 	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
 		return fmt.Errorf("create config directory: %w", err)
 	}
-	if err := os.WriteFile(f.path, append(raw, '\n'), 0o600); err != nil {
+	if err := atomicfile.Write(f.path, append(raw, '\n'), 0o600); err != nil {
 		return fmt.Errorf("write config file: %w", err)
 	}
 	return nil

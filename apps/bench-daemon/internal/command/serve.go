@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -25,11 +26,31 @@ import (
 // heartbeats from the hooks' outbox to Dash, so the hooks' own relay stands
 // down, and reports the bench's description, metrics, watched processes and
 // harnesses. The two run apart: neither waits on the other's trouble with Dash.
+//
+// A bench saved at the old Mission Control address, https://api.dash.doublel.studio,
+// is moved to the new one when the new one answers: Serve saves it before the
+// first fetch. A daemon already running that sees requests to the old address
+// fail asks again, saves the new address and returns ErrMovedAddress.
 func (d *Daemon) Serve(ctx context.Context) error {
+	running, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+
+	err := d.serve(running, stop)
+	if errors.Is(context.Cause(running), ErrMovedAddress) {
+		return ErrMovedAddress
+	}
+	return err
+}
+
+func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) error {
 	bench, err := d.loadPairedBench(ctx)
 	if err != nil {
 		return err
 	}
+
+	out := shared(d.Out)
+	bench = d.followMovedAddress(ctx, bench, out)
+	bench = d.watchForMove(bench, out, stopMoved)
 
 	answer, reached, err := d.startingConfig(ctx, bench)
 	if err != nil {
@@ -47,7 +68,6 @@ func (d *Daemon) Serve(ctx context.Context) error {
 		d.HooksState.Root,
 	)
 
-	out := shared(d.Out)
 	tracker := &activity.Tracker{}
 	d.seedActivity(tracker, out)
 	updater := d.harnessUpdater(bench, tracker, out)
@@ -103,7 +123,7 @@ func runBeside(ctx context.Context, updater *harnessupdate.Updater, serve func(c
 // serveHeartbeats forwards heartbeats beside a poll of the bench's config, which
 // replaces the kept config a start without Dash was made from.
 func (d *Daemon) serveHeartbeats(ctx context.Context, bench pairedBench, answer dash.ConfigAnswer, out io.Writer, tracker *activity.Tracker) error {
-	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
 	if err != nil {
 		return err
 	}
@@ -178,7 +198,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		return nil
 	}
 
-	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
 	if err != nil {
 		return fmt.Errorf("config file: %w", err)
 	}
@@ -243,7 +263,7 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 		return nil
 	}
 
-	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
 	if err != nil {
 		return fmt.Errorf("config file: %w", err)
 	}

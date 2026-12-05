@@ -17,7 +17,7 @@ func (d *Daemon) reportsBench() bool {
 // that cannot be opened is not fatal: the daemon says so and keeps the samples
 // in memory, which only loses them if it restarts during an outage.
 func (d *Daemon) newSampler(bench pairedBench, answer dash.ConfigAnswer, out io.Writer) (*sampling.Sampler, error) {
-	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
 	if err != nil {
 		return nil, err
 	}

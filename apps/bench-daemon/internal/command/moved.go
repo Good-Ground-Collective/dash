@@ -1,0 +1,127 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+)
+
+// reprobeEvery is the shortest time between two probes for Mission Control's
+// new address while the daemon runs.
+const reprobeEvery = time.Minute
+
+// ErrMovedAddress means Mission Control moved to a new address and the bench
+// saved it. `run` exits with it so the service manager starts the daemon again
+// on the new address; run by hand in the foreground, the person starts it again.
+var ErrMovedAddress = errors.New("the bench saved Mission Control's new address " + dash.CurrentAPIURL +
+	" and is exiting; start `bench-daemon run` again (an installed service restarts itself)")
+
+func (d *Daemon) now() time.Time {
+	if d.Clock != nil {
+		return d.Clock()
+	}
+	return time.Now()
+}
+
+// adoptMovedAddress saves current as the bench's API URL, keeping every other
+// field the config file holds.
+func (d *Daemon) adoptMovedAddress(bench pairedBench) error {
+	moved := bench.settings
+	moved.APIURL = dash.CurrentAPIURL
+	if err := d.Settings.Save(moved); err != nil {
+		return fmt.Errorf("save the new address %s: %w", dash.CurrentAPIURL, err)
+	}
+	return nil
+}
+
+// followMovedAddress returns bench with Mission Control's new address in place
+// of the old one when the saved address is the old origin and the new address
+// answers as Mission Control. A new address that cannot be saved is still used
+// for this run, and the failure is said to out.
+func (d *Daemon) followMovedAddress(ctx context.Context, bench pairedBench, out io.Writer) pairedBench {
+	if _, moved := dash.ResolveBaseURL(ctx, d.HTTPClient, bench.settings.APIURL); !moved {
+		return bench
+	}
+
+	saveErr := d.adoptMovedAddress(bench)
+	bench.settings.APIURL = dash.CurrentAPIURL
+	if saveErr != nil {
+		_, _ = fmt.Fprintf(out, "Mission Control moved to %s, but the bench could not save it: %v\n", dash.CurrentAPIURL, saveErr)
+		return bench
+	}
+	_, _ = fmt.Fprintf(out, "Mission Control moved to %s; the bench saved it as its address.\n", dash.CurrentAPIURL)
+	return bench
+}
+
+// watchForMove returns bench with an HTTP client that notices requests to the
+// old Mission Control address failing at the transport, and then looks for the
+// new address. When it finds it, it saves it and calls stop with
+// ErrMovedAddress. A bench at any other address keeps the Daemon's client.
+func (d *Daemon) watchForMove(bench pairedBench, out io.Writer, stop context.CancelCauseFunc) pairedBench {
+	if !dash.IsLegacy(bench.settings.APIURL) {
+		return bench
+	}
+
+	client := http.Client{}
+	if d.HTTPClient != nil {
+		client = *d.HTTPClient
+	}
+	next := client.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	client.Transport = &movedWatcher{daemon: d, bench: bench, out: out, stop: stop, next: next}
+	bench.http = &client
+	return bench
+}
+
+// movedWatcher passes requests on and, when one fails to reach the old
+// Mission Control address, probes for the new one, at most once a minute.
+type movedWatcher struct {
+	daemon *Daemon
+	bench  pairedBench
+	out    io.Writer
+	stop   context.CancelCauseFunc
+	next   http.RoundTripper
+
+	mu     sync.Mutex
+	probed time.Time
+	moved  bool
+}
+
+// RoundTrip sends request and reports a transport failure to the watcher.
+func (w *movedWatcher) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := w.next.RoundTrip(request)
+	if err != nil && request.Context().Err() == nil {
+		w.lookForNewAddress(request.Context())
+	}
+	return response, err
+}
+
+func (w *movedWatcher) lookForNewAddress(ctx context.Context) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	now := w.daemon.now()
+	if w.moved || (!w.probed.IsZero() && now.Sub(w.probed) < reprobeEvery) {
+		return
+	}
+	w.probed = now
+
+	if _, found := dash.ResolveBaseURL(ctx, w.daemon.HTTPClient, w.bench.settings.APIURL); !found {
+		return
+	}
+	if err := w.daemon.adoptMovedAddress(w.bench); err != nil {
+		_, _ = fmt.Fprintf(w.out, "Mission Control moved to %s, but the bench could not save it, will try again: %v\n", dash.CurrentAPIURL, err)
+		return
+	}
+	w.moved = true
+	_, _ = fmt.Fprintf(w.out, "Mission Control moved to %s; the bench saved it and is exiting so its service restarts on the new address.\n", dash.CurrentAPIURL)
+	w.stop(ErrMovedAddress)
+}
