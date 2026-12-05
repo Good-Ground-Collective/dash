@@ -52,6 +52,11 @@ type Daemon struct {
 	// `run` forwards to Dash. Without it `run` forwards nothing.
 	HooksState heartbeats.Dir
 
+	// MailboxRoot is the folder the agents' session mailboxes sit in, whose
+	// outboxes `run` forwards to Dash beside the heartbeats. Without it `run`
+	// forwards no mailbox.
+	MailboxRoot string
+
 	// HooksConfigPath is the hooks' hooks.json, read for the agent name the
 	// heartbeats are reported under.
 	HooksConfigPath string

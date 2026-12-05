@@ -1,0 +1,153 @@
+package dashtest
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+)
+
+const maxMailboxMessages = 100
+
+// mailboxStore is what the fake Dash holds of the mailbox envelopes sent to it.
+type mailboxStore struct {
+	mu          sync.Mutex
+	outage      bool
+	batches     []int
+	reporters   []string
+	deliveries  int
+	owners      map[string]string
+	questions   []string
+	refusedKeys int
+}
+
+// MailboxBatches are the sizes of the batches the mailbox route took, oldest first.
+func (s *Server) MailboxBatches() []int {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return slices.Clone(s.mailbox.batches)
+}
+
+// MailboxReporters are the reporter names the mailbox batches were sent under, one per batch.
+func (s *Server) MailboxReporters() []string {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return slices.Clone(s.mailbox.reporters)
+}
+
+// MailboxDeliveries counts every envelope received, including ones Mission
+// Control had already stored and answered as duplicates or refused as invalid.
+func (s *Server) MailboxDeliveries() int {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return s.mailbox.deliveries
+}
+
+// MailboxQuestions are the ids of the envelopes stored so far, in the order
+// they were first received.
+func (s *Server) MailboxQuestions() []string {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return slices.Clone(s.mailbox.questions)
+}
+
+// MailboxKeyRefusals is how many mailbox requests were refused with 403
+// because of the key.
+func (s *Server) MailboxKeyRefusals() int {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return s.mailbox.refusedKeys
+}
+
+// SetMailboxOutage makes the mailbox route answer 503 while on, as Mission
+// Control does when it is down, and keep nothing.
+func (s *Server) SetMailboxOutage(on bool) {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	s.mailbox.outage = on
+}
+
+// ClaimMailboxID makes key the owner of an envelope id, so another key sending
+// it is answered `id-in-use` as Mission Control does.
+func (s *Server) ClaimMailboxID(key, id string) {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	if s.mailbox.owners == nil {
+		s.mailbox.owners = map[string]string{}
+	}
+	s.mailbox.owners[id] = key
+}
+
+func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
+	key, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !bearer || (key != s.options.APIKey && !slices.Contains(s.options.OtherAPIKeys, key)) {
+		s.mailbox.mu.Lock()
+		s.mailbox.refusedKeys++
+		s.mailbox.mu.Unlock()
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	if s.mailbox.outage {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+
+	var body struct {
+		Messages []json.RawMessage `json:"messages"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) == 0 || len(body.Messages) > maxMailboxMessages {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	s.mailbox.batches = append(s.mailbox.batches, len(body.Messages))
+	s.mailbox.reporters = append(s.mailbox.reporters, r.PathValue("reporterName"))
+	if s.mailbox.owners == nil {
+		s.mailbox.owners = map[string]string{}
+	}
+
+	results := make([]string, 0, len(body.Messages))
+	for _, message := range body.Messages {
+		s.mailbox.deliveries++
+		results = append(results, s.mailbox.judge(key, message))
+	}
+	_, _ = fmt.Fprintf(w, `{"results":[%s]}`, strings.Join(results, ","))
+}
+
+// judge answers for one envelope the way Mission Control sorts them: by kind,
+// then by whether this key or another already stored the id.
+func (m *mailboxStore) judge(key string, message json.RawMessage) string {
+	var envelope struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	}
+	if err := json.Unmarshal(message, &envelope); err != nil || envelope.Kind == "" {
+		return `{"outcome":"invalid","reason":"malformed","issues":[{"path":"kind","message":"An envelope needs a ` + "`kind`" + `."}]}`
+	}
+	switch envelope.Kind {
+	case "agent.answer":
+		return `{"outcome":"invalid","reason":"not-yet-supported","issues":[]}`
+	case "agent.question":
+	default:
+		return `{"outcome":"invalid","reason":"unknown-kind","issues":[]}`
+	}
+	if envelope.ID == "" {
+		return `{"outcome":"invalid","reason":"malformed","issues":[{"path":"id","message":"required"}]}`
+	}
+
+	owner, taken := m.owners[envelope.ID]
+	if taken && owner != key {
+		return `{"outcome":"invalid","reason":"id-in-use","issues":[]}`
+	}
+	if taken {
+		return fmt.Sprintf(`{"outcome":"duplicate","questionId":%q}`, envelope.ID)
+	}
+	m.owners[envelope.ID] = key
+	m.questions = append(m.questions, envelope.ID)
+	return fmt.Sprintf(`{"outcome":"created","questionId":%q}`, envelope.ID)
+}
