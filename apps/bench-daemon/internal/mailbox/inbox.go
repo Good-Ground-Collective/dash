@@ -31,8 +31,17 @@ const (
 // checked for any reason but not existing, is logged and left unacknowledged;
 // pollAnswers then returns an error once it has acknowledged the rest, so the
 // Poller backs off. Acknowledgements whose call failed stay pending and are
-// repeated at the start of the next poll, even when nothing is open.
+// repeated at the start of the next poll, even when nothing is open. A question
+// open past the await timeout plus a margin is logged and dropped first, but an
+// answer that still arrives for it is written and acknowledged as usual.
 func (p *Poller) pollAnswers(ctx context.Context) error {
+	for _, id := range p.Questions.Expire() {
+		p.logRelay("dropped question %s: no answer came within the await timeout, so no agent is still waiting", id)
+	}
+	if err := p.Questions.Save(); err != nil {
+		return err
+	}
+
 	if err := p.acknowledgePending(ctx); err != nil {
 		return err
 	}

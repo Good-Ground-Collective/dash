@@ -154,6 +154,7 @@ describe('dash-hooks await without an answer', () => {
     [['not-a-uuid']],
     [[]],
     [[AnswerFiles.QUESTION_ID, '--timeout', 'soon']],
+    [[AnswerFiles.QUESTION_ID, '--timeout', '3601']],
   ])('exits 3 and explains the usage for arguments %j', async (args) => {
     const run = await AwaitRun.run(state.directory, args, 'session-a');
 

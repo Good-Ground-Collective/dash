@@ -2,7 +2,10 @@ import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
-import { MissionControlRefusedKeyError } from '#src/errors.js';
+import {
+  MissionControlRefusedKeyError,
+  OpenQuestionExpiredError,
+} from '#src/errors.js';
 import { BestEffortPresenceRefresh } from '#src/services/heartbeat-relay/presence-refresh.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import {
@@ -169,6 +172,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       }
 
       try {
+        await this.expireStaleQuestions();
         const heartbeats = await this.delivery.deliverAll();
         const envelopes = await this.mailboxDelivery.deliverAll();
 
@@ -201,6 +205,19 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         await OutboxHeartbeatRelay.sleep(this.backoffMs(failures));
       }
     }
+  }
+
+  private async expireStaleQuestions(): Promise<void> {
+    const now = new Date();
+
+    for (const questionId of this.openQuestions.expire()) {
+      this.log.failure({
+        event: 'relay',
+        cause: new OpenQuestionExpiredError({ questionId }),
+        now,
+      });
+    }
+    await this.openQuestions.save();
   }
 
   private hasOutstandingAnswers(): boolean {
