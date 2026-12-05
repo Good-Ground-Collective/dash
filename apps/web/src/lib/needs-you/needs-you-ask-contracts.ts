@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const timestampSchema = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
+
 export const needsYouAskOptionSchema = z.object({
   label: z.string(),
   description: z.string().optional(),
@@ -41,6 +43,7 @@ export const needsYouAskSchema = z.object({
   questionId: z
     .uuid()
     .describe('The id of the `agent.question` message, which an answer names.'),
+  openedAt: timestampSchema.describe('When the agent asked this question.'),
 });
 
 export type NeedsYouAskOption = z.infer<typeof needsYouAskOptionSchema>;

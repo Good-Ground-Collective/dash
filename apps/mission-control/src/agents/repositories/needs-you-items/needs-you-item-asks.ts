@@ -9,13 +9,18 @@ import { agentQuestionTable } from '#src/questions/repositories/agent-questions/
 /** The questions agents asked through their mailbox, as the Needs you items they are linked to show them. */
 export class NeedsYouItemAsks {
   /** The ask a stored question makes. */
-  static of(question: { id: string; message: AgentQuestion }): NeedsYouAsk {
+  static of(question: {
+    id: string;
+    message: AgentQuestion;
+    openedAt: Date;
+  }): NeedsYouAsk {
     const { payload } = question.message;
     const ask: NeedsYouAsk = {
       questionId: question.id,
       context: payload.context,
       questions: payload.questions,
       blocking: payload.blocking,
+      openedAt: question.openedAt.toISOString(),
     };
     if (payload.links !== undefined) {
       ask.links = payload.links;
@@ -35,6 +40,7 @@ export class NeedsYouItemAsks {
         id: agentQuestionTable.id,
         needsYouItemId: agentQuestionTable.needsYouItemId,
         message: agentQuestionTable.message,
+        openedAt: agentQuestionTable.openedAt,
       })
       .from(agentQuestionTable)
       .where(

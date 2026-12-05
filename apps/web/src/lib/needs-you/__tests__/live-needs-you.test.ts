@@ -200,6 +200,7 @@ describe('LiveNeedsYou resync transport', () => {
       stream: new BrowserLiveEventStream({ baseUrl }),
       reads: HttpNeedsYou.inBrowser({ baseUrl }),
       dismissals: HttpNeedsYou.inBrowser({ baseUrl }),
+      answers: HttpNeedsYou.inBrowser({ baseUrl }),
     });
     const stop = feed.start();
 

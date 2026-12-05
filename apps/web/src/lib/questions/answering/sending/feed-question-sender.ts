@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import type { NeedsYouFeed } from '#lib/needs-you/live-needs-you.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
+import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
+import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
+import type { QuestionSender } from '#lib/questions/answering/sending/question-sender.ts';
+
+export const feedQuestionSenderPropsSchema = z.object({
+  feed: z.custom<Pick<NeedsYouFeed, 'answer'>>(
+    (value) => value instanceof Object && 'answer' in value,
+  ),
+  closings: z.custom<QuestionClosings>(
+    (value) => value instanceof Object && 'markSent' in value,
+  ),
+});
+
+export type FeedQuestionSenderProps = z.input<
+  typeof feedQuestionSenderPropsSchema
+>;
+
+/** Sends through the Needs you feed, which takes the question off the list once Mission Control accepts the answer. */
+export class FeedQuestionSender implements QuestionSender {
+  private readonly feed: Pick<NeedsYouFeed, 'answer'>;
+  private readonly closings: QuestionClosings;
+
+  constructor(props: FeedQuestionSenderProps) {
+    const valid = feedQuestionSenderPropsSchema.parse(props);
+    this.feed = valid.feed;
+    this.closings = valid.closings;
+  }
+
+  async send(props: {
+    question: OpenQuestion;
+    draft: QuestionDraft;
+  }): Promise<void> {
+    const { question, draft } = props;
+    if (draft.sendState === 'sending') return;
+    const { questionId } = question.ask;
+
+    draft.beginSend();
+    this.closings.markSent(questionId);
+    try {
+      await this.feed.answer({ question, answers: draft.answers() });
+      draft.endSend();
+    } catch (error) {
+      if (error instanceof QuestionClosedAnswerError) {
+        this.closings.recordClosed({ questionId, state: error.closed });
+        draft.endSend();
+        return;
+      }
+      this.closings.unmarkSent(questionId);
+      draft.failSend();
+    }
+  }
+}

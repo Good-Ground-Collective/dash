@@ -141,6 +141,6 @@ fi
 
 active=$(active_install "$current" "$data")
 if [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ]; then
-  "$active/node_modules/.bin/dash-hooks" "$@"
+  exec "$active/node_modules/.bin/dash-hooks" "$@"
 fi
 exit 0

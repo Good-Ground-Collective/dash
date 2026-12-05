@@ -4,6 +4,9 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { TeeConfig } from '#src/config/tee-config.js';
 import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
+import type { HookHarness } from '#src/contracts/hook-harness.js';
+import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
+import { MailboxDashAskRouter } from '#src/services/dash-ask-router/dash-ask-router.js';
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
@@ -12,7 +15,8 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
  * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
- * always exits 0 and prints nothing. After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
+ * always exits 0 and prints nothing, except when it answers a plain `AskUserQuestion` for Dash
+ * (see `MailboxDashAskRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
  * `dash-hooks tee` run those themselves. `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits for an answer
  * for as long as it is asked to, so it runs before the deadline below is armed.
@@ -43,7 +47,11 @@ export class DashHooksCommand {
       return;
     }
 
-    setTimeout(() => process.exit(0), DashHooksCommand.DEADLINE_MS).unref();
+    const deadline = setTimeout(
+      () => process.exit(0),
+      DashHooksCommand.DEADLINE_MS,
+    );
+    deadline.unref();
 
     const event = HookArgumentParser.command(args);
 
@@ -67,11 +75,53 @@ export class DashHooksCommand {
       if (heartbeat !== undefined) {
         await DashHooksCommand.startTee(config);
       }
+      await DashHooksCommand.routeAsk({
+        config,
+        invocation: { command, harness, stdin },
+        deadline,
+      });
     } catch (cause) {
       DashHooksCommand.logFailure(event, cause);
     }
 
     process.exitCode = 0;
+  }
+
+  /**
+   * A plain `AskUserQuestion` that the routing rule sends to Dash holds the hook until Dash
+   * answers, so the 5-second deadline is lifted for it alone. Any other invocation keeps the deadline.
+   */
+  private static async routeAsk(props: {
+    config: HooksConfig;
+    invocation: {
+      command: string | undefined;
+      harness: HookHarness;
+      stdin: string;
+    };
+    deadline: NodeJS.Timeout;
+  }): Promise<void> {
+    const router = new MailboxDashAskRouter({ config: props.config });
+
+    if (!(await router.routes(props.invocation))) {
+      return;
+    }
+    clearTimeout(props.deadline);
+
+    const interrupt = new AskInterrupt().start();
+    let output;
+    try {
+      output = await router.ask({
+        ...props.invocation,
+        now: new Date(),
+        onQuestionWritten: () => DashHooksCommand.startRelay(props.config),
+        interrupt: interrupt.signal,
+      });
+    } finally {
+      interrupt.stop();
+    }
+    if (output !== undefined) {
+      process.stdout.write(`${JSON.stringify(output)}\n`);
+    }
   }
 
   private static async startRelay(config: HooksConfig): Promise<void> {

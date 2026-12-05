@@ -6,6 +6,7 @@ import type {
   AgentNeedsYouItem,
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
+import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 
 class Reads {
@@ -63,6 +64,24 @@ class Dismissals {
   };
 }
 
+class Answers {
+  readonly sent: {
+    itemId: string;
+    questionId: string;
+    answers: readonly QuestionAnswerEntry[];
+  }[] = [];
+  failure: Error | null = null;
+
+  answer = async (props: {
+    itemId: string;
+    questionId: string;
+    answers: readonly QuestionAnswerEntry[];
+  }): Promise<void> => {
+    this.sent.push(props);
+    if (this.failure !== null) return Promise.reject(this.failure);
+  };
+}
+
 export class Following {
   static async flush(): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
@@ -71,6 +90,7 @@ export class Following {
   static of(props: { initial: NeedsYouItem[] }) {
     const reads = new Reads();
     const dismissals = new Dismissals();
+    const answers = new Answers();
     const feed = new LiveNeedsYou({
       initial: props.initial,
       stream: new BrowserLiveEventStream({
@@ -78,7 +98,8 @@ export class Following {
       }),
       reads,
       dismissals,
+      answers,
     });
-    return { feed, reads, dismissals };
+    return { feed, reads, dismissals, answers };
   }
 }

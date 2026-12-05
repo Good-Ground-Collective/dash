@@ -40,6 +40,8 @@
   import { setCheckInspector } from '#lib/github-feed/check-modal/check-inspector.ts';
   import { ShellCheckInspectorSvelte } from '#lib/github-feed/check-modal/shell-check-inspector.svelte.ts';
   import CheckInspectorHost from '#lib/github-feed-ui/CheckInspectorHost.svelte';
+  import { LiveQuestionClosings } from '#lib/questions/answering/closing/live-question-closings.ts';
+  import { setQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
   import { setQuestionStack } from '#lib/questions/question-stack.ts';
   import { ShellQuestionStackSvelte } from '#lib/questions/shell-question-stack.svelte.ts';
   import QuestionStackHost from '#lib/questions-ui/QuestionStackHost.svelte';
@@ -64,8 +66,12 @@
     stream: liveEvents,
     reads: needsYouServer,
     dismissals: needsYouServer,
+    answers: needsYouServer,
   });
   setNeedsYouFeed(needsYou);
+
+  const questionClosings = new LiveQuestionClosings({ stream: liveEvents });
+  setQuestionClosings(questionClosings);
 
   const needsYouSelection = $derived(
     new NeedsYouSelection({ items: needsYou.items }),
@@ -93,6 +99,11 @@
   $effect(() => {
     if (!signedIn) return;
     return needsYou.start();
+  });
+
+  $effect(() => {
+    if (!signedIn) return;
+    return questionClosings.start();
   });
 
   $effect(() => {

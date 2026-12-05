@@ -1,0 +1,103 @@
+import { expect, type Page } from '@playwright/test';
+import { z } from 'zod';
+import type { BriefingDriver } from '#support/live/briefings/briefing-driver.ts';
+
+const receivedSchema = z.object({
+  answers: z.array(
+    z.object({
+      itemId: z.string(),
+      body: z.object({
+        questionId: z.string(),
+        answers: z.array(
+          z.object({
+            selected: z.array(z.string()),
+            other: z.string().optional(),
+          }),
+        ),
+      }),
+    }),
+  ),
+});
+
+/** The question stack, answered by tapping and typing, as the person sees it. */
+export class QuestionStackDriver {
+  private readonly page: Page;
+  private readonly missionControl: string;
+  private readonly briefing: BriefingDriver;
+
+  constructor(props: {
+    page: Page;
+    missionControl: string;
+    briefing: BriefingDriver;
+  }) {
+    this.page = props.page;
+    this.missionControl = props.missionControl;
+    this.briefing = props.briefing;
+  }
+
+  dialog(): ReturnType<Page['getByRole']> {
+    return this.page.getByRole('dialog', { name: 'Questions' });
+  }
+
+  counter(): ReturnType<Page['locator']> {
+    return this.dialog().locator('[aria-live="polite"]');
+  }
+
+  option(name: RegExp | string, pressed?: boolean) {
+    const filter = pressed === undefined ? { name } : { name, pressed };
+    return this.dialog().getByRole('button', filter);
+  }
+
+  send(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', { name: 'Send', exact: true });
+  }
+
+  status(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('status');
+  }
+
+  async post(path: string): Promise<void> {
+    await this.page.request.post(
+      `${this.missionControl}/api/needs-you/__stub/${path}`,
+    );
+  }
+
+  async open(mode = 'ok'): Promise<void> {
+    await this.page.setViewportSize({ width: 1280, height: 800 });
+    await this.post('scenario?name=asks');
+    await this.post(`answer-mode?mode=${mode}`);
+    await this.page.goto('/');
+    await this.briefing.listening();
+    await this.page
+      .getByRole('button', { name: /^Needs you, \d+ waiting$/u })
+      .click();
+    await expect(this.dialog()).toBeVisible();
+  }
+
+  async received(): Promise<z.infer<typeof receivedSchema>['answers']> {
+    const response = await this.page.request.get(
+      `${this.missionControl}/api/needs-you/__stub/answers`,
+    );
+    return receivedSchema.parse(await response.json()).answers;
+  }
+
+  async close(query: string): Promise<void> {
+    await this.post(
+      `close?question=c0000000-0000-4000-8000-000000000012&${query}`,
+    );
+  }
+
+  async answerLayoutAndColumns(): Promise<void> {
+    await this.option(/Dense table/u).click();
+    await this.option('1 Tool').click();
+    await this.option('4 Started').click();
+  }
+
+  async overflow(): Promise<number> {
+    return this.page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  }
+}
