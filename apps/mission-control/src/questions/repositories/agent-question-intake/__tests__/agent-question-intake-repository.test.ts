@@ -267,9 +267,21 @@ describe.skipIf(databaseUrl === null)(
       );
       const listed = await items.listOpen({ userId: questionIds.ada });
 
+      const storedNewest = await questions.find(newest.id);
+      const storedOldest = await questions.find(oldest.id);
+
       expect(listed).toHaveLength(1);
       expect(listed[0]).toMatchObject({
-        asks: [{ questionId: newest.id }, { questionId: oldest.id }],
+        asks: [
+          {
+            questionId: newest.id,
+            openedAt: storedNewest?.openedAt.toISOString(),
+          },
+          {
+            questionId: oldest.id,
+            openedAt: storedOldest?.openedAt.toISOString(),
+          },
+        ],
       });
       expect(listed[0]).toHaveProperty('asks.length', 2);
     });
