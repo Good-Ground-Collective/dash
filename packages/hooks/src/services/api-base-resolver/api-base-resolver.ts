@@ -137,11 +137,14 @@ export class CachedApiBaseResolver implements ApiBaseResolver {
     const now = new Date();
 
     try {
-      await this.cache.write({
+      const created = await this.cache.write({
         configured,
         resolved: MovedMissionControl.CURRENT_BASE,
         at: now.toISOString(),
       });
+      if (!created) {
+        return;
+      }
     } catch (cause) {
       this.log.failure({ event: 'api-base', cause, now });
     }

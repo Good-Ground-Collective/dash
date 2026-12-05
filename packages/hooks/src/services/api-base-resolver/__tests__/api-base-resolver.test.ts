@@ -233,6 +233,41 @@ describe('CachedApiBaseResolver remembering a switch', () => {
   });
 });
 
+describe('CachedApiBaseResolver racing processes', () => {
+  it('writes one hooks.log line when two processes switch at the same moment', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>(async () => Probe.healthy()),
+    );
+
+    const answers = await Promise.all([
+      new CachedApiBaseResolver({ config }).resolve(legacy),
+      new CachedApiBaseResolver({ config }).resolve(legacy),
+    ]);
+
+    const lines = (await readFile(config.logPath, 'utf8'))
+      .trimEnd()
+      .split('\n');
+    expect(answers).toEqual([current, current]);
+    expect(lines).toHaveLength(1);
+    expect((await stat(config.apiBaseCachePath)).mode & 0o777).toBe(0o600);
+  });
+
+  it('replaces a stale cache entry and logs the new switch', async () => {
+    await writeFile(config.apiBaseCachePath, 'not json', { mode: 0o600 });
+    Probe.stub(Probe.healthy());
+
+    await new CachedApiBaseResolver({ config }).resolve(legacy);
+
+    expect(
+      JSON.parse(await readFile(config.apiBaseCachePath, 'utf8')),
+    ).toMatchObject({ configured: legacy, resolved: current });
+    expect(
+      (await readFile(config.logPath, 'utf8')).trimEnd().split('\n'),
+    ).toHaveLength(1);
+  });
+});
+
 describe('CachedApiBaseResolver resolving a relay configuration', () => {
   it('builds every route under the new base and keeps the configured URL for the refused-key fingerprint', async () => {
     Probe.stub(Probe.healthy());

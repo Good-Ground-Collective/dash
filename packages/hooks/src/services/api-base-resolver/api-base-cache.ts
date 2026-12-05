@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
@@ -27,10 +28,11 @@ export type FileApiBaseCacheProps = z.input<typeof fileApiBaseCachePropsSchema>;
 export interface ApiBaseCache {
   /** The address chosen for exactly this configured `apiUrl`, or `undefined` when none was or the file is unusable. */
   read(configured: string): string | undefined;
-  write(entry: ApiBaseCacheEntry): Promise<void>;
+  /** `true` when this call created or replaced the entry, `false` when another process had already recorded the same switch. */
+  write(entry: ApiBaseCacheEntry): Promise<boolean>;
 }
 
-/** `api-base.json` in the state directory, replaced atomically in mode 0600 like the other state files. */
+/** `api-base.json` in the state directory, created or replaced atomically in mode 0600 like the other state files. */
 export class FileApiBaseCache implements ApiBaseCache {
   private readonly cachePath: string;
 
@@ -39,21 +41,13 @@ export class FileApiBaseCache implements ApiBaseCache {
   }
 
   read(configured: string): string | undefined {
-    try {
-      const parsed = jsonLineSchema
-        .pipe(apiBaseCacheEntrySchema)
-        .safeParse(readFileSync(this.cachePath, 'utf8'));
+    const entry = this.readEntry();
 
-      return parsed.success && parsed.data.configured === configured
-        ? parsed.data.resolved
-        : undefined;
-    } catch {
-      return undefined;
-    }
+    return entry?.configured === configured ? entry.resolved : undefined;
   }
 
-  async write(entry: ApiBaseCacheEntry): Promise<void> {
-    const temporary = `${this.cachePath}.${process.pid}.tmp`;
+  async write(entry: ApiBaseCacheEntry): Promise<boolean> {
+    const temporary = `${this.cachePath}.${process.pid}.${randomUUID()}.tmp`;
 
     await mkdir(path.dirname(this.cachePath), {
       recursive: true,
@@ -61,10 +55,45 @@ export class FileApiBaseCache implements ApiBaseCache {
     });
     try {
       await writeFile(temporary, JSON.stringify(entry), { mode: 0o600 });
-      await rename(temporary, this.cachePath);
-    } catch (cause) {
+      return await this.publish(temporary, entry.configured);
+    } finally {
       await rm(temporary, { force: true });
-      throw cause;
+    }
+  }
+
+  /** Links `temporary` into place so only one process creates the entry; a stale or unreadable one is renamed over. */
+  private async publish(
+    temporary: string,
+    configured: string,
+  ): Promise<boolean> {
+    try {
+      await link(temporary, this.cachePath);
+      return true;
+    } catch (cause) {
+      if (!(
+        cause instanceof Error &&
+        'code' in cause &&
+        cause.code === 'EEXIST'
+      )) {
+        throw cause;
+      }
+    }
+    if (this.readEntry()?.configured === configured) {
+      return false;
+    }
+    await rename(temporary, this.cachePath);
+    return true;
+  }
+
+  private readEntry(): ApiBaseCacheEntry | undefined {
+    try {
+      const parsed = jsonLineSchema
+        .pipe(apiBaseCacheEntrySchema)
+        .safeParse(readFileSync(this.cachePath, 'utf8'));
+
+      return parsed.success ? parsed.data : undefined;
+    } catch {
+      return undefined;
     }
   }
 }
