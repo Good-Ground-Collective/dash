@@ -268,8 +268,11 @@ and it starts asking at its usual pace once it takes the claim.
   `created` or `duplicate`, and its id is a UUID) whose answer it has not yet
   seen, and every 30 seconds otherwise. A question stops being awaited when its
   answer is written and acknowledged, or when the agent's own `agent.answer`
-  for it is delivered. The set is kept in memory only, so after a restart the
-  daemon asks every 30 seconds until it delivers a question.
+  for it is delivered. Delivering the first question, or taking the claim, ends
+  a wait at the 30-second pace at once, but never a wait after Dash rejects the
+  key or after a failure. The set is kept in memory only, so after a restart the
+  daemon asks every 30 seconds until it delivers a question. A response may hold
+  up to 16 MiB, enough for a full batch of 100 long answers.
 - **Writing.** Each answer is decoded as an `agent.answer` and written to
   `<mailbox root>/<session>/inbox/<questionId>.answer.json`: built as
   `.<name>.<pid>.tmp` in the inbox with mode 0600, then renamed, so a reader

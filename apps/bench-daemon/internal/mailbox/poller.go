@@ -103,7 +103,7 @@ type Poller struct {
 func (p *Poller) Run(ctx context.Context) {
 	var running sync.WaitGroup
 	running.Go(func() {
-		p.keep(ctx, "answers", p.pollAnswers, func() time.Duration {
+		p.keep(ctx, "answers", p.pollAnswers, []<-chan struct{}{p.Awaiting.Wake(), p.Holding.Wake()}, func() time.Duration {
 			if p.Awaiting.Any() {
 				return orDefault(p.Timing.BusyPoll, defaultBusyPoll)
 			}
@@ -111,7 +111,7 @@ func (p *Poller) Run(ctx context.Context) {
 		})
 	})
 	running.Go(func() {
-		p.keep(ctx, "presence", p.refreshPresence, func() time.Duration {
+		p.keep(ctx, "presence", p.refreshPresence, []<-chan struct{}{p.Holding.Wake()}, func() time.Duration {
 			return orDefault(p.Timing.PresencePoll, defaultPresencePoll)
 		})
 	})
@@ -121,24 +121,27 @@ func (p *Poller) Run(ctx context.Context) {
 // keep calls ask until ctx ends, waiting pace between calls that succeed, the
 // rejected pace after Dash refuses the key and a backoff, never shorter than
 // pace, after any other failure. It says so once when asking starts failing and
-// once when it recovers.
-func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context) error, pace func() time.Duration) {
+// once when it recovers. A value on wakes ends a wait at the usual pace early,
+// but never a rejected or backoff wait.
+func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context) error, wakes []<-chan struct{}, pace func() time.Duration) {
 	failures := 0
 	rejected := false
 	for {
 		if p.Holding != nil && !p.Holding.Held() {
-			if !sleep(ctx, pace()) {
+			if !sleepUnlessWoken(ctx, pace(), wakes) {
 				return
 			}
 			continue
 		}
 
+		drain(wakes)
 		err := ask(ctx)
 		if ctx.Err() != nil {
 			return
 		}
 
 		wait := pace()
+		usualPace := false
 		switch {
 		case errors.Is(err, dash.ErrKeyRejected):
 			if !rejected {
@@ -160,12 +163,51 @@ func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context
 			}
 			failures = 0
 			rejected = false
+			usualPace = true
 		}
 
+		if usualPace {
+			if !sleepUnlessWoken(ctx, wait, wakes) {
+				return
+			}
+			continue
+		}
 		if !sleep(ctx, wait) {
 			return
 		}
 	}
+}
+
+func drain(wakes []<-chan struct{}) {
+	for _, wake := range wakes {
+		select {
+		case <-wake:
+		default:
+		}
+	}
+}
+
+// sleepUnlessWoken waits d, or until a value arrives on the first two wakes,
+// and is false once ctx ends.
+func sleepUnlessWoken(ctx context.Context, d time.Duration, wakes []<-chan struct{}) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	var first, second <-chan struct{}
+	if len(wakes) > 0 {
+		first = wakes[0]
+	}
+	if len(wakes) > 1 {
+		second = wakes[1]
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+	case <-first:
+	case <-second:
+	}
+	return ctx.Err() == nil
 }
 
 func (p *Poller) say(format string, args ...any) {

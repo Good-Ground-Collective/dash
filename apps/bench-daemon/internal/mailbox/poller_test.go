@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -263,7 +264,10 @@ func TestPollerLogsAndAcknowledgesAnAnswerForASessionWithNoFolder(t *testing.T) 
 	p.awaiting.Add(firstQuestion)
 	stop := p.run(t)
 
+	// The poller stops awaiting a question only once Dash has answered the
+	// acknowledgement, a moment after the fake records it.
 	waitFor(t, "the acknowledgement", acknowledged(p))
+	waitFor(t, "the question to stop being awaited", func() bool { return !p.awaiting.Any() })
 	stop()
 
 	if diff := cmp.Diff([][]string{{firstQuestion}}, p.server.AcknowledgedAnswers()); diff != "" {
@@ -274,9 +278,6 @@ func TestPollerLogsAndAcknowledgesAnAnswerForASessionWithNoFolder(t *testing.T) 
 	}
 	if got := p.log.text(); !strings.Contains(got, firstQuestion) || !strings.Contains(got, "no mailbox folder") {
 		t.Errorf("relay log = %q, want the dropped answer", got)
-	}
-	if p.awaiting.Any() {
-		t.Error("the question is still awaited after its answer was acknowledged")
 	}
 }
 
@@ -302,18 +303,64 @@ func TestPollerAcknowledgesAnUnreadableAnswerOnlyWhenItNamesAQuestion(t *testing
 func TestPollerAsksQuicklyOnlyWhileAQuestionAwaitsItsAnswer(t *testing.T) {
 	p := newPollerRig(t)
 	p.poller.Timing.BusyPoll = 2 * time.Millisecond
-	p.poller.Timing.IdlePoll = 400 * time.Millisecond
+	p.poller.Timing.IdlePoll = time.Hour
 	stop := p.run(t)
 
 	waitFor(t, "the first ask", func() bool { return p.server.AnswerFetches() >= 1 })
 	time.Sleep(100 * time.Millisecond)
-	if got := p.server.AnswerFetches(); got > 2 {
-		t.Fatalf("asked %d times in the idle pace, want it slow", got)
+	if got := p.server.AnswerFetches(); got != 1 {
+		t.Fatalf("asked %d times at an hour's idle pace, want 1", got)
 	}
 
 	p.awaiting.Add(firstQuestion)
 	waitFor(t, "frequent asking", func() bool { return p.server.AnswerFetches() >= 8 })
 	stop()
+}
+
+func TestPollerAsksQuicklyAsSoonAsAQuestionIsAwaitedWhileSleepingAtALongIdlePace(t *testing.T) {
+	p := newPollerRig(t)
+	p.poller.Timing.BusyPoll = 2 * time.Millisecond
+	p.poller.Timing.IdlePoll = time.Hour
+	p.run(t)
+
+	waitFor(t, "the first ask", func() bool { return p.server.AnswerFetches() >= 1 })
+	time.Sleep(50 * time.Millisecond)
+
+	p.awaiting.Add(firstQuestion)
+	waitFor(t, "the answers to be asked for again", func() bool { return p.server.AnswerFetches() >= 3 })
+}
+
+func TestPollerDoesNotLetAWakeCutShortTheRejectedWait(t *testing.T) {
+	p := newPollerRig(t)
+	p.poller.Timing.IdlePoll = time.Hour
+	p.poller.Timing.RejectedPoll = time.Hour
+	p.server.RefuseAnswerRoutes(http.StatusUnauthorized)
+	p.run(t)
+
+	waitFor(t, "the first ask", func() bool { return p.server.AnswerFetches() >= 1 })
+	p.awaiting.Add(firstQuestion)
+	time.Sleep(100 * time.Millisecond)
+	if got := p.server.AnswerFetches(); got != 1 {
+		t.Fatalf("asked %d times, want the rejected wait to hold at 1", got)
+	}
+}
+
+func TestPollerDoesNotLetAWakeCutShortTheBackoffWait(t *testing.T) {
+	p := newPollerRig(t)
+	p.poller.Timing.IdlePoll = time.Millisecond
+	p.poller.Timing.MinBackoff = time.Hour
+	p.poller.Timing.MaxBackoff = time.Hour
+	p.server.RefuseAnswerRoutes(http.StatusServiceUnavailable)
+	p.run(t)
+
+	waitFor(t, "the failure to be reported", func() bool {
+		return strings.Contains(p.out.String(), "could not ask Dash for answers")
+	})
+	p.awaiting.Add(firstQuestion)
+	time.Sleep(100 * time.Millisecond)
+	if got := p.server.AnswerFetches(); got != 1 {
+		t.Fatalf("asked %d times, want the backoff wait to hold at 1", got)
+	}
 }
 
 func TestPollerStopsAwaitingAQuestionTheForwarderSawTheAgentSettle(t *testing.T) {
@@ -436,9 +483,12 @@ func TestPollerLeavesAwayJSONAsItWasWhenPresenceFails(t *testing.T) {
 	stop := p.run(t)
 	waitFor(t, "away.json", func() bool { _, ok := p.reading(t); return ok })
 
-	p.server.RefuseAnswerRoutes(503)
+	// The presence loop asks one request at a time, so once Dash has refused
+	// one, every reading taken before the outage is already in away.json.
+	p.server.RefuseAnswerRoutes(http.StatusServiceUnavailable)
+	waitFor(t, "a refused presence request", func() bool { return p.server.PresenceRefusals() >= 1 })
 	before, _ := p.reading(t)
-	time.Sleep(60 * time.Millisecond)
+	waitFor(t, "more refused presence requests", func() bool { return p.server.PresenceRefusals() >= 4 })
 	after, _ := p.reading(t)
 	stop()
 
@@ -449,10 +499,10 @@ func TestPollerLeavesAwayJSONAsItWasWhenPresenceFails(t *testing.T) {
 
 func TestPollerWritesNoAwayJSONBeforeItHasAReading(t *testing.T) {
 	p := newPollerRig(t)
-	p.server.RefuseAnswerRoutes(503)
+	p.server.RefuseAnswerRoutes(http.StatusServiceUnavailable)
 	stop := p.run(t)
 
-	waitFor(t, "several presence attempts", func() bool { return p.server.AnswerFetches() >= 3 })
+	waitFor(t, "several presence attempts", func() bool { return p.server.PresenceRefusals() >= 3 })
 	stop()
 
 	if _, err := os.Stat(p.away); err == nil {
@@ -462,17 +512,17 @@ func TestPollerWritesNoAwayJSONBeforeItHasAReading(t *testing.T) {
 
 func TestPollerSlowsToTheRejectedPaceWhenDashRefusesTheKeyAndRecovers(t *testing.T) {
 	p := newPollerRig(t)
-	p.poller.Timing.RejectedPoll = 250 * time.Millisecond
+	p.poller.Timing.RejectedPoll = time.Second
 	p.session(t, "s1")
 	p.server.QueueAnswer(answerFor(firstQuestion, "s1"))
-	p.server.RefuseAnswerRoutes(403)
+	p.server.RefuseAnswerRoutes(http.StatusForbidden)
 	stop := p.run(t)
 
 	waitFor(t, "the refusal to be reported", func() bool {
 		return strings.Contains(p.out.String(), "Dash rejected the bench key, asking for answers again later")
 	})
 	time.Sleep(100 * time.Millisecond)
-	if got := p.server.AnswerFetches(); got > 2 {
+	if got := p.server.AnswerFetches(); got != 1 {
 		t.Fatalf("asked %d times in 100ms after a refused key, want the slow re-ask", got)
 	}
 
@@ -539,11 +589,16 @@ func TestPollerAsksNothingWithoutTheClaimAndResumesWhenItHoldsIt(t *testing.T) {
 	waitFor(t, "answers to be asked for", func() bool { return p.server.AnswerFetches() >= 1 })
 	waitFor(t, "presence to be asked for", func() bool { return len(p.server.PresenceRequests()) >= 1 })
 
+	// A loop already past its claim check may finish the one request it began,
+	// so each route may be asked at most once more after the claim is lost.
 	holding.Set(false)
-	time.Sleep(50 * time.Millisecond)
-	before := p.server.AnswerFetches()
+	answersBefore := p.server.AnswerFetches()
+	presenceBefore := len(p.server.PresenceRequests())
 	time.Sleep(100 * time.Millisecond)
-	if got := p.server.AnswerFetches(); got != before {
-		t.Errorf("answers asked %d more times after the claim was lost, want none", got-before)
+	if got := p.server.AnswerFetches() - answersBefore; got > 1 {
+		t.Errorf("answers asked %d more times after the claim was lost, want at most the one in flight", got)
+	}
+	if got := len(p.server.PresenceRequests()) - presenceBefore; got > 1 {
+		t.Errorf("presence asked %d more times after the claim was lost, want at most the one in flight", got)
 	}
 }

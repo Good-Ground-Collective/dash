@@ -28,6 +28,8 @@ type answerStore struct {
 	updatedAt  *string
 	version    int
 	presenceIf []string
+	// presenceRefused is how many presence requests were refused.
+	presenceRefused int
 }
 
 // QueueAnswer makes Mission Control hold an answer, the JSON of an
@@ -79,6 +81,14 @@ func (s *Server) PresenceRequests() []string {
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
 	return slices.Clone(s.answers.presenceIf)
+}
+
+// PresenceRefusals is how many presence requests were refused, by
+// RefuseAnswerRoutes or for the key.
+func (s *Server) PresenceRefusals() int {
+	s.answers.mu.Lock()
+	defer s.answers.mu.Unlock()
+	return s.answers.presenceRefused
 }
 
 // authorized is true when the request carries the bench key or one of the others.
@@ -145,6 +155,7 @@ func (s *Server) handlePresence(w http.ResponseWriter, r *http.Request) {
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
 	if s.refused(w, r) {
+		s.answers.presenceRefused++
 		return
 	}
 

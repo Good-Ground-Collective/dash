@@ -12,6 +12,13 @@ import (
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
+// maxAnswerBatchBytes bounds one answers response. Dash hands over up to 100
+// answers (agentQuestionClaimLimit), each with up to 4 entries of a 4,000
+// character free-text answer plus its question text and chosen labels. At 6
+// bytes a character (a JSON \u escape) that is under 100 x 4 x 32 KiB = 12.5
+// MiB with the envelopes, rounded up to 16 MiB.
+const maxAnswerBatchBytes = 16 << 20
+
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$`)
 
 // IsUUID is true for the ids Dash gives questions and their answers.
@@ -57,7 +64,7 @@ func (c *Client) FetchAnswers(ctx context.Context, reporterName, key string) (An
 	var answer struct {
 		Answers []json.RawMessage `json:"answers"`
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswerBytes)).Decode(&answer); err != nil {
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswerBatchBytes)).Decode(&answer); err != nil {
 		return AnswerBatch{}, fmt.Errorf("read the answers: %w", err)
 	}
 	return readAnswers(answer.Answers), nil

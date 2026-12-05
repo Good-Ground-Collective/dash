@@ -10,6 +10,23 @@ import "sync"
 type Awaiting struct {
 	mu  sync.Mutex
 	ids map[string]struct{}
+
+	once sync.Once
+	wake chan struct{}
+}
+
+func (a *Awaiting) signal() chan struct{} {
+	a.once.Do(func() { a.wake = make(chan struct{}, 1) })
+	return a.wake
+}
+
+// Wake receives a value when the set goes from empty to nonempty, so a waiting
+// Poller can ask at the busy pace at once. A nil *Awaiting never wakes.
+func (a *Awaiting) Wake() <-chan struct{} {
+	if a == nil {
+		return nil
+	}
+	return a.signal()
 }
 
 // Add notes that the question was delivered.
@@ -22,7 +39,14 @@ func (a *Awaiting) Add(questionID string) {
 	if a.ids == nil {
 		a.ids = map[string]struct{}{}
 	}
+	wasEmpty := len(a.ids) == 0
 	a.ids[questionID] = struct{}{}
+	if wasEmpty {
+		select {
+		case a.signal() <- struct{}{}:
+		default:
+		}
+	}
 }
 
 // Remove notes that the question's answer is written, or that the agent
