@@ -2,6 +2,7 @@ import type {
   ArtifactHistory,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import type {
@@ -16,6 +17,7 @@ export class InMemoryArtifacts implements Artifacts {
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private readonly versionRecords: ArtifactVersionRecord[] = [];
   private readonly questions = new Set<string>();
+  private readonly deliveredStatuses = new Set<string>();
   private readonly recordedListeners: ((
     version: ArtifactVersionRecord,
   ) => void)[] = [];
@@ -133,6 +135,53 @@ export class InMemoryArtifacts implements Artifacts {
     });
   }
 
+  async undeliveredStatuses(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactStatusRecord[]> {
+    return this.versionRecords
+      .filter((version) => this.awaitsDelivery(version, props.principalId))
+      .sort(
+        (left, right) =>
+          left.createdAt.getTime() - right.createdAt.getTime() ||
+          left.id.localeCompare(right.id),
+      )
+      .slice(0, props.limit)
+      .flatMap((version) => {
+        const artifact = this.artifacts.get(version.artifactId);
+        return version.status === 'pending' || artifact === undefined
+          ? []
+          : [
+              {
+                versionId: version.id,
+                artifactId: version.artifactId,
+                sessionId: artifact.sessionId,
+                version: version.version,
+                state: version.status,
+                problems: version.problems ?? [],
+                reportedAt: version.createdAt,
+              },
+            ];
+      });
+  }
+
+  async markStatusesDelivered(props: {
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]> {
+    const delivered = this.versionRecords
+      .filter(
+        (version) =>
+          props.versionIds.includes(version.id) &&
+          this.awaitsDelivery(version, props.principalId),
+      )
+      .map((version) => version.id);
+    for (const id of delivered) {
+      this.deliveredStatuses.add(id);
+    }
+    return delivered;
+  }
+
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
     return [...this.artifacts.values()]
       .filter((artifact) => artifact.questionId === props.questionId)
@@ -186,6 +235,17 @@ export class InMemoryArtifacts implements Artifacts {
       }
     }
     return linked;
+  }
+
+  private awaitsDelivery(
+    version: ArtifactVersionRecord,
+    principalId: string,
+  ): boolean {
+    return (
+      version.status !== 'pending' &&
+      !this.deliveredStatuses.has(version.id) &&
+      this.artifacts.get(version.artifactId)?.principalId === principalId
+    );
   }
 
   private duplicate(

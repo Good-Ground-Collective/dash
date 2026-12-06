@@ -1,5 +1,6 @@
 import type {
   ArtifactRecord,
+  ArtifactStatusRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import type { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -38,6 +39,23 @@ export class ArtifactRows {
       status: row.status,
       problems: row.problems,
       createdAt: row.createdAt,
+    };
+  }
+
+  /** The verdict a settled version's row holds, with the session of its artifact. */
+  static status(props: {
+    version: typeof artifactVersionTable.$inferSelect;
+    sessionId: string;
+  }): ArtifactStatusRecord {
+    const { version } = props;
+    return {
+      versionId: version.id,
+      artifactId: version.artifactId,
+      sessionId: props.sessionId,
+      version: version.version,
+      state: version.status === 'accepted' ? 'accepted' : 'rejected',
+      problems: version.problems ?? [],
+      reportedAt: version.createdAt,
     };
   }
 }

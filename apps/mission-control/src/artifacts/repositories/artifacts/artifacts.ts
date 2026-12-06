@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -7,6 +7,7 @@ import type {
   ArtifactLinks,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusRecord,
   ArtifactVariant,
   ArtifactVersionRecord,
   ArtifactWidth,
@@ -79,6 +80,16 @@ export interface Artifacts {
     versionId: string;
     problems: ArtifactProblem[];
   }): Promise<SettleVersionResult>;
+  /** The verdicts on the principal's settled versions that have not been delivered, oldest first and at most `limit`. It changes nothing, so a verdict not acknowledged comes back on the next call. */
+  undeliveredStatuses(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactStatusRecord[]>;
+  /** Marks the verdicts on the principal's settled versions among `versionIds` as delivered, and answers the ids it marked. A version that is not the principal's, is pending, or was delivered already is left out. */
+  markStatusesDelivered(props: {
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]>;
   /** The artifacts made for a question, oldest first. */
   forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]>;
   /** The artifacts made for any of the questions, each with its versions, oldest first. */
@@ -173,6 +184,63 @@ export class DrizzleArtifacts implements Artifacts {
       versionId: props.versionId,
       set: { status: 'rejected', problems: props.problems },
     });
+  }
+
+  async undeliveredStatuses(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactStatusRecord[]> {
+    const rows = await this.database.orm
+      .select({
+        version: artifactVersionTable,
+        sessionId: artifactTable.sessionId,
+      })
+      .from(artifactVersionTable)
+      .innerJoin(
+        artifactTable,
+        eq(artifactTable.id, artifactVersionTable.artifactId),
+      )
+      .where(
+        and(
+          eq(artifactTable.serviceProfileId, props.principalId),
+          ne(artifactVersionTable.status, 'pending'),
+          isNull(artifactVersionTable.statusDeliveredAt),
+        ),
+      )
+      .orderBy(
+        asc(artifactVersionTable.createdAt),
+        asc(artifactVersionTable.id),
+      )
+      .limit(props.limit);
+    return rows.map((row) => ArtifactRows.status(row));
+  }
+
+  async markStatusesDelivered(props: {
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]> {
+    if (props.versionIds.length === 0) {
+      return [];
+    }
+    const delivered = await this.database.orm
+      .update(artifactVersionTable)
+      .set({ statusDeliveredAt: new Date() })
+      .where(
+        and(
+          inArray(artifactVersionTable.id, props.versionIds),
+          ne(artifactVersionTable.status, 'pending'),
+          isNull(artifactVersionTable.statusDeliveredAt),
+          inArray(
+            artifactVersionTable.artifactId,
+            this.database.orm
+              .select({ id: artifactTable.id })
+              .from(artifactTable)
+              .where(eq(artifactTable.serviceProfileId, props.principalId)),
+          ),
+        ),
+      )
+      .returning({ id: artifactVersionTable.id });
+    return delivered.map(({ id }) => id);
   }
 
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {

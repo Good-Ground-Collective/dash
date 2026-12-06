@@ -1,0 +1,102 @@
+import { randomUUID } from 'node:crypto';
+
+import { z } from 'zod';
+
+import type {
+  ArtifactCommentAnchor,
+  ArtifactCommentRecord,
+} from '#src/artifacts/contracts/artifact-comment-records.ts';
+import { ArtifactStatusEnvelopes } from '#src/artifacts/services/artifact-status-envelopes/artifact-status-envelopes.ts';
+import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import type { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+
+const inboxArrangementsPropsSchema = z.object({
+  served: z.custom<QuestionsHarness>(),
+});
+
+/** Comments and settled versions of a principal other than the bench key's, and comments on the bench's own artifacts, set up in the records a `QuestionsHarness` serves. */
+export class InboxArrangements {
+  private readonly served: QuestionsHarness;
+
+  constructor(props: z.input<typeof inboxArrangementsPropsSchema>) {
+    this.served = inboxArrangementsPropsSchema.parse(props).served;
+    this.served.artifactWorld.comments.knowOwner({
+      principalId: this.served.benchPrincipal(),
+      userId: this.served.ownerId(),
+      name: 'Ada',
+    });
+  }
+
+  /** The owner, or `ownerUserId`, comments on `artifactId` with `body`, and the stored comment answers. */
+  async comment(props: {
+    artifactId: string;
+    body?: string;
+    anchor?: ArtifactCommentAnchor;
+    variantKey?: string;
+    ownerUserId?: string;
+  }): Promise<ArtifactCommentRecord> {
+    const result = await this.served.artifactWorld.comments.post({
+      id: randomUUID(),
+      ownerUserId: props.ownerUserId ?? this.served.ownerId(),
+      artifactId: props.artifactId,
+      version: 1,
+      variantKey: props.variantKey ?? null,
+      body: props.body ?? 'The button looks off',
+      anchor: props.anchor ?? null,
+    });
+    if (result.outcome !== 'posted') {
+      throw new Error('The comment was not posted');
+    }
+    return result.comment;
+  }
+
+  /** Records version 1 of a new artifact for `principalId` and accepts it, with `userId` as its owner so they may comment on it. Answers the artifact's id and its verdict's envelope id. */
+  async acceptedFor(props: {
+    principalId: string;
+    userId: string;
+  }): Promise<{ artifactId: string; statusId: string }> {
+    this.served.artifactWorld.comments.knowOwner({
+      principalId: props.principalId,
+      userId: props.userId,
+      name: 'Grace',
+    });
+    const artifactId = randomUUID();
+    const versionId = randomUUID();
+    await this.served.artifactWorld.artifacts.recordVersion({
+      principalId: props.principalId,
+      versionId,
+      artifactId,
+      sessionId: AgentQuestionFixtures.SESSION,
+      agentId: null,
+      questionId: null,
+      title: 'Login screen',
+      kind: 'html',
+      links: null,
+      version: 1,
+      widths: ['compact'],
+      variants: [
+        {
+          key: 'a',
+          label: 'a',
+          sha256: 'a'.repeat(64),
+          bytes: 10,
+          mediaType: 'text/html',
+        },
+      ],
+      addresses: [],
+    });
+    await this.served.artifactWorld.artifacts.markAccepted({ versionId });
+    return {
+      artifactId,
+      statusId: ArtifactStatusEnvelopes.idOf({
+        versionId,
+        artifactId,
+        sessionId: AgentQuestionFixtures.SESSION,
+        version: 1,
+        state: 'accepted',
+        problems: [],
+        reportedAt: new Date(),
+      }),
+    };
+  }
+}
