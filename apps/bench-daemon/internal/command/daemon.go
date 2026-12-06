@@ -15,6 +15,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/pairing"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
@@ -63,6 +64,12 @@ type Daemon struct {
 	// owner's "I'm away" flag. The zero value is the defaults; its backoff
 	// bounds, when zero, are Timing's.
 	MailboxTiming mailbox.Timing
+
+	// Missions reports the status of the flight-rules missions running on this
+	// bench while `run` holds the single-sender claim: `run` fills in what it
+	// knows and keeps the Reporter's Runner and timing. A nil Missions means
+	// `run` reports no mission status.
+	Missions *missions.Reporter
 
 	// HooksConfigPath is the hooks' hooks.json, read for the agent name the
 	// heartbeats are reported under.

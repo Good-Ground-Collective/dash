@@ -1,9 +1,10 @@
 import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
   MissionStatusKey,
+  MissionStatusLookup,
   MissionStatusRecord,
   MissionStatusUpsertResult,
 } from '#src/missions/contracts/mission-status-record.ts';
@@ -29,6 +30,8 @@ export interface MissionStatusRepository {
   }): Promise<MissionStatusUpsertResult>;
   /** The kept snapshot, or `null` when there is none. */
   find(key: MissionStatusKey): Promise<MissionStatusRecord | null>;
+  /** The owner's newest snapshot of the scope that was reported within `repository`, or within any repository `owner` owns, whichever is given; the newest by `emittedAt` when several fit. `null` when none does. Names compare without regard to case, as GitHub's do. */
+  latestFor(lookup: MissionStatusLookup): Promise<MissionStatusRecord | null>;
 }
 
 export class DrizzleMissionStatusRepository implements MissionStatusRepository {
@@ -95,6 +98,31 @@ export class DrizzleMissionStatusRepository implements MissionStatusRepository {
           eq(missionStatusTable.scopeId, key.scopeId),
         ),
       )
+      .limit(1);
+    return row === undefined ? null : MissionStatusRows.record(row);
+  }
+
+  async latestFor(
+    lookup: MissionStatusLookup,
+  ): Promise<MissionStatusRecord | null> {
+    const lowered = sql`lower(${missionStatusTable.repository})`;
+    const [row] = await this.database.orm
+      .select()
+      .from(missionStatusTable)
+      .where(
+        and(
+          eq(missionStatusTable.ownerUserId, lookup.ownerUserId),
+          eq(missionStatusTable.scopeKind, lookup.scopeKind),
+          eq(missionStatusTable.scopeId, lookup.scopeId),
+          lookup.repository === undefined
+            ? undefined
+            : sql`${lowered} = ${lookup.repository.toLowerCase()}`,
+          lookup.owner === undefined
+            ? undefined
+            : sql`starts_with(${lowered}, ${`${lookup.owner.toLowerCase()}/`})`,
+        ),
+      )
+      .orderBy(desc(missionStatusTable.emittedAt))
       .limit(1);
     return row === undefined ? null : MissionStatusRows.record(row);
   }

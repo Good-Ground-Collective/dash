@@ -13,6 +13,15 @@ export interface MissionStatusKey {
   scopeId: string;
 }
 
+/** Which kept snapshot to find for an objective: the owner's newest of a kind and id, within one `repository`, or within any repository `owner` owns, when either is given. */
+export interface MissionStatusLookup {
+  ownerUserId: string;
+  scopeKind: MissionScopeKind;
+  scopeId: string;
+  repository?: string | undefined;
+  owner?: string | undefined;
+}
+
 /** The latest mission snapshot kept for one owner, repository and scope. `repository` is an empty string when the report named none. */
 export interface MissionStatusRecord {
   id: string;

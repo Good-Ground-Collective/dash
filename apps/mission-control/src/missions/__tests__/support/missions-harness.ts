@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+
+import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import {
@@ -10,6 +13,12 @@ import {
   InProcessLiveEvents,
   type LiveEvents,
 } from '#src/live/services/live-events/live-events.ts';
+import { ObjectivesFixtures } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import {
+  missionIds,
+  MissionStatusFixtures,
+} from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { InMemoryMissionStatuses } from '#src/missions/__tests__/support/in-memory-mission-statuses.ts';
 import { MissionsModule } from '#src/missions/module.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -20,6 +29,7 @@ const responseBodySchema = z.record(z.string(), z.json());
 const missionsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   statuses: z.instanceof(InMemoryMissionStatuses),
+  records: z.instanceof(InMemoryObjectiveRecords),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
@@ -53,6 +63,7 @@ class FailingLiveEvents implements LiveEvents {
 export class MissionsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly statuses: InMemoryMissionStatuses;
+  readonly records: InMemoryObjectiveRecords;
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
@@ -61,6 +72,7 @@ export class MissionsHarness {
     const parsed = missionsHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
     this.statuses = parsed.statuses;
+    this.records = parsed.records;
     this.published = parsed.published;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
@@ -96,6 +108,80 @@ export class MissionsHarness {
     };
   }
 
+  /** Adds a connection `connectedBy` made, by default the signed-in owner, that has read these objectives: `initiatives` and `epics` map a tracker node id to its URL. */
+  async trackObjectives(props: {
+    provider: string;
+    initiatives?: { nodeId: string; url: string }[];
+    epics?: { nodeId: string; url: string }[];
+    connectedBy?: string;
+  }): Promise<void> {
+    const connectionId = randomUUID();
+    this.records.add(
+      ObjectivesFixtures.target({
+        connectionId,
+        provider: props.provider,
+        connectedBy: props.connectedBy ?? this.ownerId(),
+      }),
+    );
+    const record = (nodeId: string, url: string) => ({
+      nodeId,
+      title: `Objective ${nodeId}`,
+      url,
+      state: 'open' as const,
+      statusName: 'Open',
+      stage: 'todo' as const,
+      priority: null,
+      lastActivityAt: '2026-12-01T00:00:00Z',
+      dueDate: null,
+    });
+    await this.records.replace({
+      connectionId,
+      records: {
+        ...InMemoryObjectiveRecords.empty(),
+        initiatives: (props.initiatives ?? []).map(({ nodeId, url }) =>
+          record(nodeId, url),
+        ),
+        epics: (props.epics ?? []).map(({ nodeId, url }) =>
+          record(nodeId, url),
+        ),
+      },
+      truncated: false,
+      droppedKeys: [],
+      syncedAt: new Date('2026-12-01T00:00:00Z'),
+    });
+  }
+
+  /** Keeps a snapshot as `ownerUserId`, by default the signed-in owner, would have reported it. */
+  async keepStatus(props: {
+    changes?: Parameters<typeof MissionStatusFixtures.message>[0];
+    ownerUserId?: string;
+  }): Promise<MissionStatus> {
+    const message = MissionStatusFixtures.message(props.changes);
+    await this.statuses.upsert({
+      ownerUserId: props.ownerUserId ?? this.ownerId(),
+      principalId: missionIds.deskBench,
+      message,
+    });
+    return message;
+  }
+
+  /** Gets `/objectives/:id/mission`, signed in with `cookie` unless it is `null`. */
+  async objectiveMission(props: {
+    id: string;
+    cookie?: string | null;
+  }): Promise<MissionReportResponse> {
+    const cookie = props.cookie === undefined ? this.cookie : props.cookie;
+    const response = await this.app.inject({
+      method: 'GET',
+      url: `/objectives/${props.id}/mission`,
+      headers: cookie === null ? {} : { cookie },
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
   /** The signed-in person who owns the keys `keyFor` creates by default. */
   ownerId(): string {
     return this.accounts.personIdOf({ email: 'ada@example.com' });
@@ -116,6 +202,7 @@ export class MissionsHarness {
   ): Promise<MissionsHarness> {
     const accounts = new ServiceAccountHarness();
     const statuses = new InMemoryMissionStatuses();
+    const records = new InMemoryObjectiveRecords();
     const published: LiveEvent[] = [];
     const recording = new InProcessLiveEvents();
     recording.subscribe((event) => published.push(event));
@@ -132,7 +219,9 @@ export class MissionsHarness {
         accounts.auth,
         new MissionsModule({
           authentication: accounts.auth.agentAuthentication,
+          identity: accounts.auth.identity,
           statuses,
+          objectives: records,
           principals: accounts.repository,
           liveEvents,
         }),
@@ -141,6 +230,7 @@ export class MissionsHarness {
     return new MissionsHarness({
       accounts,
       statuses,
+      records,
       published,
       app,
       cookie: await accounts.signIn(),

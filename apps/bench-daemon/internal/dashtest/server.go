@@ -1,6 +1,6 @@
 // Package dashtest is a fake Dash for tests: it answers the device-code flow,
 // the bench config request, the bench report routes, the harness update routes
-// and the heartbeat batch and mailbox routes the way Mission Control does.
+// and the heartbeat batch, mailbox and mission routes the way Mission Control does.
 package dashtest
 
 import (
@@ -93,6 +93,7 @@ type Server struct {
 	commands       commandStore
 	mailbox        mailboxStore
 	answers        answerStore
+	missions       missionStore
 	deliveries     []ReceivedHeartbeat
 	stored         map[storedHeartbeat]bool
 	rows           []ReceivedHeartbeat
@@ -132,6 +133,7 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("GET /api/agents/{reporterName}/mailbox/answers", server.handleAnswers)
 	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox/answers/ack", server.handleAnswerAck)
 	mux.HandleFunc("GET /api/agents/{reporterName}/presence", server.handlePresence)
+	mux.HandleFunc("POST /api/agents/{reporterName}/missions", server.handleMission)
 
 	server.Server = httptest.NewServer(mux)
 	t.Cleanup(server.Close)
