@@ -17,7 +17,12 @@ const principalAgentInboxPropsSchema = z.object({
   handoff: z.custom<AgentAnswerHandoff>(),
   artifacts:
     z.custom<
-      Pick<Artifacts, 'undeliveredStatuses' | 'markStatusesDelivered'>
+      Pick<
+        Artifacts,
+        | 'undeliveredStatuses'
+        | 'undeliveredStatusKeys'
+        | 'markStatusesDelivered'
+      >
     >(),
   comments: z.custom<Pick<ArtifactComments, 'undelivered' | 'markDelivered'>>(),
 });
@@ -41,7 +46,7 @@ export class PrincipalAgentInbox implements AgentInbox {
   private readonly handoff: AgentAnswerHandoff;
   private readonly artifacts: Pick<
     Artifacts,
-    'undeliveredStatuses' | 'markStatusesDelivered'
+    'undeliveredStatuses' | 'undeliveredStatusKeys' | 'markStatusesDelivered'
   >;
   private readonly comments: Pick<
     ArtifactComments,
@@ -113,12 +118,11 @@ export class PrincipalAgentInbox implements AgentInbox {
       reporterName: props.reporterName,
       questionIds: ids,
     });
-    const waitingStatuses = await this.artifacts.undeliveredStatuses({
+    const waitingStatuses = await this.artifacts.undeliveredStatusKeys({
       principalId,
-      limit: agentInboxLimit,
     });
-    const namedStatuses = waitingStatuses.filter((record) =>
-      ids.includes(ArtifactStatusEnvelopes.idOf(record)),
+    const namedStatuses = waitingStatuses.filter((key) =>
+      ids.includes(ArtifactStatusEnvelopes.idOf(key)),
     );
     const deliveredVersions = new Set(
       await this.artifacts.markStatusesDelivered({

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { expect, it } from 'vitest';
 
 import {
@@ -21,6 +23,46 @@ export class ArtifactStatusDeliveryCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactStatusDeliveryCases.waiting(world);
     ArtifactStatusDeliveryCases.delivering(world);
+    ArtifactStatusDeliveryCases.keys(world);
+  }
+
+  private static keys(world: () => ArtifactWorld): void {
+    it('lists the key of every undelivered settled version with no limit, for the principal only', async () => {
+      const { artifacts } = world();
+      const versionIds = Array.from({ length: 101 }, () => randomUUID());
+      for (const [index, versionId] of versionIds.entries()) {
+        await artifacts.recordVersion(
+          version(versionId, { version: index + 1 }),
+        );
+        await artifacts.markAccepted({ versionId });
+      }
+      await artifacts.recordVersion(
+        version(envelope(500), {
+          version: 102,
+        }),
+      );
+      await artifacts.recordVersion(
+        version(envelope(501), {
+          principalId: second,
+          artifactId: otherArtifactId,
+        }),
+      );
+      await artifacts.markAccepted({ versionId: envelope(501) });
+      await artifacts.markStatusesDelivered({
+        principalId: first,
+        versionIds: [versionIds[0] ?? ''],
+      });
+
+      const keys = await artifacts.undeliveredStatusKeys({
+        principalId: first,
+      });
+
+      expect(keys).toHaveLength(100);
+      expect(keys.map(({ versionId }) => versionId).sort()).toEqual(
+        versionIds.slice(1).sort(),
+      );
+      expect(keys.every(({ state }) => state === 'accepted')).toBe(true);
+    });
   }
 
   private static waiting(world: () => ArtifactWorld): void {

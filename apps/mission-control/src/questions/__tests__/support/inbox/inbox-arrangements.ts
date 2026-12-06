@@ -6,6 +6,7 @@ import type {
   ArtifactCommentAnchor,
   ArtifactCommentRecord,
 } from '#src/artifacts/contracts/artifact-comment-records.ts';
+import type { ArtifactProblem } from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactStatusEnvelopes } from '#src/artifacts/services/artifact-status-envelopes/artifact-status-envelopes.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import type { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
@@ -60,6 +61,14 @@ export class InboxArrangements {
       userId: props.userId,
       name: 'Grace',
     });
+    return this.settled({ principalId: props.principalId, problems: null });
+  }
+
+  /** Records version 1 of a new artifact for `principalId` and settles it: rejected with `problems`, or accepted when they are null. Answers the artifact's id and its verdict's envelope id. */
+  async settled(props: {
+    principalId: string;
+    problems: ArtifactProblem[] | null;
+  }): Promise<{ artifactId: string; statusId: string }> {
     const artifactId = randomUUID();
     const versionId = randomUUID();
     await this.served.artifactWorld.artifacts.recordVersion({
@@ -85,18 +94,18 @@ export class InboxArrangements {
       ],
       addresses: [],
     });
-    await this.served.artifactWorld.artifacts.markAccepted({ versionId });
+    const state = props.problems === null ? 'accepted' : 'rejected';
+    if (props.problems === null) {
+      await this.served.artifactWorld.artifacts.markAccepted({ versionId });
+    } else {
+      await this.served.artifactWorld.artifacts.markRejected({
+        versionId,
+        problems: props.problems,
+      });
+    }
     return {
       artifactId,
-      statusId: ArtifactStatusEnvelopes.idOf({
-        versionId,
-        artifactId,
-        sessionId: AgentQuestionFixtures.SESSION,
-        version: 1,
-        state: 'accepted',
-        problems: [],
-        reportedAt: new Date(),
-      }),
+      statusId: ArtifactStatusEnvelopes.idOf({ versionId, state }),
     };
   }
 }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { agentInboxSchema } from '#src/questions/contracts/agent-inbox.ts';
 import { InboxWorld } from '#src/questions/__tests__/support/inbox/inbox-world.ts';
 
 let world: InboxWorld;
@@ -47,6 +48,32 @@ describe('GET /api/agents/:reporterName/inbox order and size', () => {
     expect(items).toHaveLength(100);
     expect(items.at(0)?.fileName).toBe(`${artifactId}.v1.status.json`);
     expect(items.at(-1)?.fileName).toBe(`${comments[98]?.id}.comment.json`);
+  });
+});
+
+describe('GET /api/agents/:reporterName/inbox rejected versions', () => {
+  it('carries the first 20 of more than 20 stored problems and still answers 200', async () => {
+    const problems = Array.from({ length: 25 }, (_, index) => ({
+      code: 'hash-mismatch',
+      message: `Problem ${index}`,
+    }));
+    await world.arranged.settled({
+      principalId: world.served.benchPrincipal(),
+      problems,
+    });
+
+    const response = await world.inbox.fetch({
+      authorization: world.served.benchKey(),
+    });
+    const [item] = agentInboxSchema.parse(response.body).items;
+
+    expect(response.statusCode).toBe(200);
+    expect(item?.envelope.kind).toBe('artifact.status');
+    expect(
+      item?.envelope.kind === 'artifact.status'
+        ? item.envelope.payload.problems
+        : [],
+    ).toEqual(problems.slice(0, 20));
   });
 });
 
@@ -127,6 +154,45 @@ describe('POST /api/agents/:reporterName/inbox/ack delivery', () => {
       `${artifactId}.v1.status.json`,
       `${kept.id}.comment.json`,
     ]);
+  });
+});
+
+describe('POST /api/agents/:reporterName/inbox/ack beyond the fetch window', () => {
+  it('delivers the newest of 101 waiting verdicts, and ignores another principal’s', async () => {
+    const settled = [];
+    for (let count = 0; count < 101; count += 1) {
+      world.later();
+      settled.push(
+        await world.arranged.settled({
+          principalId: world.served.benchPrincipal(),
+          problems: null,
+        }),
+      );
+    }
+    const newest = settled[100];
+    const theirs = await world.arranged.acceptedFor({
+      principalId: world.grace.principalId,
+      userId: world.grace.userId,
+    });
+
+    const ack = await world.inbox.acknowledgeAsBench([
+      newest?.statusId ?? '',
+      theirs.statusId,
+    ]);
+
+    expect(ack.body).toEqual({
+      delivered: [newest?.statusId],
+      ignoredIds: [theirs.statusId],
+    });
+    const items = await world.inbox.items();
+    expect(items.map(({ envelope }) => envelope.id)).not.toContain(
+      newest?.statusId,
+    );
+    expect(
+      (await world.inbox.items(world.grace.key)).map(
+        ({ envelope }) => envelope.id,
+      ),
+    ).toEqual([theirs.statusId]);
   });
 });
 

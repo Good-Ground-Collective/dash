@@ -2,6 +2,7 @@ import type {
   ArtifactHistory,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusKey,
   ArtifactStatusRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
@@ -11,6 +12,7 @@ import type {
   RecordVersionResult,
   SettleVersionResult,
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { ArtifactMoves } from '#src/artifacts/__tests__/support/artifact-moves.ts';
 
 /** Artifacts and their versions held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifacts implements Artifacts {
@@ -70,7 +72,7 @@ export class InMemoryArtifacts implements Artifacts {
     }
 
     const now = new Date();
-    const artifact = InMemoryArtifacts.moved(props, existing, now);
+    const artifact = ArtifactMoves.of(props, existing, now);
     this.artifacts.set(artifact.id, artifact);
     const version: ArtifactVersionRecord = {
       id: props.versionId,
@@ -163,6 +165,16 @@ export class InMemoryArtifacts implements Artifacts {
               },
             ];
       });
+  }
+
+  async undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]> {
+    const waiting = await this.undeliveredStatuses({
+      ...props,
+      limit: Number.MAX_SAFE_INTEGER,
+    });
+    return waiting.map(({ versionId, state }) => ({ versionId, state }));
   }
 
   async markStatusesDelivered(props: {
@@ -282,40 +294,5 @@ export class InMemoryArtifacts implements Artifacts {
     const version = { ...existing, ...set };
     this.versionRecords[index] = version;
     return { outcome: 'settled', version };
-  }
-
-  /** The artifact once `props` is recorded: new, moved to a higher version, or as it was for an older one. */
-  private static moved(
-    props: ArtifactVersionInput,
-    existing: ArtifactRecord | undefined,
-    now: Date,
-  ): ArtifactRecord {
-    if (existing === undefined) {
-      return {
-        id: props.artifactId,
-        principalId: props.principalId,
-        sessionId: props.sessionId,
-        agentId: props.agentId,
-        questionId: props.questionId,
-        title: props.title,
-        kind: props.kind,
-        links: props.links,
-        latestVersion: props.version,
-        createdAt: now,
-        updatedAt: now,
-      };
-    }
-    if (props.version <= existing.latestVersion) {
-      return existing;
-    }
-    return {
-      ...existing,
-      title: props.title,
-      kind: props.kind,
-      links: props.links,
-      latestVersion: props.version,
-      questionId: props.questionId ?? existing.questionId,
-      updatedAt: now,
-    };
   }
 }

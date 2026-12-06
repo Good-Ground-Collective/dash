@@ -7,12 +7,14 @@ import type {
   ArtifactLinks,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusKey,
   ArtifactStatusRecord,
   ArtifactVariant,
   ArtifactVersionRecord,
   ArtifactWidth,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
+import { ArtifactStatuses } from '#src/artifacts/repositories/artifacts/artifact-statuses.ts';
 import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -85,6 +87,10 @@ export interface Artifacts {
     principalId: string;
     limit: number;
   }): Promise<ArtifactStatusRecord[]>;
+  /** The keys of every verdict on the principal's settled versions that has not been delivered, with no limit, so a verdict can be found by the envelope id made from its key. It changes nothing. */
+  undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]>;
   /** Marks the verdicts on the principal's settled versions among `versionIds` as delivered, and answers the ids it marked. A version that is not the principal's, is pending, or was delivered already is left out. */
   markStatusesDelivered(props: {
     principalId: string;
@@ -190,29 +196,19 @@ export class DrizzleArtifacts implements Artifacts {
     principalId: string;
     limit: number;
   }): Promise<ArtifactStatusRecord[]> {
-    const rows = await this.database.orm
-      .select({
-        version: artifactVersionTable,
-        sessionId: artifactTable.sessionId,
-      })
-      .from(artifactVersionTable)
-      .innerJoin(
-        artifactTable,
-        eq(artifactTable.id, artifactVersionTable.artifactId),
-      )
-      .where(
-        and(
-          eq(artifactTable.serviceProfileId, props.principalId),
-          ne(artifactVersionTable.status, 'pending'),
-          isNull(artifactVersionTable.statusDeliveredAt),
-        ),
-      )
-      .orderBy(
-        asc(artifactVersionTable.createdAt),
-        asc(artifactVersionTable.id),
-      )
-      .limit(props.limit);
-    return rows.map((row) => ArtifactRows.status(row));
+    return ArtifactStatuses.undelivered({
+      executor: this.database.orm,
+      ...props,
+    });
+  }
+
+  async undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]> {
+    return ArtifactStatuses.undeliveredKeys({
+      executor: this.database.orm,
+      ...props,
+    });
   }
 
   async markStatusesDelivered(props: {

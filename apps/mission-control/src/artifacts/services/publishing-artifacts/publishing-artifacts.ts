@@ -4,6 +4,7 @@ import type {
   ArtifactHistory,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusKey,
   ArtifactStatusRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
@@ -91,6 +92,12 @@ export class PublishingArtifacts implements Artifacts {
     limit: number;
   }): Promise<ArtifactStatusRecord[]> {
     return this.artifacts.undeliveredStatuses(props);
+  }
+
+  undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]> {
+    return this.artifacts.undeliveredStatusKeys(props);
   }
 
   markStatusesDelivered(props: {

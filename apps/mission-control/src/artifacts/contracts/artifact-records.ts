@@ -70,6 +70,12 @@ export interface ArtifactStatusRecord {
   reportedAt: Date;
 }
 
+/** What identifies a verdict: the version and the state it settled in, which is all its envelope id is made from. */
+export type ArtifactStatusKey = Pick<
+  ArtifactStatusRecord,
+  'versionId' | 'state'
+>;
+
 /** An artifact with every version recorded for it, oldest first. */
 export interface ArtifactHistory {
   artifact: ArtifactRecord;
