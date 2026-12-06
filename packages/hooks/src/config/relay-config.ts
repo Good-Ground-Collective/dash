@@ -158,6 +158,16 @@ export class RelayConfig {
     return `${this.answersUrl}/ack`;
   }
 
+  /** Where the stop requests made in Dash wait for this reporter to fetch them. */
+  get stopsUrl(): string {
+    return `${this.mailboxUrl}/stops`;
+  }
+
+  /** Where the reporter acknowledges the stop requests it has written to an inbox. */
+  get stopsAckUrl(): string {
+    return `${this.stopsUrl}/ack`;
+  }
+
   /** Where mission status snapshots are reported. */
   get missionsUrl(): string {
     return `${this.reporterUrl}/missions`;

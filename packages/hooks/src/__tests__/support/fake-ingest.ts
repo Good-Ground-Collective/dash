@@ -10,6 +10,7 @@ import { z } from 'zod';
 
 import { FakeMissionsRoute } from '#src/__tests__/support/fake-missions/fake-missions-route.js';
 import { FakePresenceRoute } from '#src/__tests__/support/fake-presence/fake-presence-route.js';
+import { FakeStopsRoute } from '#src/__tests__/support/fake-stops/fake-stops-route.js';
 
 const batchSchema = z.object({
   heartbeats: z.array(
@@ -49,6 +50,7 @@ export class FakeIngest {
   readonly ackBatches: string[][] = [];
   readonly presenceRoute = new FakePresenceRoute();
   readonly missionsRoute = new FakeMissionsRoute();
+  readonly stopsRoute = new FakeStopsRoute();
   mailboxStatus: number | undefined;
   /** Mailbox requests with a body over this many bytes get a 413, as Mission Control's body limit does. */
   mailboxBodyLimit: number | undefined;
@@ -208,17 +210,15 @@ export class FakeIngest {
       .end(JSON.stringify({ results }));
   }
 
-  private routeByUrl(
-    url: string | undefined,
-    base: string,
-  ): FakePresenceRoute | FakeMissionsRoute | undefined {
+  private routeByUrl(url: string | undefined, base: string) {
+    const stops = [`${base}/mailbox/stops`, `${base}/mailbox/stops/ack`];
     if (url === `${base}/presence`) {
       return this.presenceRoute;
     }
     if (url === `${base}/missions`) {
       return this.missionsRoute;
     }
-    return undefined;
+    return stops.includes(url ?? '') ? this.stopsRoute : undefined;
   }
 
   private authenticate(

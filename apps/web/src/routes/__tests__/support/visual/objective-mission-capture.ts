@@ -1,0 +1,106 @@
+import { type APIResponse, expect, type Locator } from '@playwright/test';
+import { desktop, phone } from '#support/layout/tap-targets.ts';
+import type { CaptureProps } from './capture-props.ts';
+import { ScreenShot } from './screen-shot.ts';
+
+/** An epic's detail page with no mission, with a running mission, and with a mission waiting on the viewer, each on desktop and a phone. */
+export class ObjectiveMissionCapture {
+  static async capture(props: CaptureProps): Promise<void> {
+    const { page, testInfo, missionControl } = props;
+    const shoot = async (view: string) =>
+      ScreenShot.attach({
+        page,
+        name: `objective-mission-${view}-${props.name}.png`,
+        testInfo,
+      });
+    const post = async (path: string) =>
+      page.request.post(`${missionControl}${path}`);
+    const heading = page.getByRole('heading', {
+      level: 1,
+      name: 'Sign-in with passkeys',
+    });
+
+    await post('/objectives/__stub/scenario?name=populated');
+    await post('/api/needs-you/__stub/scenario?name=boundary');
+    for (const [scenario, label] of [
+      ['none', 'no-mission'],
+      ['running', 'running'],
+      ['waiting', 'waiting'],
+    ] as const) {
+      await post(`/objectives/__stub/mission?name=${scenario}`);
+      for (const [size, view] of [
+        [desktop, 'desktop'],
+        [phone, '390'],
+      ] as const) {
+        await page.setViewportSize(size);
+        await page.goto('/objectives/E_passkeys');
+        await expect(heading).toBeVisible();
+        if (scenario !== 'none') {
+          await expect(
+            page.getByRole('region', { name: 'Mission' }),
+          ).toBeVisible();
+        }
+        if (scenario === 'waiting') {
+          await expect(
+            page.getByRole('button', { name: 'Answer' }),
+          ).toBeVisible();
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await shoot(`${label}-${view}`);
+      }
+    }
+    await ObjectiveMissionCapture.captureStop({
+      ...props,
+      post,
+      heading,
+    });
+    await post('/api/needs-you/__stub/scenario?name=empty');
+    await page.setViewportSize(desktop);
+  }
+
+  private static async captureStop(props: {
+    page: CaptureProps['page'];
+    testInfo: CaptureProps['testInfo'];
+    name: string;
+    post: (path: string) => Promise<APIResponse>;
+    heading: Locator;
+  }): Promise<void> {
+    const { page, testInfo, post, heading } = props;
+    const panel = page.getByRole('region', { name: 'Mission' });
+    const shoot = async (view: string) =>
+      ScreenShot.attachPart({
+        part: panel.locator('header').first(),
+        name: `objective-mission-${view}-${props.name}.png`,
+        testInfo,
+      });
+
+    await post('/objectives/__stub/mission?name=running');
+    for (const [size, view] of [
+      [desktop, 'desktop'],
+      [phone, '390'],
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.goto('/objectives/E_passkeys');
+      await expect(heading).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-before-${view}`);
+
+      await panel.locator('summary', { hasText: 'Stop mission' }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-confirm-${view}`);
+
+      await panel.getByRole('button', { name: 'Ask it to stop' }).click();
+      await expect(panel.getByRole('status')).toHaveText('Stop requested');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-requested-${view}`);
+
+      await post('/objectives/__stub/mission-stop-delivered');
+      await page.goto('/objectives/E_passkeys');
+      await expect(panel.getByRole('status')).toHaveText('Stop delivered');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-delivered-${view}`);
+
+      await post('/objectives/__stub/mission?name=running');
+    }
+  }
+}

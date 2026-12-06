@@ -13,6 +13,7 @@ COPY . .
 RUN --mount=type=secret,id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN,required=true \
     echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$HOME/.npmrc" \
     && pnpm install --frozen-lockfile --prefer-offline --filter '@dash/web...' \
+    && pnpm --filter '@dash/web^...' run build \
     && pnpm --filter @dash/web build \
     && pnpm --filter @dash/web deploy --prod --legacy --prefer-offline /srv/web \
     && rm "$HOME/.npmrc"

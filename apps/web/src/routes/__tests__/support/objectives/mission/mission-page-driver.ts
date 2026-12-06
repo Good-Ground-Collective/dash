@@ -1,0 +1,51 @@
+import type { Locator, Page } from '@playwright/test';
+
+/** The page of the epic the stub's mission runs over. */
+export const missionEpicPath = '/objectives/E_passkeys';
+
+/** The Mission panel on an epic's Objective page, and the stub's mission behind it, as the person sees and sets them. */
+export class MissionPageDriver {
+  private readonly page: Page;
+  private readonly missionControl: string;
+
+  constructor(props: { page: Page; missionControl: string }) {
+    this.page = props.page;
+    this.missionControl = props.missionControl;
+  }
+
+  panel(): Locator {
+    return this.page.locator('[data-part="objective-mission"]');
+  }
+
+  region(): Locator {
+    return this.page.getByRole('region', { name: 'Mission' });
+  }
+
+  async setMission(name: string): Promise<void> {
+    await this.post(`/objectives/__stub/mission?name=${name}`);
+  }
+
+  async announceUpdate(): Promise<void> {
+    await this.post('/objectives/__stub/mission-updated');
+  }
+
+  async deliverStop(): Promise<void> {
+    await this.post('/objectives/__stub/mission-stop-delivered');
+  }
+
+  async setQuestions(name: string): Promise<void> {
+    await this.post(`/api/needs-you/__stub/scenario?name=${name}`);
+  }
+
+  async horizontalOverflow(): Promise<number> {
+    return this.page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  }
+
+  private async post(path: string): Promise<void> {
+    await this.page.request.post(`${this.missionControl}${path}`);
+  }
+}

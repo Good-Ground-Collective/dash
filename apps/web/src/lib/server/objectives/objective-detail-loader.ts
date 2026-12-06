@@ -5,6 +5,8 @@ import type {
   InitiativeObjective,
 } from '#lib/api/objectives-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import { HttpObjectives } from '#lib/api/objectives.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
 import {
@@ -36,6 +38,8 @@ export type ObjectiveDetailState =
 
 export interface ObjectiveDetailPageData {
   detail: ObjectiveDetailState;
+  /** The latest mission over an epic. `null` for an initiative, an epic no mission has run over, or a read that failed. */
+  mission: ObjectiveMissionReport | null;
 }
 
 /** Finds one objective for its page among the objectives Mission Control already sends. A failed read never fails the page. */
@@ -47,11 +51,13 @@ export interface ObjectiveDetailLoader {
 }
 
 export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoader {
+  private readonly apiBaseUrl: string;
   private readonly reads: ObjectivePageReads;
 
   constructor(props: ObjectiveDetailLoaderProps) {
+    this.apiBaseUrl = objectiveDetailLoaderPropsSchema.parse(props).apiBaseUrl;
     this.reads = new MissionControlObjectivePageReads({
-      apiBaseUrl: objectiveDetailLoaderPropsSchema.parse(props).apiBaseUrl,
+      apiBaseUrl: this.apiBaseUrl,
     });
   }
 
@@ -68,14 +74,39 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const id = event.params['id'];
     if (id === undefined) error(404, notAnObjective);
 
-    const read = await this.reads.everyObjective(event);
-    if (read.status === 'failed') return { detail: { status: 'failed' } };
+    const [read, mission] = await Promise.all([
+      this.reads.everyObjective(event),
+      this.mission(event, id),
+    ]);
+    if (read.status === 'failed') {
+      return { detail: { status: 'failed' }, mission: null };
+    }
 
     const objective = ObjectiveDetail.find({
       initiatives: read.objectives.initiatives,
       id,
     });
     if (objective === null) error(404, notAnObjective);
-    return { detail: { status: 'loaded', objective } };
+    return {
+      detail: { status: 'loaded', objective },
+      mission: 'epics' in objective ? null : mission,
+    };
   };
+
+  private async mission(
+    event: ObjectiveDetailPageEvent,
+    id: string,
+  ): Promise<ObjectiveMissionReport | null> {
+    try {
+      return await new HttpObjectives({
+        baseUrl: this.apiBaseUrl,
+        fetch: event.fetch,
+      }).mission({ id });
+    } catch (error) {
+      console.warn(
+        `Mission Control did not send the mission over ${id}: ${String(error)}`,
+      );
+      return null;
+    }
+  }
 }
