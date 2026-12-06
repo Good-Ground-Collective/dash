@@ -317,14 +317,28 @@ func TestServeMovesWhenTheOldHostAnswersAMovedRouteStatus(t *testing.T) {
 	for _, code := range []int{http.StatusNotFound, http.StatusMisdirectedRequest, http.StatusBadGateway} {
 		t.Run(http.StatusText(code), func(t *testing.T) {
 			server := newServer(t, dashtest.Options{})
-			net := newNetwork(server, never)
+			net := newNetwork(server, func(attempt int) bool { return attempt >= 2 })
 			net.setOldHostCode(code)
 			b := pairedAt(t, dash.LegacyAPIURL, net)
+			b.daemon.Timing = sampling.Timing{MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond}
 
-			err := serveThroughMove(t, b, net, func() {})
+			served := make(chan error, 1)
+			go func() { served <- b.daemon.Serve(t.Context()) }()
 
+			var err error
+			select {
+			case err = <-served:
+			case <-time.After(20 * time.Second):
+				t.Fatalf("Serve() did not exit after a %d from the old host", code)
+			}
 			if !errors.Is(err, command.ErrMovedAddress) {
 				t.Fatalf("Serve() = %v after a %d from the old host, want ErrMovedAddress", err, code)
+			}
+			if got := net.count(func(r sentRequest) bool { return r.host == oldHost }); got == 0 {
+				t.Errorf("requests to the old host = 0, want the one answered %d before the probe", code)
+			}
+			if got := net.probeCount(); got != 2 {
+				t.Errorf("probes = %d, want 2 (the start and one after the %d)", got, code)
 			}
 			if got := savedSettings(t, b).APIURL; got != dash.CurrentAPIURL {
 				t.Errorf("saved API URL = %q, want %q", got, dash.CurrentAPIURL)
