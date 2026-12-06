@@ -26,11 +26,14 @@
       onclick={ontoggle}
     >
       <span class="chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
-      <span class="text">
-        <span class="title">{row.title}</span>
-        <ObjectiveBadges {row} />
-      </span>
+      <span class="visually-hidden">{open ? 'Hide' : 'Show'} {row.title}</span>
     </button>
+    <span class="text">
+      <a class="title" href={`/objectives/${encodeURIComponent(row.id)}`}>
+        {row.title}
+      </a>
+      <ObjectiveBadges {row} />
+    </span>
     <ProgressRing ring={row.ring} size="epic" quiet={row.status !== 'active'} />
     <OverlayMenu
       id={row.id}
@@ -78,11 +81,11 @@
   }
 
   .toggle {
+    position: relative;
     display: grid;
     align-self: stretch;
-    grid-column: 1 / 3;
-    grid-template-columns: subgrid;
-    align-items: start;
+    grid-column: 1;
+    align-items: center;
     min-width: 0;
     min-height: var(--touch-target);
     padding: 0;
@@ -92,8 +95,10 @@
     cursor: pointer;
   }
 
-  .toggle:hover .title {
-    text-decoration: underline;
+  .toggle::after {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--column-gap) * -1) 0 calc(var(--density-row-inline) * -1);
   }
 
   .chevron {
@@ -105,6 +110,7 @@
 
   .text {
     display: grid;
+    grid-column: 2;
     align-self: center;
     gap: var(--space-1);
     min-width: 0;
@@ -119,6 +125,12 @@
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: var(--font-weight-medium);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .title:hover {
+    text-decoration: underline;
   }
 
   @media (width > 30rem) {
@@ -175,6 +187,7 @@
   }
 
   @media (width < 40rem) {
+    .title,
     a.line {
       display: flex;
       align-items: center;

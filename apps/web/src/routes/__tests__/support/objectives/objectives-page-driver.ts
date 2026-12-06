@@ -56,6 +56,11 @@ export class ObjectivesPageDriver {
     return this.main().getByRole('button').filter({ hasText: title });
   }
 
+  /** The whole epic row: its title link, pills and toggle. */
+  epicRow(title: string): Locator {
+    return this.main().locator('li.epic').filter({ hasText: title });
+  }
+
   filterButton(): Locator {
     return this.main().getByRole('button', { name: /^Filter/u });
   }
