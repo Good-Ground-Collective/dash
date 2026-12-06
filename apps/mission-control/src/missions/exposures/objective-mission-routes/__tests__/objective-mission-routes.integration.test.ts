@@ -97,6 +97,7 @@ describe('GET /objectives/:id/mission matching', () => {
           repository: 'example/widgets',
           reportedAt: '2026-12-05T10:00:00.000Z',
           status: report.payload.status,
+          stop: null,
         },
       },
     });

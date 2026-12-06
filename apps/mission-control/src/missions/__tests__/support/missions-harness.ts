@@ -20,6 +20,11 @@ import {
   MissionStatusFixtures,
 } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { InMemoryMissionStatuses } from '#src/missions/__tests__/support/in-memory-mission-statuses.ts';
+import { InMemoryMissionStops } from '#src/missions/__tests__/support/in-memory-mission-stops.ts';
+import {
+  type MissionStopRequestResponse,
+  missionStopRequestResponseSchema,
+} from '#src/missions/contracts/mission-stop.ts';
 import { MissionsModule } from '#src/missions/module.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -29,6 +34,7 @@ const responseBodySchema = z.record(z.string(), z.json());
 const missionsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   statuses: z.instanceof(InMemoryMissionStatuses),
+  stops: z.instanceof(InMemoryMissionStops),
   records: z.instanceof(InMemoryObjectiveRecords),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   app: z.custom<ZodFastifyInstance>(),
@@ -63,6 +69,7 @@ class FailingLiveEvents implements LiveEvents {
 export class MissionsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly statuses: InMemoryMissionStatuses;
+  readonly stops: InMemoryMissionStops;
   readonly records: InMemoryObjectiveRecords;
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
@@ -72,6 +79,7 @@ export class MissionsHarness {
     const parsed = missionsHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
     this.statuses = parsed.statuses;
+    this.stops = parsed.stops;
     this.records = parsed.records;
     this.published = parsed.published;
     this.app = parsed.app;
@@ -182,6 +190,82 @@ export class MissionsHarness {
     };
   }
 
+  /** Posts to `/objectives/:id/mission/stop` from the web origin, signed in with `cookie` unless it is `null`, with `headers` laid over. */
+  async requestStop(props: {
+    id: string;
+    cookie?: string | null;
+    headers?: Record<string, string>;
+  }): Promise<MissionReportResponse> {
+    const cookie = props.cookie === undefined ? this.cookie : props.cookie;
+    const headers =
+      cookie === null
+        ? { origin: harnessWebOrigin }
+        : { origin: harnessWebOrigin, cookie };
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/objectives/${props.id}/mission/stop`,
+      headers: { ...headers, ...props.headers },
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
+  /** Reports a snapshot for `example/widgets` epic 662 through the route with `authorization`, as bench `studio-mac`; with `complete`, the mission is complete. */
+  async reportMission(props: {
+    authorization: string;
+    complete?: boolean;
+  }): Promise<void> {
+    const message = MissionStatusFixtures.message();
+    message.payload.status.complete = props.complete ?? false;
+    const response = await this.report({
+      reporterName: 'studio-mac',
+      authorization: props.authorization,
+      body: message,
+    });
+    if (response.statusCode !== 200) {
+      throw new Error(`The report answered ${String(response.statusCode)}`);
+    }
+  }
+
+  /** Gets `/api/agents/:reporterName/mailbox/stops` with `authorization`. */
+  async fetchStops(props: {
+    reporterName: string;
+    authorization: string;
+  }): Promise<MissionReportResponse> {
+    const response = await this.app.inject({
+      method: 'GET',
+      url: `/api/agents/${props.reporterName}/mailbox/stops`,
+      headers: { authorization: props.authorization },
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
+  /** Posts `stopIds` to `/api/agents/:reporterName/mailbox/stops/ack` with `authorization`. */
+  async acknowledgeStops(props: {
+    reporterName: string;
+    authorization: string;
+    stopIds: string[];
+  }): Promise<MissionReportResponse> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/api/agents/${props.reporterName}/mailbox/stops/ack`,
+      headers: {
+        'content-type': 'application/json',
+        authorization: props.authorization,
+      },
+      payload: JSON.stringify({ stopIds: props.stopIds }),
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
   /** The signed-in person who owns the keys `keyFor` creates by default. */
   ownerId(): string {
     return this.accounts.personIdOf({ email: 'ada@example.com' });
@@ -196,12 +280,20 @@ export class MissionsHarness {
     await this.app.close();
   }
 
+  /** The stop a `requestStop` answer carries. */
+  static stopOf(
+    response: MissionReportResponse,
+  ): MissionStopRequestResponse['stop'] {
+    return missionStopRequestResponseSchema.parse(response.body).stop;
+  }
+
   /** Starts Mission Control; with `failingLiveEvents`, every publish throws. */
   static async start(
     props: { failingLiveEvents?: boolean } = {},
   ): Promise<MissionsHarness> {
     const accounts = new ServiceAccountHarness();
     const statuses = new InMemoryMissionStatuses();
+    const stops = new InMemoryMissionStops();
     const records = new InMemoryObjectiveRecords();
     const published: LiveEvent[] = [];
     const recording = new InProcessLiveEvents();
@@ -221,6 +313,7 @@ export class MissionsHarness {
           authentication: accounts.auth.agentAuthentication,
           identity: accounts.auth.identity,
           statuses,
+          stops,
           objectives: records,
           principals: accounts.repository,
           liveEvents,
@@ -230,6 +323,7 @@ export class MissionsHarness {
     return new MissionsHarness({
       accounts,
       statuses,
+      stops,
       records,
       published,
       app,

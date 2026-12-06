@@ -1,0 +1,98 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  type AgentStop,
+  agentStop,
+} from '@good-ground-collective/agentic-communication-standards';
+import { z } from 'zod';
+
+import type { MissionStopRequestResponse } from '#src/missions/contracts/mission-stop.ts';
+import {
+  MissionCompleteError,
+  MissionNotFoundError,
+} from '#src/missions/errors.ts';
+import type { MissionStopRepository } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
+import type { MissionUpdates } from '#src/missions/services/mission-updates/mission-updates.ts';
+import type { ObjectiveMissions } from '#src/missions/services/objective-missions/objective-missions.ts';
+
+const storedMissionStopRequestsPropsSchema = z.object({
+  missions: z.custom<Pick<ObjectiveMissions, 'latestRecord'>>(),
+  stops: z.custom<Pick<MissionStopRepository, 'request'>>(),
+  updates: z.custom<MissionUpdates>(),
+});
+
+export interface MissionStopRequests {
+  /** Queues an `agent.stop` for the session of the latest mission over `userId`'s objective `objectiveId`, addressed to the key that reported it, and answers it; while one is pending for that key and session, answers that one and queues nothing. Throws `ObjectiveNotFoundError` for an objective the person has not got, `MissionNotFoundError` when no mission has reported over it, and `MissionCompleteError` when the mission is complete. */
+  request(props: {
+    userId: string;
+    objectiveId: string;
+  }): Promise<MissionStopRequestResponse>;
+}
+
+/** Stores stop requests and, once a new one has committed, announces `mission.updated` to the person who asked. */
+export class StoredMissionStopRequests implements MissionStopRequests {
+  private readonly missions: Pick<ObjectiveMissions, 'latestRecord'>;
+  private readonly stops: Pick<MissionStopRepository, 'request'>;
+  private readonly updates: MissionUpdates;
+
+  constructor(props: z.input<typeof storedMissionStopRequestsPropsSchema>) {
+    const parsed = storedMissionStopRequestsPropsSchema.parse(props);
+    this.missions = parsed.missions;
+    this.stops = parsed.stops;
+    this.updates = parsed.updates;
+  }
+
+  async request(props: {
+    userId: string;
+    objectiveId: string;
+  }): Promise<MissionStopRequestResponse> {
+    const mission = await this.missions.latestRecord(props);
+    if (mission === null) {
+      throw new MissionNotFoundError();
+    }
+    if (mission.message.payload.status.complete) {
+      throw new MissionCompleteError();
+    }
+
+    const message = StoredMissionStopRequests.envelope({
+      sessionId: mission.sessionId,
+    });
+    const result = await this.stops.request({
+      id: message.id,
+      sessionId: mission.sessionId,
+      reportedBy: mission.reportedBy,
+      requestedByUserId: props.userId,
+      repository: mission.repository,
+      scopeKind: mission.scopeKind,
+      scopeId: mission.scopeId,
+      message,
+      requestedAt: new Date(message.emittedAt),
+    });
+    if (result.kind === 'requested') {
+      this.updates.announce({
+        userId: props.userId,
+        repository: mission.repository,
+        scopeKind: mission.scopeKind,
+        scopeId: mission.scopeId,
+        what: 'a requested mission stop',
+      });
+    }
+    return {
+      stop: {
+        id: result.stop.id,
+        requestedAt: result.stop.requestedAt.toISOString(),
+      },
+    };
+  }
+
+  /** The `agent.stop` for the whole session, with a fresh id and the current UTC time. */
+  private static envelope(props: { sessionId: string }): AgentStop {
+    return agentStop.schema.parse({
+      schemaVersion: agentStop.version,
+      kind: agentStop.kind,
+      id: randomUUID(),
+      emittedAt: new Date().toISOString(),
+      payload: { sessionId: props.sessionId },
+    });
+  }
+}

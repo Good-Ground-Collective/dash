@@ -18,8 +18,9 @@ const objectiveMissionRoutesPropsSchema = z.object({
 
 /**
  * `GET /objectives/:id/mission`, for a signed-in person: the latest mission snapshot of one of
- * their objectives, or `{ mission: null }` when none has reported. It answers 401 without a
- * session and 404 for an objective the person cannot see.
+ * their objectives with the latest stop asked for over its session, or `{ mission: null }` when
+ * none has reported. It answers 401 without a session and 404 for an objective the person cannot
+ * see.
  */
 export class ObjectiveMissionRoutes {
   private readonly person: SignedInPerson;
