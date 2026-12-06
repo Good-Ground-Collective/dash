@@ -1,5 +1,6 @@
 import {
   agentAnswer,
+  agentArtifact,
   agentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
@@ -12,21 +13,65 @@ import { agentHeartbeatIssueSchema } from '#src/agents/contracts/agent-heartbeat
  */
 export const maxMailboxMessages = 100;
 
-/** An `agent.question` whose recommended label is, for every question, one of that question's options. */
-export const mailboxQuestionSchema = agentQuestion.schema.refine(
-  ({ payload }) =>
-    payload.questions.every(
-      ({ recommended, options }) =>
-        recommended === undefined ||
-        options.some(({ label }) => label === recommended),
-    ),
-  {
-    path: ['payload', 'questions'],
-    message: 'A recommended label must be one of the question’s options.',
-  },
-);
+/** An `agent.question` whose recommended label is, for every question, one of that question's options, whose artifacts are listed once each, and whose option variants name a listed artifact. */
+export const mailboxQuestionSchema = agentQuestion.schema
+  .refine(
+    ({ payload }) =>
+      payload.questions.every(
+        ({ recommended, options }) =>
+          recommended === undefined ||
+          options.some(({ label }) => label === recommended),
+      ),
+    {
+      path: ['payload', 'questions'],
+      message: 'A recommended label must be one of the question’s options.',
+    },
+  )
+  .refine(
+    ({ payload }) =>
+      new Set(payload.artifacts?.map(({ artifactId }) => artifactId)).size ===
+      (payload.artifacts?.length ?? 0),
+    {
+      path: ['payload', 'artifacts'],
+      message: 'An artifact may be listed once.',
+    },
+  )
+  .refine(
+    ({ payload }) =>
+      payload.questions.every(({ options }) =>
+        options.every(
+          ({ variant }) =>
+            variant === undefined ||
+            payload.artifacts?.some(
+              ({ artifactId }) => artifactId === variant.artifactId,
+            ) === true,
+        ),
+      ),
+    {
+      path: ['payload', 'questions'],
+      message: 'An option variant must name an artifact listed in `artifacts`.',
+    },
+  );
 
 export type MailboxQuestion = z.output<typeof mailboxQuestionSchema>;
+
+/** An `agent.artifact` whose widths are distinct and whose variant keys are unique. */
+export const mailboxArtifactSchema = agentArtifact.schema
+  .refine(
+    ({ payload }) => new Set(payload.widths).size === payload.widths.length,
+    { path: ['payload', 'widths'], message: 'Widths must be distinct.' },
+  )
+  .refine(
+    ({ payload }) =>
+      new Set(payload.variants.map(({ key }) => key)).size ===
+      payload.variants.length,
+    {
+      path: ['payload', 'variants'],
+      message: 'Variant keys must be unique within the artifact.',
+    },
+  );
+
+export type MailboxArtifact = z.output<typeof mailboxArtifactSchema>;
 
 /** An `agent.answer` an agent sends: the question was answered in the terminal or withdrawn. An answer given in Dash travels the other way, and `cancelled` is Dash's to give. */
 export const mailboxAnswerSchema = agentAnswer.schema.extend({
@@ -41,14 +86,15 @@ export type MailboxAnswer = z.output<typeof mailboxAnswerSchema>;
 export const mailboxInvalidReasonSchema = z
   .enum(['malformed', 'unknown-kind', 'unknown-question', 'id-in-use'])
   .describe(
-    '`malformed` is not a valid `agent.question` or an `agent.answer` an agent may send, `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, and `id-in-use` is a question id another key already stored.',
+    '`malformed` is not a valid `agent.question`, `agent.artifact` or an `agent.answer` an agent may send, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, and `id-in-use` is a question or artifact id another key already stored.',
   );
 
 export type MailboxInvalidReason = z.infer<typeof mailboxInvalidReasonSchema>;
 
-/** One envelope of a batch, sorted into a question to store, an answer to apply, or the reason it can't be. */
+/** One envelope of a batch, sorted into a question to store, an artifact to take in, an answer to apply, or the reason it can't be. */
 export type MailboxItem =
   | { valid: true; kind: 'question'; message: MailboxQuestion }
+  | { valid: true; kind: 'artifact'; message: MailboxArtifact }
   | { valid: true; kind: 'answer'; message: MailboxAnswer }
   | {
       valid: false;
@@ -87,6 +133,12 @@ const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
       ? { valid: true, kind: 'answer', message: parsed.data }
       : MailboxMalformed.item(parsed.error);
   }
+  if (kind.data.kind === agentArtifact.kind) {
+    const parsed = mailboxArtifactSchema.safeParse(envelope);
+    return parsed.success
+      ? { valid: true, kind: 'artifact', message: parsed.data }
+      : MailboxMalformed.item(parsed.error);
+  }
   if (kind.data.kind !== agentQuestion.kind) {
     return { valid: false, reason: 'unknown-kind', issues: [] };
   }
@@ -107,7 +159,7 @@ export const mailboxBatchSchema = z.object({
     ),
 });
 
-export const mailboxResultSchema = z.discriminatedUnion('outcome', [
+const questionResultSchema = z.discriminatedUnion('outcome', [
   z
     .object({ outcome: z.literal('created'), questionId: z.uuid() })
     .describe(
@@ -127,7 +179,43 @@ export const mailboxResultSchema = z.discriminatedUnion('outcome', [
     .describe('Nothing was stored.'),
 ]);
 
+const artifactResultSchema = z
+  .object({
+    outcome: z.enum(['created', 'duplicate']),
+    artifactId: z.uuid(),
+    version: z.number().int(),
+    status: z
+      .enum(['pending', 'accepted', 'rejected'])
+      .describe(
+        'Where the version stands. `rejected` carries its problems to the agent as an `artifact.status` in its inbox.',
+      ),
+  })
+  .describe(
+    'An `agent.artifact` stored for the first time, or one this key already stored.',
+  );
+
+export const mailboxResultSchema = z.union([
+  questionResultSchema,
+  artifactResultSchema,
+]);
+
 export type MailboxResult = z.infer<typeof mailboxResultSchema>;
+
+/** Answered with a 409 when content or an artifact the batch needs has not arrived, so the sender keeps its files and tries again; nothing about the batch is wrong. */
+export const mailboxMissingSchema = z.object({
+  statusCode: z.literal(409),
+  code: z.literal('ARTIFACT_CONTENT_MISSING'),
+  error: z.literal('Conflict'),
+  message: z.string(),
+  hashes: z
+    .array(z.string())
+    .describe('The sha256 of content that was not uploaded for this key.'),
+  artifactIds: z
+    .array(z.uuid())
+    .describe(
+      'The artifacts a question names that have not arrived for this key.',
+    ),
+});
 
 export const mailboxResultsSchema = z.object({
   results: z

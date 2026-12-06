@@ -112,3 +112,18 @@ export class AnswerTooManyLabelsError extends Error {
     super(`“${props.question}” takes one option, not several.`);
   }
 }
+
+/** A batch needs content or an artifact that has not arrived yet. The mailbox route answers it with a 409 that lists them, and the sender keeps its files and tries again. */
+export class MailboxContentMissingError extends Error {
+  override name = 'MailboxContentMissingError';
+  readonly hashes: string[];
+  readonly artifactIds: string[];
+
+  constructor(props: { hashes: string[]; artifactIds: string[] }) {
+    super(
+      'Content or artifacts this batch needs have not arrived. Upload the content, send the artifacts, and send the batch again.',
+    );
+    this.hashes = props.hashes;
+    this.artifactIds = props.artifactIds;
+  }
+}

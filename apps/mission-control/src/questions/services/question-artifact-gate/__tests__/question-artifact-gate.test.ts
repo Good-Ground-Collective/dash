@@ -1,0 +1,222 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
+
+let world: ArtifactGateWorld;
+
+beforeEach(async () => {
+  world = await ArtifactGateWorld.inMemory();
+});
+
+describe('a question held for artifacts still being checked', () => {
+  it('stays unseen while an artifact is pending', async () => {
+    const questionId = await world.hold([await world.pending()]);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'open',
+      needsYouItemId: null,
+    });
+    expect(world.published).toEqual([]);
+  });
+
+  it('is left alone once the question has been closed some other way', async () => {
+    const pending = await world.pending();
+    const questionId = await world.hold([pending]);
+    await world.questions.close(questionId, 'cancelled', null);
+
+    await world.accept(pending);
+
+    expect(world.published).toEqual([]);
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'cancelled',
+      needsYouItemId: null,
+    });
+  });
+});
+
+describe('a question held until its last artifact is accepted', () => {
+  it('opens its item, announced once, with every artifact', async () => {
+    const first = await world.pending();
+    const second = await world.pending();
+    const questionId = await world.hold([first, second]);
+
+    await world.accept(first);
+    const afterFirst = world.published.length;
+    await world.accept(second);
+
+    expect(afterFirst).toBe(0);
+    expect(world.published).toMatchObject([
+      {
+        type: 'needs-you.opened',
+        data: {
+          kind: 'needs_input',
+          asks: [
+            {
+              questionId,
+              artifacts: expect.arrayContaining([
+                expect.objectContaining({ artifactId: first.artifactId }),
+                expect.objectContaining({ artifactId: second.artifactId }),
+              ]),
+            },
+          ],
+        },
+      },
+    ]);
+    expect(await world.questions.find(questionId)).toMatchObject({
+      needsYouItemId: expect.any(String),
+    });
+  });
+
+  it('is withdrawn, never opened, when an artifact is rejected', async () => {
+    const pending = await world.pending();
+    const questionId = await world.hold([pending]);
+
+    await world.reject(pending);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'withdrawn',
+      needsYouItemId: null,
+    });
+    expect(world.published.map(({ type }) => type)).toEqual([
+      'question.closed',
+    ]);
+  });
+});
+
+describe('two questions racing for one artifact', () => {
+  it('never opens the one that lost, and still opens the one that won', async () => {
+    const pending = await world.pending();
+    const [winner, loser] = await world.race(pending);
+
+    await world.accept(pending);
+
+    expect(await world.questions.find(loser)).toMatchObject({
+      status: 'withdrawn',
+      needsYouItemId: null,
+    });
+    expect(await world.questions.find(winner)).toMatchObject({
+      status: 'open',
+      needsYouItemId: expect.any(String),
+    });
+    expect(
+      world.published.filter(({ type }) => type === 'needs-you.opened'),
+    ).toHaveLength(1);
+    expect(
+      world.published.filter(({ type }) => type === 'question.closed'),
+    ).toHaveLength(1);
+  });
+});
+
+describe('an open question whose artifact gets a rejected newer version', () => {
+  it('keeps showing the accepted version with its own title and kind', async () => {
+    const first = await world.pending({ title: 'A' });
+    const questionId = await world.hold([first]);
+    await world.accept(first);
+    const second = await world.revise(first, { title: 'B', kind: 'image' });
+    await world.reject(second);
+
+    const [item] = await world.items.listOpen({ userId: questionIds.ada });
+
+    expect(item).toMatchObject({
+      asks: [
+        {
+          questionId,
+          artifacts: [
+            {
+              artifactId: first.artifactId,
+              title: 'A',
+              kind: 'html',
+              version: 1,
+              versions: 1,
+              variants: [{ key: 'a' }, { key: 'b' }],
+            },
+          ],
+        },
+      ],
+    });
+  });
+});
+
+describe('a question tied to an artifact while its version was being checked', () => {
+  it('is opened, once, when the version settles accepted', async () => {
+    const pending = await world.pending();
+    const snapshot = await world.snapshot(pending);
+    const questionId = await world.hold([pending]);
+
+    await world.accept(pending, snapshot);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'open',
+      needsYouItemId: expect.any(String),
+    });
+    expect(
+      world.published.filter(({ type }) => type === 'needs-you.opened'),
+    ).toHaveLength(1);
+  });
+
+  it('is withdrawn when the version settles rejected', async () => {
+    const pending = await world.pending();
+    const snapshot = await world.snapshot(pending);
+    const questionId = await world.hold([pending]);
+
+    await world.reject(pending, snapshot);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'withdrawn',
+    });
+  });
+
+  it('is left alone when no question was tied to the artifact', async () => {
+    const pending = await world.pending();
+
+    await world.accept(pending, await world.snapshot(pending));
+
+    expect(world.published).toEqual([]);
+  });
+});
+
+describe('a settled version told to the gate again', () => {
+  it('releases the held question when the first telling never got through', async () => {
+    const pending = await world.pending();
+    const questionId = await world.hold([pending]);
+    await world.artifacts.markAccepted({ versionId: pending.versionId });
+
+    await world.redeliver(pending);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'open',
+      needsYouItemId: expect.any(String),
+    });
+  });
+
+  it('withdraws the held question of a rejected version', async () => {
+    const pending = await world.pending();
+    const questionId = await world.hold([pending]);
+    await world.artifacts.markRejected({
+      versionId: pending.versionId,
+      problems: [{ code: 'external-resource', message: 'Loads from outside.' }],
+    });
+
+    await world.redeliver(pending);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'withdrawn',
+    });
+  });
+
+  it('announces nothing a second time for a question already shown or closed', async () => {
+    const shown = await world.pending();
+    await world.hold([shown]);
+    await world.accept(shown);
+    const withdrawn = await world.pending();
+    await world.hold([withdrawn]);
+    await world.reject(withdrawn);
+    const before = world.published.length;
+
+    await world.redeliver(shown);
+    await world.redeliver(withdrawn);
+
+    expect(world.published).toHaveLength(before);
+  });
+});

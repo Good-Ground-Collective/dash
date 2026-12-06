@@ -9,6 +9,10 @@ export const needsYouAskOptionSchema = z.object({
     .string()
     .optional()
     .describe('Code or a mockup to compare the options by, in plain text.'),
+  variant: z
+    .object({ artifactId: z.uuid(), key: z.string() })
+    .optional()
+    .describe('The artifact variant choosing this option picks.'),
 });
 
 export const needsYouAskQuestionSchema = z.object({
@@ -20,6 +24,29 @@ export const needsYouAskQuestionSchema = z.object({
     .string()
     .optional()
     .describe('The label of the option the agent suggests.'),
+});
+
+export const needsYouAskArtifactSchema = z.object({
+  artifactId: z.uuid().describe('The id option variants name.'),
+  title: z.string(),
+  kind: z.enum(['html', 'image', 'markdown', 'mermaid']),
+  widths: z.array(z.enum(['compact', 'wide'])),
+  version: z.number().int().describe('The newest accepted version shown.'),
+  versions: z.number().int().describe('How many accepted versions there are.'),
+  openComments: z
+    .number()
+    .int()
+    .describe('How many comments on the artifact are still open.'),
+  variants: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      description: z.string().optional(),
+      thumbnails: z
+        .object({ compact: z.string().optional(), wide: z.string().optional() })
+        .describe('The thumbnail URL at each width, absent until rendered.'),
+    }),
+  ),
 });
 
 /** An open question an agent asked, as Mission Control puts it on the item that asks the person. */
@@ -39,6 +66,12 @@ export const needsYouAskSchema = z.object({
     .optional()
     .describe('Where the question comes from.'),
   questions: z.array(needsYouAskQuestionSchema).min(1).max(4),
+  artifacts: z
+    .array(needsYouAskArtifactSchema)
+    .optional()
+    .describe(
+      'The accepted artifacts the question is about. Absent when it has none.',
+    ),
   blocking: z.boolean(),
   questionId: z
     .uuid()
@@ -46,6 +79,7 @@ export const needsYouAskSchema = z.object({
   openedAt: timestampSchema.describe('When the agent asked this question.'),
 });
 
+export type NeedsYouAskArtifact = z.infer<typeof needsYouAskArtifactSchema>;
 export type NeedsYouAskOption = z.infer<typeof needsYouAskOptionSchema>;
 export type NeedsYouAskQuestion = z.infer<typeof needsYouAskQuestionSchema>;
 export type NeedsYouAsk = z.infer<typeof needsYouAskSchema>;

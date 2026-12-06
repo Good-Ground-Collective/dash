@@ -44,16 +44,25 @@ export interface ArtifactRecord {
   updatedAt: Date;
 }
 
+/** One version of an artifact, with the title and kind it was reported with. */
 export interface ArtifactVersionRecord {
   id: string;
   artifactId: string;
   version: number;
+  title: string;
+  kind: ArtifactKind;
   widths: ArtifactWidth[];
   variants: ArtifactVariant[];
   addresses: string[];
   status: ArtifactVersionStatus;
   problems: ArtifactProblem[] | null;
   createdAt: Date;
+}
+
+/** An artifact with every version recorded for it, oldest first. */
+export interface ArtifactHistory {
+  artifact: ArtifactRecord;
+  versions: ArtifactVersionRecord[];
 }
 
 /** A content object kept for one principal under `<principal>/<sha256>`. */

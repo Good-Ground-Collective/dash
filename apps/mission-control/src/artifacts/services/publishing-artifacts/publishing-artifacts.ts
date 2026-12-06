@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type {
+  ArtifactHistory,
   ArtifactProblem,
   ArtifactRecord,
   ArtifactVersionRecord,
@@ -86,5 +87,19 @@ export class PublishingArtifacts implements Artifacts {
 
   forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
     return this.artifacts.forQuestion(props);
+  }
+
+  historiesForQuestions(props: {
+    questionIds: string[];
+  }): Promise<ArtifactHistory[]> {
+    return this.artifacts.historiesForQuestions(props);
+  }
+
+  linkQuestion(props: {
+    principalId: string;
+    artifactIds: string[];
+    questionId: string;
+  }): Promise<string[]> {
+    return this.artifacts.linkQuestion(props);
   }
 }

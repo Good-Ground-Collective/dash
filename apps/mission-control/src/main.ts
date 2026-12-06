@@ -259,7 +259,7 @@ const platform = new PlatformModule({
     NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
     reviewPicks,
     PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
-    QuestionsModule.on({ database, auth, liveEvents }),
+    QuestionsModule.on({ database, auth, liveEvents, artifacts }),
     MissionsModule.on({ database, auth, liveEvents }),
   ],
   workflowModules: [

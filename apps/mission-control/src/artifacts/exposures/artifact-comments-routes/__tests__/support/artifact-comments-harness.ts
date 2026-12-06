@@ -202,6 +202,7 @@ export class ArtifactCommentsHarness {
       modules: [
         accounts.auth,
         new ArtifactsModule({
+          authentication: accounts.auth.agentAuthentication,
           objects: new InMemoryArtifactObjects(),
           artifacts,
           renders: new InMemoryArtifactRenders({ artifacts }),
@@ -211,7 +212,6 @@ export class ArtifactCommentsHarness {
             liveEvents,
           }),
           identity: accounts.auth.identity,
-          authentication: accounts.auth.agentAuthentication,
           originVersions: new InMemoryArtifactOriginVersions(),
           store: null,
           origin: null,

@@ -13,6 +13,13 @@ export class InMemoryArtifactObjects implements ArtifactObjects {
     return this.stored.has(ArtifactObjectKeys.of(props));
   }
 
+  async find(props: {
+    principalId: string;
+    sha256: string;
+  }): Promise<ArtifactObjectRecord | null> {
+    return this.stored.get(ArtifactObjectKeys.of(props)) ?? null;
+  }
+
   async record(props: {
     principalId: string;
     sha256: string;

@@ -30,6 +30,8 @@ export class ArtifactRows {
       id: row.id,
       artifactId: row.artifactId,
       version: row.version,
+      title: row.title,
+      kind: row.kind,
       widths: row.widths,
       variants: row.variants,
       addresses: row.addresses,

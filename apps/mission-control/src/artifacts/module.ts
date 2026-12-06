@@ -11,6 +11,7 @@ import {
   type ArtifactComments,
   DrizzleArtifactComments,
 } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import { ArtifactUploadRoutes } from '#src/artifacts/exposures/artifact-upload-routes/artifact-upload-routes.ts';
 import {
   type ArtifactObjects,
   DrizzleArtifactObjects,
@@ -28,6 +29,7 @@ import {
   PublishingArtifactCommenting,
 } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
+import { StoredArtifactUploads } from '#src/artifacts/services/artifact-uploads/artifact-uploads.ts';
 import { S3ObjectStore } from '#src/artifacts/services/object-store/s3-object-store.ts';
 import { PublishingArtifacts } from '#src/artifacts/services/publishing-artifacts/publishing-artifacts.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
@@ -40,13 +42,13 @@ import type { ArtifactStorageSettings } from '#src/platform/definitions/artifact
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const artifactsModulePropsSchema = z.object({
+  authentication: z.custom<AgentAuthentication>(),
   objects: z.custom<ArtifactObjects>(),
   artifacts: z.custom<Artifacts>(),
   renders: z.custom<ArtifactRenders>(),
   comments: z.custom<ArtifactComments>(),
   commenting: z.custom<ArtifactCommenting>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  authentication: z.custom<AgentAuthentication>(),
   originVersions: z.custom<ArtifactOriginVersions>(),
   store: z
     .custom<ObjectStore>()
@@ -63,7 +65,7 @@ const artifactsModulePropsSchema = z.object({
 });
 
 /**
- * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through.
+ * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
  */
 export class ArtifactsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -82,7 +84,18 @@ export class ArtifactsModule implements HttpModule {
     this.comments = props.comments;
     this.store = props.store;
     this.origin = props.origin;
-    const routes = new ArtifactCommentsRoutes({
+    const store = props.store;
+    const uploadRoutes =
+      store === null
+        ? null
+        : new ArtifactUploadRoutes({
+            authentication: props.authentication,
+            uploads: new StoredArtifactUploads({
+              objects: props.objects,
+              store,
+            }),
+          });
+    const commentRoutes = new ArtifactCommentsRoutes({
       commenting: props.commenting,
       identity: props.identity,
     });
@@ -91,7 +104,8 @@ export class ArtifactsModule implements HttpModule {
       versions: props.originVersions,
     });
     this.plugin = async (app) => {
-      routes.register(app);
+      commentRoutes.register(app);
+      uploadRoutes?.register(app);
       originRoutes.register(app);
     };
   }

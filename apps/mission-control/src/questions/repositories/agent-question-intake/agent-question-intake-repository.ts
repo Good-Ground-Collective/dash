@@ -5,6 +5,7 @@ import type { NeedsYouItemQuestions } from '#src/agents/repositories/needs-you-i
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { AgentQuestionIntakeResult } from '#src/questions/contracts/agent-question-intake-result.ts';
+import type { AgentQuestionReleaseResult } from '#src/questions/contracts/agent-question-release-result.ts';
 import { AgentQuestionLinking } from '#src/questions/repositories/agent-question-intake/agent-question-linking.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
@@ -16,11 +17,17 @@ const drizzleAgentQuestionIntakePropsSchema = z.object({
 });
 
 export interface AgentQuestionIntakeRepository {
-  /** Takes in a question the principal's agent asked: stores it, and when it is new, links it to the session's open `needs_input` Needs you item or opens one, all in one transaction so a question never exists without the item that asks for it. Taking in an id already stored changes nothing. */
+  /** Takes in a question the principal's agent asked: stores it, and when it is new, links it to the session's open `needs_input` Needs you item or opens one, all in one transaction so a question never exists without the item that asks for it. With `hold` it stores the question and links no item, so the person doesn't see it until `release`. Taking in an id already stored changes nothing. */
   intake(props: {
     principalId: string;
     message: AgentQuestion;
+    hold?: boolean | undefined;
   }): Promise<AgentQuestionIntakeResult>;
+  /** Links the principal's held question to the Needs you item that asks the person, in one transaction. */
+  release(props: {
+    principalId: string;
+    questionId: string;
+  }): Promise<AgentQuestionReleaseResult>;
 }
 
 export class DrizzleAgentQuestionIntakeRepository implements AgentQuestionIntakeRepository {
@@ -40,9 +47,25 @@ export class DrizzleAgentQuestionIntakeRepository implements AgentQuestionIntake
   async intake(props: {
     principalId: string;
     message: AgentQuestion;
+    hold?: boolean | undefined;
   }): Promise<AgentQuestionIntakeResult> {
     return this.database.orm.transaction((transaction) =>
       AgentQuestionLinking.link({
+        questions: this.questions,
+        items: this.items,
+        questionItems: this.questionItems,
+        transaction,
+        ...props,
+      }),
+    );
+  }
+
+  async release(props: {
+    principalId: string;
+    questionId: string;
+  }): Promise<AgentQuestionReleaseResult> {
+    return this.database.orm.transaction((transaction) =>
+      AgentQuestionLinking.release({
         questions: this.questions,
         items: this.items,
         questionItems: this.questionItems,
