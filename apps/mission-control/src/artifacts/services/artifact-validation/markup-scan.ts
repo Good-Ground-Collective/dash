@@ -81,7 +81,7 @@ export class MarkupScan {
       if (attribute.startsWith('on')) {
         findings.scripts = true;
       }
-      if (/^[\s\u0000-\u001f]*javascript:/i.test(value)) {
+      if (ExternalReferences.isScriptUrl(value)) {
         findings.scripts = true;
       }
       MarkupScan.readAttribute({ name, attribute, value, findings });
@@ -120,6 +120,7 @@ export class MarkupScan {
       const nested = MarkupScan.scan(value);
       findings.scripts ||= nested.scripts;
       findings.refresh ||= nested.refresh;
+      findings.base ||= nested.base;
       MarkupScan.addExternal(findings, nested.externalReferences, true);
     }
   }
@@ -137,7 +138,7 @@ export class MarkupScan {
     }
     for (const attribute of animatedValueAttributes) {
       for (const value of (attributes[attribute] ?? '').split(';')) {
-        if (/^[\s\u0000-\u001f]*javascript:/i.test(value)) {
+        if (ExternalReferences.isScriptUrl(value)) {
           findings.scripts = true;
         }
         MarkupScan.addExternal(findings, [value]);

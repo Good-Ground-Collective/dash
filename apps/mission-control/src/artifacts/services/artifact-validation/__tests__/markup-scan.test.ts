@@ -136,4 +136,35 @@ describe('MarkupScan of the same names and functions that stay inside', () => {
     expect(MarkupScan.scan(markup).externalReferences).toEqual([]);
     expect(MarkupScan.scan(markup).scripts).toBe(false);
   });
+
+  it('flags a base element inside a nested document without propagating its viewport', () => {
+    const nested = MarkupScan.scan(
+      '<meta name="viewport" content="x"><iframe srcdoc="<base href=\'https://example.com/\'><img src=\'image.png\'>"></iframe>',
+    );
+    const viewportOnlyNested = MarkupScan.scan(
+      "<iframe srcdoc=\"<meta name='viewport' content='x'>\"></iframe>",
+    );
+
+    expect(nested).toMatchObject({ base: true, viewport: true });
+    expect(viewportOnlyNested.viewport).toBe(false);
+  });
+
+  it('flags javascript: URLs split by tabs and line breaks, in links and animations', () => {
+    const scripts = (markup: string) => MarkupScan.scan(markup).scripts;
+
+    expect(
+      scripts('<svg><a href="java&#x09;script:alert(1)"><rect/></a></svg>'),
+    ).toBe(true);
+    expect(
+      scripts('<svg><a href="JaVa&#10;sCr&#13;ipt:alert(1)"><rect/></a></svg>'),
+    ).toBe(true);
+    expect(
+      scripts(
+        '<a href="#a"><animate attributeName="xlink:href" values="#a;java&#x09;script:alert(1)"/></a>',
+      ),
+    ).toBe(true);
+    expect(scripts('<a href="javascript:go()">x</a>')).toBe(true);
+    expect(scripts('<a href="#x">x</a>')).toBe(false);
+    expect(scripts('<a href="https://example.com">x</a>')).toBe(false);
+  });
 });

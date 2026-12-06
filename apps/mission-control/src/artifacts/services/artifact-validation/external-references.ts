@@ -20,6 +20,13 @@ export class ExternalReferences {
     return externalUrlPattern.test(normalized);
   }
 
+  /** Whether a browser would run `url` as script: a `javascript:` scheme, however it is cased, padded with control characters or split by tabs and line breaks. */
+  static isScriptUrl(url: string): boolean {
+    return /^javascript:/i.test(
+      url.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+/, ''),
+    );
+  }
+
   /** Whether `url` is a `data:` URL whose content is not an inert raster image, so a browser would load it as a document that can fetch things of its own. */
   static isEmbeddedDocument(url: string): boolean {
     const normalized = url.replace(/\s/g, '').toLowerCase();
