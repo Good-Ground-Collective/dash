@@ -36,3 +36,36 @@ export class MissionOwnerNotFoundError extends Error {
     );
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class MissionNotFoundError extends Error {
+  override name = 'MissionNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'MISSION_NOT_FOUND';
+
+  constructor() {
+    super(
+      'No mission has reported over this objective, so there is nothing to stop.',
+    );
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class MissionCompleteError extends Error {
+  override name = 'MissionCompleteError';
+  readonly statusCode = 409;
+  readonly code = 'MISSION_COMPLETE';
+
+  constructor() {
+    super('This mission is complete, so there is nothing to stop.');
+  }
+}
+
+/** The insert kept meeting a conflict with no pending stop to answer, as a reused envelope id would cause. Envelope ids are fresh UUIDs, so this does not happen in practice. */
+export class MissionStopConflictError extends Error {
+  override name = 'MissionStopConflictError';
+
+  constructor() {
+    super('A stop with this id is already stored.');
+  }
+}
