@@ -1,7 +1,10 @@
+import MarkdownIt from 'markdown-it';
+import type { Token } from 'markdown-it';
 import { describe, expect, it } from 'vitest';
 
 import { HtmlPage } from '#src/serving/__tests__/support/html-page.ts';
 import { MarkdownItMarkdownRenderer } from '#src/serving/services/markdown-rendering/markdown-it-markdown-renderer.ts';
+import { TaskListMarkdownRule } from '#src/serving/services/markdown-rendering/task-list-markdown-rule.ts';
 
 const renderer = new MarkdownItMarkdownRenderer();
 
@@ -11,6 +14,41 @@ class Converted {
     return new HtmlPage({
       html: `<!doctype html><body>${renderer.render({ markdown }).html}</body>`,
     });
+  }
+}
+
+/** A flat Markdown checklist of unchecked items. */
+class Checklist {
+  static of(items: number): string {
+    return Array.from({ length: items }, () => '- [ ] x').join('\n');
+  }
+}
+
+/** Counts how often the task-list rule reads a token from the token list, which grows with the list when the rule rescans earlier tokens for each item. The count does not depend on how fast the machine is. */
+class TaskListReads {
+  static whileMarking(markdown: string): number {
+    const converter = new MarkdownIt();
+    new TaskListMarkdownRule().install(converter);
+    let reads = 0;
+    let plain: Token[] = [];
+    converter.core.ruler.before('dash_task_lists', 'count_reads', (state) => {
+      plain = state.tokens;
+      state.tokens = new Proxy(plain, {
+        get(target, key) {
+          if (/^\d+$/u.test(String(key))) {
+            reads += 1;
+          }
+          // SAFETY: the trap stands in for a read of the wrapped array, so reading the array by the same key returns what the read would have.
+          return target[key as keyof Token[]];
+        },
+      });
+    });
+    converter.core.ruler.after('dash_task_lists', 'stop_counting', (state) => {
+      state.tokens = plain;
+    });
+
+    converter.parse(markdown, {});
+    return reads;
   }
 }
 
@@ -110,13 +148,19 @@ describe('GitHub-flavoured Markdown', () => {
     expect(page.count('li.task-list-item')).toBe(2);
   });
 
-  it('renders a very large checklist in linear time', () => {
-    const markdown = Array.from({ length: 20_000 }, () => '- [ ] x').join('\n');
-    const started = performance.now();
+  it('renders a very large checklist', () => {
+    const markdown = Checklist.of(20_000);
+
     const html = renderer.render({ markdown }).html;
 
-    expect(performance.now() - started).toBeLessThan(2000);
     expect(html.match(/task-list-checkbox/gu)).toHaveLength(20_000);
+  });
+
+  it('reads each token of a checklist a fixed number of times, however long the list', () => {
+    const short = TaskListReads.whileMarking(Checklist.of(1_000));
+    const long = TaskListReads.whileMarking(Checklist.of(4_000));
+
+    expect(long).toBeLessThanOrEqual(4 * short);
   });
 
   it('renders fenced code with its language and keeps its tags literal', () => {
