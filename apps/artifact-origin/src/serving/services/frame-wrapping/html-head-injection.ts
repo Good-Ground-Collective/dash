@@ -1,9 +1,9 @@
 const prologue = /^(?:\s+|<!--[\s\S]*?-->|<!doctype[^>]*>)*/iu;
 const gaps = /^(?:\s+|<!--[\s\S]*?-->)*/u;
-const htmlTag = /^<html(?=[\s>/])[^>]*>/iu;
-const headTag = /^<head(?=[\s>/])[^>]*>/iu;
-const frameAttributes =
-  /\sdata-(?:theme|mode|width)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/giu;
+const htmlTag = /^<html(?=[\s>/])(?:[^>"']|"[^"]*"|'[^']*')*>/iu;
+const headTag = /^<head(?=[\s>/])(?:[^>"']|"[^"]*"|'[^']*')*>/iu;
+const attribute = /\s+([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gu;
+const frameAttribute = /^data-(?:theme|mode|width)$/iu;
 
 /**
  * Where agent-written HTML takes the injected prelude. The document's own start tags are found only at its start, past a doctype and comments, so markup inside a comment or a script is never mistaken for them. A document with no `<html>` or `<head>` gets them. The frame's attributes replace any the document set itself, so the theme and mode are always Dash's.
@@ -50,8 +50,15 @@ export class HtmlHeadInjection {
   }
 
   private static withAttributes(tag: string, attributes: string): string {
-    return tag
-      .replace(frameAttributes, '')
-      .replace(/\s*\/?>$/u, ` ${attributes}>`);
+    const nameLength = '<html'.length;
+    return (
+      tag.slice(0, nameLength) +
+      tag
+        .slice(nameLength)
+        .replace(attribute, (found: string, attributeName: string) =>
+          frameAttribute.test(attributeName) ? '' : found,
+        )
+        .replace(/\s*\/?>$/u, ` ${attributes}>`)
+    );
   }
 }

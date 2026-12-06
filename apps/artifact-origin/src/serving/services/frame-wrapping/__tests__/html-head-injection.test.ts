@@ -85,4 +85,26 @@ describe('HtmlHeadInjection finding the start tags', () => {
       `<!doctype html><html ${attributes}><head>${prelude}</head><p>text</p>${script}`,
     );
   });
+
+  it('does not end the html or head tag at a > inside a quoted value', () => {
+    const result = HtmlHeadInjection.apply({
+      html: `<!doctype html><html title='a > b' lang="x > y"><head data-x="1 > 0" data-y='2 > 1'><title>T</title></head>`,
+      ...frame,
+    });
+
+    expect(result).toBe(
+      `<!doctype html><html title='a > b' lang="x > y" ${attributes}><head data-x="1 > 0" data-y='2 > 1'>${prelude}<title>T</title></head>`,
+    );
+  });
+
+  it('removes only real data-theme attributes, never quoted text', () => {
+    const result = HtmlHeadInjection.apply({
+      html: `<!doctype html><html title="data-theme=x" data-theme=y><head></head>`,
+      ...frame,
+    });
+
+    expect(result).toBe(
+      `<!doctype html><html title="data-theme=x" ${attributes}><head>${prelude}</head>`,
+    );
+  });
 });
