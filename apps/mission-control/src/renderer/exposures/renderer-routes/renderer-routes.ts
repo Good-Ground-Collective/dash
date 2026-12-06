@@ -37,7 +37,7 @@ export class RendererRoutes {
         config: RouteWrites.machine(
           'The artifact renderer service takes render jobs with an artifact:render API key.',
         ),
-        onRequest: this.authentication.require('artifact:render'),
+        onRequest: this.authentication.requireForAnyAccount('artifact:render'),
         schema: { response: { 200: renderClaimResponseSchema } },
       },
       async (): Promise<RenderClaimResponse> => ({
@@ -52,7 +52,7 @@ export class RendererRoutes {
           'The artifact renderer service reports what it drew with an artifact:render API key.',
         ),
         bodyLimit: renderResultBodyLimitBytes,
-        onRequest: this.authentication.require('artifact:render'),
+        onRequest: this.authentication.requireForAnyAccount('artifact:render'),
         schema: {
           params: renderParamsSchema,
           body: renderResultSchema,

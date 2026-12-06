@@ -125,6 +125,21 @@ describe('the renderer routes', () => {
   });
 });
 
+describe('the renderer routes for a service account', () => {
+  it('admit a service account’s key with artifact:render', async () => {
+    const authorization = await served.authorizationFor({
+      kind: 'service',
+      name: 'Artifact origin',
+      description: 'Serves and draws artifacts',
+      scopes: ['artifact:serve', 'artifact:render'],
+    });
+
+    const response = await served.renderer.claimResponse(authorization);
+
+    expect(response.statusCode).toBe(200);
+  });
+});
+
 describe('a version whose renders all fit', () => {
   it('is accepted, and only then is its question announced, with thumbnails in the first announcement', async () => {
     const { message, question } = await askedAboutPair();

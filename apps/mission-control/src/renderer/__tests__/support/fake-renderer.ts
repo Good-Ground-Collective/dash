@@ -89,7 +89,7 @@ export class FakeRenderer {
     png: FakeRenderer.PNG,
   };
 
-  /** A renderer with a service account of its own, which the signed-in `cookie` makes with the `artifact:render` scope alone. */
+  /** A renderer with a `service` account of its own, as the deployed renderer runs on, which the signed-in `cookie` makes with the `artifact:render` scope alone. */
   static async registered(props: {
     accounts: ServiceAccountHarness;
     cookie: string;
@@ -98,9 +98,8 @@ export class FakeRenderer {
     const created = await props.accounts.createAccount({
       cookie: props.cookie,
       account: {
-        kind: 'agent',
+        kind: 'service',
         name: 'Artifact renderer',
-        agentName: 'artifact-renderer',
         description: 'Draws artifacts',
         scopes: ['artifact:render'],
       },
