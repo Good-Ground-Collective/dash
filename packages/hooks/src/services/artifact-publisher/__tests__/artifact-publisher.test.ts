@@ -128,6 +128,30 @@ describe('MailboxArtifactPublisher publishing a revision', () => {
   });
 });
 
+describe('MailboxArtifactPublisher overlapping revisions', () => {
+  it('gives two overlapping revisions of one artifact consecutive versions', async () => {
+    const first = await scratch.publish(await scratch.request());
+    const slow: MailboxWriter = {
+      async publish(props) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return new FileMailboxWriter().publish(props);
+      },
+    };
+    const publisher = new MailboxArtifactPublisher({ writer: slow });
+    const requests = [
+      await scratch.request({ artifactId: first.artifactId }),
+      await scratch.request({ artifactId: first.artifactId }),
+    ];
+
+    const revisions = await Promise.all(
+      requests.map((request) => scratch.publish(request, publisher)),
+    );
+
+    expect(revisions.map(({ version }) => version).sort()).toEqual([2, 3]);
+    expect(new Set(revisions.map(({ envelopeId }) => envelopeId)).size).toBe(2);
+  });
+});
+
 describe('MailboxArtifactPublisher ordering and failure', () => {
   it('has written every content file before the envelope is published', async () => {
     const seen: string[][] = [];

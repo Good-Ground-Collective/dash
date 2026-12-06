@@ -21,6 +21,9 @@ export interface ArtifactContent {
 
 const viewportMeta = /<meta\b[^>]*\bname\s*=\s*["']?viewport\b/iu;
 
+const svgRoot =
+  /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE\s+svg\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>/]/iu;
+
 /**
  * Decides whether a file can be handed to Dash as an artifact of a given kind. It reads the file
  * once and returns the bytes it checked, so what is hashed and written is what was approved.
@@ -117,7 +120,7 @@ export class ArtifactContentCheck {
     ) {
       return 'image/webp';
     }
-    if (/<svg\b/iu.test(bytes.toString('utf8', 0, 4096))) {
+    if (ArtifactContentCheck.isSvgDocument(bytes)) {
       return 'image/svg+xml';
     }
 
@@ -125,5 +128,10 @@ export class ArtifactContentCheck {
       file: props.file,
       detail: 'it is not a PNG, JPEG, WebP or SVG image',
     });
+  }
+
+  /** True when `<svg>` is the document's root, after an optional BOM, XML declaration, comments and DOCTYPE. */
+  private static isSvgDocument(bytes: Buffer): boolean {
+    return svgRoot.test(bytes.toString('utf8', 0, 4096));
   }
 }

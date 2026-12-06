@@ -18,6 +18,10 @@ import {
 import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
 import type { ArtifactRequest } from '#src/services/artifact-publisher/artifact-request.js';
 import {
+  FileLock,
+  type ProcessLock,
+} from '#src/services/file-lock/file-lock.js';
+import {
   FileMailboxWriter,
   type MailboxWriter,
 } from '#src/services/mailbox-writer/mailbox-writer.js';
@@ -27,6 +31,15 @@ const artifactPublisherPropsSchema = z.object({
     .custom<MailboxWriter>()
     .default(() => new FileMailboxWriter())
     .describe('Where the `agent.artifact` envelope is published.'),
+  lockFor: z
+    .custom<(lockPath: string) => ProcessLock>()
+    .default(
+      () => (lockPath: string) =>
+        new FileLock({ lockPath, staleMs: 30_000, timeoutMs: 30_000 }),
+    )
+    .describe(
+      'The lock that keeps one artifact`s revisions from sharing a version number.',
+    ),
 });
 
 export type ArtifactPublisherProps = z.input<
@@ -54,13 +67,19 @@ export interface ArtifactPublisher {
 /**
  * An `ArtifactPublisher` on the local disk. Every file is checked and the envelope validated
  * before anything is written; then the content files are written, then the envelope, so Dash
- * never sees an envelope whose content is missing; the record of the version comes last.
+ * never sees an envelope whose content is missing; the record of the version comes last. A
+ * revision holds a per-artifact lock from reading the previous version to recording the new one,
+ * so overlapping revisions of one artifact get consecutive versions.
  */
 export class MailboxArtifactPublisher implements ArtifactPublisher {
   private readonly writer: MailboxWriter;
+  private readonly lockFor: (lockPath: string) => ProcessLock;
 
   constructor(props: ArtifactPublisherProps = {}) {
-    this.writer = artifactPublisherPropsSchema.parse(props).writer;
+    const valid = artifactPublisherPropsSchema.parse(props);
+
+    this.writer = valid.writer;
+    this.lockFor = valid.lockFor;
   }
 
   async publish(props: {
@@ -81,6 +100,29 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
         content: await ArtifactContentCheck.load({ file, kind: request.kind }),
       })),
     );
+    const revising = request.artifactId;
+
+    if (revising === undefined) {
+      return this.write({ mailbox, sessionId, request, now, checked, folder });
+    }
+
+    await mkdir(folder.directory, { recursive: true, mode: 0o700 });
+    return this.lockFor(
+      path.join(folder.directory, `.${z.uuid().parse(revising)}.lock`),
+    ).hold(() =>
+      this.write({ mailbox, sessionId, request, now, checked, folder }),
+    );
+  }
+
+  private async write(props: {
+    mailbox: SessionMailbox;
+    sessionId: string;
+    request: ArtifactRequest;
+    now: Date;
+    checked: { key: string; label: string; content: ArtifactContent }[];
+    folder: FileArtifactFolder;
+  }): Promise<PublishedArtifact> {
+    const { mailbox, sessionId, request, now, checked, folder } = props;
     const { artifactId, version } = await this.next({
       folder,
       sessionId,

@@ -43,6 +43,13 @@ describe('ArtifactContentCheck.load accepts', () => {
     ['jpeg', jpeg, 'image/jpeg'],
     ['webp', webp, 'image/webp'],
     ['svg', svg, 'image/svg+xml'],
+    [
+      'svg after a BOM, XML declaration, comments and DOCTYPE',
+      Buffer.from(
+        '\uFEFF\n<?xml version="1.0"?>\n<!-- made by hand -->\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+      ),
+      'image/svg+xml',
+    ],
   ])('a %s image', async (_name, bytes, mediaType) => {
     const content = await ArtifactContentCheck.load({
       file: await scratch.file('mock', bytes),
@@ -98,6 +105,15 @@ describe('ArtifactContentCheck.load rejects', () => {
       Buffer.from([0x61, 0x00, 0x62]),
       'markdown',
       'not UTF-8 text',
+    ],
+    [
+      'HTML with an inline svg as an image',
+      'inline.svg',
+      Buffer.from(
+        '<!DOCTYPE html><html><body><svg xmlns="http://www.w3.org/2000/svg"></svg></body></html>',
+      ),
+      'image',
+      'not a PNG, JPEG, WebP or SVG image',
     ],
     [
       'text as an image',

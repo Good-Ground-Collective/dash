@@ -30,7 +30,7 @@ export interface ArtifactFolder {
  * `.<artifactId>.json`, a dot-name so nothing listing content hashes mistakes it for content.
  */
 export class FileArtifactFolder implements ArtifactFolder {
-  private readonly directory: string;
+  readonly directory: string;
 
   constructor(props: { directory: string }) {
     this.directory = z.string().startsWith('/').parse(props.directory);
