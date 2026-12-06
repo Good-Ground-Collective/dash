@@ -2673,6 +2673,20 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	if len(plain.Warnings) > 50 {
 		return fmt.Errorf("field %s length: must be <= %d", "warnings", 50)
 	}
+	for _, warning := range plain.Warnings {
+		if utf8.RuneCountInString(warning) > 500 {
+			return fmt.Errorf("field %s item length: must be <= %d", "warnings", 500)
+		}
+	}
+	for _, cycle := range plain.Cycles {
+		for _, id := range cycle {
+			if n := utf8.RuneCountInString(id); n < 1 {
+				return fmt.Errorf("field %s item length: must be >= %d", "cycles", 1)
+			} else if n > 64 {
+				return fmt.Errorf("field %s item length: must be <= %d", "cycles", 64)
+			}
+		}
+	}
 	if plain.EpicInFlight != nil {
 		n := utf8.RuneCountInString(string(*plain.EpicInFlight))
 		if n < 1 {

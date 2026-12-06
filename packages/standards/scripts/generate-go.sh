@@ -84,6 +84,18 @@ perl -0pi -e '
   s/(\tif len\(plain\.Cycles\[i1\]\) > )50( \{\n[^\n]*fmt\.Sprintf\("cycles\[%d\]", i1\), )50\)/${1}200${2}200)/ or die "cycle bound not replaced\n";
 ' "$status"
 
+# Nor does it check the items of mission.status `warnings` (at most 500 characters) or of each
+# cycle in `cycles` (1 to 64 characters, a ticket id). Both are checked after the maxItems check
+# of `warnings`, which is the anchor; the closed `next` enum is checked by its own decoder.
+anchor='return fmt.Errorf("field %s length: must be <= %d", "warnings", 50)'
+grep -qF "$anchor" "$status" || {
+  echo "generate-go.sh: anchor for the warnings and cycles item bounds not found in $status" >&2
+  exit 1
+}
+perl -0pi -e '
+  s/(\tif len\(plain\.Warnings\) > 50 \{\n[^\n]*\n\t\}\n)/$1\tfor _, warning := range plain.Warnings {\n\t\tif utf8.RuneCountInString(warning) > 500 {\n\t\t\treturn fmt.Errorf("field %s item length: must be <= %d", "warnings", 500)\n\t\t}\n\t}\n\tfor _, cycle := range plain.Cycles {\n\t\tfor _, id := range cycle {\n\t\t\tif n := utf8.RuneCountInString(id); n < 1 {\n\t\t\t\treturn fmt.Errorf("field %s item length: must be >= %d", "cycles", 1)\n\t\t\t} else if n > 64 {\n\t\t\t\treturn fmt.Errorf("field %s item length: must be <= %d", "cycles", 64)\n\t\t\t}\n\t\t}\n\t}\n/ or die "warnings and cycles item bounds not inserted\n";
+' "$status"
+
 # The nullable strings carry the bounds of their ticket id or text, which go-jsonschema does not
 # check on a pointer. The anchors are the assignments that end the two generated decoders.
 for check in \
