@@ -2,6 +2,7 @@ package dashtest
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -41,12 +42,38 @@ type answerStore struct {
 }
 
 // QueueAnswer makes Mission Control hold an answer, the JSON of an
-// agent.answer, for the agents. It is handed over, oldest first, until its
-// question is acknowledged. A question id is read from payload.questionId.
+// agent.answer, for the agents. It is handed over in the inbox, oldest first,
+// until its question is acknowledged. The question id and the session are read
+// from payload.questionId and payload.sessionId, and the file is named
+// <questionId>.answer.json.
 func (s *Server) QueueAnswer(envelope string) {
+	var named struct {
+		Payload struct {
+			QuestionID string `json:"questionId"`
+			SessionID  string `json:"sessionId"`
+		} `json:"payload"`
+	}
+	_ = json.Unmarshal([]byte(envelope), &named)
+	s.QueueInboxItem(named.Payload.SessionID, named.Payload.QuestionID+".answer.json", envelope)
+}
+
+// QueueInboxItem makes Mission Control hold an inbox item for the agents: the
+// JSON of an agent.answer, artifact.status or artifact.comment to be written
+// as fileName in the inbox of sessionID. It is handed over, oldest first, until
+// acknowledged by its ack id: an answer's payload.questionId, otherwise the
+// envelope's id.
+func (s *Server) QueueInboxItem(sessionID, fileName, envelope string) {
+	item, err := json.Marshal(struct {
+		SessionID string          `json:"sessionId"`
+		FileName  string          `json:"fileName"`
+		Envelope  json.RawMessage `json:"envelope"`
+	}{sessionID, fileName, json.RawMessage(envelope)})
+	if err != nil {
+		panic(fmt.Sprintf("dashtest: queue inbox item: %v", err))
+	}
 	s.answers.mu.Lock()
 	defer s.answers.mu.Unlock()
-	s.answers.pending = append(s.answers.pending, json.RawMessage(envelope))
+	s.answers.pending = append(s.answers.pending, item)
 }
 
 // RefuseAnswerRoutes makes the answers, acknowledgement and presence routes
@@ -142,7 +169,7 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 		pending = pending[:maxAnswers]
 	}
 	body, err := json.Marshal(struct {
-		Answers []json.RawMessage `json:"answers"`
+		Items []json.RawMessage `json:"items"`
 	}{append([]json.RawMessage{}, pending...)})
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -164,21 +191,21 @@ func (s *Server) handleAnswerAck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		QuestionIDs []string `json:"questionIds"`
+		IDs []string `json:"ids"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.QuestionIDs) == 0 || len(body.QuestionIDs) > maxAnswers {
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.IDs) == 0 || len(body.IDs) > maxAnswers {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	s.answers.acknowledged = append(s.answers.acknowledged, slices.Clone(body.QuestionIDs))
+	s.answers.acknowledged = append(s.answers.acknowledged, slices.Clone(body.IDs))
 	s.answers.ackFetches = append(s.answers.ackFetches, s.answers.fetches)
 
 	delivered := []string{}
 	ignored := []string{}
-	for _, id := range body.QuestionIDs {
+	for _, id := range body.IDs {
 		before := len(s.answers.pending)
 		s.answers.pending = slices.DeleteFunc(s.answers.pending, func(raw json.RawMessage) bool {
-			return questionOf(raw) == id
+			return ackIDOf(raw) == id
 		})
 		if len(s.answers.pending) < before {
 			delivered = append(delivered, id)
@@ -230,12 +257,19 @@ func (s *Server) refused(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func questionOf(raw json.RawMessage) string {
-	var envelope struct {
-		Payload struct {
-			QuestionID string `json:"questionId"`
-		} `json:"payload"`
+func ackIDOf(item json.RawMessage) string {
+	var held struct {
+		Envelope struct {
+			Kind    string `json:"kind"`
+			ID      string `json:"id"`
+			Payload struct {
+				QuestionID string `json:"questionId"`
+			} `json:"payload"`
+		} `json:"envelope"`
 	}
-	_ = json.Unmarshal(raw, &envelope)
-	return envelope.Payload.QuestionID
+	_ = json.Unmarshal(item, &held)
+	if held.Envelope.Kind == "agent.answer" {
+		return held.Envelope.Payload.QuestionID
+	}
+	return held.Envelope.ID
 }

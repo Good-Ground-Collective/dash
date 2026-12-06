@@ -5,6 +5,13 @@ const nonce = 'frame-nonce-1234';
 const frame = new MessageChannel().port1;
 const other = new MessageChannel().port1;
 
+const anchor = {
+  selector: '#title',
+  textSnippet: 'Quarterly plan',
+  box: { x: 10, y: 20, width: 100, height: 30 },
+  viewportWidth: 420,
+};
+
 const messages = new NonceArtifactMessages();
 
 afterAll(() => {
@@ -33,6 +40,32 @@ describe('NonceArtifactMessages reading', () => {
       'its height',
       { source: 'dash-artifact', nonce, type: 'height', height: 480 },
       { type: 'height', height: 480 },
+    ],
+    [
+      'a picked element',
+      { source: 'dash-artifact', nonce, type: 'picked', anchor },
+      { type: 'picked', anchor },
+    ],
+    [
+      'the pins it attached and could not',
+      {
+        source: 'dash-artifact',
+        nonce,
+        type: 'pins-resolved',
+        attached: [1, 3],
+        detached: [2],
+      },
+      { type: 'pins-resolved', attached: [1, 3], detached: [2] },
+    ],
+    [
+      'a clicked pin',
+      { source: 'dash-artifact', nonce, type: 'pin', number: 4 },
+      { type: 'pin', number: 4 },
+    ],
+    [
+      'an Escape key',
+      { source: 'dash-artifact', nonce, type: 'key', key: 'Escape' },
+      { type: 'key', key: 'Escape' },
     ],
   ])('takes %s from its own frame with its nonce', (_name, data, event) => {
     const read = messages.read({
@@ -121,6 +154,60 @@ describe('NonceArtifactMessages refusing what Dash does not know', () => {
   });
 });
 
+describe('NonceArtifactMessages refusing what a frame could use to overrun Dash', () => {
+  it.each([
+    [
+      'an anchor with an oversized selector',
+      {
+        source: 'dash-artifact',
+        nonce,
+        type: 'picked',
+        anchor: { ...anchor, selector: 'a'.repeat(1001) },
+      },
+    ],
+    [
+      'an anchor with an oversized snippet',
+      {
+        source: 'dash-artifact',
+        nonce,
+        type: 'picked',
+        anchor: { ...anchor, textSnippet: 'a'.repeat(501) },
+      },
+    ],
+    [
+      'an anchor with a box that is not finite',
+      {
+        source: 'dash-artifact',
+        nonce,
+        type: 'picked',
+        anchor: { ...anchor, box: { ...anchor.box, width: Infinity } },
+      },
+    ],
+    [
+      'more resolved pins than Dash ever sends',
+      {
+        source: 'dash-artifact',
+        nonce,
+        type: 'pins-resolved',
+        attached: Array.from({ length: 101 }, (_, index) => index),
+        detached: [],
+      },
+    ],
+    [
+      'a key other than Escape',
+      { source: 'dash-artifact', nonce, type: 'key', key: 'Enter' },
+    ],
+  ])('ignores %s', (_name, data) => {
+    const read = messages.read({
+      event: new MessageEvent('message', { source: frame, data }),
+      frame,
+      nonce,
+    });
+
+    expect(read).toBeNull();
+  });
+});
+
 describe('NonceArtifactMessages theme', () => {
   it('tells the frame the theme and mode to show', () => {
     expect(messages.theme({ theme: 'characters', mode: 'dark' })).toEqual({
@@ -128,5 +215,28 @@ describe('NonceArtifactMessages theme', () => {
       theme: 'characters',
       mode: 'dark',
     });
+  });
+});
+
+describe('NonceArtifactMessages picker and pins', () => {
+  it('tells the frame to turn its picker on or off', () => {
+    expect(messages.picker(true)).toEqual({ type: 'picker', on: true });
+    expect(messages.picker(false)).toEqual({ type: 'picker', on: false });
+  });
+
+  it('tells the frame which comments to pin', () => {
+    expect(messages.pins([{ number: 2, anchor }])).toEqual({
+      type: 'pins',
+      pins: [{ number: 2, anchor }],
+    });
+  });
+
+  it('refuses to send more pins than the frame draws', () => {
+    const pins = Array.from({ length: 101 }, (_, index) => ({
+      number: index,
+      anchor,
+    }));
+
+    expect(() => messages.pins(pins)).toThrow();
   });
 });

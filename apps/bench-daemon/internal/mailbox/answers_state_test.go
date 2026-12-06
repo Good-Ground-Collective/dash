@@ -177,7 +177,7 @@ func TestPollerLeavesAnAnswerUnacknowledgedWhenTheSessionFolderCannotBeChecked(t
 	stop := p.run(t)
 
 	waitFor(t, "the failed check to be logged", func() bool {
-		return strings.Contains(p.log.text(), "could not write the answer to question "+firstQuestion)
+		return strings.Contains(p.log.text(), "could not write the inbox file "+firstQuestion+".answer.json")
 	})
 	waitFor(t, "a second look at the answer", func() bool { return p.server.AnswerFetches() >= 3 })
 	if strings.Contains(p.log.text(), "no mailbox folder") {
