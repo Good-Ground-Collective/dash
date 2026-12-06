@@ -60,6 +60,14 @@ export {
   benchProcesses,
 } from '#src/messages/bench-processes.js';
 export { type ExamplePing, examplePing } from '#src/messages/example.js';
+export {
+  missionActions,
+  missionBucketLimit,
+  missionScopeKinds,
+  type MissionStatus,
+  missionStatus,
+  missionTicketStatuses,
+} from '#src/messages/mission/mission-status.js';
 export { messageRegistry, type RegisteredMessage } from '#src/registry.js';
 export {
   dashAttributes,

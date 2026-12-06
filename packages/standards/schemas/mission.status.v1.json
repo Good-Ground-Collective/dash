@@ -1,0 +1,882 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "mission.status", "type": "string" },
+    "payload": {
+      "properties": {
+        "harness": {
+          "description": "The harness the session runs in.",
+          "examples": ["claude-code", "codex"],
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+          "type": "string"
+        },
+        "repository": {
+          "description": "The repository the mission ran in, as `owner/name`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[^/\\s]+\\/[^/\\s]+$",
+          "type": "string"
+        },
+        "scope": {
+          "description": "What the snapshot was taken over.",
+          "properties": {
+            "id": { "maxLength": 64, "minLength": 1, "type": "string" },
+            "kind": { "enum": ["epic", "initiative"], "type": "string" }
+          },
+          "required": ["kind", "id"],
+          "type": "object"
+        },
+        "sessionId": {
+          "description": "The harness session that ran `flight-rules mission status`. The v1 JSON carries no session id.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "description": "The flight-rules `mission status` v1 JSON. Unknown fields are stripped.",
+          "properties": {
+            "awaitingHuman": {
+              "items": {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "start",
+                      "merge",
+                      "remediate",
+                      "close",
+                      "wait",
+                      "human",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "pr": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "baseRefName": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "headSha": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "isDraft": { "type": "boolean" },
+                          "number": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "state": {
+                            "maxLength": 32,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "url": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "url",
+                          "state",
+                          "isDraft",
+                          "headSha",
+                          "baseRefName"
+                        ],
+                        "type": "object"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "Null when no pull request matches the ticket."
+                  },
+                  "reasons": {
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "detail": { "maxLength": 200, "type": "string" }
+                      },
+                      "required": ["code", "detail"],
+                      "type": "object"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "ticket": {
+                    "properties": {
+                      "epicId": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["todo", "in-progress", "in-review", "done"],
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "title", "status", "epicId"],
+                    "type": "object"
+                  },
+                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                },
+                "required": ["ticket", "wave", "action", "pr", "reasons"],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "blocked": {
+              "items": {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "start",
+                      "merge",
+                      "remediate",
+                      "close",
+                      "wait",
+                      "human",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "pr": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "baseRefName": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "headSha": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "isDraft": { "type": "boolean" },
+                          "number": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "state": {
+                            "maxLength": 32,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "url": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "url",
+                          "state",
+                          "isDraft",
+                          "headSha",
+                          "baseRefName"
+                        ],
+                        "type": "object"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "Null when no pull request matches the ticket."
+                  },
+                  "reasons": {
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "detail": { "maxLength": 200, "type": "string" }
+                      },
+                      "required": ["code", "detail"],
+                      "type": "object"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "ticket": {
+                    "properties": {
+                      "epicId": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["todo", "in-progress", "in-review", "done"],
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "title", "status", "epicId"],
+                    "type": "object"
+                  },
+                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                },
+                "required": ["ticket", "wave", "action", "pr", "reasons"],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "complete": {
+              "description": "True when every ticket is in `done`.",
+              "type": "boolean"
+            },
+            "counts": {
+              "properties": {
+                "awaitingHuman": {
+                  "maximum": 100000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "blocked": {
+                  "maximum": 100000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "done": { "maximum": 100000, "minimum": 0, "type": "integer" },
+                "inFlight": {
+                  "maximum": 100000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "mergeable": {
+                  "maximum": 100000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "startable": {
+                  "maximum": 100000,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "startable",
+                "inFlight",
+                "mergeable",
+                "awaitingHuman",
+                "blocked",
+                "done"
+              ],
+              "type": "object"
+            },
+            "crossEpicEdges": {
+              "items": {
+                "properties": {
+                  "blockedBy": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "blockerEpic": {
+                    "anyOf": [
+                      { "maxLength": 64, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "justification": {
+                    "anyOf": [
+                      { "maxLength": 1000, "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "ticket": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "ticketEpic": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ticket",
+                  "ticketEpic",
+                  "blockedBy",
+                  "blockerEpic",
+                  "justification"
+                ],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "cycles": {
+              "description": "Each entry lists the ticket ids of one dependency cycle.",
+              "items": {
+                "items": { "maxLength": 64, "minLength": 1, "type": "string" },
+                "maxItems": 200,
+                "type": "array"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "done": {
+              "items": {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "start",
+                      "merge",
+                      "remediate",
+                      "close",
+                      "wait",
+                      "human",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "pr": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "baseRefName": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "headSha": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "isDraft": { "type": "boolean" },
+                          "number": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "state": {
+                            "maxLength": 32,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "url": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "url",
+                          "state",
+                          "isDraft",
+                          "headSha",
+                          "baseRefName"
+                        ],
+                        "type": "object"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "Null when no pull request matches the ticket."
+                  },
+                  "reasons": {
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "detail": { "maxLength": 200, "type": "string" }
+                      },
+                      "required": ["code", "detail"],
+                      "type": "object"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "ticket": {
+                    "properties": {
+                      "epicId": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["todo", "in-progress", "in-review", "done"],
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "title", "status", "epicId"],
+                    "type": "object"
+                  },
+                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                },
+                "required": ["ticket", "wave", "action", "pr", "reasons"],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "epicInFlight": {
+              "anyOf": [
+                { "maxLength": 64, "minLength": 1, "type": "string" },
+                { "type": "null" }
+              ],
+              "description": "The epic the mission works now, null when none is open."
+            },
+            "inFlight": {
+              "items": {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "start",
+                      "merge",
+                      "remediate",
+                      "close",
+                      "wait",
+                      "human",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "pr": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "baseRefName": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "headSha": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "isDraft": { "type": "boolean" },
+                          "number": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "state": {
+                            "maxLength": 32,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "url": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "url",
+                          "state",
+                          "isDraft",
+                          "headSha",
+                          "baseRefName"
+                        ],
+                        "type": "object"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "Null when no pull request matches the ticket."
+                  },
+                  "reasons": {
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "detail": { "maxLength": 200, "type": "string" }
+                      },
+                      "required": ["code", "detail"],
+                      "type": "object"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "ticket": {
+                    "properties": {
+                      "epicId": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["todo", "in-progress", "in-review", "done"],
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "title", "status", "epicId"],
+                    "type": "object"
+                  },
+                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                },
+                "required": ["ticket", "wave", "action", "pr", "reasons"],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "mergeable": {
+              "items": {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "start",
+                      "merge",
+                      "remediate",
+                      "close",
+                      "wait",
+                      "human",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "pr": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "baseRefName": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "headSha": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "isDraft": { "type": "boolean" },
+                          "number": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "state": {
+                            "maxLength": 32,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "url": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "url",
+                          "state",
+                          "isDraft",
+                          "headSha",
+                          "baseRefName"
+                        ],
+                        "type": "object"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "Null when no pull request matches the ticket."
+                  },
+                  "reasons": {
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "detail": { "maxLength": 200, "type": "string" }
+                      },
+                      "required": ["code", "detail"],
+                      "type": "object"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "ticket": {
+                    "properties": {
+                      "epicId": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["todo", "in-progress", "in-review", "done"],
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "title", "status", "epicId"],
+                    "type": "object"
+                  },
+                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                },
+                "required": ["ticket", "wave", "action", "pr", "reasons"],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "next": {
+              "description": "The agent actions present, sorted.",
+              "items": {
+                "enum": [
+                  "start",
+                  "merge",
+                  "remediate",
+                  "close",
+                  "wait",
+                  "human",
+                  "none"
+                ],
+                "type": "string"
+              },
+              "maxItems": 7,
+              "type": "array"
+            },
+            "scope": {
+              "properties": {
+                "id": { "maxLength": 64, "minLength": 1, "type": "string" },
+                "kind": { "enum": ["epic", "initiative"], "type": "string" },
+                "title": { "maxLength": 500, "minLength": 1, "type": "string" }
+              },
+              "required": ["kind", "id", "title"],
+              "type": "object"
+            },
+            "startable": {
+              "items": {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "start",
+                      "merge",
+                      "remediate",
+                      "close",
+                      "wait",
+                      "human",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  "pr": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "baseRefName": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "headSha": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "isDraft": { "type": "boolean" },
+                          "number": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "state": {
+                            "maxLength": 32,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "url": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "url",
+                          "state",
+                          "isDraft",
+                          "headSha",
+                          "baseRefName"
+                        ],
+                        "type": "object"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "Null when no pull request matches the ticket."
+                  },
+                  "reasons": {
+                    "items": {
+                      "properties": {
+                        "code": {
+                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "detail": { "maxLength": 200, "type": "string" }
+                      },
+                      "required": ["code", "detail"],
+                      "type": "object"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "ticket": {
+                    "properties": {
+                      "epicId": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": ["todo", "in-progress", "in-review", "done"],
+                        "type": "string"
+                      },
+                      "title": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "title", "status", "epicId"],
+                    "type": "object"
+                  },
+                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                },
+                "required": ["ticket", "wave", "action", "pr", "reasons"],
+                "type": "object"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "v": {
+              "const": 1,
+              "description": "The flight-rules v1 JSON version. A reader ignores any other value.",
+              "type": "number"
+            },
+            "warnings": {
+              "items": { "maxLength": 500, "type": "string" },
+              "maxItems": 50,
+              "type": "array"
+            }
+          },
+          "required": [
+            "v",
+            "scope",
+            "epicInFlight",
+            "complete",
+            "next",
+            "counts",
+            "startable",
+            "inFlight",
+            "mergeable",
+            "awaitingHuman",
+            "blocked",
+            "done",
+            "cycles",
+            "crossEpicEdges",
+            "warnings"
+          ],
+          "type": "object"
+        }
+      },
+      "required": ["sessionId", "harness", "scope", "status"],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}
