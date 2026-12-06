@@ -46,6 +46,8 @@ export type MailboxDeliveryProps = z.input<typeof mailboxDeliveryPropsSchema>;
  * alone is renamed aside and logged like an unreadable file, so the envelopes batched with it still go.
  * A taken `agent.question` opens its question and a taken `agent.answer` closes it, recorded before
  * the files are deleted so a crash in between sends the batch again and records it again.
+ * Within a pass every `agent.artifact` envelope goes ahead of the other envelopes, whatever their file
+ * names sort to, so a question is never posted before the artifact it names, even across batches.
  * Before a batch is posted, the content its `agent.artifact` envelopes name is uploaded (see
  * `ArtifactUploader`); an envelope whose content can't be uploaded is answered with a rejection in its
  * session's inbox and deleted. When Mission Control answers 409 for content or artifacts it lacks, it
@@ -78,7 +80,8 @@ export class MailboxDelivery {
 
   /** Delivers everything currently waiting; `true` when it sent or set aside any file. Throws when Mission Control can't take a batch. */
   async deliverAll(): Promise<boolean> {
-    const { waiting, setAside } = await this.readWaiting();
+    const { waiting: unordered, setAside } = await this.readWaiting();
+    const waiting = WaitingArtifacts.suppliersFirst(unordered);
 
     let progressed = setAside > 0;
     const handled: string[] = [];
@@ -250,6 +253,10 @@ export class MailboxDelivery {
           }
           return;
         }
+        if (batch.length > 1) {
+          await this.sendEach(batch, artifacts);
+          return;
+        }
       }
       if (!(cause instanceof MailboxRequestTooLargeError)) {
         throw cause;
@@ -266,6 +273,27 @@ export class MailboxDelivery {
       for (const envelope of batch) {
         await this.sendBatch([envelope], artifacts);
       }
+    }
+  }
+
+  /** Sends a batch Mission Control answered 409 one envelope at a time, as the bench daemon does: what gets through is delivered, what still answers 409 keeps its file, and that 409 is thrown only after the last envelope so the pass backs off and retries it. */
+  private async sendEach(
+    batch: WaitingEnvelope[],
+    artifacts: WaitingArtifacts,
+  ): Promise<void> {
+    let kept: MailboxContentMissingError | undefined;
+    for (const envelope of batch) {
+      try {
+        await this.sendBatch([envelope], artifacts);
+      } catch (cause) {
+        if (!(cause instanceof MailboxContentMissingError)) {
+          throw cause;
+        }
+        kept ??= cause;
+      }
+    }
+    if (kept !== undefined) {
+      throw kept;
     }
   }
 

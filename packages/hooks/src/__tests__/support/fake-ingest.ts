@@ -53,6 +53,8 @@ export class FakeIngest {
   mailboxMissing: { hashes: string[]; artifactIds: string[] } | undefined;
   /** Clears `mailboxMissing` after it has answered once. */
   mailboxMissingOnce = false;
+  /** When set, `mailboxMissing` answers only requests that carry this envelope id. */
+  mailboxMissingFor: string | undefined;
   mailboxStatus: number | undefined;
   /** Mailbox requests with a body over this many bytes get a 413, as Mission Control's body limit does. */
   mailboxBodyLimit: number | undefined;
@@ -260,7 +262,10 @@ export class FakeIngest {
 
     const { messages } = body;
     this.events.push(`post:${messages.map(({ id }) => id).join(',')}`);
-    if (this.mailboxMissing !== undefined) {
+    const missingApplies =
+      this.mailboxMissingFor === undefined ||
+      messages.some(({ id }) => id === this.mailboxMissingFor);
+    if (this.mailboxMissing !== undefined && missingApplies) {
       const missing = this.mailboxMissing;
       if (this.mailboxMissingOnce) {
         this.mailboxMissing = undefined;

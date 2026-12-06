@@ -105,7 +105,7 @@ describe('WaitingArtifacts: questions a 409 names artifacts for', () => {
     expect(await state.relayLog()).toContain('QuestionArtifactMissingError');
   });
 
-  it('keeps and retries a question whose artifact envelope still waits when a 409 names that artifact', async () => {
+  it('resends one at a time when a 409 names an artifact whose envelope still waits, so both deliver in the same pass', async () => {
     const sha256 = await ArtifactDelivery.content(state, '<p>x');
     const artifactFile = await ArtifactDelivery.publish(state, {
       id: firstId,
@@ -122,14 +122,64 @@ describe('WaitingArtifacts: questions a 409 names artifacts for', () => {
     };
     ingest.mailboxMissingOnce = true;
 
+    await ArtifactDelivery.delivery(state, ingest).deliverAll();
+
+    expect(ingest.events.filter((event) => event.startsWith('post:'))).toEqual([
+      `post:${firstId},${questionId}`,
+      `post:${firstId}`,
+      `post:${questionId}`,
+    ]);
+    expect(ingest.mailboxIds).toEqual([firstId, questionId]);
+    expect(await TestRelay.exists(artifactFile)).toBe(false);
+    expect(await TestRelay.exists(question)).toBe(false);
+  });
+});
+
+describe('MailboxDelivery: a batch answered 409', () => {
+  it('resends a batch answered 409 one envelope at a time, delivers what gets through and keeps the one that still answers 409 for the next pass', async () => {
+    const stuck = await state.writeEnvelope(ArtifactDelivery.SESSION, 'q-a');
+    const other = await state.writeEnvelope(ArtifactDelivery.SESSION, 'q-b');
+    ingest.mailboxMissing = { hashes: [], artifactIds: [] };
+    ingest.mailboxMissingFor = 'q-a';
+
     await expect(
       ArtifactDelivery.delivery(state, ingest).deliverAll(),
     ).rejects.toBeInstanceOf(MailboxContentMissingError);
 
-    expect(await TestRelay.exists(artifactFile)).toBe(true);
-    expect(await TestRelay.exists(question)).toBe(true);
+    expect(ingest.events).toEqual(['post:q-a,q-b', 'post:q-a', 'post:q-b']);
+    expect(ingest.mailboxIds).toEqual(['q-b']);
+    expect(await TestRelay.exists(stuck)).toBe(true);
+    expect(await TestRelay.exists(other)).toBe(false);
 
+    ingest.mailboxMissing = undefined;
     await ArtifactDelivery.delivery(state, ingest).deliverAll();
-    expect(ingest.mailboxIds).toEqual([firstId, questionId]);
+    expect(ingest.mailboxIds).toEqual(['q-b', 'q-a']);
+  });
+});
+
+describe('WaitingArtifacts: artifacts ahead of questions across batches', () => {
+  it('posts an artifact before a question naming it that sorts into an earlier batch, so the pass cannot stall on a 409', async () => {
+    const sha256 = await ArtifactDelivery.content(state, '<p>late</p>');
+    const artifactFile = await ArtifactDelivery.publish(state, {
+      id: ArtifactDelivery.SECOND_ENVELOPE,
+      sha256s: [sha256],
+    });
+    const question = await state.writeEnvelope(
+      ArtifactDelivery.SESSION,
+      '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8a01',
+      JSON.stringify({
+        kind: 'agent.question',
+        id: 'q-early',
+        payload: { artifacts: [{ artifactId: ArtifactDelivery.ARTIFACT }] },
+      }),
+    );
+    await ArtifactDelivery.delivery(state, ingest, 1).deliverAll();
+
+    expect(ingest.mailboxIds).toEqual([
+      ArtifactDelivery.SECOND_ENVELOPE,
+      'q-early',
+    ]);
+    expect(await TestRelay.exists(artifactFile)).toBe(false);
+    expect(await TestRelay.exists(question)).toBe(false);
   });
 });

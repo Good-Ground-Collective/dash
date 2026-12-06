@@ -69,6 +69,19 @@ export class WaitingArtifacts {
     return (this.counts.get(key) ?? 0) > 0;
   }
 
+  /** The envelopes with every `agent.artifact` ahead of the rest, each group in its given order, so an artifact is never posted after a question naming it. */
+  static suppliersFirst(
+    waiting: readonly WaitingEnvelope[],
+  ): WaitingEnvelope[] {
+    const suppliers = waiting.filter(
+      (entry) => WaitingArtifacts.artifactId(entry) !== undefined,
+    );
+    const rest = waiting.filter(
+      (entry) => WaitingArtifacts.artifactId(entry) === undefined,
+    );
+    return [...suppliers, ...rest];
+  }
+
   private static named(entry: WaitingEnvelope): string[] {
     const parsed = questionEnvelopeSchema.safeParse(entry.envelope);
     return parsed.success

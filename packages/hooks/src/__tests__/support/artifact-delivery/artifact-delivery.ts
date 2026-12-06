@@ -25,7 +25,11 @@ export class ArtifactDelivery {
   private static readonly SIZES = new Map<string, number>();
 
   /** A delivery of the scratch state's mailboxes to the fake ingest, with the real uploader. */
-  static delivery(state: ScratchState, ingest: FakeIngest): MailboxDelivery {
+  static delivery(
+    state: ScratchState,
+    ingest: FakeIngest,
+    batchSize?: number,
+  ): MailboxDelivery {
     return new MailboxDelivery({
       config: state.config,
       mailbox: new MissionControlMailbox({
@@ -36,6 +40,7 @@ export class ArtifactDelivery {
         filePath: state.config.openQuestionsPath,
       }),
       uploader: ArtifactDelivery.uploader(state, ingest),
+      batchSize,
     });
   }
 
