@@ -21,6 +21,7 @@ type mailboxStore struct {
 	deliveries  int
 	owners      map[string]string
 	questions   []string
+	artifacts   []string
 	refusedKeys int
 	tooLarge    int
 
@@ -55,6 +56,14 @@ func (s *Server) MailboxQuestions() []string {
 	s.mailbox.mu.Lock()
 	defer s.mailbox.mu.Unlock()
 	return slices.Clone(s.mailbox.questions)
+}
+
+// MailboxArtifacts are the envelope ids of the agent.artifact messages stored
+// so far, in the order they were first received.
+func (s *Server) MailboxArtifacts() []string {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return slices.Clone(s.mailbox.artifacts)
 }
 
 // MailboxKeyRefusals is how many mailbox requests were refused with 403
@@ -137,6 +146,15 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if missing := s.artifacts.missing(namedContent(body.Messages)); len(missing) > 0 {
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"statusCode": http.StatusConflict, "code": "ARTIFACT_CONTENT_MISSING", "error": "Conflict",
+			"message": "Content the batch names has not been uploaded.", "hashes": missing, "artifactIds": []string{},
+		})
+		return
+	}
+
 	s.mailbox.batches = append(s.mailbox.batches, len(body.Messages))
 	s.mailbox.reporters = append(s.mailbox.reporters, r.PathValue("reporterName"))
 	if s.mailbox.owners == nil {
@@ -149,6 +167,31 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 		results = append(results, s.mailbox.judge(key, message))
 	}
 	_, _ = fmt.Fprintf(w, `{"results":[%s]}`, strings.Join(results, ","))
+}
+
+// namedContent lists the content hashes the agent.artifact envelopes among
+// messages name.
+func namedContent(messages []json.RawMessage) []string {
+	var hashes []string
+	for _, message := range messages {
+		var envelope struct {
+			Kind    string `json:"kind"`
+			Payload struct {
+				Variants []struct {
+					Content struct {
+						Sha256 string `json:"sha256"`
+					} `json:"content"`
+				} `json:"variants"`
+			} `json:"payload"`
+		}
+		if err := json.Unmarshal(message, &envelope); err != nil || envelope.Kind != "agent.artifact" {
+			continue
+		}
+		for _, variant := range envelope.Payload.Variants {
+			hashes = append(hashes, variant.Content.Sha256)
+		}
+	}
+	return hashes
 }
 
 // judge answers for one envelope the way Mission Control sorts them: by kind,
@@ -167,7 +210,7 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 			return `{"outcome":"created"}`
 		}
 		return `{"outcome":"invalid","reason":"not-yet-supported","issues":[]}`
-	case "agent.question":
+	case "agent.question", "agent.artifact":
 	default:
 		return `{"outcome":"invalid","reason":"unknown-kind","issues":[]}`
 	}
@@ -183,6 +226,10 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 		return fmt.Sprintf(`{"outcome":"duplicate","questionId":%q}`, envelope.ID)
 	}
 	m.owners[envelope.ID] = key
+	if envelope.Kind == "agent.artifact" {
+		m.artifacts = append(m.artifacts, envelope.ID)
+		return fmt.Sprintf(`{"outcome":"created","artifactId":%q}`, envelope.ID)
+	}
 	m.questions = append(m.questions, envelope.ID)
 	return fmt.Sprintf(`{"outcome":"created","questionId":%q}`, envelope.ID)
 }

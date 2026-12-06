@@ -122,15 +122,28 @@ func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored m
 	return nil
 }
 
-// deliverBatch sends one batch in one request and deletes the files Dash
-// answered for.
+// deliverBatch uploads the content the batch's artifacts name, sends the batch
+// in one request and deletes the files Dash answered for. A 409 means Dash
+// lacks content it was told it holds, so what was confirmed is forgotten and
+// asked for again on the next pass.
 func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) error {
+	batch, err := f.prepareContent(ctx, batch)
+	if err != nil {
+		return err
+	}
+	if len(batch) == 0 {
+		return nil
+	}
+
 	envelopes := make([]json.RawMessage, len(batch))
 	for i, file := range batch {
 		envelopes[i] = file.raw
 	}
 
 	results, err := f.Send(ctx, envelopes)
+	if dash.ContentMissing(err) {
+		f.confirmed.forget()
+	}
 	if err != nil {
 		return err
 	}
@@ -152,6 +165,7 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) erro
 			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)
 		}
 	}
+	f.releaseContent(batch)
 	return nil
 }
 

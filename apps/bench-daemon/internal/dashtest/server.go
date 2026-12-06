@@ -1,6 +1,7 @@
 // Package dashtest is a fake Dash for tests: it answers the device-code flow,
 // the bench config request, the bench report routes, the harness update routes
-// and the heartbeat batch, mailbox and mission routes the way Mission Control does.
+// and the heartbeat batch, mailbox, inbox, artifact upload and mission routes the
+// way Mission Control does.
 package dashtest
 
 import (
@@ -93,6 +94,7 @@ type Server struct {
 	commands       commandStore
 	mailbox        mailboxStore
 	answers        answerStore
+	artifacts      artifactStore
 	stops          stopStore
 	missions       missionStore
 	deliveries     []ReceivedHeartbeat
@@ -131,8 +133,10 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("POST /api/benches/{benchID}/commands/results", server.handleCommandResult)
 	mux.HandleFunc("POST /api/agents/{reporterName}/heartbeats/batch", server.handleHeartbeatBatch)
 	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox", server.handleMailbox)
-	mux.HandleFunc("GET /api/agents/{reporterName}/mailbox/answers", server.handleAnswers)
-	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox/answers/ack", server.handleAnswerAck)
+	mux.HandleFunc("GET /api/agents/{reporterName}/inbox", server.handleAnswers)
+	mux.HandleFunc("POST /api/agents/{reporterName}/inbox/ack", server.handleAnswerAck)
+	mux.HandleFunc("PUT /api/agents/{reporterName}/artifacts/{sha256}", server.handleArtifactUpload)
+	mux.HandleFunc("HEAD /api/agents/{reporterName}/artifacts/{sha256}", server.handleArtifactHead)
 	mux.HandleFunc("GET /api/agents/{reporterName}/mailbox/stops", server.handleStops)
 	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox/stops/ack", server.handleStopAck)
 	mux.HandleFunc("GET /api/agents/{reporterName}/presence", server.handlePresence)

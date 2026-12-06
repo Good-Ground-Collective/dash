@@ -21,12 +21,13 @@ const (
 
 // Link is how the Poller talks to Dash as this bench's agents.
 type Link interface {
-	// FetchAnswers asks for the answers waiting, oldest first, marking none.
-	FetchAnswers(ctx context.Context) (dash.AnswerBatch, error)
+	// FetchInbox asks for the answers, artifact statuses and artifact comments
+	// waiting, oldest first, marking none.
+	FetchInbox(ctx context.Context) (dash.InboxBatch, error)
 
-	// AckAnswers tells Dash these answers are in their inboxes, and answers
-	// which it marked and which it ignored.
-	AckAnswers(ctx context.Context, questionIDs []string) (dash.AnswerAck, error)
+	// AckInbox tells Dash these items are in their inboxes, and answers which
+	// it marked and which it ignored.
+	AckInbox(ctx context.Context, ids []string) (dash.InboxAck, error)
 
 	// FetchStops asks for the stop requests waiting, oldest first, marking none.
 	FetchStops(ctx context.Context) ([]standards.AgentStopV1, error)
@@ -60,8 +61,9 @@ type Timing struct {
 	MaxBackoff time.Duration
 }
 
-// Poller brings the answers given in Dash to the agents that asked, writing
-// each into its session's inbox, and keeps the owner's "I'm away" flag where
+// Poller brings the answers given in Dash, and the verdicts and comments on
+// the agents' artifacts, to the agents they are for, writing each into its
+// session's inbox, and keeps the owner's "I'm away" flag where
 // the hooks read it. It does what the hooks' relay does for these two calls,
 // so the hook reads one format wherever the bench's mailbox is sent from.
 //
@@ -116,7 +118,7 @@ type Poller struct {
 func (p *Poller) Run(ctx context.Context) {
 	var running sync.WaitGroup
 	running.Go(func() {
-		p.keep(ctx, "answers", p.pollAnswersAndStops, true, []<-chan struct{}{p.Questions.Wake(), p.Holding.Wake()}, func() time.Duration {
+		p.keep(ctx, "answers", p.pollInboxAndStops, true, []<-chan struct{}{p.Questions.Wake(), p.Holding.Wake()}, func() time.Duration {
 			if p.Questions.Any() {
 				return orDefault(p.Timing.BusyPoll, defaultBusyPoll)
 			}

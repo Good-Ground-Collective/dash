@@ -284,6 +284,21 @@ exactly as the hooks' relay does, so either can take over from the other.
   reason but having vanished, is renamed to `.<name>.bad` and logged to
   `relay.log`; it is never sent. If the rename fails, that is logged once and
   the daemon ignores the file until it restarts.
+- **Artifact content.** An `agent.artifact` names its content by hash, and the
+  content sits beside the outbox in `<session>/artifacts/<sha256>`. Before it
+  posts a batch the daemon asks `HEAD /api/agents/<reporterName>/artifacts/<sha256>`
+  once for each distinct hash, remembering the ones Dash holds, and uploads the
+  ones it lacks with `PUT` of the raw bytes and the media type in
+  `X-Artifact-Media-Type`. A `201` or `200` carries on. A `422`, or a content file
+  that is missing or over 2 MiB, never works: the daemon writes a rejected
+  `artifact.status` into that session's inbox as
+  `<artifactId>.v<version>.status.json`, deletes the envelope and sends the rest.
+  A refused key behaves as it does for the mailbox; a network error, a 5xx, or a
+  `409` from the mailbox (content it was told Dash holds is gone, so the confirmed
+  hashes are forgotten) keeps every file and retries. Uploads use their own client
+  with a 60 second timeout; every other request keeps the 30 second one. A content
+  file is deleted with the last envelope in its session that names it, and the
+  hooks' seven-day pruning of session folders removes any that is left.
 - **One sender.** The mailbox forwarder takes the same `relay.pid` claim as the
   heartbeat forwarder before every pass and gives it up when the daemon stops,
   so the daemon and a hooks relay never send the same mailbox at once. While the
@@ -325,25 +340,28 @@ and it starts asking at its usual pace once it takes the claim.
   (or of one whose acknowledgement is pending), so a delayed delivery cannot
   reopen a question whose answer was already written. That memory does not
   survive a restart.
-- **Answers.** `GET /api/agents/<reporterName>/mailbox/answers` every 2 seconds
+- **Answers.** `GET /api/agents/<reporterName>/inbox` every 2 seconds
   while any question is open or any acknowledgement is pending, and every 30
   seconds otherwise (the hooks' relay does not poll when nothing is open).
   Delivering the first question, or taking the claim, ends a wait at the
   30-second pace at once, but never a wait after Dash rejects the key or after
   a failure. A response may hold up to 16 MiB, enough for a full batch of 100
   long answers.
-- **Writing.** Each answer is decoded as an `agent.answer` and written to
-  `<mailbox root>/<session>/inbox/<questionId>.answer.json`: built as
-  `.<questionId>.answer.json.<pid>.tmp` in the inbox, created as needed, with
-  mode 0600, then renamed, so a reader never sees half a file. An existing file
-  counts as already written, so Dash handing an answer over again is harmless.
-  The content is data, never interpreted.
+- **Writing.** The inbox feed holds answers, `artifact.status` verdicts and
+  `artifact.comment` comments, each with the session and the file name Dash gave
+  it. Each is checked against its kind's schema and written as that name in
+  `<mailbox root>/<session>/inbox/`: built as a dot-named temporary file in the
+  inbox, created as needed, with mode 0600, then renamed, so a reader never sees
+  half a file. A name that is not `<id>.answer.json`, `<id>.v<n>.status.json` or
+  `<id>.comment.json` is logged and skipped. An existing file counts as already
+  written, so Dash handing an item over again is harmless. The content is data,
+  never interpreted.
 - **Acknowledging.** Only after the rename (or finding the file already there)
   does the question move to `pendingAckIds`, with the file saved, and only then
   is it posted. Every pending id is posted at the start of each answer poll,
   before fetching, and again after writing new answers, at most 100 to a
-  `POST /api/agents/<reporterName>/mailbox/answers/ack` with
-  `{"questionIds": [...]}`. Each id Dash returns in `delivered` or `ignoredIds`
+  `POST /api/agents/<reporterName>/inbox/ack` with `{"ids": [...]}`, each id an
+  answer's question id or a status's or comment's envelope id. Each id Dash returns in `delivered` or `ignoredIds`
   is forgotten and the file saved; if the call fails the ids stay pending and
   are posted again on the next poll, even with nothing to fetch. An answer for a
   session whose folder does not exist (ENOENT or ENOTDIR) is logged to
