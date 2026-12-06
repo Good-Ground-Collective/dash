@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { FileFrameBridge } from '#src/serving/services/frame-bridge/file-frame-bridge.ts';
 import { FramedDocument } from '#src/serving/services/frame-bridge/__tests__/support/framed-document.ts';
 
 const nonce = 'frame-nonce-1234';
@@ -106,5 +107,27 @@ describe('what the parent can tell the artifact', () => {
 
     expect(framed.root.getAttribute('data-theme')).toBe('disciplined');
     expect(framed.root.getAttribute('data-mode')).toBe('light');
+  });
+});
+
+describe('the script written into the artifact page', () => {
+  const hostileNonce = '</script><script>x';
+
+  it('cannot be closed early by the nonce it carries', () => {
+    const script = new FileFrameBridge().script({ nonce: hostileNonce });
+
+    expect(script).not.toContain('</script');
+  });
+
+  it('still posts back exactly the nonce it was given', async () => {
+    framed.close();
+    framed = new FramedDocument({ nonce: hostileNonce });
+
+    framed.dash.ready();
+    await framed.settled();
+
+    expect(framed.posted.find(({ type }) => type === 'ready')?.nonce).toBe(
+      hostileNonce,
+    );
   });
 });

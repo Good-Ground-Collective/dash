@@ -12,10 +12,11 @@ export class FileFrameBridge implements FrameBridge {
   private readonly source = readFileSync(bridgeSourceUrl, 'utf8');
 
   script(props: { nonce: string }): string {
-    const config = JSON.stringify({ nonce: props.nonce })
-      .replaceAll('<', String.raw`<`)
-      .replaceAll(' ', String.raw` `)
-      .replaceAll(' ', String.raw` `);
+    const config = JSON.stringify({ nonce: props.nonce }).replace(
+      /[<\u2028\u2029]/gu,
+      (character) =>
+        `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
     return `(function () {\n${this.source}\ndashArtifactBridge(${config});\n})();`;
   }
 }
