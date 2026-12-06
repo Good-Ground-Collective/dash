@@ -418,11 +418,6 @@ function dashArtifactPicker(config) {
         button.className = 'pin';
         button.type = 'button';
         button.textContent = String(number);
-        button.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          post({ type: 'pin', number });
-        });
         overlayRoot.append(button);
         pins.push({ number, element, button });
         attached.push(number);
@@ -448,7 +443,23 @@ function dashArtifactPicker(config) {
     }
   });
 
-  // Registered now, before any of the artifact's own scripts run, so these window capture listeners always come first; each does nothing while the picker is off.
+  function pinOf(event) {
+    return pins.find(({ button }) => event.composedPath().includes(button));
+  }
+
+  // Registered now, before any of the artifact's own scripts run, so these window capture listeners always come first. A pin click is Dash's in either mode and never reaches the page; the rest does nothing while the picker is off.
+  window.addEventListener(
+    'click',
+    (event) => {
+      const pin = pinOf(event);
+      if (pin !== undefined) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        post({ type: 'pin', number: pin.number });
+      }
+    },
+    true,
+  );
   for (const type of pickerEvents) {
     const handler = pickerHandlers[type];
     window.addEventListener(

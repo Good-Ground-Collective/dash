@@ -165,7 +165,7 @@ describe('drawing pins', () => {
       PickerSession.pin({ number: 6, selector: '#go', textSnippet: 'Go' }),
     ]);
     framed.run(
-      'window.pageClicks = 0; document.addEventListener("click", () => { window.pageClicks += 1; })',
+      'window.pageClicks = 0; const count = () => { window.pageClicks += 1; }; window.addEventListener("click", count, true); document.addEventListener("click", count, true); document.addEventListener("click", count)',
     );
     session.turnPickerOn();
 
@@ -177,6 +177,24 @@ describe('drawing pins', () => {
     ]);
     expect(framed.run('window.pageClicks')).toBe(0);
     expect(framed.posted.filter(({ type }) => type === 'picked')).toEqual([]);
+  });
+
+  it('posts the pin’s number with the picker off, ahead of the page’s capture handlers', async () => {
+    const { framed } = session;
+    await session.resolved([
+      PickerSession.pin({ number: 3, selector: '#go', textSnippet: 'Go' }),
+    ]);
+    framed.run(
+      'window.pageClicks = 0; window.addEventListener("click", (event) => { window.pageClicks += 1; event.stopImmediatePropagation(); }, true)',
+    );
+
+    framed.clickPin(3);
+    await framed.settled();
+
+    expect(framed.posted.filter(({ type }) => type === 'pin')).toEqual([
+      { source: 'dash-artifact', nonce: nonce, type: 'pin', number: 3 },
+    ]);
+    expect(framed.run('window.pageClicks')).toBe(0);
   });
 });
 
