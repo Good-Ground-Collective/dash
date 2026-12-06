@@ -5,8 +5,8 @@ export type MissionBucketKey =
 
 export type MissionState = 'running' | 'waiting' | 'complete';
 
-/** Where a request to stop the mission stands: none made, asked for, or written to the session's inbox. */
-export type MissionStopState = 'none' | 'requested' | 'delivered';
+/** Where a request to stop the mission stands: none made, asked for, written to the session's inbox, or given up on after waiting too long. */
+export type MissionStopState = 'none' | 'requested' | 'delivered' | 'expired';
 
 export type MissionWaveStanding = 'done' | 'now' | 'blocked';
 
@@ -44,6 +44,7 @@ const stopLabels = {
   none: 'Stop mission',
   requested: 'Stop requested',
   delivered: 'Stop delivered',
+  expired: 'Stop expired',
 } satisfies Record<MissionStopState, string>;
 
 const standingLabels = {
@@ -106,7 +107,7 @@ export class MissionWording {
     return stateTones[state];
   }
 
-  /** The button's words for `none`, and the status once a stop was asked for. Never “Stopped”: Dash asks, and the orchestrator stops by itself. */
+  /** The button's words for `none`, and the status once a stop was asked for. “Stop expired” is a status, and the button is offered again. Never “Stopped”: Dash asks, and the orchestrator stops by itself. */
   static stopLabel(state: MissionStopState): string {
     return stopLabels[state];
   }

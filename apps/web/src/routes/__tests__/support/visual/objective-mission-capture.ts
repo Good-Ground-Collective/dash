@@ -101,6 +101,21 @@ export class ObjectiveMissionCapture {
       await shoot(`stop-delivered-${view}`);
 
       await post('/objectives/__stub/mission?name=running');
+      await page.goto('/objectives/E_passkeys');
+      await expect(heading).toBeVisible();
+      await panel.locator('summary', { hasText: 'Stop mission' }).click();
+      await panel.getByRole('button', { name: 'Ask it to stop' }).click();
+      await expect(panel.getByRole('status')).toHaveText('Stop requested');
+      await post('/objectives/__stub/mission-stop-expired');
+      await page.goto('/objectives/E_passkeys');
+      await expect(panel.getByRole('status')).toHaveText('Stop expired');
+      await expect(
+        panel.locator('summary', { hasText: 'Stop mission' }),
+      ).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-expired-${view}`);
+
+      await post('/objectives/__stub/mission?name=running');
     }
   }
 }

@@ -246,41 +246,37 @@ describe('ObjectiveMission open question', () => {
 
 describe('ObjectiveMission stop', () => {
   const requestedAt = new Date('2026-12-05T10:05:00Z');
-  const deliveredAt = new Date('2026-12-05T10:06:00Z');
+  const now = new Date('2026-12-05T10:06:00Z');
+  const running = SampleMissions.running();
 
-  const mission = (props: {
-    stop: { requestedAt: Date; deliveredAt: Date | null } | null;
-    complete?: boolean;
-  }) => {
-    const running = SampleMissions.running(
-      props.complete === true ? { complete: true, next: [] } : {},
-    );
-    return new ObjectiveMission({ report: { ...running, stop: props.stop } });
-  };
+  const withStop = (
+    stop: {
+      deliveredAt: Date | null;
+      expiredAt: Date | null;
+    } | null,
+  ) =>
+    new ObjectiveMission({
+      report: {
+        ...running,
+        stop: stop === null ? null : { requestedAt, ...stop },
+      },
+      now,
+    });
 
-  it('can be asked for while no stop was and the mission is not complete', () => {
-    const open = mission({ stop: null });
+  it('can be asked for while no stop was made', () => {
+    const open = withStop(null);
 
-    expect(open.stop).toBe('none');
+    expect(open.stopLabel).toBe('Stop mission');
     expect(open.canStop).toBe(true);
   });
 
-  it('is requested until a forwarder delivered it, and cannot be asked for again', () => {
-    const asked = mission({ stop: { requestedAt, deliveredAt: null } });
+  it('says requested, delivered or expired, and offers the button only when expired', () => {
+    const asked = withStop({ deliveredAt: null, expiredAt: null });
+    const sent = withStop({ deliveredAt: now, expiredAt: null });
+    const lapsed = withStop({ deliveredAt: null, expiredAt: now });
 
-    expect(asked.stop).toBe('requested');
-    expect(asked.stopLabel).toBe('Stop requested');
-    expect(asked.canStop).toBe(false);
-  });
-
-  it('is delivered once the forwarder wrote it to the session', () => {
-    const sent = mission({ stop: { requestedAt, deliveredAt } });
-
-    expect(sent.stop).toBe('delivered');
-    expect(sent.stopLabel).toBe('Stop delivered');
-  });
-
-  it('cannot be asked for over a complete mission', () => {
-    expect(mission({ stop: null, complete: true }).canStop).toBe(false);
+    expect([asked.stopLabel, asked.canStop]).toEqual(['Stop requested', false]);
+    expect([sent.stopLabel, sent.canStop]).toEqual(['Stop delivered', false]);
+    expect([lapsed.stopLabel, lapsed.canStop]).toEqual(['Stop expired', true]);
   });
 });

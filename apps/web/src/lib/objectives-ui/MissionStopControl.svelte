@@ -1,6 +1,7 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
+  import { MissionWording } from '#lib/objectives/mission/mission-wording.ts';
   import type { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 
   let {
@@ -11,6 +12,26 @@
     /** Why Mission Control didn't take the stop the person asked for. */
     message?: string | null;
   } = $props();
+
+  let now = $state(new Date());
+  const stop = $derived(mission.stopRequest.stateAt(now));
+  const canStop = $derived(mission.stopRequest.canAskAt(now));
+
+  $effect(() => {
+    const { expiresAt: stopExpiresAt } = mission.stopRequest;
+    if (stopExpiresAt === null) return;
+    const wait = stopExpiresAt.getTime() - Date.now();
+    if (wait <= 0) {
+      now = new Date();
+      return;
+    }
+    const timer = setTimeout(() => {
+      now = new Date();
+    }, wait);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
 
   let confirmation = $state<HTMLDetailsElement>();
   let scripted = $state(false);
@@ -25,10 +46,10 @@
 </script>
 
 <div class="stop" data-part="mission-stop">
-  {#if mission.canStop}
+  {#if canStop}
     <details bind:this={confirmation}>
       <summary class="auth-button quiet small">
-        {mission.stopLabel}
+        {MissionWording.stopLabel('none')}
       </summary>
       <form class="confirm" method="POST" action="?/stopMission" use:enhance>
         <p class="explain">
@@ -51,8 +72,11 @@
         </div>
       </form>
     </details>
-  {:else if mission.stop !== 'none'}
-    <span class="status" role="status">{mission.stopLabel}</span>
+  {:else if stop !== 'none'}
+    <span class="status" role="status">{MissionWording.stopLabel(stop)}</span>
+  {/if}
+  {#if canStop && stop === 'expired'}
+    <span class="status" role="status">{MissionWording.stopLabel(stop)}</span>
   {/if}
 
   {#if message !== null}

@@ -13,6 +13,7 @@ import type {
   MissionWaiting,
   MissionWave,
 } from '#lib/objectives/mission/mission-rows.ts';
+import { MissionStop } from '#lib/objectives/mission/mission-stop.ts';
 import {
   type MissionBucketKey,
   type MissionState,
@@ -40,6 +41,7 @@ interface BucketedItem {
 
 export const objectiveMissionPropsSchema = z.object({
   report: z.custom<ObjectiveMissionReport>(),
+  now: z.date().optional(),
 });
 
 export type ObjectiveMissionProps = z.input<typeof objectiveMissionPropsSchema>;
@@ -52,6 +54,7 @@ export class ObjectiveMission {
   readonly stop: MissionStopState;
   readonly stopLabel: string;
   readonly canStop: boolean;
+  readonly stopRequest: MissionStop;
   readonly epic: string;
   readonly harness: string;
   readonly session: string;
@@ -64,7 +67,8 @@ export class ObjectiveMission {
   readonly pulls: MissionPullRow[];
 
   constructor(props: ObjectiveMissionProps) {
-    const { report } = objectiveMissionPropsSchema.parse(props);
+    const { report, now = new Date() } =
+      objectiveMissionPropsSchema.parse(props);
     const { status } = report;
     const items = bucketOrder.flatMap((bucket) =>
       status[bucket].map((item) => ({ bucket, item })),
@@ -73,9 +77,13 @@ export class ObjectiveMission {
     this.state = ObjectiveMission.stateOf(status);
     this.stateLabel = MissionWording.stateLabel(this.state);
     this.stateTone = MissionWording.stateTone(this.state);
-    this.stop = ObjectiveMission.stopOf(report.stop);
+    this.stopRequest = new MissionStop({
+      stop: report.stop,
+      complete: this.state === 'complete',
+    });
+    this.stop = this.stopRequest.stateAt(now);
     this.stopLabel = MissionWording.stopLabel(this.stop);
-    this.canStop = this.state !== 'complete' && this.stop === 'none';
+    this.canStop = this.stopRequest.canAskAt(now);
     this.epic = `Epic ${MissionWording.reference(status.scope.id)} ${status.scope.title}`;
     this.harness = AgentWording.harnessLabel(report.harness);
     this.session = MissionWording.shortSession(report.sessionId);
@@ -101,13 +109,6 @@ export class ObjectiveMission {
     return (
       questions.find(({ item }) => item.sessionId === this.sessionId) ?? null
     );
-  }
-
-  private static stopOf(
-    stop: ObjectiveMissionReport['stop'],
-  ): MissionStopState {
-    if (stop === null) return 'none';
-    return stop.deliveredAt === null ? 'requested' : 'delivered';
   }
 
   private static stateOf(

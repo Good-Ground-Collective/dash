@@ -49,5 +49,6 @@ describe('MissionWording.stopLabel', () => {
     expect(MissionWording.stopLabel('none')).toBe('Stop mission');
     expect(MissionWording.stopLabel('requested')).toBe('Stop requested');
     expect(MissionWording.stopLabel('delivered')).toBe('Stop delivered');
+    expect(MissionWording.stopLabel('expired')).toBe('Stop expired');
   });
 });
