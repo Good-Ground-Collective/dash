@@ -26,11 +26,7 @@
   <div class="head">
     <div class="text">
       <h3>
-        <a href={row.href} target="_blank" rel="noreferrer">
-          {row.title}<span class="visually-hidden">
-            (opens {row.sourceLabel})
-          </span>
-        </a>
+        <a href={`/objectives/${encodeURIComponent(row.id)}`}>{row.title}</a>
       </h3>
       <ObjectiveBadges {row} />
     </div>

@@ -79,9 +79,9 @@ export class EpicGeometries {
     title: string,
   ): Promise<{ weight: number; color: string }> {
     return panel
-      .getByRole('button')
+      .locator('li.epic')
       .filter({ hasText: title })
-      .locator('.title')
+      .locator('.summary .title')
       .evaluate((node) => {
         const style = getComputedStyle(node);
         return { weight: Number(style.fontWeight), color: style.color };

@@ -29,7 +29,7 @@ class Focus {
     return page.getByRole('region', { name: 'Today’s focus' });
   }
 
-  /** The summary row that expands an epic: the one button whose text is its title. */
+  /** The chevron button that expands an epic, named for its title. */
   static toggle(title: string): ReturnType<Page['getByRole']> {
     return Focus.region().getByRole('button').filter({ hasText: title });
   }
@@ -318,9 +318,10 @@ test('epics start collapsed and expand to show what comes next', async () => {
   await page.goto('/');
 
   const passkeys = Focus.toggle('Sign-in with passkeys');
+  const epic = Focus.region().locator('[data-objective="E_passkeys"]');
   await expect(passkeys).toHaveAttribute('aria-expanded', 'false');
-  await expect(passkeys).toContainText('P1');
-  await expect(passkeys).toContainText('Due 4 Dec');
+  await expect(epic).toContainText('P1');
+  await expect(epic).toContainText('Due 4 Dec');
   await expect(
     Focus.region().getByRole('button', {
       name: '4 done, 1 in review, 1 open',
@@ -333,7 +334,6 @@ test('epics start collapsed and expand to show what comes next', async () => {
 
   await passkeys.click();
   await expect(passkeys).toHaveAttribute('aria-expanded', 'true');
-  const epic = Focus.region().locator('[data-objective="E_passkeys"]');
   await expect(epic).toContainText('Next Rate-limit sign-in attempts');
   await expect(
     epic.getByRole('link', { name: /^Open on GitHub/u }),
