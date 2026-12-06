@@ -54,7 +54,8 @@ export class BestEffortMissionStatusRefresh implements MissionStatusRefresher {
   private readonly log: HookLog;
   private readonly intervalMs: number;
   private readonly cancellation = new AbortController();
-  private dueAt = 0;
+  private nextPassAt = 0;
+  private readonly readableAt = new Map<string, number>();
   private running: Promise<void> | undefined;
   private refusal: MissionControlRefusedKeyError | undefined;
   private flightRulesMissing = false;
@@ -79,8 +80,7 @@ export class BestEffortMissionStatusRefresh implements MissionStatusRefresher {
       this.running === undefined &&
       !this.flightRulesMissing &&
       !this.cancellation.signal.aborted;
-    if (idle && Date.now() >= this.dueAt) {
-      this.dueAt = Date.now() + this.intervalMs;
+    if (idle && Date.now() >= this.nextPassAt) {
       this.running = this.pass().finally(() => {
         this.running = undefined;
       });
@@ -95,14 +95,33 @@ export class BestEffortMissionStatusRefresh implements MissionStatusRefresher {
 
   private async pass(): Promise<void> {
     try {
-      for (const scope of await this.liveScopes()) {
+      const live = await this.liveScopes();
+      this.forgetEndedMissions(live);
+
+      for (const [mission, scope] of live) {
         if (this.flightRulesMissing || this.cancellation.signal.aborted) {
           return;
         }
-        await this.report(scope);
+        if (Date.now() >= (this.readableAt.get(mission) ?? 0)) {
+          this.readableAt.set(mission, Date.now() + this.intervalMs);
+          await this.report(scope);
+        }
       }
     } catch (cause) {
       this.dropped(cause);
+    } finally {
+      this.nextPassAt = Math.min(
+        Date.now() + this.intervalMs,
+        ...this.readableAt.values(),
+      );
+    }
+  }
+
+  private forgetEndedMissions(live: Map<string, MissionScopeRecord>): void {
+    for (const mission of this.readableAt.keys()) {
+      if (!live.has(mission)) {
+        this.readableAt.delete(mission);
+      }
     }
   }
 
@@ -144,8 +163,8 @@ export class BestEffortMissionStatusRefresh implements MissionStatusRefresher {
     }
   }
 
-  /** One scope record per distinct mission, taken from a session that has not ended. */
-  private async liveScopes(): Promise<MissionScopeRecord[]> {
+  /** One scope record per distinct mission, keyed by repository, kind and id, taken from a session that has not ended. */
+  private async liveScopes(): Promise<Map<string, MissionScopeRecord>> {
     const chosen = new Map<string, MissionScopeRecord>();
 
     for (const record of await this.scopes.list()) {
@@ -155,7 +174,7 @@ export class BestEffortMissionStatusRefresh implements MissionStatusRefresher {
       }
     }
 
-    return [...chosen.values()];
+    return chosen;
   }
 
   private hasEnded(sessionId: string): Promise<boolean> {
