@@ -31,13 +31,13 @@ export class MarkupScan {
     const openStyles: string[] = [];
     const parser = new Parser({
       onopentag: (name, attributes) => {
-        if (name === 'style') {
+        if (MarkupScan.localName(name) === 'style') {
           openStyles.push(name);
         }
         MarkupScan.readElement({ name, attributes, findings });
       },
       onclosetag: (name) => {
-        if (name === 'style') {
+        if (MarkupScan.localName(name) === 'style') {
           openStyles.pop();
         }
       },

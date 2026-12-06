@@ -76,6 +76,18 @@ describe('ExternalReferences.inCss', () => {
 
     expect(urls).toEqual(['https://x.example/a.png']);
   });
+
+  it('reads the URLs a data: stylesheet imports in turn', () => {
+    const encoded = ExternalReferences.inCss(
+      '@import "data:text/css,body%7Bbackground%3Aurl%28https%3A%2F%2Fexample.com%2Fa.png%29%7D";',
+    );
+    const base64 = ExternalReferences.inCss(
+      `@import "data:text/css;base64,${Buffer.from('@import "https://example.com/b.css";').toString('base64')}";`,
+    );
+
+    expect(encoded).toContain('https://example.com/a.png');
+    expect(base64).toContain('https://example.com/b.css');
+  });
 });
 
 describe('ExternalReferences.inSrcset', () => {

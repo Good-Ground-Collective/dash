@@ -182,6 +182,14 @@ describe('MarkupScan of SVG documents', () => {
     expect(inline.externalReferences).toEqual([]);
   });
 
+  it('reads a prefixed SVG style element as a stylesheet', () => {
+    const found = MarkupScan.scan(
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"><s:style>@import url(https://example.com/a.css);</s:style></svg>',
+    );
+
+    expect(found.externalReferences).toEqual(['https://example.com/a.css']);
+  });
+
   it('collects an external xml:base, which every relative URL under it resolves against', () => {
     const found = MarkupScan.scan(
       '<svg xmlns="http://www.w3.org/2000/svg" xml:base="https://example.com/"><image href="image.png"/></svg>',

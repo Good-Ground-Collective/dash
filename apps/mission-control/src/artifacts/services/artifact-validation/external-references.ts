@@ -7,6 +7,7 @@ const cssImportPattern = /@import\s*(?:"([^"]*)"|'([^']*)')/gi;
 const cssCommentPattern = /\/\*[\s\S]*?\*\//g;
 const cssHexEscapePattern = /\\([0-9a-f]{1,6})\s?/gi;
 const cssEscapePattern = /\\(.)/g;
+const cssDataUrlPattern = /^data:text\/css(?:;[^,]*)?,/i;
 
 /** Decides which URLs reach outside the artifact, and finds the URLs that stylesheets and `srcset` values hold. */
 export class ExternalReferences {
@@ -32,7 +33,7 @@ export class ExternalReferences {
     );
   }
 
-  /** The URLs a stylesheet or style attribute loads with `url()`, `@import` or a string in `image-set()`. */
+  /** The URLs a stylesheet or style attribute loads with `url()`, `@import` or a string in `image-set()`, and those a `data:text/css` stylesheet among them loads in turn. */
   static inCss(css: string): string[] {
     const plain = css
       .replace(cssCommentPattern, '')
@@ -51,7 +52,13 @@ export class ExternalReferences {
         urls.push(quoted[1] ?? quoted[2] ?? '');
       }
     }
-    return urls;
+    return [
+      ...urls,
+      ...urls.flatMap((url) => {
+        const nested = ExternalReferences.cssInDataUrl(url);
+        return nested === null ? [] : ExternalReferences.inCss(nested);
+      }),
+    ];
   }
 
   /** The URL of each candidate in a `srcset` value, which may itself hold commas as a `data:` URL does. */
@@ -78,6 +85,24 @@ export class ExternalReferences {
       }
     }
     return urls;
+  }
+
+  /** The stylesheet a `data:text/css` URL holds, or `null` for any other URL. */
+  private static cssInDataUrl(url: string): string | null {
+    const normalized = ExternalReferences.stripped(url);
+    const header = cssDataUrlPattern.exec(normalized)?.[0];
+    if (header === undefined) {
+      return null;
+    }
+    const payload = normalized.slice(header.length);
+    if (/;base64,$/i.test(header)) {
+      return Buffer.from(payload, 'base64').toString('utf8');
+    }
+    try {
+      return decodeURIComponent(payload);
+    } catch {
+      return payload;
+    }
   }
 
   private static stripped(url: string): string {
