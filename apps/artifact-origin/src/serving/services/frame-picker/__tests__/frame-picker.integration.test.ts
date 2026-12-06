@@ -122,6 +122,37 @@ describe('pins out of view', () => {
     await framed.settled();
     expect(display()).toBe('none');
   });
+});
+
+describe('pins under containers', () => {
+  it('keeps a pin below a container that clips only horizontally', async () => {
+    const { framed } = session;
+    framed.run(`
+      const title = document.querySelector('#title');
+      title.getClientRects = () => [{}];
+      title.getBoundingClientRect = () => ({ left: 10, right: 210, top: 300, width: 200, height: 30 });
+      const main = document.querySelector('main');
+      main.getBoundingClientRect = () => ({ left: 0, right: 400, top: 50, width: 400, height: 200 });
+      main.style.overflowX = 'clip';
+    `);
+    expect(
+      framed.run("getComputedStyle(document.querySelector('main')).overflowX"),
+    ).toBe('clip');
+
+    await session.resolved([
+      PickerSession.pin({
+        number: 1,
+        selector: '#title',
+        textSnippet: 'Quarterly plan',
+      }),
+    ]);
+
+    expect(
+      framed.run(
+        "document.querySelector('dash-frame-overlay').shadowRoot.querySelector('.pin').style.display",
+      ),
+    ).toBe('block');
+  });
 
   it('hides a pin whose element or its container is visibility hidden', async () => {
     const { framed } = session;

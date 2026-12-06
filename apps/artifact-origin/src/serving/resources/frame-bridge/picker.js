@@ -352,13 +352,19 @@ function dashArtifactPicker(config) {
       ancestor = ancestor.parentElement
     ) {
       const style = window.getComputedStyle(ancestor);
-      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+      const clipsX = style.overflowX !== 'visible';
+      const clipsY = style.overflowY !== 'visible';
+      if (clipsX || clipsY) {
         const clip = ancestor.getBoundingClientRect();
         visible = {
-          left: Math.max(visible.left, clip.left),
-          top: Math.max(visible.top, clip.top),
-          right: Math.min(visible.right, clip.left + clip.width),
-          bottom: Math.min(visible.bottom, clip.top + clip.height),
+          left: clipsX ? Math.max(visible.left, clip.left) : visible.left,
+          top: clipsY ? Math.max(visible.top, clip.top) : visible.top,
+          right: clipsX
+            ? Math.min(visible.right, clip.left + clip.width)
+            : visible.right,
+          bottom: clipsY
+            ? Math.min(visible.bottom, clip.top + clip.height)
+            : visible.bottom,
         };
       }
     }
