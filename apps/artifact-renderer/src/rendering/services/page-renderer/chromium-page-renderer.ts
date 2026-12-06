@@ -34,6 +34,14 @@ const chromiumPageRendererPropsSchema = z.object({
     .min(1)
     .default(10_000)
     .describe('How long loading, fonts and the screenshot may each take.'),
+  renderTimeoutMilliseconds: z
+    .number()
+    .int()
+    .min(1)
+    .default(60_000)
+    .describe(
+      'How long one page may take from start to finish, script the page runs while it is measured included.',
+    ),
   maxPngBytes: z
     .number()
     .int()
@@ -88,15 +96,29 @@ export class ChromiumPageRenderer implements PageRenderer {
       acceptDownloads: false,
       deviceScaleFactor: 1,
     });
-    try {
-      return await this.draw({
-        context,
-        html: props.html,
-        drawsDiagrams: props.drawsDiagrams ?? false,
-      });
-    } finally {
-      await context.close().catch(() => undefined);
+    const drawing = this.draw({
+      context,
+      html: props.html,
+      drawsDiagrams: props.drawsDiagrams ?? false,
+    });
+    const outcome = await ChromiumPageRenderer.within({
+      promise: drawing,
+      milliseconds: this.props.renderTimeoutMilliseconds,
+    });
+    const closed = await ChromiumPageRenderer.within({
+      promise: context.close().catch(() => undefined),
+      milliseconds: this.props.loadTimeoutMilliseconds,
+    });
+    if (!closed.settled) {
+      await this.close();
     }
+    if (!outcome.settled) {
+      drawing.catch(() => undefined);
+      throw new PageRenderFailedError({
+        message: `The page did not finish drawing within ${String(this.props.renderTimeoutMilliseconds / 1000)} s.`,
+      });
+    }
+    return drawing;
   }
 
   async close(): Promise<void> {
@@ -210,6 +232,26 @@ export class ChromiumPageRenderer implements PageRenderer {
       return browser;
     } catch (cause) {
       throw new BrowserUnavailableError({ cause });
+    }
+  }
+
+  /** Waits for `promise` for at most `milliseconds`, and says whether it settled in time, without waiting on it after that. */
+  private static async within(props: {
+    promise: Promise<unknown>;
+    milliseconds: number;
+  }): Promise<{ settled: boolean }> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<{ settled: boolean }>((resolve) => {
+      timer = setTimeout(() => resolve({ settled: false }), props.milliseconds);
+    });
+    const settled = props.promise.then(
+      () => ({ settled: true }),
+      () => ({ settled: true }),
+    );
+    try {
+      return await Promise.race([settled, late]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

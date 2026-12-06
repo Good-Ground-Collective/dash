@@ -33,6 +33,11 @@ export class FixturePages {
     return `<!doctype html><html><head>${viewport}</head><body><script>for (;;) {}</script></body></html>`;
   }
 
+  /** A page that loads, then never answers when its width is measured. */
+  static stallingWhenMeasured(): string {
+    return `<!doctype html><html><head>${viewport}</head><body><script>Object.defineProperty(document.documentElement, 'scrollWidth', { get() { for (;;) {} } });</script></body></html>`;
+  }
+
   /** A page that asks `url` for an image, a script, a stylesheet, a fetch and a form post, and carries on whatever happens. */
   static fetching(url: string): string {
     return `<!doctype html><html><head>${viewport}<link rel="stylesheet" href="${url}/style.css"><script src="${url}/script.js"></script></head><body><img src="${url}/image.png" alt=""><script>fetch('${url}/fetch').catch(() => undefined);navigator.sendBeacon('${url}/beacon', 'x');new WebSocket('ws://${new URL(url).host}/socket').addEventListener('error', () => undefined);</script></body></html>`;

@@ -102,6 +102,32 @@ describe('ChromiumPageRenderer', () => {
   });
 });
 
+describe('ChromiumPageRenderer with a render deadline', () => {
+  it('fails a page that stalls while it is measured, and draws the next page', async () => {
+    const bounded = new ChromiumPageRenderer({
+      headers,
+      loadTimeoutMilliseconds: 3000,
+      renderTimeoutMilliseconds: 2000,
+    });
+    try {
+      await expect(
+        bounded.render({
+          html: FixturePages.stallingWhenMeasured(),
+          width: 'compact',
+        }),
+      ).rejects.toThrow(/did not finish drawing within 2 s/u);
+
+      const next = await bounded.render({
+        html: FixturePages.fits(),
+        width: 'compact',
+      });
+      expect(next.overflowPx).toBe(0);
+    } finally {
+      await bounded.close();
+    }
+  });
+});
+
 describe('ChromiumPageRenderer under the artifact origin policy', () => {
   it.each([
     ['eval', FixturePages.evaluating()],
