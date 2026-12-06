@@ -1,3 +1,4 @@
+import { ResponseHeaders } from '@dash/artifact-origin/response-headers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PageRenderFailedError } from '#src/rendering/errors.ts';
@@ -25,7 +26,10 @@ let renderer: ChromiumPageRenderer;
 let browsed: BrowsedPage;
 
 beforeAll(async () => {
-  renderer = new ChromiumPageRenderer({ loadTimeoutMilliseconds: 10_000 });
+  renderer = new ChromiumPageRenderer({
+    headers: new ResponseHeaders({ webOrigin: 'https://dash.invalid' }),
+    loadTimeoutMilliseconds: 10_000,
+  });
   browsed = await BrowsedPage.launch();
 });
 

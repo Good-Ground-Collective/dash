@@ -1,3 +1,4 @@
+import { ResponseHeaders } from '@dash/artifact-origin/response-headers';
 import { z } from 'zod';
 
 import type { RendererSettings } from '#src/rendering/definitions/config/renderer-config.ts';
@@ -7,6 +8,9 @@ import { FramedPageDocuments } from '#src/rendering/services/page-documents/fram
 import type { RenderLoop } from '#src/rendering/services/render-loop/render-loop.ts';
 import { PollingRenderLoop } from '#src/rendering/services/render-loop/polling-render-loop.ts';
 import { MissionControlRenderJobs } from '#src/rendering/services/render-jobs/mission-control-render-jobs.ts';
+
+/** Only framing is limited by the origin, and a thumbnail is drawn as a page of its own, so this never matches a real site. */
+const framingOrigin = 'https://dash.invalid';
 
 const renderingModulePropsSchema = z.object({
   loop: z.custom<RenderLoop>(),
@@ -36,6 +40,7 @@ export class RenderingModule {
   static on(props: { settings: RendererSettings }): RenderingModule {
     const { settings } = props;
     const renderer = new ChromiumPageRenderer({
+      headers: new ResponseHeaders({ webOrigin: framingOrigin }),
       loadTimeoutMilliseconds: settings.loadTimeoutMilliseconds,
     });
     return new RenderingModule({

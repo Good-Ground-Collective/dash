@@ -18,6 +18,16 @@ export class FixturePages {
     return `<!doctype html><html><head>${viewport}</head><body><p>Before</p><script>throw new Error('boom');</script></body></html>`;
   }
 
+  /** A page whose script calls `eval` while it loads. */
+  static evaluating(): string {
+    return `<!doctype html><html><head>${viewport}</head><body><script>eval('1 + 1');</script></body></html>`;
+  }
+
+  /** A page whose script builds a function from a string while it loads. */
+  static constructingFunction(): string {
+    return `<!doctype html><html><head>${viewport}</head><body><script>new Function('return 1')();</script></body></html>`;
+  }
+
   /** A page that never finishes loading. */
   static hanging(): string {
     return `<!doctype html><html><head>${viewport}</head><body><script>for (;;) {}</script></body></html>`;

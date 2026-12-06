@@ -1,3 +1,4 @@
+import { ResponseHeaders } from '@dash/artifact-origin/response-headers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PageRenderFailedError } from '#src/rendering/errors.ts';
@@ -16,10 +17,15 @@ class PngFile {
   }
 }
 
+const headers = new ResponseHeaders({ webOrigin: 'https://dash.invalid' });
+
 let renderer: ChromiumPageRenderer;
 
 beforeAll(() => {
-  renderer = new ChromiumPageRenderer({ loadTimeoutMilliseconds: 3000 });
+  renderer = new ChromiumPageRenderer({
+    headers,
+    loadTimeoutMilliseconds: 3000,
+  });
 });
 
 afterAll(async () => {
@@ -96,6 +102,23 @@ describe('ChromiumPageRenderer', () => {
   });
 });
 
+describe('ChromiumPageRenderer under the artifact origin policy', () => {
+  it.each([
+    ['eval', FixturePages.evaluating()],
+    ['new Function', FixturePages.constructingFunction()],
+  ])(
+    'fails a page whose script uses %s, which the origin policy refuses',
+    async (_name, html) => {
+      const failure = expect(
+        renderer.render({ html, width: 'compact' }),
+      ).rejects;
+
+      await failure.toBeInstanceOf(PageRenderFailedError);
+      await failure.toThrow('The page threw');
+    },
+  );
+});
+
 describe('ChromiumPageRenderer with a page Mission Control would turn away', () => {
   it('reports an overflow beyond what Mission Control accepts as the most it accepts', async () => {
     const drawn = await renderer.render({
@@ -108,6 +131,7 @@ describe('ChromiumPageRenderer with a page Mission Control would turn away', () 
 
   it('fails a page whose picture is larger than the limit, saying so', async () => {
     const small = new ChromiumPageRenderer({
+      headers,
       loadTimeoutMilliseconds: 3000,
       maxPngBytes: 1000,
     });

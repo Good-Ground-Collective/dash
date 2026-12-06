@@ -21,12 +21,20 @@ interface StoredRender {
 
 const inMemoryArtifactRendersPropsSchema = z.object({
   artifacts:
-    z.custom<Pick<InMemoryArtifacts, 'hasVersion' | 'readRendersFrom'>>(),
+    z.custom<
+      Pick<
+        InMemoryArtifacts,
+        'hasVersion' | 'readRendersFrom' | 'pendingVersions'
+      >
+    >(),
 });
 
 /** Renders held in memory, with the same rules as the Postgres repository. A render can only be queued for a version the given artifacts hold, and those artifacts read their histories' renders from here. */
 export class InMemoryArtifactRenders implements ArtifactRenders {
-  private readonly artifacts: Pick<InMemoryArtifacts, 'hasVersion'>;
+  private readonly artifacts: Pick<
+    InMemoryArtifacts,
+    'hasVersion' | 'pendingVersions'
+  >;
   private readonly stored: StoredRender[] = [];
 
   constructor(props: z.input<typeof inMemoryArtifactRendersPropsSchema>) {
@@ -159,6 +167,23 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
           left.variantKey.localeCompare(right.variantKey, 'en') ||
           left.width.localeCompare(right.width, 'en'),
       );
+  }
+
+  async versionsWithEndedRenders(props: { limit: number }): Promise<string[]> {
+    return this.artifacts
+      .pendingVersions()
+      .filter(({ id, kind }) => {
+        const renders = this.stored.filter(
+          ({ record }) => record.versionId === id,
+        );
+        return (
+          ['html', 'markdown', 'mermaid'].includes(kind) &&
+          renders.length > 0 &&
+          renders.every(({ record }) => record.status !== 'pending')
+        );
+      })
+      .slice(0, props.limit)
+      .map(({ id }) => id);
   }
 
   private insert(

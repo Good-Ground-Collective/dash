@@ -46,6 +46,11 @@ export class InMemoryArtifacts implements Artifacts {
     this.questions.add(questionId);
   }
 
+  /** The recorded versions still pending, in the order they were recorded. */
+  pendingVersions(): ArtifactVersionRecord[] {
+    return this.versionRecords.filter(({ status }) => status === 'pending');
+  }
+
   /** Whether a version with this envelope id is recorded. */
   hasVersion(versionId: string): boolean {
     return this.versionRecords.some((version) => version.id === versionId);

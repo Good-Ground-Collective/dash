@@ -23,6 +23,7 @@ const pngSignature = Buffer.from([
 ]);
 
 const undeliveredVerdictsPerSweep = 50;
+const unsettledVersionsPerSweep = 50;
 
 const storedArtifactRenderJobsPropsSchema = z.object({
   renders: z.custom<ArtifactRenders>(),
@@ -109,7 +110,16 @@ export class StoredArtifactRenderJobs implements ArtifactRenderJobs {
     ];
 
     const failures: unknown[] = [];
-    const versionIds = [...new Set(failed.map(({ versionId }) => versionId))];
+    const versionIds = new Set(failed.map(({ versionId }) => versionId));
+    try {
+      for (const versionId of await this.renders.versionsWithEndedRenders({
+        limit: unsettledVersionsPerSweep,
+      })) {
+        versionIds.add(versionId);
+      }
+    } catch (error) {
+      failures.push(error);
+    }
     for (const versionId of versionIds) {
       try {
         await this.settling.settle({ versionId });

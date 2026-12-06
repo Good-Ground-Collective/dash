@@ -1,4 +1,4 @@
-import { type Browser, type Page, chromium } from 'playwright-core';
+import { type Browser, type Page, type Route, chromium } from 'playwright-core';
 import { z } from 'zod';
 
 import { renderLimits } from '#src/rendering/definitions/render-limits/render-limits.ts';
@@ -15,7 +15,19 @@ import type {
   PageRenderer,
 } from '#src/rendering/services/page-renderer/page-renderer.ts';
 
+/** The origin's response headers, as served for a framed document. */
+interface DocumentHeaders {
+  forResponse(): Record<string, string>;
+}
+
+const documentUrl = 'https://artifact.invalid/document';
+
 const chromiumPageRendererPropsSchema = z.object({
+  headers: z
+    .custom<DocumentHeaders>()
+    .describe(
+      'The artifact origin headers each document is served with, its Content-Security-Policy included.',
+    ),
   loadTimeoutMilliseconds: z
     .number()
     .int()
@@ -53,13 +65,13 @@ const diagramsDrawn =
   "document.querySelectorAll('.dash-diagram-canvas:empty').length === 0";
 
 /**
- * Draws pages in headless Chromium with its sandbox on. Each page gets a context of its own, so nothing is shared between artifacts, and every request the page makes is aborted, so what it draws is only what the file holds. The browser's own resolver is also told no host exists, which stops what routing cannot see, such as sockets.
+ * Draws pages in headless Chromium with its sandbox on. Each page gets a context of its own, so nothing is shared between artifacts. The document is served under the headers the artifact origin sends, its Content-Security-Policy and `sandbox` included, so a script the live page would refuse fails here too, and every other request the page makes is aborted, so what it draws is only what the file holds. The browser's own resolver is also told no host exists, which stops what routing cannot see, such as sockets.
  */
 export class ChromiumPageRenderer implements PageRenderer {
   private readonly props: z.output<typeof chromiumPageRendererPropsSchema>;
   private current: { browser: Browser; renders: number } | null = null;
 
-  constructor(props: z.input<typeof chromiumPageRendererPropsSchema> = {}) {
+  constructor(props: z.input<typeof chromiumPageRendererPropsSchema>) {
     this.props = chromiumPageRendererPropsSchema.parse(props);
   }
 
@@ -103,7 +115,9 @@ export class ChromiumPageRenderer implements PageRenderer {
     const consoleErrors: string[] = [];
     const thrown: string[] = [];
     try {
-      await context.route('**/*', (route) => route.abort('blockedbyclient'));
+      await context.route('**/*', (route) =>
+        this.serve({ route, html: props.html }),
+      );
       const page = await context.newPage();
       page.on('console', (message) => {
         if (message.type() === 'error') {
@@ -114,7 +128,7 @@ export class ChromiumPageRenderer implements PageRenderer {
         thrown.push(error.message);
       });
 
-      await page.setContent(props.html, { waitUntil: 'load', timeout });
+      await page.goto(documentUrl, { waitUntil: 'load', timeout });
       await page.waitForFunction("document.fonts.status === 'loaded'", null, {
         timeout,
       });
@@ -148,6 +162,22 @@ export class ChromiumPageRenderer implements PageRenderer {
         cause,
       });
     }
+  }
+
+  private serve(props: { route: Route; html: string }): Promise<void> {
+    const { route } = props;
+    const request = route.request();
+    if (request.url() === documentUrl && request.method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        headers: {
+          ...this.props.headers.forResponse(),
+          'content-type': 'text/html; charset=utf-8',
+        },
+        body: props.html,
+      });
+    }
+    return route.abort('blockedbyclient');
   }
 
   private failOnOversizedPicture(png: Uint8Array): void {

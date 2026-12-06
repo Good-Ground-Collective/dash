@@ -86,3 +86,57 @@ describe('StoredArtifactRenderJobs when telling the verdicts fails on the claim 
     expect(queue.verdicts.told).toMatchObject([{ redelivery: false }]);
   });
 });
+
+describe('StoredArtifactRenderJobs when settling fails after the last render ended', () => {
+  const outcomes = [
+    ['accepted', 'markAccepted', FakeRenderer.FITS],
+    ['rejected', 'markRejected', { outcome: 'failed', message: 'It threw.' }],
+  ] as const;
+
+  it.each(outcomes)(
+    'settles the version %s on the next sweep and tells it once',
+    async (status, marking, result) => {
+      const spy = vi
+        .spyOn(queue.world.artifacts, marking)
+        .mockRejectedValueOnce(new Error('The database is unavailable'));
+      for (
+        let attempt = 1;
+        attempt < 3 && result.outcome === 'failed';
+        attempt += 1
+      ) {
+        const earlier = await queue.jobs.claim();
+        await queue.jobs.report({ id: earlier?.id ?? '', result });
+      }
+      const job = await queue.jobs.claim();
+      await expect(
+        queue.jobs.report({ id: job?.id ?? '', result }),
+      ).rejects.toThrow('The database is unavailable');
+      expect(queue.verdicts.told).toEqual([]);
+
+      await queue.jobs.sweep({ now: new Date() });
+      await queue.jobs.sweep({ now: new Date() });
+
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(queue.verdicts.told).toMatchObject([
+        { version: { status }, redelivery: false },
+      ]);
+    },
+  );
+
+  it('settles a version rejected for missing content on the next sweep, once', async () => {
+    await queue.deleteContent();
+    vi.spyOn(queue.world.artifacts, 'markRejected').mockRejectedValueOnce(
+      new Error('The database is unavailable'),
+    );
+    await expect(queue.jobs.claim()).rejects.toThrow(
+      'The database is unavailable',
+    );
+
+    await queue.jobs.sweep({ now: new Date() });
+    await queue.jobs.sweep({ now: new Date() });
+
+    expect(queue.verdicts.told).toMatchObject([
+      { version: { status: 'rejected' }, redelivery: false },
+    ]);
+  });
+});

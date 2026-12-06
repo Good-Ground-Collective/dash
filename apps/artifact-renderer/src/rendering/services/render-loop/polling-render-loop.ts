@@ -63,7 +63,11 @@ export class PollingRenderLoop implements RenderLoop {
       await this.props.jobs.report({ id: job.id, result });
       return true;
     } catch (error) {
-      this.props.log(`Render ${job.id} was left unreported: ${String(error)}`);
+      const cause = error instanceof Error ? error.cause : undefined;
+      const because = cause === undefined ? '' : ` (${String(cause)})`;
+      this.props.log(
+        `Render ${job.id} was left unreported: ${String(error)}${because}`,
+      );
       return false;
     }
   }

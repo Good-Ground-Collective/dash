@@ -5,6 +5,7 @@ import type {
   ArtifactRenderRecord,
   ArtifactRenderTarget,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import { ArtifactRenderSettlements } from '#src/artifacts/repositories/artifact-renders/artifact-render-settlements.ts';
 import { ArtifactRenderRows } from '#src/artifacts/repositories/artifact-renders/artifact-render-rows.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -69,6 +70,8 @@ export interface ArtifactRenders {
   ): Promise<EndRenderResult>;
   /** The version's renders, by variant key and then width. */
   forVersion(props: { versionId: string }): Promise<ArtifactRenderRecord[]>;
+  /** The ids of the pending HTML, Markdown and Mermaid versions that have renders, none of them pending, oldest first and at most `limit`: the versions whose renders have all ended but that no verdict has settled. It changes nothing. */
+  versionsWithEndedRenders(props: { limit: number }): Promise<string[]>;
 }
 
 export class DrizzleArtifactRenders implements ArtifactRenders {
@@ -229,6 +232,13 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
         asc(artifactRenderTable.width),
       );
     return rows.map((row) => ArtifactRenderRows.record(row));
+  }
+
+  async versionsWithEndedRenders(props: { limit: number }): Promise<string[]> {
+    return ArtifactRenderSettlements.withEndedRenders({
+      executor: this.database.orm,
+      ...props,
+    });
   }
 
   private async insert(props: {

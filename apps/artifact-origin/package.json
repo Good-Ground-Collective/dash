@@ -12,6 +12,10 @@
       "dash-dist": "./dist/serving/services/frame-wrapping/standard-frame-wrapper.js",
       "default": "./src/serving/services/frame-wrapping/standard-frame-wrapper.ts"
     },
+    "./response-headers": {
+      "dash-dist": "./dist/serving/definitions/response-headers/response-headers.js",
+      "default": "./src/serving/definitions/response-headers/response-headers.ts"
+    },
     "./kit-building": {
       "dash-dist": "./dist/serving/services/kit-building/postcss-kit-builder.js",
       "default": "./src/serving/services/kit-building/postcss-kit-builder.ts"

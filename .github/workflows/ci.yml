@@ -635,7 +635,6 @@ jobs:
           DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}
           DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY }}
           DASH_ARTIFACT_ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
-          DASH_ARTIFACT_RENDERER_API_KEY: ${{ secrets.DASH_ARTIFACT_RENDERER_API_KEY }}
 
   deploy:
     needs: [release, images]
@@ -742,7 +741,7 @@ jobs:
           ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
         run: |
           if [[ -z $ORIGIN_API_KEY ]]; then
-            echo "::notice title=Artifact origin skipped::The production environment lacks DASH_ARTIFACT_ORIGIN_API_KEY, so artifacts.doublel.studio was not deployed. See README.md, Deploys."
+            echo "::notice title=Artifact origin skipped::The production environment lacks DASH_ARTIFACT_ORIGIN_API_KEY, so artifacts.doublel.studio and the artifact renderer were not deployed. See README.md, Deploys."
           else
             echo "go=true" >> "$GITHUB_OUTPUT"
           fi
@@ -757,25 +756,13 @@ jobs:
           DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}
           DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY }}
 
-      - name: Check artifact renderer is configured
-        id: renderer
-        if: steps.gate.outputs.go == 'true'
-        env:
-          RENDERER_API_KEY: ${{ secrets.DASH_ARTIFACT_RENDERER_API_KEY }}
-        run: |
-          if [[ -z $RENDERER_API_KEY ]]; then
-            echo "::notice title=Artifact renderer skipped::The production environment lacks DASH_ARTIFACT_RENDERER_API_KEY, so the artifact renderer was not deployed. See README.md, Deploys."
-          else
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Deploy artifact renderer
-        if: steps.renderer.outputs.go == 'true'
+        if: steps.origin.outputs.go == 'true'
         run: bin/kamal deploy -c deploy/artifact-renderer.yml --skip-push --version "$VERSION"
         env:
           KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-          DASH_ARTIFACT_RENDERER_API_KEY: ${{ secrets.DASH_ARTIFACT_RENDERER_API_KEY }}
+          DASH_ARTIFACT_ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
 
       - name: Smoke check
         if: steps.gate.outputs.go == 'true'

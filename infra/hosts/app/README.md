@@ -84,12 +84,12 @@ infra/hosts/app/install-apparmor.sh
 
 CI loads the same profile on its runners before the renderer's end-to-end and image tests.
 
-Its key is a service account key with only the `artifact:render` scope, created on
-the service accounts page the way the artifact origin's `artifact:serve` key is: an agent
-account named `artifact-renderer`, with `artifact:render` ticked, which no bench pairing
-ever grants. Give the key to CI with `gh secret set DASH_ARTIFACT_RENDERER_API_KEY --env
-production`; `.kamal/secrets` passes it to the service as `ARTIFACT_RENDERER_API_KEY`.
-Until the secret is set, `deploy` skips the renderer. A render nobody claims within ten
+It shares the artifact origin's key: `.kamal/secrets` passes the production
+`DASH_ARTIFACT_ORIGIN_API_KEY` to the renderer as `ARTIFACT_RENDERER_API_KEY`, so there
+is no separate renderer secret. That service account needs `artifact:render` beside its
+`artifact:serve` scope; add it on the service accounts page before the renderer can take
+jobs (a key without it gets 403 from the render routes). `deploy` skips the renderer
+whenever it skips the artifact origin, because the secret is missing. A render nobody claims within ten
 minutes fails with "No renderer took it in time.", so Mission Control rejects the artifact
 and its question goes back to the agent instead of waiting.
 
