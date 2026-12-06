@@ -15,6 +15,7 @@ const { envelope, version } = ArtifactFixtures;
 export class ArtifactDatabaseCases {
   static define(database: () => ArtifactsDatabase): void {
     ArtifactDatabaseCases.group1(database);
+    ArtifactDatabaseCases.group2(database);
   }
 
   private static group1(database: () => ArtifactsDatabase): void {
@@ -67,6 +68,35 @@ export class ArtifactDatabaseCases {
         'conflict',
         'recorded',
       ]);
+    });
+  }
+
+  private static group2(database: () => ArtifactsDatabase): void {
+    it('leaves no artifact of the loser when two new artifacts race for one envelope', async () => {
+      const { artifacts } = database();
+      const questionId = await database().question();
+      const first = ArtifactFixtures.ARTIFACT_ID;
+      const second = ArtifactFixtures.OTHER_ARTIFACT_ID;
+
+      const results = await Promise.all([
+        artifacts.recordVersion(
+          version(envelope(1), { artifactId: first, questionId }),
+        ),
+        artifacts.recordVersion(
+          version(envelope(1), { artifactId: second, questionId }),
+        ),
+      ]);
+
+      expect(results.map((result) => result.outcome).sort()).toEqual([
+        'conflict',
+        'recorded',
+      ]);
+      const loserId = results[0].outcome === 'recorded' ? second : first;
+      expect(await artifacts.find({ artifactId: loserId })).toBeNull();
+      expect(await artifacts.versions({ artifactId: loserId })).toEqual([]);
+      expect(
+        (await artifacts.forQuestion({ questionId })).map(({ id }) => id),
+      ).not.toContain(loserId);
     });
   }
 }

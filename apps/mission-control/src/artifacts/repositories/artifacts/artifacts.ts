@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -10,13 +10,11 @@ import type {
   ArtifactVersionRecord,
   ArtifactWidth,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
-import type {
-  Database,
-  DatabaseExecutor,
-} from '#src/platform/services/database/database.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
 
 const drizzleArtifactsPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -40,7 +38,7 @@ export interface ArtifactVersionInput {
 }
 
 /**
- * How recording a version ended. `recorded` and `duplicate` carry the artifact as it now stands; `duplicate` means this envelope was recorded before and nothing changed. `conflict` means the envelope id, or the artifact's version number, is held by a different message. `foreignArtifact` means another principal owns the artifact id.
+ * How recording a version ended. `recorded` and `duplicate` carry the artifact as it now stands; `duplicate` means this envelope was recorded before and nothing changed. `conflict` means the envelope id, or the artifact's version number, is held by a different message. `foreignArtifact` means another principal owns the artifact id. `unknownQuestion` means `questionId` names no question. Unless a version is recorded, no artifact is kept: a call that created one rolls it back.
  */
 export type RecordVersionResult =
   | {
@@ -49,7 +47,8 @@ export type RecordVersionResult =
       version: ArtifactVersionRecord;
     }
   | { outcome: 'conflict' }
-  | { outcome: 'foreignArtifact' };
+  | { outcome: 'foreignArtifact' }
+  | { outcome: 'unknownQuestion' };
 
 /** How settling a pending version ended. `alreadySettled` carries the version as it stands, whichever way it was settled. */
 export type SettleVersionResult =
@@ -92,54 +91,9 @@ export class DrizzleArtifacts implements Artifacts {
   async recordVersion(
     props: ArtifactVersionInput,
   ): Promise<RecordVersionResult> {
-    return this.database.orm.transaction(async (transaction) => {
-      const [sameEnvelope] = await transaction
-        .select()
-        .from(artifactVersionTable)
-        .where(eq(artifactVersionTable.id, props.versionId));
-      if (sameEnvelope !== undefined) {
-        return DrizzleArtifacts.duplicate({
-          props,
-          recorded: sameEnvelope,
-          executor: transaction,
-        });
-      }
-
-      const claimed = await DrizzleArtifacts.claimArtifact(transaction, props);
-      if (claimed === null) {
-        return { outcome: 'foreignArtifact' } as const;
-      }
-      const [versionRow] = await transaction
-        .insert(artifactVersionTable)
-        .values({
-          id: props.versionId,
-          artifactId: props.artifactId,
-          version: props.version,
-          widths: props.widths,
-          variants: props.variants,
-          addresses: props.addresses,
-        })
-        .onConflictDoNothing()
-        .returning();
-      if (versionRow === undefined) {
-        const [racing] = await transaction
-          .select()
-          .from(artifactVersionTable)
-          .where(eq(artifactVersionTable.id, props.versionId));
-        return racing === undefined
-          ? ({ outcome: 'conflict' } as const)
-          : DrizzleArtifacts.duplicate({
-              props,
-              recorded: racing,
-              executor: transaction,
-            });
-      }
-      const artifact = await DrizzleArtifacts.moveToVersion(transaction, props);
-      return {
-        outcome: 'recorded',
-        artifact: ArtifactRows.artifact(artifact ?? claimed),
-        version: ArtifactRows.version(versionRow),
-      } as const;
+    return ArtifactRecording.record({
+      database: this.database,
+      input: props,
     });
   }
 
@@ -242,83 +196,5 @@ export class DrizzleArtifacts implements Artifacts {
     return existing === undefined
       ? { outcome: 'notFound' }
       : { outcome: 'alreadySettled', version: ArtifactRows.version(existing) };
-  }
-
-  private static async claimArtifact(
-    executor: DatabaseExecutor,
-    props: ArtifactVersionInput,
-  ): Promise<typeof artifactTable.$inferSelect | null> {
-    await executor
-      .insert(artifactTable)
-      .values({
-        id: props.artifactId,
-        serviceProfileId: props.principalId,
-        sessionId: props.sessionId,
-        agentId: props.agentId,
-        questionId: props.questionId,
-        title: props.title,
-        kind: props.kind,
-        links: props.links,
-        latestVersion: props.version,
-      })
-      .onConflictDoNothing();
-    const [row] = await executor
-      .select()
-      .from(artifactTable)
-      .where(eq(artifactTable.id, props.artifactId));
-    return row?.serviceProfileId === props.principalId ? row : null;
-  }
-
-  private static async moveToVersion(
-    executor: DatabaseExecutor,
-    props: ArtifactVersionInput,
-  ): Promise<typeof artifactTable.$inferSelect | undefined> {
-    await executor
-      .update(artifactTable)
-      .set({
-        title: props.title,
-        kind: props.kind,
-        links: props.links,
-        latestVersion: props.version,
-        questionId: sql`coalesce(${props.questionId}::uuid, ${artifactTable.questionId})`,
-        updatedAt: sql`now()`,
-      })
-      .where(
-        and(
-          eq(artifactTable.id, props.artifactId),
-          lt(artifactTable.latestVersion, props.version),
-        ),
-      );
-    const [row] = await executor
-      .select()
-      .from(artifactTable)
-      .where(eq(artifactTable.id, props.artifactId));
-    return row;
-  }
-
-  private static async duplicate(props: {
-    props: ArtifactVersionInput;
-    recorded: typeof artifactVersionTable.$inferSelect;
-    executor: DatabaseExecutor;
-  }): Promise<RecordVersionResult> {
-    const { recorded } = props;
-    if (
-      recorded.artifactId !== props.props.artifactId ||
-      recorded.version !== props.props.version
-    ) {
-      return { outcome: 'conflict' };
-    }
-    const [artifactRow] = await props.executor
-      .select()
-      .from(artifactTable)
-      .where(eq(artifactTable.id, recorded.artifactId));
-    if (artifactRow?.serviceProfileId !== props.props.principalId) {
-      return { outcome: 'foreignArtifact' };
-    }
-    return {
-      outcome: 'duplicate',
-      artifact: ArtifactRows.artifact(artifactRow),
-      version: ArtifactRows.version(recorded),
-    };
   }
 }

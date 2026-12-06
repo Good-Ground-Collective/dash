@@ -14,6 +14,8 @@ export class InMemoryArtifactWorld implements ArtifactWorld {
   });
 
   async question(): Promise<string> {
-    return randomUUID();
+    const id = randomUUID();
+    this.artifacts.knowQuestion(id);
+    return id;
   }
 }

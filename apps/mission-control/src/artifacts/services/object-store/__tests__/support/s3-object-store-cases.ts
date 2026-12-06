@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { AwsClient } from 'aws4fetch';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { ObjectStoreError } from '#src/artifacts/errors.ts';
 import type { FakeS3Server } from '#src/artifacts/services/object-store/__tests__/support/fake-s3-server.ts';
@@ -16,6 +17,7 @@ export class S3ObjectStoreCases {
     S3ObjectStoreCases.addressing(props);
     S3ObjectStoreCases.signing(props);
     S3ObjectStoreCases.failing(props);
+    S3ObjectStoreCases.discarding(props);
   }
 
   private static addressing(props: {
@@ -102,5 +104,56 @@ export class S3ObjectStoreCases {
         storeStatusCode: null,
       });
     });
+  }
+
+  private static discarding(props: {
+    server: () => FakeS3Server;
+    store: () => S3ObjectStore;
+  }): void {
+    type Call = (store: S3ObjectStore) => Promise<void>;
+    const calls: [string, Call, number[]][] = [
+      ['put', (store) => store.put(key, html, 'text/html'), [200, 500]],
+      [
+        'get',
+        async (store) => {
+          await store.get(key);
+        },
+        [404, 500],
+      ],
+      [
+        'head',
+        async (store) => {
+          await store.head(key);
+        },
+        [200, 404, 500],
+      ],
+      ['delete', (store) => store.delete(key), [200, 404, 500]],
+    ];
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    for (const [operation, call, statuses] of calls) {
+      for (const status of statuses) {
+        it(`cancels the body of a ${status} answer to ${operation}`, async () => {
+          let cancelled = false;
+          vi.spyOn(AwsClient.prototype, 'fetch').mockImplementation(
+            async () =>
+              new Response(
+                new ReadableStream({
+                  cancel: () => {
+                    cancelled = true;
+                  },
+                }),
+                { status },
+              ),
+          );
+
+          await call(props.store()).catch(() => undefined);
+
+          expect(cancelled).toBe(true);
+        });
+      }
+    }
   }
 }

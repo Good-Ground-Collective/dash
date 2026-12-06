@@ -14,6 +14,12 @@ import type {
 export class InMemoryArtifacts implements Artifacts {
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private readonly versionRecords: ArtifactVersionRecord[] = [];
+  private readonly questions = new Set<string>();
+
+  /** Makes a question exist, as an `agent_question` row does for the Postgres repository. */
+  knowQuestion(questionId: string): void {
+    this.questions.add(questionId);
+  }
 
   /** Whether a version with this envelope id is recorded. */
   hasVersion(versionId: string): boolean {
@@ -40,6 +46,16 @@ export class InMemoryArtifacts implements Artifacts {
     );
     if (slotTaken) {
       return { outcome: 'conflict' };
+    }
+
+    const movesQuestion =
+      existing === undefined || props.version > existing.latestVersion;
+    if (
+      movesQuestion &&
+      props.questionId !== null &&
+      !this.questions.has(props.questionId)
+    ) {
+      return { outcome: 'unknownQuestion' };
     }
 
     const now = new Date();

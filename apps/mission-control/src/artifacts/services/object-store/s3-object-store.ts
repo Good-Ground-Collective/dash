@@ -52,6 +52,7 @@ export class S3ObjectStore implements ObjectStore {
           .digest('hex'),
       },
     });
+    await S3ObjectStore.discard(response);
     if (!response.ok) {
       throw new ObjectStoreError({
         operation: 'put',
@@ -64,9 +65,11 @@ export class S3ObjectStore implements ObjectStore {
   async get(key: string): Promise<StoredObject | null> {
     const response = await this.send('get', key, { method: 'GET' });
     if (response.status === 404) {
+      await S3ObjectStore.discard(response);
       return null;
     }
     if (!response.ok) {
+      await S3ObjectStore.discard(response);
       throw new ObjectStoreError({
         operation: 'get',
         key,
@@ -81,6 +84,7 @@ export class S3ObjectStore implements ObjectStore {
 
   async head(key: string): Promise<ObjectHead | null> {
     const response = await this.send('head', key, { method: 'HEAD' });
+    await S3ObjectStore.discard(response);
     if (response.status === 404) {
       return null;
     }
@@ -99,6 +103,7 @@ export class S3ObjectStore implements ObjectStore {
 
   async delete(key: string): Promise<void> {
     const response = await this.send('delete', key, { method: 'DELETE' });
+    await S3ObjectStore.discard(response);
     if (!response.ok && response.status !== 404) {
       throw new ObjectStoreError({
         operation: 'delete',
@@ -124,5 +129,10 @@ export class S3ObjectStore implements ObjectStore {
         cause,
       });
     }
+  }
+
+  /** Releases the connection behind a response whose body is not read. */
+  private static async discard(response: Response): Promise<void> {
+    await response.body?.cancel();
   }
 }

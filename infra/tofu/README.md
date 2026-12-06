@@ -52,7 +52,7 @@ The key ids are plain outputs (`artifacts_mission_control_key_id`, `artifacts_or
 | `DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID`     | `artifacts_origin_access_key`          |
 | `DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY` | `artifacts_origin_secret_key`          |
 
-The secrets reach the containers as `ARTIFACT_S3_*` and `ARTIFACT_ORIGIN_S3_*` through `.kamal/secrets`. No service reads them yet.
+The secrets reach the containers as `ARTIFACT_S3_*` and `ARTIFACT_ORIGIN_S3_*` through `.kamal/secrets`. Mission Control reads the `ARTIFACT_S3_*` ones; nothing reads `ARTIFACT_ORIGIN_S3_*` yet.
 
 ## Bootstrap order
 
