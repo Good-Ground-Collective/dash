@@ -1,11 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  appendFile,
-  mkdir,
-  readFile,
-  rename,
-  writeFile,
-} from 'node:fs/promises';
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -21,6 +15,7 @@ import type { HeartbeatPlan } from '#src/services/heartbeat-mapper/heartbeat-pla
 import { LineFitter } from '#src/services/line-fitter/line-fitter.js';
 import { DeferredQuestionKeeper } from '#src/services/session-ledger/deferred-question-keeper.js';
 import { OutboxTail } from '#src/services/session-ledger/outbox-tail.js';
+import { SessionStateFile } from '#src/services/session-ledger/session-state-file.js';
 import {
   mainAgentKey,
   type SessionState,
@@ -41,6 +36,14 @@ const sessionStateFileSchema = jsonLineSchema.pipe(sessionStateSchema);
 export interface SessionLedger {
   /** Writes the planned heartbeat if its condition holds, and returns it; `undefined` when the condition skipped it. */
   record(plan: HeartbeatPlan, now: Date): Promise<AgentHeartbeat | undefined>;
+  /**
+   * Runs work while holding the session's lifecycle lock, the one `record` takes, and tells it
+   * whether the session has ended. Work must not call `record` for the same session.
+   */
+  underLock<T>(
+    sessionId: string,
+    work: (session: { ended: boolean }) => Promise<T>,
+  ): Promise<T>;
 }
 
 /**
@@ -63,7 +66,7 @@ export class FileSessionLedger implements SessionLedger {
     now: Date,
   ): Promise<AgentHeartbeat | undefined> {
     const stem = FileSessionLedger.fileStem(plan.draft.sessionId);
-    const statePath = path.join(this.config.sessionsDirectory, `${stem}.json`);
+    const statePath = this.statePathFor(plan.draft.sessionId);
     const outboxPath = path.join(this.config.outboxDirectory, `${stem}.jsonl`);
 
     await mkdir(this.config.sessionsDirectory, { recursive: true });
@@ -81,7 +84,7 @@ export class FileSessionLedger implements SessionLedger {
       );
       if (!this.shouldWrite(effective, state, now)) {
         if (state !== loaded) {
-          await FileSessionLedger.save(statePath, state);
+          await SessionStateFile.save(statePath, state);
         }
         return undefined;
       }
@@ -92,12 +95,33 @@ export class FileSessionLedger implements SessionLedger {
         now,
       );
       await appendFile(outboxPath, `${LineFitter.fit(heartbeat)}\n`);
-      await FileSessionLedger.save(
+      await SessionStateFile.save(
         statePath,
         FileSessionLedger.advance(effective, state, now),
       );
       return heartbeat;
     });
+  }
+
+  async underLock<T>(
+    sessionId: string,
+    work: (session: { ended: boolean }) => Promise<T>,
+  ): Promise<T> {
+    const statePath = this.statePathFor(sessionId);
+    await mkdir(this.config.sessionsDirectory, { recursive: true });
+
+    return new FileLock({ lockPath: `${statePath}.lock` }).hold(async () => {
+      const text = await readFile(statePath, 'utf8').catch(() => undefined);
+      const parsed = sessionStateFileSchema.safeParse(text);
+
+      return work({ ended: parsed.success && parsed.data.ended });
+    });
+  }
+
+  private statePathFor(sessionId: string): string {
+    const stem = FileSessionLedger.fileStem(sessionId);
+
+    return path.join(this.config.sessionsDirectory, `${stem}.json`);
   }
 
   private shouldWrite(
@@ -348,15 +372,5 @@ export class FileSessionLedger implements SessionLedger {
       model: plan.sessionModel ?? state.model,
       ended: plan.endsSession === true,
     };
-  }
-
-  /** Writes to a temporary file and renames it, so a reader never sees half a counter file. */
-  private static async save(
-    statePath: string,
-    state: SessionState,
-  ): Promise<void> {
-    const temporary = `${statePath}.${process.pid}.tmp`;
-    await writeFile(temporary, JSON.stringify(state));
-    await rename(temporary, statePath);
   }
 }

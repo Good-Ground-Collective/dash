@@ -97,8 +97,18 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'sessions');
   }
 
+  /** One owner-only JSON file per session that has started a mission, naming the mission's scope for the forwarders. */
+  get missionsDirectory(): string {
+    return path.join(this.stateDirectory, 'missions');
+  }
+
   get logPath(): string {
     return path.join(this.stateDirectory, 'hooks.log');
+  }
+
+  /** Where `dash-hooks` remembers that Mission Control moved, so later processes use the new address without asking. */
+  get apiBaseCachePath(): string {
+    return path.join(this.stateDirectory, 'api-base.json');
   }
 
   /** One JSON file per session recording how much of its outbox Mission Control has acknowledged. */

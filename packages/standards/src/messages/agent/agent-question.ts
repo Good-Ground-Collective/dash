@@ -34,12 +34,14 @@ export const agentLinks = z.object({
     .describe('The pull request, as a reference such as `#34` or a URL.'),
 });
 
+const artifactId = z.uuid();
+
 const optionLabel = z.string().min(1).max(200);
 
 /** What an agent writes to its mailbox outbox when it needs a person, in `AskUserQuestion` shape. */
 export const agentQuestion = new MessageDefinition({
   kind: 'agent.question',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     sessionId: identifier.describe(
       "The harness session. A subagent carries its parent's session ID.",
@@ -55,6 +57,20 @@ export const agentQuestion = new MessageDefinition({
     links: agentLinks
       .optional()
       .describe('Where the question comes from, so a reader can open it.'),
+    artifacts: z
+      .array(
+        z.object({
+          artifactId: artifactId.describe(
+            'The `artifactId` of an `agent.artifact` this question is about.',
+          ),
+        }),
+      )
+      .min(1)
+      .max(4)
+      .optional()
+      .describe(
+        'The artifacts the question is about, by reference. Each is sent before or in the same batch as the question; consumers check this.',
+      ),
     context: z
       .string()
       .min(1)
@@ -101,6 +117,22 @@ export const agentQuestion = new MessageDefinition({
                   .describe(
                     'Content to compare the options by, such as a code sample or a mockup, shown with the option.',
                   ),
+                variant: z
+                  .object({
+                    artifactId: artifactId.describe(
+                      'The artifact the variant belongs to. Must be listed in `artifacts`; consumers check this.',
+                    ),
+                    key: z
+                      .string()
+                      .min(1)
+                      .max(32)
+                      .regex(/^[A-Za-z0-9_-]+$/)
+                      .describe(
+                        'The `key` of the `agent.artifact` variant that choosing this option picks.',
+                      ),
+                  })
+                  .optional()
+                  .describe('The artifact variant this option picks.'),
               }),
             )
             .min(2)

@@ -11,6 +11,8 @@ mkdir -p "$data" && data=$(cd "$data" && pwd -P) || exit 0
 
 refresh_minutes=${DASH_HOOKS_REFRESH_MINUTES:-1440}
 retire_minutes=${DASH_HOOKS_RETIRE_MINUTES:-1440}
+pin_retry_minutes=${DASH_HOOKS_PIN_RETRY_MINUTES:-5}
+pin_attempt="$data/pin-install.attempt"
 stamp="$data/refresh.stamp"
 installs="$data/installs"
 current="$data/current"
@@ -113,13 +115,57 @@ install_pinned() {
   rmdir "$data/install.lock"
 }
 
-refresh_in_background() {
-  take_lock || return 0
-  touch "$stamp"
+run_held_install_in_background() {
   (
     stage_and_swap
     rmdir "$data/install.lock"
   ) </dev/null >/dev/null 2>&1 &
+}
+
+install_in_background() {
+  take_lock || return 0
+  [ "${1:-}" = stamp ] && touch "$stamp"
+  run_held_install_in_background
+}
+
+refresh_in_background() {
+  install_in_background stamp
+}
+
+hooks_log_path() {
+  case "${DASH_STATE_DIR:-}" in
+    /*) printf '%s/hooks.log\n' "$DASH_STATE_DIR"; return ;;
+  esac
+  case "${XDG_STATE_HOME:-}" in
+    /*) printf '%s/dash/hooks.log\n' "$XDG_STATE_HOME" ;;
+    *) printf '%s/.local/state/dash/hooks.log\n' "${HOME:-}" ;;
+  esac
+}
+
+installed_version() {
+  node -e '
+    const fs = require("fs");
+    const name = "@good-ground-collective/dash-hooks";
+    const manifest = process.argv[1] + "/node_modules/" + name + "/package.json";
+    process.stdout.write(JSON.parse(fs.readFileSync(manifest, "utf8")).version);
+  ' "$1" 2>/dev/null
+}
+
+plugin_pin() {
+  node -e '
+    const fs = require("fs");
+    const name = "@good-ground-collective/dash-hooks";
+    process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1] + "/package.json", "utf8")).dependencies[name]);
+  ' "$root" 2>/dev/null
+}
+
+warn_below_pin() {
+  version=$(installed_version "$1")
+  [ -n "$version" ] || return 0
+  log=$(hooks_log_path)
+  mkdir -p "$(dirname "$log")" 2>/dev/null || return 0
+  printf '%s %s pid=%s dash-hooks %s is below the plugin pin %s\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${event:--}" "$$" "$version" "$(plugin_pin)" >>"$log" 2>/dev/null
 }
 
 refresh_is_due() {
@@ -135,8 +181,28 @@ start_session() {
   fi
 }
 
-if [ "${1:-}" = session-start ]; then
+pin_is_met_by_staged_install() {
+  [ -n "$1" ] && [ "$1" != "$data" ] && cmp -s "$root/package.json" "$1/package.json" && satisfies_pin "$1"
+}
+
+check_pin_in_background() {
+  active=$(active_install "$current" "$data")
+  pin_is_met_by_staged_install "$active" && return 0
+  take_lock || return 0
+  if is_recent "$pin_attempt" "$pin_retry_minutes"; then
+    rmdir "$data/install.lock"
+    return 0
+  fi
+  touch "$pin_attempt"
+  [ -n "$active" ] && ! satisfies_pin "$active" && warn_below_pin "$active"
+  run_held_install_in_background
+}
+
+event=${1:-}
+if [ "$event" = session-start ]; then
   start_session
+else
+  check_pin_in_background
 fi
 
 active=$(active_install "$current" "$data")

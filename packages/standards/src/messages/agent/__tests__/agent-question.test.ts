@@ -57,6 +57,8 @@ class QuestionMessages {
 
 const { withPayload, withQuestion, withOption } = QuestionMessages;
 
+const artifactId = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+
 describe('agentQuestion', () => {
   it('parses a question with links, a recommendation and a tool call', () => {
     const full = withPayload({
@@ -264,6 +266,53 @@ describe('agentQuestion link limits', () => {
     ).toBe(false);
     expect(
       agentQuestion.schema.safeParse(withQuestion({ header: '' })).success,
+    ).toBe(false);
+  });
+});
+
+describe('agentQuestion artifact references', () => {
+  const references = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      artifactId: `7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4${index}`,
+    }));
+
+  it.each([
+    { count: 0, success: false },
+    { count: 1, success: true },
+    { count: 4, success: true },
+    { count: 5, success: false },
+  ])('accepts $count artifacts: $success', ({ count, success }) => {
+    expect(
+      agentQuestion.schema.safeParse(
+        withPayload({ artifacts: references(count) }),
+      ).success,
+    ).toBe(success);
+  });
+
+  it.each([
+    { key: 'x'.repeat(32), success: true },
+    { key: 'x'.repeat(33), success: false },
+    { key: '', success: false },
+    { key: 'has space', success: false },
+    { key: 'a_b-C9', success: true },
+  ])('accepts variant key "$key": $success', ({ key, success }) => {
+    expect(
+      agentQuestion.schema.safeParse(
+        withOption({ variant: { artifactId, key } }),
+      ).success,
+    ).toBe(success);
+  });
+
+  it('rejects an artifactId that is not a UUID, in artifacts and in a variant', () => {
+    expect(
+      agentQuestion.schema.safeParse(
+        withPayload({ artifacts: [{ artifactId: 'not-a-uuid' }] }),
+      ).success,
+    ).toBe(false);
+    expect(
+      agentQuestion.schema.safeParse(
+        withOption({ variant: { artifactId: 'not-a-uuid', key: 'a' } }),
+      ).success,
     ).toBe(false);
   });
 });

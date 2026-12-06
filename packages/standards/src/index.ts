@@ -25,6 +25,16 @@ export {
   agentQuestion,
 } from '#src/messages/agent/agent-question.js';
 export {
+  type ArtifactComment,
+  artifactComment,
+} from '#src/messages/artifact-comment.js';
+export {
+  type ArtifactStatus,
+  artifactProblemCodes,
+  artifactStatus,
+  artifactStatusStates,
+} from '#src/messages/artifact-status.js';
+export {
   type BenchCommand,
   benchCommand,
 } from '#src/messages/bench-command.js';

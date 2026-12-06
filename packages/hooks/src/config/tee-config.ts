@@ -110,8 +110,18 @@ export class TeeConfig {
 
   /** Dash's OTLP metrics route, the value Claude Code's exporter would be given for Dash alone. */
   get dashMetricsUrl(): string {
-    const base = this.relayConfig.apiUrl.replace(/\/+$/, '');
-    return `${base}/api/agents/otlp/v1/metrics`;
+    return `${this.relayConfig.apiBase}/api/agents/otlp/v1/metrics`;
+  }
+
+  /** The same tee reaching Dash through `relayConfig`, such as one whose base has since moved. */
+  withRelayConfig(relayConfig: RelayConfig): TeeConfig {
+    return new TeeConfig({
+      relayConfig,
+      port: this.port,
+      upstreams: [...this.upstreams],
+      idleExitMs: this.idleExitMs,
+      maxBufferedBytes: this.maxBufferedBytes,
+    });
   }
 
   toJSON() {

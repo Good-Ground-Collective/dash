@@ -47,7 +47,7 @@ import {
 import { ConfigError } from '#src/platform/errors.ts';
 
 const productionWebOrigin = 'https://dash.doublel.studio';
-const productionCookieDomain = new URL(productionWebOrigin).hostname;
+const productionWebHost = new URL(productionWebOrigin).hostname;
 
 /** The secret `.env.example` ships for local use. It is public, so production refuses it. */
 export const developmentAuthSecret =
@@ -76,6 +76,15 @@ export const webOriginSchema = z
       'Expected a bare origin such as https://example.com, with no path or trailing slash',
   });
 
+/** Mission Control's public address: an origin plus an optional path prefix a proxy strips, with no trailing slash, query or fragment. */
+export const publicBaseUrlSchema = z.url({ protocol: /^https?$/u }).refine(
+  (value) => {
+    const { search, hash, href } = new URL(value);
+    return !search && !hash && href.replace(/\/$/u, '') === value;
+  },
+  { message: 'Expected an origin with an optional path prefix' },
+);
+
 export const appConfigSchema = z
   .object({
     NODE_ENV: environmentSchema,
@@ -96,7 +105,7 @@ export const appConfigSchema = z
         32,
         'Expected at least 32 characters, for example from `openssl rand -base64 32`',
       ),
-    BETTER_AUTH_URL: webOriginSchema,
+    BETTER_AUTH_URL: publicBaseUrlSchema,
     APP_VERSION: z.string().optional(),
     APP_COMMIT: z.string().optional(),
     ...projectsTokenVariableSchemas,
@@ -137,16 +146,11 @@ export const appConfigSchema = z
     },
   )
   .refine(
-    (env) => {
-      const host = new URL(env.BETTER_AUTH_URL).hostname;
-      return (
-        env.NODE_ENV !== 'production' ||
-        host === productionCookieDomain ||
-        host.endsWith(`.${productionCookieDomain}`)
-      );
-    },
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      new URL(env.BETTER_AUTH_URL).hostname === productionWebHost,
     {
-      message: `BETTER_AUTH_URL must be on ${productionCookieDomain} in production, or browsers drop the session cookie`,
+      message: `BETTER_AUTH_URL must be on ${productionWebHost} in production, where the host-only session cookie lives`,
       path: ['BETTER_AUTH_URL'],
     },
   )
@@ -212,8 +216,6 @@ export class AppConfig {
   readonly authBaseUrl: string;
   /** The artifact bucket's S3 settings and the origin that serves its content, or null outside production when they aren't configured. */
   readonly artifactStorage: ArtifactStorageSettings | null;
-  /** Set in production so the session cookie reaches the web app's server on the parent domain. Host-only elsewhere. */
-  readonly authCookieDomain: string | undefined;
   readonly authSecret: string;
   /** The release tag and commit `bin/image` bakes in. Unset, the version is `dev` and the commit null. */
   readonly build: { version: string; commit: string | null };
@@ -277,8 +279,6 @@ export class AppConfig {
     this.secureCookies = config.environment === 'production';
     this.apiKeyPrefix =
       config.environment === 'production' ? 'dash_live_' : 'dash_dev_';
-    this.authCookieDomain =
-      config.environment === 'production' ? productionCookieDomain : undefined;
     this.webOrigin =
       config.environment === 'development'
         ? config.devWebOrigin

@@ -14,7 +14,6 @@ try {
     baseUrl: config.authBaseUrl,
     webOrigin: config.webOrigin,
     trustedOrigins: config.corsOrigins,
-    cookieDomain: config.authCookieDomain,
     secureCookies: config.secureCookies,
   });
   process.exitCode = await new BreakGlassCommand({

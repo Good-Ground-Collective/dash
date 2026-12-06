@@ -22,6 +22,24 @@
           "minLength": 1,
           "type": "string"
         },
+        "artifacts": {
+          "description": "The artifacts the question is about, by reference. Each is sent before or in the same batch as the question; consumers check this.",
+          "items": {
+            "properties": {
+              "artifactId": {
+                "description": "The `artifactId` of an `agent.artifact` this question is about.",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              }
+            },
+            "required": ["artifactId"],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array"
+        },
         "blocking": {
           "description": "Whether the agent is stopped until it is answered. When false it continues on its own judgment.",
           "type": "boolean"
@@ -105,6 +123,26 @@
                       "maxLength": 4000,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "variant": {
+                      "description": "The artifact variant this option picks.",
+                      "properties": {
+                        "artifactId": {
+                          "description": "The artifact the variant belongs to. Must be listed in `artifacts`; consumers check this.",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The `key` of the `agent.artifact` variant that choosing this option picks.",
+                          "maxLength": 32,
+                          "minLength": 1,
+                          "pattern": "^[A-Za-z0-9_-]+$",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["artifactId", "key"],
+                      "type": "object"
                     }
                   },
                   "required": ["label"],

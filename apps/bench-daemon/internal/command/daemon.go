@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
@@ -90,6 +91,10 @@ type Daemon struct {
 	// Timing sets how often `run` reports. The zero value is the defaults.
 	Timing sampling.Timing
 
+	// Clock reads the time for the once-a-minute probe for Mission Control's
+	// new address. A nil Clock means time.Now.
+	Clock func() time.Time
+
 	// OS is the bench's operating system, `darwin` or `linux`.
 	OS string
 
@@ -120,6 +125,17 @@ type Daemon struct {
 type pairedBench struct {
 	settings settings.Settings
 	key      string
+
+	// http, when set, is the client that notices the old Mission Control
+	// address failing, in place of the Daemon's HTTPClient.
+	http *http.Client
+}
+
+func (d *Daemon) benchHTTPClient(bench pairedBench) *http.Client {
+	if bench.http != nil {
+		return bench.http
+	}
+	return d.HTTPClient
 }
 
 func (d *Daemon) loadPairedBench(ctx context.Context) (pairedBench, error) {

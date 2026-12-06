@@ -19,7 +19,8 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
  * (see `MailboxDashAskRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
  * `dash-hooks tee` run those themselves. `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits for an answer
- * for as long as it is asked to, so it runs before the deadline below is armed.
+ * for as long as it is asked to, so it runs before the deadline below is armed. `dash-hooks artifact`
+ * hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists the commands.
  */
 export class DashHooksCommand {
   /** A hook that is still running after this long gives up, so a stuck disk can't hold up the agent's turn. */
@@ -44,6 +45,9 @@ export class DashHooksCommand {
     if (args[0] === 'tee') {
       const tee = await import('#src/cli/tee-command.js');
       await tee.TeeCommand.main();
+      return;
+    }
+    if (await DashHooksCommand.runManualCommand(args)) {
       return;
     }
 
@@ -85,6 +89,23 @@ export class DashHooksCommand {
     }
 
     process.exitCode = 0;
+  }
+
+  /** Runs `artifact` or `--help`, which a person or agent types rather than a harness; false for anything else. */
+  private static async runManualCommand(
+    args: readonly string[],
+  ): Promise<boolean> {
+    if (args[0] === 'artifact') {
+      const artifact = await import('#src/cli/artifact-command.js');
+      await artifact.ArtifactCommand.main(args);
+      return true;
+    }
+    if (args[0] === '--help' || args[0] === '-h' || args[0] === 'help') {
+      const help = await import('#src/cli/help-command.js');
+      help.HelpCommand.main();
+      return true;
+    }
+    return false;
   }
 
   /**

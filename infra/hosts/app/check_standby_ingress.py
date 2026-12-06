@@ -1,4 +1,4 @@
-"""Check both Dash routes on a specific ingress host without changing public DNS."""
+"""Check the web app, Mission Control under /mc and the artifact origin on a specific ingress host without changing public DNS."""
 
 import argparse
 import ipaddress
@@ -7,31 +7,34 @@ import subprocess
 import sys
 
 
-WEB = "dash.doublel.studio"
-API = "api.dash.doublel.studio"
-ARTIFACTS = "artifacts.doublel.studio"
+HOST = "dash.doublel.studio"
+ARTIFACTS_HOST = "artifacts.doublel.studio"
+WEB = (HOST, "/healthz")
+API = (HOST, "/mc/healthz")
+ARTIFACTS = (ARTIFACTS_HOST, "/healthz")
 
 
-def probe(host, address, port=443):
-    """Return a diagnostic on failure, or None on success."""
+def probe(route, address, port=443):
+    """Return a diagnostic on failure, or None on success. `route` is a (host, path) pair."""
+    host, path = route
     target = str(address) if address.version == 4 else f"[{address}]"
     response = subprocess.run(
         [
             "curl", "-q", "--silent", "--show-error", "--noproxy", "*",
             "--connect-timeout", "3", "--max-time", "10", "--max-filesize", "65536",
             "--resolve", f"{host}:{port}:{target}", "--write-out", "\n%{http_code}",
-            f"https://{host}:{port}/healthz",
+            f"https://{host}:{port}{path}",
         ],
         capture_output=True,
     )
     if response.returncode:
         return response.stderr.decode(errors="replace").strip() or f"curl exited {response.returncode}"
     body, _, code = response.stdout.rpartition(b"\n")
-    if host == ARTIFACTS:
+    if route == ARTIFACTS:
         return None if code != b"000" else "no HTTP response"
     if code != b"200":
         return f"HTTP {code.decode(errors='replace')}"
-    if host == WEB:
+    if route == WEB:
         return None if body.rstrip(b"\r\n") == b"ok" else "unexpected web health response"
     try:
         health = json.loads(body)
@@ -56,10 +59,11 @@ def main(argv=None):
     if args.ipv6.ipv4_mapped is not None:
         parser.error("an IPv4-mapped address cannot test the IPv6 route")
     failed = False
-    for host in (WEB, API, ARTIFACTS):
+    for route in (WEB, API, ARTIFACTS):
+        host, path = route
         for address in (args.ipv4, args.ipv6):
-            error = probe(host, address)
-            print(f"{host} IPv{address.version} {address}  {error or 'OK'}", flush=True)
+            error = probe(route, address)
+            print(f"{host}{path} IPv{address.version} {address}  {error or 'OK'}", flush=True)
             if error:
                 failed = True
     return int(failed)

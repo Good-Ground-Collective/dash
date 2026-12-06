@@ -2,7 +2,7 @@
 
 Claude Code and Codex hooks that turn session events into [`agent.heartbeat`](../standards/README.md#agent-heartbeats) messages and append them to a local outbox. A relay sends the outbox to Mission Control later, so a heartbeat survives Mission Control restarting or the laptop going offline.
 
-The package has five commands. `dash-hooks <event>` reads the hook payload Claude Code writes to stdin. It never fails the session: whatever goes wrong, it prints nothing, exits 0 and writes the error to a log file. `dash-hooks relay` sends the outbox to Mission Control; the hooks start it in the background (see [Sending the outbox to Mission Control](#sending-the-outbox-to-mission-control)). `dash-hooks tee` forwards Claude Code's OpenTelemetry metrics to Dash and any other collector (see [Sending token and cost usage](#sending-token-and-cost-usage-to-mission-control)). `dash-hooks away [on|off]` shows or sets "I'm away" (see [Switching "I'm away" from the command line](#switching-im-away-from-the-command-line)). `dash-hooks await` is described under [Waiting for an answer](#waiting-for-an-answer-to-a-non-blocking-question).
+The package has six commands. `dash-hooks <event>` reads the hook payload Claude Code writes to stdin. It never fails the session: whatever goes wrong, it prints nothing, exits 0 and writes the error to a log file. `dash-hooks relay` sends the outbox to Mission Control; the hooks start it in the background (see [Sending the outbox to Mission Control](#sending-the-outbox-to-mission-control)). `dash-hooks tee` forwards Claude Code's OpenTelemetry metrics to Dash and any other collector (see [Sending token and cost usage](#sending-token-and-cost-usage-to-mission-control)). `dash-hooks away [on|off]` shows or sets "I'm away" (see [Switching "I'm away" from the command line](#switching-im-away-from-the-command-line)). `dash-hooks await` is described under [Waiting for an answer](#waiting-for-an-answer-to-a-non-blocking-question). `dash-hooks artifact` is described under [Handing Dash a mockup](#handing-dash-a-mockup). `dash-hooks --help` lists them all.
 
 ## Install
 
@@ -79,6 +79,7 @@ Everything lives under `$XDG_STATE_HOME/dash/`, falling back to `~/.local/state/
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `outbox/<sessionId>.jsonl`  | One heartbeat per line, each under 4 KB and checked against the standards schema before it is written. The relay reads these files.                         |
 | `sessions/<sessionId>.json` | The session's next `seq`, its agents' last statuses, the background subagents each agent launched that haven't finished, its model and whether it has ended |
+| `missions/<sessionId>.json` | The mission scope a session is running, if any; see [Mission scope records](#mission-scope-records)                                                         |
 | `hooks.log`                 | Anything that went wrong, moved to `hooks.log.1` once it passes 1 MB                                                                                        |
 
 A parent agent and its subagents run hooks as separate processes at the same moment, and they share one `seq` counter. Each heartbeat takes a per-session lock, reads the counter, appends its line and writes the counter back before releasing it, so no two heartbeats share a `seq` and lines land in `seq` order. The lock is a directory beside the counter holding numbered leases: a process takes it by creating the next number with `O_EXCL`, lets go by adding a `.released` file beside its own lease, and takes over a lease older than 2 seconds, left by a hook that was killed. No process moves or deletes a lease that might be another's, so a waiter acting late on a stale lock it saw can't release a lock someone else holds or leave one nobody owns. A lock file left by an earlier version (a regular file where the directory goes) is waited on until it is older than 2 seconds, then removed. A resumed session keeps its session ID and continues from its counter. If the counter file is lost, or lags behind the outbox because a hook was killed after appending its line, the next heartbeat continues after the highest `seq` in the outbox file.
@@ -86,6 +87,38 @@ A parent agent and its subagents run hooks as separate processes at the same mom
 A heartbeat that would pass 4 KB once encoded loses detail step by step until it fits: text is shortened, option descriptions are dropped and labels shortened (keeping the first 5 options), text is shortened further, then options and the workspace are dropped, and finally text is cut to its shortest. Text is trimmed by `String.length`, keeping the start and ending with `…`.
 
 On `SessionStart` the hooks delete outbox files nobody has written to for 7 days (`DASH_OUTBOX_RETENTION_DAYS` changes it) and counter files after 180 days, along with any lock directory (or earlier version's lock file) or temporary file a killed hook left beside them.
+
+## Mission scope records
+
+A session that runs a flight-rules mission has a record naming the mission's scope, so a forwarder knows which epic or initiative to report on and where to ask. flight-rules writes nothing for Dash: the hooks learn the scope from the command they already see. The record is the contract both forwarders (the relay and the bench daemon) read, one file per session:
+
+`missions/<sessionId>.json`, under the state directory, mode `0600`.
+
+```json
+{
+  "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+  "harness": "claude-code",
+  "kind": "epic",
+  "id": "662",
+  "cwd": "/Users/dev/dash",
+  "repository": "Good-Ground-Collective/dash",
+  "startedAt": "2026-12-05T10:00:00.000Z"
+}
+```
+
+| Field        | Meaning                                                                                                                                                                                                                                                                                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | The session that started the mission. The file name is the session ID with anything outside letters, digits, `_` and `-` replaced by `_`.                                                                                                                                                                                                                       |
+| `harness`    | `claude-code` or `codex`.                                                                                                                                                                                                                                                                                                                                       |
+| `kind`       | `epic` or `initiative`.                                                                                                                                                                                                                                                                                                                                         |
+| `id`         | The epic or initiative ID exactly as typed in the command.                                                                                                                                                                                                                                                                                                      |
+| `cwd`        | The directory the start ran in: the session's working directory moved by the single leading `cd <dir> &&` if there is one (`cd -`, a bare `cd` and variable targets leave it at the session's directory). A forwarder runs `flight-rules mission status <kind> <id>` here, because flight-rules reads its tracker configuration from the repository it runs in. |
+| `repository` | `owner/name` of the `origin` remote of `cwd`, read as for heartbeats. Left out when `cwd` is not a checkout with an `origin`. Mission Control matches a snapshot to an objective by `repository` plus scope.                                                                                                                                                    |
+| `startedAt`  | When the hook saw the start command, as an ISO 8601 timestamp.                                                                                                                                                                                                                                                                                                  |
+
+The record is written when a `PostToolUse` event for a `Bash` call ran `flight-rules mission start epic <id>` or `flight-rules mission start initiative <id>`, whether as `flight-rules`, a path ending in `/flight-rules`, `npx` or `pnpm dlx` of `@good-ground-collective/flight-rules`. Run `flight-rules mission start` and `stop` as their own Bash command, optionally after one `cd <dir> &&`: the hooks read a command as a mission command only when it is exactly that. Anything else is ignored and leaves the record as it was: a second `&&`, `;`, `||`, `|`, `&`, a newline, a `#` comment (including an unquoted `#` in an ID), a heredoc or other `<<`, a subshell, `$(…)` or backticks. A command whose tool response shows a non-zero exit code (`exit_code` or `exitCode`) or an error flag (`is_error` or `isError`) is ignored too. Starting another mission in the same session replaces the record. `flight-rules mission stop` and the session's `SessionEnd` remove it. `flight-rules mission status` writes nothing, and neither does anything a subagent runs, since its payload carries an `agent_id`. This reading of commands is a stopgap: flight-rules#391, a per-session mission marker written by flight-rules itself, is the durable source the hooks will read later.
+
+A file is written to a dot-prefixed temporary name and renamed into place, so a reader never sees half a record: read only files ending in `.json` that do not start with a dot, and skip one that does not parse. A record that cannot be written is logged to `hooks.log` and the hook carries on.
 
 ## Sending the outbox to Mission Control
 
@@ -106,6 +139,16 @@ chmod 600 ~/.config/dash/hooks.json
 ```
 
 `DASH_API_URL`, `DASH_API_KEY` and `DASH_REPORTER_NAME` override the file field by field. With neither, the hooks start no relay. The relay refuses a file that group or others can read, and it never writes the key to its log.
+
+### Mission Control moved to `https://dash.doublel.studio/mc`
+
+Mission Control used to answer at `https://api.dash.doublel.studio` and now answers under the web app's host, at `https://dash.doublel.studio/mc`. The old host stops answering at the cutover, so `dash-hooks` follows the move for you: when `apiUrl` (from `hooks.json` or `DASH_API_URL`) is exactly `https://api.dash.doublel.studio`, with or without a trailing slash, the background relay, the metrics tee and `dash-hooks away` ask `https://dash.doublel.studio/mc/healthz` first. Before the cutover that address belongs to the web app and answers 404, so the old URL stays in use. After it, the address answers with Mission Control's health JSON and every request goes under `https://dash.doublel.studio/mc`.
+
+- **Other URLs are never touched.** Any `apiUrl` other than exactly the old origin is used as written and is never probed.
+- **Nothing is rewritten.** The choice is cached in `api-base.json` in the state directory, beside `hooks.log`, and it is ignored if `apiUrl` changes. `hooks.json` is never written. A switch adds one line to `hooks.log` suggesting you set `apiUrl` to `https://dash.doublel.studio/mc`; do that when convenient. To go back to the configured address, for example if the move is rolled back, delete `api-base.json` from the state directory or set `apiUrl` to the address you want.
+- **The hook command stays offline.** Claude Code waits on each hook, so the hook command never makes this request. Only the relay, the tee and `dash-hooks away` do.
+- **A running relay or tee recovers on its own.** When a request to the old origin fails to connect, including a TLS failure, it asks again, at most once a minute, and switches as soon as the new address answers. The request that failed is retried as for any outage.
+- **The key is never sent to the probe.** It is a plain request with no `Authorization` header.
 
 How it behaves:
 
@@ -243,6 +286,19 @@ Most agents ask with `AskUserQuestion`, not the mailbox. When the `PreToolUse` h
 - **The answer.** It waits for `inbox/<questionId>.answer.json`. On `answered` it prints `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"Answered in Dash","updatedInput":{"questions":<raw questions>,"answers":{"<question text>":"<answer>"}}}}`, deletes the file and exits 0. Each answer is the "Other" text when there is one, else the selected labels joined with a comma and a space (Claude Code reads those as separate selections for a multi-select). A skipped question has no entry. Questions are matched to answers by text, falling back to order.
 - **Falling through.** The hook prints nothing and exits 0, so the terminal dialog appears, when the hook withdraws, which it does whenever it releases the dialog without an answer: Dash cancelled the question (the answer file's `outcome` is `cancelled`; Mission Control treats a withdrawal of an already closed question as a duplicate, so the relay deletes it), the answer file is not an `agent.answer` for the question (also logged to `hooks.log`), or the wait ended as below. It writes an `agent.answer` with `outcome: withdrawn` and `answeredIn: terminal` to the outbox: `reason: away-off` when a worker session sees "I'm away" switch off (checked every second; an orchestrator does not stop waiting for that), and `reason: agent` for a cancellation, an unreadable answer or running out of time. The same `reason: agent` withdrawal is written when the hook receives SIGTERM, SIGINT or SIGHUP while it waits, after which it exits 0 and prints nothing; the plugin launcher `exec`s `dash-hooks` so those signals reach it.
 - **Timeout.** `hooks.json` gives the `AskUserQuestion` `PreToolUse` hook a `timeout` of 3600 seconds, and the hook withdraws 5 seconds before that, since Claude Code kills a hook that runs to its timeout. If Dash answers in the moment between a withdrawal and its delivery, Mission Control keeps the Dash answer, but the hook has already released the dialog; the stray answer file is left for retention to remove.
+
+## Handing Dash a mockup
+
+`dash-hooks artifact` is not a hook. It gives Dash a file to look at, such as an HTML mockup or a diagram, so the agent never hashes, copies and writes an `agent.artifact` envelope by hand. It copies each file into the session's mailbox as `artifacts/<sha256>`, and only then writes the [`agent.artifact`](../standards/README.md) envelope to `outbox/`, so Dash never sees an envelope whose content is missing. Both are built under a dot-name and renamed into place, with mode 0600 in 0700 folders. The session is `--session`, else `CLAUDE_CODE_SESSION_ID`, the same one `dash-hooks await` uses.
+
+```sh
+dash-hooks artifact --kind html --widths compact,wide --title "Settings layout" \
+  --variant A="Dense table"=./a.html --variant B="Grouped"=./b.html
+```
+
+It prints `{ artifactId, version, envelopeId, variants: [{ key, sha256 }] }`; refer to the `artifactId` in an `agent.question` 1.1 `artifacts` list. One file can be given as a positional argument instead of `--variant`. `--artifact <artifactId>` publishes the next version of an artifact this session already published, keeping its `artifactId`; the last version is kept in `artifacts/.<artifactId>.json`, a dot-name so it is never mistaken for content. `--addresses <commentId,...>` names the `artifact.comment` messages the new version answers.
+
+Every file is checked before anything is written, and a failed check exits non-zero with a message and writes nothing: the file exists, is at most 2 MiB, and fits the kind (HTML for `html`, a PNG, JPEG, WebP or SVG image for `image`, UTF-8 text for `markdown` and `mermaid`); HTML needs a viewport meta tag. `links` carries `--repository`, `--branch`, `--ticket` and `--pull-request`; the repository (`owner/name`) and branch default to the working directory's `origin` remote and checked-out branch, and are left out when they can't be found. Exit codes: 0 published, 3 bad arguments, no session or an unknown `--artifact`, 4 a file or the envelope failed validation, 1 anything else, which goes to `hooks.log`.
 
 ## Switching "I'm away" from the command line
 

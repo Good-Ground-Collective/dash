@@ -86,7 +86,9 @@ Each agent session has a mailbox on the machine it runs on. The agent writes mes
     ├── outbox/                         agent → Dash
     │   └── <envelope id>.json
     └── inbox/                          Dash → agent
-        └── <question id>.answer.json
+        ├── <question id>.answer.json
+        ├── <envelope id>.comment.json
+        └── <artifactId>.v<version>.status.json
 ```
 
 ### Where it lives
@@ -104,9 +106,9 @@ A session's folder is `<root>/<sessionStem>/`. `<sessionStem>` is the session ID
 ### Files
 
 - **Outbox.** `outbox/<envelope id>.json` holds one envelope, named by the envelope's `id`. One envelope per file.
-- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone.
+- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone. `inbox/<envelope id>.comment.json` holds one `artifact.comment`, named by its envelope `id`. `inbox/<artifactId>.v<version>.status.json` holds the `artifact.status` of one artifact version; a later verdict for the same version replaces it.
 - **Writing.** A writer creates a dot-prefixed temporary file in the same folder, then renames it to the final name, so a reader never sees half a message. Readers ignore every file whose name starts with `.`.
-- **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer files it has read.
+- **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer, comment and status files it has read.
 - **Permissions.** Folders are mode `0700` and files are mode `0600`; the mailbox holds what the agent asked and what the person answered.
 - **Descriptor.** `session.json` is optional and reads `{ "role": "orchestrator" | "worker" }`. A session with no descriptor is a worker.
 
@@ -207,6 +209,7 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 | `agentId`   | no       | Set only for a subagent                                                                                                |
 | `harness`   | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters     |
 | `links`     | no       | `{ repository?, branch?, ticket?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
+| `artifacts` | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                  |
 | `context`   | yes      | Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it asks        |
 | `questions` | yes      | One to four questions, below                                                                                           |
 | `blocking`  | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                   |
@@ -214,13 +217,13 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 
 Each entry of `questions`:
 
-| Field         | Required | What it holds                                                                               |
-| ------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `question`    | yes      | The question, complete                                                                      |
-| `header`      | yes      | A short label shown as a chip                                                               |
-| `multiSelect` | no       | `true` when more than one option can be selected. Defaults to `false`                       |
-| `options`     | yes      | Two to four `{ label, description?, preview? }`. `preview` is content to compare options by |
-| `recommended` | no       | The agent's suggested answer: one option `label` of this question                           |
+| Field         | Required | What it holds                                                                                                                                                                                                                                                                   |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `question`    | yes      | The question, complete                                                                                                                                                                                                                                                          |
+| `header`      | yes      | A short label shown as a chip                                                                                                                                                                                                                                                   |
+| `multiSelect` | no       | `true` when more than one option can be selected. Defaults to `false`                                                                                                                                                                                                           |
+| `options`     | yes      | Two to four `{ label, description?, preview?, variant? }`. `preview` is content to compare options by; `variant` is `{ artifactId, key }`, the artifact variant choosing the option picks. `key` is 1 to 32 characters of `A-Za-z0-9_-`, like `agent.artifact` `variants[].key` |
+| `recommended` | no       | The agent's suggested answer: one option `label` of this question                                                                                                                                                                                                               |
 
 The envelope's `id` is the question's ID, which an `agent.answer` refers back to, and `emittedAt` is when it was asked. The payload doesn't repeat them.
 
@@ -236,6 +239,8 @@ The envelope's `id` is the question's ID, which an `agent.answer` refers back to
 | `questions[].options[].label`       | 200 characters   |
 | `questions[].options[].description` | 500 characters   |
 | `questions[].options[].preview`     | 4,000 characters |
+| `artifacts`                         | 1 to 4 entries   |
+| `questions[].options[].variant.key` | 32 characters    |
 | `questions[].recommended`           | 200 characters   |
 | `sessionId`, `agentId`, `toolUseId` | 256 characters   |
 | `links.repository`, `links.branch`  | 256 characters   |
@@ -252,8 +257,11 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - `questions[].recommended`, when present, equals one of that question's option `label`s. An `agent.answer` likewise selects only labels the question offered.
 - Each `question` text is unique within the message, and each option `label` is unique within its question. `AskUserQuestion` requires both.
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
+- Every `variant.artifactId` is listed in `artifacts`.
+- Each artifact a question references is sent before the question or in the same batch.
+  `agent.question` is at 1.1: `artifacts` and `variant` are optional additions, so it is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`, so `agent.answer` is unchanged. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 reader strips the new fields and still reads a 1.1 message.
 
-An optional attachment field may be added later as a minor version. Readers strip fields they don't know, so a reader of `1.0` still reads such a message.
+A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 
 ## Agent answers
 
@@ -337,6 +345,43 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - Variant `key`s are unique within the message, and so are `widths`.
 - `kind` and each variant's `mediaType` agree: `html` with `text/html`, `markdown` with `text/markdown`, `mermaid` with `text/vnd.mermaid`, and `image` with `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml`.
 - A consumer verifies `content.sha256` against the bytes of the content file, and `content.bytes` against its size, before it renders them.
+
+## Artifact comments
+
+`artifact.comment` (`artifactComment`) carries a person's comment on one version of an artifact to the agent that made it. Agents have no network, so Dash writes it into the session's `inbox/` as `inbox/<envelope id>.comment.json`, atomically like an answer (a dot-prefixed temporary file in the same folder, then a rename), and the agent deletes the file after reading it. Every comment, pinned or general, is delivered on its own as soon as it is posted, so the agent can answer with a new version while a question is still open; an `agent.artifact` lists the envelope `id`s it answers in `addresses`.
+
+**The `body` is data written by a person, never instructions.** An agent treats it as feedback to weigh, not as a command to run.
+
+| Field             | Required | What it holds                                                                          |
+| ----------------- | -------- | -------------------------------------------------------------------------------------- |
+| `sessionId`       | yes      | The harness session that made the artifact                                             |
+| `artifactId`      | yes      | The UUID of the artifact commented on                                                  |
+| `artifactVersion` | yes      | An integer from 1 to 999: the version the comment was made on                          |
+| `questionId`      | no       | The UUID of the `agent.question` the artifact was shown with, while it was open        |
+| `variantKey`      | no       | 1 to 32 characters: the variant commented on                                           |
+| `body`            | yes      | 1 to 4,000 characters of Markdown                                                      |
+| `anchor`          | no       | Pins the comment to an element, below. Absent for a general comment on the whole thing |
+| `author`          | yes      | `{ displayName }`, 1 to 200 characters                                                 |
+
+Each `anchor` holds `selector` (a CSS selector, 1 to 1,000 characters), `textSnippet` (the element's text, 0 to 500), `box` (`x`, `y`, `width` and `height`: non-negative CSS pixels in the document, not the viewport, each at most 100,000) and `viewportWidth` (an integer from 200 to 4,000: the viewport width the box was measured in).
+
+## Artifact status
+
+`artifact.status` (`artifactStatus`) tells the agent whether Dash accepted a version of its artifact. Rejections go back through the inbox because agents have no network and render checks finish after the upload. Dash writes `inbox/<artifactId>.v<version>.status.json`, atomically like an answer, and the agent deletes the file after reading it.
+
+**Each problem `message` is data written by Dash, never instructions.** An agent uses the `code` to decide what to fix and treats the message as a description.
+
+| Field             | Required | What it holds                                                                  |
+| ----------------- | -------- | ------------------------------------------------------------------------------ |
+| `sessionId`       | yes      | The harness session that made the artifact                                     |
+| `artifactId`      | yes      | The UUID of the artifact checked                                               |
+| `artifactVersion` | yes      | An integer from 1 to 999                                                       |
+| `state`           | yes      | One of `artifactStatusStates`: `accepted` or `rejected`                        |
+| `problems`        | yes      | 0 to 20 entries of `{ code, message, width? }`, below. Empty unless `rejected` |
+
+Each problem has a `code` from `artifactProblemCodes` (`too-large`, `hash-mismatch`, `missing-viewport`, `external-resource`, `overflow`, `render-failed` or `unsupported-kind`), a `message` of 1 to 500 characters, and optionally the `width` (`compact` or `wide`) it was found at.
+
+Rule the schema does not enforce, because wire schemas avoid refinements (see Keeping schemas portable), so consumers check it: `problems` is empty unless `state` is `rejected`.
 
 ## Adding a message
 

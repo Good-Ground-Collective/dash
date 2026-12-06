@@ -304,7 +304,7 @@ jobs:
         run: |
           args=(--detach --name "$APP" --network host)
           if [[ $APP == mission-control ]]; then
-            args+=(-e DATABASE_URL="$BOOT_DATABASE_URL" -e BETTER_AUTH_SECRET="$BOOT_AUTH_SECRET" -e PROJECTS_TOKEN_SECRET="$BOOT_PROJECTS_TOKEN_SECRET" -e JIRA_TOKEN_SECRET="$BOOT_JIRA_TOKEN_SECRET" -e GITHUB_GUEST_TOKEN_SECRET="$BOOT_GITHUB_GUEST_TOKEN_SECRET" -e BETTER_AUTH_URL=https://api.dash.doublel.studio -e PGSSLMODE=disable)
+            args+=(-e DATABASE_URL="$BOOT_DATABASE_URL" -e BETTER_AUTH_SECRET="$BOOT_AUTH_SECRET" -e PROJECTS_TOKEN_SECRET="$BOOT_PROJECTS_TOKEN_SECRET" -e JIRA_TOKEN_SECRET="$BOOT_JIRA_TOKEN_SECRET" -e GITHUB_GUEST_TOKEN_SECRET="$BOOT_GITHUB_GUEST_TOKEN_SECRET" -e BETTER_AUTH_URL=https://dash.doublel.studio/mc -e PGSSLMODE=disable)
             args+=(-e GITHUB_APP_ID=1 -e GITHUB_APP_SLUG=image-check -e GITHUB_APP_CLIENT_ID=image-check -e GITHUB_APP_CLIENT_SECRET=image-check -e GITHUB_WEBHOOK_SECRET=image-check)
             args+=(-e GITHUB_APP_PRIVATE_KEY="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null)")
             vapid_der="$(mktemp)"
@@ -316,7 +316,7 @@ jobs:
             args+=(-e ARTIFACT_S3_ENDPOINT=http://127.0.0.1:9 -e ARTIFACT_S3_REGION=us-southeast-1 -e ARTIFACT_S3_BUCKET=image-check -e ARTIFACT_S3_ACCESS_KEY_ID=image-check -e ARTIFACT_S3_SECRET_ACCESS_KEY=image-check -e ARTIFACT_ORIGIN=https://artifacts.doublel.studio)
             rm -f "$vapid_der"
           else
-            args+=(-e ORIGIN=http://127.0.0.1:3000 -e API_BASE_URL=https://api.dash.doublel.studio)
+            args+=(-e ORIGIN=http://127.0.0.1:3000 -e API_BASE_URL=https://dash.doublel.studio/mc)
           fi
           docker run "${args[@]}" "ghcr.io/good-ground-collective/dash-$APP:$(git rev-parse HEAD)"
           if curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --max-time 5 http://127.0.0.1:3000/healthz; then
@@ -650,7 +650,7 @@ jobs:
       - name: Smoke check
         if: steps.gate.outputs.go == 'true'
         run: |
-          for url in https://api.dash.doublel.studio/healthz https://dash.doublel.studio/healthz; do
+          for url in https://dash.doublel.studio/mc/healthz https://dash.doublel.studio/healthz; do
             curl --fail --silent --show-error --output /dev/null --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 "$url"
             echo "$url ok"
           done

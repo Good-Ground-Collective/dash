@@ -46,7 +46,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 }
 
 func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (dash.ConfigAnswer, error) {
-	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
 	if err != nil {
 		return dash.ConfigAnswer{}, fmt.Errorf("config file: %w", err)
 	}

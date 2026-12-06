@@ -64,7 +64,8 @@ marker stops the application rather than silently selecting a transport.
 From a machine with IPv4, IPv6, Python 3 and curl, run the command once with
 the serving host's public addresses and once with the standby's public addresses.
 It connects directly to each supplied address on port 443 while preserving the
-production hostname for TLS and HTTP. It makes six GET requests and leaves
+production hostname for TLS and HTTP. Mission Control answers on the web
+app's hostname under `/mc`. It makes six GET requests and leaves
 all public DNS records and application routing in place.
 
 ```sh
@@ -73,16 +74,16 @@ python3 infra/hosts/app/check_standby_ingress.py "$PUBLIC_IPV4" "$PUBLIC_IPV6"
 
 All six rows must say `OK`. Each connection must present a certificate curl
 trusts for the public hostname and return HTTP 200. Web must return `ok`, and
-the API must report healthy database and workflow checks. The artifact origin
-(`artifacts.doublel.studio`) must present a trusted certificate. Its probe
-passes on any HTTP response, including a redirect, and fails only on a
-connection, timeout or TLS error. Until the proxy serves a certificate for that
-name (#675), the two artifact rows fail with a TLS error and the command exits
-nonzero. For the web and API rows, a timeout, redirect, wrong response, or TLS
-failure returns a nonzero exit status.
+Mission Control's `/mc/healthz` must report healthy database and workflow
+checks. The artifact origin (`artifacts.doublel.studio`) must present a trusted
+certificate. Its probe passes on any HTTP response, including a redirect, and
+fails only on a connection, timeout or TLS error. Until the proxy serves a
+certificate for that name (#675), the two artifact rows fail with a TLS error
+and the command exits nonzero. For the web and Mission Control rows, a timeout,
+redirect, wrong response, or TLS failure returns a nonzero exit status.
 
 To stage a standby while the primary serves traffic, install a certificate for
-all three production names on the standby. A separate key can be issued through
+both production names (`dash.doublel.studio` and `artifacts.doublel.studio`) on the standby. A separate key can be issued through
 DNS-01 using challenge TXT records while the traffic records still point to the
 primary. Kamal supports supplying that certificate and key to the proxy. Limit
 ingress on the standby's dedicated firewall to the tester's IPv4 and IPv6
@@ -95,7 +96,7 @@ the intended public IPv4 and IPv6 clients. From a dual-stack network outside
 the rehearsal allowlist, run the preflight against the standby's addresses.
 Keep traffic on the primary until all six requests pass from that network.
 
-From that same external network, check all three names over IPv4 and IPv6 through
+From that same external network, check both names over IPv4 and IPv6 through
 public DNS during handoff, during failback and after routing returns to the
 primary. Verify an authenticated session, a bench heartbeat and a completed
 workflow. Drain the outgoing host before maintenance. If handoff fails, restore

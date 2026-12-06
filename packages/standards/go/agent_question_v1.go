@@ -29,6 +29,10 @@ type AgentQuestionV1Payload struct {
 	// Set only for a subagent, so readers can roll it up under its parent session.
 	AgentID *string `json:"agentId,omitempty,omitzero"`
 
+	// The artifacts the question is about, by reference. Each is sent before or in
+	// the same batch as the question; consumers check this.
+	Artifacts []AgentQuestionV1PayloadArtifactsElem `json:"artifacts,omitempty,omitzero"`
+
 	// Whether the agent is stopped until it is answered. When false it continues on
 	// its own judgment.
 	Blocking bool `json:"blocking"`
@@ -52,6 +56,32 @@ type AgentQuestionV1Payload struct {
 
 	// The ID of the harness tool call this question mirrors, when it mirrors one.
 	ToolUseID *string `json:"toolUseId,omitempty,omitzero"`
+}
+
+type AgentQuestionV1PayloadArtifactsElem struct {
+	// The `artifactId` of an `agent.artifact` this question is about.
+	ArtifactID string `json:"artifactId"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentQuestionV1PayloadArtifactsElem) UnmarshalJSON(value []byte) error {
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["artifactId"]; raw != nil && !ok {
+		return fmt.Errorf("field artifactId in AgentQuestionV1PayloadArtifactsElem: required")
+	}
+	type Plain AgentQuestionV1PayloadArtifactsElem
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if matched, _ := regexp.MatchString(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`, string(plain.ArtifactID)); !matched {
+		return fmt.Errorf("field %s pattern match: must match %s", "ArtifactID", `^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
+	}
+	*j = AgentQuestionV1PayloadArtifactsElem(plain)
+	return nil
 }
 
 // Where the question comes from, so a reader can open it.
@@ -133,6 +163,52 @@ type AgentQuestionV1PayloadQuestionsElemOptionsElem struct {
 	// Content to compare the options by, such as a code sample or a mockup, shown
 	// with the option.
 	Preview *string `json:"preview,omitempty,omitzero"`
+
+	// The artifact variant this option picks.
+	Variant *AgentQuestionV1PayloadQuestionsElemOptionsElemVariant `json:"variant,omitempty,omitzero"`
+}
+
+// The artifact variant this option picks.
+type AgentQuestionV1PayloadQuestionsElemOptionsElemVariant struct {
+	// The artifact the variant belongs to. Must be listed in `artifacts`; consumers
+	// check this.
+	ArtifactID string `json:"artifactId"`
+
+	// The `key` of the `agent.artifact` variant that choosing this option picks.
+	Key string `json:"key"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentQuestionV1PayloadQuestionsElemOptionsElemVariant) UnmarshalJSON(value []byte) error {
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["artifactId"]; raw != nil && !ok {
+		return fmt.Errorf("field artifactId in AgentQuestionV1PayloadQuestionsElemOptionsElemVariant: required")
+	}
+	if _, ok := raw["key"]; raw != nil && !ok {
+		return fmt.Errorf("field key in AgentQuestionV1PayloadQuestionsElemOptionsElemVariant: required")
+	}
+	type Plain AgentQuestionV1PayloadQuestionsElemOptionsElemVariant
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if matched, _ := regexp.MatchString(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`, string(plain.ArtifactID)); !matched {
+		return fmt.Errorf("field %s pattern match: must match %s", "ArtifactID", `^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
+	}
+	if matched, _ := regexp.MatchString(`^[A-Za-z0-9_-]+$`, string(plain.Key)); !matched {
+		return fmt.Errorf("field %s pattern match: must match %s", "Key", `^[A-Za-z0-9_-]+$`)
+	}
+	if utf8.RuneCountInString(string(plain.Key)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "key", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Key)) > 32 {
+		return fmt.Errorf("field %s length: must be <= %d", "key", 32)
+	}
+	*j = AgentQuestionV1PayloadQuestionsElemOptionsElemVariant(plain)
+	return nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -253,6 +329,12 @@ func (j *AgentQuestionV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if plain.AgentID != nil && utf8.RuneCountInString(string(*plain.AgentID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "agentId", 256)
+	}
+	if plain.Artifacts != nil && len(plain.Artifacts) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "artifacts", 1)
+	}
+	if len(plain.Artifacts) > 4 {
+		return fmt.Errorf("field %s length: must be <= %d", "artifacts", 4)
 	}
 	if utf8.RuneCountInString(string(plain.Context)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "context", 1)

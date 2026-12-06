@@ -13,6 +13,7 @@ import {
   RelayConfigInvalidError,
   RelayNotConfiguredError,
 } from '#src/errors.js';
+import { CachedApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 import type { PresenceState } from '#src/services/mission-control-mailbox/presence-reading.js';
@@ -45,7 +46,9 @@ export class AwayCommand {
 
       const config = HooksConfig.fromEnvironment();
       const mailbox = new MissionControlMailbox({
-        config: relayConfig,
+        config: await new CachedApiBaseResolver({ config }).resolveConfig(
+          relayConfig,
+        ),
         timeoutMs: 10_000,
       });
       const file = new PresenceFile({ config });
