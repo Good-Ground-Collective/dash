@@ -15,13 +15,28 @@ import (
 
 var firstSample = time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
 
+// steadyMeter stamps each sample one second after the one before, so a sample
+// the daemon took but did not keep shows up as a gap.
 type steadyMeter struct {
 	mu    sync.Mutex
 	taken int
+
+	// pauseAt, when above zero, makes the call after that many samples wait for
+	// its context to end and return the context's error instead of a sample.
+	pauseAt int
+	paused  chan struct{}
 }
 
-func (m *steadyMeter) Measure(context.Context) (standards.BenchMetricsV1Payload, error) {
+func (m *steadyMeter) Measure(ctx context.Context) (standards.BenchMetricsV1Payload, error) {
 	m.mu.Lock()
+	if m.pauseAt > 0 && m.taken >= m.pauseAt {
+		paused := m.paused
+		m.pauseAt = 0
+		m.mu.Unlock()
+		close(paused)
+		<-ctx.Done()
+		return standards.BenchMetricsV1Payload{}, ctx.Err()
+	}
 	defer m.mu.Unlock()
 	m.taken++
 	return standards.BenchMetricsV1Payload{
@@ -34,6 +49,18 @@ func (m *steadyMeter) count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.taken
+}
+
+// pauseAfter makes the meter hold the call after the given number of samples
+// until its context ends, and returns a channel closed once that call is made.
+// The sampler handles one sample at a time, so by then every earlier sample is
+// in the backlog, and stopping the daemon cannot drop one half-handled.
+func (m *steadyMeter) pauseAfter(samples int) <-chan struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.pauseAt = samples
+	m.paused = make(chan struct{})
+	return m.paused
 }
 
 type namedHost struct{}
@@ -167,10 +194,15 @@ func TestServeLeavesNoGapInMetricsAfterAnOutage(t *testing.T) {
 
 func TestServeKeepsTheBacklogAcrossARestart(t *testing.T) {
 	meter := &steadyMeter{}
+	paused := meter.pauseAfter(20)
 	s := reportingBench(t, meter)
 	s.server.SetReportsOutage(true)
 	s.start(t)
-	waitFor(t, "samples taken while Dash is unreachable", func() bool { return meter.count() >= 20 })
+	select {
+	case <-paused:
+	case <-time.After(20 * time.Second):
+		t.Fatal("timed out waiting for samples taken while Dash is unreachable")
+	}
 	s.stop()
 	if got := len(s.server.MetricsSampledAt()); got != 0 {
 		t.Fatalf("samples stored during the outage = %d, want 0", got)
