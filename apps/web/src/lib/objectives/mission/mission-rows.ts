@@ -10,6 +10,7 @@ export interface MissionWave {
   standing: MissionWaveStanding;
   label: string;
   total: number;
+  done: number;
   merged: number;
   inReview: number;
 }
@@ -32,11 +33,12 @@ export interface MissionWaiting {
 export interface MissionNextAction {
   action: string;
   label: string;
-  items: { text: string; title: string }[];
+  items: { key: string; text: string; title: string }[];
 }
 
 /** A pull request and where it stands under the merge policy. */
 export interface MissionPullRow {
+  key: string;
   number: number;
   reference: string;
   href: string | null;

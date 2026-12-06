@@ -18,7 +18,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each pulls as pull (pull.number)}
+      {#each pulls as pull (pull.key)}
         <tr data-pull={pull.number} data-bucket={pull.bucket}>
           <th scope="row" class="number">
             {#if pull.href !== null}

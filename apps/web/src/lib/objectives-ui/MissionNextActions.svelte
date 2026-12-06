@@ -7,7 +7,7 @@
 {#if next.length > 0}
   <ul class="next" aria-label="Next, on its own">
     {#each next as action (action.action)}
-      {#each action.items as item (item.text)}
+      {#each action.items as item (item.key)}
         <li class="step" data-action={action.action}>
           <span class="text">{item.text}</span>
           <span class="title">{item.title}</span>

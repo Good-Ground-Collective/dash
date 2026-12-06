@@ -64,11 +64,47 @@ describe('ObjectiveMission waves', () => {
     ]);
   });
 
-  it('counts merged and in-review tickets per wave', () => {
+  it('counts done, merged and in-review tickets per wave', () => {
     const [done, now] = Missions.running().waves;
 
-    expect(done).toMatchObject({ total: 2, merged: 2, inReview: 0 });
-    expect(now).toMatchObject({ total: 3, merged: 0, inReview: 2 });
+    expect(done).toMatchObject({ total: 2, done: 2, merged: 2, inReview: 0 });
+    expect(now).toMatchObject({ total: 3, done: 0, merged: 0, inReview: 2 });
+  });
+
+  it('does not count a done ticket without a merged pull request as merged', () => {
+    const report = SampleMissions.running({
+      done: [
+        SampleMissions.item({ id: '40', wave: 0, status: 'done' }),
+        SampleMissions.item({
+          id: '42',
+          wave: 0,
+          status: 'done',
+          pr: { number: 59, state: 'closed' },
+        }),
+      ],
+    });
+    const [wave] = new ObjectiveMission({ report }).waves;
+
+    expect(wave).toMatchObject({ total: 2, done: 2, merged: 0 });
+  });
+
+  it('counts a merged pull request whose ticket is not yet done as merged', () => {
+    const report = SampleMissions.running({
+      mergeable: [
+        SampleMissions.item({
+          id: '44',
+          wave: 1,
+          status: 'in-review',
+          action: 'close',
+          pr: { number: 63, state: 'MERGED' },
+        }),
+      ],
+    });
+    const now = new ObjectiveMission({ report }).waves.find(
+      ({ number }) => number === 1,
+    );
+
+    expect(now).toMatchObject({ done: 0, merged: 1 });
   });
 });
 
@@ -136,6 +172,39 @@ describe('ObjectiveMission pull requests', () => {
     });
     expect(pulls.find(({ number }) => number === 58)?.pullState).toBe('Merged');
     expect(pulls.find(({ number }) => number === 63)?.pullState).toBeNull();
+  });
+});
+
+describe('ObjectiveMission shared pull request', () => {
+  it('keys a pull request on two tickets once per ticket, and keys their merge items apart', () => {
+    const report = SampleMissions.running({
+      mergeable: [
+        SampleMissions.item({
+          id: '44',
+          wave: 1,
+          status: 'in-review',
+          action: 'merge',
+          pr: { number: 63 },
+        }),
+        SampleMissions.item({
+          id: '49',
+          wave: 1,
+          status: 'in-review',
+          action: 'merge',
+          pr: { number: 63 },
+        }),
+      ],
+    });
+    const mission = new ObjectiveMission({ report });
+    const keys = mission.pulls.filter(({ number }) => number === 63);
+    const merges = mission.next.find(({ action }) => action === 'merge');
+
+    expect(keys.map(({ key }) => key)).toEqual(['44:63', '49:63']);
+    expect(merges?.items.map(({ text }) => text)).toEqual([
+      'Merge #63',
+      'Merge #63',
+    ]);
+    expect(merges?.items.map(({ key }) => key)).toEqual(['44', '49']);
   });
 
   it('does not link a pull request whose address is not https', () => {

@@ -5,7 +5,8 @@
 
   const detail = (wave: MissionWave) =>
     [
-      `${String(wave.merged)} of ${String(wave.total)} merged`,
+      `${String(wave.done)} of ${String(wave.total)} done`,
+      wave.merged > 0 ? `${String(wave.merged)} merged` : null,
       wave.inReview > 0 ? `${String(wave.inReview)} in review` : null,
     ]
       .filter((part) => part !== null)

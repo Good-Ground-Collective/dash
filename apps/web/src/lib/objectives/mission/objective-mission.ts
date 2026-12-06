@@ -129,7 +129,10 @@ export class ObjectiveMission {
         standing,
         label: MissionWording.standingLabel(standing),
         total: members.length,
-        merged: members.filter(({ bucket }) => bucket === 'done').length,
+        done: members.filter(({ bucket }) => bucket === 'done').length,
+        merged: members.filter(
+          ({ item }) => item.pr?.state.toLowerCase() === 'merged',
+        ).length,
         inReview: members.filter(
           ({ bucket, item }) =>
             bucket !== 'done' && item.ticket.status === 'in-review',
@@ -151,6 +154,7 @@ export class ObjectiveMission {
           action,
           label,
           items: behind.map(({ item }) => ({
+            key: item.ticket.id,
             text: `${label} ${MissionWording.reference(
               action === 'merge' && item.pr !== null
                 ? item.pr.number
@@ -169,6 +173,7 @@ export class ObjectiveMission {
         if (pr === null) return [];
         return [
           {
+            key: `${item.ticket.id}:${String(pr.number)}`,
             number: pr.number,
             reference: MissionWording.reference(pr.number),
             href: pr.url.startsWith('https://') ? pr.url : null,
