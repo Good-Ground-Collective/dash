@@ -117,6 +117,30 @@ describe('FileHeartbeatHook recording a session’s mission', () => {
   });
 });
 
+describe('FileHeartbeatHook with a mission start that arrives after the session ended', () => {
+  it('writes no record for the ended session', async () => {
+    await state.run(
+      'session-end',
+      RecordedPayloads.for('session-end', {
+        cwd: checkout,
+        transcriptPath: 'unused',
+      }),
+    );
+
+    await MissionSession.run('flight-rules mission start epic 662');
+
+    expect(await MissionSession.records()).toEqual([]);
+    await expect(
+      stat(
+        path.join(
+          state.config.missionsDirectory,
+          `${RecordedPayloads.SESSION_ID}.json`,
+        ),
+      ),
+    ).rejects.toThrow();
+  });
+});
+
 describe('FileHeartbeatHook recording where a mission starts', () => {
   it('records the payload directory when the command does not change it', async () => {
     await MissionSession.run('flight-rules mission start epic 662');

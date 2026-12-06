@@ -11,7 +11,10 @@ import { type HookInput, hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
-import { MissionCommand } from '#src/services/mission-scope/mission-command.js';
+import {
+  MissionCommand,
+  type MissionCommandAction,
+} from '#src/services/mission-scope/mission-command.js';
 import {
   FileMissionScopeStore,
   type MissionScopeStore,
@@ -151,6 +154,22 @@ export class FileHeartbeatHook implements HeartbeatHook {
     if (action?.verb === 'stop') {
       await this.missions.clear(input.sessionId);
     } else if (action?.verb === 'start' && input.cwd) {
+      await this.startMission({ input, invocation, action });
+    }
+  }
+
+  /** Under the session's lifecycle lock, so a start that lost the race with `SessionEnd` writes nothing. */
+  private async startMission(props: {
+    input: HookInput;
+    invocation: HookInvocation;
+    action: Extract<MissionCommandAction, { verb: 'start' }>;
+  }): Promise<void> {
+    const { input, invocation, action } = props;
+
+    await this.ledger.underLock(input.sessionId, async ({ ended }) => {
+      if (ended) {
+        return;
+      }
       await this.missions.record({
         sessionId: input.sessionId,
         harness: invocation.harness,
@@ -160,7 +179,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
         repository: WorkspaceProbe.describe(action.directory)?.repository,
         startedAt: invocation.now.toISOString(),
       });
-    }
+    });
   }
 
   /** Runs after the heartbeat is written and logs its own failures, so housekeeping never costs a heartbeat. */
