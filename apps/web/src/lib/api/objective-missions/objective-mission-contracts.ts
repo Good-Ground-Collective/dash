@@ -1,10 +1,11 @@
 import { missionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-/** The latest stop asked for over a mission's session: `deliveredAt` is null until a forwarder has written it to the session's inbox. */
+/** The latest stop asked for over a mission's session: `deliveredAt` is null until a forwarder has written it to the session's inbox, and `expiredAt` is set once Mission Control stopped offering it. */
 export const missionStopSchema = z.object({
   requestedAt: z.coerce.date(),
   deliveredAt: z.coerce.date().nullable(),
+  expiredAt: z.coerce.date().nullable(),
 });
 
 /** `POST /objectives/:id/mission/stop`: the pending stop, new or already waiting. */

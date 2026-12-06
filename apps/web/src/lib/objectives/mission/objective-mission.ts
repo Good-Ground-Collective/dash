@@ -14,11 +14,11 @@ import type {
   MissionWave,
 } from '#lib/objectives/mission/mission-rows.ts';
 import { MissionEpicOrder } from '#lib/objectives/mission/mission-epic-order.ts';
+import { MissionStop } from '#lib/objectives/mission/mission-stop.ts';
 import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import {
   type MissionBucketKey,
   type MissionState,
-  type MissionStopState,
   MissionWording,
 } from '#lib/objectives/mission/mission-wording.ts';
 
@@ -53,9 +53,7 @@ export class ObjectiveMission {
   readonly state: MissionState;
   readonly stateLabel: string;
   readonly stateTone: AgentTone;
-  readonly stop: MissionStopState;
-  readonly stopLabel: string;
-  readonly canStop: boolean;
+  readonly stopRequest: MissionStop;
   readonly epic: string;
   /** For an initiative mission, its epics in the initiative's order; empty for an epic mission. */
   readonly epicOrder: MissionEpicRow[];
@@ -79,9 +77,10 @@ export class ObjectiveMission {
     this.state = ObjectiveMission.stateOf(status);
     this.stateLabel = MissionWording.stateLabel(this.state);
     this.stateTone = MissionWording.stateTone(this.state);
-    this.stop = ObjectiveMission.stopOf(report.stop);
-    this.stopLabel = MissionWording.stopLabel(this.stop);
-    this.canStop = this.state !== 'complete' && this.stop === 'none';
+    this.stopRequest = new MissionStop({
+      stop: report.stop,
+      complete: this.state === 'complete',
+    });
     this.epic =
       status.scope.kind === 'initiative'
         ? `Initiative ${status.scope.title}`
@@ -119,13 +118,6 @@ export class ObjectiveMission {
     return (
       questions.find(({ item }) => item.sessionId === this.sessionId) ?? null
     );
-  }
-
-  private static stopOf(
-    stop: ObjectiveMissionReport['stop'],
-  ): MissionStopState {
-    if (stop === null) return 'none';
-    return stop.deliveredAt === null ? 'requested' : 'delivered';
   }
 
   private static stateOf(

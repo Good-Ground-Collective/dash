@@ -35,7 +35,7 @@ const epic = { id: '41', title: 'Sync queue' };
  * The mission `ObjectivesStub` serves over the Sign-in with passkeys epic. `POST /objectives/__stub/mission?name=`
  * picks `none`, `running`, `waiting` (a held pull request waits on you, with the wave boundary question open from
  * its session) or `complete`. `initiative` instead runs a mission over the Public launch initiative, and the epic then has none. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
- * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, and `POST /objectives/__stub/mission-stop-delivered` marks it delivered.
+ * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST /objectives/__stub/mission-stop-delivered` marks it delivered, and `POST /objectives/__stub/mission-stop-expired` marks it expired.
  */
 export class ObjectivesMissionStub {
   private scenario: MissionScenario = 'none';
@@ -43,6 +43,7 @@ export class ObjectivesMissionStub {
     id: string;
     requestedAt: string;
     deliveredAt: string | null;
+    expiredAt: string | null;
   } | null = null;
 
   reset(): void {
@@ -74,6 +75,12 @@ export class ObjectivesMissionStub {
         this.stop.deliveredAt = new Date().toISOString();
       }
       return { status: 200, body: { delivered: this.stop !== null } };
+    }
+    if (url.pathname === '/objectives/__stub/mission-stop-expired') {
+      if (this.stop !== null) {
+        this.stop.expiredAt = new Date().toISOString();
+      }
+      return { status: 200, body: { expired: this.stop !== null } };
     }
     const stop = /^\/objectives\/(?<id>[^/]+)\/mission\/stop$/u.exec(
       url.pathname,
@@ -111,6 +118,7 @@ export class ObjectivesMissionStub {
       id: crypto.randomUUID(),
       requestedAt: new Date().toISOString(),
       deliveredAt: null,
+      expiredAt: null,
     };
     return {
       status: 202,
@@ -136,6 +144,7 @@ export class ObjectivesMissionStub {
           : {
               requestedAt: this.stop.requestedAt,
               deliveredAt: this.stop.deliveredAt,
+              expiredAt: this.stop.expiredAt,
             },
       status: {
         v: 1,
