@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
 
 let world: ArtifactGateWorld;
@@ -80,5 +81,59 @@ describe('a question held until its last artifact is accepted', () => {
     expect(world.published.map(({ type }) => type)).toEqual([
       'question.closed',
     ]);
+  });
+});
+
+describe('two questions racing for one artifact', () => {
+  it('never opens the one that lost, and still opens the one that won', async () => {
+    const pending = await world.pending();
+    const [winner, loser] = await world.race(pending);
+
+    await world.accept(pending);
+
+    expect(await world.questions.find(loser)).toMatchObject({
+      status: 'withdrawn',
+      needsYouItemId: null,
+    });
+    expect(await world.questions.find(winner)).toMatchObject({
+      status: 'open',
+      needsYouItemId: expect.any(String),
+    });
+    expect(
+      world.published.filter(({ type }) => type === 'needs-you.opened'),
+    ).toHaveLength(1);
+    expect(
+      world.published.filter(({ type }) => type === 'question.closed'),
+    ).toHaveLength(1);
+  });
+});
+
+describe('an open question whose artifact gets a rejected newer version', () => {
+  it('keeps showing the accepted version with its own title and kind', async () => {
+    const first = await world.pending({ title: 'A' });
+    const questionId = await world.hold([first]);
+    await world.accept(first);
+    const second = await world.revise(first, { title: 'B', kind: 'image' });
+    await world.reject(second);
+
+    const [item] = await world.items.listOpen({ userId: questionIds.ada });
+
+    expect(item).toMatchObject({
+      asks: [
+        {
+          questionId,
+          artifacts: [
+            {
+              artifactId: first.artifactId,
+              title: 'A',
+              kind: 'html',
+              version: 1,
+              versions: 1,
+              variants: [{ key: 'a' }, { key: 'b' }],
+            },
+          ],
+        },
+      ],
+    });
   });
 });

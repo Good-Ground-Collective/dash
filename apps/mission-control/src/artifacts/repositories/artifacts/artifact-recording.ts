@@ -89,14 +89,7 @@ export class ArtifactRecording {
     const { row: claimedRow, created } = claimed;
     const [versionRow] = await transaction
       .insert(artifactVersionTable)
-      .values({
-        id: props.versionId,
-        artifactId: props.artifactId,
-        version: props.version,
-        widths: props.widths,
-        variants: props.variants,
-        addresses: props.addresses,
-      })
+      .values(ArtifactRecording.versionValues(props))
       .onConflictDoNothing()
       .returning();
     if (versionRow === undefined) {
@@ -122,6 +115,21 @@ export class ArtifactRecording {
         version: ArtifactRows.version(versionRow),
       },
       created,
+    };
+  }
+
+  private static versionValues(
+    props: ArtifactVersionInput,
+  ): typeof artifactVersionTable.$inferInsert {
+    return {
+      id: props.versionId,
+      artifactId: props.artifactId,
+      version: props.version,
+      title: props.title,
+      kind: props.kind,
+      widths: props.widths,
+      variants: props.variants,
+      addresses: props.addresses,
     };
   }
 

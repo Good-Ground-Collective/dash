@@ -89,3 +89,44 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'PublishingQuestionArtifactGate on Postgres, racing and revising',
+  () => {
+    it('opens only the question that won the artifact when two race for it', async () => {
+      const pending = await world.pending();
+      const [winner, loser] = await world.race(pending);
+
+      await world.accept(pending);
+
+      expect(await world.questions.find(loser)).toMatchObject({
+        status: 'withdrawn',
+        needsYouItemId: null,
+      });
+      expect(await world.questions.find(winner)).toMatchObject({
+        needsYouItemId: expect.any(String),
+      });
+      expect(
+        await world.items.listOpen({ userId: questionIds.ada }),
+      ).toHaveLength(1);
+    });
+
+    it('keeps showing the accepted version’s title and kind after a newer one is rejected', async () => {
+      const first = await world.pending({ title: 'A' });
+      await world.hold([first]);
+      await world.accept(first);
+      const second = await world.revise(first, { title: 'B', kind: 'image' });
+      await world.reject(second);
+
+      const [item] = await world.items.listOpen({ userId: questionIds.ada });
+
+      expect(item).toMatchObject({
+        asks: [
+          {
+            artifacts: [{ title: 'A', kind: 'html', version: 1, versions: 1 }],
+          },
+        ],
+      });
+    });
+  },
+);

@@ -35,7 +35,7 @@ export interface QuestionArtifactGate {
     principalId: string;
     message: MailboxQuestion;
   }): Promise<QuestionArtifactCheck>;
-  /** Ties the artifacts the question names to it. */
+  /** Ties the artifacts the question names to it. A question that did not get every one of them, because another question took it first, is withdrawn and never put in front of the person. */
   attach(props: {
     principalId: string;
     questionId: string;
@@ -121,13 +121,20 @@ export class PublishingQuestionArtifactGate
     questionId: string;
     message: MailboxQuestion;
   }): Promise<void> {
-    await this.artifacts.linkQuestion({
+    const named = (props.message.payload.artifacts ?? []).map(
+      ({ artifactId }) => artifactId,
+    );
+    const linked = await this.artifacts.linkQuestion({
       principalId: props.principalId,
       questionId: props.questionId,
-      artifactIds: (props.message.payload.artifacts ?? []).map(
-        ({ artifactId }) => artifactId,
-      ),
+      artifactIds: named,
     });
+    if (named.some((artifactId) => !linked.includes(artifactId))) {
+      await this.withdraw({
+        principalId: props.principalId,
+        questionId: props.questionId,
+      });
+    }
   }
 
   async reconsider(props: {
@@ -150,14 +157,20 @@ export class PublishingQuestionArtifactGate
       return;
     }
 
+    const linked = await this.artifacts.forQuestion({ questionId });
     const versions = await Promise.all(
-      (await this.artifacts.forQuestion({ questionId })).map(({ id }) =>
-        this.artifacts.latest({ artifactId: id }),
-      ),
+      linked.map(({ id }) => this.artifacts.latest({ artifactId: id })),
+    );
+    const allLinked = (question.message.payload.artifacts ?? []).every(
+      ({ artifactId }) => linked.some(({ id }) => id === artifactId),
     );
     if (versions.some((version) => version?.status === 'rejected')) {
       await this.withdraw({ principalId, questionId });
-    } else if (versions.every((version) => version?.status === 'accepted')) {
+    } else if (
+      allLinked &&
+      versions.length > 0 &&
+      versions.every((version) => version?.status === 'accepted')
+    ) {
       await this.release({ principalId, questionId });
     }
   }

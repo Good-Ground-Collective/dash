@@ -6,7 +6,10 @@ import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-ag
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-memory-artifact-world.ts';
-import type { ArtifactRecord } from '#src/artifacts/contracts/artifact-records.ts';
+import type {
+  ArtifactKind,
+  ArtifactRecord,
+} from '#src/artifacts/contracts/artifact-records.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { DrizzleArtifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
@@ -81,31 +84,51 @@ export class ArtifactGateWorld {
   }
 
   /** Records a version of a new artifact, with variants `a` and `b`, that has not been checked. */
-  async pending(): Promise<PendingArtifact> {
-    const artifactId = randomUUID();
-    const versionId = randomUUID();
-    await this.artifacts.recordVersion({
-      principalId: this.principalId,
-      versionId,
-      artifactId,
-      sessionId: AgentQuestionFixtures.SESSION,
-      agentId: null,
-      questionId: null,
-      title: 'Login screen',
-      kind: 'html',
-      links: null,
-      version: 1,
-      widths: ['compact', 'wide'],
-      variants: ['a', 'b'].map((key) => ({
-        key,
-        label: `Option ${key}`,
-        sha256: key.repeat(64),
-        bytes: 10,
-        mediaType: 'text/html' as const,
-      })),
-      addresses: [],
+  async pending(props: { title?: string } = {}): Promise<PendingArtifact> {
+    return this.record({ artifactId: randomUUID(), version: 1, ...props });
+  }
+
+  /** Records the next version of the artifact, titled and of a kind of its own, that has not been checked. */
+  async revise(
+    previous: PendingArtifact,
+    props: { title: string; kind: ArtifactKind },
+  ): Promise<PendingArtifact> {
+    const latest = await this.artifacts.latest({
+      artifactId: previous.artifactId,
     });
-    return { artifactId, versionId };
+    return this.record({
+      artifactId: previous.artifactId,
+      version: (latest?.version ?? 0) + 1,
+      ...props,
+    });
+  }
+
+  /** Takes in two questions about one unlinked artifact that both passed the check before either was tied to it, as when their requests race, then ties and reconsiders each in turn. Answers the question ids, first and second. */
+  async race(pending: PendingArtifact): Promise<[string, string]> {
+    const { principalId } = this;
+    const messages = [pending, pending].map(({ artifactId }) =>
+      ArtifactMailboxFixtures.question({ artifactIds: [artifactId] }),
+    );
+    for (const message of messages) {
+      const checked = await this.gate.check({ principalId, message });
+      if (checked.kind !== 'checked') {
+        throw new TypeError(`The question was not checked: ${checked.kind}`);
+      }
+      await this.intake.intake({ principalId, message, hold: true });
+    }
+    for (const message of messages) {
+      await this.gate.attach({ principalId, questionId: message.id, message });
+      await this.gate.reconsider({
+        principalId,
+        questionId: message.id,
+        verdict: null,
+      });
+    }
+    const [first, second] = messages;
+    if (first === undefined || second === undefined) {
+      throw new TypeError('Two questions were made');
+    }
+    return [first.id, second.id];
   }
 
   /** Takes in a question about `artifacts` as the mailbox does while any of them is unchecked, and answers its id. */
@@ -151,6 +174,38 @@ export class ArtifactGateWorld {
       problems: [{ code: 'external-resource', message: 'Loads from outside.' }],
     });
     await this.settled(pending);
+  }
+
+  private async record(props: {
+    artifactId: string;
+    version: number;
+    title?: string;
+    kind?: ArtifactKind;
+  }): Promise<PendingArtifact> {
+    const { artifactId, version } = props;
+    const versionId = randomUUID();
+    await this.artifacts.recordVersion({
+      principalId: this.principalId,
+      versionId,
+      artifactId,
+      sessionId: AgentQuestionFixtures.SESSION,
+      agentId: null,
+      questionId: null,
+      title: props.title ?? 'Login screen',
+      kind: props.kind ?? 'html',
+      links: null,
+      version,
+      widths: ['compact', 'wide'],
+      variants: ['a', 'b'].map((key) => ({
+        key,
+        label: `Option ${key}`,
+        sha256: key.repeat(64),
+        bytes: 10,
+        mediaType: 'text/html' as const,
+      })),
+      addresses: [],
+    });
+    return { artifactId, versionId };
   }
 
   private async settled(pending: PendingArtifact): Promise<void> {

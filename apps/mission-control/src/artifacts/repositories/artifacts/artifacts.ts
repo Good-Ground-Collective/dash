@@ -85,12 +85,12 @@ export interface Artifacts {
   historiesForQuestions(props: {
     questionIds: string[];
   }): Promise<ArtifactHistory[]>;
-  /** Links the principal's artifacts among `artifactIds` to the question, leaving any already linked to another question as it is. */
+  /** Links the principal's artifacts among `artifactIds` to the question, leaving any already linked to another question as it is. Answers the ids of the artifacts that are linked to this question afterwards, so a caller can tell when another question took one first. */
   linkQuestion(props: {
     principalId: string;
     artifactIds: string[];
     questionId: string;
-  }): Promise<void>;
+  }): Promise<string[]>;
 }
 
 export class DrizzleArtifacts implements Artifacts {
@@ -197,11 +197,11 @@ export class DrizzleArtifacts implements Artifacts {
     principalId: string;
     artifactIds: string[];
     questionId: string;
-  }): Promise<void> {
+  }): Promise<string[]> {
     if (props.artifactIds.length === 0) {
-      return;
+      return [];
     }
-    await this.database.orm
+    const linked = await this.database.orm
       .update(artifactTable)
       .set({ questionId: props.questionId })
       .where(
@@ -213,7 +213,9 @@ export class DrizzleArtifacts implements Artifacts {
             eq(artifactTable.questionId, props.questionId),
           ),
         ),
-      );
+      )
+      .returning({ id: artifactTable.id });
+    return linked.map(({ id }) => id);
   }
 
   private async settle(props: {

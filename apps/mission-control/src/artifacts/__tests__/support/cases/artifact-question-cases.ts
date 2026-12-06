@@ -13,6 +13,7 @@ export class ArtifactQuestionCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactQuestionCases.linking(world);
     ArtifactQuestionCases.histories(world);
+    ArtifactQuestionCases.versionDescriptions(world);
   }
 
   private static linking(world: () => ArtifactWorld): void {
@@ -27,7 +28,7 @@ export class ArtifactQuestionCases {
         }),
       );
 
-      await artifacts.linkQuestion({
+      const linked = await artifacts.linkQuestion({
         principalId: artifactPrincipals.first,
         artifactIds: [
           ArtifactFixtures.ARTIFACT_ID,
@@ -36,6 +37,7 @@ export class ArtifactQuestionCases {
         questionId,
       });
 
+      expect(linked).toEqual([ArtifactFixtures.ARTIFACT_ID]);
       expect(
         (await artifacts.forQuestion({ questionId })).map(({ id }) => id),
       ).toEqual([ArtifactFixtures.ARTIFACT_ID]);
@@ -53,10 +55,13 @@ export class ArtifactQuestionCases {
           questionId,
         });
 
-      await link(first);
-      await link(second);
-      await link(first);
+      const firstLink = await link(first);
+      const secondLink = await link(second);
+      const again = await link(first);
 
+      expect(firstLink).toEqual([ArtifactFixtures.ARTIFACT_ID]);
+      expect(secondLink).toEqual([]);
+      expect(again).toEqual([ArtifactFixtures.ARTIFACT_ID]);
       expect(await artifacts.forQuestion({ questionId: first })).toHaveLength(
         1,
       );
@@ -104,6 +109,34 @@ export class ArtifactQuestionCases {
       expect(
         await artifacts.historiesForQuestions({ questionIds: [] }),
       ).toEqual([]);
+    });
+  }
+
+  private static versionDescriptions(world: () => ArtifactWorld): void {
+    it('carries each version’s own title and kind', async () => {
+      const { artifacts } = world();
+      const questionId = await world().question();
+      await artifacts.recordVersion(version(envelope(1)));
+      await artifacts.recordVersion(
+        version(envelope(2), { version: 2, title: 'B', kind: 'image' }),
+      );
+      await artifacts.linkQuestion({
+        principalId: artifactPrincipals.first,
+        artifactIds: [ArtifactFixtures.ARTIFACT_ID],
+        questionId,
+      });
+
+      const [history] = await artifacts.historiesForQuestions({
+        questionIds: [questionId],
+      });
+
+      expect(
+        history?.versions.map(({ title, kind }) => ({ title, kind })),
+      ).toEqual([
+        { title: 'Login screen', kind: 'html' },
+        { title: 'B', kind: 'image' },
+      ]);
+      expect(history?.artifact).toMatchObject({ title: 'B', kind: 'image' });
     });
   }
 }

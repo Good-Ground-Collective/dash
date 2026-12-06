@@ -66,6 +66,8 @@ export class InMemoryArtifacts implements Artifacts {
       id: props.versionId,
       artifactId: props.artifactId,
       version: props.version,
+      title: props.title,
+      kind: props.kind,
       widths: props.widths,
       variants: props.variants,
       addresses: props.addresses,
@@ -156,7 +158,8 @@ export class InMemoryArtifacts implements Artifacts {
     principalId: string;
     artifactIds: string[];
     questionId: string;
-  }): Promise<void> {
+  }): Promise<string[]> {
+    const linked: string[] = [];
     for (const artifactId of props.artifactIds) {
       const artifact = this.artifacts.get(artifactId);
       if (
@@ -168,8 +171,10 @@ export class InMemoryArtifacts implements Artifacts {
           ...artifact,
           questionId: props.questionId,
         });
+        linked.push(artifactId);
       }
     }
+    return linked;
   }
 
   private duplicate(

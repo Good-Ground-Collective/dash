@@ -44,10 +44,13 @@ export interface ArtifactRecord {
   updatedAt: Date;
 }
 
+/** One version of an artifact, with the title and kind it was reported with. */
 export interface ArtifactVersionRecord {
   id: string;
   artifactId: string;
   version: number;
+  title: string;
+  kind: ArtifactKind;
   widths: ArtifactWidth[];
   variants: ArtifactVariant[];
   addresses: string[];

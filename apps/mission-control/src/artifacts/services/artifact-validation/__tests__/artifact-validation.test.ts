@@ -43,6 +43,26 @@ describe('html that reaches outside the artifact', () => {
       },
     ]);
   });
+
+  it.each([
+    [
+      'a srcdoc',
+      '<iframe srcdoc="<meta http-equiv=&quot;refresh&quot; content=&quot;0;url=https://example.com&quot;>"></iframe>',
+    ],
+    [
+      'a srcdoc inside a srcdoc',
+      '<iframe srcdoc="&lt;iframe srcdoc=&quot;&amp;lt;meta http-equiv=&amp;quot;refresh&amp;quot; content=&amp;quot;0;url=https://example.com&amp;quot;&amp;gt;&quot;&gt;&lt;/iframe&gt;"></iframe>',
+    ],
+  ])('reports a refresh redirect in %s', (_name, frame) => {
+    const found = problems({ content: page(frame) });
+
+    expect(found).toMatchObject([
+      {
+        code: 'external-resource',
+        message: expect.stringContaining('refresh'),
+      },
+    ]);
+  });
 });
 
 describe('what a problem says', () => {

@@ -112,6 +112,7 @@ export class MarkupScan {
     if (attribute === 'srcdoc') {
       const nested = MarkupScan.scan(value);
       findings.scripts ||= nested.scripts;
+      findings.refresh ||= nested.refresh;
       MarkupScan.addExternal(findings, nested.externalReferences, true);
     }
   }
