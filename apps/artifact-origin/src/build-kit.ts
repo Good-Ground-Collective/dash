@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { PostcssKitBuilder } from '#src/serving/services/kit-building/postcss-kit-builder.ts';
 
@@ -9,6 +10,16 @@ const themeFiles = ['disciplined.css', 'characters.css'].map((name) =>
   ),
 );
 
+const proseCss = readFileSync(
+  new URL('./serving/resources/prose/prose.css', import.meta.url),
+  'utf8',
+);
+
 const output = new URL('../dist/dash-artifact.css', import.meta.url);
 mkdirSync(new URL('./', output), { recursive: true });
-writeFileSync(output, new PostcssKitBuilder().build({ themeFiles }));
+writeFileSync(output, new PostcssKitBuilder().build({ themeFiles, proseCss }));
+
+copyFileSync(
+  fileURLToPath(import.meta.resolve('mermaid/dist/mermaid.min.js')),
+  fileURLToPath(new URL('../dist/mermaid.min.js', import.meta.url)),
+);

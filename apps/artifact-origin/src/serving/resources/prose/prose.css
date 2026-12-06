@@ -1,0 +1,196 @@
+:root:has(body.dash-document) {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: var(--line-height-body);
+  -webkit-font-smoothing: antialiased;
+  text-size-adjust: 100%;
+}
+
+body.dash-document {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.dash-prose {
+  box-sizing: border-box;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  overflow-wrap: break-word;
+}
+
+.dash-prose *,
+.dash-prose *::before,
+.dash-prose *::after {
+  box-sizing: border-box;
+}
+
+.dash-prose > :first-child {
+  margin-top: 0;
+}
+
+.dash-prose p,
+.dash-prose ul,
+.dash-prose ol,
+.dash-prose blockquote,
+.dash-prose pre,
+.dash-prose table,
+.dash-prose figure,
+.dash-prose dl {
+  margin: var(--space-3) 0;
+}
+
+.dash-prose :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--space-5) 0 var(--space-3);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.dash-prose h1 {
+  font-size: var(--font-size-xl);
+}
+
+.dash-prose h2 {
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-divider) solid var(--line-divider);
+  font-size: var(--font-size-xl);
+}
+
+.dash-prose h3 {
+  font-size: var(--font-size-lg);
+}
+
+.dash-prose :is(h4, h5, h6) {
+  font-size: var(--font-size-md);
+}
+
+.dash-prose :is(ul, ol) {
+  padding-inline-start: var(--space-5);
+}
+
+.dash-prose li + li {
+  margin-top: var(--space-1);
+}
+
+.dash-prose li > :is(ul, ol) {
+  margin: var(--space-1) 0;
+}
+
+.dash-prose ul.contains-task-list {
+  padding-inline-start: var(--space-2);
+  list-style: none;
+}
+
+.dash-prose .task-list-checkbox {
+  margin-inline: 0 var(--space-2);
+  vertical-align: middle;
+}
+
+.dash-prose a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: var(--space-1);
+}
+
+.dash-prose a:hover {
+  background: var(--mark);
+}
+
+.dash-prose :is(code, kbd) {
+  padding: 0 var(--space-1);
+  border-radius: var(--space-1);
+  background: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.dash-prose pre {
+  max-width: 100%;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: var(--border-divider) solid var(--line-divider);
+  border-radius: var(--radius-control);
+  background: var(--faint);
+  font-size: var(--font-size-md);
+}
+
+.dash-prose pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  white-space: pre;
+}
+
+.dash-prose blockquote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--space-1) solid var(--line-divider);
+  color: var(--ink-muted);
+}
+
+.dash-prose table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--font-size-md);
+}
+
+.dash-prose :is(th, td) {
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-divider) solid var(--line-divider);
+  text-align: start;
+  overflow-wrap: normal;
+}
+
+.dash-prose th {
+  background: var(--faint);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dash-prose hr {
+  margin: var(--space-5) 0;
+  border: 0;
+  border-top: var(--border-divider) solid var(--line-divider);
+}
+
+.dash-prose img {
+  max-width: 100%;
+  height: auto;
+}
+
+.dash-prose .dash-diagram {
+  margin: var(--space-4) 0;
+  padding: var(--space-3);
+  max-width: 100%;
+  overflow-x: auto;
+  border: var(--border-divider) solid var(--line-divider);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.dash-prose .dash-diagram-canvas {
+  width: max-content;
+  min-width: 100%;
+}
+
+.dash-prose .dash-diagram-canvas svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.dash-prose .dash-diagram-error {
+  margin: 0 0 var(--space-3);
+  color: var(--bad);
+}
+
+.dash-prose .dash-diagram pre {
+  margin: 0;
+}
+
+.dash-prose .dash-diagram-page {
+  max-width: none;
+}

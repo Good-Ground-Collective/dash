@@ -41,7 +41,10 @@ export class ApiStubs {
   }): Promise<boolean> {
     const { pathname } = props.url;
     if (ArtifactFrameStub.handles(pathname)) {
-      this.artifactFrames.serve({ response: props.response, url: props.url });
+      this.artifactFrames.serve({
+        response: props.response,
+        url: props.url,
+      });
       return true;
     }
     if (GithubProjectFollowsStub.handles(pathname)) {

@@ -24,6 +24,8 @@ const requests = {
   '/v/:versionId/:variantKey': [
     `/v/${ServingFixtures.VERSION_ID}/a`,
     `/v/${ServingFixtures.VERSION_ID}/shot`,
+    `/v/${ServingFixtures.VERSION_ID}/notes`,
+    `/v/${ServingFixtures.VERSION_ID}/diagram`,
     `/v/${ServingFixtures.VERSION_ID}/missing`,
     '/v/not-a-uuid/a',
   ],

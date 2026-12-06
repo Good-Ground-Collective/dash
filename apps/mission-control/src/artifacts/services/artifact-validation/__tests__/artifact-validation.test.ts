@@ -177,6 +177,19 @@ describe('media types and kinds', () => {
     },
   );
 
+  it.each([
+    ['markdown', 'text/markdown'],
+    ['mermaid', 'text/vnd.mermaid'],
+  ] as const)(
+    'passes %s text that holds markup and links, because the origin shows it as text',
+    (kind, mediaType) => {
+      const content =
+        '<script src="https://example.com/a.js"></script>\n[x](javascript:alert(1)) ![y](https://example.com/a.png)';
+
+      expect(problems({ kind, mediaType, content })).toEqual([]);
+    },
+  );
+
   it('reports html whose stored content is gone', () => {
     expect(problems({ content: null })).toMatchObject([
       { code: 'hash-mismatch' },

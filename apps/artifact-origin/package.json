@@ -7,6 +7,11 @@
     "src",
     "dist"
   ],
+  "exports": {
+    "./frame-wrapping": "./src/serving/services/frame-wrapping/standard-frame-wrapper.ts",
+    "./kit-building": "./src/serving/services/kit-building/postcss-kit-builder.ts",
+    "./prose.css": "./src/serving/resources/prose/prose.css"
+  },
   "imports": {
     "#src/*": "./src/*"
   },
@@ -19,8 +24,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fastify/compress": "catalog:",
     "aws4fetch": "catalog:",
     "fastify": "catalog:",
+    "markdown-it": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -28,6 +35,7 @@
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "jsdom": "catalog:",
+    "mermaid": "catalog:",
     "postcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

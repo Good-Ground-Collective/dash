@@ -9,7 +9,16 @@ const kitCss = readFileSync(
   'utf8',
 );
 
-const app = await ServingModule.on({ settings, kitCss }).build();
+const mermaidSource = readFileSync(
+  new URL('../dist/mermaid.min.js', import.meta.url),
+  'utf8',
+);
+
+const app = await ServingModule.on({
+  settings,
+  kitCss,
+  mermaidSource,
+}).build();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
