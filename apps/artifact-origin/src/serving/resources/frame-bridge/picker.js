@@ -392,13 +392,6 @@ function dashArtifactPicker(config) {
       return;
     }
     pickerOn = on;
-    for (const type of pickerEvents) {
-      if (on) {
-        window.addEventListener(type, pickerHandlers[type], true);
-      } else {
-        window.removeEventListener(type, pickerHandlers[type], true);
-      }
-    }
     if (on) {
       ensureOverlay();
     } else {
@@ -454,6 +447,20 @@ function dashArtifactPicker(config) {
       setPins(message.pins.slice(0, maxPins).filter(isPin));
     }
   });
+
+  // Registered now, before any of the artifact's own scripts run, so these window capture listeners always come first; each does nothing while the picker is off.
+  for (const type of pickerEvents) {
+    const handler = pickerHandlers[type];
+    window.addEventListener(
+      type,
+      (event) => {
+        if (pickerOn) {
+          handler(event);
+        }
+      },
+      true,
+    );
+  }
 
   window.addEventListener('scroll', queueLayout, true);
   window.addEventListener('resize', queueLayout);

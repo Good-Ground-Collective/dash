@@ -39,6 +39,21 @@ describe('the script', () => {
     ).toBe(null);
   });
 
+  it('runs ahead of a capture handler the artifact added before the picker was turned on', async () => {
+    session.framed.run(
+      'window.pageClicks = 0; window.addEventListener("click", () => { window.pageClicks += 1; }, true)',
+    );
+    session.turnPickerOn();
+
+    session.framed.fire({ selector: '#go', type: 'click' });
+    await session.framed.settled();
+
+    expect(session.framed.run('window.pageClicks')).toBe(0);
+    expect(
+      session.framed.posted.filter(({ type }) => type === 'picked'),
+    ).toHaveLength(1);
+  });
+
   it('ignores a picker message that does not come from the parent', async () => {
     session.framed.receive({
       data: { type: 'picker', on: true },
