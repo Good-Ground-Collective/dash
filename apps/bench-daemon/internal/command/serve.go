@@ -188,8 +188,10 @@ func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.
 // forwardMailbox sends the agents' mailbox outboxes to Dash under the bench's
 // key until ctx is cancelled, holding the same single-sender claim as heartbeat
 // forwarding, and beside it brings the answers back into the session inboxes
-// and caches the owner's "I'm away" flag. The key is read from the keychain for
-// every request. A Daemon with no HooksState or MailboxRoot has nothing to
+// and caches the owner's "I'm away" flag. Artifact content is uploaded before
+// the envelopes that name it, and the verdicts and comments on the artifacts
+// come back into the inboxes with the answers. The key is read from the
+// keychain for every request. A Daemon with no HooksState or MailboxRoot has nothing to
 // forward. The answers and presence are asked for only while this process holds
 // that claim, as the hooks' relay does, so a bench is served by one sender; the
 // answers' trouble with Dash never stops the forwarding. Mission status is
@@ -204,6 +206,10 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		return fmt.Errorf("config file: %w", err)
 	}
 	reporter := d.reporterName(bench.settings.BenchID)
+	hasContent, uploadContent, err := d.artifactContent(bench, reporter)
+	if err != nil {
+		return err
+	}
 	questions := &mailbox.OpenQuestions{Path: d.HooksState.OpenQuestions()}
 	holding := &mailbox.Holding{}
 
@@ -236,12 +242,14 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	}
 
 	forwarder := &mailbox.Forwarder{
-		Questions: questions,
-		Holding:   holding,
-		Root:      d.MailboxRoot,
-		Claim:     relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
-		Out:       out,
-		RelayLog:  d.HooksState.WriteRelayLog,
+		HasContent:    hasContent,
+		UploadContent: uploadContent,
+		Questions:     questions,
+		Holding:       holding,
+		Root:          d.MailboxRoot,
+		Claim:         relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
+		Out:           out,
+		RelayLog:      d.HooksState.WriteRelayLog,
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.MailboxResult, error) {
 			current, err := d.loadPairedBench(ctx)
 			if err != nil {

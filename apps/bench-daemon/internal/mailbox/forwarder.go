@@ -35,9 +35,13 @@ type LogFunc func(now time.Time, format string, args ...any)
 // While it runs it holds the claim the hooks check before starting a relay, so
 // the two never send at once, and it lets the claim go when it stops.
 //
-// An envelope's file is deleted only when Dash has answered for it. While Dash
-// is unreachable the files stay where they are and the Forwarder retries,
-// waiting twice as long after each failure up to MaxBackoff.
+// An envelope's file is deleted only when Dash has answered for it, or, for an
+// artifact whose content can never be sent, when its session's inbox has been
+// told so. While Dash is unreachable, or says content is still missing, the
+// files stay where they are and the Forwarder retries, waiting twice as long
+// after each failure up to MaxBackoff. The content files an artifact named are
+// deleted with its envelope's file, once no other envelope in the session
+// names them.
 type Forwarder struct {
 	// Root is the folder holding one folder per session, each with an outbox/.
 	Root string
@@ -46,6 +50,13 @@ type Forwarder struct {
 	Claim relaylock.Lock
 
 	Send SendFunc
+
+	// HasContent and UploadContent, when both are set, make the Forwarder
+	// upload the content each agent.artifact names, from the session's
+	// artifacts/ folder, before it sends the envelope. Content Dash is known to
+	// hold is not asked for again. Without both, artifacts are sent as they are.
+	HasContent    HasContentFunc
+	UploadContent UploadContentFunc
 
 	// Out receives a line when sending starts failing and when it recovers. Nil discards them.
 	Out io.Writer
@@ -75,6 +86,8 @@ type Forwarder struct {
 	// RejectedPoll is how long Run waits to ask again after Dash refuses the
 	// key. Zero means ten minutes.
 	RejectedPoll time.Duration
+
+	confirmed confirmedContent
 }
 
 // Run forwards the outboxes until ctx is done, which is not an error. Like the

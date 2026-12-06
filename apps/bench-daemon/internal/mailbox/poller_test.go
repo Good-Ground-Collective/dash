@@ -49,12 +49,12 @@ func (b *syncedBuffer) String() string {
 // clientLink is the Link a Poller uses against the fake Dash, under whichever key the rig holds.
 type clientLink struct{ rig *rig }
 
-func (l clientLink) FetchAnswers(ctx context.Context) (dash.AnswerBatch, error) {
-	return l.rig.client.FetchAnswers(ctx, testReporter, *l.rig.key.Load())
+func (l clientLink) FetchInbox(ctx context.Context) (dash.InboxBatch, error) {
+	return l.rig.client.FetchInbox(ctx, testReporter, *l.rig.key.Load())
 }
 
-func (l clientLink) AckAnswers(ctx context.Context, ids []string) (dash.AnswerAck, error) {
-	return l.rig.client.AckAnswers(ctx, testReporter, *l.rig.key.Load(), ids)
+func (l clientLink) AckInbox(ctx context.Context, ids []string) (dash.InboxAck, error) {
+	return l.rig.client.AckInbox(ctx, testReporter, *l.rig.key.Load(), ids)
 }
 
 func (l clientLink) FetchStops(ctx context.Context) ([]standards.AgentStopV1, error) {
@@ -257,7 +257,7 @@ func TestPollerAcknowledgesNothingWhileTheAnswerCannotBeWritten(t *testing.T) {
 	stop := p.run(t)
 
 	waitFor(t, "the failed write to be logged", func() bool {
-		return strings.Contains(p.log.text(), "could not write the answer to question "+firstQuestion)
+		return strings.Contains(p.log.text(), "could not write the inbox file "+firstQuestion+".answer.json")
 	})
 	waitFor(t, "a second look at the answer", func() bool { return p.server.AnswerFetches() >= 3 })
 	if acks := p.server.AcknowledgedAnswers(); len(acks) != 0 {
@@ -354,7 +354,7 @@ func TestPollerAcknowledgesAnUnreadableAnswerOnlyWhenItNamesAQuestion(t *testing
 
 	waitFor(t, "the acknowledgement", acknowledged(p))
 	waitFor(t, "both to be logged", func() bool {
-		return strings.Count(p.log.text(), "not a valid agent.answer") >= 2
+		return strings.Count(p.log.text(), "not a valid answer, status or comment") >= 2
 	})
 	stop()
 
