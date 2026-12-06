@@ -1,25 +1,12 @@
 import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 
+import { FramePicker } from '#support/artifacts/frame-picker.ts';
+
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const heightMessageSchema = z.object({
   type: z.literal('height'),
   height: z.number(),
-});
-const pickedMessageSchema = z.object({
-  source: z.literal('dash-artifact'),
-  type: z.literal('picked'),
-  anchor: z.object({
-    selector: z.string(),
-    textSnippet: z.string(),
-    box: z.object({
-      x: z.number(),
-      y: z.number(),
-      width: z.number().positive(),
-      height: z.number().positive(),
-    }),
-    viewportWidth: z.number().positive(),
-  }),
 });
 const versionId = 'a0000000-0000-4000-8000-000000000001';
 
@@ -148,41 +135,19 @@ test('a choice the frame proposes is listed, and nothing else the frame or anoth
 });
 
 test('turning the picker on lets a click in the cross-origin frame select an element and report its anchor', async () => {
-  const anchors: { selector: string; textSnippet: string }[] = [];
-  const onConsole = (entry: ConsoleMessage): void => {
-    const text = entry.text();
-    if (text.startsWith('dash-picked ')) {
-      const message = pickedMessageSchema.safeParse(
-        JSON.parse(text.slice('dash-picked '.length)),
-      );
-      if (message.success) {
-        anchors.push({
-          selector: message.data.anchor.selector,
-          textSnippet: message.data.anchor.textSnippet,
-        });
-      }
-    }
-  };
-  page.on('console', onConsole);
+  const picker = new FramePicker(page);
   await Preview.open();
-  await page.evaluate(() => {
-    addEventListener('message', (event) => {
-      console.log(`dash-picked ${JSON.stringify(event.data)}`);
-    });
-    document
-      .querySelector('iframe')
-      ?.contentWindow?.postMessage({ type: 'picker', on: true }, '*');
-  });
+  await picker.start('Artifact a');
 
   await Preview.frame().getByRole('button', { name: 'Choose B' }).click();
 
   await expect
-    .poll(() => anchors)
+    .poll(() => picker.anchors)
     .toEqual([{ selector: '#choose', textSnippet: 'Choose B' }]);
   await expect(Preview.proposals()).toHaveText([
     'Nothing yet. Nothing is sent until you send it.',
   ]);
-  page.off('console', onConsole);
+  picker.stop();
 });
 
 test('a page as tall as its viewport settles at a bounded height instead of growing', async () => {
@@ -347,4 +312,20 @@ test('a rendered heading has an id the picker can anchor to, and repeated headin
   for (const id of ids) {
     await expect(notes.locator(`#${id}`)).toHaveCount(1);
   }
+});
+
+test('the picker anchors a heading in a Markdown variant by the id the origin gave it', async () => {
+  const picker = new FramePicker(page);
+  await OriginDocument.open('notes');
+  await picker.start('Artifact notes');
+
+  await OriginDocument.frame('notes')
+    .getByRole('heading', { name: 'Risks' })
+    .first()
+    .click();
+
+  await expect
+    .poll(() => picker.anchors)
+    .toEqual([{ selector: '#risks', textSnippet: 'Risks' }]);
+  picker.stop();
 });
