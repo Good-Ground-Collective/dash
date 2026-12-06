@@ -69,10 +69,10 @@ export interface AgentQuestionRepository {
     answer?: AgentAnswer,
     transaction?: DatabaseExecutor | undefined,
   ): Promise<QuestionTransitionResult>;
-  /** Closes an open question Dash cancelled, which was answered nowhere. */
+  /** Closes an open question Dash ended without the agent or a person: `cancelled` when its session ended, or `withdrawn` when its artifacts were refused. It was answered nowhere. */
   close(
     id: string,
-    outcome: 'cancelled',
+    outcome: 'cancelled' | 'withdrawn',
     answeredIn: null,
   ): Promise<QuestionTransitionResult>;
   /** Cancels every open question of the principal's session, except those linked to an item in `sparing`, and answers the ones it cancelled. Runs on `transaction` when given. */
@@ -208,7 +208,7 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
   ): Promise<QuestionTransitionResult>;
   close(
     id: string,
-    outcome: 'cancelled',
+    outcome: 'cancelled' | 'withdrawn',
     answeredIn: null,
   ): Promise<QuestionTransitionResult>;
   async close(

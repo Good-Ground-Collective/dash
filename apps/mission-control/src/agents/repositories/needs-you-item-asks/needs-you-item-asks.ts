@@ -1,19 +1,28 @@
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 
-import type { NeedsYouAsk } from '#src/agents/contracts/needs-you-ask.ts';
+import type {
+  NeedsYouAsk,
+  NeedsYouAskArtifact,
+} from '#src/agents/contracts/needs-you-ask.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import { NeedsYouItemAskArtifacts } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-ask-artifacts.ts';
+import type { ArtifactHistory } from '#src/artifacts/contracts/artifact-records.ts';
+import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
 /** The questions agents asked through their mailbox, as the Needs you items they are linked to show them. */
 export class NeedsYouItemAsks {
-  /** The ask a stored question makes. */
-  static of(question: {
-    id: string;
-    message: AgentQuestion;
-    openedAt: Date;
-  }): NeedsYouAsk {
+  /** The ask a stored question makes, carrying the artifacts it is about when it has any. */
+  static of(
+    question: {
+      id: string;
+      message: AgentQuestion;
+      openedAt: Date;
+    },
+    artifacts: NeedsYouAskArtifact[] = [],
+  ): NeedsYouAsk {
     const { payload } = question.message;
     const ask: NeedsYouAsk = {
       questionId: question.id,
@@ -25,7 +34,23 @@ export class NeedsYouItemAsks {
     if (payload.links !== undefined) {
       ask.links = payload.links;
     }
+    if (artifacts.length > 0) {
+      ask.artifacts = artifacts;
+    }
     return ask;
+  }
+
+  /** The asks of the open questions, each carrying the artifacts it is about among `histories`. */
+  static forQuestions(
+    questions: { id: string; message: AgentQuestion; openedAt: Date }[],
+    histories: ArtifactHistory[],
+  ): NeedsYouAsk[] {
+    return questions.map((question) =>
+      NeedsYouItemAsks.of(
+        question,
+        NeedsYouItemAskArtifacts.forQuestion(histories, question.id),
+      ),
+    );
   }
 
   /** The items, each carrying every open question linked to it, newest first. Items with no open question linked are left as they are. */
@@ -54,10 +79,20 @@ export class NeedsYouItemAsks {
       )
       .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
 
+    const histories = await ArtifactHistories.forQuestions({
+      executor: props.executor,
+      questionIds: questions.map((question) => question.id),
+    });
+
     return props.items.map((item) => {
       const asks = questions
         .filter((question) => question.needsYouItemId === item.id)
-        .map((question) => NeedsYouItemAsks.of(question));
+        .map((question) =>
+          NeedsYouItemAsks.of(
+            question,
+            NeedsYouItemAskArtifacts.forQuestion(histories, question.id),
+          ),
+        );
       return asks.length === 0 ? item : { ...item, asks };
     });
   }

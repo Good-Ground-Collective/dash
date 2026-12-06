@@ -1,0 +1,62 @@
+const externalUrlPattern = /^(?:https?:|\/\/)/;
+const cssUrlPattern = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi;
+const cssImportPattern = /@import\s*(?:"([^"]*)"|'([^']*)')/gi;
+const cssCommentPattern = /\/\*[\s\S]*?\*\//g;
+const cssHexEscapePattern = /\\([0-9a-f]{1,6})\s?/gi;
+const cssEscapePattern = /\\(.)/g;
+
+/** Decides which URLs reach outside the artifact, and finds the URLs that stylesheets and `srcset` values hold. */
+export class ExternalReferences {
+  /** Whether a browser would fetch `url` from another origin: `http:`, `https:` or protocol-relative, however it is spaced or slashed. `data:` URLs and in-page fragments are not external. */
+  static isExternal(url: string): boolean {
+    const normalized = url
+      .replace(/[\t\n\r]/g, '')
+      .replace(/^[\u0000- ]+/, '')
+      .replaceAll('\\', '/')
+      .toLowerCase();
+    return externalUrlPattern.test(normalized);
+  }
+
+  /** The URLs a stylesheet or style attribute loads with `url()` or `@import`. */
+  static inCss(css: string): string[] {
+    const plain = css
+      .replace(cssCommentPattern, '')
+      .replace(cssHexEscapePattern, (_match, hex: string) =>
+        String.fromCodePoint(Math.min(Number.parseInt(hex, 16), 0x10ffff)),
+      )
+      .replace(cssEscapePattern, '$1');
+    const urls: string[] = [];
+    for (const pattern of [cssUrlPattern, cssImportPattern]) {
+      for (const match of plain.matchAll(pattern)) {
+        urls.push(match[1] ?? match[2] ?? match[3] ?? '');
+      }
+    }
+    return urls;
+  }
+
+  /** The URL of each candidate in a `srcset` value, which may itself hold commas as a `data:` URL does. */
+  static inSrcset(srcset: string): string[] {
+    const urls: string[] = [];
+    let index = 0;
+    while (index < srcset.length) {
+      while (index < srcset.length && /[\s,]/.test(srcset.charAt(index))) {
+        index += 1;
+      }
+      const start = index;
+      while (index < srcset.length && !/\s/.test(srcset.charAt(index))) {
+        index += 1;
+      }
+      const candidate = srcset.slice(start, index);
+      if (candidate === '') {
+        break;
+      }
+      urls.push(candidate.replace(/,+$/, ''));
+      if (!candidate.endsWith(',')) {
+        while (index < srcset.length && srcset.charAt(index) !== ',') {
+          index += 1;
+        }
+      }
+    }
+    return urls;
+  }
+}

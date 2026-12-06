@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
 
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { agentNeedsYouKinds } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
-import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-items/needs-you-item-asks.ts';
+import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';

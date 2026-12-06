@@ -56,6 +56,12 @@ export interface ArtifactVersionRecord {
   createdAt: Date;
 }
 
+/** An artifact with every version recorded for it, oldest first. */
+export interface ArtifactHistory {
+  artifact: ArtifactRecord;
+  versions: ArtifactVersionRecord[];
+}
+
 /** A content object kept for one principal under `<principal>/<sha256>`. */
 export interface ArtifactObjectRecord {
   principalId: string;

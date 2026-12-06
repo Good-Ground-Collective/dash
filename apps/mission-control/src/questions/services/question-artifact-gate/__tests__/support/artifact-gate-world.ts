@@ -1,0 +1,211 @@
+import { randomUUID } from 'node:crypto';
+
+import { z } from 'zod';
+
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
+import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-memory-artifact-world.ts';
+import type { ArtifactRecord } from '#src/artifacts/contracts/artifact-records.ts';
+import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { DrizzleArtifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import {
+  AgentQuestionFixtures,
+  questionIds,
+} from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { AgentQuestionIntakeWorld } from '#src/questions/__tests__/support/agent-question-intake-world.ts';
+import type { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
+import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
+import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
+import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
+import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { LiveQuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
+import { PublishingQuestionArtifactGate } from '#src/questions/services/question-artifact-gate/question-artifact-gate.ts';
+
+const artifactGateWorldPropsSchema = z.object({
+  principalId: z.uuid(),
+  questions: z.custom<AgentQuestionRepository>(),
+  intake: z.custom<AgentQuestionIntakeRepository>(),
+  items: z.custom<NeedsYouItemRepository>(),
+  artifacts: z.custom<Artifacts>(),
+  liveEvents: z.custom<InProcessLiveEvents>(),
+  principals:
+    z.custom<
+      ConstructorParameters<typeof LiveQuestionAnnouncements>[0]['principals']
+    >(),
+});
+
+/** An artifact version recorded and still waiting to be checked. */
+export interface PendingArtifact {
+  artifactId: string;
+  versionId: string;
+}
+
+/** The question gate over one set of repositories, with the live events it published. */
+export class ArtifactGateWorld {
+  readonly principalId: string;
+  readonly questions: AgentQuestionRepository;
+  readonly items: NeedsYouItemRepository;
+  readonly artifacts: Artifacts;
+  readonly published: LiveEvent[] = [];
+  readonly gate: PublishingQuestionArtifactGate;
+  private readonly intake: AgentQuestionIntakeRepository;
+
+  private constructor(props: z.input<typeof artifactGateWorldPropsSchema>) {
+    const parsed = artifactGateWorldPropsSchema.parse(props);
+    this.principalId = parsed.principalId;
+    this.questions = parsed.questions;
+    this.items = parsed.items;
+    this.artifacts = parsed.artifacts;
+    this.intake = parsed.intake;
+    parsed.liveEvents.subscribe((event) => this.published.push(event));
+    this.gate = new PublishingQuestionArtifactGate({
+      artifacts: parsed.artifacts,
+      questions: parsed.questions,
+      intake: parsed.intake,
+      items: parsed.items,
+      announcements: new LiveQuestionAnnouncements({
+        liveEvents: parsed.liveEvents,
+        principals: parsed.principals,
+        questions: parsed.questions,
+        artifacts: parsed.artifacts,
+      }),
+    });
+  }
+
+  /** Records a version of a new artifact, with variants `a` and `b`, that has not been checked. */
+  async pending(): Promise<PendingArtifact> {
+    const artifactId = randomUUID();
+    const versionId = randomUUID();
+    await this.artifacts.recordVersion({
+      principalId: this.principalId,
+      versionId,
+      artifactId,
+      sessionId: AgentQuestionFixtures.SESSION,
+      agentId: null,
+      questionId: null,
+      title: 'Login screen',
+      kind: 'html',
+      links: null,
+      version: 1,
+      widths: ['compact', 'wide'],
+      variants: ['a', 'b'].map((key) => ({
+        key,
+        label: `Option ${key}`,
+        sha256: key.repeat(64),
+        bytes: 10,
+        mediaType: 'text/html' as const,
+      })),
+      addresses: [],
+    });
+    return { artifactId, versionId };
+  }
+
+  /** Takes in a question about `artifacts` as the mailbox does while any of them is unchecked, and answers its id. */
+  async hold(artifacts: PendingArtifact[]): Promise<string> {
+    const [first, second] = artifacts;
+    const artifactIds = artifacts.map(({ artifactId }) => artifactId);
+    const message = ArtifactMailboxFixtures.question(
+      first === undefined || second === undefined
+        ? { artifactIds }
+        : {
+            artifactIds,
+            picks: [
+              { artifactId: first.artifactId, key: 'a' },
+              { artifactId: second.artifactId, key: 'b' },
+            ],
+          },
+    );
+    const { principalId } = this;
+    const checked = await this.gate.check({ principalId, message });
+    if (checked.kind !== 'checked') {
+      throw new TypeError(`The question was not checked: ${checked.kind}`);
+    }
+    await this.intake.intake({ principalId, message, hold: true });
+    await this.gate.attach({ principalId, questionId: message.id, message });
+    await this.gate.reconsider({
+      principalId,
+      questionId: message.id,
+      verdict: null,
+    });
+    return message.id;
+  }
+
+  /** Accepts the version and tells the gate, as the intake does. */
+  async accept(pending: PendingArtifact): Promise<void> {
+    await this.artifacts.markAccepted({ versionId: pending.versionId });
+    await this.settled(pending);
+  }
+
+  /** Rejects the version for a problem and tells the gate, as the intake does. */
+  async reject(pending: PendingArtifact): Promise<void> {
+    await this.artifacts.markRejected({
+      versionId: pending.versionId,
+      problems: [{ code: 'external-resource', message: 'Loads from outside.' }],
+    });
+    await this.settled(pending);
+  }
+
+  private async settled(pending: PendingArtifact): Promise<void> {
+    const artifact: ArtifactRecord | null = await this.artifacts.find({
+      artifactId: pending.artifactId,
+    });
+    const version = await this.artifacts.latest({
+      artifactId: pending.artifactId,
+    });
+    if (artifact === null || version === null) {
+      throw new TypeError('The artifact was not recorded');
+    }
+    await this.gate.settled({
+      principalId: this.principalId,
+      artifact,
+      version,
+    });
+  }
+
+  /** The gate over in-memory records, for a bench account that has an owner. */
+  static async inMemory(): Promise<ArtifactGateWorld> {
+    const accounts = new ServiceAccountHarness();
+    const created = await accounts.createAccount({
+      cookie: await accounts.signIn(),
+      account: bench,
+    });
+    const questions = new InMemoryAgentQuestions();
+    const world = new InMemoryArtifactWorld();
+    const items = new InMemoryNeedsYouItems({
+      records: new InMemoryAgentRecords(),
+      asks: { questions, artifacts: world.artifacts },
+    });
+    return new ArtifactGateWorld({
+      principalId: created.serviceAccount.id,
+      questions,
+      intake: new InMemoryAgentQuestionIntake({ questions, items }),
+      items,
+      artifacts: world.artifacts,
+      liveEvents: new InProcessLiveEvents(),
+      principals: accounts.repository,
+    });
+  }
+
+  /** The gate over Postgres, for the studio Mac the question fixtures use. */
+  static onPostgres(store: AgentQuestionsDatabase): ArtifactGateWorld {
+    const { database } = store;
+    const intake = new AgentQuestionIntakeWorld(store);
+    return new ArtifactGateWorld({
+      principalId: questionIds.studioMac,
+      questions: intake.questions,
+      intake: intake.intake,
+      items: new DrizzleNeedsYouItemRepository({ database }),
+      artifacts: new DrizzleArtifacts({ database }),
+      liveEvents: new InProcessLiveEvents(),
+      principals: new DrizzleServicePrincipalRepository({ database }),
+    });
+  }
+}

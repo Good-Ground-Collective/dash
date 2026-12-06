@@ -1,35 +1,32 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
-import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
-import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-items/needs-you-item-asks.ts';
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
+import type { ArtifactIntakeResult } from '#src/artifacts/services/artifact-intake/artifact-intake-result.ts';
+import type { ArtifactIntake } from '#src/artifacts/services/artifact-intake/artifact-intake.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { AgentQuestionClosingResult } from '#src/questions/contracts/agent-question-closing-result.ts';
 import type {
   MailboxAnswer,
+  MailboxArtifact,
   MailboxItem,
   MailboxQuestion,
   MailboxResult,
 } from '#src/questions/contracts/mailbox-batch.ts';
-import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
+import { MailboxContentMissingError } from '#src/questions/errors.ts';
 import type { AgentQuestionClosingRepository } from '#src/questions/repositories/agent-question-closing/agent-question-closing-repository.ts';
-import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
+import type { QuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
+import type { QuestionArtifactGate } from '#src/questions/services/question-artifact-gate/question-artifact-gate.ts';
 
 const publishingAgentQuestionIngestPropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   closing: z.custom<AgentQuestionClosingRepository>(),
-  questions:
-    z.custom<Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>>(),
-  liveEvents: z.custom<LiveEvents>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
+  announcements: z.custom<QuestionAnnouncements>(),
+  artifactIntake: z.custom<ArtifactIntake>(),
+  artifactGate: z.custom<QuestionArtifactGate>(),
 });
 
 export interface AgentQuestionIngest {
-  /** Takes in each valid envelope in order and answers one result per envelope. The caller check applies to the whole batch. A question already stored is a duplicate and announces nothing. An `agent.answer` closes the caller's open question and is `created`; for a question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
+  /** Takes in each valid envelope and answers one result per envelope, in order. The caller check applies to the whole batch. Throws `MailboxContentMissingError` before anything is stored when an `agent.artifact` names content the caller has not uploaded, and when a question names an artifact that has not arrived, which stops the batch there: what came before is stored and comes back as a duplicate when the batch is sent again. Artifacts are taken in before the other envelopes, so a question may name an artifact sent in the same batch. A question already stored is a duplicate and announces nothing. A question that names artifacts is held back from the person until all of them are accepted, and is withdrawn if one is rejected. An `agent.answer` closes the caller's open question and is `created`; for a question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
   ingest(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -37,24 +34,21 @@ export interface AgentQuestionIngest {
   }): Promise<MailboxResult[]>;
 }
 
-/** Closes a question the agent reports ended in the terminal and announces it once the close has committed: `needs-you.resolved` for the item it settled and `question.closed` for the card. Announces each new question as `needs-you.opened` for the item that asks the person, to the owner of the reporting account, once the question has committed. The push bridge sends one push per item, so a question that reuses the item a heartbeat opened announces that item again, now with every open question as `asks`, and is not pushed twice. A question that finds a lost-session item holding its session's slot resolves it as `resumed`, announced as `needs-you.resolved` before the new item's `needs-you.opened`. */
+/** Closes a question the agent reports ended in the terminal and settles the item that asked it, takes in the artifacts and questions an agent reports, and announces each once it has committed. A question reuses the item a heartbeat opened or a lost-session item gives way to it, as `QuestionAnnouncements` describes. */
 export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private readonly intake: AgentQuestionIntakeRepository;
   private readonly closing: AgentQuestionClosingRepository;
-  private readonly questions: Pick<
-    AgentQuestionRepository,
-    'listOpenForNeedsYouItem'
-  >;
-  private readonly liveEvents: LiveEvents;
-  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
+  private readonly announcements: QuestionAnnouncements;
+  private readonly artifactIntake: ArtifactIntake;
+  private readonly artifactGate: QuestionArtifactGate;
 
   constructor(props: z.input<typeof publishingAgentQuestionIngestPropsSchema>) {
     const parsed = publishingAgentQuestionIngestPropsSchema.parse(props);
     this.intake = parsed.intake;
     this.closing = parsed.closing;
-    this.questions = parsed.questions;
-    this.liveEvents = parsed.liveEvents;
-    this.principals = parsed.principals;
+    this.announcements = parsed.announcements;
+    this.artifactIntake = parsed.artifactIntake;
+    this.artifactGate = parsed.artifactGate;
   }
 
   async ingest(props: {
@@ -63,12 +57,32 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     items: MailboxItem[];
   }): Promise<MailboxResult[]> {
     AgentReporterGuard.check(props);
+    const { principalId } = props.caller;
+
+    const missing = await this.artifactIntake.missingContent({
+      principalId,
+      messages: props.items.flatMap((item) =>
+        item.valid && item.kind === 'artifact' ? [item.message] : [],
+      ),
+    });
+    if (missing.length > 0) {
+      throw new MailboxContentMissingError({
+        hashes: missing,
+        artifactIds: [],
+      });
+    }
 
     const results: MailboxResult[] = [];
-    for (const item of props.items) {
-      results.push(
-        await this.handle({ principalId: props.caller.principalId, item }),
-      );
+    const artifactsFirst = [...props.items.keys()].sort(
+      (left, right) =>
+        PublishingAgentQuestionIngest.rank(props.items[left]) -
+        PublishingAgentQuestionIngest.rank(props.items[right]),
+    );
+    for (const index of artifactsFirst) {
+      const item = props.items[index];
+      if (item !== undefined) {
+        results[index] = await this.handle({ principalId, item });
+      }
     }
     return results;
   }
@@ -80,6 +94,12 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     const { principalId, item } = props;
     if (!item.valid) {
       return { outcome: 'invalid', reason: item.reason, issues: item.issues };
+    }
+    if (item.kind === 'artifact') {
+      return PublishingAgentQuestionIngest.artifactResult(
+        await this.artifactIntake.take({ principalId, message: item.message }),
+        item.message,
+      );
     }
     return item.kind === 'question'
       ? this.store({ principalId, message: item.message })
@@ -103,60 +123,42 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       return { outcome: 'duplicate', questionId };
     }
 
-    await this.announceClosed({
+    await this.announcements.closed({
       principalId: props.principalId,
-      closed,
-      message: props.message,
+      question: closed.question,
+      item: closed.item,
+      outcome: props.message.payload.outcome,
+      answeredIn: 'terminal',
+      reason:
+        props.message.payload.outcome === 'withdrawn'
+          ? (props.message.payload.reason ?? null)
+          : null,
     });
     return { outcome: 'created', questionId };
-  }
-
-  private async announceClosed(props: {
-    principalId: string;
-    closed: Extract<AgentQuestionClosingResult, { kind: 'closed' }>;
-    message: MailboxAnswer;
-  }): Promise<void> {
-    const { closed, message } = props;
-    try {
-      const principal = await this.principals.find({ id: props.principalId });
-      if (principal?.ownerUserId == null) {
-        return;
-      }
-      const userId = principal.ownerUserId;
-      if (closed.item !== null) {
-        this.liveEvents.publish({
-          type: 'needs-you.resolved',
-          audience: { kind: 'person', userId },
-          data: z.json().parse(closed.item),
-        });
-      }
-      this.liveEvents.publish(
-        QuestionClosedEvent.of({
-          userId,
-          questionId: closed.question.id,
-          sessionId: closed.question.sessionId,
-          needsYouItemId: closed.question.needsYouItemId,
-          outcome: message.payload.outcome,
-          answeredIn: 'terminal',
-          reason:
-            message.payload.outcome === 'withdrawn'
-              ? (message.payload.reason ?? null)
-              : null,
-        }),
-      );
-    } catch (error) {
-      DBOS.logger.warn(
-        `Could not announce a committed agent question close: ${String(error)}`,
-      );
-    }
   }
 
   private async store(props: {
     principalId: string;
     message: MailboxQuestion;
   }): Promise<MailboxResult> {
-    const taken = await this.intake.intake(props);
+    const { principalId, message } = props;
+    const checked = await this.artifactGate.check(props);
+    if (checked.kind === 'missing') {
+      throw new MailboxContentMissingError({
+        hashes: [],
+        artifactIds: checked.artifactIds,
+      });
+    }
+    if (checked.kind === 'invalid') {
+      return {
+        outcome: 'invalid',
+        reason: 'malformed',
+        issues: checked.issues,
+      };
+    }
 
+    const hold = checked.kind === 'checked';
+    const taken = await this.intake.intake({ principalId, message, hold });
     if (taken.kind === 'held_by_other_principal') {
       return { outcome: 'invalid', reason: 'id-in-use', issues: [] };
     }
@@ -164,9 +166,20 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       return { outcome: 'duplicate', questionId: taken.question.id };
     }
 
-    if (taken.item !== null || taken.resolved.length > 0) {
-      await this.announce({
-        principalId: props.principalId,
+    if (hold) {
+      await this.artifactGate.attach({
+        principalId,
+        questionId: message.id,
+        message,
+      });
+      await this.artifactGate.reconsider({
+        principalId,
+        questionId: message.id,
+        verdict: null,
+      });
+    } else {
+      await this.announcements.opened({
+        principalId,
         item: taken.item,
         resolved: taken.resolved,
       });
@@ -174,43 +187,26 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     return { outcome: 'created', questionId: taken.question.id };
   }
 
-  private async announce(props: {
-    principalId: string;
-    item: AgentNeedsYouItem | null;
-    resolved: AgentNeedsYouItem[];
-  }): Promise<void> {
-    try {
-      const principal = await this.principals.find({ id: props.principalId });
-      if (principal?.ownerUserId == null) {
-        return;
-      }
-      const audience = {
-        kind: 'person',
-        userId: principal.ownerUserId,
-      } as const;
-      for (const stale of props.resolved) {
-        this.liveEvents.publish({
-          type: 'needs-you.resolved',
-          audience,
-          data: z.json().parse(stale),
-        });
-      }
-      if (props.item === null) {
-        return;
-      }
-      const open = await this.questions.listOpenForNeedsYouItem(props.item.id);
-      this.liveEvents.publish({
-        type: 'needs-you.opened',
-        audience,
-        data: z.json().parse({
-          ...props.item,
-          asks: open.map((question) => NeedsYouItemAsks.of(question)),
-        }),
-      });
-    } catch (error) {
-      DBOS.logger.warn(
-        `Could not announce a committed agent question: ${String(error)}`,
-      );
+  private static rank(item: MailboxItem | undefined): number {
+    return item?.valid === true && item.kind === 'artifact' ? 0 : 1;
+  }
+
+  private static artifactResult(
+    taken: ArtifactIntakeResult,
+    message: MailboxArtifact,
+  ): MailboxResult {
+    if (taken.kind === 'id-in-use') {
+      return {
+        outcome: 'invalid',
+        reason: 'id-in-use',
+        issues: [{ path: 'payload.artifactId', message: taken.message }],
+      };
     }
+    return {
+      outcome: taken.kind === 'recorded' ? 'created' : 'duplicate',
+      artifactId: message.payload.artifactId,
+      version: taken.version,
+      status: taken.status,
+    };
   }
 }

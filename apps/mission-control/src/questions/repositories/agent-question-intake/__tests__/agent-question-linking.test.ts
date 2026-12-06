@@ -158,3 +158,86 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentQuestionIntakeRepository holding a question',
+  () => {
+    it('stores a held question without opening an item', async () => {
+      const { intake, items, questions } = world;
+      const message = AgentQuestionFixtures.message();
+
+      const result = await intake.intake({ principalId, message, hold: true });
+
+      expect(result).toMatchObject({ kind: 'recorded', item: null });
+      expect((await questions.find(message.id))?.needsYouItemId).toBeNull();
+      expect(await items.listOpen({ userId: questionIds.ada })).toEqual([]);
+    });
+
+    it('releases a held question into a new needs_input item, once', async () => {
+      const { intake, items, questions } = world;
+      const message = AgentQuestionFixtures.message();
+      await intake.intake({ principalId, message, hold: true });
+      const release = { principalId, questionId: message.id };
+
+      const released = await intake.release(release);
+      const again = await intake.release(release);
+
+      expect(released).toMatchObject({
+        kind: 'released',
+        item: { kind: 'needs_input' },
+      });
+      expect(again).toEqual({ kind: 'not_held' });
+      expect(await items.listOpen({ userId: questionIds.ada })).toHaveLength(1);
+      expect((await questions.find(message.id))?.needsYouItemId).toBe(
+        released.kind === 'released' ? released.item?.id : undefined,
+      );
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentQuestionIntakeRepository releasing a held question',
+  () => {
+    it('replaces a lost-session item with the item that asks it', async () => {
+      const { intake, items } = world;
+      const lostId = await LostSession.open();
+      const message = AgentQuestionFixtures.message();
+      await intake.intake({ principalId, message, hold: true });
+
+      const released = await intake.release({
+        principalId,
+        questionId: message.id,
+      });
+
+      expect(released).toMatchObject({
+        kind: 'released',
+        resolved: [{ id: lostId }],
+      });
+      expect(await items.listOpen({ userId: questionIds.ada })).toHaveLength(1);
+    });
+
+    it('releases nothing for a question that is closed, unknown or another principal’s', async () => {
+      const { intake, questions } = world;
+      const message = AgentQuestionFixtures.message();
+      await intake.intake({ principalId, message, hold: true });
+      await questions.close(message.id, 'withdrawn', null);
+      const release = (props: { principalId: string; questionId: string }) =>
+        intake.release(props);
+
+      const results = await Promise.all([
+        release({ principalId, questionId: message.id }),
+        release({
+          principalId,
+          questionId: AgentQuestionFixtures.message().id,
+        }),
+        release({ principalId: questionIds.otherMac, questionId: message.id }),
+      ]);
+
+      expect(results).toEqual([
+        { kind: 'not_held' },
+        { kind: 'not_held' },
+        { kind: 'not_held' },
+      ]);
+    });
+  },
+);

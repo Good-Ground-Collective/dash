@@ -1,4 +1,5 @@
 import type {
+  ArtifactHistory,
   ArtifactProblem,
   ArtifactRecord,
   ArtifactVersionRecord,
@@ -127,6 +128,48 @@ export class InMemoryArtifacts implements Artifacts {
           left.createdAt.getTime() - right.createdAt.getTime() ||
           left.id.localeCompare(right.id),
       );
+  }
+
+  async historiesForQuestions(props: {
+    questionIds: string[];
+  }): Promise<ArtifactHistory[]> {
+    const artifacts = [...this.artifacts.values()]
+      .filter(
+        (artifact) =>
+          artifact.questionId !== null &&
+          props.questionIds.includes(artifact.questionId),
+      )
+      .sort(
+        (left, right) =>
+          left.createdAt.getTime() - right.createdAt.getTime() ||
+          left.id.localeCompare(right.id),
+      );
+    return Promise.all(
+      artifacts.map(async (artifact) => ({
+        artifact,
+        versions: await this.versions({ artifactId: artifact.id }),
+      })),
+    );
+  }
+
+  async linkQuestion(props: {
+    principalId: string;
+    artifactIds: string[];
+    questionId: string;
+  }): Promise<void> {
+    for (const artifactId of props.artifactIds) {
+      const artifact = this.artifacts.get(artifactId);
+      if (
+        artifact?.principalId === props.principalId &&
+        (artifact.questionId === null ||
+          artifact.questionId === props.questionId)
+      ) {
+        this.artifacts.set(artifactId, {
+          ...artifact,
+          questionId: props.questionId,
+        });
+      }
+    }
   }
 
   private duplicate(

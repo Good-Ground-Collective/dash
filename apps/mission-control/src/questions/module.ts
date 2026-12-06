@@ -1,6 +1,12 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { ArtifactsModule } from '#src/artifacts/module.ts';
+import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
+import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { StoredArtifactIntake } from '#src/artifacts/services/artifact-intake/artifact-intake.ts';
+import { StaticArtifactValidation } from '#src/artifacts/services/artifact-validation/artifact-validation.ts';
+import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import { DrizzleNeedsYouItemQuestions } from '#src/agents/repositories/needs-you-items/needs-you-item-questions.ts';
 import {
   DrizzleNeedsYouItemRepository,
@@ -41,6 +47,8 @@ import {
 import { PrincipalAgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import { PublishingAgentQuestionAnswering } from '#src/questions/services/agent-question-answering/agent-question-answering.ts';
 import { PublishingAgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
+import { LiveQuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
+import { PublishingQuestionArtifactGate } from '#src/questions/services/question-artifact-gate/question-artifact-gate.ts';
 
 const questionsModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -52,20 +60,34 @@ const questionsModulePropsSchema = z.object({
     z.custom<
       Pick<
         AgentQuestionRepository,
-        'answer' | 'claimAnswered' | 'markDelivered' | 'listOpenForNeedsYouItem'
+        | 'answer'
+        | 'claimAnswered'
+        | 'markDelivered'
+        | 'listOpenForNeedsYouItem'
+        | 'findForPrincipal'
+        | 'close'
       >
     >(),
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
   items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  artifacts: z.custom<Artifacts>(),
+  artifactObjects: z.custom<ArtifactObjects>(),
+  artifactStore: z
+    .custom<ObjectStore>()
+    .nullable()
+    .describe(
+      'Where uploaded artifact content is read from. Null while artifact storage is not configured.',
+    ),
 });
 
 /**
  * Questions agents ask people: `POST /api/agents/:reporterName/mailbox` takes the `agent.question`
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
  * session's Needs you item, which `GET /api/needs-you` lists with every open question as `asks`.
- * The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
+ * It takes the `agent.artifact` messages an agent sends too, checks each version, and holds a
+ * question that names artifacts back from Needs you until all of them are accepted. The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
  * withdrew the question, and closes the question and its item. A session that ends or is lost
  * cancels its open questions. `POST /api/needs-you/:id/answer` lets the signed-in owner answer it,
  * and the same forwarder key fetches the answer from `GET /api/agents/:reporterName/mailbox/answers`
@@ -76,14 +98,33 @@ export class QuestionsModule implements HttpModule {
 
   constructor(input: z.input<typeof questionsModulePropsSchema>) {
     const props = questionsModulePropsSchema.parse(input);
+    const announcements = new LiveQuestionAnnouncements({
+      liveEvents: props.liveEvents,
+      principals: props.principals,
+      questions: props.questions,
+      artifacts: props.artifacts,
+    });
+    const artifactGate = new PublishingQuestionArtifactGate({
+      artifacts: props.artifacts,
+      questions: props.questions,
+      intake: props.intake,
+      items: props.items,
+      announcements,
+    });
     const routes = new MailboxRoutes({
       authentication: props.authentication,
       ingest: new PublishingAgentQuestionIngest({
         intake: props.intake,
         closing: props.closing,
-        questions: props.questions,
-        liveEvents: props.liveEvents,
-        principals: props.principals,
+        announcements,
+        artifactGate,
+        artifactIntake: new StoredArtifactIntake({
+          objects: props.artifactObjects,
+          artifacts: props.artifacts,
+          store: props.artifactStore,
+          validation: new StaticArtifactValidation(),
+          verdicts: artifactGate,
+        }),
       }),
       handoff: new PrincipalAgentAnswerHandoff({ questions: props.questions }),
     });
@@ -104,11 +145,12 @@ export class QuestionsModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. */
+  /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. The artifacts questions name are read and checked through `artifacts`. */
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
+    artifacts: Pick<ArtifactsModule, 'artifacts' | 'objects' | 'store'>;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -142,6 +184,9 @@ export class QuestionsModule implements HttpModule {
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       principals: new DrizzleServicePrincipalRepository({ database }),
+      artifacts: props.artifacts.artifacts,
+      artifactObjects: props.artifacts.objects,
+      artifactStore: props.artifacts.store,
     });
   }
 }

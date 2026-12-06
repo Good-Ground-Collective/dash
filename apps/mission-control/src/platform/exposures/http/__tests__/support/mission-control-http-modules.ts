@@ -241,6 +241,11 @@ export class MissionControlHttpModules {
     identity: this.auth.identity,
     settings: this.config.mentions,
   });
+  private readonly artifacts = ArtifactsModule.on({
+    database: this.database,
+    settings: this.config.artifactStorage,
+    auth: this.auth,
+  });
   private readonly reviewPicks = ReviewPicksModule.on({
     database: this.database,
     config: this.config,
@@ -280,10 +285,7 @@ export class MissionControlHttpModules {
       }),
       this.briefing,
       this.push,
-      ArtifactsModule.on({
-        database: this.database,
-        settings: this.config.artifactStorage,
-      }),
+      this.artifacts,
       this.summaries,
       this.mentions,
       NeedsYouDiagnosticsModule.on({
@@ -301,6 +303,7 @@ export class MissionControlHttpModules {
         database: this.database,
         auth: this.auth,
         liveEvents: this.liveEvents,
+        artifacts: this.artifacts,
       }),
     ];
   }

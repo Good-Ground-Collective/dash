@@ -1,0 +1,145 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { z } from 'zod';
+
+import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
+import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
+import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
+import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+
+const liveQuestionAnnouncementsPropsSchema = z.object({
+  liveEvents: z.custom<LiveEvents>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
+  questions:
+    z.custom<Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>>(),
+  artifacts: z.custom<Pick<Artifacts, 'historiesForQuestions'>>(),
+});
+
+export interface QuestionAnnouncements {
+  /** Announces, once a question has committed, each lost-session item it resolved as `needs-you.resolved` and then the item that asks the person as `needs-you.opened`, with every open question as `asks`. The push bridge sends one push per item, so announcing an item again updates its card and is not pushed twice. Nothing is announced for a principal without an owner, and a failure to announce is logged, never thrown. */
+  opened(props: {
+    principalId: string;
+    item: AgentNeedsYouItem | null;
+    resolved: AgentNeedsYouItem[];
+  }): Promise<void>;
+  /** Announces a question that ended without an answer from Dash: `needs-you.resolved` for the item it settled, when it settled one, and `question.closed` for the card. */
+  closed(props: {
+    principalId: string;
+    question: AgentQuestionRecord;
+    item: AgentNeedsYouItem | null;
+    outcome: 'answered' | 'withdrawn';
+    answeredIn: 'terminal' | null;
+    reason: 'away-off' | 'agent' | null;
+  }): Promise<void>;
+}
+
+/** Publishes what happened to questions on Mission Control's live events, to the person who owns the reporting account. */
+export class LiveQuestionAnnouncements implements QuestionAnnouncements {
+  private readonly liveEvents: LiveEvents;
+  private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
+  private readonly questions: Pick<
+    AgentQuestionRepository,
+    'listOpenForNeedsYouItem'
+  >;
+  private readonly artifacts: Pick<Artifacts, 'historiesForQuestions'>;
+
+  constructor(props: z.input<typeof liveQuestionAnnouncementsPropsSchema>) {
+    const parsed = liveQuestionAnnouncementsPropsSchema.parse(props);
+    this.liveEvents = parsed.liveEvents;
+    this.principals = parsed.principals;
+    this.questions = parsed.questions;
+    this.artifacts = parsed.artifacts;
+  }
+
+  async opened(props: {
+    principalId: string;
+    item: AgentNeedsYouItem | null;
+    resolved: AgentNeedsYouItem[];
+  }): Promise<void> {
+    if (props.item === null && props.resolved.length === 0) {
+      return;
+    }
+    try {
+      const principal = await this.principals.find({ id: props.principalId });
+      if (principal?.ownerUserId == null) {
+        return;
+      }
+      const audience = {
+        kind: 'person',
+        userId: principal.ownerUserId,
+      } as const;
+      for (const stale of props.resolved) {
+        this.liveEvents.publish({
+          type: 'needs-you.resolved',
+          audience,
+          data: z.json().parse(stale),
+        });
+      }
+      if (props.item === null) {
+        return;
+      }
+      this.liveEvents.publish({
+        type: 'needs-you.opened',
+        audience,
+        data: z.json().parse({
+          ...props.item,
+          asks: await this.asksOf(props.item),
+        }),
+      });
+    } catch (error) {
+      DBOS.logger.warn(
+        `Could not announce a committed agent question: ${String(error)}`,
+      );
+    }
+  }
+
+  async closed(props: {
+    principalId: string;
+    question: AgentQuestionRecord;
+    item: AgentNeedsYouItem | null;
+    outcome: 'answered' | 'withdrawn';
+    answeredIn: 'terminal' | null;
+    reason: 'away-off' | 'agent' | null;
+  }): Promise<void> {
+    try {
+      const principal = await this.principals.find({ id: props.principalId });
+      if (principal?.ownerUserId == null) {
+        return;
+      }
+      const userId = principal.ownerUserId;
+      if (props.item !== null) {
+        this.liveEvents.publish({
+          type: 'needs-you.resolved',
+          audience: { kind: 'person', userId },
+          data: z.json().parse(props.item),
+        });
+      }
+      this.liveEvents.publish(
+        QuestionClosedEvent.of({
+          userId,
+          questionId: props.question.id,
+          sessionId: props.question.sessionId,
+          needsYouItemId: props.question.needsYouItemId,
+          outcome: props.outcome,
+          answeredIn: props.answeredIn,
+          reason: props.reason,
+        }),
+      );
+    } catch (error) {
+      DBOS.logger.warn(
+        `Could not announce a committed agent question close: ${String(error)}`,
+      );
+    }
+  }
+
+  private async asksOf(item: AgentNeedsYouItem) {
+    const open = await this.questions.listOpenForNeedsYouItem(item.id);
+    const histories = await this.artifacts.historiesForQuestions({
+      questionIds: open.map((question) => question.id),
+    });
+    return NeedsYouItemAsks.forQuestions(open, histories);
+  }
+}

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-memory-artifact-world.ts';
+import type { InMemoryObjectStore } from '#src/artifacts/__tests__/support/in-memory-object-store.ts';
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryAgentSessionUsage } from '#src/agents/__tests__/support/in-memory-agent-session-usage.ts';
@@ -20,13 +22,11 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
-import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
-import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
+import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { InMemoryNeedsYouItemQuestions } from '#src/questions/__tests__/support/in-memory-needs-you-item-questions.ts';
+import { InMemoryQuestionsModule } from '#src/questions/__tests__/support/modules/in-memory-questions-module.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
-import { QuestionsModule } from '#src/questions/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
-import { InMemoryAgentQuestionClosing } from '#src/questions/__tests__/support/in-memory-agent-question-closing.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
 
@@ -34,6 +34,7 @@ const questionsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   needsYouItems: z.instanceof(InMemoryNeedsYouItems),
   questions: z.instanceof(InMemoryAgentQuestions),
+  artifactMailbox: z.instanceof(ArtifactMailboxWorld),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
@@ -50,6 +51,8 @@ export class QuestionsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly needsYouItems: InMemoryNeedsYouItems;
   readonly questions: InMemoryAgentQuestions;
+  readonly artifactWorld: InMemoryArtifactWorld;
+  readonly store: InMemoryObjectStore;
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
@@ -62,6 +65,8 @@ export class QuestionsHarness {
     this.accounts = parsed.accounts;
     this.needsYouItems = parsed.needsYouItems;
     this.questions = parsed.questions;
+    this.artifactWorld = parsed.artifactMailbox.world;
+    this.store = parsed.artifactMailbox.store;
     this.published = parsed.published;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
@@ -260,7 +265,11 @@ export class QuestionsHarness {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
     const questions = new InMemoryAgentQuestions();
-    const needsYouItems = new InMemoryNeedsYouItems({ records, questions });
+    const artifactMailbox = new ArtifactMailboxWorld();
+    const needsYouItems = new InMemoryNeedsYouItems({
+      records,
+      asks: { questions, artifacts: artifactMailbox.world.artifacts },
+    });
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
     liveEvents.subscribe((event) => published.push(event));
@@ -292,11 +301,13 @@ export class QuestionsHarness {
             liveEvents,
           }),
         }),
-        QuestionsHarness.questionsModule({
+        artifactMailbox.module(accounts.auth.agentAuthentication),
+        InMemoryQuestionsModule.of({
           accounts,
           questions,
           needsYouItems,
           liveEvents,
+          artifactMailbox,
         }),
       ],
     }).build();
@@ -304,39 +315,10 @@ export class QuestionsHarness {
       accounts,
       needsYouItems,
       questions,
+      artifactMailbox,
       published,
       app,
       cookie: await accounts.signIn(),
-    });
-  }
-
-  private static questionsModule(props: {
-    accounts: ServiceAccountHarness;
-    questions: InMemoryAgentQuestions;
-    needsYouItems: InMemoryNeedsYouItems;
-    liveEvents: InProcessLiveEvents;
-  }): QuestionsModule {
-    const { accounts, questions, needsYouItems, liveEvents } = props;
-    return new QuestionsModule({
-      authentication: props.accounts.auth.agentAuthentication,
-      intake: new InMemoryAgentQuestionIntake({
-        questions,
-        items: needsYouItems,
-      }),
-      closing: new InMemoryAgentQuestionClosing({
-        questions,
-        items: needsYouItems,
-      }),
-      liveEvents,
-      principals: accounts.repository,
-      questions,
-      links: questions,
-      items: needsYouItems,
-      settlement: new InMemoryAgentQuestionSettlement({
-        questions,
-        items: needsYouItems,
-      }),
-      identity: accounts.auth.identity,
     });
   }
 }

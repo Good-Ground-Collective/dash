@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import { ArtifactUploadRoutes } from '#src/artifacts/exposures/artifact-upload-routes/artifact-upload-routes.ts';
 import {
   type ArtifactObjects,
   DrizzleArtifactObjects,
@@ -14,12 +15,16 @@ import {
   DrizzleArtifacts,
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
+import { StoredArtifactUploads } from '#src/artifacts/services/artifact-uploads/artifact-uploads.ts';
 import { S3ObjectStore } from '#src/artifacts/services/object-store/s3-object-store.ts';
+import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
+import type { AuthModule } from '#src/auth/module.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { ArtifactStorageSettings } from '#src/platform/definitions/artifact-storage/artifact-storage-environment.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const artifactsModulePropsSchema = z.object({
+  authentication: z.custom<AgentAuthentication>(),
   objects: z.custom<ArtifactObjects>(),
   artifacts: z.custom<Artifacts>(),
   renders: z.custom<ArtifactRenders>(),
@@ -38,7 +43,7 @@ const artifactsModulePropsSchema = z.object({
 });
 
 /**
- * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It has no routes yet, so it only holds what the features built on it read and write through.
+ * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
  */
 export class ArtifactsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -55,16 +60,31 @@ export class ArtifactsModule implements HttpModule {
     this.renders = props.renders;
     this.store = props.store;
     this.origin = props.origin;
-    this.plugin = async () => {};
+    const store = props.store;
+    const routes =
+      store === null
+        ? null
+        : new ArtifactUploadRoutes({
+            authentication: props.authentication,
+            uploads: new StoredArtifactUploads({
+              objects: props.objects,
+              store,
+            }),
+          });
+    this.plugin = async (app) => {
+      routes?.register(app);
+    };
   }
 
   /** Wires the module from what the composition root already holds, storing content in the bucket when `settings` is set. */
   static on(props: {
     database: Database;
     settings: ArtifactStorageSettings | null;
+    auth: Pick<AuthModule, 'agentAuthentication'>;
   }): ArtifactsModule {
     const { database, settings } = props;
     return new ArtifactsModule({
+      authentication: props.auth.agentAuthentication,
       objects: new DrizzleArtifactObjects({ database }),
       artifacts: new DrizzleArtifacts({ database }),
       renders: new DrizzleArtifactRenders({ database }),

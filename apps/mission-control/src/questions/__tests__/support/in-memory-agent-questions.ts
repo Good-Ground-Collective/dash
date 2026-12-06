@@ -140,7 +140,7 @@ export class InMemoryAgentQuestions
   ): Promise<QuestionTransitionResult>;
   close(
     id: string,
-    outcome: 'cancelled',
+    outcome: 'cancelled' | 'withdrawn',
     answeredIn: null,
   ): Promise<QuestionTransitionResult>;
   async close(

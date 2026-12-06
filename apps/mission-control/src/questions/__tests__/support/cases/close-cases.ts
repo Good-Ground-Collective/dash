@@ -17,6 +17,7 @@ export class CloseCases {
     CloseCases.closesTerminalAnswerWithoutDelivery(subject);
     CloseCases.keepsAgentsWithdrawalReason(subject);
     CloseCases.closesQuestionAsCancelled(subject);
+    CloseCases.closesQuestionAsWithdrawnByDash(subject);
     CloseCases.leavesDashAnswerAlone(subject);
     CloseCases.reportsUnknownQuestion(subject);
     CloseCases.rejectsForbiddenPairsAtCompileTime(subject);
@@ -91,6 +92,30 @@ export class CloseCases {
             answer: withdrawal,
             answeredAt: null,
           },
+        });
+      },
+    );
+  }
+
+  private static closesQuestionAsWithdrawnByDash(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      'closes an open question as withdrawn by Dash, answered nowhere',
+      subject,
+      async (repository) => {
+        const recording = AgentQuestionFixtures.recording();
+        await repository().record(recording);
+
+        const result = await repository().close(
+          recording.id,
+          'withdrawn',
+          null,
+        );
+
+        expect(result).toMatchObject({
+          kind: 'changed',
+          question: { status: 'withdrawn', answeredIn: null, answer: null },
         });
       },
     );
@@ -185,8 +210,6 @@ export class CloseCases {
           await repository().close(recording.id, 'answered', null);
           // @ts-expect-error a cancelled question was answered nowhere
           await repository().close(recording.id, 'cancelled', 'terminal');
-          // @ts-expect-error a withdrawal is the agent's, from the terminal
-          await repository().close(recording.id, 'withdrawn', null);
         };
 
         expect(forbidden).toBeTypeOf('function');

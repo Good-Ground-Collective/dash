@@ -1,7 +1,8 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
+  ArtifactHistory,
   ArtifactKind,
   ArtifactLinks,
   ArtifactProblem,
@@ -10,6 +11,7 @@ import type {
   ArtifactVersionRecord,
   ArtifactWidth,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -79,6 +81,16 @@ export interface Artifacts {
   }): Promise<SettleVersionResult>;
   /** The artifacts made for a question, oldest first. */
   forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]>;
+  /** The artifacts made for any of the questions, each with its versions, oldest first. */
+  historiesForQuestions(props: {
+    questionIds: string[];
+  }): Promise<ArtifactHistory[]>;
+  /** Links the principal's artifacts among `artifactIds` to the question, leaving any already linked to another question as it is. */
+  linkQuestion(props: {
+    principalId: string;
+    artifactIds: string[];
+    questionId: string;
+  }): Promise<void>;
 }
 
 export class DrizzleArtifacts implements Artifacts {
@@ -170,6 +182,38 @@ export class DrizzleArtifacts implements Artifacts {
       .where(eq(artifactTable.questionId, props.questionId))
       .orderBy(asc(artifactTable.createdAt), asc(artifactTable.id));
     return rows.map((row) => ArtifactRows.artifact(row));
+  }
+
+  async historiesForQuestions(props: {
+    questionIds: string[];
+  }): Promise<ArtifactHistory[]> {
+    return ArtifactHistories.forQuestions({
+      executor: this.database.orm,
+      questionIds: props.questionIds,
+    });
+  }
+
+  async linkQuestion(props: {
+    principalId: string;
+    artifactIds: string[];
+    questionId: string;
+  }): Promise<void> {
+    if (props.artifactIds.length === 0) {
+      return;
+    }
+    await this.database.orm
+      .update(artifactTable)
+      .set({ questionId: props.questionId })
+      .where(
+        and(
+          inArray(artifactTable.id, props.artifactIds),
+          eq(artifactTable.serviceProfileId, props.principalId),
+          or(
+            isNull(artifactTable.questionId),
+            eq(artifactTable.questionId, props.questionId),
+          ),
+        ),
+      );
   }
 
   private async settle(props: {

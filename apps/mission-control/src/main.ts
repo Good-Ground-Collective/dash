@@ -201,6 +201,7 @@ const push = PushModule.on({
 const artifacts = ArtifactsModule.on({
   database,
   settings: config.artifactStorage,
+  auth,
 });
 
 const mentions = MentionsModule.on({
@@ -256,7 +257,7 @@ const platform = new PlatformModule({
     NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
     reviewPicks,
     PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
-    QuestionsModule.on({ database, auth, liveEvents }),
+    QuestionsModule.on({ database, auth, liveEvents, artifacts }),
   ],
   workflowModules: [
     agents,

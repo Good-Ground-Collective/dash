@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+
+import { needsYouAskSchema } from '#lib/needs-you/needs-you-ask-contracts.ts';
+
+const artifactId = 'd0000000-0000-4000-8000-000000000001';
+
+const ask = {
+  context: 'Two designs.',
+  questions: [
+    {
+      question: 'Which design?',
+      header: 'Design',
+      options: [
+        { label: 'A', variant: { artifactId, key: 'a' } },
+        { label: 'B', variant: { artifactId, key: 'b' } },
+      ],
+    },
+  ],
+  blocking: true,
+  questionId: 'c0000000-0000-4000-8000-000000000002',
+  openedAt: '2026-12-05T12:03:00.000Z',
+};
+
+const artifact = {
+  artifactId,
+  title: 'Login screen',
+  kind: 'html',
+  widths: ['compact', 'wide'],
+  version: 2,
+  versions: 2,
+  variants: [
+    { key: 'a', label: 'Option A', thumbnails: {} },
+    {
+      key: 'b',
+      label: 'Option B',
+      description: 'Denser',
+      thumbnails: { compact: 'https://artifacts.example.test/t.png' },
+    },
+  ],
+};
+
+describe('needsYouAskSchema artifacts', () => {
+  it('keeps the artifacts an ask is about and the variant each option picks', () => {
+    const parsed = needsYouAskSchema.parse({ ...ask, artifacts: [artifact] });
+
+    expect(parsed.artifacts).toEqual([artifact]);
+    expect(
+      parsed.questions[0]?.options.map(({ variant }) => variant?.key),
+    ).toEqual(['a', 'b']);
+  });
+
+  it('leaves artifacts out of an ask that has none', () => {
+    expect(needsYouAskSchema.parse(ask).artifacts).toBeUndefined();
+  });
+});
