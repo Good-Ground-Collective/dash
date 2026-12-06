@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { DrizzleMissionStatusRepository } from '#src/missions/repositories/mission-statuses/mission-status-repository.ts';
 import { missionStatusTable } from '#src/missions/repositories/mission-statuses/mission-statuses-table.ts';
@@ -22,6 +23,8 @@ export class MissionStatusesDatabase {
   readonly database: PostgresDatabase;
   readonly statuses: DrizzleMissionStatusRepository;
   readonly stops: DrizzleMissionStopRepository;
+  /** The clock the stop repository judges expiry by. */
+  readonly clock = new TestClock();
 
   private constructor(
     props: z.input<typeof missionStatusesDatabasePropsSchema>,
@@ -34,7 +37,10 @@ export class MissionStatusesDatabase {
     this.statuses = new DrizzleMissionStatusRepository({
       database: this.database,
     });
-    this.stops = new DrizzleMissionStopRepository({ database: this.database });
+    this.stops = new DrizzleMissionStopRepository({
+      database: this.database,
+      now: () => this.clock.now(),
+    });
   }
 
   async reset(): Promise<void> {

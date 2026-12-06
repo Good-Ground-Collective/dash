@@ -5,6 +5,7 @@ import {
   missionIds,
   MissionStatusFixtures,
 } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
+import { missionStopExpiryMilliseconds } from '#src/missions/contracts/mission-stop.ts';
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
 
 let served: MissionsHarness;
@@ -140,8 +141,46 @@ describe('POST /objectives/:id/mission/stop queuing', () => {
         stop: {
           requestedAt: MissionsHarness.stopOf(requested).requestedAt,
           deliveredAt: null,
+          expiredAt: null,
         },
       },
     });
+  });
+});
+
+describe('mission stops that waited past the expiry bound', () => {
+  it('shows a stop as expired, not pending', async () => {
+    await served.reportMission({ authorization: benchKey });
+    const requested = await served.requestStop({ id: 'epicNode' });
+    const { requestedAt } = MissionsHarness.stopOf(requested);
+
+    served.clock.advance(missionStopExpiryMilliseconds + 60_000);
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body).toMatchObject({
+      mission: {
+        stop: {
+          requestedAt,
+          deliveredAt: null,
+          expiredAt: new Date(
+            new Date(requestedAt).getTime() + missionStopExpiryMilliseconds,
+          ).toISOString(),
+        },
+      },
+    });
+  });
+
+  it('queues a new stop for a session whose earlier stop expired', async () => {
+    await served.reportMission({ authorization: benchKey });
+    const first = await served.requestStop({ id: 'epicNode' });
+    served.clock.advance(missionStopExpiryMilliseconds + 60_000);
+
+    const second = await served.requestStop({ id: 'epicNode' });
+
+    expect(second.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(second).id).not.toBe(
+      MissionsHarness.stopOf(first).id,
+    );
+    expect(served.stops.all()).toHaveLength(2);
   });
 });
