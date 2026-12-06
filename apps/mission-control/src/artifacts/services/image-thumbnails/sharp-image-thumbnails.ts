@@ -19,7 +19,7 @@ const sharpImageThumbnailsPropsSchema = z.object({
     .describe('The most pixels an image may hold before it is not decoded.'),
 });
 
-/** Makes image thumbnails with libvips. A PNG that is narrow enough and small enough is its own thumbnail; anything else is scaled down, never up, and written as a PNG, because thumbnails are served as PNGs. */
+/** Makes image thumbnails with libvips. Images are turned upright by their EXIF orientation first, as a browser shows them. An upright PNG that is narrow enough and small enough is its own thumbnail; anything else is scaled down, never up, and written as a PNG, because thumbnails are served as PNGs. */
 export class SharpImageThumbnails implements ImageThumbnails {
   private readonly props: z.output<typeof sharpImageThumbnailsPropsSchema>;
 
@@ -36,15 +36,15 @@ export class SharpImageThumbnails implements ImageThumbnails {
       const image = sharp(props.bytes, {
         limitInputPixels: this.props.maxInputPixels,
         failOn: 'error',
+        autoOrient: true,
       });
-      const { width } = await image.metadata();
-      if (width === undefined) {
-        return null;
-      }
+      const { autoOrient, orientation } = await image.metadata();
+      const upright = orientation === undefined || orientation === 1;
 
       const fitsAsIs =
         props.mediaType === 'image/png' &&
-        width <= props.maxWidth &&
+        upright &&
+        autoOrient.width <= props.maxWidth &&
         props.bytes.byteLength <= this.props.keepAsIsMaxBytes;
       if (fitsAsIs) {
         return props.bytes;
