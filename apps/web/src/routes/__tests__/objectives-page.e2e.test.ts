@@ -72,11 +72,8 @@ test('every followed initiative lists with progress, target date and a link out,
   ]);
   const launch = objectives.main().locator('[data-objective="PVT_launch"]');
   const link = launch.getByRole('link', { name: /^Public launch/u });
-  await expect(link).toHaveAttribute(
-    'href',
-    'https://github.com/orgs/acme-labs/projects/1',
-  );
-  await expect(link).toContainText('(opens GitHub)');
+  await expect(link).toHaveAttribute('href', '/objectives/PVT_launch');
+  await expect(link).not.toHaveAttribute('target', /./u);
   await expect(
     launch.getByRole('button', { name: '1 done, 2 open', exact: true }),
   ).toBeVisible();
@@ -193,7 +190,7 @@ test('park, progress and priority overlays work as on Home', async () => {
   await prioritising.getByLabel('Priority').selectOption('P2');
   await prioritising.getByRole('button', { name: 'Save' }).first().click();
   await expect(
-    objectives.epicToggle('Status page').getByTitle('Set in Dash'),
+    objectives.epicRow('Status page').getByTitle('Set in Dash'),
   ).toHaveText(/^P2\s*, set in Dash$/u);
 
   const parking = await objectives.openMenu('Status page');
