@@ -1,0 +1,140 @@
+package standards
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"unicode/utf8"
+)
+
+// strictness is the part of a message's JSON Schema that go-jsonschema does not enforce
+// on the decoded structs: it reads an explicit null as a zero value, skips null array
+// entries, and checks neither the bounds of array items nor the bounds of a nullable
+// string. scripts/generate-go.sh derives one from each schema into a generated
+// <kind>_v<major>_strict.go file, and every message decoder runs it before its own checks.
+type strictness struct {
+	Nullable   bool                   `json:"nullable"`
+	Properties map[string]*strictness `json:"properties"`
+	Items      *strictness            `json:"items"`
+	MinItems   *int                   `json:"minItems"`
+	MaxItems   *int                   `json:"maxItems"`
+	MinLength  *int                   `json:"minLength"`
+	MaxLength  *int                   `json:"maxLength"`
+	Pattern    string                 `json:"pattern"`
+
+	pattern *regexp.Regexp
+}
+
+// loadStrictness reads the JSON that scripts/generate-go.sh derived from a schema and
+// compiles the patterns in it.
+func loadStrictness(schema string) (*strictness, error) {
+	var rules strictness
+	if err := json.Unmarshal([]byte(schema), &rules); err != nil {
+		return nil, fmt.Errorf("read strictness: %w", err)
+	}
+	if err := rules.compile("message"); err != nil {
+		return nil, err
+	}
+
+	return &rules, nil
+}
+
+func (s *strictness) compile(path string) error {
+	if s.Pattern != "" {
+		pattern, err := regexp.Compile(s.Pattern)
+		if err != nil {
+			return fmt.Errorf("compile pattern of %s: %w", path, err)
+		}
+		s.pattern = pattern
+	}
+	for name, property := range s.Properties {
+		if err := property.compile(path + "." + name); err != nil {
+			return err
+		}
+	}
+	if s.Items != nil {
+		return s.Items.compile(path + "[]")
+	}
+
+	return nil
+}
+
+// checkStrict rejects a message that breaks a rule go-jsonschema leaves unchecked.
+// Everything else is left to the generated decoder, which runs after it.
+func checkStrict(load func() (*strictness, error), message []byte) error {
+	rules, err := load()
+	if err != nil {
+		return err
+	}
+	var decoded any
+	if err := json.Unmarshal(message, &decoded); err != nil {
+		return err
+	}
+
+	return rules.check("message", decoded)
+}
+
+func (s *strictness) check(path string, value any) error {
+	if value == nil {
+		if !s.Nullable {
+			return fmt.Errorf("field %s: must not be null", path)
+		}
+
+		return nil
+	}
+
+	switch typed := value.(type) {
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
+			property, ok := typed[name]
+			if !ok {
+				continue
+			}
+			if err := s.Properties[name].check(path+"."+name, property); err != nil {
+				return err
+			}
+		}
+	case []any:
+		return s.checkArray(path, typed)
+	case string:
+		return s.checkString(path, typed)
+	}
+
+	return nil
+}
+
+func (s *strictness) checkArray(path string, entries []any) error {
+	if s.MinItems != nil && len(entries) < *s.MinItems {
+		return fmt.Errorf("field %s length: must be >= %d", path, *s.MinItems)
+	}
+	if s.MaxItems != nil && len(entries) > *s.MaxItems {
+		return fmt.Errorf("field %s length: must be <= %d", path, *s.MaxItems)
+	}
+	if s.Items == nil {
+		return nil
+	}
+	for i, entry := range entries {
+		if err := s.Items.check(fmt.Sprintf("%s[%d]", path, i), entry); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *strictness) checkString(path, text string) error {
+	length := utf8.RuneCountInString(text)
+	if s.MinLength != nil && length < *s.MinLength {
+		return fmt.Errorf("field %s length: must be >= %d", path, *s.MinLength)
+	}
+	if s.MaxLength != nil && length > *s.MaxLength {
+		return fmt.Errorf("field %s length: must be <= %d", path, *s.MaxLength)
+	}
+	if s.pattern != nil && !s.pattern.MatchString(text) {
+		return fmt.Errorf("field %s pattern match: must match %s", path, s.Pattern)
+	}
+
+	return nil
+}

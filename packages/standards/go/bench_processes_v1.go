@@ -123,6 +123,9 @@ func (j *BenchProcessesV1Payload) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchProcessesV1) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchProcessesV1, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
