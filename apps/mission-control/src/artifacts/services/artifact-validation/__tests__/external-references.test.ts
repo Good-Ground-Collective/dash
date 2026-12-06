@@ -88,6 +88,14 @@ describe('ExternalReferences.inCss', () => {
     expect(encoded).toContain('https://example.com/a.png');
     expect(base64).toContain('https://example.com/b.css');
   });
+
+  it('drops escaped line breaks inside a string, as CSS parsing does', () => {
+    const urls = ExternalReferences.inCss(
+      'body{background:url("ht\\\ntps://example.com/a.png")}',
+    );
+
+    expect(urls).toEqual(['https://example.com/a.png']);
+  });
 });
 
 describe('ExternalReferences.inSrcset', () => {

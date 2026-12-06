@@ -171,6 +171,12 @@ export class MarkupScan {
       if (alreadyChecked || ExternalReferences.isExternal(url)) {
         findings.externalReferences.push(url);
       }
+      if (!alreadyChecked) {
+        MarkupScan.addExternal(
+          findings,
+          ExternalReferences.inDataStylesheet(url),
+        );
+      }
     }
   }
 }

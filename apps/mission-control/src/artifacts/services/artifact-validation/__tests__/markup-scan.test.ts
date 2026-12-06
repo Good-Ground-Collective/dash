@@ -190,6 +190,14 @@ describe('MarkupScan of SVG documents', () => {
     expect(found.externalReferences).toEqual(['https://example.com/a.css']);
   });
 
+  it('collects what a linked data: stylesheet loads', () => {
+    const found = MarkupScan.scan(
+      '<link rel="stylesheet" href="data:text/css,body%7Bbackground%3Aurl%28https%3A%2F%2Fexample.com%2Fa.png%29%7D">',
+    );
+
+    expect(found.externalReferences).toEqual(['https://example.com/a.png']);
+  });
+
   it('collects an external xml:base, which every relative URL under it resolves against', () => {
     const found = MarkupScan.scan(
       '<svg xmlns="http://www.w3.org/2000/svg" xml:base="https://example.com/"><image href="image.png"/></svg>',

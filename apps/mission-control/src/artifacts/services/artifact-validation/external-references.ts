@@ -7,6 +7,7 @@ const cssImportPattern = /@import\s*(?:"([^"]*)"|'([^']*)')/gi;
 const cssCommentPattern = /\/\*[\s\S]*?\*\//g;
 const cssHexEscapePattern = /\\([0-9a-f]{1,6})\s?/gi;
 const cssEscapePattern = /\\(.)/g;
+const cssContinuationPattern = /\\(?:\r\n|[\n\r\f])/g;
 const cssDataUrlPattern = /^data:text\/css(?:;[^,]*)?,/i;
 
 /** Decides which URLs reach outside the artifact, and finds the URLs that stylesheets and `srcset` values hold. */
@@ -37,6 +38,7 @@ export class ExternalReferences {
   static inCss(css: string): string[] {
     const plain = css
       .replace(cssCommentPattern, '')
+      .replace(cssContinuationPattern, '')
       .replace(cssHexEscapePattern, (_match, hex: string) =>
         String.fromCodePoint(Math.min(Number.parseInt(hex, 16), 0x10ffff)),
       )
@@ -54,11 +56,14 @@ export class ExternalReferences {
     }
     return [
       ...urls,
-      ...urls.flatMap((url) => {
-        const nested = ExternalReferences.cssInDataUrl(url);
-        return nested === null ? [] : ExternalReferences.inCss(nested);
-      }),
+      ...urls.flatMap((url) => ExternalReferences.inDataStylesheet(url)),
     ];
+  }
+
+  /** The URLs the stylesheet in a `data:text/css` URL loads, or none for any other URL. */
+  static inDataStylesheet(url: string): string[] {
+    const nested = ExternalReferences.cssInDataUrl(url);
+    return nested === null ? [] : ExternalReferences.inCss(nested);
   }
 
   /** The URL of each candidate in a `srcset` value, which may itself hold commas as a `data:` URL does. */
