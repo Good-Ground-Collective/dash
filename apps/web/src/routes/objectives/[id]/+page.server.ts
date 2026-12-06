@@ -3,9 +3,20 @@ import {
   MissionControlObjectiveDetailLoader,
   type ObjectiveDetailLoader,
 } from '#lib/server/objectives/objective-detail-loader.ts';
-import type { PageServerLoad } from './$types';
+import {
+  type MissionStopAction,
+  MissionControlMissionStopAction,
+} from '#lib/server/objectives/mission-stop-action.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 const detailLoader: ObjectiveDetailLoader =
   new MissionControlObjectiveDetailLoader({ apiBaseUrl: API_BASE_URL });
 
+const missionStopAction: MissionStopAction =
+  new MissionControlMissionStopAction({ apiBaseUrl: API_BASE_URL });
+
 export const load: PageServerLoad = detailLoader.load;
+
+export const actions = {
+  stopMission: missionStopAction.stopMission,
+} satisfies Actions;

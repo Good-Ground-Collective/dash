@@ -12,7 +12,7 @@
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 
   const liveEvents = getLiveEventStream();
 
@@ -55,7 +55,10 @@
       <div class="side">
         <div class="mission-slot" data-slot="mission">
           {#if data.mission !== null}
-            <ObjectiveMission report={data.mission} />
+            <ObjectiveMission
+              report={data.mission}
+              stopMessage={form?.missionStop?.message ?? null}
+            />
           {/if}
         </div>
         <ObjectiveArtifacts artifacts={detail.artifacts} />

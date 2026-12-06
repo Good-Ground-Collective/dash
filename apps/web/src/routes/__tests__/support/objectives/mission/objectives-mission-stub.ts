@@ -8,6 +8,11 @@ export const missionEpicId = 'E_passkeys';
 
 const scenarioSchema = z.enum(['none', 'running', 'waiting', 'complete']);
 
+interface MissionStubReply {
+  status: number;
+  body: object;
+}
+
 type MissionScenario = z.infer<typeof scenarioSchema>;
 
 type StubTicketStatus = 'todo' | 'in-progress' | 'in-review' | 'done';
@@ -46,13 +51,20 @@ const epic = { id: '41', title: 'Sync queue' };
 /**
  * The mission `ObjectivesStub` serves over the Sign-in with passkeys epic. `POST /objectives/__stub/mission?name=`
  * picks `none`, `running`, `waiting` (a held pull request waits on you, with the wave boundary question open from
- * its session) or `complete`, and `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event.
+ * its session) or `complete`, `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
+ * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, and `POST /objectives/__stub/mission-stop-delivered` marks it delivered.
  */
 export class ObjectivesMissionStub {
   private scenario: MissionScenario = 'none';
+  private stop: {
+    id: string;
+    requestedAt: string;
+    deliveredAt: string | null;
+  } | null = null;
 
   reset(): void {
     this.scenario = 'none';
+    this.stop = null;
   }
 
   /** The stub's answer when `url` is a mission hook, or a mission read by a signed-in person, `null` for any other. */
@@ -60,10 +72,11 @@ export class ObjectivesMissionStub {
     url: URL;
     signedIn: boolean;
     publish: (frame: { type: string; data: object }) => void;
-  }): { status: number; body: object } | null {
+  }): MissionStubReply | null {
     const { url } = props;
     if (url.pathname === '/objectives/__stub/mission') {
       this.scenario = scenarioSchema.parse(url.searchParams.get('name'));
+      this.stop = null;
       return { status: 200, body: { scenario: this.scenario } };
     }
     if (url.pathname === '/objectives/__stub/mission-updated') {
@@ -73,6 +86,18 @@ export class ObjectivesMissionStub {
       });
       return { status: 200, body: { published: true } };
     }
+    if (url.pathname === '/objectives/__stub/mission-stop-delivered') {
+      if (this.stop !== null) {
+        this.stop.deliveredAt = new Date().toISOString();
+      }
+      return { status: 200, body: { delivered: this.stop !== null } };
+    }
+    const stop = /^\/objectives\/(?<id>[^/]+)\/mission\/stop$/u.exec(
+      url.pathname,
+    );
+    if (stop?.groups?.['id'] !== undefined && props.signedIn) {
+      return this.requestStop(stop.groups['id']);
+    }
     const read = /^\/objectives\/(?<id>[^/]+)\/mission$/u.exec(url.pathname);
     if (read?.groups?.['id'] === undefined || !props.signedIn) return null;
     return {
@@ -80,6 +105,24 @@ export class ObjectivesMissionStub {
       body: {
         mission: read.groups['id'] === missionEpicId ? this.mission() : null,
       },
+    };
+  }
+
+  private requestStop(id: string): MissionStubReply {
+    if (id !== missionEpicId || this.scenario === 'none') {
+      return { status: 404, body: { code: 'MISSION_NOT_FOUND' } };
+    }
+    if (this.scenario === 'complete') {
+      return { status: 409, body: { code: 'MISSION_COMPLETE' } };
+    }
+    this.stop ??= {
+      id: crypto.randomUUID(),
+      requestedAt: new Date().toISOString(),
+      deliveredAt: null,
+    };
+    return {
+      status: 202,
+      body: { stop: { id: this.stop.id, requestedAt: this.stop.requestedAt } },
     };
   }
 
@@ -92,6 +135,13 @@ export class ObjectivesMissionStub {
       harness: 'claude-code',
       repository: 'orchard/sync',
       reportedAt: new Date(Date.now() - 60_000).toISOString(),
+      stop:
+        this.stop === null
+          ? null
+          : {
+              requestedAt: this.stop.requestedAt,
+              deliveredAt: this.stop.deliveredAt,
+            },
       status: {
         v: 1,
         scope: { kind: 'epic', ...epic },

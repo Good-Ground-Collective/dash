@@ -19,6 +19,8 @@ import {
   overlaySchema,
 } from '#lib/api/objectives-contracts.ts';
 import {
+  type MissionStopRequested,
+  missionStopRequestedSchema,
   type ObjectiveMissionReport,
   objectiveMissionResponseSchema,
 } from '#lib/api/objective-missions/objective-mission-contracts.ts';
@@ -45,6 +47,8 @@ export interface ObjectivesClient {
   editOverlay(props: { id: string; changes: OverlayChanges }): Promise<Overlay>;
   /** The latest mission snapshot over an objective, `null` when none has reported. */
   mission(props: { id: string }): Promise<ObjectiveMissionReport | null>;
+  /** Asks Mission Control to queue a stop for the mission's session. Rejects with code `MISSION_NOT_FOUND` (404) when no mission has reported, `MISSION_COMPLETE` (409) once every ticket is done. */
+  stopMission(props: { id: string }): Promise<MissionStopRequested>;
   /** The filter the person last chose on /objectives, empty for a person who never chose. */
   filter(): Promise<ObjectivesFilter>;
   /** Stores the person's filter as the one /objectives opens on. */
@@ -116,6 +120,21 @@ export class HttpObjectives implements ObjectivesClient {
       schema: objectiveMissionResponseSchema,
     });
     return mission;
+  }
+
+  async stopMission(props: { id: string }): Promise<MissionStopRequested> {
+    const path = `objectives/${encodeURIComponent(props.id)}/mission/stop`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: missionStopRequestedSchema,
+    });
   }
 
   async filter(): Promise<ObjectivesFilter> {

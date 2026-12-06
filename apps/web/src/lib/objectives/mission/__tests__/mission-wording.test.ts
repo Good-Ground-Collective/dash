@@ -43,3 +43,11 @@ describe('MissionWording.reason', () => {
     expect(MissionWording.reason('stale-branch')).toBe('stale-branch');
   });
 });
+
+describe('MissionWording.stopLabel', () => {
+  it('says a stop was asked for or delivered, never that the mission stopped', () => {
+    expect(MissionWording.stopLabel('none')).toBe('Stop mission');
+    expect(MissionWording.stopLabel('requested')).toBe('Stop requested');
+    expect(MissionWording.stopLabel('delivered')).toBe('Stop delivered');
+  });
+});
