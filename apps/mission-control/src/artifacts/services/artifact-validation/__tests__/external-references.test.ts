@@ -122,6 +122,19 @@ describe('ExternalReferences.inCss with data: stylesheets', () => {
     expect(urls).toHaveLength(17);
     expect(urls).toContain('https://example.com/deepest.css');
   });
+
+  it('reads a data: stylesheet that two patterns find at every level once', () => {
+    let css = '@import "https://example.com/deepest.css";';
+    for (let level = 0; level < 16; level += 1) {
+      const url = `data:text/css;base64,${Buffer.from(css).toString('base64')}`;
+      css = `body{background:image-set(url("${url}") 1x)}`;
+    }
+
+    const urls = ExternalReferences.inCss(css);
+
+    expect(urls.length).toBeLessThan(40);
+    expect(urls).toContain('https://example.com/deepest.css');
+  });
 });
 
 describe('ExternalReferences.inSrcset', () => {

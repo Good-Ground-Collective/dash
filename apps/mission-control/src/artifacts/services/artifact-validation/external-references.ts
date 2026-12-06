@@ -34,36 +34,14 @@ export class ExternalReferences {
     );
   }
 
-  /** The URLs a stylesheet or style attribute loads with `url()`, `@import` or a string in `image-set()`, and those a `data:text/css` stylesheet among them loads in turn. */
+  /** The URLs a stylesheet or style attribute loads with `url()`, `@import` or a string in `image-set()`, each once, and those a `data:text/css` stylesheet among them loads in turn. */
   static inCss(css: string): string[] {
-    const plain = css
-      .replace(cssCommentPattern, '')
-      .replace(cssContinuationPattern, '')
-      .replace(cssHexEscapePattern, (_match, hex: string) =>
-        String.fromCodePoint(Math.min(Number.parseInt(hex, 16), 0x10ffff)),
-      )
-      .replace(cssEscapePattern, '$1');
-    const urls: string[] = [];
-    for (const pattern of [cssUrlPattern, cssImportPattern]) {
-      for (const match of plain.matchAll(pattern)) {
-        urls.push(match[1] ?? match[2] ?? match[3] ?? '');
-      }
-    }
-    for (const set of plain.matchAll(cssImageSetPattern)) {
-      for (const quoted of (set[1] ?? '').matchAll(quotedStringPattern)) {
-        urls.push(quoted[1] ?? quoted[2] ?? '');
-      }
-    }
-    return [
-      ...urls,
-      ...urls.flatMap((url) => ExternalReferences.inDataStylesheet(url)),
-    ];
+    return ExternalReferences.cssUrls(css, new Set());
   }
 
   /** The URLs the stylesheet in a `data:text/css` URL loads, or none for any other URL. */
   static inDataStylesheet(url: string): string[] {
-    const nested = ExternalReferences.cssInDataUrl(url);
-    return nested === null ? [] : ExternalReferences.inCss(nested);
+    return ExternalReferences.dataStylesheetUrls(url, new Set());
   }
 
   /** The URL of each candidate in a `srcset` value, which may itself hold commas as a `data:` URL does. */
@@ -90,6 +68,44 @@ export class ExternalReferences {
       }
     }
     return urls;
+  }
+
+  /** The distinct URLs `css` names, then those its data stylesheets load. `seen` holds every URL already expanded in this traversal, so each data stylesheet is read once however often or deeply it is named, and the work stays linear in the size of the content. */
+  private static cssUrls(css: string, seen: Set<string>): string[] {
+    const plain = css
+      .replace(cssCommentPattern, '')
+      .replace(cssContinuationPattern, '')
+      .replace(cssHexEscapePattern, (_match, hex: string) =>
+        String.fromCodePoint(Math.min(Number.parseInt(hex, 16), 0x10ffff)),
+      )
+      .replace(cssEscapePattern, '$1');
+    const urls = new Set<string>();
+    for (const pattern of [cssUrlPattern, cssImportPattern]) {
+      for (const match of plain.matchAll(pattern)) {
+        urls.add(match[1] ?? match[2] ?? match[3] ?? '');
+      }
+    }
+    for (const set of plain.matchAll(cssImageSetPattern)) {
+      for (const quoted of (set[1] ?? '').matchAll(quotedStringPattern)) {
+        urls.add(quoted[1] ?? quoted[2] ?? '');
+      }
+    }
+    const distinct = [...urls];
+    return [
+      ...distinct,
+      ...distinct.flatMap((url) =>
+        ExternalReferences.dataStylesheetUrls(url, seen),
+      ),
+    ];
+  }
+
+  private static dataStylesheetUrls(url: string, seen: Set<string>): string[] {
+    if (seen.has(url)) {
+      return [];
+    }
+    seen.add(url);
+    const nested = ExternalReferences.cssInDataUrl(url);
+    return nested === null ? [] : ExternalReferences.cssUrls(nested, seen);
   }
 
   /** The stylesheet a `data:text/css` URL holds, or `null` for any other URL. */
