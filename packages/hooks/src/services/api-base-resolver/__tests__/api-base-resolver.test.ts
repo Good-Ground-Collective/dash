@@ -281,8 +281,8 @@ describe('CachedApiBaseResolver resolving a relay configuration', () => {
     expect(resolved.apiUrl).toBe(`${legacy}/`);
     expect(resolved.batchUrl).toBe(`${agent}/heartbeats/batch`);
     expect(resolved.mailboxUrl).toBe(`${agent}/mailbox`);
-    expect(resolved.answersUrl).toBe(`${agent}/mailbox/answers`);
-    expect(resolved.answersAckUrl).toBe(`${agent}/mailbox/answers/ack`);
+    expect(resolved.inboxUrl).toBe(`${agent}/inbox`);
+    expect(resolved.inboxAckUrl).toBe(`${agent}/inbox/ack`);
     expect(resolved.presenceUrl).toBe(`${agent}/presence`);
     expect(resolved.fingerprint).toBe(original.fingerprint);
   });

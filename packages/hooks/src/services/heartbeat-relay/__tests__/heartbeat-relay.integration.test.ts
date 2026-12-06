@@ -242,14 +242,14 @@ describe('OutboxHeartbeatRelay mailbox delivery stand-down', () => {
 describe('OutboxHeartbeatRelay answers', () => {
   it('writes an answer to the inbox, acknowledges it, closes the question and then exits', async () => {
     const answerFile = await RelayFixture.openQuestion();
-    ingest.answers = [RelayFixture.answer()];
+    ingest.inboxRoute.answers = [RelayFixture.answer()];
 
     expect(await TestRelay.run()).toBe('drained');
 
     expect(
       JSON.parse(await readFile(answerFile, 'utf8')).payload,
     ).toMatchObject({ questionId: RelayFixture.QUESTION, outcome: 'answered' });
-    expect(ingest.ackBatches).toEqual([[RelayFixture.QUESTION]]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([[RelayFixture.QUESTION]]);
     expect(await RelayFixture.openQuestions()).toEqual([]);
   });
 });
@@ -261,14 +261,14 @@ describe('OutboxHeartbeatRelay idle exit with an open question', () => {
     const running = TestRelay.start();
     await FakeTimers.fire(running, 40);
     expect(await TestRelay.exists(state.config.relayPidPath)).toBe(true);
-    expect(ingest.answerPolls).toBeGreaterThan(0);
+    expect(ingest.inboxRoute.polls).toBeGreaterThan(0);
     expect(await TestRelay.exists(answerFile)).toBe(false);
 
-    ingest.answers = [RelayFixture.answer()];
+    ingest.inboxRoute.answers = [RelayFixture.answer()];
 
     expect(await FakeTimers.runUntil(running)).toBe('drained');
     expect(await TestRelay.exists(answerFile)).toBe(true);
-    expect(ingest.acked).toEqual([RelayFixture.QUESTION]);
+    expect(ingest.inboxRoute.acked).toEqual([RelayFixture.QUESTION]);
   });
 
   it('does not exit idle while only an acknowledgement is owed, and exits once it is confirmed', async () => {
@@ -291,7 +291,7 @@ describe('OutboxHeartbeatRelay idle exit with an open question', () => {
     expect(await FakeTimers.runUntil(first)).toBe('deferred');
     await state.uninstallBenchService();
     expect(await RelayFixture.openQuestions()).toEqual([RelayFixture.QUESTION]);
-    ingest.answers = [RelayFixture.answer()];
+    ingest.inboxRoute.answers = [RelayFixture.answer()];
 
     expect(await TestRelay.run()).toBe('drained');
 
@@ -337,7 +337,7 @@ describe('OutboxHeartbeatRelay presence', () => {
     await FakeTimers.fire(running, 20);
     expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
 
-    ingest.answers = [RelayFixture.answer()];
+    ingest.inboxRoute.answers = [RelayFixture.answer()];
     expect(await FakeTimers.runUntil(running)).toBe('drained');
   });
 
@@ -345,7 +345,7 @@ describe('OutboxHeartbeatRelay presence', () => {
     expect(await TestRelay.run()).toBe('drained');
 
     expect(ingest.presenceRoute.requests.length).toBeGreaterThan(0);
-    expect(ingest.answerPolls).toBe(0);
+    expect(ingest.inboxRoute.polls).toBe(0);
     expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
   });
 });

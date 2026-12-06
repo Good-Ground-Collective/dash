@@ -6,11 +6,13 @@ import { z } from 'zod';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import {
+  MailboxContentMissingError,
   MailboxEnvelopeRejectedError,
   MailboxRequestTooLargeError,
   OversizedMailboxFileError,
   UnreadableMailboxFileError,
 } from '#src/errors.js';
+import type { ArtifactUploader } from '#src/services/artifact-uploader/mailbox-artifact-uploader.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
@@ -22,6 +24,7 @@ const mailboxDeliveryPropsSchema = z.object({
   mailbox: z.instanceof(MissionControlMailbox),
   log: z.custom<HookLog>(),
   openQuestions: z.custom<OpenQuestions>(),
+  uploader: z.custom<ArtifactUploader>(),
   batchSize: z.int().positive().max(100).default(100),
 });
 
@@ -43,12 +46,18 @@ interface WaitingEnvelope {
  * alone is renamed aside and logged like an unreadable file, so the envelopes batched with it still go.
  * A taken `agent.question` opens its question and a taken `agent.answer` closes it, recorded before
  * the files are deleted so a crash in between sends the batch again and records it again.
+ * Before a batch is posted, the content its `agent.artifact` envelopes name is uploaded (see
+ * `ArtifactUploader`); an envelope whose content can't be uploaded is answered with a rejection in its
+ * session's inbox and deleted. When Mission Control answers 409 for content or artifacts it lacks, it
+ * throws after forgetting the hashes it was believed to hold, every file stays, and the next pass
+ * checks and uploads again.
  */
 export class MailboxDelivery {
   private readonly config: HooksConfig;
   private readonly mailbox: MissionControlMailbox;
   private readonly log: HookLog;
   private readonly openQuestions: OpenQuestions;
+  private readonly uploader: ArtifactUploader;
   private readonly batchSize: number;
   private readonly stuck = new Set<string>();
 
@@ -59,6 +68,7 @@ export class MailboxDelivery {
     this.mailbox = valid.mailbox;
     this.log = valid.log;
     this.openQuestions = valid.openQuestions;
+    this.uploader = valid.uploader;
     this.batchSize = valid.batchSize;
   }
 
@@ -67,16 +77,37 @@ export class MailboxDelivery {
     const { waiting, setAside } = await this.readWaiting();
 
     let progressed = setAside > 0;
+    const handled: string[] = [];
     for (let from = 0; from < waiting.length; from += this.batchSize) {
-      await this.sendBatch(waiting.slice(from, from + this.batchSize));
+      const batch = waiting.slice(from, from + this.batchSize);
+      const rejected = await this.uploader.prepare(batch);
+      const sendable = batch.filter(({ file }) => !rejected.has(file));
+
+      if (sendable.length > 0) {
+        await this.sendBatch(sendable);
+      }
+      handled.push(...batch.map(({ file }) => file));
       progressed = true;
     }
+    await this.sweepContent(handled);
     return progressed;
   }
 
-  /** Whether any envelope file is waiting in any session's outbox. */
+  /** Whether any envelope file is waiting in any session's outbox, or any artifact content is waiting to upload. */
   async hasUndelivered(): Promise<boolean> {
-    return (await this.waitingFiles()).length > 0;
+    return (
+      (await this.waitingFiles()).length > 0 ||
+      (await this.uploader.hasWaiting())
+    );
+  }
+
+  /** Content whose envelopes are gone is deleted; failing to is logged and never holds up delivery. */
+  private async sweepContent(files: string[]): Promise<void> {
+    try {
+      await this.uploader.sweep(files);
+    } catch (cause) {
+      this.log.failure({ event: 'relay', cause, now: new Date() });
+    }
   }
 
   private async waitingFiles(): Promise<string[]> {
@@ -170,6 +201,9 @@ export class MailboxDelivery {
     try {
       await this.sendWhole(batch);
     } catch (cause) {
+      if (cause instanceof MailboxContentMissingError) {
+        await this.uploader.forget(cause.hashes);
+      }
       if (!(cause instanceof MailboxRequestTooLargeError)) {
         throw cause;
       }

@@ -302,25 +302,60 @@ export class UnreadableAnswerError extends Error {
   }
 }
 
-/** An answer Mission Control handed over that is not a valid `agent.answer`. The relay acknowledges it when it can name the question, so it is not handed over again. */
-export class InvalidAnswerError extends Error {
-  override name = 'InvalidAnswerError';
+/** An inbox item Mission Control handed over that is not a valid answer, `artifact.status` or `artifact.comment`. The relay acknowledges it when it can name its id, so it is not handed over again. */
+export class InvalidInboxItemError extends Error {
+  override name = 'InvalidInboxItemError';
 
-  constructor(props: { questionId: string | undefined; issues: string[] }) {
+  constructor(props: { ackId: string | undefined; issues: string[] }) {
     super(
-      `Mission Control sent an invalid answer${props.questionId === undefined ? '' : ` for question ${props.questionId}`}: ${props.issues.join('; ')}`,
+      `Mission Control sent an invalid inbox item${props.ackId === undefined ? '' : ` ${props.ackId}`}: ${props.issues.join('; ')}`,
     );
   }
 }
 
-/** An answer arrived for a session whose mailbox folder no longer exists. The relay acknowledges it and writes nothing. */
-export class AnswerSessionGoneError extends Error {
-  override name = 'AnswerSessionGoneError';
+/** An inbox item arrived for a session whose mailbox folder no longer exists. The relay acknowledges it and writes nothing. */
+export class InboxSessionGoneError extends Error {
+  override name = 'InboxSessionGoneError';
 
-  constructor(props: { questionId: string; sessionId: string }) {
+  constructor(props: { fileName: string; sessionId: string }) {
     super(
-      `Answer to question ${props.questionId} dropped: session ${props.sessionId} has no mailbox folder any more`,
+      `Inbox file ${props.fileName} dropped: session ${props.sessionId} has no mailbox folder any more`,
     );
+  }
+}
+
+/** An inbox item whose file name or session does not fit its envelope, so writing it could put a file where no reader looks. The relay acknowledges it and writes nothing. */
+export class UnexpectedInboxFileError extends Error {
+  override name = 'UnexpectedInboxFileError';
+
+  constructor(props: { fileName: string; sessionId: string; detail: string }) {
+    super(
+      `Inbox file ${JSON.stringify(props.fileName)} for session ${JSON.stringify(props.sessionId)} dropped: ${props.detail}`,
+    );
+  }
+}
+
+/** Mission Control answered 409 to a mailbox request: an envelope names artifact content or an artifact it does not hold yet. The relay keeps every file and sends the batch again. */
+export class MailboxContentMissingError extends Error {
+  override name = 'MailboxContentMissingError';
+  readonly hashes: string[];
+  readonly artifactIds: string[];
+
+  constructor(props: { hashes: string[]; artifactIds: string[] }) {
+    super(
+      `Mission Control lacks content (${props.hashes.length} hashes) or artifacts (${props.artifactIds.length}) the batch names; keeping the files to send again`,
+    );
+    this.hashes = props.hashes;
+    this.artifactIds = props.artifactIds;
+  }
+}
+
+/** An `agent.artifact` that cannot be delivered: its content is missing locally or Mission Control refused it. The relay writes the reason into the session's inbox as an `artifact.status` and deletes the envelope. */
+export class ArtifactRejectedError extends Error {
+  override name = 'ArtifactRejectedError';
+
+  constructor(props: { file: string; code: string; message: string }) {
+    super(`${props.file} rejected as ${props.code}: ${props.message}`);
   }
 }
 

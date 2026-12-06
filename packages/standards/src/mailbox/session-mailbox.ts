@@ -7,6 +7,7 @@ import {
 } from '#src/mailbox/session-mailbox-props.js';
 
 const fileIdPattern = /^[\w-]+$/;
+const sha256Pattern = /^[0-9a-f]{64}$/;
 
 /** Where one session's mailbox lives: `outbox/` carries messages from the agent to Dash, `inbox/` carries answers back. */
 export class SessionMailbox {
@@ -35,6 +36,11 @@ export class SessionMailbox {
     return path.join(this.sessionDirectory, 'inbox');
   }
 
+  /** The folder holding the content files an `agent.artifact` references, beside `outbox/` so forwarders globbing `outbox/*.json` never see them. */
+  get artifactsDirectory(): string {
+    return path.join(this.sessionDirectory, 'artifacts');
+  }
+
   get sessionDescriptorFile(): string {
     return path.join(this.sessionDirectory, 'session.json');
   }
@@ -61,6 +67,39 @@ export class SessionMailbox {
       this.inboxDirectory,
       `${SessionMailbox.fileId(envelopeId)}.stop.json`,
     );
+  }
+
+  /** The file holding the `artifact.comment` with this envelope ID. */
+  commentFile(envelopeId: string): string {
+    return path.join(
+      this.inboxDirectory,
+      `${SessionMailbox.fileId(envelopeId)}.comment.json`,
+    );
+  }
+
+  /** The file holding the verdict on one version of an artifact; a later verdict for the same version replaces it. */
+  statusFile(artifactId: string, version: number): string {
+    if (!Number.isInteger(version) || version < 1) {
+      throw new MailboxPathError(
+        `An artifact version is a positive integer: ${String(version)}`,
+      );
+    }
+
+    return path.join(
+      this.inboxDirectory,
+      `${SessionMailbox.fileId(artifactId)}.v${version}.status.json`,
+    );
+  }
+
+  /** The content file named by this lowercase hex digest. */
+  artifactFile(sha256: string): string {
+    if (!sha256Pattern.test(sha256)) {
+      throw new MailboxPathError(
+        `An artifact content file is named by 64 lowercase hex characters: ${JSON.stringify(sha256)}`,
+      );
+    }
+
+    return path.join(this.artifactsDirectory, sha256);
   }
 
   /**

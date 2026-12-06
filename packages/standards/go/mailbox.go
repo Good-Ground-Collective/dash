@@ -17,6 +17,7 @@ var ErrInvalidMailboxID = errors.New("invalid mailbox id")
 var (
 	unsafeStemCharacters = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 	fileIDPattern        = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	sha256Pattern        = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 // MailboxRoot finds the folder all sessions' mailboxes sit in: an absolute
@@ -80,6 +81,45 @@ func StopFile(sessionDirectory, envelopeID string) (string, error) {
 	}
 
 	return filepath.Join(sessionDirectory, "inbox", envelopeID+".stop.json"), nil
+}
+
+// CommentFile is the file holding the artifact.comment with this envelope ID,
+// which Dash writes for the agent to read.
+func CommentFile(sessionDirectory, envelopeID string) (string, error) {
+	if !fileIDPattern.MatchString(envelopeID) {
+		return "", fmt.Errorf("%w: envelope id %q", ErrInvalidMailboxID, envelopeID)
+	}
+
+	return filepath.Join(sessionDirectory, "inbox", envelopeID+".comment.json"), nil
+}
+
+// StatusFile is the file holding the verdict on one version of an artifact,
+// which Dash writes for the agent to read. A later verdict for the same version
+// replaces it.
+func StatusFile(sessionDirectory, artifactID string, version int) (string, error) {
+	if !fileIDPattern.MatchString(artifactID) {
+		return "", fmt.Errorf("%w: artifact id %q", ErrInvalidMailboxID, artifactID)
+	}
+	if version < 1 {
+		return "", fmt.Errorf("%w: artifact version %d", ErrInvalidMailboxID, version)
+	}
+
+	return filepath.Join(sessionDirectory, "inbox", fmt.Sprintf("%s.v%d.status.json", artifactID, version)), nil
+}
+
+// ArtifactsDirectory is the folder holding the content files an agent.artifact
+// references.
+func ArtifactsDirectory(sessionDirectory string) string {
+	return filepath.Join(sessionDirectory, "artifacts")
+}
+
+// ArtifactFile is the content file named by this lowercase hex SHA-256.
+func ArtifactFile(sessionDirectory, sha256 string) (string, error) {
+	if !sha256Pattern.MatchString(sha256) {
+		return "", fmt.Errorf("%w: sha256 %q", ErrInvalidMailboxID, sha256)
+	}
+
+	return filepath.Join(ArtifactsDirectory(sessionDirectory), sha256), nil
 }
 
 // SessionDescriptorFile is the optional session.json naming the session's role.

@@ -8,6 +8,8 @@ import { text } from 'node:stream/consumers';
 
 import { z } from 'zod';
 
+import { FakeArtifactsRoute } from '#src/__tests__/support/fake-artifacts/fake-artifacts-route.js';
+import { FakeInboxRoute } from '#src/__tests__/support/fake-inbox/fake-inbox-route.js';
 import { FakeMissionsRoute } from '#src/__tests__/support/fake-missions/fake-missions-route.js';
 import { FakePresenceRoute } from '#src/__tests__/support/fake-presence/fake-presence-route.js';
 import { FakeStopsRoute } from '#src/__tests__/support/fake-stops/fake-stops-route.js';
@@ -23,12 +25,6 @@ const batchSchema = z.object({
 const mailboxBodySchema = z.object({
   messages: z.array(z.looseObject({ id: z.string() })),
 });
-
-const namedAnswerSchema = z.looseObject({
-  payload: z.looseObject({ questionId: z.string() }),
-});
-
-const ackBodySchema = z.object({ questionIds: z.array(z.string()) });
 
 const addressSchema = z.looseObject({ port: z.int().positive() });
 
@@ -46,18 +42,19 @@ export class FakeIngest {
   readonly mailboxIds: string[] = [];
   readonly mailboxBatchSizes: number[] = [];
   readonly invalidMailboxIds = new Map<string, string>();
-  readonly acked: string[] = [];
-  readonly ackBatches: string[][] = [];
   readonly presenceRoute = new FakePresenceRoute();
   readonly missionsRoute = new FakeMissionsRoute();
   readonly stopsRoute = new FakeStopsRoute();
+  readonly inboxRoute = new FakeInboxRoute();
+  /** What Mission Control was asked, in order: `head:<sha>`, `put:<sha>` and `post:<envelope id>,...`. */
+  readonly events: string[] = [];
+  readonly artifactsRoute = new FakeArtifactsRoute(this.events);
+  /** While set, the mailbox route answers 409 as it does for content or artifacts it lacks. */
+  mailboxMissing: { hashes: string[]; artifactIds: string[] } | undefined;
   mailboxStatus: number | undefined;
   /** Mailbox requests with a body over this many bytes get a 413, as Mission Control's body limit does. */
   mailboxBodyLimit: number | undefined;
   oversizedMailboxRequests = 0;
-  answersStatus: number | undefined;
-  answers: object[] = [];
-  answerPolls = 0;
   mode: FakeIngestMode = 'up';
   refusalStatus: 401 | 403 = 401;
   requests = 0;
@@ -163,20 +160,12 @@ export class FakeIngest {
       );
       return;
     }
-    if (request.url === `${base}/mailbox/answers`) {
-      this.handleAnswers(request, response);
-      return;
-    }
     this.requests += 1;
     if (this.gate !== undefined) {
       this.requestHeld?.();
       await this.gate;
     }
     const raw = JSON.parse(await text(request));
-    if (request.url === `${base}/mailbox/answers/ack`) {
-      this.handleAck(request, response, ackBodySchema.parse(raw));
-      return;
-    }
     if (request.url === `/api/agents/${FakeIngest.REPORTER}/mailbox`) {
       this.handleMailbox(request, response, mailboxBodySchema.parse(raw));
       return;
@@ -215,8 +204,14 @@ export class FakeIngest {
     if (url === `${base}/presence`) {
       return this.presenceRoute;
     }
+    if (url === `${base}/inbox` || url === `${base}/inbox/ack`) {
+      return this.inboxRoute;
+    }
     if (url === `${base}/missions`) {
       return this.missionsRoute;
+    }
+    if (url?.startsWith(`${base}/artifacts/`) === true) {
+      return this.artifactsRoute;
     }
     return stops.includes(url ?? '') ? this.stopsRoute : undefined;
   }
@@ -241,46 +236,6 @@ export class FakeIngest {
     return true;
   }
 
-  private authorize(request: IncomingMessage, response: ServerResponse) {
-    return this.authenticate(request, response, this.answersStatus);
-  }
-
-  private handleAnswers(
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): void {
-    this.answerPolls += 1;
-    if (!this.authorize(request, response)) {
-      return;
-    }
-    const pending = this.answers.filter((answer) => {
-      const named = namedAnswerSchema.safeParse(answer);
-      return !(
-        named.success && this.acked.includes(named.data.payload.questionId)
-      );
-    });
-    response
-      .writeHead(200, { 'content-type': 'application/json' })
-      .end(JSON.stringify({ answers: pending }));
-  }
-
-  private handleAck(
-    request: IncomingMessage,
-    response: ServerResponse,
-    body: z.output<typeof ackBodySchema>,
-  ): void {
-    if (!this.authorize(request, response)) {
-      return;
-    }
-    this.ackBatches.push(body.questionIds);
-    const delivered = body.questionIds.filter((id) => !this.acked.includes(id));
-    const ignoredIds = body.questionIds.filter((id) => this.acked.includes(id));
-    this.acked.push(...delivered);
-    response
-      .writeHead(200, { 'content-type': 'application/json' })
-      .end(JSON.stringify({ delivered, ignoredIds }));
-  }
-
   private handleMailbox(
     request: IncomingMessage,
     response: ServerResponse,
@@ -302,6 +257,19 @@ export class FakeIngest {
     }
 
     const { messages } = body;
+    this.events.push(`post:${messages.map(({ id }) => id).join(',')}`);
+    if (this.mailboxMissing !== undefined) {
+      response.writeHead(409, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          statusCode: 409,
+          code: 'ARTIFACT_CONTENT_MISSING',
+          error: 'Conflict',
+          message: 'content missing',
+          ...this.mailboxMissing,
+        }),
+      );
+      return;
+    }
     this.mailboxBatchSizes.push(messages.length);
     const results = messages.map(({ id }) => {
       const reason = this.invalidMailboxIds.get(id);

@@ -18,7 +18,10 @@ import {
   type StopPoller,
 } from '#src/services/stop-poller/stop-poller.js';
 import { MailboxPass } from '#src/services/heartbeat-relay/mailbox-pass.js';
+import { MailboxArtifactUploader } from '#src/services/artifact-uploader/mailbox-artifact-uploader.js';
+import { FileConfirmedArtifacts } from '#src/services/confirmed-artifacts/confirmed-artifacts.js';
 import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
+import { MissionControlArtifacts } from '#src/services/mission-control-artifacts/mission-control-artifacts.js';
 import { MissionControlIngest } from '#src/services/mission-control-ingest/mission-control-ingest.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
@@ -129,6 +132,17 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       mailbox,
       log: this.log,
       openQuestions: this.openQuestions,
+      uploader: new MailboxArtifactUploader({
+        config: valid.config,
+        artifacts: new MissionControlArtifacts({
+          config: valid.relayConfig,
+          resolver,
+        }),
+        confirmed: new FileConfirmedArtifacts({
+          filePath: valid.config.confirmedArtifactsPath,
+        }),
+        log: this.log,
+      }),
     });
     this.answerPoller = new MailboxAnswerPoller({
       config: valid.config,

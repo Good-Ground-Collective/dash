@@ -58,10 +58,9 @@ class PollerFixture {
   }
 
   static loseNextAck(reason: string): void {
-    vi.spyOn(
-      MissionControlMailbox.prototype,
-      'ackAnswers',
-    ).mockRejectedValueOnce(new Error(reason));
+    vi.spyOn(MissionControlMailbox.prototype, 'ackInbox').mockRejectedValueOnce(
+      new Error(reason),
+    );
   }
 
   static poller(
@@ -86,12 +85,12 @@ describe('MailboxAnswerPoller writing', () => {
   it('reports nothing handled when no answer is waiting', async () => {
     expect(await PollerFixture.poller().pollOnce()).toBe(false);
 
-    expect(ingest.ackBatches).toEqual([]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([]);
   });
 
   it('writes the answer under its question id with mode 0600 and no temporary file left, then acknowledges it', async () => {
     const mailbox = await state.createSession(PollerFixture.SESSION);
-    ingest.answers = [PollerFixture.answer()];
+    ingest.inboxRoute.answers = [PollerFixture.answer()];
 
     expect(await PollerFixture.poller().pollOnce()).toBe(true);
 
@@ -101,18 +100,18 @@ describe('MailboxAnswerPoller writing', () => {
     expect(await readdir(mailbox.inboxDirectory)).toEqual([
       `${PollerFixture.QUESTION}.answer.json`,
     ]);
-    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([[PollerFixture.QUESTION]]);
     expect(openQuestions.size).toBe(0);
   });
 
   it('does not acknowledge an answer whose file could not be written, and writes it on a later poll', async () => {
     const mailbox = await state.createSession(PollerFixture.SESSION);
     await writeFile(mailbox.inboxDirectory, 'not a directory');
-    ingest.answers = [PollerFixture.answer()];
+    ingest.inboxRoute.answers = [PollerFixture.answer()];
 
     await PollerFixture.poller().pollOnce();
 
-    expect(ingest.ackBatches).toEqual([]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([]);
     expect(openQuestions.size).toBe(1);
 
     await rm(mailbox.inboxDirectory);
@@ -121,20 +120,20 @@ describe('MailboxAnswerPoller writing', () => {
     expect(
       await TestRelay.exists(mailbox.answerFile(PollerFixture.QUESTION)),
     ).toBe(true);
-    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([[PollerFixture.QUESTION]]);
   });
 });
 
 describe('MailboxAnswerPoller redelivery', () => {
   it('writes the same file again when the answer is handed over after a crash between write and acknowledgement', async () => {
     const mailbox = await state.createSession(PollerFixture.SESSION);
-    ingest.answers = [PollerFixture.answer()];
+    ingest.inboxRoute.answers = [PollerFixture.answer()];
     await PollerFixture.poller().pollOnce();
     const written = await readFile(
       mailbox.answerFile(PollerFixture.QUESTION),
       'utf8',
     );
-    ingest.acked.length = 0;
+    ingest.inboxRoute.acked.length = 0;
     await rm(mailbox.answerFile(PollerFixture.QUESTION));
 
     await PollerFixture.poller().pollOnce();
@@ -142,7 +141,7 @@ describe('MailboxAnswerPoller redelivery', () => {
     expect(
       await readFile(mailbox.answerFile(PollerFixture.QUESTION), 'utf8'),
     ).toBe(written);
-    expect(ingest.ackBatches).toEqual([
+    expect(ingest.inboxRoute.ackBatches).toEqual([
       [PollerFixture.QUESTION],
       [PollerFixture.QUESTION],
     ]);
@@ -155,54 +154,57 @@ describe('MailboxAnswerPoller redelivery', () => {
       mailbox.answerFile(PollerFixture.QUESTION),
       'written earlier',
     );
-    ingest.answers = [PollerFixture.answer()];
+    ingest.inboxRoute.answers = [PollerFixture.answer()];
 
     await PollerFixture.poller().pollOnce();
 
     expect(
       await readFile(mailbox.answerFile(PollerFixture.QUESTION), 'utf8'),
     ).toBe('written earlier');
-    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([[PollerFixture.QUESTION]]);
   });
 });
 
 describe('MailboxAnswerPoller answers it cannot deliver', () => {
   it('acknowledges and logs an answer whose session folder is gone, writing nothing', async () => {
-    ingest.answers = [PollerFixture.answer()];
+    ingest.inboxRoute.answers = [PollerFixture.answer()];
 
     await PollerFixture.poller().pollOnce();
 
     expect(await TestRelay.exists(state.config.mailboxRoot)).toBe(false);
-    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([[PollerFixture.QUESTION]]);
     expect(openQuestions.size).toBe(0);
-    expect(await state.relayLog()).toContain('AnswerSessionGoneError');
+    expect(await state.relayLog()).toContain('InboxSessionGoneError');
   });
 
   it('logs an invalid answer, acknowledges it when it names its question, and handles the valid ones around it', async () => {
     const mailbox = await state.createSession(PollerFixture.SESSION);
-    ingest.answers = [
-      { payload: { questionId: PollerFixture.QUESTION, outcome: 'maybe' } },
+    ingest.inboxRoute.answers = [
+      {
+        kind: 'agent.answer',
+        payload: { questionId: PollerFixture.QUESTION, outcome: 'maybe' },
+      },
       PollerFixture.answer(PollerFixture.OTHER_QUESTION),
     ];
 
     await PollerFixture.poller().pollOnce();
 
-    expect(ingest.ackBatches).toEqual([
+    expect(ingest.inboxRoute.ackBatches).toEqual([
       [PollerFixture.QUESTION, PollerFixture.OTHER_QUESTION],
     ]);
     expect(await readdir(mailbox.inboxDirectory)).toEqual([
       `${PollerFixture.OTHER_QUESTION}.answer.json`,
     ]);
-    expect(await state.relayLog()).toContain('InvalidAnswerError');
+    expect(await state.relayLog()).toContain('InvalidInboxItemError');
   });
 
   it('only logs an invalid answer that names no question, since it cannot be acknowledged', async () => {
-    ingest.answers = [{ payload: {} }];
+    ingest.inboxRoute.answers = [{ payload: {} }];
 
     expect(await PollerFixture.poller().pollOnce()).toBe(true);
 
-    expect(ingest.ackBatches).toEqual([]);
-    expect(await state.relayLog()).toContain('InvalidAnswerError');
+    expect(ingest.inboxRoute.ackBatches).toEqual([]);
+    expect(await state.relayLog()).toContain('InvalidInboxItemError');
   });
 
   it('throws the refused-key error on a 403', async () => {
@@ -230,14 +232,14 @@ describe.skipIf(process.getuid?.() === 0)(
 
     it('leaves the answer unacknowledged when the session folder cannot be checked, and delivers it once the error clears', async () => {
       const mailbox = await state.createSession(PollerFixture.SESSION);
-      ingest.answers = [PollerFixture.answer()];
+      ingest.inboxRoute.answers = [PollerFixture.answer()];
 
       await locked(state.config.mailboxRoot, async () => {
-        expect(ingest.ackBatches).toEqual([]);
+        expect(ingest.inboxRoute.ackBatches).toEqual([]);
         expect(openQuestions.size).toBe(1);
         expect(openQuestions.pendingAckSize).toBe(0);
         expect(await state.relayLog()).toContain('EACCES');
-        expect(await state.relayLog()).not.toContain('AnswerSessionGoneError');
+        expect(await state.relayLog()).not.toContain('InboxSessionGoneError');
       });
       expect(await readdir(mailbox.sessionDirectory)).not.toContain('inbox');
 
@@ -246,23 +248,23 @@ describe.skipIf(process.getuid?.() === 0)(
       expect(
         await readFile(mailbox.answerFile(PollerFixture.QUESTION), 'utf8'),
       ).toBe(AnswerFiles.ANSWER);
-      expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+      expect(ingest.inboxRoute.ackBatches).toEqual([[PollerFixture.QUESTION]]);
     });
 
     it('treats an existing-answer check that fails as a write failure, not as absent', async () => {
       const mailbox = await state.createSession(PollerFixture.SESSION);
       await mkdir(mailbox.inboxDirectory, { recursive: true });
-      ingest.answers = [PollerFixture.answer()];
+      ingest.inboxRoute.answers = [PollerFixture.answer()];
 
       await locked(mailbox.inboxDirectory, async () => {
-        expect(ingest.ackBatches).toEqual([]);
+        expect(ingest.inboxRoute.ackBatches).toEqual([]);
         expect(openQuestions.size).toBe(1);
         expect(await state.relayLog()).toContain('EACCES');
       });
 
       await PollerFixture.poller().pollOnce();
 
-      expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+      expect(ingest.inboxRoute.ackBatches).toEqual([[PollerFixture.QUESTION]]);
     });
   },
 );
@@ -270,7 +272,7 @@ describe.skipIf(process.getuid?.() === 0)(
 describe('MailboxAnswerPoller a lost acknowledgement', () => {
   it('saves the id as pending before acknowledging, then repeats a lost acknowledgement without any answer to fetch', async () => {
     const mailbox = await state.createSession(PollerFixture.SESSION);
-    ingest.answers = [PollerFixture.answer()];
+    ingest.inboxRoute.answers = [PollerFixture.answer()];
     PollerFixture.loseNextAck('reply lost');
 
     await expect(PollerFixture.poller().pollOnce()).rejects.toThrow(
@@ -285,12 +287,12 @@ describe('MailboxAnswerPoller a lost acknowledgement', () => {
       pendingAckIds: [PollerFixture.QUESTION],
       openedAtMs: {},
     });
-    ingest.answers = [];
-    ingest.acked.push(PollerFixture.QUESTION);
+    ingest.inboxRoute.answers = [];
+    ingest.inboxRoute.acked.push(PollerFixture.QUESTION);
 
     expect(await PollerFixture.poller().pollOnce()).toBe(true);
 
-    expect(ingest.ackBatches).toEqual([[PollerFixture.QUESTION]]);
+    expect(ingest.inboxRoute.ackBatches).toEqual([[PollerFixture.QUESTION]]);
     expect(openQuestions.size + openQuestions.pendingAckSize).toBe(0);
     expect(await PollerFixture.stored()).toEqual({
       questionIds: [],
@@ -303,10 +305,10 @@ describe('MailboxAnswerPoller a lost acknowledgement', () => {
 describe('MailboxAnswerPoller owed acknowledgements', () => {
   it('acknowledges after a restart what was pending when the relay died between the save and the acknowledgement', async () => {
     await state.createSession(PollerFixture.SESSION);
-    ingest.answers = [PollerFixture.answer()];
+    ingest.inboxRoute.answers = [PollerFixture.answer()];
     PollerFixture.loseNextAck('killed');
     await expect(PollerFixture.poller().pollOnce()).rejects.toThrow('killed');
-    ingest.answers = [];
+    ingest.inboxRoute.answers = [];
     const restarted = new FileOpenQuestions({
       filePath: state.config.openQuestionsPath,
     });
@@ -315,13 +317,13 @@ describe('MailboxAnswerPoller owed acknowledgements', () => {
 
     expect(await PollerFixture.poller(restarted).pollOnce()).toBe(true);
 
-    expect(ingest.acked).toEqual([PollerFixture.QUESTION]);
+    expect(ingest.inboxRoute.acked).toEqual([PollerFixture.QUESTION]);
     expect(restarted.pendingAckSize).toBe(0);
   });
 
   it('acknowledges what is owed even when fetching the answers fails', async () => {
     openQuestions.moveToPendingAck(PollerFixture.QUESTION);
-    vi.spyOn(MissionControlMailbox.prototype, 'fetchAnswers').mockRejectedValue(
+    vi.spyOn(MissionControlMailbox.prototype, 'fetchInbox').mockRejectedValue(
       new Error('fetch down'),
     );
 
@@ -329,7 +331,7 @@ describe('MailboxAnswerPoller owed acknowledgements', () => {
       'fetch down',
     );
 
-    expect(ingest.acked).toEqual([PollerFixture.QUESTION]);
+    expect(ingest.inboxRoute.acked).toEqual([PollerFixture.QUESTION]);
     expect(openQuestions.pendingAckSize).toBe(0);
   });
 
@@ -343,7 +345,9 @@ describe('MailboxAnswerPoller owed acknowledgements', () => {
 
     await PollerFixture.poller().pollOnce();
 
-    expect(ingest.ackBatches.map((batch) => batch.length)).toEqual([100, 1]);
+    expect(ingest.inboxRoute.ackBatches.map((batch) => batch.length)).toEqual([
+      100, 1,
+    ]);
     expect(openQuestions.pendingAckSize).toBe(0);
   });
 });

@@ -42,7 +42,7 @@ describe('OutboxHeartbeatRelay expiring questions nobody waits on', () => {
 
     expect(await TestRelay.run()).toBe('drained');
 
-    expect(ingest.answerPolls).toBe(0);
+    expect(ingest.inboxRoute.polls).toBe(0);
     expect(await RelayFixture.openQuestions()).toEqual([]);
     expect(await state.relayLog()).toContain(
       `OpenQuestionExpiredError: Question ${RelayFixture.QUESTION} dropped`,
@@ -75,11 +75,11 @@ describe('OutboxHeartbeatRelay expiring questions nobody waits on', () => {
     expect(await RelayFixture.openQuestions()).toEqual([otherQuestion]);
     expect(await TestRelay.exists(answerFile)).toBe(false);
 
-    ingest.answers = [RelayFixture.answer()];
+    ingest.inboxRoute.answers = [RelayFixture.answer()];
     await FakeTimers.fire(running, 6);
 
     expect(await TestRelay.exists(answerFile)).toBe(true);
-    expect(ingest.acked).toEqual([RelayFixture.QUESTION]);
+    expect(ingest.inboxRoute.acked).toEqual([RelayFixture.QUESTION]);
 
     await state.installBenchService();
     expect(await FakeTimers.runUntil(running)).toBe('deferred');
