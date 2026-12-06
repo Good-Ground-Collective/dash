@@ -27,10 +27,35 @@ const deferredQuestionSchema = z
     })),
   }));
 
+const exitCodeSchema = z.number().optional().catch(undefined);
+const flagSchema = z.boolean().optional().catch(undefined);
+
 const askedQuestionSchema = z.union([
   blockingQuestionSchema,
   deferredQuestionSchema,
 ]);
+
+class ToolOutcome {
+  /** Whether a tool response reports a non-zero exit code or an error flag; absent fields mean it did not. */
+  static failed(
+    response:
+      | {
+          exit_code?: number | undefined;
+          exitCode?: number | undefined;
+          is_error?: boolean | undefined;
+          isError?: boolean | undefined;
+        }
+      | undefined,
+  ): boolean {
+    const exitCode = response?.exit_code ?? response?.exitCode;
+
+    return (
+      (exitCode !== undefined && exitCode !== 0) ||
+      response?.is_error === true ||
+      response?.isError === true
+    );
+  }
+}
 
 /**
  * The JSON a Claude Code or Codex hook receives on stdin, across every event dash-hooks handles.
@@ -64,7 +89,14 @@ export const hookInputSchema = z
     error: textSchema,
     error_details: textSchema,
     tool_response: z
-      .looseObject({ status: textSchema, agentId: textSchema })
+      .looseObject({
+        status: textSchema,
+        agentId: textSchema,
+        exit_code: exitCodeSchema,
+        exitCode: exitCodeSchema,
+        is_error: flagSchema,
+        isError: flagSchema,
+      })
       .optional()
       .catch(undefined),
     background_tasks: z.array(z.unknown()).optional().catch(undefined),
@@ -89,6 +121,7 @@ export const hookInputSchema = z
     error: input.error,
     errorDetails: input.error_details,
     toolResponseStatus: input.tool_response?.status,
+    toolFailed: ToolOutcome.failed(input.tool_response),
     launchedAgentId: input.tool_response?.agentId,
     backgroundTaskCount: input.background_tasks?.length,
   }));
