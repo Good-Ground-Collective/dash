@@ -28,10 +28,17 @@ const serviceOptions = [
   'apparmor=dash-artifact-renderer',
 ];
 
-/** Launches the image's Chromium once, sandbox on, and prints why it could not start. */
+/** Prints the process's AppArmor label, no-new-privileges, seccomp mode and capabilities, whether a plain user namespace can be made, and then launches the image's Chromium once, sandbox on, with its own logging, and prints why it could not start. */
 const launchProbe = `
+const { readFileSync } = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const read = (file) => { try { return readFileSync(file, 'utf8').trim(); } catch (error) { return String(error); } };
+console.log('apparmor label: ' + read('/proc/self/attr/current'));
+console.log(read('/proc/self/status').split('\\n').filter((line) => /^(NoNewPrivs|Seccomp|Cap(Inh|Prm|Eff|Bnd|Amb))/.test(line)).join('\\n'));
+const unshare = spawnSync('unshare', ['--user', '--map-root-user', 'true'], { encoding: 'utf8' });
+console.log('unshare --user: status ' + unshare.status + ' ' + (unshare.error ? String(unshare.error) : unshare.stderr.trim()));
 import('playwright-core').then(({ chromium }) =>
-  chromium.launch({ chromiumSandbox: true }).then(
+  chromium.launch({ chromiumSandbox: true, args: ['--enable-logging=stderr', '--v=1'] }).then(
     (browser) => browser.close().then(() => console.log('Chromium started')),
     (error) => { console.error(String(error)); process.exitCode = 1; },
   ),
