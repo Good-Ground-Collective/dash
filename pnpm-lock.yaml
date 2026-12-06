@@ -195,6 +195,9 @@ catalogs:
     '@eslint-community/eslint-plugin-eslint-comments':
       specifier: 4.8.1
       version: 4.8.1
+    '@fastify/compress':
+      specifier: 9.2.2
+      version: 9.2.2
     '@fastify/cors':
       specifier: 11.4.3
       version: 11.4.3
@@ -413,6 +416,9 @@ importers:
 
   apps/artifact-origin:
     dependencies:
+      '@fastify/compress':
+        specifier: 'catalog:'
+        version: 9.2.2
       aws4fetch:
         specifier: 'catalog:'
         version: 1.0.20
@@ -587,6 +593,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@dash/artifact-origin':
+        specifier: workspace:*
+        version: link:../artifact-origin
       '@dash/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -614,6 +623,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.15.0(supports-color@7.2.0)
+      mermaid:
+        specifier: 'catalog:'
+        version: 12.3.0
       stylelint:
         specifier: 'catalog:'
         version: 18.1.0
@@ -1538,8 +1550,14 @@ packages:
       '@noble/hashes':
         optional: true
 
+  '@fastify/accept-negotiator@2.1.3':
+    resolution: {integrity: sha512-2TWaq8g+pFyA9qttbRVuYTV+sMmjqvGJo3aFjxatkq4eWE7RhoACHyymaa2ij+sceSAbxrp6+nNLb1obcTj+Qg==}
+
   '@fastify/ajv-compiler@4.0.8':
     resolution: {integrity: sha512-xYcAFYoyP/NELMgj6I7LmMAmiqeXMal0wsM2SgueN9OyMr6bVKHomO9OxuStC7bIAEl4Z3JXBbDPwpXRp59NPQ==}
+
+  '@fastify/compress@9.2.2':
+    resolution: {integrity: sha512-FF1CSw1ED4f2lZmYDXmpHgDJLj752JBr7Tdv6Z5SYkZmbvwzlagWwKvF3OGWPzbL7pRFgoki6rNyh/yu8tb92w==}
 
   '@fastify/cors@11.4.3':
     resolution: {integrity: sha512-6NNFNR1i9t1oG1WlQftwc2ugElFm4cG75ylYyGNiKKiyxlVGueneup9MQ9Nd3eI4lT6kVOJaxV1Jqa727/E4jg==}
@@ -4092,6 +4110,10 @@ packages:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
 
+  mime-db@1.54.0:
+    resolution: {integrity: sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ==}
+    engines: {node: '>= 0.6'}
+
   mime@4.1.2:
     resolution: {integrity: sha512-ikRzZ2RwbUVDyL9SsU0f2Phcmav4yq5r8faH5ZZKHtOZrMBLnrQOrj0uvqZ5R1uQnj+RO7Wcklw/lAf81mP9LQ==}
     engines: {node: '>=16'}
@@ -5818,11 +5840,19 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.4.0
 
+  '@fastify/accept-negotiator@2.1.3': {}
+
   '@fastify/ajv-compiler@4.0.8':
     dependencies:
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       fast-uri: 4.2.4
+
+  '@fastify/compress@9.2.2':
+    dependencies:
+      '@fastify/accept-negotiator': 2.1.3
+      fastify-plugin: 6.0.1
+      mime-db: 1.54.0
 
   '@fastify/cors@11.4.3':
     dependencies:
@@ -8438,6 +8468,8 @@ snapshots:
     dependencies:
       braces: 3.0.3
       picomatch: 2.3.2
+
+  mime-db@1.54.0: {}
 
   mime@4.1.2: {}
 

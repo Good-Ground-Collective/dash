@@ -9,7 +9,10 @@ window.mermaidCalls = [];
 window.mermaid = {
   initialize(options) { window.mermaidCalls.push({ initialize: options }); },
   async render(id, source) {
-    window.mermaidCalls.push({ render: source });
+    window.mermaidCalls.push({ render: source, id });
+    for (const doomed of [id, 'd' + id]) {
+      document.getElementById(doomed)?.remove();
+    }
     if (source.includes('broken')) { throw new Error('Parse error on line 1'); }
     return { svg: '<svg viewBox="0 0 640 100"><text>' + source.length + '</text></svg>' };
   },
@@ -17,6 +20,7 @@ window.mermaid = {
 `;
 
 const document = `<!doctype html><html data-theme="disciplined" data-mode="light"><body>
+<h2 id="dash-diagram-1">Dash diagram 1</h2>
 <a id="outside" href="https://example.com/">out</a>
 <a id="inside" href="#top">in</a>
 <figure><pre class="mermaid">graph TD\n  A --&gt; B</pre></figure>
@@ -34,6 +38,7 @@ const mermaidCallsSchema = z.array(
       })
       .optional(),
     render: z.string().optional(),
+    id: z.string().optional(),
   }),
 );
 
@@ -59,6 +64,12 @@ class RuntimePage {
   get initializations(): { darkMode: boolean }[] {
     return this.calls.flatMap(({ initialize }) =>
       initialize === undefined ? [] : [initialize.themeVariables],
+    );
+  }
+
+  get renderIds(): string[] {
+    return this.calls.flatMap(({ render, id }) =>
+      render === undefined || id === undefined ? [] : [id],
     );
   }
 
@@ -151,6 +162,38 @@ describe('diagrams when the frame’s theme changes', () => {
       'graph TD\n  A --> B',
       'broken',
     ]);
+  });
+
+  it('keep one id each across the redraw, one no heading can have', async () => {
+    runtime = new RuntimePage({ html: document, withMermaid: true });
+    await vi.waitFor(() => {
+      expect(runtime.page.count('svg')).toBe(1);
+    });
+
+    runtime.page.setRootAttribute({ name: 'data-mode', value: 'dark' });
+
+    await vi.waitFor(() => {
+      expect(runtime.renderIds).toHaveLength(4);
+    });
+    expect(runtime.renderIds).toEqual([
+      'dashDiagram0',
+      'dashDiagram1',
+      'dashDiagram0',
+      'dashDiagram1',
+    ]);
+  });
+
+  it('leave a heading with the slug of a diagram alone', async () => {
+    runtime = new RuntimePage({ html: document, withMermaid: true });
+    await vi.waitFor(() => {
+      expect(runtime.page.count('svg')).toBe(1);
+    });
+    runtime.page.setRootAttribute({ name: 'data-mode', value: 'dark' });
+    await vi.waitFor(() => {
+      expect(runtime.renderIds).toHaveLength(4);
+    });
+
+    expect(runtime.page.count('#dash-diagram-1')).toBe(1);
   });
 
   it('are not involved for a page without any', () => {

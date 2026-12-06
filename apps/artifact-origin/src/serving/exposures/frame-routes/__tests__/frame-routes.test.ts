@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { gunzipSync } from 'node:zlib';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -156,6 +158,32 @@ describe('GET /v/:versionId/:variantKey for a Mermaid variant', () => {
     });
 
     expect(response.body).not.toMatch(/<script[^>]*\ssrc=|<link\b/iu);
+  });
+
+  it('is compressed for a client that accepts gzip, with the sandboxing headers kept', async () => {
+    const plain = await app.inject({
+      url: ServingFixtures.frameUrl('diagram'),
+    });
+    const response = await app.inject({
+      url: ServingFixtures.frameUrl('diagram'),
+      headers: { 'accept-encoding': 'gzip' },
+    });
+
+    expect(response.headers['content-encoding']).toBe('gzip');
+    expect(response.headers['content-security-policy']).toBe(
+      plain.headers['content-security-policy'],
+    );
+    expect(response.headers['content-security-policy']).toBeDefined();
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(gunzipSync(response.rawPayload).toString('utf8')).toBe(plain.body);
+  });
+
+  it('is sent as it is to a client that accepts no encoding', async () => {
+    const response = await app.inject({
+      url: ServingFixtures.frameUrl('diagram'),
+    });
+
+    expect(response.headers['content-encoding']).toBeUndefined();
   });
 });
 

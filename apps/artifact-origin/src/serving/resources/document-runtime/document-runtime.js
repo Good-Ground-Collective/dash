@@ -40,7 +40,6 @@ function dashArtifactDocument() {
   };
   const diagrams = [];
   let drawing = Promise.resolve();
-  let drawn = 0;
 
   function resolved(property, token) {
     const probe = document.createElement('span');
@@ -97,9 +96,9 @@ function dashArtifactDocument() {
       theme: 'base',
       themeVariables: themeVariables(),
     });
-    for (const diagram of diagrams) {
-      drawn += 1;
-      const id = 'dash-diagram-' + drawn;
+    for (const [position, diagram] of diagrams.entries()) {
+      // A capital D keeps the id out of reach of a heading's lowercase id; Mermaid deletes any element holding the render id.
+      const id = 'dashDiagram' + position;
       try {
         const result = await library.render(id, diagram.source);
         diagram.canvas.innerHTML = result.svg;

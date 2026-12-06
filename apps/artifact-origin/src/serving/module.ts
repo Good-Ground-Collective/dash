@@ -1,3 +1,4 @@
+import fastifyCompress from '@fastify/compress';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -45,18 +46,21 @@ export class ServingModule {
     return app;
   }
 
-  /** Adds the security headers and every route to `app`. The headers hook belongs to the root instance, so it covers errors and unknown paths too. */
+  /** Adds compression, the security headers and every route to `app`. The routes are registered once compression has loaded, because the plugin only reaches routes added after it. Both hooks belong to the root instance, so they cover errors and unknown paths too, and the headers are stamped on a response before it is compressed. */
   register(app: FastifyInstance): void {
+    app.register(fastifyCompress, { encodings: ['br', 'gzip'] });
     new ResponseHeaderHook({
       headers: new ResponseHeaders({ webOrigin: this.props.webOrigin }),
     }).register(app);
-    new HealthRoutes({ build: this.props.build }).register(app);
-    new FrameRoutes({
-      versions: this.props.versions,
-      bytes: this.props.bytes,
-      wrapper: this.props.wrapper,
-    }).register(app);
-    new ThumbnailRoutes({ bytes: this.props.bytes }).register(app);
+    app.register(async (routes) => {
+      new HealthRoutes({ build: this.props.build }).register(routes);
+      new FrameRoutes({
+        versions: this.props.versions,
+        bytes: this.props.bytes,
+        wrapper: this.props.wrapper,
+      }).register(routes);
+      new ThumbnailRoutes({ bytes: this.props.bytes }).register(routes);
+    });
   }
 
   /** Wires the module from the environment's settings, the built kit stylesheet and the built Mermaid script. */

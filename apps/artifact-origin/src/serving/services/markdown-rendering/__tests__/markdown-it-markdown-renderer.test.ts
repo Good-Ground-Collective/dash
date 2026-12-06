@@ -108,17 +108,36 @@ describe('GitHub-flavoured Markdown', () => {
 });
 
 describe('headings', () => {
-  it('get ids from their text, with a number after the first repeat', () => {
-    const page = Converted.page(
-      '# Plan: Q1 & Q2\n\n## Risks\n\n## Risks\n\n# !!!',
-    );
+  const ids = (markdown: string): (string | null)[] =>
+    Converted.page(markdown).attributes({ selector: 'h1, h2', name: 'id' });
 
-    expect(page.attributes({ selector: 'h1, h2', name: 'id' })).toEqual([
-      'plan-q1-q2',
+  it('get ids from their text, with -1 after the first repeat', () => {
+    expect(ids('## Risks\n\n## Risks\n\n## Risks\n\n# !!!')).toEqual([
       'risks',
+      'risks-1',
       'risks-2',
       'section',
     ]);
+  });
+
+  it('turn every space into a hyphen and drop other punctuation', () => {
+    expect(ids('# Plan: Q1 & Q2\n\n## snake_case - kept')).toEqual([
+      'plan-q1--q2',
+      'snake_case---kept',
+    ]);
+  });
+
+  it('are made from the text a reader sees, not the link address', () => {
+    expect(
+      ids('## See [the docs](https://x.example/a) and `code`\n\n## *Bold* one'),
+    ).toEqual(['see-the-docs-and-code', 'bold-one']);
+  });
+
+  it('never share an id, even when a later heading is named like an earlier suffix', () => {
+    const emitted = ids('# Risks\n\n# Risks\n\n# Risks-1\n\n# Risks');
+
+    expect(emitted).toEqual(['risks', 'risks-1', 'risks-1-1', 'risks-2']);
+    expect(new Set(emitted).size).toBe(emitted.length);
   });
 
   it('can be reached by the id the picker would build', () => {

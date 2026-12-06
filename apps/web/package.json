@@ -26,6 +26,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@dash/artifact-origin": "workspace:*",
     "@dash/config": "workspace:*",
     "@good-ground-collective/agentic-communication-standards": "workspace:*",
     "@playwright/test": "catalog:",
@@ -35,6 +36,7 @@
     "@types/node": "catalog:",
     "@types/sanitize-html": "catalog:",
     "eslint": "catalog:",
+    "mermaid": "catalog:",
     "stylelint": "catalog:",
     "svelte": "catalog:",
     "svelte-check": "catalog:",

@@ -41,7 +41,7 @@ export class ApiStubs {
   }): Promise<boolean> {
     const { pathname } = props.url;
     if (ArtifactFrameStub.handles(pathname)) {
-      await this.artifactFrames.serve({
+      this.artifactFrames.serve({
         response: props.response,
         url: props.url,
       });

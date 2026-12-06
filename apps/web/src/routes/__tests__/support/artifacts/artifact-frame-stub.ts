@@ -28,12 +28,12 @@ const frameQuerySchema = z.object({
 export class ArtifactFrameStub {
   private readonly originDocuments = new OriginDocumentStub();
 
-  async serve(props: { response: ServerResponse; url: URL }): Promise<void> {
+  serve(props: { response: ServerResponse; url: URL }): void {
     const query = frameQuerySchema.parse(
       Object.fromEntries(props.url.searchParams),
     );
     const variantKey = props.url.pathname.split('/').pop() ?? '';
-    const page = await this.page({ variantKey, query });
+    const page = this.page({ variantKey, query });
 
     props.response.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
@@ -53,10 +53,10 @@ export class ArtifactFrameStub {
     props.response.end(page);
   }
 
-  private async page(props: {
+  private page(props: {
     variantKey: string;
     query: z.output<typeof frameQuerySchema>;
-  }): Promise<string> {
+  }): string {
     if (OriginDocumentStub.handles(props.variantKey)) {
       return this.originDocuments.page({
         variantKey: props.variantKey,

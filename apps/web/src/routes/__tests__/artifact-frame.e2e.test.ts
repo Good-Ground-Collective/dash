@@ -290,7 +290,7 @@ test('a rendered heading has an id the picker can anchor to, and repeated headin
     .locator('h1, h2')
     .evaluateAll((headings) => headings.map((heading) => heading.id));
 
-  expect(ids).toEqual(['quarterly-plan', 'risks', 'flow', 'risks-2']);
+  expect(ids).toEqual(['quarterly-plan', 'risks', 'flow', 'risks-1']);
   for (const id of ids) {
     await expect(notes.locator(`#${id}`)).toHaveCount(1);
   }
