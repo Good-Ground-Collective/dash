@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { LatestForCases } from '#src/missions/__tests__/support/cases/latest-for-cases.ts';
 import type { MissionStatusRepositorySubject } from '#src/missions/__tests__/support/cases/mission-status-case-suite.ts';
 import { UpsertCases } from '#src/missions/__tests__/support/cases/upsert-cases.ts';
 import { InMemoryMissionStatuses } from '#src/missions/__tests__/support/in-memory-mission-statuses.ts';
@@ -46,6 +47,7 @@ const inMemory: MissionStatusRepositorySubject = {
 
 for (const subject of [postgres, inMemory]) {
   UpsertCases.define(subject);
+  LatestForCases.define(subject);
 }
 
 it.skipIf(databaseUrl === null)(
