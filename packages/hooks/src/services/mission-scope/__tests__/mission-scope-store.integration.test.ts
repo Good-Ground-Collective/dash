@@ -178,3 +178,55 @@ describe('FileHeartbeatHook with commands that are not the session’s mission',
     expect(await state.log()).toContain('post-tool-use');
   });
 });
+
+describe('FileHeartbeatHook with commands that did not take effect', () => {
+  it.each([
+    ['a compound command', 'flight-rules mission stop; true', {}],
+    [
+      'a non-zero exit code',
+      'flight-rules mission stop',
+      { tool_response: { exit_code: 1 } },
+    ],
+    [
+      'a camelCase exit code',
+      'flight-rules mission stop',
+      { tool_response: { exitCode: 2 } },
+    ],
+    [
+      'an error flag',
+      'flight-rules mission stop',
+      { tool_response: { is_error: true } },
+    ],
+    [
+      'a camelCase error flag',
+      'flight-rules mission stop',
+      { tool_response: { isError: true } },
+    ],
+  ])('leaves a running mission alone for %s', async (_name, command, extra) => {
+    await MissionSession.run('flight-rules mission start epic 662');
+    await MissionSession.run(command, extra);
+
+    expect(await MissionSession.records()).toHaveLength(1);
+  });
+
+  it.each([
+    ['a non-zero exit code', { exit_code: 1 }],
+    ['an error flag', { is_error: true }],
+  ])('records no start that comes back with %s', async (_name, response) => {
+    await MissionSession.run('flight-rules mission start epic 662', {
+      tool_response: response,
+    });
+
+    expect(await MissionSession.records()).toEqual([]);
+  });
+
+  it('still records a start whose response carries a zero exit code and malformed fields', async () => {
+    await MissionSession.run('flight-rules mission start epic 662', {
+      tool_response: JSON.parse(
+        '{"exit_code":0,"is_error":"maybe","exitCode":"x"}',
+      ),
+    });
+
+    expect(await MissionSession.records()).toHaveLength(1);
+  });
+});

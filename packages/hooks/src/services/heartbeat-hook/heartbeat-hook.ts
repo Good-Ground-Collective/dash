@@ -104,8 +104,8 @@ export class FileHeartbeatHook implements HeartbeatHook {
 
   /**
    * Keeps the session's mission scope in step with the `flight-rules mission` commands it runs: a
-   * start records it, a stop or the session's end clears it. A subagent's commands are not the
-   * session's mission, and a session that reports no directory has nowhere to run status in.
+   * start records it, a stop or the session's end clears it. A subagent's commands and failed
+   * commands are not the session's mission, and a session that reports no directory has nowhere to run status in.
    * Logs its own failures, so mission bookkeeping never costs a heartbeat.
    */
   private async followMission(props: {
@@ -138,7 +138,8 @@ export class FileHeartbeatHook implements HeartbeatHook {
     if (
       event !== 'PostToolUse' ||
       input.toolName !== 'Bash' ||
-      input.agentId !== undefined
+      input.agentId !== undefined ||
+      input.toolFailed
     ) {
       return;
     }

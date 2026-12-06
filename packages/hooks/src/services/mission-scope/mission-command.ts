@@ -2,7 +2,6 @@ import { posix } from 'node:path';
 
 import { z } from 'zod';
 
-import { HeredocBodies } from '#src/services/mission-scope/heredoc-bodies.js';
 import {
   type MissionKind,
   missionKindSchema,
@@ -23,57 +22,66 @@ export interface MissionCommandContext {
 }
 
 const packageName = '@good-ground-collective/flight-rules';
-const tokenPattern = /'[^']*'|"(?:[^"\\]|\\.)*"|&&|\|\||[;|\n]|[^\s;|&'"]+/g;
-const separatorPattern = /^(?:&&|\|\||[;|\n])$/;
+const wordPattern = /'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'"]+/g;
+const unsafeCharacterPattern = /[\n\r;|<>()`#]/;
 const environmentAssignmentPattern = /^[A-Za-z_]\w*=/;
-const missionIdSchema = z.string().regex(/^[\w./#:-]+$/);
+const missionIdSchema = z.string().regex(/^[\w./:-]+$/);
 
-/** Recognises `flight-rules mission start|stop` inside the shell command a session ran. */
+/** Recognises a `flight-rules mission start|stop` that is the whole shell command a session ran. */
 export class MissionCommand {
   /**
-   * The mission action the command carries, or `undefined` when none of its stages is one. When
-   * several stages are, the last in execution order wins. A start carries the directory it runs in:
-   * the context's `cwd` moved by each `cd` stage before it. Heredoc bodies are text, not stages.
+   * The mission action the command carries, or `undefined` when it is not exactly one simple
+   * mission invocation, optionally after a single leading `cd <dir> &&`. Any other separator,
+   * newline, comment, redirection, heredoc, subshell or substitution makes the command unreadable,
+   * so it carries no action. A start carries the directory it runs in: the `cd` target, or the
+   * context's `cwd` when there is no `cd`.
    */
   static parse(
     command: string | undefined,
     context: MissionCommandContext,
   ): MissionCommandAction | undefined {
-    let directory = context.cwd;
-    let last: MissionCommandAction | undefined;
-
-    for (const stage of MissionCommand.stages(
-      HeredocBodies.strip(command ?? ''),
-    )) {
-      const action = MissionCommand.actionOf(
-        MissionCommand.afterLauncher(stage),
-        directory,
-      );
-      last = action ?? last;
-      directory = MissionCommand.afterCd(stage, directory, context);
+    if (command === undefined || unsafeCharacterPattern.test(command)) {
+      return undefined;
     }
 
-    return last;
+    const parts = command.split('&&');
+    if (parts.length > 2 || parts.some((part) => part.includes('&'))) {
+      return undefined;
+    }
+
+    const invocation = MissionCommand.words(parts.at(-1) ?? '');
+    const directory =
+      parts.length === 2
+        ? MissionCommand.cdTarget(MissionCommand.words(parts[0] ?? ''), context)
+        : context.cwd;
+
+    return directory === undefined
+      ? undefined
+      : MissionCommand.actionOf(
+          MissionCommand.afterLauncher(invocation),
+          directory,
+        );
   }
 
   /**
-   * The directory after a stage: a `cd` to a literal path moves it, anything else leaves it. A
-   * bare `cd`, `cd -`, and targets the shell expands at run time fall back to the starting `cwd`.
+   * The directory a lone `cd <dir>` moves to, or `undefined` when the words are not that. A bare
+   * `cd`, `cd -`, and targets the shell expands at run time fall back to the starting `cwd`.
    */
-  private static afterCd(
-    stage: string[],
-    directory: string,
+  private static cdTarget(
+    words: string[],
     context: MissionCommandContext,
-  ): string {
-    if (stage[0] !== 'cd') {
-      return directory;
+  ): string | undefined {
+    const [verb, ...rest] = words;
+    const operands = rest[0] === '--' ? rest.slice(1) : rest;
+    if (verb !== 'cd' || operands.length > 1) {
+      return undefined;
     }
 
-    const target = stage.slice(1).find((word) => word !== '--');
+    const [target] = operands;
     if (
       target === undefined ||
       target === '-' ||
-      /[$`*?[{]|^~[^/]/.test(target)
+      /[$*?[{]|^~[^/]/.test(target)
     ) {
       return context.cwd;
     }
@@ -81,22 +89,13 @@ export class MissionCommand {
       return posix.resolve(context.home, target.slice(2));
     }
 
-    return posix.resolve(directory, target);
+    return posix.resolve(context.cwd, target);
   }
 
-  /** The command's words, grouped by the `&&`, `||`, `;`, `|` and newline separators outside quotes. */
-  private static stages(command: string): string[][] {
-    const stages: string[][] = [[]];
-
-    for (const [token] of command.matchAll(tokenPattern)) {
-      if (separatorPattern.test(token)) {
-        stages.push([]);
-      } else {
-        stages.at(-1)?.push(MissionCommand.unquoted(token));
-      }
-    }
-
-    return stages;
+  private static words(part: string): string[] {
+    return [...part.matchAll(wordPattern)].map(([word]) =>
+      MissionCommand.unquoted(word),
+    );
   }
 
   private static unquoted(token: string): string {
