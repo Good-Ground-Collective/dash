@@ -13,7 +13,9 @@ import {
 
 import { BenchPairingRefusedError } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-client-errors.ts';
 import { BenchPairingPerson } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-person.ts';
+import { BenchPairingStranger } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-stranger.ts';
 import { BenchPairingWorld } from '#src/auth/__tests__/support/bench-pairing/bench-pairing-world.ts';
+import { passkeyWebOrigin } from '#src/auth/__tests__/support/passkey-identity.ts';
 import { keyRequestWireSchema } from '#src/auth/contracts/bench-pairing.ts';
 import { ApiKeyScopeError } from '#src/auth/errors.ts';
 
@@ -283,23 +285,20 @@ describe.skipIf(databaseUrl === null)('Approving a code', () => {
     });
   });
 
-  it('refuses a request without a session', async () => {
+  it('refuses a request without a session, and one from no origin before it looks for a session', async () => {
     const world = BenchPairingWorld.required(started);
     const pairing = await world.startPairing();
+    const request = { userCode: pairing.userCode, benchId: 'mac-studio' };
+    const { baseUrl } = world;
 
-    const response = await fetch(
-      `${world.baseUrl}/api/auth/bench-pairing/approve`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          userCode: pairing.userCode,
-          benchId: 'mac-studio',
-        }),
-      },
-    );
+    const fromDash = new BenchPairingStranger({
+      baseUrl,
+      origin: passkeyWebOrigin,
+    });
+    const fromNowhere = new BenchPairingStranger({ baseUrl });
 
-    expect(response.status).toBe(401);
+    expect((await fromDash.approve(request)).status).toBe(401);
+    expect((await fromNowhere.approve(request)).status).toBe(403);
   });
 
   it('refuses a bench id that is not a slug', async () => {
