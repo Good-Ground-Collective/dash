@@ -226,6 +226,14 @@ describe('following the page', () => {
     await framed.settled();
 
     expect(place()).toBe('210px 40px');
+
+    framed.run(
+      "window.titleTop = 160; document.querySelector('main').prepend(document.createElement('p'))",
+    );
+    await framed.settled();
+    await framed.settled();
+
+    expect(place()).toBe('210px 160px');
   });
 });
 

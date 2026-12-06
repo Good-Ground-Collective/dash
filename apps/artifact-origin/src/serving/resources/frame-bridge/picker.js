@@ -22,7 +22,7 @@ function dashArtifactPicker(config) {
   let pins = [];
   let hovered = null;
   let touch = null;
-  let touchSelected = false;
+  let touchEnded = false;
   let frameQueued = false;
   let overlay = null;
 
@@ -361,18 +361,22 @@ function dashArtifactPicker(config) {
   }
 
   function onPointerDown(event) {
-    touchSelected = false;
+    touchEnded = false;
     if (event.pointerType === 'touch' && !isOverlay(event.target)) {
       touch = { x: event.clientX, y: event.clientY, element: event.target };
       hover(event.target);
     }
   }
 
+  // A touch that ends, as a tap or a drag, decides the pick itself, so the click the browser may send after it is only swallowed.
   function onPointerUp(event) {
-    if (event.pointerType === 'touch' && touch !== null) {
+    if (event.pointerType !== 'touch') {
+      return;
+    }
+    touchEnded = true;
+    if (touch !== null) {
       const { element } = touch;
       touch = null;
-      touchSelected = true;
       select(element);
     }
   }
@@ -388,8 +392,8 @@ function dashArtifactPicker(config) {
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (touchSelected) {
-      touchSelected = false;
+    if (touchEnded) {
+      touchEnded = false;
       return;
     }
     select(event.target);
@@ -420,7 +424,7 @@ function dashArtifactPicker(config) {
       ensureOverlay();
     } else {
       touch = null;
-      touchSelected = false;
+      touchEnded = false;
       hover(null);
     }
   }
@@ -502,4 +506,19 @@ function dashArtifactPicker(config) {
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(queueLayout).observe(root);
   }
+  // Content can move inside a fixed-height container without resizing the root or scrolling; the overlay's own changes are in its shadow root, out of this observer's sight.
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(() => {
+      if (pins.length > 0 || hovered !== null) {
+        queueLayout();
+      }
+    }).observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+  }
+  window.addEventListener('transitionend', queueLayout, true);
+  window.addEventListener('animationend', queueLayout, true);
 }

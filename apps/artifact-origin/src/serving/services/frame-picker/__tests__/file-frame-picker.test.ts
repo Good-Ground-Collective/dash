@@ -127,6 +127,7 @@ describe('picking an element', () => {
     framed.fire({ selector: '#title', type: 'pointerdown', init: touch });
     framed.fire({ selector: '#title', type: 'pointermove', init: dragged });
     framed.fire({ selector: '#title', type: 'pointerup', init: dragged });
+    framed.fire({ selector: '#title', type: 'click' });
     await framed.settled();
 
     expect(
