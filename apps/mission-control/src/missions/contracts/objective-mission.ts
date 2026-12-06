@@ -1,6 +1,8 @@
 import { missionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import { objectiveMissionStopSchema } from '#src/missions/contracts/mission-stop.ts';
+
 /** The objective's tracker node id, as `PATCH /objectives/:id/overlay` takes it. */
 export const objectiveMissionParamsSchema = z.object({
   id: z.string().min(1).max(200),
@@ -19,6 +21,11 @@ export const objectiveMissionSchema = missionStatus.payload
     reportedAt: z.iso
       .datetime({ offset: true })
       .describe('When the snapshot was taken, as the forwarder emitted it.'),
+    stop: objectiveMissionStopSchema
+      .nullable()
+      .describe(
+        'The latest stop asked for over the mission’s session, or null when none was.',
+      ),
   });
 
 /** `GET /objectives/:id/mission`. */
