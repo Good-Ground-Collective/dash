@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-theme="disciplined" data-mode="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order summary</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: var(--space-4);
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: var(--font-size-md);
+        line-height: var(--line-height-body);
+        overflow-wrap: anywhere;
+      }
+
+      h1 {
+        margin: 0 0 var(--space-3);
+        font-family: var(--font-display);
+        font-size: var(--font-size-xl);
+        line-height: var(--line-height-tight);
+      }
+
+      .panel {
+        padding: var(--space-4);
+        background: var(--surface);
+        border: var(--border-hairline) solid var(--line);
+        border-radius: var(--radius-panel);
+      }
+
+      .muted {
+        color: var(--ink-muted);
+      }
+
+      .grid {
+        display: grid;
+        gap: var(--space-3);
+      }
+
+      @media (min-width: 720px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Order summary</h1>
+    <div class="grid">
+      <section class="panel">
+        <h2>Items</h2>
+        <p class="muted">Two boxes of Harbor Tea, 40 bags each.</p>
+      </section>
+      <section class="panel">
+        <h2>Delivery</h2>
+        <p class="muted">Arrives Thursday to 12 Quay Street.</p>
+      </section>
+    </div>
+    <script>
+      if (window.dash) {
+        window.dash.ready();
+      }
+    </script>
+  </body>
+</html>

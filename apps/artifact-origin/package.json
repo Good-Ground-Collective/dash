@@ -19,6 +19,7 @@
     "build": "node src/build-kit.ts",
     "dev": "node --run build && node --env-file-if-exists=.env --watch src/main.ts",
     "start": "node src/main.ts",
+    "sync-kit-preview": "node src/sync-kit-preview.ts",
     "lint": "eslint .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
