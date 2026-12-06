@@ -54,6 +54,7 @@ export class SampleMissions {
       harness: 'claude-code',
       repository: 'orchard/sync',
       reportedAt: new Date('2026-12-05T10:00:00Z'),
+      stop: null,
       status: {
         v: 1,
         scope: { kind: 'epic', id: '41', title: 'Sync queue' },

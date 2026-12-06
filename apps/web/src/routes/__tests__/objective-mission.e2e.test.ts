@@ -197,6 +197,72 @@ test('the panel appears and changes on mission.updated without a reload', async 
   ).toBe(true);
 });
 
+test('Stop mission asks for confirmation inside the panel, then shows Stop requested and later Stop delivered', async () => {
+  await mission.setMission('running');
+  await page.goto(epicPath);
+  const region = mission.region();
+  const stop = region.locator('summary', { hasText: 'Stop mission' });
+
+  await expect(stop).toBeVisible();
+  await expect(stop).toHaveClass(/auth-button quiet small/u);
+  await expect(page.getByText('Stop mission')).toHaveCount(1);
+  await expect(region.getByText('Open pull requests are left')).toBeHidden();
+
+  await stop.click();
+  await expect(region.getByText('Open pull requests are left')).toBeVisible();
+  await region.getByRole('button', { name: 'Cancel' }).click();
+  await expect(region.getByText('Open pull requests are left')).toBeHidden();
+
+  await stop.click();
+  await region.getByRole('button', { name: 'Ask it to stop' }).click();
+  await expect(region.getByRole('status')).toHaveText('Stop requested');
+  await expect(stop).toHaveCount(0);
+
+  await mission.deliverStop();
+  await page.goto(epicPath);
+  await expect(region.getByRole('status')).toHaveText('Stop delivered');
+});
+
+test('a refused stop shows an inline error and keeps the button', async () => {
+  await mission.setMission('running');
+  await page.goto(epicPath);
+  const region = mission.region();
+  await region.locator('summary', { hasText: 'Stop mission' }).click();
+  await mission.setMission('complete');
+  await region.getByRole('button', { name: 'Ask it to stop' }).click();
+
+  await expect(region.getByRole('alert')).toContainText('already complete');
+  await expect(region.getByText('Stop requested')).toHaveCount(0);
+});
+
+test('a complete mission has no Stop mission button', async () => {
+  await mission.setMission('complete');
+  await page.goto(epicPath);
+
+  await expect(mission.region()).toContainText('Complete');
+  await expect(page.getByText('Stop mission')).toHaveCount(0);
+});
+
+test('without JavaScript the disclosure opens and the form post asks for the stop', async ({
+  browser,
+  baseURL,
+}) => {
+  await mission.setMission('running');
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const plain = await context.newPage();
+  await plain.goto(epicPath);
+  await plain.locator('summary', { hasText: 'Stop mission' }).click();
+  await expect(plain.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  await plain.getByRole('button', { name: 'Ask it to stop' }).click();
+
+  await expect(plain.getByRole('status')).toHaveText('Stop requested');
+  await context.close();
+});
+
 for (const viewport of [
   { name: 'desktop', size: desktop },
   { name: 'phone', size: phone },
@@ -212,6 +278,19 @@ for (const viewport of [
 
     expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
     await TapTargets.expectTallEnough(answer);
+    if (viewport.name === 'phone') {
+      const stop = mission.region().locator('summary', {
+        hasText: 'Stop mission',
+      });
+      await TapTargets.expectTallEnough(stop);
+      await stop.click();
+      for (const name of ['Ask it to stop', 'Cancel']) {
+        await TapTargets.expectTallEnough(
+          mission.region().getByRole('button', { name }),
+        );
+      }
+      expect(await mission.horizontalOverflow()).toBeLessThanOrEqual(0);
+    }
     await TapTargets.expectTallEnough(
       mission.region().getByRole('link', { name: /^#64/u }),
     );

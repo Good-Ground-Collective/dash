@@ -5,12 +5,15 @@
     id,
     title,
     aside,
+    spread = false,
     children,
   }: {
     /** Names the heading, so the section is a region labelled by its title. */
     id: string;
     title: string;
     aside?: Snippet;
+    /** Lets the aside's children join the header row themselves, so one of them can take a row of its own below the title. */
+    spread?: boolean;
     children: Snippet;
   } = $props();
 </script>
@@ -19,7 +22,7 @@
   <header>
     <h2 {id}>{title}</h2>
     {#if aside}
-      <div class="aside">{@render aside()}</div>
+      <div class="aside" class:spread>{@render aside()}</div>
     {/if}
   </header>
   {@render children()}
@@ -54,5 +57,9 @@
   .aside {
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
+  }
+
+  .aside.spread {
+    display: contents;
   }
 </style>

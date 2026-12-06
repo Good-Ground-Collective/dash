@@ -16,6 +16,7 @@ import type {
 import {
   type MissionBucketKey,
   type MissionState,
+  type MissionStopState,
   MissionWording,
 } from '#lib/objectives/mission/mission-wording.ts';
 
@@ -48,6 +49,9 @@ export class ObjectiveMission {
   readonly state: MissionState;
   readonly stateLabel: string;
   readonly stateTone: AgentTone;
+  readonly stop: MissionStopState;
+  readonly stopLabel: string;
+  readonly canStop: boolean;
   readonly epic: string;
   readonly harness: string;
   readonly session: string;
@@ -69,6 +73,9 @@ export class ObjectiveMission {
     this.state = ObjectiveMission.stateOf(status);
     this.stateLabel = MissionWording.stateLabel(this.state);
     this.stateTone = MissionWording.stateTone(this.state);
+    this.stop = ObjectiveMission.stopOf(report.stop);
+    this.stopLabel = MissionWording.stopLabel(this.stop);
+    this.canStop = this.state !== 'complete' && this.stop === 'none';
     this.epic = `Epic ${MissionWording.reference(status.scope.id)} ${status.scope.title}`;
     this.harness = AgentWording.harnessLabel(report.harness);
     this.session = MissionWording.shortSession(report.sessionId);
@@ -94,6 +101,13 @@ export class ObjectiveMission {
     return (
       questions.find(({ item }) => item.sessionId === this.sessionId) ?? null
     );
+  }
+
+  private static stopOf(
+    stop: ObjectiveMissionReport['stop'],
+  ): MissionStopState {
+    if (stop === null) return 'none';
+    return stop.deliveredAt === null ? 'requested' : 'delivered';
   }
 
   private static stateOf(
