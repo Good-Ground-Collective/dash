@@ -12,6 +12,7 @@ import { benchInfo } from '#src/messages/bench-info.js';
 import { benchMetrics } from '#src/messages/bench-metrics.js';
 import { benchProcesses } from '#src/messages/bench-processes.js';
 import { examplePing } from '#src/messages/example.js';
+import { missionStatus } from '#src/messages/mission/mission-status.js';
 
 /** Every message kind with its current schema and version. The JSON Schema generator walks this list. */
 export const messageRegistry = [
@@ -22,6 +23,7 @@ export const messageRegistry = [
   agentArtifact,
   artifactComment,
   artifactStatus,
+  missionStatus,
   benchInfo,
   benchMetrics,
   benchProcesses,

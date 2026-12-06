@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "4e8a1c7d-2b6f-4d93-9a15-7c0e3f5b8d21",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "epic",
+      "id": "352"
+    },
+    "status": {
+      "v": 2,
+      "scope": {
+        "kind": "epic",
+        "id": "352",
+        "title": "Mission status"
+      },
+      "epicInFlight": "352",
+      "complete": false,
+      "next": ["start", "merge", "remediate"],
+      "counts": {
+        "startable": 1,
+        "inFlight": 1,
+        "mergeable": 1,
+        "awaitingHuman": 1,
+        "blocked": 2,
+        "done": 3
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "362",
+            "title": "Render the mission report",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 1,
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "deps-done",
+              "detail": "Every blocker is done."
+            }
+          ]
+        }
+      ],
+      "inFlight": [
+        {
+          "ticket": {
+            "id": "363",
+            "title": "Fix the planner",
+            "status": "in-progress",
+            "epicId": "352"
+          },
+          "wave": 1,
+          "action": "remediate",
+          "pr": {
+            "number": 413,
+            "url": "https://github.com/example/widgets/pull/412",
+            "state": "open",
+            "isDraft": true,
+            "headSha": "abc123def4567890abc123def4567890abc12345",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "checks-failing",
+              "detail": "The lint job failed."
+            }
+          ]
+        }
+      ],
+      "mergeable": [
+        {
+          "ticket": {
+            "id": "361",
+            "title": "Normalize ticket status",
+            "status": "in-review",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "merge",
+          "pr": {
+            "number": 412,
+            "url": "https://github.com/example/widgets/pull/412",
+            "state": "open",
+            "isDraft": false,
+            "headSha": "abc123def4567890abc123def4567890abc12345",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "policy-ready",
+              "detail": "Approved and green."
+            }
+          ]
+        }
+      ],
+      "awaitingHuman": [
+        {
+          "ticket": {
+            "id": "364",
+            "title": "Choose the layout",
+            "status": "in-review",
+            "epicId": "352"
+          },
+          "wave": 2,
+          "action": "human",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "needs-decision",
+              "detail": "A person has to pick."
+            }
+          ]
+        }
+      ],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "365",
+            "title": "Ship it",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 3,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "blocked-by",
+              "detail": "Waiting on 362."
+            }
+          ]
+        },
+        {
+          "ticket": {
+            "id": "366",
+            "title": "Document it",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 3,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        }
+      ],
+      "done": [
+        {
+          "ticket": {
+            "id": "358",
+            "title": "Done ticket 1",
+            "status": "done",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "359",
+            "title": "Done ticket 2",
+            "status": "done",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "360",
+            "title": "Done ticket 3",
+            "status": "done",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        }
+      ],
+      "cycles": [],
+      "crossEpicEdges": [],
+      "warnings": []
+    }
+  }
+}

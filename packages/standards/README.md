@@ -383,6 +383,38 @@ Each problem has a `code` from `artifactProblemCodes` (`too-large`, `hash-mismat
 
 Rule the schema does not enforce, because wire schemas avoid refinements (see Keeping schemas portable), so consumers check it: `problems` is empty unless `state` is `rejected`.
 
+## Mission status
+
+`mission.status` (`missionStatus`) reports where an orchestrator's mission stands on the epic or initiative it runs over: one snapshot, as `flight-rules mission status <kind> <id>` printed it, plus the session, harness, repository and scope it was taken for. It is its own message, not a mailbox envelope; a forwarder posts it to Mission Control's `POST /api/agents/:reporterName/missions`.
+
+| Field        | Required | What it holds                                                                                             |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | yes      | The harness session that took the snapshot. The v1 JSON carries no session id, so it travels beside it    |
+| `harness`    | yes      | The harness name, with the same rules as on `agent.heartbeat`                                             |
+| `repository` | no       | `owner/name`, 1 to 256 characters                                                                         |
+| `scope`      | yes      | `{ kind, id }`: `kind` is one of `missionScopeKinds` (`epic` or `initiative`), `id` is 1 to 64 characters |
+| `status`     | yes      | The `flight-rules mission status` v1 JSON, below                                                          |
+
+The `status` shape mirrors `flight-rules mission status` v1 (flight-rules#352): `v` (the literal `1`), `scope` (`{ kind, id, title }`), `epicInFlight`, `complete`, `next`, `counts`, six buckets of mission items (`startable`, `inFlight`, `mergeable`, `awaitingHuman`, `blocked`, `done`), `cycles`, `crossEpicEdges` and `warnings`. Each mission item is `{ ticket: { id, title, status, epicId }, wave, action, pr, reasons }`, with `pr` null when no pull request matches.
+
+- `action` is one of `missionActions` and ticket `status` one of `missionTicketStatuses`. Both are closed enums. `reasons[].code` is an open string of 1 to 64 characters, because flight-rules documents its enum separately.
+- A reader must ignore a snapshot whose `status.v` is not 1. The schema rejects it; a renamed or removed flight-rules field bumps `v`, while an added field is a minor change, so unknown fields are stripped, not rejected.
+- `epicInFlight` is also null when no epic has open tickets.
+
+Limits, so Mission Control can size the largest body with `JsonSizeBound`:
+
+| Field                               | Limit                        |
+| ----------------------------------- | ---------------------------- |
+| each of the six buckets             | 200 items                    |
+| `reasons` per item                  | 20 entries                   |
+| `warnings`                          | 50 entries                   |
+| `cycles`                            | 50 cycles of at most 200 ids |
+| `crossEpicEdges`                    | 200 entries                  |
+| ticket and scope `title`            | 500 characters               |
+| `reasons[].detail`, `justification` | 1,000 characters             |
+| `warnings[]`                        | 500 characters               |
+| ids                                 | 64 characters                |
+
 ## Adding a message
 
 1. Create `src/messages/<area>/<message>.ts` (or `src/messages/<message>.ts` for a single file) and construct a `MessageDefinition` with the kind, the starting version (`1.0`) and a `z.object` payload. `src/messages/example.ts` is the model.

@@ -27,6 +27,7 @@ func decoders() map[string]func([]byte) (any, error) {
 		"bench.metrics.v1":        decode[BenchMetricsV1],
 		"bench.processes.v1":      decode[BenchProcessesV1],
 		"example.ping.v1":         decode[ExamplePingV1],
+		"mission.status.v1":       decode[MissionStatusV1],
 	}
 }
 
