@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
   ArtifactCommentAnchor,
+  ArtifactCommentDelivery,
   ArtifactCommentRecord,
 } from '#src/artifacts/contracts/artifact-comment-records.ts';
 import { ArtifactCommentRows } from '#src/artifacts/repositories/artifact-comments/artifact-comment-rows.ts';
@@ -57,6 +58,16 @@ export interface ArtifactComments {
     artifactId: string;
     commentId: string;
   }): Promise<ResolveCommentResult>;
+  /** The comments on the principal's artifacts that have not been delivered, oldest first and at most `limit`. It changes nothing, so a comment not acknowledged comes back on the next call. */
+  undelivered(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactCommentDelivery[]>;
+  /** Marks the comments among `commentIds` on the principal's artifacts as delivered, and answers the ids it marked. A comment on another principal's artifact, or delivered already, is left out. */
+  markDelivered(props: {
+    principalId: string;
+    commentIds: string[];
+  }): Promise<string[]>;
   /** How many comments are `open` on each of the artifacts, counting 0 for one with none. Which artifacts a person may see is the caller's to decide. */
   openCounts(props: { artifactIds: string[] }): Promise<Map<string, number>>;
 }
@@ -165,6 +176,68 @@ export class DrizzleArtifactComments implements ArtifactComments {
         comment: ArtifactCommentRows.record(comment),
       };
     });
+  }
+
+  async undelivered(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactCommentDelivery[]> {
+    const rows = await this.database.orm
+      .select({
+        comment: artifactCommentTable,
+        authorName: userTable.name,
+        sessionId: artifactTable.sessionId,
+        questionId: artifactTable.questionId,
+      })
+      .from(artifactCommentTable)
+      .innerJoin(userTable, eq(userTable.id, artifactCommentTable.authorUserId))
+      .innerJoin(
+        artifactTable,
+        eq(artifactTable.id, artifactCommentTable.artifactId),
+      )
+      .where(
+        and(
+          eq(artifactTable.serviceProfileId, props.principalId),
+          isNull(artifactCommentTable.deliveredAt),
+        ),
+      )
+      .orderBy(
+        asc(artifactCommentTable.createdAt),
+        asc(artifactCommentTable.id),
+      )
+      .limit(props.limit);
+    return rows.map((row) => ({
+      comment: ArtifactCommentRows.record(row),
+      sessionId: row.sessionId,
+      questionId: row.questionId,
+    }));
+  }
+
+  async markDelivered(props: {
+    principalId: string;
+    commentIds: string[];
+  }): Promise<string[]> {
+    if (props.commentIds.length === 0) {
+      return [];
+    }
+    const delivered = await this.database.orm
+      .update(artifactCommentTable)
+      .set({ deliveredAt: new Date() })
+      .where(
+        and(
+          inArray(artifactCommentTable.id, props.commentIds),
+          isNull(artifactCommentTable.deliveredAt),
+          inArray(
+            artifactCommentTable.artifactId,
+            this.database.orm
+              .select({ id: artifactTable.id })
+              .from(artifactTable)
+              .where(eq(artifactTable.serviceProfileId, props.principalId)),
+          ),
+        ),
+      )
+      .returning({ id: artifactCommentTable.id });
+    return delivered.map(({ id }) => id);
   }
 
   async openCounts(props: {

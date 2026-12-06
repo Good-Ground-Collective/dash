@@ -5,7 +5,10 @@ import {
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import type { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
-import type { ArtifactCommentRecord } from '#src/artifacts/contracts/artifact-comment-records.ts';
+import type {
+  ArtifactCommentDelivery,
+  ArtifactCommentRecord,
+} from '#src/artifacts/contracts/artifact-comment-records.ts';
 import type {
   ArtifactCommentInput,
   ArtifactComments,
@@ -55,6 +58,18 @@ export class InMemoryArtifactComments implements ArtifactComments {
           : comment,
       );
     });
+  }
+
+  /** Makes `userId` the owner of the artifacts `principalId` reported, so they may comment on them. */
+  knowOwner(props: {
+    principalId: string;
+    userId: string;
+    name: string;
+  }): void {
+    this.owners[props.principalId] = {
+      userId: props.userId,
+      name: props.name,
+    };
   }
 
   async post(props: ArtifactCommentInput): Promise<PostCommentResult> {
@@ -125,6 +140,56 @@ export class InMemoryArtifactComments implements ArtifactComments {
     };
     this.stored[index] = comment;
     return { outcome: 'resolved', comment };
+  }
+
+  async undelivered(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactCommentDelivery[]> {
+    const waiting: ArtifactCommentDelivery[] = [];
+    for (const comment of this.stored) {
+      const artifact = await this.artifacts.find({
+        artifactId: comment.artifactId,
+      });
+      if (
+        artifact?.principalId === props.principalId &&
+        comment.deliveredAt === null
+      ) {
+        waiting.push({
+          comment,
+          sessionId: artifact.sessionId,
+          questionId: artifact.questionId,
+        });
+      }
+    }
+    return waiting
+      .sort(
+        (left, right) =>
+          left.comment.createdAt.getTime() -
+            right.comment.createdAt.getTime() ||
+          left.comment.id.localeCompare(right.comment.id),
+      )
+      .slice(0, props.limit);
+  }
+
+  async markDelivered(props: {
+    principalId: string;
+    commentIds: string[];
+  }): Promise<string[]> {
+    const waiting = await this.undelivered({
+      principalId: props.principalId,
+      limit: this.stored.length,
+    });
+    const delivered = waiting
+      .map(({ comment }) => comment)
+      .filter((comment) => props.commentIds.includes(comment.id));
+    const now = new Date();
+    this.stored = this.stored.map((comment) =>
+      delivered.some(({ id }) => id === comment.id)
+        ? { ...comment, deliveredAt: now }
+        : comment,
+    );
+    return delivered.map(({ id }) => id);
   }
 
   async openCounts(props: {
