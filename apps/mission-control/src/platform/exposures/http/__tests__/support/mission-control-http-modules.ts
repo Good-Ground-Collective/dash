@@ -44,6 +44,7 @@ import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { PresenceModule } from '#src/presence/module.ts';
 import { PushModule } from '#src/push/module.ts';
+import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
@@ -279,6 +280,10 @@ export class MissionControlHttpModules {
       }),
       this.briefing,
       this.push,
+      ArtifactsModule.on({
+        database: this.database,
+        settings: this.config.artifactStorage,
+      }),
       this.summaries,
       this.mentions,
       NeedsYouDiagnosticsModule.on({
