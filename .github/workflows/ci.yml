@@ -413,6 +413,13 @@ jobs:
           RENDERER_IMAGE="ghcr.io/good-ground-collective/dash-artifact-renderer:$(git rev-parse HEAD)" \
             pnpm --filter @dash/artifact-renderer run test:image
 
+      - name: Show what the kernel refused the renderer
+        if: failure() && steps.changes.outputs.build == 'true'
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces || true
+          sudo grep dash- /sys/kernel/security/apparmor/profiles || true
+          sudo dmesg | grep -E 'apparmor|audit|seccomp' | tail -n 60 || true
+
   release:
     needs: [shellcheck, verify, e2e, tofu, renderer-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
