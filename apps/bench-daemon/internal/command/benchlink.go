@@ -90,6 +90,22 @@ func (l benchLink) AckAnswers(ctx context.Context, questionIDs []string) (dash.A
 	return l.client.AckAnswers(ctx, l.reporter(), key, questionIDs)
 }
 
+func (l benchLink) FetchStops(ctx context.Context) ([]standards.AgentStopV1, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return l.client.FetchStops(ctx, l.reporter(), key)
+}
+
+func (l benchLink) AckStops(ctx context.Context, stopIDs []string) (dash.StopAck, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.StopAck{}, err
+	}
+	return l.client.AckStops(ctx, l.reporter(), key, stopIDs)
+}
+
 func (l benchLink) FetchPresence(ctx context.Context, etag string) (dash.Presence, error) {
 	key, err := l.key(ctx)
 	if err != nil {
