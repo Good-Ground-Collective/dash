@@ -403,9 +403,9 @@ jobs:
           IMAGE_CACHE_FROM: type=gha,scope=image-artifact-renderer
           IMAGE_CACHE_TO: type=gha,mode=max,scope=image-artifact-renderer
 
-      - name: Load the Chromium headless shell AppArmor profile
+      - name: Load the renderer container's AppArmor profile
         if: steps.changes.outputs.build == 'true'
-        run: sudo apparmor_parser -r -W infra/hosts/app/apparmor/dash-chrome-headless-shell
+        run: sudo apparmor_parser -r -W infra/hosts/app/apparmor/dash-artifact-renderer
 
       - name: Render a sample pair with the real image
         if: steps.changes.outputs.build == 'true'

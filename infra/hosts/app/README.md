@@ -68,21 +68,26 @@ and it publishes no port: it only calls out, to Mission Control at
 a 256 MB `/dev/shm`, every capability dropped (`cap-drop: ALL`) except `CAP_SYS_ADMIN`
 (`cap-add`), which Chromium needs to create the user namespace its sandbox is built on under
 Docker's default seccomp profile, and `no-new-privileges`; the process itself is the
-unprivileged `node` user, and Chromium's sandbox stays on. If the host's memory looks tight beside Mission Control and web,
-watch `docker stats dash-artifact-renderer` while an artifact with several variants is
-rendered and move the cap in the deploy file.
+unprivileged `node` user, and Chromium's sandbox stays on. If the host's memory looks tight
+beside Mission Control and web, watch `docker stats dash-artifact-renderer` while an
+artifact with several variants is rendered and move the cap in the deploy file.
 
-Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor, so Chromium's sandbox
-also needs `apparmor/dash-chrome-headless-shell`, a profile that grants `userns` to the
-headless shell binary and nothing else. The host-wide
-`kernel.apparmor_restrict_unprivileged_userns` stays on. Install and load it before the
-first renderer deploy, and again whenever the profile changes:
+Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor, and Docker's
+`docker-default` profile does not allow them. The renderer container therefore runs under
+its own profile, `apparmor/dash-artifact-renderer`: `docker-default` as moby generates it
+plus one `userns,` rule (`security-opt: apparmor=dash-artifact-renderer`). Every other
+container stays on `docker-default`, and the host-wide
+`kernel.apparmor_restrict_unprivileged_userns` stays on. A second profile,
+`apparmor/dash-chrome-headless-shell`, grants `userns` to the headless shell binary when it
+runs outside a container, as in CI's end-to-end tests. Install and load both before the
+first renderer deploy, and again whenever either changes:
 
 ```sh
 infra/hosts/app/install-apparmor.sh
 ```
 
-CI loads the same profile on its runners before the renderer's end-to-end and image tests.
+CI loads the headless shell profile before the renderer's end-to-end tests and the container
+profile before its image test.
 
 It shares the artifact origin's key: `.kamal/secrets` passes the production
 `DASH_ARTIFACT_ORIGIN_API_KEY` to the renderer as `ARTIFACT_RENDERER_API_KEY`, so there

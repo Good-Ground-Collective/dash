@@ -9,6 +9,37 @@ import { FakeHttpServer } from '#src/rendering/services/render-jobs/__tests__/su
 
 const run = promisify(execFile);
 
+/** The `docker run` options the Kamal service in deploy/artifact-renderer.yml gets, including its own AppArmor profile. */
+const serviceOptions = [
+  '--init',
+  '--memory',
+  '768m',
+  '--memory-swap',
+  '768m',
+  '--shm-size',
+  '256m',
+  '--cap-drop',
+  'ALL',
+  '--cap-add',
+  'SYS_ADMIN',
+  '--security-opt',
+  'no-new-privileges:true',
+  '--security-opt',
+  'apparmor=dash-artifact-renderer',
+];
+
+/** Launches the image's Chromium once, sandbox on, and prints why it could not start. */
+const launchProbe = `
+import('playwright-core').then(({ chromium }) =>
+  chromium.launch({ chromiumSandbox: true }).then(
+    (browser) => browser.close().then(() => console.log('Chromium started')),
+    (error) => { console.error(String(error)); process.exitCode = 1; },
+  ),
+);
+`;
+
+const failedRunSchema = z.object({ stdout: z.string(), stderr: z.string() });
+
 const reportedResultSchema = z.discriminatedUnion('outcome', [
   z.object({
     outcome: z.literal('rendered'),
@@ -118,6 +149,28 @@ export class RunningRendererImage {
     return Number(stdout.trim());
   }
 
+  /** Starts the image's Chromium once with the service's options and returns what it printed, so a launch failure can be shown in full. */
+  static async launchReport(image: string): Promise<string> {
+    try {
+      const { stdout, stderr } = await run('docker', [
+        'run',
+        '--rm',
+        ...serviceOptions,
+        '--entrypoint',
+        'node',
+        image,
+        '-e',
+        launchProbe,
+      ]);
+      return `${stdout}${stderr}`.trim();
+    } catch (error) {
+      const failed = failedRunSchema.safeParse(error);
+      return failed.success
+        ? `${failed.data.stdout}${failed.data.stderr}`.trim()
+        : String(error);
+    }
+  }
+
   /** Starts the image with the `--init`, memory cap, shared memory, capabilities and security options the Kamal service gets, against a Mission Control that holds `jobs`. */
   static async start(props: {
     image: string;
@@ -138,19 +191,7 @@ export class RunningRendererImage {
         container,
         '--network',
         'host',
-        '--init',
-        '--memory',
-        '768m',
-        '--memory-swap',
-        '768m',
-        '--shm-size',
-        '256m',
-        '--cap-drop',
-        'ALL',
-        '--cap-add',
-        'SYS_ADMIN',
-        '--security-opt',
-        'no-new-privileges:true',
+        ...serviceOptions,
         '--env',
         `MISSION_CONTROL_URL=${missionControl.url}`,
         '--env',

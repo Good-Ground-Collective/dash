@@ -13,7 +13,9 @@ servers:
       init: true
       cap-drop: ALL
       cap-add: SYS_ADMIN
-      security-opt: no-new-privileges:true
+      security-opt:
+        - no-new-privileges:true
+        - apparmor=dash-artifact-renderer
 
 registry:
   server: ghcr.io
