@@ -6,17 +6,21 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
 // strictness is the part of a message's JSON Schema that go-jsonschema does not enforce
 // on the decoded structs: it reads an explicit null as a zero value, skips null array
-// entries, and checks neither the bounds of array items nor the bounds of a nullable
-// string. scripts/generate-go.sh derives one from each schema into a generated
-// <kind>_v<major>_strict.go file, and every message decoder runs it before its own checks.
+// entries, checks neither the bounds of array items nor the bounds of a nullable string,
+// and ignores the property names a schema forbids. scripts/generate-go.sh derives one from
+// each schema into a generated <kind>_v<major>_strict.go file, and every struct decoder,
+// the message's and each nested type's, runs it before its own checks.
 type strictness struct {
 	Nullable   bool                   `json:"nullable"`
 	Properties map[string]*strictness `json:"properties"`
+	Forbidden  []string               `json:"forbidden"`
 	Items      *strictness            `json:"items"`
 	MinItems   *int                   `json:"minItems"`
 	MaxItems   *int                   `json:"maxItems"`
@@ -25,6 +29,9 @@ type strictness struct {
 	Pattern    string                 `json:"pattern"`
 
 	pattern *regexp.Regexp
+	// root names the value these rules apply to in errors: "message" for a message, or the
+	// path within the message for a nested type's rules.
+	root string
 }
 
 // loadStrictness reads the JSON that scripts/generate-go.sh derived from a schema and
@@ -37,8 +44,41 @@ func loadStrictness(schema string) (*strictness, error) {
 	if err := rules.compile("message"); err != nil {
 		return nil, err
 	}
+	rules.root = "message"
 
 	return &rules, nil
+}
+
+// strictnessAt returns the part of a message's rules that applies to the nested type at
+// path, so that type's decoder is as strict on its own as the message decoder is around
+// it. A step is a property name, or "[]" for an array's items.
+func strictnessAt(load func() (*strictness, error), path ...string) func() (*strictness, error) {
+	return sync.OnceValues(func() (*strictness, error) {
+		rules, err := load()
+		if err != nil {
+			return nil, err
+		}
+		var root strings.Builder
+		for _, step := range path {
+			if step == "[]" {
+				rules = rules.Items
+				root.WriteString("[]")
+			} else {
+				rules = rules.Properties[step]
+				if root.Len() > 0 {
+					root.WriteString(".")
+				}
+				root.WriteString(step)
+			}
+			if rules == nil {
+				return nil, fmt.Errorf("strictness has no rules for %s", root.String())
+			}
+		}
+		at := *rules
+		at.root = root.String()
+
+		return &at, nil
+	})
 }
 
 func (s *strictness) compile(path string) error {
@@ -73,7 +113,7 @@ func checkStrict(load func() (*strictness, error), message []byte) error {
 		return err
 	}
 
-	return rules.check("message", decoded)
+	return rules.check(rules.root, decoded)
 }
 
 func (s *strictness) check(path string, value any) error {
@@ -87,6 +127,11 @@ func (s *strictness) check(path string, value any) error {
 
 	switch typed := value.(type) {
 	case map[string]any:
+		for _, name := range s.Forbidden {
+			if _, ok := typed[name]; ok {
+				return fmt.Errorf("field %s.%s: must not be present", path, name)
+			}
+		}
 		for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
 			property, ok := typed[name]
 			if !ok {

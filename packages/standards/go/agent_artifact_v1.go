@@ -113,6 +113,9 @@ type AgentArtifactV1PayloadLinks struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentArtifactV1PayloadLinks) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentArtifactV1PayloadLinks, value); err != nil {
+		return err
+	}
 	type Plain AgentArtifactV1PayloadLinks
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
@@ -215,6 +218,9 @@ func (j *AgentArtifactV1PayloadVariantsElemContentMediaType) UnmarshalJSON(value
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentArtifactV1PayloadVariantsElemContent) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentArtifactV1PayloadVariantsElemContent, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -248,6 +254,9 @@ func (j *AgentArtifactV1PayloadVariantsElemContent) UnmarshalJSON(value []byte) 
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentArtifactV1PayloadVariantsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentArtifactV1PayloadVariantsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -323,6 +332,9 @@ func (j *AgentArtifactV1PayloadWidthsElem) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentArtifactV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentArtifactV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

@@ -84,16 +84,16 @@ describe.skipIf(databaseUrl === null)('Pairing a bench', () => {
     expect(JSON.stringify(stored.rows)).not.toContain(paired.apiKey);
   });
 
-  it('spends the code, so the person can’t look it up again', async () => {
+  it('spends the code, so the person can’t claim it again', async () => {
     const world = BenchPairingWorld.required(started);
     const person = BenchPairingPerson.required(signedIn);
     const pairing = await world.startPairing();
     await person.approve({ userCode: pairing.userCode, benchId: 'mac-studio' });
     await pairing.outcome;
 
-    const lookedUp = await person.lookup(pairing.userCode);
+    const claimed = await person.claim(pairing.userCode);
 
-    expect(lookedUp.status).toBe(404);
+    expect(claimed.status).toBe(404);
   });
 });
 

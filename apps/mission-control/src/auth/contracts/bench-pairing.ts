@@ -65,10 +65,6 @@ export const pairingCodeInputSchema = z
   .max(32)
   .describe('The code the bench shows, such as `KXQF-7HPM`.');
 
-export const pairingLookupQuerySchema = z.object({
-  userCode: pairingCodeInputSchema,
-});
-
 export const benchDecisionSchema = z.object({
   userCode: pairingCodeInputSchema,
 });

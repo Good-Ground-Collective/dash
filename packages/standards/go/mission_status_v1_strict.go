@@ -7,3 +7,75 @@ import "sync"
 var strictMissionStatusV1 = sync.OnceValues(func() (*strictness, error) {
 	return loadStrictness(`{"properties":{"emittedAt":{"pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"id":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"kind":{},"payload":{"properties":{"harness":{"maxLength":64,"pattern":"^[a-z][a-z0-9]*([.-][a-z0-9]+)*$"},"repository":{"minLength":1,"maxLength":256,"pattern":"^[^/\\s]+\\/[^/\\s]+$"},"scope":{"properties":{"id":{"minLength":1,"maxLength":64},"kind":{}}},"sessionId":{"minLength":1,"maxLength":256},"status":{"properties":{"awaitingHuman":{"items":{"properties":{"action":{},"pr":{"properties":{"baseRefName":{"minLength":1,"maxLength":256},"headSha":{"minLength":1,"maxLength":64},"isDraft":{},"number":{},"state":{"minLength":1,"maxLength":32},"url":{"minLength":1,"maxLength":512}},"nullable":true},"reasons":{"items":{"properties":{"code":{"minLength":1,"maxLength":64},"detail":{"maxLength":200}}},"maxItems":8},"ticket":{"properties":{"epicId":{"minLength":1,"maxLength":64},"id":{"minLength":1,"maxLength":64},"status":{},"title":{"minLength":1,"maxLength":500}}},"wave":{}}},"maxItems":200},"blocked":{"items":{"properties":{"action":{},"pr":{"properties":{"baseRefName":{"minLength":1,"maxLength":256},"headSha":{"minLength":1,"maxLength":64},"isDraft":{},"number":{},"state":{"minLength":1,"maxLength":32},"url":{"minLength":1,"maxLength":512}},"nullable":true},"reasons":{"items":{"properties":{"code":{"minLength":1,"maxLength":64},"detail":{"maxLength":200}}},"maxItems":8},"ticket":{"properties":{"epicId":{"minLength":1,"maxLength":64},"id":{"minLength":1,"maxLength":64},"status":{},"title":{"minLength":1,"maxLength":500}}},"wave":{}}},"maxItems":200},"complete":{},"counts":{"properties":{"awaitingHuman":{},"blocked":{},"done":{},"inFlight":{},"mergeable":{},"startable":{}}},"crossEpicEdges":{"items":{"properties":{"blockedBy":{"minLength":1,"maxLength":64},"blockerEpic":{"minLength":1,"maxLength":64,"nullable":true},"justification":{"maxLength":1000,"nullable":true},"ticket":{"minLength":1,"maxLength":64},"ticketEpic":{"minLength":1,"maxLength":64}}},"maxItems":200},"cycles":{"items":{"items":{"minLength":1,"maxLength":64},"maxItems":200},"maxItems":50},"done":{"items":{"properties":{"action":{},"pr":{"properties":{"baseRefName":{"minLength":1,"maxLength":256},"headSha":{"minLength":1,"maxLength":64},"isDraft":{},"number":{},"state":{"minLength":1,"maxLength":32},"url":{"minLength":1,"maxLength":512}},"nullable":true},"reasons":{"items":{"properties":{"code":{"minLength":1,"maxLength":64},"detail":{"maxLength":200}}},"maxItems":8},"ticket":{"properties":{"epicId":{"minLength":1,"maxLength":64},"id":{"minLength":1,"maxLength":64},"status":{},"title":{"minLength":1,"maxLength":500}}},"wave":{}}},"maxItems":200},"epicInFlight":{"minLength":1,"maxLength":64,"nullable":true},"inFlight":{"items":{"properties":{"action":{},"pr":{"properties":{"baseRefName":{"minLength":1,"maxLength":256},"headSha":{"minLength":1,"maxLength":64},"isDraft":{},"number":{},"state":{"minLength":1,"maxLength":32},"url":{"minLength":1,"maxLength":512}},"nullable":true},"reasons":{"items":{"properties":{"code":{"minLength":1,"maxLength":64},"detail":{"maxLength":200}}},"maxItems":8},"ticket":{"properties":{"epicId":{"minLength":1,"maxLength":64},"id":{"minLength":1,"maxLength":64},"status":{},"title":{"minLength":1,"maxLength":500}}},"wave":{}}},"maxItems":200},"mergeable":{"items":{"properties":{"action":{},"pr":{"properties":{"baseRefName":{"minLength":1,"maxLength":256},"headSha":{"minLength":1,"maxLength":64},"isDraft":{},"number":{},"state":{"minLength":1,"maxLength":32},"url":{"minLength":1,"maxLength":512}},"nullable":true},"reasons":{"items":{"properties":{"code":{"minLength":1,"maxLength":64},"detail":{"maxLength":200}}},"maxItems":8},"ticket":{"properties":{"epicId":{"minLength":1,"maxLength":64},"id":{"minLength":1,"maxLength":64},"status":{},"title":{"minLength":1,"maxLength":500}}},"wave":{}}},"maxItems":200},"next":{"items":{},"maxItems":7},"scope":{"properties":{"id":{"minLength":1,"maxLength":64},"kind":{},"title":{"minLength":1,"maxLength":500}}},"startable":{"items":{"properties":{"action":{},"pr":{"properties":{"baseRefName":{"minLength":1,"maxLength":256},"headSha":{"minLength":1,"maxLength":64},"isDraft":{},"number":{},"state":{"minLength":1,"maxLength":32},"url":{"minLength":1,"maxLength":512}},"nullable":true},"reasons":{"items":{"properties":{"code":{"minLength":1,"maxLength":64},"detail":{"maxLength":200}}},"maxItems":8},"ticket":{"properties":{"epicId":{"minLength":1,"maxLength":64},"id":{"minLength":1,"maxLength":64},"status":{},"title":{"minLength":1,"maxLength":500}}},"wave":{}}},"maxItems":200},"v":{},"warnings":{"items":{"maxLength":500},"maxItems":50}}}}},"schemaVersion":{"pattern":"^1\\.(0|[1-9]\\d*)$"}}}`)
 })
+
+var strictMissionStatusV1Payload = strictnessAt(strictMissionStatusV1, "payload")
+
+var strictMissionStatusV1PayloadScope = strictnessAt(strictMissionStatusV1, "payload", "scope")
+
+var strictMissionStatusV1PayloadStatus = strictnessAt(strictMissionStatusV1, "payload", "status")
+
+var strictMissionStatusV1PayloadStatusAwaitingHumanElem = strictnessAt(strictMissionStatusV1, "payload", "status", "awaitingHuman", "[]")
+
+var strictMissionStatusV1PayloadStatusAwaitingHumanElemPr = strictnessAt(strictMissionStatusV1, "payload", "status", "awaitingHuman", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusAwaitingHumanElemPr_0 = strictnessAt(strictMissionStatusV1, "payload", "status", "awaitingHuman", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem = strictnessAt(strictMissionStatusV1, "payload", "status", "awaitingHuman", "[]", "reasons", "[]")
+
+var strictMissionStatusV1PayloadStatusAwaitingHumanElemTicket = strictnessAt(strictMissionStatusV1, "payload", "status", "awaitingHuman", "[]", "ticket")
+
+var strictMissionStatusV1PayloadStatusBlockedElem = strictnessAt(strictMissionStatusV1, "payload", "status", "blocked", "[]")
+
+var strictMissionStatusV1PayloadStatusBlockedElemPr = strictnessAt(strictMissionStatusV1, "payload", "status", "blocked", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusBlockedElemPr_0 = strictnessAt(strictMissionStatusV1, "payload", "status", "blocked", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusBlockedElemReasonsElem = strictnessAt(strictMissionStatusV1, "payload", "status", "blocked", "[]", "reasons", "[]")
+
+var strictMissionStatusV1PayloadStatusBlockedElemTicket = strictnessAt(strictMissionStatusV1, "payload", "status", "blocked", "[]", "ticket")
+
+var strictMissionStatusV1PayloadStatusCounts = strictnessAt(strictMissionStatusV1, "payload", "status", "counts")
+
+var strictMissionStatusV1PayloadStatusCrossEpicEdgesElem = strictnessAt(strictMissionStatusV1, "payload", "status", "crossEpicEdges", "[]")
+
+var strictMissionStatusV1PayloadStatusDoneElem = strictnessAt(strictMissionStatusV1, "payload", "status", "done", "[]")
+
+var strictMissionStatusV1PayloadStatusDoneElemPr = strictnessAt(strictMissionStatusV1, "payload", "status", "done", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusDoneElemPr_0 = strictnessAt(strictMissionStatusV1, "payload", "status", "done", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusDoneElemReasonsElem = strictnessAt(strictMissionStatusV1, "payload", "status", "done", "[]", "reasons", "[]")
+
+var strictMissionStatusV1PayloadStatusDoneElemTicket = strictnessAt(strictMissionStatusV1, "payload", "status", "done", "[]", "ticket")
+
+var strictMissionStatusV1PayloadStatusInFlightElem = strictnessAt(strictMissionStatusV1, "payload", "status", "inFlight", "[]")
+
+var strictMissionStatusV1PayloadStatusInFlightElemPr = strictnessAt(strictMissionStatusV1, "payload", "status", "inFlight", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusInFlightElemPr_0 = strictnessAt(strictMissionStatusV1, "payload", "status", "inFlight", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusInFlightElemReasonsElem = strictnessAt(strictMissionStatusV1, "payload", "status", "inFlight", "[]", "reasons", "[]")
+
+var strictMissionStatusV1PayloadStatusInFlightElemTicket = strictnessAt(strictMissionStatusV1, "payload", "status", "inFlight", "[]", "ticket")
+
+var strictMissionStatusV1PayloadStatusMergeableElem = strictnessAt(strictMissionStatusV1, "payload", "status", "mergeable", "[]")
+
+var strictMissionStatusV1PayloadStatusMergeableElemPr = strictnessAt(strictMissionStatusV1, "payload", "status", "mergeable", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusMergeableElemPr_0 = strictnessAt(strictMissionStatusV1, "payload", "status", "mergeable", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusMergeableElemReasonsElem = strictnessAt(strictMissionStatusV1, "payload", "status", "mergeable", "[]", "reasons", "[]")
+
+var strictMissionStatusV1PayloadStatusMergeableElemTicket = strictnessAt(strictMissionStatusV1, "payload", "status", "mergeable", "[]", "ticket")
+
+var strictMissionStatusV1PayloadStatusScope = strictnessAt(strictMissionStatusV1, "payload", "status", "scope")
+
+var strictMissionStatusV1PayloadStatusStartableElem = strictnessAt(strictMissionStatusV1, "payload", "status", "startable", "[]")
+
+var strictMissionStatusV1PayloadStatusStartableElemPr = strictnessAt(strictMissionStatusV1, "payload", "status", "startable", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusStartableElemPr_0 = strictnessAt(strictMissionStatusV1, "payload", "status", "startable", "[]", "pr")
+
+var strictMissionStatusV1PayloadStatusStartableElemReasonsElem = strictnessAt(strictMissionStatusV1, "payload", "status", "startable", "[]", "reasons", "[]")
+
+var strictMissionStatusV1PayloadStatusStartableElemTicket = strictnessAt(strictMissionStatusV1, "payload", "status", "startable", "[]", "ticket")
