@@ -126,7 +126,7 @@ export class BestEffortMissionStatusRefresh implements MissionStatusRefresher {
         },
       });
 
-      await this.mailbox.sendMissionStatus(envelope);
+      await this.mailbox.sendMissionStatus(envelope, this.cancellation.signal);
     } catch (cause) {
       if (cause instanceof MissionControlRefusedKeyError) {
         this.refusal = cause;

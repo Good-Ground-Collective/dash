@@ -250,6 +250,26 @@ describe('mission status polling', () => {
   });
 });
 
+describe('mission status and the idle exit', () => {
+  it('abandons a report Mission Control never answers instead of holding the relay open', async () => {
+    fake = await FakeFlightRules.install(state.directory);
+    await fake.prints(FakeFlightRules.snapshot());
+    ingest.missionsRoute.hangs = true;
+    await MissionScenario.record({});
+
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 1);
+    await ingest.missionsRoute.untilRequests(1);
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    await RealWait.until(
+      () => ingest.missionsRoute.abandonedRequests === 1,
+      'the relay to drop the unanswered report',
+    );
+    expect(await state.relayLog()).toBe('');
+  });
+});
+
 describe('BestEffortMissionStatusRefresh', () => {
   it('starts a pass at most once per interval without waiting for it', async () => {
     const source = new CountingSource();

@@ -15,6 +15,9 @@ export class FakeMissionsRoute {
   readonly reports: z.output<typeof missionStatus.schema>[] = [];
   status: number | undefined;
   requests = 0;
+  /** When true a request is taken but never answered, as a hung Mission Control does. */
+  hangs = false;
+  abandonedRequests = 0;
 
   async handle(
     request: IncomingMessage,
@@ -24,6 +27,12 @@ export class FakeMissionsRoute {
     const raw = await text(request);
 
     this.requests += 1;
+    if (this.hangs) {
+      response.on('close', () => {
+        this.abandonedRequests += 1;
+      });
+      return;
+    }
     if (!authenticate(this.status)) {
       return;
     }
