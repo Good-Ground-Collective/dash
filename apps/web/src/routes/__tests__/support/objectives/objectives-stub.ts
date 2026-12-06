@@ -8,6 +8,7 @@ import {
   type StubObjective,
   type StubOverlay,
 } from './objectives-items.ts';
+import { ObjectivesMissionStub } from './mission/objectives-mission-stub.ts';
 import { ObjectivesOrphansStub } from './objectives-orphans-stub.ts';
 import type { TaskRestager } from '#support/objectives/stub-objective-types.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
@@ -58,7 +59,8 @@ interface StubJson {
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
  * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
- * out, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
+ * out, `POST /objectives/__stub/mission?name=…` and `/mission-updated` serve and announce `ObjectivesMissionStub`'s
+ * mission over the passkeys epic, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
  * answers 404, and `GET`/`POST /objectives/orphans` list and resolve them like Mission Control.
  */
 export class ObjectivesStub {
@@ -68,6 +70,7 @@ export class ObjectivesStub {
   private overlays = ObjectivesStub.seededOverlays();
   private claimed = new Set<string>();
   private readonly orphans = new ObjectivesOrphansStub();
+  private readonly missions = new ObjectivesMissionStub();
   private readonly filter = new ObjectivesFilterStub();
   private readonly statusStages: StatusStagesStub;
 
@@ -85,6 +88,7 @@ export class ObjectivesStub {
     this.overlays = ObjectivesStub.seededOverlays();
     this.claimed = new Set();
     this.orphans.reset();
+    this.missions.reset();
     this.filter.reset();
     this.statusStages.reset();
   }
@@ -139,7 +143,7 @@ export class ObjectivesStub {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
     }
-    const hooked = this.orphans.hook(url) ?? this.statusStages.hook(url);
+    const hooked = this.hook({ url, signedIn: props.signedIn });
     if (hooked !== null) return hooked;
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
@@ -172,6 +176,14 @@ export class ObjectivesStub {
     }
     const statuses = (url.searchParams.get('status') ?? 'active').split(',');
     return { status: 200, body: this.list(statuses) };
+  }
+
+  private hook(props: { url: URL; signedIn: boolean }): StubJson | null {
+    return (
+      this.orphans.hook(props.url) ??
+      this.statusStages.hook(props.url) ??
+      this.missions.answer({ ...props, publish: this.publish })
+    );
   }
 
   private list(statuses: readonly string[]) {

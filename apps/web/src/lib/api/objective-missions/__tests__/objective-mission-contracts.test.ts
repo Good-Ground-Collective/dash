@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { objectiveMissionResponseSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
+
+class MissionWire {
+  static running(): { mission: { status: { v: number } } } {
+    return JSON.parse(JSON.stringify({ mission: SampleMissions.running() }));
+  }
+}
+
+describe('objectiveMissionResponseSchema', () => {
+  it('reads when the mission last reported as a date and keeps the v1 status', () => {
+    const { mission } = objectiveMissionResponseSchema.parse(
+      MissionWire.running(),
+    );
+
+    expect(mission?.reportedAt).toEqual(new Date('2026-12-05T10:00:00Z'));
+    expect(mission?.status.counts.mergeable).toBe(1);
+  });
+
+  it('reads no mission as null', () => {
+    expect(objectiveMissionResponseSchema.parse({ mission: null })).toEqual({
+      mission: null,
+    });
+  });
+
+  it('refuses a status of any other version', () => {
+    const wire = MissionWire.running();
+    wire.mission.status.v = 2;
+
+    expect(objectiveMissionResponseSchema.safeParse(wire).success).toBe(false);
+  });
+});

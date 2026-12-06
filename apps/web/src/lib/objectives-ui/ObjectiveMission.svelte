@@ -1,0 +1,109 @@
+<script lang="ts">
+  import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+  import { RelativeTime } from '#lib/github-feed/relative-time.ts';
+  import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
+  import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
+  import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import MissionBuckets from '#lib/objectives-ui/MissionBuckets.svelte';
+  import MissionNextActions from '#lib/objectives-ui/MissionNextActions.svelte';
+  import MissionPullTable from '#lib/objectives-ui/MissionPullTable.svelte';
+  import MissionWaitingOnYou from '#lib/objectives-ui/MissionWaitingOnYou.svelte';
+  import MissionWaves from '#lib/objectives-ui/MissionWaves.svelte';
+
+  let { report }: { report: ObjectiveMissionReport } = $props();
+
+  const needsYou = getNeedsYouSelection();
+
+  let mission = $derived(new ObjectiveMission({ report }));
+  let question = $derived(mission.openQuestion(needsYou.current.questions));
+  let reported = $derived(RelativeTime.since(mission.reportedAt));
+</script>
+
+<div class="mission" data-part="objective-mission" data-state={mission.state}>
+  <HomeSection id="mission-title" title="Mission">
+    {#snippet aside()}
+      <AgentTonePill label={mission.stateLabel} tone={mission.stateTone} />
+    {/snippet}
+
+    <div class="body">
+      <p class="who">
+        <span class="epic">{mission.epic}</span>
+        <span class="session">
+          {mission.harness} session
+          <code>{mission.session}</code>
+        </span>
+        <time datetime={mission.reportedAt.toISOString()}>
+          reported {reported}
+        </time>
+      </p>
+
+      {#if mission.waves.length > 0}
+        <section class="part" aria-labelledby="mission-waves">
+          <h3 id="mission-waves">Waves</h3>
+          <MissionWaves waves={mission.waves} />
+        </section>
+      {/if}
+
+      <MissionBuckets buckets={mission.buckets} />
+
+      <MissionWaitingOnYou waiting={mission.waiting} {question} />
+
+      {#if mission.next.length > 0}
+        <section class="part" aria-labelledby="mission-next">
+          <h3 id="mission-next">Next, on its own</h3>
+          <MissionNextActions next={mission.next} />
+        </section>
+      {/if}
+
+      {#if mission.pulls.length > 0}
+        <section class="part" aria-labelledby="mission-pulls">
+          <h3 id="mission-pulls">Pull requests and the merge policy</h3>
+          <MissionPullTable pulls={mission.pulls} />
+        </section>
+      {/if}
+    </div>
+  </HomeSection>
+</div>
+
+<style>
+  .mission {
+    min-width: 0;
+  }
+
+  .body {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-4) var(--density-row-inline);
+  }
+
+  .who {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .epic {
+    color: var(--ink);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .session code {
+    font-family: var(--font-mono);
+  }
+
+  .part {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  h3 {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+</style>

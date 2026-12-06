@@ -1,3 +1,4 @@
+import { missionSessionId } from '#support/objectives/mission/objectives-mission-stub.ts';
 import type { StubAgentNeedsYouItem, StubSession } from './needs-you-items.ts';
 
 /** The full question an agent asked through its mailbox. */
@@ -126,6 +127,31 @@ const newerAsk: StubAskBody = {
   questionId: 'c0000000-0000-4000-8000-000000000018',
 };
 
+const boundaryAsk: StubAskBody = {
+  context:
+    'Wave 1 is done except PR #64, and I have no merge authority here. The policy checks:\n\n- Review approved: **passed**\n- Checks green: **passed**\n- No open threads: **passed**\n- No hold label: **failed** (`hold` is set)',
+  links: { repository: 'sync', ticket: '#45', pullRequest: '#64' },
+  questions: [
+    {
+      question: 'Merge #64 now to start wave 2, or keep holding?',
+      header: 'Wave boundary',
+      multiSelect: false,
+      options: [
+        {
+          label: 'Merge now',
+          description: 'Merge #64 and start wave 2.',
+        },
+        {
+          label: 'Keep holding',
+          description: 'Leave #64 open; wave 2 stays blocked.',
+        },
+      ],
+    },
+  ],
+  blocking: true,
+  questionId: 'c0000000-0000-4000-8000-000000000020',
+};
+
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 
 const sessions = [
@@ -165,6 +191,15 @@ const sessions = [
     hue: 'teal',
     machine: 'mac-mini',
   },
+  {
+    reportedBy,
+    sessionId: missionSessionId,
+    reporterName: 'heron',
+    benchId: 'dash-spare',
+    harness: 'claude-code',
+    hue: 'amber',
+    machine: 'dash-spare',
+  },
 ] satisfies StubSession[];
 
 /** The Needs you items whose agent sent a full question, by the name tests open them with. */
@@ -174,6 +209,7 @@ export class StubAskItems {
     'ask-banner',
     'ask-repeat',
     'ask-many',
+    'ask-boundary',
   ] as const;
 
   /** The session behind an ask item, `null` for any other session. */
@@ -189,7 +225,35 @@ export class StubAskItems {
     name: (typeof StubAskItems.NAMES)[number],
     props: { minutesAgo: number },
   ): StubAskNeedsYouItem {
-    const asked = {
+    const asked = StubAskItems.asked()[name];
+    const { sessionId } = asked;
+    const session = sessions.find((entry) => entry.sessionId === sessionId);
+    const openedAt = new Date(
+      Date.now() - props.minutesAgo * 60_000,
+    ).toISOString();
+
+    return {
+      id: asked.id,
+      reportedBy,
+      sessionId,
+      agentId: asked.agentId,
+      kind: 'needs_input',
+      question: { text: asked.text },
+      asks: StubAskItems.datedAsks(asked.asks, openedAt),
+      where: {
+        harness: session?.harness ?? 'claude-code',
+        machine: session?.machine ?? null,
+        benchId: session?.benchId ?? null,
+        reporterName: session?.reporterName ?? 'agent',
+        hue: session?.hue ?? 'neutral',
+      },
+      openedAt,
+      resolvedAt: null,
+    };
+  }
+
+  private static asked() {
+    return {
       'ask-layout': {
         sessionId: 'session-ask-layout-12',
         id: 'b0000000-0000-4000-8000-000000000014',
@@ -218,30 +282,13 @@ export class StubAskItems {
         text: 'Ship the table behind a flag?',
         asks: [newerAsk, layoutAsk],
       },
-    }[name];
-    const { sessionId } = asked;
-    const session = sessions.find((entry) => entry.sessionId === sessionId);
-    const openedAt = new Date(
-      Date.now() - props.minutesAgo * 60_000,
-    ).toISOString();
-
-    return {
-      id: asked.id,
-      reportedBy,
-      sessionId,
-      agentId: asked.agentId,
-      kind: 'needs_input',
-      question: { text: asked.text },
-      asks: StubAskItems.datedAsks(asked.asks, openedAt),
-      where: {
-        harness: session?.harness ?? 'claude-code',
-        machine: session?.machine ?? null,
-        benchId: session?.benchId ?? null,
-        reporterName: session?.reporterName ?? 'agent',
-        hue: session?.hue ?? 'neutral',
+      'ask-boundary': {
+        sessionId: missionSessionId,
+        id: 'b0000000-0000-4000-8000-000000000021',
+        agentId: 'heron',
+        text: 'Merge #64 now to start wave 2, or keep holding?',
+        asks: [boundaryAsk],
       },
-      openedAt,
-      resolvedAt: null,
     };
   }
 

@@ -1,0 +1,52 @@
+import type { AgentTone } from '#lib/agents/agent-wording.ts';
+import type {
+  MissionBucketKey,
+  MissionWaveStanding,
+} from '#lib/objectives/mission/mission-wording.ts';
+
+/** One wave of the epic: the tickets that can run together once the wave before it is done. */
+export interface MissionWave {
+  number: number;
+  standing: MissionWaveStanding;
+  label: string;
+  total: number;
+  done: number;
+  merged: number;
+  inReview: number;
+}
+
+/** How many tickets sit in one bucket. */
+export interface MissionBucket {
+  key: MissionBucketKey;
+  label: string;
+  count: number;
+  tone: AgentTone;
+}
+
+/** A ticket that is waiting on the viewer. */
+export interface MissionWaiting {
+  reference: string;
+  title: string;
+}
+
+/** One thing the orchestrator will do by itself, and the tickets it will do it to. */
+export interface MissionNextAction {
+  action: string;
+  label: string;
+  items: { key: string; text: string; title: string }[];
+}
+
+/** A pull request and where it stands under the merge policy. */
+export interface MissionPullRow {
+  key: string;
+  number: number;
+  reference: string;
+  href: string | null;
+  ticketReference: string;
+  ticketTitle: string;
+  bucket: MissionBucketKey;
+  verdict: string;
+  verdictTone: AgentTone;
+  reasons: { word: string; detail: string }[];
+  pullState: string | null;
+}
