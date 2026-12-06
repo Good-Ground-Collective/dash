@@ -21,6 +21,7 @@
   "dependencies": {
     "@better-auth/api-key": "catalog:",
     "@better-auth/passkey": "catalog:",
+    "@csstools/css-tokenizer": "catalog:",
     "@dash/integrations-core": "workspace:*",
     "@dash/integrations-github": "workspace:*",
     "@dash/integrations-jira": "workspace:*",
@@ -36,6 +37,7 @@
     "htmlparser2": "catalog:",
     "openai": "catalog:",
     "pg": "catalog:",
+    "saxes": "catalog:",
     "web-push": "catalog:",
     "zod": "catalog:"
   },
