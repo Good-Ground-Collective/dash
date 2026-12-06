@@ -38,9 +38,14 @@ class Objectives {
     return page.getByRole('list', { name: `Epics in ${initiative}` });
   }
 
-  /** The epic's summary row, the one button whose text is the epic's title. */
+  /** The chevron button that expands an epic, named for its title. */
   static epicToggle(title: string): Locator {
     return Objectives.panel().getByRole('button').filter({ hasText: title });
+  }
+
+  /** The whole epic row: its title link, pills and toggle. */
+  static epicRow(title: string): Locator {
+    return Objectives.panel().locator('li.epic').filter({ hasText: title });
   }
 
   static async expand(title: string): Promise<void> {
@@ -176,7 +181,7 @@ test('active initiatives lead home, in Mission Control’s order, with their epi
     'aria-expanded',
     'false',
   );
-  await expect(Objectives.epicToggle('Billing page')).toContainText(
+  await expect(Objectives.epicRow('Billing page')).toContainText(
     'Due after its initiative',
   );
   await expect(Objectives.panel()).toContainText('No activity in 14 days');
@@ -185,7 +190,7 @@ test('active initiatives lead home, in Mission Control’s order, with their epi
   await expect(epics).toContainText('grace closed “Hash recovery codes”');
   await expect(
     Objectives.panel().getByRole('link', { name: /^Public launch/u }),
-  ).toHaveAttribute('href', 'https://github.com/orgs/acme-labs/projects/1');
+  ).toHaveAttribute('href', '/objectives/PVT_launch');
   await expect(Objectives.panel()).not.toContainText('Private beta');
 });
 
@@ -252,7 +257,7 @@ test('Dash sets and clears what the tracker leaves empty, and hides what it owns
   const prioritising = await Objectives.openMenu('Status page');
   await prioritising.getByLabel('Priority').selectOption('P2');
   await prioritising.getByRole('button', { name: 'Save' }).first().click();
-  const toggle = Objectives.epicToggle('Status page');
+  const toggle = Objectives.epicRow('Status page');
   await expect(toggle.getByTitle('Set in Dash')).toHaveText(
     /^P2\s*, set in Dash$/u,
   );

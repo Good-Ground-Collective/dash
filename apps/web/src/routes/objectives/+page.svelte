@@ -98,8 +98,8 @@
     <div>
       <h1 id="objectives-title">Objectives</h1>
       <p class="muted">
-        Every initiative you follow, with its progress and target date. Rows
-        open on their tracker.
+        Every initiative you follow, with its progress and target date. Open one
+        for its work and artifacts.
       </p>
     </div>
     <TrackNew githubConnections={data.githubConnections} />

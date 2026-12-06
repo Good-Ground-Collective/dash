@@ -34,10 +34,10 @@ export class FocusLayoutChecks {
 
   /** Done and parked marks sit on their own rows, and those rows' titles are lighter and muted against an active one. */
   static async statusAndMuting(panel: Locator): Promise<void> {
-    const toggle = (title: string) =>
-      panel.getByRole('button').filter({ hasText: title });
+    const row = (title: string) =>
+      panel.locator('li.epic').filter({ hasText: title });
     const marks = (title: string, label: 'Done' | 'Parked') =>
-      toggle(title).getByText(label, { exact: true });
+      row(title).getByText(label, { exact: true });
     await expect(marks('Partner portal', 'Parked')).toHaveCount(1);
     await expect(marks('Partner portal', 'Done')).toHaveCount(0);
     for (const title of [
