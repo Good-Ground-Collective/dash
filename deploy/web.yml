@@ -31,6 +31,7 @@ env:
   clear:
     ORIGIN: https://dash.doublel.studio
     API_BASE_URL: https://dash.doublel.studio/mc
+    ARTIFACT_ORIGIN: https://artifacts.doublel.studio
 
 ssh:
   user: '<%= ENV.fetch(%q(DASH_DEPLOY_SSH_USER), %q()).then { |u| u.empty? ? %q(deploy) : u } %>'

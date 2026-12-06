@@ -244,7 +244,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [web, mission-control]
+        app: [web, mission-control, artifact-origin]
     services:
       postgres:
         image: ${{ matrix.app == 'mission-control' && 'postgres:18-alpine' || '' }}
@@ -315,6 +315,9 @@ jobs:
             args+=(-e WEB_PUSH_SUBJECT=mailto:image-check@example.com)
             args+=(-e ARTIFACT_S3_ENDPOINT=http://127.0.0.1:9 -e ARTIFACT_S3_REGION=us-southeast-1 -e ARTIFACT_S3_BUCKET=image-check -e ARTIFACT_S3_ACCESS_KEY_ID=image-check -e ARTIFACT_S3_SECRET_ACCESS_KEY=image-check -e ARTIFACT_ORIGIN=https://artifacts.doublel.studio)
             rm -f "$vapid_der"
+          elif [[ $APP == artifact-origin ]]; then
+            args+=(-e MISSION_CONTROL_URL=http://127.0.0.1:9/mc -e ARTIFACT_ORIGIN_API_KEY=image-check)
+            args+=(-e ARTIFACT_S3_ENDPOINT=http://127.0.0.1:9 -e ARTIFACT_S3_REGION=us-southeast-1 -e ARTIFACT_S3_BUCKET=image-check -e ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID=image-check -e ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY=image-check)
           else
             args+=(-e ORIGIN=http://127.0.0.1:3000 -e API_BASE_URL=https://dash.doublel.studio/mc)
           fi
@@ -516,7 +519,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [web, mission-control]
+        app: [web, mission-control, artifact-origin]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -548,6 +551,7 @@ jobs:
           DASH_ARTIFACT_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_S3_SECRET_ACCESS_KEY }}
           DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}
           DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY }}
+          DASH_ARTIFACT_ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
 
   deploy:
     needs: [release, images]
@@ -647,10 +651,38 @@ jobs:
           DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}
           DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY }}
 
+      - name: Check artifact origin is configured
+        id: origin
+        if: steps.gate.outputs.go == 'true'
+        env:
+          ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
+        run: |
+          if [[ -z $ORIGIN_API_KEY ]]; then
+            echo "::notice title=Artifact origin skipped::The production environment lacks DASH_ARTIFACT_ORIGIN_API_KEY, so artifacts.doublel.studio was not deployed. See README.md, Deploys."
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy artifact origin
+        if: steps.origin.outputs.go == 'true'
+        run: bin/kamal deploy -c deploy/artifact-origin.yml --skip-push --version "$VERSION"
+        env:
+          KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
+          KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          DASH_ARTIFACT_ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
+          DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}
+          DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY }}
+
       - name: Smoke check
         if: steps.gate.outputs.go == 'true'
+        env:
+          ORIGIN_DEPLOYED: ${{ steps.origin.outputs.go }}
         run: |
-          for url in https://dash.doublel.studio/mc/healthz https://dash.doublel.studio/healthz; do
+          urls=(https://dash.doublel.studio/mc/healthz https://dash.doublel.studio/healthz)
+          if [[ $ORIGIN_DEPLOYED == true ]]; then
+            urls+=(https://artifacts.doublel.studio/healthz)
+          fi
+          for url in "${urls[@]}"; do
             curl --fail --silent --show-error --output /dev/null --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 "$url"
             echo "$url ok"
           done

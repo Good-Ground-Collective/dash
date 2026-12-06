@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { ArtifactFrameStub } from '#support/artifacts/artifact-frame-stub.ts';
 import { BenchReportsStub } from '#support/benches/bench-reports-stub.ts';
 import { BenchesStub } from '#support/benches/benches-stub.ts';
 import { GithubProjectFollowsStub } from '#support/github-follows/github-project-follows-stub.ts';
@@ -8,12 +9,13 @@ import { StubRequest } from '#support/stub-request.ts';
 const completeUpdatePath = '/api/benches/__stub/complete-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** The `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions) and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
+/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions) and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
 export class ApiStubs {
   private readonly push = new PushStub();
   private readonly benches = new BenchesStub();
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
+  private readonly artifactFrames = new ArtifactFrameStub();
 
   constructor(props: {
     live: () => { publish: (frame: { type: string; data: object }) => void };
@@ -38,6 +40,10 @@ export class ApiStubs {
     signedIn: boolean;
   }): Promise<boolean> {
     const { pathname } = props.url;
+    if (ArtifactFrameStub.handles(pathname)) {
+      this.artifactFrames.serve({ response: props.response, url: props.url });
+      return true;
+    }
     if (GithubProjectFollowsStub.handles(pathname)) {
       StubRequest.respond({
         response: props.response,

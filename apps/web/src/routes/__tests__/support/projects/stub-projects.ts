@@ -73,6 +73,7 @@ export class StubProjects {
           PORT: String(port),
           ORIGIN: `http://localhost:${port}`,
           API_BASE_URL: `http://localhost:${stubPort}`,
+          ARTIFACT_ORIGIN: `http://localhost:${stubPort}`,
         },
       },
       {

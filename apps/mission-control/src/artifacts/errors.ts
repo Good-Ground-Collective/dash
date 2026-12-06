@@ -44,3 +44,14 @@ export class ArtifactCommentSignInRequiredError extends Error {
     super('Sign in to Dash as a person to comment on an artifact.');
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ArtifactVersionNotFoundError extends Error {
+  override name = 'ArtifactVersionNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'ARTIFACT_VERSION_NOT_FOUND';
+
+  constructor() {
+    super('No accepted artifact version matches that.');
+  }
+}

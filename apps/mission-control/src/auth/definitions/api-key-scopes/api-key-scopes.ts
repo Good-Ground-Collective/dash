@@ -5,6 +5,7 @@ export const apiKeyScopeSchema = z.enum([
   'heartbeat:write',
   'telemetry:write',
   'bench:harness-update',
+  'artifact:serve',
 ]);
 
 export type ApiKeyScope = z.infer<typeof apiKeyScopeSchema>;
@@ -12,6 +13,12 @@ export type ApiKeyScope = z.infer<typeof apiKeyScopeSchema>;
 /** Scopes a person can only grant by approving a bench's pairing, never when creating a service account. */
 export const pairingOnlyScopeSchema = apiKeyScopeSchema.extract([
   'bench:harness-update',
+]);
+
+/** The scopes a bench's keys get when it pairs: what a daemon reports with, and nothing a person mints a service account for. */
+export const pairedBenchScopeSchema = apiKeyScopeSchema.extract([
+  'heartbeat:write',
+  'telemetry:write',
 ]);
 
 /** The scopes the service account dialog may offer. */
@@ -39,7 +46,7 @@ export interface ApiKeyScopeRegistry {
   readonly all: readonly ApiKeyScope[];
   /** The scopes a person may choose when creating a service account. */
   readonly selectable: readonly SelectableApiKeyScope[];
-  /** What a paired bench's keys may do: heartbeats and telemetry, plus harness updates only when `harnessUpdate` is set. */
+  /** What a paired bench's keys may do: heartbeats and telemetry, plus harness updates only when `harnessUpdate` is set. Serving artifacts is never among them. */
   forPairedBench(props: { harnessUpdate: boolean }): ApiKeyScope[];
   /** Scopes as the statements the api-key plugin stores. */
   toStatements(scopes: readonly ApiKeyScope[]): ApiKeyStatements;
@@ -54,8 +61,8 @@ export class RegisteredApiKeyScopes implements ApiKeyScopeRegistry {
 
   forPairedBench(props: { harnessUpdate: boolean }): ApiKeyScope[] {
     return props.harnessUpdate
-      ? [...this.selectable, ...pairingOnlyScopeSchema.options]
-      : [...this.selectable];
+      ? [...pairedBenchScopeSchema.options, ...pairingOnlyScopeSchema.options]
+      : [...pairedBenchScopeSchema.options];
   }
 
   toStatements(scopes: readonly ApiKeyScope[]): ApiKeyStatements {

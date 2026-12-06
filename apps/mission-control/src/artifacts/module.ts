@@ -2,6 +2,11 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { ArtifactCommentsRoutes } from '#src/artifacts/exposures/artifact-comments-routes/artifact-comments-routes.ts';
+import { ArtifactOriginRoutes } from '#src/artifacts/exposures/artifact-origin-routes/artifact-origin-routes.ts';
+import {
+  type ArtifactOriginVersions,
+  DrizzleArtifactOriginVersions,
+} from '#src/artifacts/repositories/artifact-origin-versions/artifact-origin-versions.ts';
 import {
   type ArtifactComments,
   DrizzleArtifactComments,
@@ -25,6 +30,7 @@ import {
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import { S3ObjectStore } from '#src/artifacts/services/object-store/s3-object-store.ts';
 import { PublishingArtifacts } from '#src/artifacts/services/publishing-artifacts/publishing-artifacts.ts';
+import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
@@ -40,6 +46,8 @@ const artifactsModulePropsSchema = z.object({
   comments: z.custom<ArtifactComments>(),
   commenting: z.custom<ArtifactCommenting>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  authentication: z.custom<AgentAuthentication>(),
+  originVersions: z.custom<ArtifactOriginVersions>(),
   store: z
     .custom<ObjectStore>()
     .nullable()
@@ -55,7 +63,7 @@ const artifactsModulePropsSchema = z.object({
 });
 
 /**
- * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts, and holds what the features built on it read and write through.
+ * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through.
  */
 export class ArtifactsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -78,8 +86,13 @@ export class ArtifactsModule implements HttpModule {
       commenting: props.commenting,
       identity: props.identity,
     });
+    const originRoutes = new ArtifactOriginRoutes({
+      authentication: props.authentication,
+      versions: props.originVersions,
+    });
     this.plugin = async (app) => {
       routes.register(app);
+      originRoutes.register(app);
     };
   }
 
@@ -87,12 +100,14 @@ export class ArtifactsModule implements HttpModule {
   static on(props: {
     database: Database;
     settings: ArtifactStorageSettings | null;
-    auth: Pick<AuthModule, 'identity'>;
+    auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
   }): ArtifactsModule {
     const { database, settings, liveEvents } = props;
     const comments = new DrizzleArtifactComments({ database });
     return new ArtifactsModule({
+      originVersions: new DrizzleArtifactOriginVersions({ database }),
+      authentication: props.auth.agentAuthentication,
       objects: new DrizzleArtifactObjects({ database }),
       artifacts: new PublishingArtifacts({
         artifacts: new DrizzleArtifacts({ database }),
