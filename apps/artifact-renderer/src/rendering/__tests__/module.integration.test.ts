@@ -11,11 +11,38 @@ import { FixturePages } from '#src/rendering/services/page-renderer/__tests__/su
 
 const image = RendererImageConfig.fromEnvironment();
 
+const html = 'text/html';
 const sampleWithoutIds: Omit<SampleJob, 'id'>[] = [
-  { variantKey: 'fits', width: 'compact', html: FixturePages.fits() },
-  { variantKey: 'fits', width: 'wide', html: FixturePages.fits() },
-  { variantKey: 'overflows', width: 'compact', html: FixturePages.wide(580) },
-  { variantKey: 'overflows', width: 'wide', html: FixturePages.wide(580) },
+  {
+    variantKey: 'fits',
+    mediaType: html,
+    width: 'compact',
+    content: FixturePages.fits(),
+  },
+  {
+    variantKey: 'fits',
+    mediaType: html,
+    width: 'wide',
+    content: FixturePages.fits(),
+  },
+  {
+    variantKey: 'overflows',
+    mediaType: html,
+    width: 'compact',
+    content: FixturePages.wide(580),
+  },
+  {
+    variantKey: 'overflows',
+    mediaType: html,
+    width: 'wide',
+    content: FixturePages.wide(580),
+  },
+  {
+    variantKey: 'notes',
+    mediaType: 'text/markdown',
+    width: 'compact',
+    content: `# Notes\n\n${'x'.repeat(300)}\n`,
+  },
 ];
 const sample: SampleJob[] = sampleWithoutIds.map((job) => ({
   id: randomUUID(),
@@ -62,6 +89,13 @@ describe('the artifact renderer image against a sample pair', () => {
       overflowPx: 160,
     });
     expect(resultOf('overflows', 'wide')).toMatchObject({
+      outcome: 'rendered',
+      overflowPx: 0,
+    });
+  });
+
+  it('draws Markdown as a document that fits the compact width, however long its lines', () => {
+    expect(resultOf('notes', 'compact')).toMatchObject({
       outcome: 'rendered',
       overflowPx: 0,
     });

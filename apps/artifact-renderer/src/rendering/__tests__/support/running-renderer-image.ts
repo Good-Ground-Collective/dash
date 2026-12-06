@@ -35,8 +35,9 @@ const runningRendererImagePropsSchema = z.object({
 export interface SampleJob {
   id: string;
   variantKey: string;
+  mediaType: string;
   width: 'compact' | 'wide';
-  html: string;
+  content: string;
 }
 
 /** The real renderer image running against a stand-in for Mission Control, which hands out the jobs given and keeps what is reported for each. */
@@ -168,8 +169,9 @@ export class RunningRendererImage {
                     id: next.id,
                     versionId: randomUUID(),
                     variantKey: next.variantKey,
+                    mediaType: next.mediaType,
                     width: next.width,
-                    content: Buffer.from(next.html).toString('base64'),
+                    content: Buffer.from(next.content).toString('base64'),
                   },
           },
         };

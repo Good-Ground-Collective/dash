@@ -159,6 +159,7 @@ export class StoredArtifactRenderJobs implements ArtifactRenderJobs {
       id: render.id,
       versionId: render.versionId,
       variantKey: render.variantKey,
+      mediaType: variant.mediaType,
       width: render.width,
       content: Buffer.from(stored.bytes).toString('base64'),
     };

@@ -76,8 +76,8 @@ the service accounts page the way the artifact origin's `artifact:serve` key is:
 account named `artifact-renderer`, with `artifact:render` ticked, which no bench pairing
 ever grants. Give the key to CI with `gh secret set DASH_ARTIFACT_RENDERER_API_KEY --env
 production`; `.kamal/secrets` passes it to the service as `ARTIFACT_RENDERER_API_KEY`.
-Until the secret is set, `deploy` skips the renderer and Mission Control keeps HTML
-artifacts pending.
+Until the secret is set, `deploy` skips the renderer and Mission Control keeps
+artifacts that need a browser (every kind but images) pending.
 
 ## Check public ingress before a host handoff
 

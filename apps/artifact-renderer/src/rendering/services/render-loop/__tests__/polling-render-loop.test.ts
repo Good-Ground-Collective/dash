@@ -10,6 +10,10 @@ import {
   PageRenderFailedError,
 } from '#src/rendering/errors.ts';
 import type {
+  PageDocument,
+  PageDocuments,
+} from '#src/rendering/services/page-documents/page-documents.ts';
+import type {
   PageRender,
   PageRenderer,
 } from '#src/rendering/services/page-renderer/page-renderer.ts';
@@ -20,6 +24,7 @@ const job: RenderJob = {
   id: '10000000-0000-4000-8000-000000000001',
   versionId: '20000000-0000-4000-8000-000000000001',
   variantKey: 'a',
+  mediaType: 'text/html',
   width: 'wide',
   content: Buffer.from('<p>hello</p>').toString('base64'),
 };
@@ -49,15 +54,41 @@ class ScriptedJobs implements RenderJobs {
   }
 }
 
+class ScriptedDocuments implements PageDocuments {
+  readonly asked: { text: string; mediaType: string; width: number }[] = [];
+
+  of(props: {
+    content: Uint8Array;
+    mediaType: string;
+    width: number;
+  }): PageDocument {
+    const text = Buffer.from(props.content).toString('utf8');
+    this.asked.push({
+      text,
+      mediaType: props.mediaType,
+      width: props.width,
+    });
+    return { html: `<main>${text}</main>`, drawsDiagrams: true };
+  }
+}
+
 class ScriptedRenderer implements PageRenderer {
-  readonly drawn: { html: string; width: string }[] = [];
+  readonly drawn: {
+    html: string;
+    width: string;
+    drawsDiagrams?: boolean;
+  }[] = [];
   private readonly outcome: PageRender | Error;
 
   constructor(outcome: PageRender | Error) {
     this.outcome = outcome;
   }
 
-  async render(props: { html: string; width: 'compact' | 'wide' }) {
+  async render(props: {
+    html: string;
+    width: 'compact' | 'wide';
+    drawsDiagrams?: boolean;
+  }) {
     this.drawn.push(props);
     if (this.outcome instanceof Error) {
       throw this.outcome;
@@ -75,20 +106,22 @@ class LoopFixtures {
   }) {
     const jobs = new ScriptedJobs(props.queue);
     const renderer = new ScriptedRenderer(props.outcome);
+    const documents = new ScriptedDocuments();
     const logged: string[] = [];
     await new PollingRenderLoop({
       jobs,
+      documents,
       renderer,
       pollIntervalMilliseconds: 1,
       log: (message) => logged.push(message),
     }).run(jobs.abort.signal);
-    return { jobs, renderer, logged };
+    return { jobs, renderer, documents, logged };
   }
 }
 
 describe('PollingRenderLoop drawing', () => {
-  it('draws the claimed variant at its width and reports the overflow and PNG', async () => {
-    const { jobs, renderer } = await LoopFixtures.over({
+  it('draws the document made from the claimed variant at its width and reports the overflow and PNG', async () => {
+    const { jobs, renderer, documents } = await LoopFixtures.over({
       queue: [job],
       outcome: {
         overflowPx: 7,
@@ -97,7 +130,16 @@ describe('PollingRenderLoop drawing', () => {
       },
     });
 
-    expect(renderer.drawn).toEqual([{ html: '<p>hello</p>', width: 'wide' }]);
+    expect(documents.asked).toEqual([
+      { text: '<p>hello</p>', mediaType: 'text/html', width: 1280 },
+    ]);
+    expect(renderer.drawn).toEqual([
+      {
+        html: '<main><p>hello</p></main>',
+        width: 'wide',
+        drawsDiagrams: true,
+      },
+    ]);
     expect(jobs.reported).toEqual([
       {
         id: job.id,

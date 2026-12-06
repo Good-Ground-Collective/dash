@@ -13,6 +13,7 @@ COPY . .
 RUN --mount=type=secret,id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN,required=true \
     echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$HOME/.npmrc" \
     && pnpm install --frozen-lockfile --prefer-offline --filter '@dash/artifact-renderer...' \
+    && pnpm --filter '@dash/artifact-renderer^...' run build \
     && pnpm --filter @dash/artifact-renderer deploy --prod --legacy --prefer-offline /srv/artifact-renderer \
     && rm "$HOME/.npmrc"
 
@@ -21,7 +22,9 @@ LABEL service="dash-artifact-renderer" \
       org.opencontainers.image.source="https://github.com/Good-Ground-Collective/dash" \
       org.opencontainers.image.description="Dash artifact renderer" \
       org.opencontainers.image.licenses="MIT"
-ENV NODE_ENV=production PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# The artifact origin's frame wrapper is a workspace package under node_modules, where Node won't
+# strip types. The dash-dist condition points its exports and #src imports at its stripped dist.
+ENV NODE_ENV=production PLAYWRIGHT_BROWSERS_PATH=/ms-playwright NODE_OPTIONS=--conditions=dash-dist
 WORKDIR /app
 COPY --from=build /srv/artifact-renderer/package.json ./package.json
 COPY --from=build /srv/artifact-renderer/node_modules ./node_modules

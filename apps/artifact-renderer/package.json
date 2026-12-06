@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@dash/artifact-origin": "workspace:*",
     "playwright-core": "catalog:",
     "zod": "catalog:"
   },

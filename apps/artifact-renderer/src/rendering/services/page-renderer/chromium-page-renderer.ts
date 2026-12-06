@@ -37,6 +37,10 @@ const overflowSchema = z
 
 const maxReportedErrors = 5;
 
+/** The artifact origin's document runtime swaps each Mermaid block for an empty `.dash-diagram-canvas` and fills it with the drawing, or with why it failed, so a page is drawn once none is empty. */
+const diagramsDrawn =
+  "document.querySelectorAll('.dash-diagram-canvas:empty').length === 0";
+
 /**
  * Draws pages in headless Chromium with its sandbox on. Each page gets a context of its own, so nothing is shared between artifacts, and every request the page makes is aborted, so what it draws is only what the file holds. The browser's own resolver is also told no host exists, which stops what routing cannot see, such as sockets.
  */
@@ -51,6 +55,7 @@ export class ChromiumPageRenderer implements PageRenderer {
   async render(props: {
     html: string;
     width: RenderWidth;
+    drawsDiagrams?: boolean;
   }): Promise<PageRender> {
     const browser = await this.browser();
     const viewport = renderViewports[props.width];
@@ -61,7 +66,11 @@ export class ChromiumPageRenderer implements PageRenderer {
       deviceScaleFactor: 1,
     });
     try {
-      return await this.draw({ context, html: props.html });
+      return await this.draw({
+        context,
+        html: props.html,
+        drawsDiagrams: props.drawsDiagrams ?? false,
+      });
     } finally {
       await context.close().catch(() => undefined);
     }
@@ -76,6 +85,7 @@ export class ChromiumPageRenderer implements PageRenderer {
   private async draw(props: {
     context: Awaited<ReturnType<Browser['newContext']>>;
     html: string;
+    drawsDiagrams: boolean;
   }): Promise<PageRender> {
     const { context } = props;
     const timeout = this.props.loadTimeoutMilliseconds;
@@ -97,6 +107,9 @@ export class ChromiumPageRenderer implements PageRenderer {
       await page.waitForFunction("document.fonts.status === 'loaded'", null, {
         timeout,
       });
+      if (props.drawsDiagrams) {
+        await page.waitForFunction(diagramsDrawn, null, { timeout });
+      }
       const overflowPx = overflowSchema.parse(
         await page.evaluate(
           'document.documentElement.scrollWidth - document.documentElement.clientWidth',

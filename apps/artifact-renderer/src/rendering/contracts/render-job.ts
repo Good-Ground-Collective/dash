@@ -5,6 +5,11 @@ export const renderJobSchema = z.object({
   id: z.uuid().describe('The id the result is posted under.'),
   versionId: z.uuid(),
   variantKey: z.string(),
+  mediaType: z
+    .string()
+    .describe(
+      'Decides how the variant is drawn: Markdown and Mermaid through the artifact origin’s frame, anything else as HTML.',
+    ),
   width: z.enum(['compact', 'wide']),
   content: z.base64().describe('The variant as uploaded, in base64.'),
 });

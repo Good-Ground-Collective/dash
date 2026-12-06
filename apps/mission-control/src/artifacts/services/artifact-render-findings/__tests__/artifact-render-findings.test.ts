@@ -52,13 +52,12 @@ class FindingFixtures {
 const { render, version } = FindingFixtures;
 
 describe('ArtifactRenderFindings expectations', () => {
-  it('expects one render for each variant at each width of a rendered kind, and none for the rest', () => {
-    expect(ArtifactRenderFindings.expected(version())).toBe(2);
-    expect(ArtifactRenderFindings.expected(version({ kind: 'image' }))).toBe(2);
-    expect(ArtifactRenderFindings.expected(version({ kind: 'markdown' }))).toBe(
-      0,
-    );
-  });
+  it.each(['html', 'image', 'markdown', 'mermaid'] as const)(
+    'expects one render for each variant at each width of a %s version',
+    (kind) => {
+      expect(ArtifactRenderFindings.expected(version({ kind }))).toBe(2);
+    },
+  );
 
   it('cannot judge while a render is missing or pending', () => {
     expect(

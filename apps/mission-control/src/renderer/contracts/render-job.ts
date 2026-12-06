@@ -1,4 +1,7 @@
-import { agentArtifactWidths } from '@good-ground-collective/agentic-communication-standards';
+import {
+  agentArtifactMediaTypes,
+  agentArtifactWidths,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { artifactRenderLimits } from '#src/artifacts/definitions/artifact-render-limits/artifact-render-limits.ts';
@@ -8,6 +11,11 @@ export const renderJobSchema = z.object({
   id: z.uuid().describe('The id the result is posted under.'),
   versionId: z.uuid(),
   variantKey: z.string(),
+  mediaType: z
+    .enum(agentArtifactMediaTypes)
+    .describe(
+      'How the renderer draws the variant: Markdown and Mermaid as the artifact origin’s frame does, HTML as uploaded.',
+    ),
   width: z
     .enum(agentArtifactWidths)
     .describe('`compact` is a 420 px viewport and `wide` a 1280 px one.'),

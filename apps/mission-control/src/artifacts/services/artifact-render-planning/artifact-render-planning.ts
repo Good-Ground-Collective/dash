@@ -19,7 +19,7 @@ export type ArtifactRenderPlan =
   { kind: 'awaiting' } | { kind: 'checked'; problems: ArtifactProblem[] };
 
 export interface ArtifactRenderPlanning {
-  /** Queues what a renderer must check for a version and makes what needs no browser. The HTML variants are queued at each width the version declares, and the image variants get their thumbnails now. Planning the same version again changes nothing. */
+  /** Queues what a renderer must check for a version and makes what needs no browser. The variants of every kind but images are queued at each width the version declares, and the image variants get their thumbnails now. Planning the same version again changes nothing. */
   plan(props: {
     principalId: string;
     version: ArtifactVersionRecord;
@@ -69,13 +69,7 @@ export class StoredArtifactRenderPlanning implements ArtifactRenderPlanning {
     const problems: ArtifactProblem[] = [];
     for (const variant of version.variants) {
       for (const width of version.widths) {
-        if (version.kind === 'html') {
-          await this.renders.queue({
-            versionId: version.id,
-            variantKey: variant.key,
-            width,
-          });
-        } else {
+        if (version.kind === 'image') {
           problems.push(
             ...(await this.thumbnail({
               principalId: props.principalId,
@@ -85,6 +79,12 @@ export class StoredArtifactRenderPlanning implements ArtifactRenderPlanning {
               width,
             })),
           );
+        } else {
+          await this.renders.queue({
+            versionId: version.id,
+            variantKey: variant.key,
+            width,
+          });
         }
       }
     }

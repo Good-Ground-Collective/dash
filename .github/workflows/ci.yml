@@ -346,7 +346,7 @@ jobs:
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
             changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
-            pattern='^apps/artifact-renderer/|^deploy/artifact-renderer\.yml$|^bin/(image|lib/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^\.dockerignore$|^\.github/workflows/ci\.yml$'
+            pattern='^apps/(artifact-renderer|artifact-origin)/|^packages/config/|^apps/web/src/lib/theme/themes/|^deploy/artifact-renderer\.yml$|^bin/(image|lib/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^\.dockerignore$|^\.github/workflows/ci\.yml$'
             if ! grep -qE "$pattern" <<<"$changed"; then
               echo "::notice title=Renderer image test skipped::No change in this pull request can affect the artifact renderer image."
               exit 0

@@ -6,13 +6,16 @@ import type {
   RenderJob,
   RenderResult,
 } from '#src/rendering/contracts/render-job.ts';
+import { renderViewports } from '#src/rendering/definitions/render-viewports/render-viewports.ts';
 import { PageRenderFailedError } from '#src/rendering/errors.ts';
+import type { PageDocuments } from '#src/rendering/services/page-documents/page-documents.ts';
 import type { PageRenderer } from '#src/rendering/services/page-renderer/page-renderer.ts';
 import type { RenderJobs } from '#src/rendering/services/render-jobs/render-jobs.ts';
 import type { RenderLoop } from '#src/rendering/services/render-loop/render-loop.ts';
 
 const pollingRenderLoopPropsSchema = z.object({
   jobs: z.custom<RenderJobs>(),
+  documents: z.custom<PageDocuments>(),
   renderer: z.custom<PageRenderer>(),
   pollIntervalMilliseconds: z.number().int().min(1),
   log: z
@@ -67,9 +70,15 @@ export class PollingRenderLoop implements RenderLoop {
 
   private async draw(job: RenderJob): Promise<RenderResult> {
     try {
+      const document = this.props.documents.of({
+        content: Buffer.from(job.content, 'base64'),
+        mediaType: job.mediaType,
+        width: renderViewports[job.width].width,
+      });
       const drawn = await this.props.renderer.render({
-        html: Buffer.from(job.content, 'base64').toString('utf8'),
+        html: document.html,
         width: job.width,
+        drawsDiagrams: document.drawsDiagrams,
       });
       return {
         outcome: 'rendered',

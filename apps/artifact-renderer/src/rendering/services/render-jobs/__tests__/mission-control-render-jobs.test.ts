@@ -8,6 +8,7 @@ const job = {
   id: '10000000-0000-4000-8000-000000000001',
   versionId: '20000000-0000-4000-8000-000000000001',
   variantKey: 'a',
+  mediaType: 'text/html',
   width: 'compact',
   content: Buffer.from('<p>hi</p>').toString('base64'),
 };

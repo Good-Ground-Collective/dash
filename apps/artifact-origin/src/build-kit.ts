@@ -1,4 +1,10 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { PostcssKitBuilder } from '#src/serving/services/kit-building/postcss-kit-builder.ts';
@@ -22,4 +28,10 @@ writeFileSync(output, new PostcssKitBuilder().build({ themeFiles, proseCss }));
 copyFileSync(
   fileURLToPath(import.meta.resolve('mermaid/dist/mermaid.min.js')),
   fileURLToPath(new URL('../dist/mermaid.min.js', import.meta.url)),
+);
+
+cpSync(
+  new URL('./serving/resources/', import.meta.url),
+  new URL('../dist/serving/resources/', import.meta.url),
+  { recursive: true },
 );

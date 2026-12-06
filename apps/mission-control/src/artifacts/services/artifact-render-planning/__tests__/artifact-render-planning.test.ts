@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactScenario } from '#src/questions/__tests__/support/artifacts/artifact-scenario.ts';
+import { FakeRenderer } from '#src/renderer/__tests__/support/fake-renderer.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
 
 const fixtures = ArtifactMailboxFixtures;
@@ -35,6 +36,70 @@ class PlanningFixtures {
       .toBuffer();
   }
 }
+
+describe.each([
+  {
+    kind: 'markdown',
+    mediaType: 'text/markdown',
+    source: '# Notes\n\nA line.',
+  },
+  { kind: 'mermaid', mediaType: 'text/vnd.mermaid', source: 'graph TD; A-->B' },
+] as const)('an artifact of $kind', ({ kind, mediaType, source }) => {
+  it('waits for a renderer to draw each variant at each width, and is accepted when none overflows', async () => {
+    const contents = [{ key: 'a', bytes: Buffer.from(source), mediaType }];
+    await scenario.requests.uploadAll(contents);
+    const message = fixtures.artifact({ contents, kind });
+
+    const response = await served.deliverAsBench([message]);
+
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'created', status: 'pending' }],
+    });
+    const jobs = [];
+    for (let job = await served.renderer.claim(); job !== null;) {
+      jobs.push(job);
+      await served.renderer.report({
+        id: job.id,
+        result: FakeRenderer.FITS,
+      });
+      job = await served.renderer.claim();
+    }
+    expect(jobs).toMatchObject([
+      { variantKey: 'a', width: 'compact', mediaType },
+      { variantKey: 'a', width: 'wide', mediaType },
+    ]);
+    expect(Buffer.from(jobs[0]?.content ?? '', 'base64').toString()).toBe(
+      source,
+    );
+    expect(
+      await served.artifactWorld.artifacts.latest({
+        artifactId: message.payload.artifactId,
+      }),
+    ).toMatchObject({ status: 'accepted', problems: null });
+  });
+
+  it('is rejected as overflow when a render finds the document wider than the viewport', async () => {
+    const contents = [{ key: 'a', bytes: Buffer.from(source), mediaType }];
+    await scenario.requests.uploadAll(contents);
+    const message = fixtures.artifact({ contents, kind });
+    await served.deliverAsBench([message]);
+
+    await served.renderer.drain((job) =>
+      job.width === 'compact'
+        ? { outcome: 'rendered', overflowPx: 90, png: FakeRenderer.PNG }
+        : FakeRenderer.FITS,
+    );
+
+    expect(
+      await served.artifactWorld.artifacts.latest({
+        artifactId: message.payload.artifactId,
+      }),
+    ).toMatchObject({
+      status: 'rejected',
+      problems: [{ code: 'overflow', width: 'compact' }],
+    });
+  });
+});
 
 describe('an artifact of images that can be read', () => {
   it('is accepted without a renderer, with a thumbnail made for each width', async () => {
