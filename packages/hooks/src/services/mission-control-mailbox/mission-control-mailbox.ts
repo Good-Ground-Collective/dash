@@ -1,4 +1,8 @@
-import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
+import {
+  type AgentStop,
+  agentStop,
+  type MissionStatus,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { RelayConfig } from '#src/config/relay-config.js';
@@ -24,6 +28,13 @@ import {
   mailboxResultsSchema,
 } from '#src/services/mission-control-mailbox/mailbox-result.js';
 
+const pendingStopsSchema = z.object({ stops: z.array(agentStop.schema) });
+
+const stopAcknowledgementSchema = z.object({
+  delivered: z.array(z.string()),
+  ignoredIds: z.array(z.string()),
+});
+
 const errorIdentifierSchema = z.string().regex(/^\w{1,64}$/);
 
 const missionControlMailboxPropsSchema = z.object({
@@ -36,6 +47,9 @@ const missionControlMailboxPropsSchema = z.object({
     ),
   timeoutMs: z.int().positive().default(30_000),
 });
+
+/** Which acknowledged stops Mission Control marked delivered now, and which it had already marked. */
+export type StopAcknowledgement = z.output<typeof stopAcknowledgementSchema>;
 
 export type MissionControlMailboxProps = z.input<
   typeof missionControlMailboxPropsSchema
@@ -140,6 +154,47 @@ export class MissionControlMailbox {
     if (!parsed.success) {
       throw new MissionControlUnavailableError({
         detail: 'its answer did not say which answers it delivered',
+      });
+    }
+    return parsed.data;
+  }
+
+  /**
+   * The stop requests waiting for this reporter, oldest first and at most 100, each checked against
+   * the standards `agent.stop` schema. Fetching marks nothing; only `ackStops` does. Fails as `send` does.
+   */
+  async fetchStops(): Promise<AgentStop[]> {
+    const response = await this.request(this.config.stopsUrl, {
+      method: 'GET',
+    });
+    await MissionControlMailbox.requireOk(response);
+
+    const parsed = pendingStopsSchema.safeParse(
+      await response.json().catch(() => undefined),
+    );
+    if (!parsed.success) {
+      throw new MissionControlUnavailableError({
+        detail: 'its answer did not list the pending stop requests',
+      });
+    }
+    return parsed.data.stops;
+  }
+
+  /** Tells Mission Control these stops are in their inboxes, 1 to 100 envelope IDs. Acknowledging twice is not an error. */
+  async ackStops(stopIds: string[]): Promise<StopAcknowledgement> {
+    const response = await this.request(this.config.stopsAckUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ stopIds }),
+    });
+    await MissionControlMailbox.requireOk(response);
+
+    const parsed = stopAcknowledgementSchema.safeParse(
+      await response.json().catch(() => undefined),
+    );
+    if (!parsed.success) {
+      throw new MissionControlUnavailableError({
+        detail: 'its answer did not say which stop requests it delivered',
       });
     }
     return parsed.data;

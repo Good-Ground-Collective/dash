@@ -1,11 +1,9 @@
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { AnswerSessionGoneError, InvalidAnswerError } from '#src/errors.js';
+import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import type { PendingAnswer } from '#src/services/mission-control-mailbox/answer-exchange.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
@@ -106,11 +104,11 @@ export class MailboxAnswerPoller implements AnswerPoller {
       sessionId,
     });
     try {
-      if (!(await MailboxAnswerPoller.exists(mailbox.sessionDirectory))) {
+      if (!(await InboxFile.exists(mailbox.sessionDirectory))) {
         this.fail(new AnswerSessionGoneError({ questionId, sessionId }));
         return questionId;
       }
-      await MailboxAnswerPoller.writeOnce(
+      await InboxFile.writeOnce(
         mailbox.answerFile(questionId),
         JSON.stringify(pending.answer),
       );
@@ -123,42 +121,5 @@ export class MailboxAnswerPoller implements AnswerPoller {
 
   private fail(cause: unknown): void {
     this.log.failure({ event: 'relay', cause, now: new Date() });
-  }
-
-  private static async writeOnce(
-    answerFile: string,
-    content: string,
-  ): Promise<void> {
-    if (await MailboxAnswerPoller.exists(answerFile)) {
-      return;
-    }
-    const temporary = path.join(
-      path.dirname(answerFile),
-      `.${path.basename(answerFile)}.${process.pid}.tmp`,
-    );
-
-    await mkdir(path.dirname(answerFile), { recursive: true });
-    try {
-      await writeFile(temporary, content, { mode: 0o600 });
-      await rename(temporary, answerFile);
-    } catch (cause) {
-      await rm(temporary, { force: true });
-      throw cause;
-    }
-  }
-
-  /** `false` only when nothing is there (ENOENT, or ENOTDIR for a path through a non-folder); any other failure to look is thrown, never read as absent or present. */
-  private static async exists(target: string): Promise<boolean> {
-    return stat(target).then(
-      () => true,
-      (cause: unknown) => {
-        const code =
-          cause instanceof Error && 'code' in cause ? cause.code : '';
-        if (code === 'ENOENT' || code === 'ENOTDIR') {
-          return false;
-        }
-        throw cause;
-      },
-    );
   }
 }
