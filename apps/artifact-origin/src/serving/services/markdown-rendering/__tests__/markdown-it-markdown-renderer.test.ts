@@ -95,6 +95,30 @@ describe('GitHub-flavoured Markdown', () => {
     ]);
   });
 
+  it('marks only the list that holds a task when task lists are nested', () => {
+    const page = Converted.page(
+      '- plain\n  - [ ] nested task\n- other\n\n1. [x] ordered task\n',
+    );
+
+    expect(page.attributes({ selector: 'ul', name: 'class' })).toEqual([
+      null,
+      'contains-task-list',
+    ]);
+    expect(page.attributes({ selector: 'ol', name: 'class' })).toEqual([
+      'contains-task-list',
+    ]);
+    expect(page.count('li.task-list-item')).toBe(2);
+  });
+
+  it('renders a very large checklist in linear time', () => {
+    const markdown = Array.from({ length: 20_000 }, () => '- [ ] x').join('\n');
+    const started = performance.now();
+    const html = renderer.render({ markdown }).html;
+
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(html.match(/task-list-checkbox/gu)).toHaveLength(20_000);
+  });
+
   it('renders fenced code with its language and keeps its tags literal', () => {
     const page = Converted.page('```ts\nconst a = "<b>";\n```');
 

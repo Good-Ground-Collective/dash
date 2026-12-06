@@ -4,13 +4,23 @@ import type { MarkdownRule } from '#src/serving/services/markdown-rendering/mark
 
 const taskMarker = /^\[([ xX])\][ \t]+/u;
 const listOpenings = new Set(['bullet_list_open', 'ordered_list_open']);
+const listClosings = new Set(['bullet_list_close', 'ordered_list_close']);
 
 /** Shows `- [ ]` and `- [x]` list items as disabled checkboxes. The checkbox is written by this rule, not taken from the document, so raw HTML stays off. */
 export class TaskListMarkdownRule implements MarkdownRule {
   install(converter: MarkdownIt): void {
     converter.core.ruler.push('dash_task_lists', (state) => {
       const { tokens } = state;
+      const openLists: Token[] = [];
       tokens.forEach((item, index) => {
+        if (listOpenings.has(item.type)) {
+          openLists.push(item);
+          return;
+        }
+        if (listClosings.has(item.type)) {
+          openLists.pop();
+          return;
+        }
         const inline = tokens[index + 2];
         const text = inline?.children?.[0];
         if (
@@ -32,25 +42,11 @@ export class TaskListMarkdownRule implements MarkdownRule {
         inline.children?.unshift(checkbox);
 
         item.attrJoin('class', 'task-list-item');
-        const list = TaskListMarkdownRule.listOf({ tokens, item, index });
+        const list = openLists.at(-1);
         if (list?.attrGet('class') !== 'contains-task-list') {
           list?.attrSet('class', 'contains-task-list');
         }
       });
     });
-  }
-
-  private static listOf(props: {
-    tokens: Token[];
-    item: Token;
-    index: number;
-  }): Token | undefined {
-    return props.tokens
-      .slice(0, props.index)
-      .findLast(
-        (candidate) =>
-          listOpenings.has(candidate.type) &&
-          candidate.level === props.item.level - 1,
-      );
   }
 }
