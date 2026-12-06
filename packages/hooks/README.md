@@ -79,6 +79,7 @@ Everything lives under `$XDG_STATE_HOME/dash/`, falling back to `~/.local/state/
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `outbox/<sessionId>.jsonl`  | One heartbeat per line, each under 4 KB and checked against the standards schema before it is written. The relay reads these files.                         |
 | `sessions/<sessionId>.json` | The session's next `seq`, its agents' last statuses, the background subagents each agent launched that haven't finished, its model and whether it has ended |
+| `missions/<sessionId>.json` | The mission scope a session is running, if any; see [Mission scope records](#mission-scope-records)                                                         |
 | `hooks.log`                 | Anything that went wrong, moved to `hooks.log.1` once it passes 1 MB                                                                                        |
 
 A parent agent and its subagents run hooks as separate processes at the same moment, and they share one `seq` counter. Each heartbeat takes a per-session lock, reads the counter, appends its line and writes the counter back before releasing it, so no two heartbeats share a `seq` and lines land in `seq` order. The lock is a directory beside the counter holding numbered leases: a process takes it by creating the next number with `O_EXCL`, lets go by adding a `.released` file beside its own lease, and takes over a lease older than 2 seconds, left by a hook that was killed. No process moves or deletes a lease that might be another's, so a waiter acting late on a stale lock it saw can't release a lock someone else holds or leave one nobody owns. A lock file left by an earlier version (a regular file where the directory goes) is waited on until it is older than 2 seconds, then removed. A resumed session keeps its session ID and continues from its counter. If the counter file is lost, or lags behind the outbox because a hook was killed after appending its line, the next heartbeat continues after the highest `seq` in the outbox file.
@@ -86,6 +87,38 @@ A parent agent and its subagents run hooks as separate processes at the same mom
 A heartbeat that would pass 4 KB once encoded loses detail step by step until it fits: text is shortened, option descriptions are dropped and labels shortened (keeping the first 5 options), text is shortened further, then options and the workspace are dropped, and finally text is cut to its shortest. Text is trimmed by `String.length`, keeping the start and ending with `…`.
 
 On `SessionStart` the hooks delete outbox files nobody has written to for 7 days (`DASH_OUTBOX_RETENTION_DAYS` changes it) and counter files after 180 days, along with any lock directory (or earlier version's lock file) or temporary file a killed hook left beside them.
+
+## Mission scope records
+
+A session that runs a flight-rules mission has a record naming the mission's scope, so a forwarder knows which epic or initiative to report on and where to ask. flight-rules writes nothing for Dash: the hooks learn the scope from the command they already see. The record is the contract both forwarders (the relay and the bench daemon) read, one file per session:
+
+`missions/<sessionId>.json`, under the state directory, mode `0600`.
+
+```json
+{
+  "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+  "harness": "claude-code",
+  "kind": "epic",
+  "id": "662",
+  "cwd": "/Users/dev/dash",
+  "repository": "Good-Ground-Collective/dash",
+  "startedAt": "2026-12-05T10:00:00.000Z"
+}
+```
+
+| Field        | Meaning                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sessionId`  | The session that started the mission. The file name is the session ID with anything outside letters, digits, `_` and `-` replaced by `_`.                                                                    |
+| `harness`    | `claude-code` or `codex`.                                                                                                                                                                                    |
+| `kind`       | `epic` or `initiative`.                                                                                                                                                                                      |
+| `id`         | The epic or initiative ID exactly as typed in the command.                                                                                                                                                   |
+| `cwd`        | The session's working directory when the command ran. A forwarder runs `flight-rules mission status <kind> <id>` here, because flight-rules reads its tracker configuration from the repository it runs in.  |
+| `repository` | `owner/name` of the `origin` remote of `cwd`, read as for heartbeats. Left out when `cwd` is not a checkout with an `origin`. Mission Control matches a snapshot to an objective by `repository` plus scope. |
+| `startedAt`  | When the hook saw the start command, as an ISO 8601 timestamp.                                                                                                                                               |
+
+The record is written when a `PostToolUse` event for a `Bash` call ran `flight-rules mission start epic <id>` or `flight-rules mission start initiative <id>`, whether as `flight-rules`, a path ending in `/flight-rules`, `npx` or `pnpm dlx` of `@good-ground-collective/flight-rules`, or in a chain such as `cd repo && flight-rules …`. Starting another mission in the same session replaces the record. `flight-rules mission stop` and the session's `SessionEnd` remove it. `flight-rules mission status` writes nothing, and neither does anything a subagent runs, since its payload carries an `agent_id`.
+
+A file is written to a dot-prefixed temporary name and renamed into place, so a reader never sees half a record: read only files ending in `.json` that do not start with a dot, and skip one that does not parse. A record that cannot be written is logged to `hooks.log` and the hook carries on.
 
 ## Sending the outbox to Mission Control
 

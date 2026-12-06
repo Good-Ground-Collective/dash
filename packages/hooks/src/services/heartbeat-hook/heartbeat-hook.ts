@@ -3,16 +3,23 @@ import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { HookEventNames } from '#src/contracts/hook-event-names.js';
+import type { HookEvent } from '#src/contracts/hook-event.js';
 import type { HookHarness } from '#src/contracts/hook-harness.js';
-import { hookInputSchema } from '#src/contracts/hook-input.js';
+import { type HookInput, hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
+import { MissionCommand } from '#src/services/mission-scope/mission-command.js';
+import {
+  FileMissionScopeStore,
+  type MissionScopeStore,
+} from '#src/services/mission-scope/mission-scope-store.js';
 import { OutboxRetention } from '#src/services/outbox-retention/outbox-retention.js';
 import {
   FileSessionLedger,
   type SessionLedger,
 } from '#src/services/session-ledger/session-ledger.js';
+import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
 
@@ -41,6 +48,7 @@ export interface HeartbeatHook {
 export class FileHeartbeatHook implements HeartbeatHook {
   private readonly config: HooksConfig;
   private readonly ledger: SessionLedger;
+  private readonly missions: MissionScopeStore;
   private readonly log: HookLog;
 
   constructor(props: FileHeartbeatHookProps) {
@@ -48,6 +56,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
 
     this.config = config;
     this.ledger = new FileSessionLedger({ config });
+    this.missions = new FileMissionScopeStore({ config });
     this.log = new FileHookLog({ logPath: config.logPath });
   }
 
@@ -83,10 +92,69 @@ export class FileHeartbeatHook implements HeartbeatHook {
         ? undefined
         : await this.ledger.record(plan, invocation.now);
 
+    await this.followMission({ event, input, invocation });
+
     if (event === 'SessionStart') {
       await this.pruneOutbox(invocation);
     }
     return heartbeat;
+  }
+
+  /**
+   * Keeps the session's mission scope in step with the `flight-rules mission` commands it runs: a
+   * start records it, a stop or the session's end clears it. A subagent's commands are not the
+   * session's mission, and a session that reports no directory has nowhere to run status in.
+   * Logs its own failures, so mission bookkeeping never costs a heartbeat.
+   */
+  private async followMission(props: {
+    event: HookEvent;
+    input: HookInput;
+    invocation: HookInvocation;
+  }): Promise<void> {
+    try {
+      await this.updateMissionScope(props);
+    } catch (cause) {
+      this.log.failure({
+        event: props.invocation.command ?? '',
+        cause,
+        now: props.invocation.now,
+      });
+    }
+  }
+
+  private async updateMissionScope(props: {
+    event: HookEvent;
+    input: HookInput;
+    invocation: HookInvocation;
+  }): Promise<void> {
+    const { event, input, invocation } = props;
+
+    if (event === 'SessionEnd') {
+      await this.missions.clear(input.sessionId);
+      return;
+    }
+    if (
+      event !== 'PostToolUse' ||
+      input.toolName !== 'Bash' ||
+      input.agentId !== undefined
+    ) {
+      return;
+    }
+
+    const action = MissionCommand.parse(input.toolCommand);
+    if (action?.verb === 'stop') {
+      await this.missions.clear(input.sessionId);
+    } else if (action?.verb === 'start' && input.cwd) {
+      await this.missions.record({
+        sessionId: input.sessionId,
+        harness: invocation.harness,
+        kind: action.kind,
+        id: action.id,
+        cwd: input.cwd,
+        repository: WorkspaceProbe.describe(input.cwd)?.repository,
+        startedAt: invocation.now.toISOString(),
+      });
+    }
   }
 
   /** Runs after the heartbeat is written and logs its own failures, so housekeeping never costs a heartbeat. */

@@ -97,6 +97,11 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'sessions');
   }
 
+  /** One owner-only JSON file per session that has started a mission, naming the mission's scope for the forwarders. */
+  get missionsDirectory(): string {
+    return path.join(this.stateDirectory, 'missions');
+  }
+
   get logPath(): string {
     return path.join(this.stateDirectory, 'hooks.log');
   }
