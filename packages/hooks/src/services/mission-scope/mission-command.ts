@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+
 import { z } from 'zod';
 
 import {
@@ -5,9 +7,19 @@ import {
   missionKindSchema,
 } from '#src/services/mission-scope/mission-scope-record.js';
 
-/** What a session's shell command did to its mission: began one over an epic or initiative, or ended it. */
+/**
+ * What a session's shell command did to its mission: began one over an epic or initiative, in the
+ * directory the start ran in, or ended it.
+ */
 export type MissionCommandAction =
-  { verb: 'start'; kind: MissionKind; id: string } | { verb: 'stop' };
+  | { verb: 'start'; kind: MissionKind; id: string; directory: string }
+  | { verb: 'stop' };
+
+/** Where a command runs: the session's directory when it began, and the home directory `~` means. */
+export interface MissionCommandContext {
+  cwd: string;
+  home: string;
+}
 
 const packageName = '@good-ground-collective/flight-rules';
 const tokenPattern = /'[^']*'|"(?:[^"\\]|\\.)*"|&&|\|\||[;|\n]|[^\s;|&'"]+/g;
@@ -17,18 +29,56 @@ const missionIdSchema = z.string().regex(/^[\w./#:-]+$/);
 
 /** Recognises `flight-rules mission start|stop` inside the shell command a session ran. */
 export class MissionCommand {
-  /** The mission action the command carries, or `undefined` when none of its stages is one. */
-  static parse(command: string | undefined): MissionCommandAction | undefined {
+  /**
+   * The mission action the command carries, or `undefined` when none of its stages is one. A start
+   * carries the directory it runs in: the context's `cwd` moved by each `cd` stage before it.
+   */
+  static parse(
+    command: string | undefined,
+    context: MissionCommandContext,
+  ): MissionCommandAction | undefined {
+    let directory = context.cwd;
+
     for (const stage of MissionCommand.stages(command ?? '')) {
       const action = MissionCommand.actionOf(
         MissionCommand.afterLauncher(stage),
+        directory,
       );
       if (action !== undefined) {
         return action;
       }
+      directory = MissionCommand.afterCd(stage, directory, context);
     }
 
     return undefined;
+  }
+
+  /**
+   * The directory after a stage: a `cd` to a literal path moves it, anything else leaves it. A
+   * bare `cd`, `cd -`, and targets the shell expands at run time fall back to the starting `cwd`.
+   */
+  private static afterCd(
+    stage: string[],
+    directory: string,
+    context: MissionCommandContext,
+  ): string {
+    if (stage[0] !== 'cd') {
+      return directory;
+    }
+
+    const target = stage.slice(1).find((word) => word !== '--');
+    if (
+      target === undefined ||
+      target === '-' ||
+      /[$`*?[{]|^~[^/]/.test(target)
+    ) {
+      return context.cwd;
+    }
+    if (target === '~' || target.startsWith('~/')) {
+      return posix.resolve(context.home, target.slice(2));
+    }
+
+    return posix.resolve(directory, target);
   }
 
   /** The command's words, grouped by the `&&`, `||`, `;`, `|` and newline separators outside quotes. */
@@ -96,6 +146,7 @@ export class MissionCommand {
 
   private static actionOf(
     words: string[] | undefined,
+    directory: string,
   ): MissionCommandAction | undefined {
     const [group, verb, kind, id] = words ?? [];
     if (group !== 'mission') {
@@ -108,7 +159,12 @@ export class MissionCommand {
     const parsedKind = missionKindSchema.safeParse(kind);
     const parsedId = missionIdSchema.safeParse(id);
     if (verb === 'start' && parsedKind.success && parsedId.success) {
-      return { verb: 'start', kind: parsedKind.data, id: parsedId.data };
+      return {
+        verb: 'start',
+        kind: parsedKind.data,
+        id: parsedId.data,
+        directory,
+      };
     }
 
     return undefined;

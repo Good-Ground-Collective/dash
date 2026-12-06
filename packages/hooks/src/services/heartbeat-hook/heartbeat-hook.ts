@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+
 import type { AgentHeartbeat } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -141,7 +143,10 @@ export class FileHeartbeatHook implements HeartbeatHook {
       return;
     }
 
-    const action = MissionCommand.parse(input.toolCommand);
+    const action = MissionCommand.parse(input.toolCommand, {
+      cwd: input.cwd ?? '',
+      home: homedir(),
+    });
     if (action?.verb === 'stop') {
       await this.missions.clear(input.sessionId);
     } else if (action?.verb === 'start' && input.cwd) {
@@ -150,8 +155,8 @@ export class FileHeartbeatHook implements HeartbeatHook {
         harness: invocation.harness,
         kind: action.kind,
         id: action.id,
-        cwd: input.cwd,
-        repository: WorkspaceProbe.describe(input.cwd)?.repository,
+        cwd: action.directory,
+        repository: WorkspaceProbe.describe(action.directory)?.repository,
         startedAt: invocation.now.toISOString(),
       });
     }

@@ -60,7 +60,12 @@ describe('FileHeartbeatHook recording a session’s mission', () => {
   it('records the mission a session starts and forgets it on stop', async () => {
     await state.run(
       'post-tool-use',
-      MissionSession.bash('cd checkout && flight-rules mission start epic 662'),
+      MissionSession.bash(
+        `cd ${checkout} && flight-rules mission start epic 662`,
+        {
+          cwd: state.directory,
+        },
+      ),
       startedAt,
       'codex',
     );
@@ -92,7 +97,12 @@ describe('FileHeartbeatHook recording a session’s mission', () => {
     );
 
     expect(await MissionSession.records()).toMatchObject([
-      { kind: 'initiative', id: '4' },
+      {
+        kind: 'initiative',
+        id: '4',
+        cwd: checkout,
+        repository: 'Good-Ground-Collective/dash',
+      },
     ]);
 
     await state.run(
@@ -104,6 +114,16 @@ describe('FileHeartbeatHook recording a session’s mission', () => {
     );
 
     expect(await MissionSession.records()).toEqual([]);
+  });
+});
+
+describe('FileHeartbeatHook recording where a mission starts', () => {
+  it('records the payload directory when the command does not change it', async () => {
+    await MissionSession.run('flight-rules mission start epic 662');
+
+    expect(await MissionSession.records()).toMatchObject([
+      { cwd: checkout, repository: 'Good-Ground-Collective/dash' },
+    ]);
   });
 
   it('omits the repository when the directory is not a checkout', async () => {

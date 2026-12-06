@@ -5,19 +5,51 @@ import {
   MissionCommand,
 } from '#src/services/mission-scope/mission-command.js';
 
+const context = { cwd: '/session/start', home: '/home/dev' };
 const startEpic: MissionCommandAction = {
   verb: 'start',
   kind: 'epic',
   id: '662',
+  directory: context.cwd,
 };
 const stop: MissionCommandAction = { verb: 'stop' };
+
+describe('MissionCommand directory', () => {
+  it.each<[string, string]>([
+    ['cd /work/dash && flight-rules mission start epic 662', '/work/dash'],
+    [
+      'cd "/work/my repo" && flight-rules mission start epic 662',
+      '/work/my repo',
+    ],
+    ['cd ~ && flight-rules mission start epic 662', '/home/dev'],
+    ['cd ~/dash && flight-rules mission start epic 662', '/home/dev/dash'],
+    ['cd dash && flight-rules mission start epic 662', '/session/start/dash'],
+    ['cd ../dash && flight-rules mission start epic 662', '/session/dash'],
+    ['cd /work && cd dash; flight-rules mission start epic 662', '/work/dash'],
+    [
+      'cd /work && cd ~/dash && flight-rules mission start epic 662',
+      '/home/dev/dash',
+    ],
+    ['cd /work && cd - && flight-rules mission start epic 662', context.cwd],
+    ['cd /work && cd && flight-rules mission start epic 662', context.cwd],
+    ['cd $REPO && flight-rules mission start epic 662', context.cwd],
+    ['cd "$HOME/dash" && flight-rules mission start epic 662', context.cwd],
+    ['cd /work && flight-rules mission start epic 662', '/work'],
+    ['flight-rules mission start epic 662 && cd /work', context.cwd],
+  ])('starts a mission in the directory of %j', (command, directory) => {
+    expect(MissionCommand.parse(command, context)).toEqual({
+      ...startEpic,
+      directory,
+    });
+  });
+});
 
 describe('MissionCommand', () => {
   it.each<[string, MissionCommandAction | undefined]>([
     ['flight-rules mission start epic 662', startEpic],
     [
       'flight-rules mission start initiative launch-plan',
-      { verb: 'start', kind: 'initiative', id: 'launch-plan' },
+      { ...startEpic, kind: 'initiative', id: 'launch-plan' },
     ],
     ['flight-rules mission start epic #662', { ...startEpic, id: '#662' }],
     ['flight-rules mission start epic 662 --json', startEpic],
@@ -37,9 +69,10 @@ describe('MissionCommand', () => {
       'pnpm dlx @good-ground-collective/flight-rules mission start epic 662',
       startEpic,
     ],
-    ['cd /work/dash && flight-rules mission start epic 662', startEpic],
-    ['cd "/work/my repo" && flight-rules mission start epic 662', startEpic],
-    ['cd /work/dash; flight-rules mission start epic 662 | tee log', startEpic],
+    [
+      'cd /work/dash; flight-rules mission start epic 662 | tee log',
+      { ...startEpic, directory: '/work/dash' },
+    ],
     ['false || flight-rules mission start epic 662', startEpic],
     ['"flight-rules" mission start epic 662', startEpic],
     ['flight-rules mission stop', stop],
@@ -61,10 +94,10 @@ describe('MissionCommand', () => {
     ["git commit -m 'flight-rules mission stop'", undefined],
     ['', undefined],
   ])('reads %j', (command, expected) => {
-    expect(MissionCommand.parse(command)).toEqual(expected);
+    expect(MissionCommand.parse(command, context)).toEqual(expected);
   });
 
   it('reads nothing from a missing command', () => {
-    expect(MissionCommand.parse(undefined)).toBeUndefined();
+    expect(MissionCommand.parse(undefined, context)).toBeUndefined();
   });
 });
