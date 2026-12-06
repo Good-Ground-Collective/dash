@@ -90,11 +90,20 @@ func (j *MissionStatusV1PayloadScope) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadScope: must not be null")
+	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadScope: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadScope: must not be null")
+	}
 	if _, ok := raw["kind"]; raw != nil && !ok {
 		return fmt.Errorf("field kind in MissionStatusV1PayloadScope: required")
+	}
+	if v, ok := raw["kind"]; ok && v == nil {
+		return fmt.Errorf("field kind in MissionStatusV1PayloadScope: must not be null")
 	}
 	type Plain MissionStatusV1PayloadScope
 	var plain Plain
@@ -263,23 +272,44 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemPr_0) UnmarshalJSON(value 
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: must not be null")
+	}
 	if _, ok := raw["baseRefName"]; raw != nil && !ok {
 		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: required")
+	}
+	if v, ok := raw["baseRefName"]; ok && v == nil {
+		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: must not be null")
 	}
 	if _, ok := raw["headSha"]; raw != nil && !ok {
 		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: required")
 	}
+	if v, ok := raw["headSha"]; ok && v == nil {
+		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: must not be null")
+	}
 	if _, ok := raw["isDraft"]; raw != nil && !ok {
 		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: required")
+	}
+	if v, ok := raw["isDraft"]; ok && v == nil {
+		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: must not be null")
 	}
 	if _, ok := raw["number"]; raw != nil && !ok {
 		return fmt.Errorf("field number in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: required")
 	}
+	if v, ok := raw["number"]; ok && v == nil {
+		return fmt.Errorf("field number in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: must not be null")
+	}
 	if _, ok := raw["state"]; raw != nil && !ok {
 		return fmt.Errorf("field state in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: required")
 	}
+	if v, ok := raw["state"]; ok && v == nil {
+		return fmt.Errorf("field state in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: must not be null")
+	}
 	if _, ok := raw["url"]; raw != nil && !ok {
 		return fmt.Errorf("field url in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: required")
+	}
+	if v, ok := raw["url"]; ok && v == nil {
+		return fmt.Errorf("field url in MissionStatusV1PayloadStatusAwaitingHumanElemPr_0: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusAwaitingHumanElemPr_0
 	var plain Plain
@@ -326,6 +356,9 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemPr) UnmarshalJSON(value []
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusAwaitingHumanElemPr: must not be null")
+	}
 	var missionStatusV1PayloadStatusAwaitingHumanElemPr_0 MissionStatusV1PayloadStatusAwaitingHumanElemPr_0
 	var errs []error
 	if err := missionStatusV1PayloadStatusAwaitingHumanElemPr_0.UnmarshalJSON(value); err != nil {
@@ -357,11 +390,20 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem) UnmarshalJSON
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["code"]; raw != nil && !ok {
 		return fmt.Errorf("field code in MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem: required")
 	}
+	if v, ok := raw["code"]; ok && v == nil {
+		return fmt.Errorf("field code in MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["detail"]; raw != nil && !ok {
 		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem: required")
+	}
+	if v, ok := raw["detail"]; ok && v == nil {
+		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem
 	var plain Plain
@@ -435,17 +477,32 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemTicket) UnmarshalJSON(valu
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusAwaitingHumanElemTicket: must not be null")
+	}
 	if _, ok := raw["epicId"]; raw != nil && !ok {
 		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: required")
+	}
+	if v, ok := raw["epicId"]; ok && v == nil {
+		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: must not be null")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: must not be null")
+	}
 	if _, ok := raw["status"]; raw != nil && !ok {
 		return fmt.Errorf("field status in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: required")
 	}
+	if v, ok := raw["status"]; ok && v == nil {
+		return fmt.Errorf("field status in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: must not be null")
+	}
 	if _, ok := raw["title"]; raw != nil && !ok {
 		return fmt.Errorf("field title in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: required")
+	}
+	if v, ok := raw["title"]; ok && v == nil {
+		return fmt.Errorf("field title in MissionStatusV1PayloadStatusAwaitingHumanElemTicket: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusAwaitingHumanElemTicket
 	var plain Plain
@@ -480,8 +537,14 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElem) UnmarshalJSON(value []by
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusAwaitingHumanElem: must not be null")
+	}
 	if _, ok := raw["action"]; raw != nil && !ok {
 		return fmt.Errorf("field action in MissionStatusV1PayloadStatusAwaitingHumanElem: required")
+	}
+	if v, ok := raw["action"]; ok && v == nil {
+		return fmt.Errorf("field action in MissionStatusV1PayloadStatusAwaitingHumanElem: must not be null")
 	}
 	if _, ok := raw["pr"]; raw != nil && !ok {
 		return fmt.Errorf("field pr in MissionStatusV1PayloadStatusAwaitingHumanElem: required")
@@ -489,11 +552,20 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElem) UnmarshalJSON(value []by
 	if _, ok := raw["reasons"]; raw != nil && !ok {
 		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusAwaitingHumanElem: required")
 	}
+	if v, ok := raw["reasons"]; ok && v == nil {
+		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusAwaitingHumanElem: must not be null")
+	}
 	if _, ok := raw["ticket"]; raw != nil && !ok {
 		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusAwaitingHumanElem: required")
 	}
+	if v, ok := raw["ticket"]; ok && v == nil {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusAwaitingHumanElem: must not be null")
+	}
 	if _, ok := raw["wave"]; raw != nil && !ok {
 		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusAwaitingHumanElem: required")
+	}
+	if v, ok := raw["wave"]; ok && v == nil {
+		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusAwaitingHumanElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusAwaitingHumanElem
 	var plain Plain
@@ -617,23 +689,44 @@ func (j *MissionStatusV1PayloadStatusBlockedElemPr_0) UnmarshalJSON(value []byte
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusBlockedElemPr_0: must not be null")
+	}
 	if _, ok := raw["baseRefName"]; raw != nil && !ok {
 		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusBlockedElemPr_0: required")
+	}
+	if v, ok := raw["baseRefName"]; ok && v == nil {
+		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusBlockedElemPr_0: must not be null")
 	}
 	if _, ok := raw["headSha"]; raw != nil && !ok {
 		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusBlockedElemPr_0: required")
 	}
+	if v, ok := raw["headSha"]; ok && v == nil {
+		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusBlockedElemPr_0: must not be null")
+	}
 	if _, ok := raw["isDraft"]; raw != nil && !ok {
 		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusBlockedElemPr_0: required")
+	}
+	if v, ok := raw["isDraft"]; ok && v == nil {
+		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusBlockedElemPr_0: must not be null")
 	}
 	if _, ok := raw["number"]; raw != nil && !ok {
 		return fmt.Errorf("field number in MissionStatusV1PayloadStatusBlockedElemPr_0: required")
 	}
+	if v, ok := raw["number"]; ok && v == nil {
+		return fmt.Errorf("field number in MissionStatusV1PayloadStatusBlockedElemPr_0: must not be null")
+	}
 	if _, ok := raw["state"]; raw != nil && !ok {
 		return fmt.Errorf("field state in MissionStatusV1PayloadStatusBlockedElemPr_0: required")
 	}
+	if v, ok := raw["state"]; ok && v == nil {
+		return fmt.Errorf("field state in MissionStatusV1PayloadStatusBlockedElemPr_0: must not be null")
+	}
 	if _, ok := raw["url"]; raw != nil && !ok {
 		return fmt.Errorf("field url in MissionStatusV1PayloadStatusBlockedElemPr_0: required")
+	}
+	if v, ok := raw["url"]; ok && v == nil {
+		return fmt.Errorf("field url in MissionStatusV1PayloadStatusBlockedElemPr_0: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusBlockedElemPr_0
 	var plain Plain
@@ -680,6 +773,9 @@ func (j *MissionStatusV1PayloadStatusBlockedElemPr) UnmarshalJSON(value []byte) 
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusBlockedElemPr: must not be null")
+	}
 	var missionStatusV1PayloadStatusBlockedElemPr_0 MissionStatusV1PayloadStatusBlockedElemPr_0
 	var errs []error
 	if err := missionStatusV1PayloadStatusBlockedElemPr_0.UnmarshalJSON(value); err != nil {
@@ -711,11 +807,20 @@ func (j *MissionStatusV1PayloadStatusBlockedElemReasonsElem) UnmarshalJSON(value
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusBlockedElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["code"]; raw != nil && !ok {
 		return fmt.Errorf("field code in MissionStatusV1PayloadStatusBlockedElemReasonsElem: required")
 	}
+	if v, ok := raw["code"]; ok && v == nil {
+		return fmt.Errorf("field code in MissionStatusV1PayloadStatusBlockedElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["detail"]; raw != nil && !ok {
 		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusBlockedElemReasonsElem: required")
+	}
+	if v, ok := raw["detail"]; ok && v == nil {
+		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusBlockedElemReasonsElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusBlockedElemReasonsElem
 	var plain Plain
@@ -789,17 +894,32 @@ func (j *MissionStatusV1PayloadStatusBlockedElemTicket) UnmarshalJSON(value []by
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusBlockedElemTicket: must not be null")
+	}
 	if _, ok := raw["epicId"]; raw != nil && !ok {
 		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusBlockedElemTicket: required")
+	}
+	if v, ok := raw["epicId"]; ok && v == nil {
+		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusBlockedElemTicket: must not be null")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadStatusBlockedElemTicket: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadStatusBlockedElemTicket: must not be null")
+	}
 	if _, ok := raw["status"]; raw != nil && !ok {
 		return fmt.Errorf("field status in MissionStatusV1PayloadStatusBlockedElemTicket: required")
 	}
+	if v, ok := raw["status"]; ok && v == nil {
+		return fmt.Errorf("field status in MissionStatusV1PayloadStatusBlockedElemTicket: must not be null")
+	}
 	if _, ok := raw["title"]; raw != nil && !ok {
 		return fmt.Errorf("field title in MissionStatusV1PayloadStatusBlockedElemTicket: required")
+	}
+	if v, ok := raw["title"]; ok && v == nil {
+		return fmt.Errorf("field title in MissionStatusV1PayloadStatusBlockedElemTicket: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusBlockedElemTicket
 	var plain Plain
@@ -834,8 +954,14 @@ func (j *MissionStatusV1PayloadStatusBlockedElem) UnmarshalJSON(value []byte) er
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusBlockedElem: must not be null")
+	}
 	if _, ok := raw["action"]; raw != nil && !ok {
 		return fmt.Errorf("field action in MissionStatusV1PayloadStatusBlockedElem: required")
+	}
+	if v, ok := raw["action"]; ok && v == nil {
+		return fmt.Errorf("field action in MissionStatusV1PayloadStatusBlockedElem: must not be null")
 	}
 	if _, ok := raw["pr"]; raw != nil && !ok {
 		return fmt.Errorf("field pr in MissionStatusV1PayloadStatusBlockedElem: required")
@@ -843,11 +969,20 @@ func (j *MissionStatusV1PayloadStatusBlockedElem) UnmarshalJSON(value []byte) er
 	if _, ok := raw["reasons"]; raw != nil && !ok {
 		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusBlockedElem: required")
 	}
+	if v, ok := raw["reasons"]; ok && v == nil {
+		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusBlockedElem: must not be null")
+	}
 	if _, ok := raw["ticket"]; raw != nil && !ok {
 		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusBlockedElem: required")
 	}
+	if v, ok := raw["ticket"]; ok && v == nil {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusBlockedElem: must not be null")
+	}
 	if _, ok := raw["wave"]; raw != nil && !ok {
 		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusBlockedElem: required")
+	}
+	if v, ok := raw["wave"]; ok && v == nil {
+		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusBlockedElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusBlockedElem
 	var plain Plain
@@ -893,23 +1028,44 @@ func (j *MissionStatusV1PayloadStatusCounts) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusCounts: must not be null")
+	}
 	if _, ok := raw["awaitingHuman"]; raw != nil && !ok {
 		return fmt.Errorf("field awaitingHuman in MissionStatusV1PayloadStatusCounts: required")
+	}
+	if v, ok := raw["awaitingHuman"]; ok && v == nil {
+		return fmt.Errorf("field awaitingHuman in MissionStatusV1PayloadStatusCounts: must not be null")
 	}
 	if _, ok := raw["blocked"]; raw != nil && !ok {
 		return fmt.Errorf("field blocked in MissionStatusV1PayloadStatusCounts: required")
 	}
+	if v, ok := raw["blocked"]; ok && v == nil {
+		return fmt.Errorf("field blocked in MissionStatusV1PayloadStatusCounts: must not be null")
+	}
 	if _, ok := raw["done"]; raw != nil && !ok {
 		return fmt.Errorf("field done in MissionStatusV1PayloadStatusCounts: required")
+	}
+	if v, ok := raw["done"]; ok && v == nil {
+		return fmt.Errorf("field done in MissionStatusV1PayloadStatusCounts: must not be null")
 	}
 	if _, ok := raw["inFlight"]; raw != nil && !ok {
 		return fmt.Errorf("field inFlight in MissionStatusV1PayloadStatusCounts: required")
 	}
+	if v, ok := raw["inFlight"]; ok && v == nil {
+		return fmt.Errorf("field inFlight in MissionStatusV1PayloadStatusCounts: must not be null")
+	}
 	if _, ok := raw["mergeable"]; raw != nil && !ok {
 		return fmt.Errorf("field mergeable in MissionStatusV1PayloadStatusCounts: required")
 	}
+	if v, ok := raw["mergeable"]; ok && v == nil {
+		return fmt.Errorf("field mergeable in MissionStatusV1PayloadStatusCounts: must not be null")
+	}
 	if _, ok := raw["startable"]; raw != nil && !ok {
 		return fmt.Errorf("field startable in MissionStatusV1PayloadStatusCounts: required")
+	}
+	if v, ok := raw["startable"]; ok && v == nil {
+		return fmt.Errorf("field startable in MissionStatusV1PayloadStatusCounts: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusCounts
 	var plain Plain
@@ -983,8 +1139,14 @@ func (j *MissionStatusV1PayloadStatusCrossEpicEdgesElem) UnmarshalJSON(value []b
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusCrossEpicEdgesElem: must not be null")
+	}
 	if _, ok := raw["blockedBy"]; raw != nil && !ok {
 		return fmt.Errorf("field blockedBy in MissionStatusV1PayloadStatusCrossEpicEdgesElem: required")
+	}
+	if v, ok := raw["blockedBy"]; ok && v == nil {
+		return fmt.Errorf("field blockedBy in MissionStatusV1PayloadStatusCrossEpicEdgesElem: must not be null")
 	}
 	if _, ok := raw["blockerEpic"]; raw != nil && !ok {
 		return fmt.Errorf("field blockerEpic in MissionStatusV1PayloadStatusCrossEpicEdgesElem: required")
@@ -995,8 +1157,14 @@ func (j *MissionStatusV1PayloadStatusCrossEpicEdgesElem) UnmarshalJSON(value []b
 	if _, ok := raw["ticket"]; raw != nil && !ok {
 		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusCrossEpicEdgesElem: required")
 	}
+	if v, ok := raw["ticket"]; ok && v == nil {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusCrossEpicEdgesElem: must not be null")
+	}
 	if _, ok := raw["ticketEpic"]; raw != nil && !ok {
 		return fmt.Errorf("field ticketEpic in MissionStatusV1PayloadStatusCrossEpicEdgesElem: required")
+	}
+	if v, ok := raw["ticketEpic"]; ok && v == nil {
+		return fmt.Errorf("field ticketEpic in MissionStatusV1PayloadStatusCrossEpicEdgesElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusCrossEpicEdgesElem
 	var plain Plain
@@ -1147,23 +1315,44 @@ func (j *MissionStatusV1PayloadStatusDoneElemPr_0) UnmarshalJSON(value []byte) e
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusDoneElemPr_0: must not be null")
+	}
 	if _, ok := raw["baseRefName"]; raw != nil && !ok {
 		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusDoneElemPr_0: required")
+	}
+	if v, ok := raw["baseRefName"]; ok && v == nil {
+		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusDoneElemPr_0: must not be null")
 	}
 	if _, ok := raw["headSha"]; raw != nil && !ok {
 		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusDoneElemPr_0: required")
 	}
+	if v, ok := raw["headSha"]; ok && v == nil {
+		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusDoneElemPr_0: must not be null")
+	}
 	if _, ok := raw["isDraft"]; raw != nil && !ok {
 		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusDoneElemPr_0: required")
+	}
+	if v, ok := raw["isDraft"]; ok && v == nil {
+		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusDoneElemPr_0: must not be null")
 	}
 	if _, ok := raw["number"]; raw != nil && !ok {
 		return fmt.Errorf("field number in MissionStatusV1PayloadStatusDoneElemPr_0: required")
 	}
+	if v, ok := raw["number"]; ok && v == nil {
+		return fmt.Errorf("field number in MissionStatusV1PayloadStatusDoneElemPr_0: must not be null")
+	}
 	if _, ok := raw["state"]; raw != nil && !ok {
 		return fmt.Errorf("field state in MissionStatusV1PayloadStatusDoneElemPr_0: required")
 	}
+	if v, ok := raw["state"]; ok && v == nil {
+		return fmt.Errorf("field state in MissionStatusV1PayloadStatusDoneElemPr_0: must not be null")
+	}
 	if _, ok := raw["url"]; raw != nil && !ok {
 		return fmt.Errorf("field url in MissionStatusV1PayloadStatusDoneElemPr_0: required")
+	}
+	if v, ok := raw["url"]; ok && v == nil {
+		return fmt.Errorf("field url in MissionStatusV1PayloadStatusDoneElemPr_0: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusDoneElemPr_0
 	var plain Plain
@@ -1210,6 +1399,9 @@ func (j *MissionStatusV1PayloadStatusDoneElemPr) UnmarshalJSON(value []byte) err
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusDoneElemPr: must not be null")
+	}
 	var missionStatusV1PayloadStatusDoneElemPr_0 MissionStatusV1PayloadStatusDoneElemPr_0
 	var errs []error
 	if err := missionStatusV1PayloadStatusDoneElemPr_0.UnmarshalJSON(value); err != nil {
@@ -1241,11 +1433,20 @@ func (j *MissionStatusV1PayloadStatusDoneElemReasonsElem) UnmarshalJSON(value []
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusDoneElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["code"]; raw != nil && !ok {
 		return fmt.Errorf("field code in MissionStatusV1PayloadStatusDoneElemReasonsElem: required")
 	}
+	if v, ok := raw["code"]; ok && v == nil {
+		return fmt.Errorf("field code in MissionStatusV1PayloadStatusDoneElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["detail"]; raw != nil && !ok {
 		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusDoneElemReasonsElem: required")
+	}
+	if v, ok := raw["detail"]; ok && v == nil {
+		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusDoneElemReasonsElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusDoneElemReasonsElem
 	var plain Plain
@@ -1319,17 +1520,32 @@ func (j *MissionStatusV1PayloadStatusDoneElemTicket) UnmarshalJSON(value []byte)
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusDoneElemTicket: must not be null")
+	}
 	if _, ok := raw["epicId"]; raw != nil && !ok {
 		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusDoneElemTicket: required")
+	}
+	if v, ok := raw["epicId"]; ok && v == nil {
+		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusDoneElemTicket: must not be null")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadStatusDoneElemTicket: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadStatusDoneElemTicket: must not be null")
+	}
 	if _, ok := raw["status"]; raw != nil && !ok {
 		return fmt.Errorf("field status in MissionStatusV1PayloadStatusDoneElemTicket: required")
 	}
+	if v, ok := raw["status"]; ok && v == nil {
+		return fmt.Errorf("field status in MissionStatusV1PayloadStatusDoneElemTicket: must not be null")
+	}
 	if _, ok := raw["title"]; raw != nil && !ok {
 		return fmt.Errorf("field title in MissionStatusV1PayloadStatusDoneElemTicket: required")
+	}
+	if v, ok := raw["title"]; ok && v == nil {
+		return fmt.Errorf("field title in MissionStatusV1PayloadStatusDoneElemTicket: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusDoneElemTicket
 	var plain Plain
@@ -1364,8 +1580,14 @@ func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusDoneElem: must not be null")
+	}
 	if _, ok := raw["action"]; raw != nil && !ok {
 		return fmt.Errorf("field action in MissionStatusV1PayloadStatusDoneElem: required")
+	}
+	if v, ok := raw["action"]; ok && v == nil {
+		return fmt.Errorf("field action in MissionStatusV1PayloadStatusDoneElem: must not be null")
 	}
 	if _, ok := raw["pr"]; raw != nil && !ok {
 		return fmt.Errorf("field pr in MissionStatusV1PayloadStatusDoneElem: required")
@@ -1373,11 +1595,20 @@ func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error
 	if _, ok := raw["reasons"]; raw != nil && !ok {
 		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusDoneElem: required")
 	}
+	if v, ok := raw["reasons"]; ok && v == nil {
+		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusDoneElem: must not be null")
+	}
 	if _, ok := raw["ticket"]; raw != nil && !ok {
 		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusDoneElem: required")
 	}
+	if v, ok := raw["ticket"]; ok && v == nil {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusDoneElem: must not be null")
+	}
 	if _, ok := raw["wave"]; raw != nil && !ok {
 		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusDoneElem: required")
+	}
+	if v, ok := raw["wave"]; ok && v == nil {
+		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusDoneElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusDoneElem
 	var plain Plain
@@ -1504,23 +1735,44 @@ func (j *MissionStatusV1PayloadStatusInFlightElemPr_0) UnmarshalJSON(value []byt
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusInFlightElemPr_0: must not be null")
+	}
 	if _, ok := raw["baseRefName"]; raw != nil && !ok {
 		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusInFlightElemPr_0: required")
+	}
+	if v, ok := raw["baseRefName"]; ok && v == nil {
+		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusInFlightElemPr_0: must not be null")
 	}
 	if _, ok := raw["headSha"]; raw != nil && !ok {
 		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusInFlightElemPr_0: required")
 	}
+	if v, ok := raw["headSha"]; ok && v == nil {
+		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusInFlightElemPr_0: must not be null")
+	}
 	if _, ok := raw["isDraft"]; raw != nil && !ok {
 		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusInFlightElemPr_0: required")
+	}
+	if v, ok := raw["isDraft"]; ok && v == nil {
+		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusInFlightElemPr_0: must not be null")
 	}
 	if _, ok := raw["number"]; raw != nil && !ok {
 		return fmt.Errorf("field number in MissionStatusV1PayloadStatusInFlightElemPr_0: required")
 	}
+	if v, ok := raw["number"]; ok && v == nil {
+		return fmt.Errorf("field number in MissionStatusV1PayloadStatusInFlightElemPr_0: must not be null")
+	}
 	if _, ok := raw["state"]; raw != nil && !ok {
 		return fmt.Errorf("field state in MissionStatusV1PayloadStatusInFlightElemPr_0: required")
 	}
+	if v, ok := raw["state"]; ok && v == nil {
+		return fmt.Errorf("field state in MissionStatusV1PayloadStatusInFlightElemPr_0: must not be null")
+	}
 	if _, ok := raw["url"]; raw != nil && !ok {
 		return fmt.Errorf("field url in MissionStatusV1PayloadStatusInFlightElemPr_0: required")
+	}
+	if v, ok := raw["url"]; ok && v == nil {
+		return fmt.Errorf("field url in MissionStatusV1PayloadStatusInFlightElemPr_0: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusInFlightElemPr_0
 	var plain Plain
@@ -1567,6 +1819,9 @@ func (j *MissionStatusV1PayloadStatusInFlightElemPr) UnmarshalJSON(value []byte)
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusInFlightElemPr: must not be null")
+	}
 	var missionStatusV1PayloadStatusInFlightElemPr_0 MissionStatusV1PayloadStatusInFlightElemPr_0
 	var errs []error
 	if err := missionStatusV1PayloadStatusInFlightElemPr_0.UnmarshalJSON(value); err != nil {
@@ -1598,11 +1853,20 @@ func (j *MissionStatusV1PayloadStatusInFlightElemReasonsElem) UnmarshalJSON(valu
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusInFlightElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["code"]; raw != nil && !ok {
 		return fmt.Errorf("field code in MissionStatusV1PayloadStatusInFlightElemReasonsElem: required")
 	}
+	if v, ok := raw["code"]; ok && v == nil {
+		return fmt.Errorf("field code in MissionStatusV1PayloadStatusInFlightElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["detail"]; raw != nil && !ok {
 		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusInFlightElemReasonsElem: required")
+	}
+	if v, ok := raw["detail"]; ok && v == nil {
+		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusInFlightElemReasonsElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusInFlightElemReasonsElem
 	var plain Plain
@@ -1676,17 +1940,32 @@ func (j *MissionStatusV1PayloadStatusInFlightElemTicket) UnmarshalJSON(value []b
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusInFlightElemTicket: must not be null")
+	}
 	if _, ok := raw["epicId"]; raw != nil && !ok {
 		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusInFlightElemTicket: required")
+	}
+	if v, ok := raw["epicId"]; ok && v == nil {
+		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusInFlightElemTicket: must not be null")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadStatusInFlightElemTicket: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadStatusInFlightElemTicket: must not be null")
+	}
 	if _, ok := raw["status"]; raw != nil && !ok {
 		return fmt.Errorf("field status in MissionStatusV1PayloadStatusInFlightElemTicket: required")
 	}
+	if v, ok := raw["status"]; ok && v == nil {
+		return fmt.Errorf("field status in MissionStatusV1PayloadStatusInFlightElemTicket: must not be null")
+	}
 	if _, ok := raw["title"]; raw != nil && !ok {
 		return fmt.Errorf("field title in MissionStatusV1PayloadStatusInFlightElemTicket: required")
+	}
+	if v, ok := raw["title"]; ok && v == nil {
+		return fmt.Errorf("field title in MissionStatusV1PayloadStatusInFlightElemTicket: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusInFlightElemTicket
 	var plain Plain
@@ -1721,8 +2000,14 @@ func (j *MissionStatusV1PayloadStatusInFlightElem) UnmarshalJSON(value []byte) e
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusInFlightElem: must not be null")
+	}
 	if _, ok := raw["action"]; raw != nil && !ok {
 		return fmt.Errorf("field action in MissionStatusV1PayloadStatusInFlightElem: required")
+	}
+	if v, ok := raw["action"]; ok && v == nil {
+		return fmt.Errorf("field action in MissionStatusV1PayloadStatusInFlightElem: must not be null")
 	}
 	if _, ok := raw["pr"]; raw != nil && !ok {
 		return fmt.Errorf("field pr in MissionStatusV1PayloadStatusInFlightElem: required")
@@ -1730,11 +2015,20 @@ func (j *MissionStatusV1PayloadStatusInFlightElem) UnmarshalJSON(value []byte) e
 	if _, ok := raw["reasons"]; raw != nil && !ok {
 		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusInFlightElem: required")
 	}
+	if v, ok := raw["reasons"]; ok && v == nil {
+		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusInFlightElem: must not be null")
+	}
 	if _, ok := raw["ticket"]; raw != nil && !ok {
 		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusInFlightElem: required")
 	}
+	if v, ok := raw["ticket"]; ok && v == nil {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusInFlightElem: must not be null")
+	}
 	if _, ok := raw["wave"]; raw != nil && !ok {
 		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusInFlightElem: required")
+	}
+	if v, ok := raw["wave"]; ok && v == nil {
+		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusInFlightElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusInFlightElem
 	var plain Plain
@@ -1858,23 +2152,44 @@ func (j *MissionStatusV1PayloadStatusMergeableElemPr_0) UnmarshalJSON(value []by
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusMergeableElemPr_0: must not be null")
+	}
 	if _, ok := raw["baseRefName"]; raw != nil && !ok {
 		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusMergeableElemPr_0: required")
+	}
+	if v, ok := raw["baseRefName"]; ok && v == nil {
+		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusMergeableElemPr_0: must not be null")
 	}
 	if _, ok := raw["headSha"]; raw != nil && !ok {
 		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusMergeableElemPr_0: required")
 	}
+	if v, ok := raw["headSha"]; ok && v == nil {
+		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusMergeableElemPr_0: must not be null")
+	}
 	if _, ok := raw["isDraft"]; raw != nil && !ok {
 		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusMergeableElemPr_0: required")
+	}
+	if v, ok := raw["isDraft"]; ok && v == nil {
+		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusMergeableElemPr_0: must not be null")
 	}
 	if _, ok := raw["number"]; raw != nil && !ok {
 		return fmt.Errorf("field number in MissionStatusV1PayloadStatusMergeableElemPr_0: required")
 	}
+	if v, ok := raw["number"]; ok && v == nil {
+		return fmt.Errorf("field number in MissionStatusV1PayloadStatusMergeableElemPr_0: must not be null")
+	}
 	if _, ok := raw["state"]; raw != nil && !ok {
 		return fmt.Errorf("field state in MissionStatusV1PayloadStatusMergeableElemPr_0: required")
 	}
+	if v, ok := raw["state"]; ok && v == nil {
+		return fmt.Errorf("field state in MissionStatusV1PayloadStatusMergeableElemPr_0: must not be null")
+	}
 	if _, ok := raw["url"]; raw != nil && !ok {
 		return fmt.Errorf("field url in MissionStatusV1PayloadStatusMergeableElemPr_0: required")
+	}
+	if v, ok := raw["url"]; ok && v == nil {
+		return fmt.Errorf("field url in MissionStatusV1PayloadStatusMergeableElemPr_0: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusMergeableElemPr_0
 	var plain Plain
@@ -1921,6 +2236,9 @@ func (j *MissionStatusV1PayloadStatusMergeableElemPr) UnmarshalJSON(value []byte
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusMergeableElemPr: must not be null")
+	}
 	var missionStatusV1PayloadStatusMergeableElemPr_0 MissionStatusV1PayloadStatusMergeableElemPr_0
 	var errs []error
 	if err := missionStatusV1PayloadStatusMergeableElemPr_0.UnmarshalJSON(value); err != nil {
@@ -1952,11 +2270,20 @@ func (j *MissionStatusV1PayloadStatusMergeableElemReasonsElem) UnmarshalJSON(val
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusMergeableElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["code"]; raw != nil && !ok {
 		return fmt.Errorf("field code in MissionStatusV1PayloadStatusMergeableElemReasonsElem: required")
 	}
+	if v, ok := raw["code"]; ok && v == nil {
+		return fmt.Errorf("field code in MissionStatusV1PayloadStatusMergeableElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["detail"]; raw != nil && !ok {
 		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusMergeableElemReasonsElem: required")
+	}
+	if v, ok := raw["detail"]; ok && v == nil {
+		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusMergeableElemReasonsElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusMergeableElemReasonsElem
 	var plain Plain
@@ -2030,17 +2357,32 @@ func (j *MissionStatusV1PayloadStatusMergeableElemTicket) UnmarshalJSON(value []
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusMergeableElemTicket: must not be null")
+	}
 	if _, ok := raw["epicId"]; raw != nil && !ok {
 		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusMergeableElemTicket: required")
+	}
+	if v, ok := raw["epicId"]; ok && v == nil {
+		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusMergeableElemTicket: must not be null")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadStatusMergeableElemTicket: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadStatusMergeableElemTicket: must not be null")
+	}
 	if _, ok := raw["status"]; raw != nil && !ok {
 		return fmt.Errorf("field status in MissionStatusV1PayloadStatusMergeableElemTicket: required")
 	}
+	if v, ok := raw["status"]; ok && v == nil {
+		return fmt.Errorf("field status in MissionStatusV1PayloadStatusMergeableElemTicket: must not be null")
+	}
 	if _, ok := raw["title"]; raw != nil && !ok {
 		return fmt.Errorf("field title in MissionStatusV1PayloadStatusMergeableElemTicket: required")
+	}
+	if v, ok := raw["title"]; ok && v == nil {
+		return fmt.Errorf("field title in MissionStatusV1PayloadStatusMergeableElemTicket: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusMergeableElemTicket
 	var plain Plain
@@ -2075,8 +2417,14 @@ func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) 
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusMergeableElem: must not be null")
+	}
 	if _, ok := raw["action"]; raw != nil && !ok {
 		return fmt.Errorf("field action in MissionStatusV1PayloadStatusMergeableElem: required")
+	}
+	if v, ok := raw["action"]; ok && v == nil {
+		return fmt.Errorf("field action in MissionStatusV1PayloadStatusMergeableElem: must not be null")
 	}
 	if _, ok := raw["pr"]; raw != nil && !ok {
 		return fmt.Errorf("field pr in MissionStatusV1PayloadStatusMergeableElem: required")
@@ -2084,11 +2432,20 @@ func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) 
 	if _, ok := raw["reasons"]; raw != nil && !ok {
 		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusMergeableElem: required")
 	}
+	if v, ok := raw["reasons"]; ok && v == nil {
+		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusMergeableElem: must not be null")
+	}
 	if _, ok := raw["ticket"]; raw != nil && !ok {
 		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusMergeableElem: required")
 	}
+	if v, ok := raw["ticket"]; ok && v == nil {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusMergeableElem: must not be null")
+	}
 	if _, ok := raw["wave"]; raw != nil && !ok {
 		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusMergeableElem: required")
+	}
+	if v, ok := raw["wave"]; ok && v == nil {
+		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusMergeableElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusMergeableElem
 	var plain Plain
@@ -2195,14 +2552,26 @@ func (j *MissionStatusV1PayloadStatusScope) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusScope: must not be null")
+	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadStatusScope: required")
+	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadStatusScope: must not be null")
 	}
 	if _, ok := raw["kind"]; raw != nil && !ok {
 		return fmt.Errorf("field kind in MissionStatusV1PayloadStatusScope: required")
 	}
+	if v, ok := raw["kind"]; ok && v == nil {
+		return fmt.Errorf("field kind in MissionStatusV1PayloadStatusScope: must not be null")
+	}
 	if _, ok := raw["title"]; raw != nil && !ok {
 		return fmt.Errorf("field title in MissionStatusV1PayloadStatusScope: required")
+	}
+	if v, ok := raw["title"]; ok && v == nil {
+		return fmt.Errorf("field title in MissionStatusV1PayloadStatusScope: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusScope
 	var plain Plain
@@ -2329,23 +2698,44 @@ func (j *MissionStatusV1PayloadStatusStartableElemPr_0) UnmarshalJSON(value []by
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusStartableElemPr_0: must not be null")
+	}
 	if _, ok := raw["baseRefName"]; raw != nil && !ok {
 		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusStartableElemPr_0: required")
+	}
+	if v, ok := raw["baseRefName"]; ok && v == nil {
+		return fmt.Errorf("field baseRefName in MissionStatusV1PayloadStatusStartableElemPr_0: must not be null")
 	}
 	if _, ok := raw["headSha"]; raw != nil && !ok {
 		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusStartableElemPr_0: required")
 	}
+	if v, ok := raw["headSha"]; ok && v == nil {
+		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusStartableElemPr_0: must not be null")
+	}
 	if _, ok := raw["isDraft"]; raw != nil && !ok {
 		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusStartableElemPr_0: required")
+	}
+	if v, ok := raw["isDraft"]; ok && v == nil {
+		return fmt.Errorf("field isDraft in MissionStatusV1PayloadStatusStartableElemPr_0: must not be null")
 	}
 	if _, ok := raw["number"]; raw != nil && !ok {
 		return fmt.Errorf("field number in MissionStatusV1PayloadStatusStartableElemPr_0: required")
 	}
+	if v, ok := raw["number"]; ok && v == nil {
+		return fmt.Errorf("field number in MissionStatusV1PayloadStatusStartableElemPr_0: must not be null")
+	}
 	if _, ok := raw["state"]; raw != nil && !ok {
 		return fmt.Errorf("field state in MissionStatusV1PayloadStatusStartableElemPr_0: required")
 	}
+	if v, ok := raw["state"]; ok && v == nil {
+		return fmt.Errorf("field state in MissionStatusV1PayloadStatusStartableElemPr_0: must not be null")
+	}
 	if _, ok := raw["url"]; raw != nil && !ok {
 		return fmt.Errorf("field url in MissionStatusV1PayloadStatusStartableElemPr_0: required")
+	}
+	if v, ok := raw["url"]; ok && v == nil {
+		return fmt.Errorf("field url in MissionStatusV1PayloadStatusStartableElemPr_0: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusStartableElemPr_0
 	var plain Plain
@@ -2392,6 +2782,9 @@ func (j *MissionStatusV1PayloadStatusStartableElemPr) UnmarshalJSON(value []byte
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusStartableElemPr: must not be null")
+	}
 	var missionStatusV1PayloadStatusStartableElemPr_0 MissionStatusV1PayloadStatusStartableElemPr_0
 	var errs []error
 	if err := missionStatusV1PayloadStatusStartableElemPr_0.UnmarshalJSON(value); err != nil {
@@ -2423,11 +2816,20 @@ func (j *MissionStatusV1PayloadStatusStartableElemReasonsElem) UnmarshalJSON(val
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusStartableElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["code"]; raw != nil && !ok {
 		return fmt.Errorf("field code in MissionStatusV1PayloadStatusStartableElemReasonsElem: required")
 	}
+	if v, ok := raw["code"]; ok && v == nil {
+		return fmt.Errorf("field code in MissionStatusV1PayloadStatusStartableElemReasonsElem: must not be null")
+	}
 	if _, ok := raw["detail"]; raw != nil && !ok {
 		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusStartableElemReasonsElem: required")
+	}
+	if v, ok := raw["detail"]; ok && v == nil {
+		return fmt.Errorf("field detail in MissionStatusV1PayloadStatusStartableElemReasonsElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusStartableElemReasonsElem
 	var plain Plain
@@ -2501,17 +2903,32 @@ func (j *MissionStatusV1PayloadStatusStartableElemTicket) UnmarshalJSON(value []
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusStartableElemTicket: must not be null")
+	}
 	if _, ok := raw["epicId"]; raw != nil && !ok {
 		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusStartableElemTicket: required")
+	}
+	if v, ok := raw["epicId"]; ok && v == nil {
+		return fmt.Errorf("field epicId in MissionStatusV1PayloadStatusStartableElemTicket: must not be null")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1PayloadStatusStartableElemTicket: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1PayloadStatusStartableElemTicket: must not be null")
+	}
 	if _, ok := raw["status"]; raw != nil && !ok {
 		return fmt.Errorf("field status in MissionStatusV1PayloadStatusStartableElemTicket: required")
 	}
+	if v, ok := raw["status"]; ok && v == nil {
+		return fmt.Errorf("field status in MissionStatusV1PayloadStatusStartableElemTicket: must not be null")
+	}
 	if _, ok := raw["title"]; raw != nil && !ok {
 		return fmt.Errorf("field title in MissionStatusV1PayloadStatusStartableElemTicket: required")
+	}
+	if v, ok := raw["title"]; ok && v == nil {
+		return fmt.Errorf("field title in MissionStatusV1PayloadStatusStartableElemTicket: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusStartableElemTicket
 	var plain Plain
@@ -2546,8 +2963,14 @@ func (j *MissionStatusV1PayloadStatusStartableElem) UnmarshalJSON(value []byte) 
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatusStartableElem: must not be null")
+	}
 	if _, ok := raw["action"]; raw != nil && !ok {
 		return fmt.Errorf("field action in MissionStatusV1PayloadStatusStartableElem: required")
+	}
+	if v, ok := raw["action"]; ok && v == nil {
+		return fmt.Errorf("field action in MissionStatusV1PayloadStatusStartableElem: must not be null")
 	}
 	if _, ok := raw["pr"]; raw != nil && !ok {
 		return fmt.Errorf("field pr in MissionStatusV1PayloadStatusStartableElem: required")
@@ -2555,11 +2978,20 @@ func (j *MissionStatusV1PayloadStatusStartableElem) UnmarshalJSON(value []byte) 
 	if _, ok := raw["reasons"]; raw != nil && !ok {
 		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusStartableElem: required")
 	}
+	if v, ok := raw["reasons"]; ok && v == nil {
+		return fmt.Errorf("field reasons in MissionStatusV1PayloadStatusStartableElem: must not be null")
+	}
 	if _, ok := raw["ticket"]; raw != nil && !ok {
 		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusStartableElem: required")
 	}
+	if v, ok := raw["ticket"]; ok && v == nil {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusStartableElem: must not be null")
+	}
 	if _, ok := raw["wave"]; raw != nil && !ok {
 		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusStartableElem: required")
+	}
+	if v, ok := raw["wave"]; ok && v == nil {
+		return fmt.Errorf("field wave in MissionStatusV1PayloadStatusStartableElem: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatusStartableElem
 	var plain Plain
@@ -2585,26 +3017,50 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["awaitingHuman"]; raw != nil && !ok {
 		return fmt.Errorf("field awaitingHuman in MissionStatusV1PayloadStatus: required")
+	}
+	if v, ok := raw["awaitingHuman"]; ok && v == nil {
+		return fmt.Errorf("field awaitingHuman in MissionStatusV1PayloadStatus: must not be null")
 	}
 	if _, ok := raw["blocked"]; raw != nil && !ok {
 		return fmt.Errorf("field blocked in MissionStatusV1PayloadStatus: required")
 	}
+	if v, ok := raw["blocked"]; ok && v == nil {
+		return fmt.Errorf("field blocked in MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["complete"]; raw != nil && !ok {
 		return fmt.Errorf("field complete in MissionStatusV1PayloadStatus: required")
+	}
+	if v, ok := raw["complete"]; ok && v == nil {
+		return fmt.Errorf("field complete in MissionStatusV1PayloadStatus: must not be null")
 	}
 	if _, ok := raw["counts"]; raw != nil && !ok {
 		return fmt.Errorf("field counts in MissionStatusV1PayloadStatus: required")
 	}
+	if v, ok := raw["counts"]; ok && v == nil {
+		return fmt.Errorf("field counts in MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["crossEpicEdges"]; raw != nil && !ok {
 		return fmt.Errorf("field crossEpicEdges in MissionStatusV1PayloadStatus: required")
+	}
+	if v, ok := raw["crossEpicEdges"]; ok && v == nil {
+		return fmt.Errorf("field crossEpicEdges in MissionStatusV1PayloadStatus: must not be null")
 	}
 	if _, ok := raw["cycles"]; raw != nil && !ok {
 		return fmt.Errorf("field cycles in MissionStatusV1PayloadStatus: required")
 	}
+	if v, ok := raw["cycles"]; ok && v == nil {
+		return fmt.Errorf("field cycles in MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["done"]; raw != nil && !ok {
 		return fmt.Errorf("field done in MissionStatusV1PayloadStatus: required")
+	}
+	if v, ok := raw["done"]; ok && v == nil {
+		return fmt.Errorf("field done in MissionStatusV1PayloadStatus: must not be null")
 	}
 	if _, ok := raw["epicInFlight"]; raw != nil && !ok {
 		return fmt.Errorf("field epicInFlight in MissionStatusV1PayloadStatus: required")
@@ -2612,23 +3068,44 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	if _, ok := raw["inFlight"]; raw != nil && !ok {
 		return fmt.Errorf("field inFlight in MissionStatusV1PayloadStatus: required")
 	}
+	if v, ok := raw["inFlight"]; ok && v == nil {
+		return fmt.Errorf("field inFlight in MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["mergeable"]; raw != nil && !ok {
 		return fmt.Errorf("field mergeable in MissionStatusV1PayloadStatus: required")
+	}
+	if v, ok := raw["mergeable"]; ok && v == nil {
+		return fmt.Errorf("field mergeable in MissionStatusV1PayloadStatus: must not be null")
 	}
 	if _, ok := raw["next"]; raw != nil && !ok {
 		return fmt.Errorf("field next in MissionStatusV1PayloadStatus: required")
 	}
+	if v, ok := raw["next"]; ok && v == nil {
+		return fmt.Errorf("field next in MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["scope"]; raw != nil && !ok {
 		return fmt.Errorf("field scope in MissionStatusV1PayloadStatus: required")
+	}
+	if v, ok := raw["scope"]; ok && v == nil {
+		return fmt.Errorf("field scope in MissionStatusV1PayloadStatus: must not be null")
 	}
 	if _, ok := raw["startable"]; raw != nil && !ok {
 		return fmt.Errorf("field startable in MissionStatusV1PayloadStatus: required")
 	}
+	if v, ok := raw["startable"]; ok && v == nil {
+		return fmt.Errorf("field startable in MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["v"]; raw != nil && !ok {
 		return fmt.Errorf("field v in MissionStatusV1PayloadStatus: required")
 	}
+	if v, ok := raw["v"]; ok && v == nil {
+		return fmt.Errorf("field v in MissionStatusV1PayloadStatus: must not be null")
+	}
 	if _, ok := raw["warnings"]; raw != nil && !ok {
 		return fmt.Errorf("field warnings in MissionStatusV1PayloadStatus: required")
+	}
+	if v, ok := raw["warnings"]; ok && v == nil {
+		return fmt.Errorf("field warnings in MissionStatusV1PayloadStatus: must not be null")
 	}
 	type Plain MissionStatusV1PayloadStatus
 	var plain Plain
@@ -2673,6 +3150,13 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	if len(plain.Warnings) > 50 {
 		return fmt.Errorf("field %s length: must be <= %d", "warnings", 50)
 	}
+	if warnings, ok := raw["warnings"].([]interface{}); ok {
+		for _, warning := range warnings {
+			if warning == nil {
+				return fmt.Errorf("field %s item: must not be null", "warnings")
+			}
+		}
+	}
 	for _, warning := range plain.Warnings {
 		if utf8.RuneCountInString(warning) > 500 {
 			return fmt.Errorf("field %s item length: must be <= %d", "warnings", 500)
@@ -2706,17 +3190,35 @@ func (j *MissionStatusV1Payload) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1Payload: must not be null")
+	}
 	if _, ok := raw["harness"]; raw != nil && !ok {
 		return fmt.Errorf("field harness in MissionStatusV1Payload: required")
+	}
+	if v, ok := raw["harness"]; ok && v == nil {
+		return fmt.Errorf("field harness in MissionStatusV1Payload: must not be null")
 	}
 	if _, ok := raw["scope"]; raw != nil && !ok {
 		return fmt.Errorf("field scope in MissionStatusV1Payload: required")
 	}
+	if v, ok := raw["scope"]; ok && v == nil {
+		return fmt.Errorf("field scope in MissionStatusV1Payload: must not be null")
+	}
 	if _, ok := raw["sessionId"]; raw != nil && !ok {
 		return fmt.Errorf("field sessionId in MissionStatusV1Payload: required")
 	}
+	if v, ok := raw["sessionId"]; ok && v == nil {
+		return fmt.Errorf("field sessionId in MissionStatusV1Payload: must not be null")
+	}
 	if _, ok := raw["status"]; raw != nil && !ok {
 		return fmt.Errorf("field status in MissionStatusV1Payload: required")
+	}
+	if v, ok := raw["status"]; ok && v == nil {
+		return fmt.Errorf("field status in MissionStatusV1Payload: must not be null")
+	}
+	if v, ok := raw["repository"]; ok && v == nil {
+		return fmt.Errorf("field repository in MissionStatusV1Payload: must not be null")
 	}
 	type Plain MissionStatusV1Payload
 	var plain Plain
@@ -2756,20 +3258,38 @@ func (j *MissionStatusV1) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
 	}
+	if raw == nil {
+		return fmt.Errorf("MissionStatusV1: must not be null")
+	}
 	if _, ok := raw["emittedAt"]; raw != nil && !ok {
 		return fmt.Errorf("field emittedAt in MissionStatusV1: required")
+	}
+	if v, ok := raw["emittedAt"]; ok && v == nil {
+		return fmt.Errorf("field emittedAt in MissionStatusV1: must not be null")
 	}
 	if _, ok := raw["id"]; raw != nil && !ok {
 		return fmt.Errorf("field id in MissionStatusV1: required")
 	}
+	if v, ok := raw["id"]; ok && v == nil {
+		return fmt.Errorf("field id in MissionStatusV1: must not be null")
+	}
 	if _, ok := raw["kind"]; raw != nil && !ok {
 		return fmt.Errorf("field kind in MissionStatusV1: required")
+	}
+	if v, ok := raw["kind"]; ok && v == nil {
+		return fmt.Errorf("field kind in MissionStatusV1: must not be null")
 	}
 	if _, ok := raw["payload"]; raw != nil && !ok {
 		return fmt.Errorf("field payload in MissionStatusV1: required")
 	}
+	if v, ok := raw["payload"]; ok && v == nil {
+		return fmt.Errorf("field payload in MissionStatusV1: must not be null")
+	}
 	if _, ok := raw["schemaVersion"]; raw != nil && !ok {
 		return fmt.Errorf("field schemaVersion in MissionStatusV1: required")
+	}
+	if v, ok := raw["schemaVersion"]; ok && v == nil {
+		return fmt.Errorf("field schemaVersion in MissionStatusV1: must not be null")
 	}
 	type Plain MissionStatusV1
 	var plain Plain

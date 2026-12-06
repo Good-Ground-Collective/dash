@@ -123,4 +123,56 @@ for check in \
   ' "$status"
 done
 
+# go-jsonschema lets an explicit null through wherever Zod rejects it: a struct decoder handed
+# null skips every check, and a null field decodes to its zero value. So in go/mission_status_v1.go
+# each struct decoder refuses null, and every required or optional field refuses null unless its
+# schema allows it. The nullable fields are read from the schema; a field name that is nullable in
+# one place and not in another fails the build, since the checks are keyed by name. The anchors
+# are the generated decoder preamble and required-field checks, which must all be rewritten. The
+# other messages share the gap and are left as generated.
+nullable=$(jq -r '
+  [.. | objects | select((.properties | type) == "object") | .properties | to_entries[]
+    | {key, nullable: (((.value.type | type) == "array" and (.value.type | index("null")) != null)
+        or ((.value.anyOf // []) | any(.type == "null")))}]
+  | group_by(.key)
+  | if any(.[]; map(.nullable) | unique | length > 1)
+    then error("a field name is nullable in one place and not in another") else . end
+  | map(select(.[0].nullable) | .[0].key) | join(" ")
+' "$root/schemas/mission.status.v1.json")
+[[ -n $nullable ]] || {
+  echo "generate-go.sh: no nullable fields found in schemas/mission.status.v1.json" >&2
+  exit 1
+}
+NULLABLE="$nullable" perl -0pi -e '
+  my %nullable = map { $_ => 1 } split / /, $ENV{NULLABLE};
+
+  my $decoders = () = /\tvar raw map\[string\]interface\{\}\n/g;
+  my $refused = s/(func \(j \*(\w+)\) UnmarshalJSON\(value \[\]byte\) error \{\n\tvar raw map\[string\]interface\{\}\n\tif err := json\.Unmarshal\(value, &raw\); err != nil \{\n\t\treturn err\n\t\}\n)/$1\tif raw == nil {\n\t\treturn fmt.Errorf("$2: must not be null")\n\t}\n/g;
+  $refused > 0 && $refused == $decoders or die "null struct check not inserted in every decoder\n";
+
+  my %required;
+  my $checks = () = /\tif _, ok := raw\["/g;
+  my $rewritten = s{(\tif _, ok := raw\["(\w+)"\]; raw != nil && !ok \{\n\t\treturn fmt\.Errorf\("field \2 in (\w+): required"\)\n\t\}\n)}{
+    $required{$2} = 1;
+    $nullable{$2} ? $1 : qq{$1\tif v, ok := raw["$2"]; ok && v == nil {\n\t\treturn fmt.Errorf("field $2 in $3: must not be null")\n\t}\n};
+  }ge;
+  $rewritten > 0 && $rewritten == $checks or die "required checks not all rewritten\n";
+  $required{$_} or die "no required check for nullable field $_\n" for keys %nullable;
+
+  my %optional;
+  while (/^type (\w+) struct \{\n(.*?)^\}\n/msg) {
+    my ($struct, $fields) = ($1, $2);
+    my @keys = $fields =~ /`json:"(\w+),omitempty/g;
+    $optional{$struct} = \@keys if @keys;
+  }
+  for my $struct (keys %optional) {
+    my $refusals = join "", map {
+      qq{\tif v, ok := raw["$_"]; ok && v == nil {\n\t\treturn fmt.Errorf("field $_ in $struct: must not be null")\n\t}\n}
+    } grep { !$nullable{$_} } @{ $optional{$struct} };
+    s/(\ttype Plain \Q$struct\E\n)/$refusals$1/ or die "optional null checks not inserted in $struct\n";
+  }
+
+  s/(\tfor _, warning := range plain\.Warnings \{\n)/\tif warnings, ok := raw["warnings"].([]interface{}); ok {\n\t\tfor _, warning := range warnings {\n\t\t\tif warning == nil {\n\t\t\t\treturn fmt.Errorf("field %s item: must not be null", "warnings")\n\t\t\t}\n\t\t}\n\t}\n$1/ or die "warnings null item check not inserted\n";
+' "$status"
+
 (cd "$out" && gofmt -w .)
