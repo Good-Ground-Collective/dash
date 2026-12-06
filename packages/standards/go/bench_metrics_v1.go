@@ -56,6 +56,9 @@ type BenchMetricsV1PayloadDisksElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchMetricsV1PayloadDisksElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchMetricsV1PayloadDisksElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -107,6 +110,9 @@ type BenchMetricsV1PayloadMemory struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchMetricsV1PayloadMemory) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchMetricsV1PayloadMemory, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -149,6 +155,9 @@ type BenchMetricsV1PayloadNetwork struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchMetricsV1PayloadNetwork) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchMetricsV1PayloadNetwork, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -182,6 +191,9 @@ func (j *BenchMetricsV1PayloadNetwork) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchMetricsV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchMetricsV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
