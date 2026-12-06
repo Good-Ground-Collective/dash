@@ -19,7 +19,7 @@ Then, in Claude Code:
 
 ## How it works
 
-The plugin carries no code of its own. `package.json` pins a `dash-hooks` range (`^1.12.0`), and `scripts/dash-hooks.sh` installs it into the plugin's data directory (`${CLAUDE_PLUGIN_DATA}`) and runs it for every hook in `hooks/hooks.json`. `install.log` in the data directory records the latest install or refresh. Until the package is installed, or if an install fails, every hook does nothing and the session carries on.
+The plugin carries no code of its own. `package.json` pins a `dash-hooks` range (`^1.17.0`), and `scripts/dash-hooks.sh` installs it into the plugin's data directory (`${CLAUDE_PLUGIN_DATA}`) and runs it for every hook in `hooks/hooks.json`. `install.log` in the data directory records the latest install or refresh. Until the package is installed, or if an install fails, every hook does nothing and the session carries on.
 
 Every install and refresh is staged, then swapped in whole, so a hook never runs from a half-written install:
 
@@ -31,7 +31,7 @@ Every install and refresh is staged, then swapped in whole, so a hook never runs
 
 On each `SessionStart` the launcher keeps that install current:
 
-- **Out of range:** if the plugin's `package.json` changed, or the installed `dash-hooks` is missing or falls outside the pinned range (1.1.0 installed against `^1.12.0`, say), it stages a new install and the session waits a few seconds for it.
+- **Out of range:** if the plugin's `package.json` changed, or the installed `dash-hooks` is missing or falls outside the pinned range (1.1.0 installed against `^1.17.0`, say), it stages a new install and the session waits a few seconds for it.
 - **Daily refresh:** otherwise, at most once every 24 hours (`refresh.stamp` in the data directory records the last attempt), it stages the newest release in the pinned range in the background, so session start never waits.
 
 So new 1.x releases reach existing installs on their own, with no plugin update. A 2.x release is outside the range and needs the pin raised in `package.json`, with `version` in `.claude-plugin/plugin.json` set to match so Claude Code picks the change up. A test in `packages/hooks` keeps the two in step.
@@ -47,6 +47,12 @@ Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLU
 ## Questions routed to Dash
 
 The `PreToolUse` hook for `AskUserQuestion` can send the question to Dash and answer the tool from Dash's reply: always for an orchestrator session (`session.json` with `{"role": "orchestrator"}` in the session's mailbox folder), and for any other session only while "I'm away" is on. Because the hook then waits for a person, its `timeout` in `hooks/hooks.json` is 3600 seconds, and it withdraws the question a few seconds before that so the terminal dialog appears instead. Without either condition it only records the heartbeat. The rules are in the [package README](../../packages/hooks/README.md#sending-a-plain-askuserquestion-to-dash).
+
+## Showing artifacts
+
+The plugin ships the `dash-artifacts` skill (`skills/dash-artifacts/`), which Claude Code discovers on its own. It teaches an agent in any repository when a question is better asked with a mockup, diagram or comparison, which kind to publish, how to design for a 420 px column and a wide pane, and the mailbox path: `dash-hooks artifact` to publish, an `agent.question` 1.1 that lists the artifact and ties options to variants, and the `artifact.status` and `artifact.comment` files that come back to the inbox. A minimal HTML template and a two-variant Choose example sit beside `SKILL.md`.
+
+`skills/dash-artifacts/kit/` holds a preview copy of the stylesheet and bridge that the artifact origin injects into every frame, so an agent can open its page locally. It is generated from the origin's build, and a test in `apps/artifact-origin` and a CI check (`Check artifact kit preview`) fail when the copy drifts. The origin injects the real ones; the copy is never published.
 
 ## Updating from 1.1.0
 
