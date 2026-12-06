@@ -69,11 +69,12 @@ func (d *Daemon) followMovedAddress(ctx context.Context, bench pairedBench, out 
 }
 
 // watchForMove returns bench with an HTTP client that notices requests to the
-// old Mission Control address failing at the transport, and then looks for the
-// new address. When it finds it, it saves it and calls stop with
-// ErrMovedAddress. ctx is the daemon's serve context: the watcher probes under
-// it, not under a request's context, and stops probing once it is done. A bench
-// at any other address keeps the Daemon's client.
+// old Mission Control address failing at the transport or answered as a route
+// that no longer exists, and then looks for the new address. When it finds it,
+// it saves it and calls stop with ErrMovedAddress. ctx is the daemon's serve
+// context: the watcher probes under it, not under a request's context, and
+// stops probing once it is done. A bench at any other address keeps the
+// Daemon's client.
 func (d *Daemon) watchForMove(ctx context.Context, bench pairedBench, out io.Writer, stop context.CancelCauseFunc) pairedBench {
 	if !dash.IsLegacy(bench.settings.APIURL) {
 		return bench
@@ -93,7 +94,10 @@ func (d *Daemon) watchForMove(ctx context.Context, bench pairedBench, out io.Wri
 }
 
 // movedWatcher passes requests on and, when one fails to reach the old
-// Mission Control address, probes for the new one, at most once a minute.
+// Mission Control address or is answered 404, 421 or 502, probes for the new
+// one, at most once a minute. A connection kept alive through the move reaches
+// the proxy without its route and gets those statuses instead of a transport
+// failure.
 type movedWatcher struct {
 	ctx    context.Context
 	daemon *Daemon
@@ -107,13 +111,25 @@ type movedWatcher struct {
 	moved  bool
 }
 
-// RoundTrip sends request and reports a transport failure to the watcher.
+// RoundTrip sends request and reports a transport failure or a moved-route
+// status to the watcher. The response is returned untouched.
 func (w *movedWatcher) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := w.next.RoundTrip(request)
-	if err != nil && w.ctx.Err() == nil {
+	if w.suggestsMove(response, err) && w.ctx.Err() == nil {
 		w.lookForNewAddress()
 	}
 	return response, err
+}
+
+func (w *movedWatcher) suggestsMove(response *http.Response, err error) bool {
+	if err != nil {
+		return true
+	}
+	switch response.StatusCode {
+	case http.StatusNotFound, http.StatusMisdirectedRequest, http.StatusBadGateway:
+		return true
+	}
+	return false
 }
 
 func (w *movedWatcher) lookForNewAddress() {
