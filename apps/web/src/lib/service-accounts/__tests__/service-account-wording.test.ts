@@ -118,3 +118,32 @@ describe('ServiceAccountWording accounts and errors', () => {
     ).toBe('A service account for “studio-mac” already exists.');
   });
 });
+
+describe('ServiceAccountWording kinds', () => {
+  it('names a service by its kind alone, since it has no bench id or agent name', () => {
+    const service: ServiceAccount = {
+      ...account([]),
+      kind: 'service',
+      benchId: null,
+    };
+
+    expect(serviceAccountWording.identity(service)).toBe('Service');
+    expect(serviceAccountWording.identifier(service)).toBeNull();
+    expect(serviceAccountWording.identity(account([]))).toBe(
+      'Bench · studio-mac',
+    );
+  });
+
+  it('explains a refused kind change', () => {
+    expect(
+      serviceAccountWording.explain(
+        new MissionControlError({
+          path: 'x',
+          status: 400,
+          code: 'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
+          message: 'A agent account can’t become a bench account.',
+        }),
+      ),
+    ).toMatch(/Only a bench can become a service account/u);
+  });
+});

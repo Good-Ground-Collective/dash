@@ -87,6 +87,10 @@ class KnownKeyAuthentication implements AgentAuthentication {
     };
   }
 
+  requireForAnyAccount(): AgentRequestHook {
+    return this.require();
+  }
+
   requireKey(): AgentRequestHook {
     return this.require();
   }

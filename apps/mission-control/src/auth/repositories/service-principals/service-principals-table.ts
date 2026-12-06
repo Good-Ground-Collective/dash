@@ -11,7 +11,7 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
-/** What a `service` principal is for and who answers for it. One row per service principal: a bench (one per machine) or an agent, never both. */
+/** What a `service` principal is for and who answers for it. One row per service principal: a bench (one per machine), an agent, or an infrastructure `service` that is neither. It is never both a bench and an agent. */
 export const serviceProfileTable = pgTable(
   'service_profile',
   {
@@ -38,8 +38,8 @@ export const serviceProfileTable = pgTable(
     uniqueIndex('service_profile_bench_id_idx').on(table.benchId),
     uniqueIndex('service_profile_agent_name_idx').on(table.agentName),
     check(
-      'service_profile_bench_or_agent_check',
-      sql`(${table.benchId} is null) <> (${table.agentName} is null)`,
+      'service_profile_not_bench_and_agent_check',
+      sql`${table.benchId} is null or ${table.agentName} is null`,
     ),
   ],
 );

@@ -11,7 +11,8 @@ import {
   type NewServiceAccount,
   newServiceAccountSchema,
   type ServiceAccount,
-  type ServiceAccountKind,
+  type ServiceAccountChanges,
+  serviceAccountChangesSchema,
   type ServiceAccountList,
 } from '#src/auth/contracts/service-account.ts';
 import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
@@ -22,6 +23,8 @@ import {
   ApiKeyScopeError,
   ServiceAccountNotFoundError,
 } from '#src/auth/errors.ts';
+import { ServiceAccountEdits } from '#src/auth/services/service-accounts/service-account-edits.ts';
+import { ServiceAccountKinds } from '#src/auth/services/service-accounts/service-account-kinds.ts';
 import type { ApiKeys } from '#src/auth/services/api-keys/api-keys.ts';
 import {
   StoredKeyedServicePrincipals,
@@ -42,6 +45,12 @@ export interface ServiceAccounts {
     ownerUserId: string;
     input: NewServiceAccount;
   }): Promise<CreatedServiceAccount>;
+  /** Changes the account's name, description, colour and scopes, and turns a bench into a service when `kind` says so. Its keys follow the new scopes at once. Any other kind change rejects with `ServiceAccountKindChangeError`. */
+  update(props: {
+    context: AuthContext;
+    ownerUserId: string;
+    input: ServiceAccountChanges;
+  }): Promise<ServiceAccount>;
   /** Issues another key to an account, such as to rotate one. It gets the scopes chosen when the account was created, never more. */
   issueKey(props: {
     context: AuthContext;
@@ -68,7 +77,7 @@ export interface ServiceAccounts {
   }): Promise<AgentCaller>;
 }
 
-/** Service accounts are `service` principals with API keys. Revoking deletes, so the next request with the key fails. */
+/** Service accounts are `service` principals with API keys. Revoking deletes, so the next request with the key fails. A key's scopes are its account's, read when the key is used. */
 export class OwnedServiceAccounts implements ServiceAccounts {
   private readonly servicePrincipals: ServicePrincipals;
   private readonly apiKeys: ApiKeys;
@@ -96,14 +105,14 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     if (key === null || principal === null) {
       throw new ApiKeyRejectedError();
     }
-    if (props.scope !== undefined && !key.scopes.includes(props.scope)) {
+    if (props.scope !== undefined && !principal.scopes.includes(props.scope)) {
       throw new ApiKeyScopeError({ scope: props.scope });
     }
 
     return {
       principalId: principal.id,
       keyId: key.id,
-      scopes: key.scopes,
+      scopes: principal.scopes,
       hue: principal.hue,
       account: this.callerAccount(principal),
     };
@@ -152,6 +161,41 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     };
   }
 
+  async update(props: {
+    context: AuthContext;
+    ownerUserId: string;
+    input: ServiceAccountChanges;
+  }): Promise<ServiceAccount> {
+    const input = serviceAccountChangesSchema.parse(props.input);
+    const principal = await this.owned({
+      ownerUserId: props.ownerUserId,
+      serviceAccountId: input.serviceAccountId,
+    });
+    const change = ServiceAccountEdits.apply({ principal, input });
+
+    const updated = await this.servicePrincipals.update({
+      id: principal.id,
+      change,
+    });
+    if (updated === null) {
+      throw new ServiceAccountNotFoundError();
+    }
+
+    await this.apiKeys.replaceScopesFor({
+      context: props.context,
+      principalId: updated.id,
+      scopes: change.scopes,
+    });
+    const keys = await this.apiKeys.listFor({
+      context: props.context,
+      principalIds: [updated.id],
+    });
+    return this.toAccount({
+      principal: updated,
+      keys: keys.get(updated.id) ?? [],
+    });
+  }
+
   async issueKey(props: {
     context: AuthContext;
     ownerUserId: string;
@@ -166,7 +210,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
       context: props.context,
       principalId: principal.id,
       scopes: principal.scopes,
-      lifetimeSeconds: keyLifetimeSeconds[this.kindOf(principal)],
+      lifetimeSeconds: keyLifetimeSeconds[ServiceAccountKinds.of(principal)],
     });
   }
 
@@ -207,7 +251,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     if (principal.benchId !== null) {
       return { kind: 'bench', benchId: principal.benchId };
     }
-    throw new ApiKeyRejectedError();
+    return { kind: 'service' };
   }
 
   private async owned(props: {
@@ -223,10 +267,6 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     return principal;
   }
 
-  private kindOf(principal: ServicePrincipal): ServiceAccountKind {
-    return principal.agentName === null ? 'bench' : 'agent';
-  }
-
   private toAccount(props: {
     principal: ServicePrincipal;
     keys: ApiKeySummary[];
@@ -234,7 +274,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     const { principal } = props;
     return {
       id: principal.id,
-      kind: this.kindOf(principal),
+      kind: ServiceAccountKinds.of(principal),
       name: principal.name,
       benchId: principal.benchId,
       agentName: principal.agentName,

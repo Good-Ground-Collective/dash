@@ -123,7 +123,7 @@ describe('the write routes main.ts serves', () => {
       'PUT /api/people/me/presence': 'browser',
       'POST /api/needs-you/:id/answer': 'browser',
       'POST /api/people/me/time-zone': 'browser',
-      'GET|POST /api/auth/*': 'browser',
+      'GET|POST|PATCH /api/auth/*': 'browser',
     });
   });
 });

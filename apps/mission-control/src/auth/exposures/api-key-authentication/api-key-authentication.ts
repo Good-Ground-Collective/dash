@@ -5,6 +5,7 @@ import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-s
 import {
   AgentCallerMissingError,
   ApiKeyMissingError,
+  ServiceCallerRefusedError,
 } from '#src/auth/errors.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ServiceAccounts } from '#src/auth/services/service-accounts/service-accounts.ts';
@@ -13,11 +14,13 @@ const bearerPattern = /^Bearer\s+(?<key>\S+)\s*$/iu;
 
 export type AgentRequestHook = (request: FastifyRequest) => Promise<void>;
 
-/** How agent-facing routes authenticate: a service account's API key with the scope the route needs. */
+/** How agent-facing routes authenticate: a service account's API key with the scope the route needs. Keys of `service` accounts are refused everywhere except `requireForAnyAccount`, because they have no bench or agent identity to act as. */
 export interface AgentAuthentication {
-  /** A Fastify `onRequest` hook that admits only a valid key holding `scope`: 401 without one, 403 without the scope. It runs before body validation, so an unauthenticated caller learns nothing about the route's schema. */
+  /** A Fastify `onRequest` hook that admits only a bench or agent key holding `scope`: 401 without a key, 403 without the scope or for a service key. It runs before body validation, so an unauthenticated caller learns nothing about the route's schema. */
   require(scope: ApiKeyScope): AgentRequestHook;
-  /** A Fastify `onRequest` hook that admits any valid key whatever its scopes (401 without one). The route must authorize from `caller(request)`, for routes that decide from who the key belongs to. */
+  /** Like `require`, for routes that serve infrastructure: a key of any account kind, service included, holding `scope`. */
+  requireForAnyAccount(scope: ApiKeyScope): AgentRequestHook;
+  /** A Fastify `onRequest` hook that admits any valid bench or agent key whatever its scopes (401 without one, 403 for a service key). The route must authorize from `caller(request)`, for routes that decide from who the key belongs to. */
   requireKey(): AgentRequestHook;
   /** The caller a `require` hook admitted for this request. */
   caller(request: FastifyRequest): AgentCaller;
@@ -38,11 +41,15 @@ export class ApiKeyAuthentication implements AgentAuthentication {
   }
 
   require(scope: ApiKeyScope): AgentRequestHook {
-    return this.hook(scope);
+    return this.hook({ scope, admitsServices: false });
+  }
+
+  requireForAnyAccount(scope: ApiKeyScope): AgentRequestHook {
+    return this.hook({ scope, admitsServices: true });
   }
 
   requireKey(): AgentRequestHook {
-    return this.hook(undefined);
+    return this.hook({ scope: undefined, admitsServices: false });
   }
 
   caller(request: FastifyRequest): AgentCaller {
@@ -53,7 +60,10 @@ export class ApiKeyAuthentication implements AgentAuthentication {
     return caller;
   }
 
-  private hook(scope: ApiKeyScope | undefined): AgentRequestHook {
+  private hook(props: {
+    scope: ApiKeyScope | undefined;
+    admitsServices: boolean;
+  }): AgentRequestHook {
     return async (request) => {
       const key = this.keyOf(request);
       if (key === null) {
@@ -63,8 +73,11 @@ export class ApiKeyAuthentication implements AgentAuthentication {
       const caller = await this.serviceAccounts.authenticate({
         context: await this.identity.auth.$context,
         key,
-        scope,
+        scope: props.scope,
       });
+      if (caller.account.kind === 'service' && !props.admitsServices) {
+        throw new ServiceCallerRefusedError();
+      }
       this.callers.set(request, caller);
     };
   }

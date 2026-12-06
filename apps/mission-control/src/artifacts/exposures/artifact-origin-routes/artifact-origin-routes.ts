@@ -34,7 +34,7 @@ export class ArtifactOriginRoutes {
     app.get(
       '/api/artifact-origin/versions/:versionId',
       {
-        onRequest: this.authentication.require('artifact:serve'),
+        onRequest: this.authentication.requireForAnyAccount('artifact:serve'),
         schema: {
           params: versionParamsSchema,
           response: { 200: artifactOriginVersionResponseSchema },

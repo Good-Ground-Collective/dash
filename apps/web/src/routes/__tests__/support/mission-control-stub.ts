@@ -119,8 +119,9 @@ export class MissionControlStub {
       StubRequest.respond({ response, answer: reply });
       return;
     }
-    const body =
-      request.method === 'POST' ? await StubRequest.body(request) : '';
+    const body = ['POST', 'PATCH'].includes(request.method ?? '')
+      ? await StubRequest.body(request)
+      : '';
     const reply = this.route({
       path: url.pathname.replace(/^\/api\/auth/u, ''),
       session: this.sessions.of(request),
