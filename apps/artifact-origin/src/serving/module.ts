@@ -11,9 +11,8 @@ import type { ArtifactBytes } from '#src/serving/services/artifact-bytes/artifac
 import { S3ArtifactBytes } from '#src/serving/services/artifact-bytes/s3-artifact-bytes.ts';
 import type { ArtifactVersions } from '#src/serving/services/artifact-versions/artifact-versions.ts';
 import { MissionControlArtifactVersions } from '#src/serving/services/artifact-versions/mission-control-artifact-versions.ts';
-import { FileFrameBridge } from '#src/serving/services/frame-bridge/file-frame-bridge.ts';
 import type { FrameWrapper } from '#src/serving/services/frame-wrapping/frame-wrapper.ts';
-import { KitFrameWrapper } from '#src/serving/services/frame-wrapping/kit-frame-wrapper.ts';
+import { StandardFrameWrapper } from '#src/serving/services/frame-wrapping/standard-frame-wrapper.ts';
 
 const servingModulePropsSchema = z.object({
   versions: z.custom<ArtifactVersions>(),
@@ -60,18 +59,19 @@ export class ServingModule {
     new ThumbnailRoutes({ bytes: this.props.bytes }).register(app);
   }
 
-  /** Wires the module from the environment's settings and the built kit stylesheet. */
+  /** Wires the module from the environment's settings, the built kit stylesheet and the built Mermaid script. */
   static on(props: {
     settings: OriginSettings;
     kitCss: string;
+    mermaidSource: string;
   }): ServingModule {
     const { settings } = props;
     return new ServingModule({
       versions: new MissionControlArtifactVersions(settings.missionControl),
       bytes: new S3ArtifactBytes(settings.storage),
-      wrapper: new KitFrameWrapper({
+      wrapper: new StandardFrameWrapper({
         kitCss: props.kitCss,
-        bridge: new FileFrameBridge(),
+        mermaidSource: props.mermaidSource,
       }),
       webOrigin: settings.webOrigin,
       logLevel: settings.logLevel,

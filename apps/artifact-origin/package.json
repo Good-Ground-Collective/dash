@@ -21,6 +21,7 @@
   "dependencies": {
     "aws4fetch": "catalog:",
     "fastify": "catalog:",
+    "markdown-it": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -28,6 +29,7 @@
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "jsdom": "catalog:",
+    "mermaid": "catalog:",
     "postcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
