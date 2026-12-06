@@ -17,7 +17,6 @@ import { MissionStop } from '#lib/objectives/mission/mission-stop.ts';
 import {
   type MissionBucketKey,
   type MissionState,
-  type MissionStopState,
   MissionWording,
 } from '#lib/objectives/mission/mission-wording.ts';
 
@@ -41,7 +40,6 @@ interface BucketedItem {
 
 export const objectiveMissionPropsSchema = z.object({
   report: z.custom<ObjectiveMissionReport>(),
-  now: z.date().optional(),
 });
 
 export type ObjectiveMissionProps = z.input<typeof objectiveMissionPropsSchema>;
@@ -51,9 +49,6 @@ export class ObjectiveMission {
   readonly state: MissionState;
   readonly stateLabel: string;
   readonly stateTone: AgentTone;
-  readonly stop: MissionStopState;
-  readonly stopLabel: string;
-  readonly canStop: boolean;
   readonly stopRequest: MissionStop;
   readonly epic: string;
   readonly harness: string;
@@ -67,8 +62,7 @@ export class ObjectiveMission {
   readonly pulls: MissionPullRow[];
 
   constructor(props: ObjectiveMissionProps) {
-    const { report, now = new Date() } =
-      objectiveMissionPropsSchema.parse(props);
+    const { report } = objectiveMissionPropsSchema.parse(props);
     const { status } = report;
     const items = bucketOrder.flatMap((bucket) =>
       status[bucket].map((item) => ({ bucket, item })),
@@ -81,9 +75,6 @@ export class ObjectiveMission {
       stop: report.stop,
       complete: this.state === 'complete',
     });
-    this.stop = this.stopRequest.stateAt(now);
-    this.stopLabel = MissionWording.stopLabel(this.stop);
-    this.canStop = this.stopRequest.canAskAt(now);
     this.epic = `Epic ${MissionWording.reference(status.scope.id)} ${status.scope.title}`;
     this.harness = AgentWording.harnessLabel(report.harness);
     this.session = MissionWording.shortSession(report.sessionId);

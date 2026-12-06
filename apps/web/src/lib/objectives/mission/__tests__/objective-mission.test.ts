@@ -260,14 +260,13 @@ describe('ObjectiveMission stop', () => {
         ...running,
         stop: stop === null ? null : { requestedAt, ...stop },
       },
-      now,
-    });
+    }).stopRequest;
 
   it('can be asked for while no stop was made', () => {
     const open = withStop(null);
 
-    expect(open.stopLabel).toBe('Stop mission');
-    expect(open.canStop).toBe(true);
+    expect(open.stateAt(now)).toBe('none');
+    expect(open.canAskAt(now)).toBe(true);
   });
 
   it('says requested, delivered or expired, and offers the button only when expired', () => {
@@ -275,8 +274,17 @@ describe('ObjectiveMission stop', () => {
     const sent = withStop({ deliveredAt: now, expiredAt: null });
     const lapsed = withStop({ deliveredAt: null, expiredAt: now });
 
-    expect([asked.stopLabel, asked.canStop]).toEqual(['Stop requested', false]);
-    expect([sent.stopLabel, sent.canStop]).toEqual(['Stop delivered', false]);
-    expect([lapsed.stopLabel, lapsed.canStop]).toEqual(['Stop expired', true]);
+    expect([asked.stateAt(now), asked.canAskAt(now)]).toEqual([
+      'requested',
+      false,
+    ]);
+    expect([sent.stateAt(now), sent.canAskAt(now)]).toEqual([
+      'delivered',
+      false,
+    ]);
+    expect([lapsed.stateAt(now), lapsed.canAskAt(now)]).toEqual([
+      'expired',
+      true,
+    ]);
   });
 });

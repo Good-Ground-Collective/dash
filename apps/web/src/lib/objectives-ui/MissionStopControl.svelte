@@ -72,10 +72,8 @@
         </div>
       </form>
     </details>
-  {:else if stop !== 'none'}
-    <span class="status" role="status">{MissionWording.stopLabel(stop)}</span>
   {/if}
-  {#if canStop && stop === 'expired'}
+  {#if stop !== 'none'}
     <span class="status" role="status">{MissionWording.stopLabel(stop)}</span>
   {/if}
 
