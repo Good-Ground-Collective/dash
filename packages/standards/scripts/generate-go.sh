@@ -173,6 +173,8 @@ NULLABLE="$nullable" perl -0pi -e '
   }
 
   s/(\tfor _, warning := range plain\.Warnings \{\n)/\tif warnings, ok := raw["warnings"].([]interface{}); ok {\n\t\tfor _, warning := range warnings {\n\t\t\tif warning == nil {\n\t\t\t\treturn fmt.Errorf("field %s item: must not be null", "warnings")\n\t\t\t}\n\t\t}\n\t}\n$1/ or die "warnings null item check not inserted\n";
+
+  s/(\tfor _, cycle := range plain\.Cycles \{\n)/\tif cycles, ok := raw["cycles"].([]interface{}); ok {\n\t\tfor _, cycle := range cycles {\n\t\t\tif cycle == nil {\n\t\t\t\treturn fmt.Errorf("field %s item: must not be null", "cycles")\n\t\t\t}\n\t\t}\n\t}\n$1/ or die "cycles null item check not inserted\n";
 ' "$status"
 
 (cd "$out" && gofmt -w .)

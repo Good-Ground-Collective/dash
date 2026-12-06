@@ -416,8 +416,8 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem) UnmarshalJSON
 	if utf8.RuneCountInString(string(plain.Code)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "code", 64)
 	}
-	if utf8.RuneCountInString(string(plain.Detail)) > 1000 {
-		return fmt.Errorf("field %s length: must be <= %d", "detail", 1000)
+	if utf8.RuneCountInString(string(plain.Detail)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "detail", 200)
 	}
 	*j = MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem(plain)
 	return nil
@@ -572,8 +572,8 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElem) UnmarshalJSON(value []by
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
-	if len(plain.Reasons) > 20 {
-		return fmt.Errorf("field %s length: must be <= %d", "reasons", 20)
+	if len(plain.Reasons) > 8 {
+		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
 	if 1000 < plain.Wave {
 		return fmt.Errorf("field %s: must be <= %v", "wave", 1000)
@@ -833,8 +833,8 @@ func (j *MissionStatusV1PayloadStatusBlockedElemReasonsElem) UnmarshalJSON(value
 	if utf8.RuneCountInString(string(plain.Code)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "code", 64)
 	}
-	if utf8.RuneCountInString(string(plain.Detail)) > 1000 {
-		return fmt.Errorf("field %s length: must be <= %d", "detail", 1000)
+	if utf8.RuneCountInString(string(plain.Detail)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "detail", 200)
 	}
 	*j = MissionStatusV1PayloadStatusBlockedElemReasonsElem(plain)
 	return nil
@@ -989,8 +989,8 @@ func (j *MissionStatusV1PayloadStatusBlockedElem) UnmarshalJSON(value []byte) er
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
-	if len(plain.Reasons) > 20 {
-		return fmt.Errorf("field %s length: must be <= %d", "reasons", 20)
+	if len(plain.Reasons) > 8 {
+		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
 	if 1000 < plain.Wave {
 		return fmt.Errorf("field %s: must be <= %v", "wave", 1000)
@@ -1459,8 +1459,8 @@ func (j *MissionStatusV1PayloadStatusDoneElemReasonsElem) UnmarshalJSON(value []
 	if utf8.RuneCountInString(string(plain.Code)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "code", 64)
 	}
-	if utf8.RuneCountInString(string(plain.Detail)) > 1000 {
-		return fmt.Errorf("field %s length: must be <= %d", "detail", 1000)
+	if utf8.RuneCountInString(string(plain.Detail)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "detail", 200)
 	}
 	*j = MissionStatusV1PayloadStatusDoneElemReasonsElem(plain)
 	return nil
@@ -1615,8 +1615,8 @@ func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
-	if len(plain.Reasons) > 20 {
-		return fmt.Errorf("field %s length: must be <= %d", "reasons", 20)
+	if len(plain.Reasons) > 8 {
+		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
 	if 1000 < plain.Wave {
 		return fmt.Errorf("field %s: must be <= %v", "wave", 1000)
@@ -1879,8 +1879,8 @@ func (j *MissionStatusV1PayloadStatusInFlightElemReasonsElem) UnmarshalJSON(valu
 	if utf8.RuneCountInString(string(plain.Code)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "code", 64)
 	}
-	if utf8.RuneCountInString(string(plain.Detail)) > 1000 {
-		return fmt.Errorf("field %s length: must be <= %d", "detail", 1000)
+	if utf8.RuneCountInString(string(plain.Detail)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "detail", 200)
 	}
 	*j = MissionStatusV1PayloadStatusInFlightElemReasonsElem(plain)
 	return nil
@@ -2035,8 +2035,8 @@ func (j *MissionStatusV1PayloadStatusInFlightElem) UnmarshalJSON(value []byte) e
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
-	if len(plain.Reasons) > 20 {
-		return fmt.Errorf("field %s length: must be <= %d", "reasons", 20)
+	if len(plain.Reasons) > 8 {
+		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
 	if 1000 < plain.Wave {
 		return fmt.Errorf("field %s: must be <= %v", "wave", 1000)
@@ -2296,8 +2296,8 @@ func (j *MissionStatusV1PayloadStatusMergeableElemReasonsElem) UnmarshalJSON(val
 	if utf8.RuneCountInString(string(plain.Code)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "code", 64)
 	}
-	if utf8.RuneCountInString(string(plain.Detail)) > 1000 {
-		return fmt.Errorf("field %s length: must be <= %d", "detail", 1000)
+	if utf8.RuneCountInString(string(plain.Detail)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "detail", 200)
 	}
 	*j = MissionStatusV1PayloadStatusMergeableElemReasonsElem(plain)
 	return nil
@@ -2452,8 +2452,8 @@ func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) 
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
-	if len(plain.Reasons) > 20 {
-		return fmt.Errorf("field %s length: must be <= %d", "reasons", 20)
+	if len(plain.Reasons) > 8 {
+		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
 	if 1000 < plain.Wave {
 		return fmt.Errorf("field %s: must be <= %v", "wave", 1000)
@@ -2842,8 +2842,8 @@ func (j *MissionStatusV1PayloadStatusStartableElemReasonsElem) UnmarshalJSON(val
 	if utf8.RuneCountInString(string(plain.Code)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "code", 64)
 	}
-	if utf8.RuneCountInString(string(plain.Detail)) > 1000 {
-		return fmt.Errorf("field %s length: must be <= %d", "detail", 1000)
+	if utf8.RuneCountInString(string(plain.Detail)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "detail", 200)
 	}
 	*j = MissionStatusV1PayloadStatusStartableElemReasonsElem(plain)
 	return nil
@@ -2998,8 +2998,8 @@ func (j *MissionStatusV1PayloadStatusStartableElem) UnmarshalJSON(value []byte) 
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
-	if len(plain.Reasons) > 20 {
-		return fmt.Errorf("field %s length: must be <= %d", "reasons", 20)
+	if len(plain.Reasons) > 8 {
+		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
 	if 1000 < plain.Wave {
 		return fmt.Errorf("field %s: must be <= %v", "wave", 1000)
@@ -3160,6 +3160,13 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	for _, warning := range plain.Warnings {
 		if utf8.RuneCountInString(warning) > 500 {
 			return fmt.Errorf("field %s item length: must be <= %d", "warnings", 500)
+		}
+	}
+	if cycles, ok := raw["cycles"].([]interface{}); ok {
+		for _, cycle := range cycles {
+			if cycle == nil {
+				return fmt.Errorf("field %s item: must not be null", "cycles")
+			}
 		}
 	}
 	for _, cycle := range plain.Cycles {

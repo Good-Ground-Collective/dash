@@ -403,17 +403,18 @@ The `status` shape mirrors `flight-rules mission status` v1 (flight-rules#352): 
 
 Limits, so Mission Control can size the largest body with `JsonSizeBound`:
 
-| Field                               | Limit                        |
-| ----------------------------------- | ---------------------------- |
-| each of the six buckets             | 200 items                    |
-| `reasons` per item                  | 20 entries                   |
-| `warnings`                          | 50 entries                   |
-| `cycles`                            | 50 cycles of at most 200 ids |
-| `crossEpicEdges`                    | 200 entries                  |
-| ticket and scope `title`            | 500 characters               |
-| `reasons[].detail`, `justification` | 1,000 characters             |
-| `warnings[]`                        | 500 characters               |
-| ids                                 | 64 characters                |
+| Field                    | Limit                        |
+| ------------------------ | ---------------------------- |
+| each of the six buckets  | 200 items                    |
+| `reasons` per item       | 8 entries                    |
+| `warnings`               | 50 entries                   |
+| `cycles`                 | 50 cycles of at most 200 ids |
+| `crossEpicEdges`         | 200 entries                  |
+| ticket and scope `title` | 500 characters               |
+| `reasons[].detail`       | 200 characters               |
+| `justification`          | 1,000 characters             |
+| `warnings[]`             | 500 characters               |
+| ids                      | 64 characters                |
 
 ## Adding a message
 

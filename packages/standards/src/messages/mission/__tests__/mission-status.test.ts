@@ -199,8 +199,8 @@ describe('missionStatus counts', () => {
   });
 
   it.each([
-    { count: 20, success: true },
-    { count: 21, success: false },
+    { count: 8, success: true },
+    { count: 9, success: false },
   ])('accepts $count reasons: $success', ({ count, success }) => {
     const reasons = Array.from({ length: count }, () => ({
       code: 'x',
@@ -254,7 +254,7 @@ describe('missionStatus text limits', () => {
     },
     {
       field: 'reasons[].detail',
-      limit: 1000,
+      limit: 200,
       build: (text: string) =>
         withItem({ reasons: [{ code: 'x', detail: text }] }),
     },

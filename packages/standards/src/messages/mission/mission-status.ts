@@ -63,10 +63,10 @@ const missionItem = z.object({
           .describe(
             'Open on the wire; flight-rules documents its enum separately.',
           ),
-        detail: z.string().max(1000),
+        detail: z.string().max(200),
       }),
     )
-    .max(20),
+    .max(8),
 });
 
 const bucket = z.array(missionItem).max(missionBucketLimit);

@@ -117,12 +117,12 @@
                           "minLength": 1,
                           "type": "string"
                         },
-                        "detail": { "maxLength": 1000, "type": "string" }
+                        "detail": { "maxLength": 200, "type": "string" }
                       },
                       "required": ["code", "detail"],
                       "type": "object"
                     },
-                    "maxItems": 20,
+                    "maxItems": 8,
                     "type": "array"
                   },
                   "ticket": {
@@ -227,12 +227,12 @@
                           "minLength": 1,
                           "type": "string"
                         },
-                        "detail": { "maxLength": 1000, "type": "string" }
+                        "detail": { "maxLength": 200, "type": "string" }
                       },
                       "required": ["code", "detail"],
                       "type": "object"
                     },
-                    "maxItems": 20,
+                    "maxItems": 8,
                     "type": "array"
                   },
                   "ticket": {
@@ -433,12 +433,12 @@
                           "minLength": 1,
                           "type": "string"
                         },
-                        "detail": { "maxLength": 1000, "type": "string" }
+                        "detail": { "maxLength": 200, "type": "string" }
                       },
                       "required": ["code", "detail"],
                       "type": "object"
                     },
-                    "maxItems": 20,
+                    "maxItems": 8,
                     "type": "array"
                   },
                   "ticket": {
@@ -550,12 +550,12 @@
                           "minLength": 1,
                           "type": "string"
                         },
-                        "detail": { "maxLength": 1000, "type": "string" }
+                        "detail": { "maxLength": 200, "type": "string" }
                       },
                       "required": ["code", "detail"],
                       "type": "object"
                     },
-                    "maxItems": 20,
+                    "maxItems": 8,
                     "type": "array"
                   },
                   "ticket": {
@@ -660,12 +660,12 @@
                           "minLength": 1,
                           "type": "string"
                         },
-                        "detail": { "maxLength": 1000, "type": "string" }
+                        "detail": { "maxLength": 200, "type": "string" }
                       },
                       "required": ["code", "detail"],
                       "type": "object"
                     },
-                    "maxItems": 20,
+                    "maxItems": 8,
                     "type": "array"
                   },
                   "ticket": {
@@ -796,12 +796,12 @@
                           "minLength": 1,
                           "type": "string"
                         },
-                        "detail": { "maxLength": 1000, "type": "string" }
+                        "detail": { "maxLength": 200, "type": "string" }
                       },
                       "required": ["code", "detail"],
                       "type": "object"
                     },
-                    "maxItems": 20,
+                    "maxItems": 8,
                     "type": "array"
                   },
                   "ticket": {
