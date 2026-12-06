@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { type APIResponse, expect, type Locator } from '@playwright/test';
 import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from './capture-props.ts';
 import { ScreenShot } from './screen-shot.ts';
@@ -49,7 +49,58 @@ export class ObjectiveMissionCapture {
         await shoot(`${label}-${view}`);
       }
     }
+    await ObjectiveMissionCapture.captureStop({
+      ...props,
+      post,
+      heading,
+    });
     await post('/api/needs-you/__stub/scenario?name=empty');
     await page.setViewportSize(desktop);
+  }
+
+  private static async captureStop(props: {
+    page: CaptureProps['page'];
+    testInfo: CaptureProps['testInfo'];
+    name: string;
+    post: (path: string) => Promise<APIResponse>;
+    heading: Locator;
+  }): Promise<void> {
+    const { page, testInfo, post, heading } = props;
+    const panel = page.getByRole('region', { name: 'Mission' });
+    const shoot = async (view: string) =>
+      ScreenShot.attachPart({
+        part: panel.locator('header').first(),
+        name: `objective-mission-${view}-${props.name}.png`,
+        testInfo,
+      });
+
+    await post('/objectives/__stub/mission?name=running');
+    for (const [size, view] of [
+      [desktop, 'desktop'],
+      [phone, '390'],
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.goto('/objectives/E_passkeys');
+      await expect(heading).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-before-${view}`);
+
+      await panel.locator('summary', { hasText: 'Stop mission' }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-confirm-${view}`);
+
+      await panel.getByRole('button', { name: 'Ask it to stop' }).click();
+      await expect(panel.getByRole('status')).toHaveText('Stop requested');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-requested-${view}`);
+
+      await post('/objectives/__stub/mission-stop-delivered');
+      await page.goto('/objectives/E_passkeys');
+      await expect(panel.getByRole('status')).toHaveText('Stop delivered');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(`stop-delivered-${view}`);
+
+      await post('/objectives/__stub/mission?name=running');
+    }
   }
 }

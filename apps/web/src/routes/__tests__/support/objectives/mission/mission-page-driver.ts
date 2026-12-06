@@ -29,6 +29,10 @@ export class MissionPageDriver {
     await this.post('/objectives/__stub/mission-updated');
   }
 
+  async deliverStop(): Promise<void> {
+    await this.post('/objectives/__stub/mission-stop-delivered');
+  }
+
   async setQuestions(name: string): Promise<void> {
     await this.post(`/api/needs-you/__stub/scenario?name=${name}`);
   }
