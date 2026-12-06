@@ -15,6 +15,9 @@ for file in "$out"/*.go; do
   fi
 done
 
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
 for schema in "$root"/schemas/*.json; do
   name=$(basename "$schema" .json)
   # example.ping.v1 -> ExamplePingV1
@@ -23,6 +26,15 @@ for schema in "$root"/schemas/*.json; do
   for part in "${parts[@]}"; do
     type+="$(tr '[:lower:]' '[:upper:]' <<<"${part:0:1}")${part:1}"
   done
+  # go-jsonschema reads `anyOf: [string, null]` as an untyped interface{} and checks nothing, so
+  # each nullable string is handed to it as `type: ["string", "null"]` instead, which it reads
+  # as *string. The bounds are added below.
+  jq 'walk(
+    if type == "object" and (.anyOf | type) == "array" and (.anyOf | length) == 2
+      and ((.anyOf | map(.type) | sort) == ["null", "string"])
+    then del(.anyOf) + (.anyOf | map(select(.type == "string")) | first) + {type: ["string", "null"]}
+    else . end
+  )' "$schema" >"$scratch/$name.json"
   # The schemas have no $id, so the generator keys them by the empty ID.
   go run "$generator" \
     --package standards \
@@ -30,7 +42,7 @@ for schema in "$root"/schemas/*.json; do
     --capitalization ID \
     --schema-root-type "=$type" \
     --output "$out/${name//./_}.go" \
-    "$schema"
+    "$scratch/$name.json"
 done
 
 # go-jsonschema checks the bounds of object fields but not of a string array's items, so the
@@ -58,5 +70,45 @@ grep -qF "$anchor" "$artifact" || {
 perl -0pi -e '
   s/(\tif len\(plain\.Addresses\) > 50 \{\n[^\n]*\n\t\}\n)(.*?\tif matched, _ := regexp\.MatchString\((`[^`]*`), string\(plain\.ArtifactID\)\))/$1\tfor _, address := range plain.Addresses {\n\t\tif matched, _ := regexp.MatchString($3, address); !matched {\n\t\t\treturn fmt.Errorf("field %s item pattern match: must match %s", "addresses", $3)\n\t\t}\n\t}\n$2/s or die "addresses item pattern not inserted\n";
 ' "$artifact"
+
+# go-jsonschema applies the bound of the outer `cycles` array to each cycle too, so a cycle of
+# 51 to 200 ids, which the schema allows, would be refused. Each cycle is checked against its own
+# bound of 200.
+status="$out/mission_status_v1.go"
+anchor='if len(plain.Cycles[i1]) > 50 {'
+grep -qF "$anchor" "$status" || {
+  echo "generate-go.sh: anchor for the cycle bound not found in $status" >&2
+  exit 1
+}
+perl -0pi -e '
+  s/(\tif len\(plain\.Cycles\[i1\]\) > )50( \{\n[^\n]*fmt\.Sprintf\("cycles\[%d\]", i1\), )50\)/${1}200${2}200)/ or die "cycle bound not replaced\n";
+' "$status"
+
+# The nullable strings carry the bounds of their ticket id or text, which go-jsonschema does not
+# check on a pointer. The anchors are the assignments that end the two generated decoders.
+for check in \
+  'MissionStatusV1PayloadStatus|EpicInFlight|epicInFlight|1|64' \
+  'MissionStatusV1PayloadStatusCrossEpicEdgesElem|BlockerEpic|blockerEpic|1|64' \
+  'MissionStatusV1PayloadStatusCrossEpicEdgesElem|Justification|justification|0|1000'; do
+  IFS='|' read -r struct field wire min max <<<"$check"
+  anchor="	*j = $struct(plain)"
+  grep -qxF "$anchor" "$status" || {
+    echo "generate-go.sh: anchor for the $wire bounds not found in $status" >&2
+    exit 1
+  }
+  bounds="	if plain.$field != nil {
+		n := utf8.RuneCountInString(string(*plain.$field))
+		if n < $min {
+			return fmt.Errorf(\"field %s length: must be >= %d\", \"$wire\", $min)
+		}
+		if n > $max {
+			return fmt.Errorf(\"field %s length: must be <= %d\", \"$wire\", $max)
+		}
+	}"
+  BOUNDS="$bounds" ANCHOR="$anchor" perl -0pi -e '
+    my ($bounds, $anchor) = ($ENV{BOUNDS}, $ENV{ANCHOR});
+    s/\Q$anchor\E\n/$bounds\n$anchor\n/ or die "bounds not inserted\n";
+  ' "$status"
+done
 
 (cd "$out" && gofmt -w .)

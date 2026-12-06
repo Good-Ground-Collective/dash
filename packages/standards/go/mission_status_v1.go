@@ -135,7 +135,7 @@ type MissionStatusV1PayloadStatus struct {
 	Done []MissionStatusV1PayloadStatusDoneElem `json:"done"`
 
 	// The epic the mission works now, null when none is open.
-	EpicInFlight interface{} `json:"epicInFlight"`
+	EpicInFlight MissionStatusV1PayloadStatusEpicInFlight `json:"epicInFlight"`
 
 	// InFlight corresponds to the JSON schema field "inFlight".
 	InFlight []MissionStatusV1PayloadStatusInFlightElem `json:"inFlight"`
@@ -961,10 +961,10 @@ type MissionStatusV1PayloadStatusCrossEpicEdgesElem struct {
 	BlockedBy string `json:"blockedBy"`
 
 	// BlockerEpic corresponds to the JSON schema field "blockerEpic".
-	BlockerEpic interface{} `json:"blockerEpic"`
+	BlockerEpic MissionStatusV1PayloadStatusCrossEpicEdgesElemBlockerEpic `json:"blockerEpic"`
 
 	// Justification corresponds to the JSON schema field "justification".
-	Justification interface{} `json:"justification"`
+	Justification MissionStatusV1PayloadStatusCrossEpicEdgesElemJustification `json:"justification"`
 
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket string `json:"ticket"`
@@ -973,9 +973,9 @@ type MissionStatusV1PayloadStatusCrossEpicEdgesElem struct {
 	TicketEpic string `json:"ticketEpic"`
 }
 
-type MissionStatusV1PayloadStatusCrossEpicEdgesElemBlockerEpic_0 *string
+type MissionStatusV1PayloadStatusCrossEpicEdgesElemBlockerEpic *string
 
-type MissionStatusV1PayloadStatusCrossEpicEdgesElemJustification_0 *string
+type MissionStatusV1PayloadStatusCrossEpicEdgesElemJustification *string
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusCrossEpicEdgesElem) UnmarshalJSON(value []byte) error {
@@ -1020,6 +1020,24 @@ func (j *MissionStatusV1PayloadStatusCrossEpicEdgesElem) UnmarshalJSON(value []b
 	}
 	if utf8.RuneCountInString(string(plain.TicketEpic)) > 64 {
 		return fmt.Errorf("field %s length: must be <= %d", "ticketEpic", 64)
+	}
+	if plain.BlockerEpic != nil {
+		n := utf8.RuneCountInString(string(*plain.BlockerEpic))
+		if n < 1 {
+			return fmt.Errorf("field %s length: must be >= %d", "blockerEpic", 1)
+		}
+		if n > 64 {
+			return fmt.Errorf("field %s length: must be <= %d", "blockerEpic", 64)
+		}
+	}
+	if plain.Justification != nil {
+		n := utf8.RuneCountInString(string(*plain.Justification))
+		if n < 0 {
+			return fmt.Errorf("field %s length: must be >= %d", "justification", 0)
+		}
+		if n > 1000 {
+			return fmt.Errorf("field %s length: must be <= %d", "justification", 1000)
+		}
 	}
 	*j = MissionStatusV1PayloadStatusCrossEpicEdgesElem(plain)
 	return nil
@@ -1379,7 +1397,8 @@ func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error
 	return nil
 }
 
-type MissionStatusV1PayloadStatusEpicInFlight_0 *string
+// The epic the mission works now, null when none is open.
+type MissionStatusV1PayloadStatusEpicInFlight *string
 
 type MissionStatusV1PayloadStatusInFlightElem struct {
 	// Action corresponds to the JSON schema field "action".
@@ -2629,8 +2648,8 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "cycles", 50)
 	}
 	for i1 := range plain.Cycles {
-		if len(plain.Cycles[i1]) > 50 {
-			return fmt.Errorf("field %s length: must be <= %d", fmt.Sprintf("cycles[%d]", i1), 50)
+		if len(plain.Cycles[i1]) > 200 {
+			return fmt.Errorf("field %s length: must be <= %d", fmt.Sprintf("cycles[%d]", i1), 200)
 		}
 	}
 	if len(plain.Done) > 200 {
@@ -2653,6 +2672,15 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	}
 	if len(plain.Warnings) > 50 {
 		return fmt.Errorf("field %s length: must be <= %d", "warnings", 50)
+	}
+	if plain.EpicInFlight != nil {
+		n := utf8.RuneCountInString(string(*plain.EpicInFlight))
+		if n < 1 {
+			return fmt.Errorf("field %s length: must be >= %d", "epicInFlight", 1)
+		}
+		if n > 64 {
+			return fmt.Errorf("field %s length: must be <= %d", "epicInFlight", 64)
+		}
 	}
 	*j = MissionStatusV1PayloadStatus(plain)
 	return nil

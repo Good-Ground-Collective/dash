@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { MessageContract } from '#src/messages/__tests__/support/message-contract.js';
 import {
@@ -29,13 +30,17 @@ const buckets = [
 
 /** Reads the shared fixtures and builds messages for the tests: a valid base with one part replaced. */
 class StatusMessages {
-  static fixture(name: string): MissionStatus {
+  static rawFixture(name: string): z.infer<typeof z.json> {
     const url = new URL(
       `../../../../fixtures/mission.status.v1/valid/${name}.json`,
       import.meta.url,
     );
 
-    return missionStatus.schema.parse(JSON.parse(readFileSync(url, 'utf8')));
+    return z.json().parse(JSON.parse(readFileSync(url, 'utf8')));
+  }
+
+  static fixture(name: string): MissionStatus {
+    return missionStatus.schema.parse(StatusMessages.rawFixture(name));
   }
 
   static withPayload(changes: Partial<Payload>) {
@@ -94,12 +99,12 @@ describe('missionStatus', () => {
 });
 
 describe('missionStatus snapshots', () => {
-  it.each(['epic-snapshot', 'initiative-snapshot'])(
+  it.each(['epic-snapshot', 'initiative-snapshot', 'long-cycle'])(
     'parses the %s fixture unchanged',
     (name) => {
-      const snapshot = StatusMessages.fixture(name);
+      const raw = StatusMessages.rawFixture(name);
 
-      expect(missionStatus.schema.parse(snapshot)).toEqual(snapshot);
+      expect(missionStatus.schema.parse(raw)).toEqual(raw);
     },
   );
 
