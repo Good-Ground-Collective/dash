@@ -92,6 +92,17 @@ func (t *Tracker) Busy(harnessID string) bool {
 	return false
 }
 
+// Seen reports whether a heartbeat of the session, in the given harness, is
+// within the window, so a session that has ended or gone quiet is not counted.
+func (t *Tracker) Seen(harnessID, sessionID string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.forgetStale()
+	_, ok := t.sessions[harnessID+"\x00"+sessionID]
+	return ok
+}
+
 func (t *Tracker) forgetStale() {
 	cutoff := t.now().Add(-t.window())
 	for key, known := range t.sessions {

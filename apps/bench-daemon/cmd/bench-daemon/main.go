@@ -23,6 +23,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keystore"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/machine"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/systemdcreds"
@@ -79,6 +80,7 @@ func run(ctx context.Context) error {
 		Watcher:         &machine.Watcher{},
 		Finder:          harness.Finder{Runner: harnessRunner},
 		HarnessUpdater:  &harnessupdate.Updater{Runner: harnessRunner, Finder: harness.Finder{Runner: harnessRunner}},
+		Missions:        &missions.Reporter{Runner: harnessRunner},
 		BacklogPath:     backlogPath,
 		ConfigCachePath: filepath.Join(filepath.Dir(backlogPath), "last-config.json"),
 

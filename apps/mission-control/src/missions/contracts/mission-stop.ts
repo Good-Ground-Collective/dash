@@ -1,0 +1,68 @@
+import { agentStop } from '@good-ground-collective/agentic-communication-standards';
+import { z } from 'zod';
+
+/** The most stops one fetch hands a forwarder, and the most one acknowledgement names. */
+export const missionStopClaimLimit = 100;
+
+/** `POST /objectives/:id/mission/stop`. */
+export const missionStopRequestResponseSchema = z.object({
+  stop: z
+    .object({
+      id: z.uuid().describe('The `agent.stop` envelope id.'),
+      requestedAt: z.iso
+        .datetime({ offset: true })
+        .describe('When the stop was asked for.'),
+    })
+    .describe(
+      'The pending request for the mission’s session: the new one, or the one already waiting.',
+    ),
+});
+
+/** Where the latest stop asked for over a mission's session stands. */
+export const objectiveMissionStopSchema = z.object({
+  requestedAt: z.iso
+    .datetime({ offset: true })
+    .describe('When the stop was asked for.'),
+  deliveredAt: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe(
+      'When the forwarder collected it for the session’s inbox, or null while it waits.',
+    ),
+});
+
+/** `GET /api/agents/:reporterName/mailbox/stops`. */
+export const missionStopsSchema = z.object({
+  stops: z
+    .array(agentStop.schema)
+    .max(missionStopClaimLimit)
+    .describe(
+      'The `agent.stop` envelopes for sessions this key reported missions for that the forwarder has not acknowledged, oldest first. The same stops come back until they are acknowledged.',
+    ),
+});
+
+/** `POST /api/agents/:reporterName/mailbox/stops/ack`. */
+export const missionStopAckSchema = z.object({
+  stopIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(missionStopClaimLimit)
+    .describe(
+      'The envelope `id` of each stop the forwarder has written to the session’s inbox.',
+    ),
+});
+
+export const missionStopAckResultSchema = z.object({
+  delivered: z.array(z.uuid()).describe('Stops now marked delivered.'),
+  ignoredIds: z
+    .array(z.uuid())
+    .describe(
+      'Ids that are not this key’s stops or are not waiting to be delivered, such as one acknowledged already.',
+    ),
+});
+
+export type MissionStopRequestResponse = z.infer<
+  typeof missionStopRequestResponseSchema
+>;
+export type ObjectiveMissionStop = z.infer<typeof objectiveMissionStopSchema>;
+export type MissionStopAckResult = z.infer<typeof missionStopAckResultSchema>;

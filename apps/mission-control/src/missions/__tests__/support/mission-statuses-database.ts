@@ -6,6 +6,8 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { DrizzleMissionStatusRepository } from '#src/missions/repositories/mission-statuses/mission-status-repository.ts';
 import { missionStatusTable } from '#src/missions/repositories/mission-statuses/mission-statuses-table.ts';
+import { DrizzleMissionStopRepository } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
+import { missionStopTable } from '#src/missions/repositories/mission-stops/mission-stops-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
@@ -14,11 +16,12 @@ const missionStatusesDatabasePropsSchema = z.object({ url: z.url() });
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side never
  * reset each other's rows. After each reset it holds Ada with two benches, Grace with one, and no
- * mission snapshots.
+ * mission snapshots or stops.
  */
 export class MissionStatusesDatabase {
   readonly database: PostgresDatabase;
   readonly statuses: DrizzleMissionStatusRepository;
+  readonly stops: DrizzleMissionStopRepository;
 
   private constructor(
     props: z.input<typeof missionStatusesDatabasePropsSchema>,
@@ -31,10 +34,12 @@ export class MissionStatusesDatabase {
     this.statuses = new DrizzleMissionStatusRepository({
       database: this.database,
     });
+    this.stops = new DrizzleMissionStopRepository({ database: this.database });
   }
 
   async reset(): Promise<void> {
     const orm = this.database.orm;
+    await orm.delete(missionStopTable);
     await orm.delete(missionStatusTable);
     await orm.delete(serviceProfileTable);
     await orm.delete(userTable);

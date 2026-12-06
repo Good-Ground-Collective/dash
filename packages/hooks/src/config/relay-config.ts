@@ -54,6 +54,15 @@ const relayEnvironmentSchema = z.object({
     .optional()
     .catch(undefined)
     .describe('How often a caught-up relay looks for new outbox lines.'),
+  DASH_RELAY_MISSION_POLL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .catch(undefined)
+    .describe(
+      'How often a relay asks flight-rules for the status of the missions running on this machine.',
+    ),
 });
 
 const relayConfigPropsSchema = relaySettingsSchema.extend({
@@ -77,6 +86,13 @@ const relayConfigPropsSchema = relaySettingsSchema.extend({
     .positive()
     .default(10_000)
     .describe('How often a relay refreshes the cached "I\'m away" flag.'),
+  missionPollMs: z
+    .int()
+    .positive()
+    .default(60_000)
+    .describe(
+      'The least time between two reads of `flight-rules mission status` for one mission.',
+    ),
 });
 
 export type RelayConfigProps = z.input<typeof relayConfigPropsSchema>;
@@ -96,6 +112,7 @@ export class RelayConfig {
   readonly pollMs: number;
   readonly answerPollMs: number;
   readonly presencePollMs: number;
+  readonly missionPollMs: number;
 
   constructor(props: RelayConfigProps) {
     const valid = relayConfigPropsSchema.parse(props);
@@ -108,6 +125,7 @@ export class RelayConfig {
     this.pollMs = valid.pollMs;
     this.answerPollMs = valid.answerPollMs;
     this.presencePollMs = valid.presencePollMs;
+    this.missionPollMs = valid.missionPollMs;
   }
 
   /** The address requests go to: `apiUrl`, unless Mission Control has moved. */
@@ -140,6 +158,11 @@ export class RelayConfig {
     return `${this.answersUrl}/ack`;
   }
 
+  /** Where mission status snapshots are reported. */
+  get missionsUrl(): string {
+    return `${this.reporterUrl}/missions`;
+  }
+
   /** Where the owner's "I'm away" flag is read. */
   get presenceUrl(): string {
     return `${this.reporterUrl}/presence`;
@@ -165,6 +188,7 @@ export class RelayConfig {
       pollMs: this.pollMs,
       answerPollMs: this.answerPollMs,
       presencePollMs: this.presencePollMs,
+      missionPollMs: this.missionPollMs,
       resolvedApiUrl,
     });
   }
@@ -177,6 +201,7 @@ export class RelayConfig {
       pollMs: this.pollMs,
       answerPollMs: this.answerPollMs,
       presencePollMs: this.presencePollMs,
+      missionPollMs: this.missionPollMs,
     };
   }
 
@@ -222,6 +247,7 @@ export class RelayConfig {
       ...parsed.data,
       idleExitMs: env.DASH_RELAY_IDLE_MS,
       pollMs: env.DASH_RELAY_POLL_MS,
+      missionPollMs: env.DASH_RELAY_MISSION_POLL_MS,
     });
   }
 }
