@@ -1,3 +1,4 @@
+import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { RelayConfig } from '#src/config/relay-config.js';
@@ -80,6 +81,17 @@ export class MissionControlMailbox {
       });
     }
     return parsed.data.results;
+  }
+
+  /** Reports one `mission.status` envelope. Fails as `send` does, for any answer but a 2xx. */
+  async sendMissionStatus(envelope: MissionStatus): Promise<void> {
+    const response = await this.request(this.config.missionsUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(envelope),
+    });
+    await MissionControlMailbox.requireOk(response);
+    await response.body?.cancel();
   }
 
   /**
