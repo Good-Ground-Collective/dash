@@ -42,6 +42,9 @@ type AgentStopV1Payload struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentStopV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentStopV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

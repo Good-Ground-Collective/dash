@@ -7,3 +7,7 @@ import "sync"
 var strictBenchProcessesV1 = sync.OnceValues(func() (*strictness, error) {
 	return loadStrictness(`{"properties":{"emittedAt":{"pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"id":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"kind":{},"payload":{"properties":{"processes":{"items":{"properties":{"cpuPercent":{},"instances":{},"memoryBytes":{},"name":{"minLength":1,"maxLength":256},"running":{}}},"maxItems":256}}},"schemaVersion":{"pattern":"^1\\.(0|[1-9]\\d*)$"}}}`)
 })
+
+var strictBenchProcessesV1Payload = strictnessAt(strictBenchProcessesV1, "payload")
+
+var strictBenchProcessesV1PayloadProcessesElem = strictnessAt(strictBenchProcessesV1, "payload", "processes", "[]")

@@ -7,3 +7,15 @@ import "sync"
 var strictAgentQuestionV1 = sync.OnceValues(func() (*strictness, error) {
 	return loadStrictness(`{"properties":{"emittedAt":{"pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"id":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"kind":{},"payload":{"properties":{"agentId":{"minLength":1,"maxLength":256},"artifacts":{"items":{"properties":{"artifactId":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}}},"minItems":1,"maxItems":4},"blocking":{},"context":{"minLength":1,"maxLength":4000},"harness":{"maxLength":64,"pattern":"^[a-z][a-z0-9]*([.-][a-z0-9]+)*$"},"links":{"properties":{"branch":{"minLength":1,"maxLength":256},"pullRequest":{"minLength":1,"maxLength":512},"repository":{"minLength":1,"maxLength":256},"ticket":{"minLength":1,"maxLength":512}}},"questions":{"items":{"properties":{"header":{"minLength":1,"maxLength":30},"multiSelect":{},"options":{"items":{"properties":{"description":{"minLength":1,"maxLength":500},"label":{"minLength":1,"maxLength":200},"preview":{"minLength":1,"maxLength":4000},"variant":{"properties":{"artifactId":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"key":{"minLength":1,"maxLength":32,"pattern":"^[A-Za-z0-9_-]+$"}}}}},"minItems":2,"maxItems":4},"question":{"minLength":1,"maxLength":2000},"recommended":{"minLength":1,"maxLength":200}}},"minItems":1,"maxItems":4},"sessionId":{"minLength":1,"maxLength":256},"toolUseId":{"minLength":1,"maxLength":256}}},"schemaVersion":{"pattern":"^1\\.(0|[1-9]\\d*)$"}}}`)
 })
+
+var strictAgentQuestionV1Payload = strictnessAt(strictAgentQuestionV1, "payload")
+
+var strictAgentQuestionV1PayloadArtifactsElem = strictnessAt(strictAgentQuestionV1, "payload", "artifacts", "[]")
+
+var strictAgentQuestionV1PayloadLinks = strictnessAt(strictAgentQuestionV1, "payload", "links")
+
+var strictAgentQuestionV1PayloadQuestionsElem = strictnessAt(strictAgentQuestionV1, "payload", "questions", "[]")
+
+var strictAgentQuestionV1PayloadQuestionsElemOptionsElem = strictnessAt(strictAgentQuestionV1, "payload", "questions", "[]", "options", "[]")
+
+var strictAgentQuestionV1PayloadQuestionsElemOptionsElemVariant = strictnessAt(strictAgentQuestionV1, "payload", "questions", "[]", "options", "[]", "variant")

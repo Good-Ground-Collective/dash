@@ -83,33 +83,56 @@ func (c *Client) FetchCommands(ctx context.Context, benchID, key string) (Comman
 func readCommands(messages []json.RawMessage) CommandBatch {
 	var batch CommandBatch
 	for _, raw := range messages {
+		// The standards decoder rejects a command that carries a command line. It is
+		// read without those keys instead, so the daemon can still answer it with a
+		// refusal rather than leave Dash offering it again.
+		readable, carries := withoutCommandLine(raw)
 		var message standards.BenchCommandV1
-		if err := json.Unmarshal(raw, &message); err != nil || message.Kind != "bench.command" {
+		if err := json.Unmarshal(readable, &message); err != nil || message.Kind != "bench.command" {
 			batch.Unreadable++
 			continue
 		}
 		batch.Commands = append(batch.Commands, Command{
 			CommandID:          message.Payload.CommandID,
 			HarnessID:          message.Payload.HarnessID,
-			CarriesCommandLine: carriesCommandLine(raw),
+			CarriesCommandLine: carries,
 		})
 	}
 	return batch
 }
 
-func carriesCommandLine(message json.RawMessage) bool {
-	var envelope struct {
-		Payload map[string]json.RawMessage `json:"payload"`
-	}
+// withoutCommandLine returns the message with any forbidden command key removed
+// from its payload, and whether it had one. A message it cannot take apart is
+// returned as it is, to fail decoding.
+func withoutCommandLine(message json.RawMessage) (json.RawMessage, bool) {
+	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(message, &envelope); err != nil {
-		return true
+		return message, false
 	}
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(envelope["payload"], &payload); err != nil || payload == nil {
+		return message, false
+	}
+	carries := false
 	for _, key := range forbiddenCommandKeys {
-		if _, present := envelope.Payload[key]; present {
-			return true
+		if _, present := payload[key]; present {
+			delete(payload, key)
+			carries = true
 		}
 	}
-	return false
+	if !carries {
+		return message, false
+	}
+	stripped, err := json.Marshal(payload)
+	if err != nil {
+		return message, true
+	}
+	envelope["payload"] = stripped
+	readable, err := json.Marshal(envelope)
+	if err != nil {
+		return message, true
+	}
+	return readable, true
 }
 
 // ReportCommandResult tells Dash how an update went. It returns ErrKeyRejected
