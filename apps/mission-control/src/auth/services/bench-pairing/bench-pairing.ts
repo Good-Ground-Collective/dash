@@ -37,8 +37,8 @@ const approvedDeviceCodeSchema = z.object({
 
 /** A bench that asked to pair, a person who vouches for it, and the key the bench receives. The key is issued when the bench collects it, never when the person approves, so it is never stored or shown to anyone else. */
 export interface BenchPairing {
-  /** The request behind a code the person typed. The first person to look a pending code up claims it, and only they can approve or deny it. Another person's claimed code answers `BenchPairingCodeUnknownError`, as an unknown one does. */
-  lookup(props: {
+  /** The request behind a code the person typed. The first person to claim a pending code owns it, and only they can approve or deny it. Another person's claimed code answers `BenchPairingCodeUnknownError`, as an unknown one does. */
+  claim(props: {
     context: AuthContext;
     personId: string;
     userCode: string;
@@ -80,7 +80,7 @@ export class OwnedBenchPairing implements BenchPairing {
     await this.repository.deleteExpired(props);
   }
 
-  async lookup(props: {
+  async claim(props: {
     context: AuthContext;
     personId: string;
     userCode: string;

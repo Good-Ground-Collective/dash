@@ -157,6 +157,19 @@ describe('the browser write routes main.ts serves', () => {
     }
   });
 
+  it('refuse claiming a bench pairing code from the artifact origin', async () => {
+    const app = await inventory.serve();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/bench-pairing/claim',
+      headers: { origin: 'https://artifacts.doublel.studio' },
+      payload: { userCode: 'KXQF7HPM' },
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
   it('let the bench daemon call the device-flow endpoints without an origin, and nothing else under Better Auth', async () => {
     const app = await inventory.serve();
 
