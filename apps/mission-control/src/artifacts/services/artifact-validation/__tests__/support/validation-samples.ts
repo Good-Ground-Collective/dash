@@ -29,7 +29,7 @@ export class ValidationSamples {
 
   /** The problems found in one variant `a`, an HTML page unless the kind and media type say otherwise; `null` content is content the store lost. */
   static problems(props: {
-    content: string | null;
+    content: string | Uint8Array | null;
     kind?: ArtifactKind;
     mediaType?: ArtifactMediaType;
   }): ArtifactProblem[] {
@@ -39,7 +39,10 @@ export class ValidationSamples {
         {
           key: 'a',
           mediaType: props.mediaType ?? 'text/html',
-          content: props.content === null ? null : Buffer.from(props.content),
+          content:
+            props.content instanceof Uint8Array || props.content === null
+              ? props.content
+              : Buffer.from(props.content),
         },
       ],
     });
@@ -69,6 +72,16 @@ export class ValidationSamples {
           "<style>body{margin:0}</style><script>document.title='x'</script>",
           '<button onclick="go()">go</button>',
         ),
+      ],
+      [
+        'a data URL in an image-set',
+        page(
+          '<style>div{background-image:image-set("data:image/png;base64,AAAA" 1x)}</style>',
+        ),
+      ],
+      [
+        'a fragment filter after another value',
+        page('', '<svg><rect filter="none url(#blur)"/></svg>'),
       ],
       [
         'a data URL in CSS',
@@ -140,6 +153,38 @@ export class ValidationSamples {
         'a nested srcdoc',
         page('', `<iframe srcdoc="<img src=${image}>"></iframe>`),
       ],
+      ...ValidationSamples.externalStyleHtml(),
+    ];
+  }
+
+  static externalStyleHtml(): Sample[] {
+    const { page } = ValidationSamples;
+    return [
+      [
+        'an image-set string',
+        page(`<style>div{background-image:image-set("${image}" 1x)}</style>`),
+      ],
+      [
+        'a prefixed image-set string',
+        page(
+          `<style>div{background-image:-webkit-image-set(url(a.png) 1x, '${image}' 2x)}</style>`,
+        ),
+      ],
+      [
+        'a filter url after another value',
+        page('', `<svg><rect filter="none url(${image}#f)"/></svg>`),
+      ],
+    ];
+  }
+
+  /** An SVG with a script, encoded in two bytes to a character with a byte order mark: little endian, then big endian. */
+  static utf16Svgs(): [name: string, bytes: Uint8Array][] {
+    const text = ValidationSamples.svg('<script>alert(1)</script>');
+    const little = Buffer.from(`\ufeff${text}`, 'utf16le');
+    const big = Buffer.from(little).swap16();
+    return [
+      ['a two-byte encoding, little endian', little],
+      ['a two-byte encoding, big endian', big],
     ];
   }
 
@@ -156,6 +201,21 @@ export class ValidationSamples {
         'a style without references',
         svg('<style>rect{fill:blue}</style><rect/>'),
       ],
+      [
+        'a fragment filter after another value',
+        svg('<rect filter="none url(#b)"/>'),
+      ],
+      [
+        'a data URL in an image-set',
+        svg(
+          '<style>rect{fill:image-set("data:image/png;base64,AA" 1x)}</style><rect/>',
+        ),
+      ],
+      [
+        'an animated fragment href',
+        svg('<use href="#a"><set attributeName="href" to="#b"/></use>'),
+      ],
+      ['a prefixed in-page href', svg('<use x:href="#g"/>')],
     ];
   }
 
@@ -168,6 +228,34 @@ export class ValidationSamples {
       ['an external image', svg(`<image href="${image}"/>`)],
       ['an external xlink', svg(`<use xlink:href="${stylesheet}#g"/>`)],
       ['an external fill', svg(`<rect fill="url(${stylesheet}#p)"/>`)],
+      [
+        'a prefixed script element',
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"><s:script>alert(1)</s:script></svg>',
+      ],
+      [
+        'a prefixed external href',
+        `<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/1999/xlink"><image x:href="${image}"/></svg>`,
+      ],
+      [
+        'an animated external href',
+        svg(
+          `<image href="#a"><set attributeName="href" to="${image}"/></image>`,
+        ),
+      ],
+      [
+        'an animated javascript: href',
+        svg(
+          '<a href="#a"><animate attributeName="xlink:href" values="#a;javascript:alert(1)"/></a>',
+        ),
+      ],
+      [
+        'an external filter after another value',
+        svg(`<rect filter="none url(${image})"/>`),
+      ],
+      [
+        'an image-set string',
+        svg(`<style>rect{fill:image-set("${image}" 1x)}</style><rect/>`),
+      ],
       [
         'an external style import',
         svg('<style>@import url(//cdn.example.com/a.css);</style>'),

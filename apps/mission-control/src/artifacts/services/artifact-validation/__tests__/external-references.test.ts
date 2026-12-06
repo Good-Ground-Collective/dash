@@ -34,6 +34,24 @@ describe('ExternalReferences.inCss', () => {
     expect(urls).toEqual(['x.png', 'y.png', 'w.css', 'z.css']);
   });
 
+  it('finds the strings of image-set() and -webkit-image-set(), nested url() or not', () => {
+    const urls = ExternalReferences.inCss(
+      'a{background:image-set("a.png" 1x, \'https://x.example/b.png\' 2x)} b{background:-webkit-image-set(url(c.png) 1x, "//y.example/d.png" 2x)}',
+    );
+
+    expect(urls).toEqual(
+      expect.arrayContaining([
+        'a.png',
+        'https://x.example/b.png',
+        '//y.example/d.png',
+      ]),
+    );
+    expect(urls.filter((url) => ExternalReferences.isExternal(url))).toEqual([
+      'https://x.example/b.png',
+      '//y.example/d.png',
+    ]);
+  });
+
   it('reads hex escapes and ignores what a comment hides', () => {
     const urls = ExternalReferences.inCss(
       '/* url(hidden.png) */ a{background:\\75rl(\\68ttps://x.example/a.png)}',

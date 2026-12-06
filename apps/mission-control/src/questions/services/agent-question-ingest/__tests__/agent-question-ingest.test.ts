@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
@@ -190,5 +190,72 @@ describe('an agent.question 1.1 whose options name variants', () => {
     expect(response.body).toMatchObject({
       results: [{ outcome: 'invalid', reason: 'malformed' }],
     });
+  });
+});
+
+describe('an agent.question 1.1 sent again after a failure part way', () => {
+  it.each(['linkQuestion', 'forQuestion'] as const)(
+    'links and releases the held question when %s failed the first time, announcing once',
+    async (failing) => {
+      const artifactId = await scenario.sent();
+      const question = fixtures.question({ artifactIds: [artifactId] });
+      vi.spyOn(served.artifactWorld.artifacts, failing).mockRejectedValueOnce(
+        new Error('The database went away'),
+      );
+
+      const first = await served.deliverAsBench([question]);
+      expect(first.statusCode).toBe(500);
+      expect(await served.openNeedsYou()).toEqual([]);
+
+      const again = await served.deliverAsBench([question]);
+
+      expect(again.body).toEqual({
+        results: [{ outcome: 'duplicate', questionId: question.id }],
+      });
+      expect(
+        await served.artifactWorld.artifacts.find({ artifactId }),
+      ).toMatchObject({ questionId: question.id });
+      expect(await served.openNeedsYou()).toHaveLength(1);
+      expect(served.openedEvents()).toHaveLength(1);
+    },
+  );
+
+  it('withdraws a held question on the retry when its artifact was rejected', async () => {
+    const [rejected] = fixtures.rejectedCases();
+    if (rejected === undefined) {
+      throw new Error('There is a rejected case');
+    }
+    const artifactId = await scenario.sent(rejected.contents);
+    const question = fixtures.question({
+      artifactIds: [artifactId],
+      picks: [
+        { artifactId, key: 'a' },
+        { artifactId, key: 'a' },
+      ],
+    });
+    vi.spyOn(
+      served.artifactWorld.artifacts,
+      'forQuestion',
+    ).mockRejectedValueOnce(new Error('The database went away'));
+
+    expect((await served.deliverAsBench([question])).statusCode).toBe(500);
+    await served.deliverAsBench([question]);
+
+    expect(served.questions.size()).toBe(1);
+    expect(await served.openNeedsYou()).toEqual([]);
+    expect(served.openedEvents()).toHaveLength(0);
+  });
+
+  it('leaves a question that is already open as a duplicate without announcing it again', async () => {
+    const artifactId = await scenario.sent();
+    const question = fixtures.question({ artifactIds: [artifactId] });
+    await served.deliverAsBench([question]);
+
+    const again = await served.deliverAsBench([question]);
+
+    expect(again.body).toEqual({
+      results: [{ outcome: 'duplicate', questionId: question.id }],
+    });
+    expect(served.openedEvents()).toHaveLength(1);
   });
 });

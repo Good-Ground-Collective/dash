@@ -96,6 +96,29 @@ describe('svg images', () => {
   });
 });
 
+describe('svg images in another encoding', () => {
+  const asImage = { kind: 'image', mediaType: 'image/svg+xml' } as const;
+
+  it.each(ValidationSamples.utf16Svgs())(
+    'reads %s by its byte order mark and finds the script',
+    (_name, content) => {
+      expect(problems({ ...asImage, content })).toMatchObject([
+        { code: 'external-resource' },
+      ]);
+    },
+  );
+
+  it.each([
+    ['a four-byte encoding, little endian', [0xff, 0xfe, 0, 0, 0x3c, 0, 0, 0]],
+    ['a four-byte encoding, big endian', [0, 0, 0xfe, 0xff, 0, 0, 0, 0x3c]],
+    ['a two-byte encoding without a mark', [0x3c, 0, 0x73, 0]],
+  ])('reports %s as text that cannot be checked', (_name, bytes) => {
+    expect(
+      problems({ ...asImage, content: Uint8Array.from(bytes) }),
+    ).toMatchObject([{ code: 'unsupported-kind' }]);
+  });
+});
+
 describe('media types and kinds', () => {
   it.each([
     ['html', 'image/png'],

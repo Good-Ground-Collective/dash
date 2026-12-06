@@ -21,6 +21,21 @@ ArtifactWorlds.behaves('ArtifactObjects', {
       expect(await world().objects.has(content)).toBe(false);
     });
 
+    it('finds the record of what is stored, and nothing else', async () => {
+      const { objects } = world();
+      expect(await objects.find(content)).toBeNull();
+
+      const recorded = await objects.record(content);
+
+      expect(await objects.find(content)).toEqual(recorded);
+      expect(
+        await objects.find({
+          ...content,
+          principalId: artifactPrincipals.second,
+        }),
+      ).toBeNull();
+    });
+
     it("records a principal's content under its own key", async () => {
       const recorded = await world().objects.record(content);
 

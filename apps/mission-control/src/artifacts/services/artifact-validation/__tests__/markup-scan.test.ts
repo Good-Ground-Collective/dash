@@ -48,3 +48,71 @@ describe('MarkupScan', () => {
     expect(found.externalReferences).toEqual([]);
   });
 });
+
+describe('MarkupScan of prefixed names, animations and style functions', () => {
+  it.each([
+    ['a prefixed script element', '<s:script>1</s:script>'],
+    [
+      'a prefixed set of an href to javascript:',
+      '<set attributeName="x:href" to="javascript:go()"/>',
+    ],
+    [
+      'an animated href list ending in javascript:',
+      '<animate attributeName="href" values="#a;javascript:go()"/>',
+    ],
+  ])('flags %s as script', (_name, markup) => {
+    expect(MarkupScan.scan(markup).scripts).toBe(true);
+  });
+
+  it.each([
+    ['a prefixed href', '<image x:href="https://a.example/1.png"/>'],
+    [
+      'an animated href target',
+      '<set attributeName="href" to="https://a.example/1.png"/>',
+    ],
+    [
+      'an animated href start',
+      '<animate attributeName="xlink:href" from="https://a.example/1.png" to="#a"/>',
+    ],
+    [
+      'an animated href step',
+      '<animate attributeName="href" by="//a.example/1.png"/>',
+    ],
+    [
+      'an animated href list',
+      '<animate attributeName="href" values="#a;https://a.example/1.png"/>',
+    ],
+    [
+      'a url() after another value',
+      '<rect filter="none url(https://a.example/1.png)"/>',
+    ],
+    [
+      'an image-set string',
+      '<div style=\'background:image-set("https://a.example/1.png" 1x)\'></div>',
+    ],
+  ])('collects the external URL in %s', (_name, markup) => {
+    expect(MarkupScan.scan(markup).externalReferences).toHaveLength(1);
+  });
+});
+
+describe('MarkupScan of the same names and functions that stay inside', () => {
+  it.each([
+    ['a prefixed in-page href', '<use x:href="#g"/>'],
+    [
+      'an animated data href',
+      '<set attributeName="href" to="data:image/png;base64,AA"/>',
+    ],
+    [
+      'an animation of another attribute',
+      '<set attributeName="fill" to="https://a.example/1.png"/>',
+    ],
+    ['a fragment after another value', '<rect filter="none url(#b)"/>'],
+    [
+      'a data URL in an image-set',
+      '<div style=\'background:image-set("data:image/png;base64,AA" 1x)\'></div>',
+    ],
+  ])('leaves %s alone', (_name, markup) => {
+    expect(MarkupScan.scan(markup).externalReferences).toEqual([]);
+    expect(MarkupScan.scan(markup).scripts).toBe(false);
+  });
+});

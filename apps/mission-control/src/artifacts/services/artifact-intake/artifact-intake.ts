@@ -3,7 +3,9 @@ import { z } from 'zod';
 
 import { ArtifactObjectKeys } from '#src/artifacts/contracts/artifact-object-keys.ts';
 import type {
+  ArtifactObjectRecord,
   ArtifactProblem,
+  ArtifactRecord,
   ArtifactVariant,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
@@ -37,7 +39,7 @@ export interface ArtifactIntake {
     principalId: string;
     messages: AgentArtifact[];
   }): Promise<string[]>;
-  /** Records the version, checks its content and settles it as accepted, or as rejected with the problems found, then tells the verdicts so. Taking in the same message again changes nothing and settles nothing. The content must have been uploaded; see `missingContent`. */
+  /** Records the version, checks its content and settles it as accepted, or as rejected with the problems found, then tells the verdicts so. Taking in the same message again changes nothing, unless the first time stopped before the version was settled, in which case it settles it now. The content must have been uploaded; see `missingContent`. */
   take(props: {
     principalId: string;
     message: AgentArtifact;
@@ -104,11 +106,21 @@ export class StoredArtifactIntake implements ArtifactIntake {
       StoredArtifactIntake.versionOf(props),
     );
     if (recorded.outcome === 'duplicate') {
+      const { artifact, version } = recorded;
+      const current =
+        version.status === 'pending'
+          ? await this.settleAndTell({
+              principalId,
+              kind: payload.kind,
+              artifact,
+              version,
+            })
+          : version;
       return {
         kind: 'duplicate',
-        artifactId: recorded.artifact.id,
-        version: recorded.version.version,
-        status: recorded.version.status,
+        artifactId: artifact.id,
+        version: current.version,
+        status: current.status,
       };
     }
     if (recorded.outcome !== 'recorded') {
@@ -119,15 +131,11 @@ export class StoredArtifactIntake implements ArtifactIntake {
       };
     }
 
-    const settled = await this.settle({
+    const settled = await this.settleAndTell({
       principalId,
       kind: payload.kind,
-      version: recorded.version,
-    });
-    await this.verdicts.settled({
-      principalId,
       artifact: recorded.artifact,
-      version: settled,
+      version: recorded.version,
     });
     return {
       kind: 'recorded',
@@ -137,12 +145,42 @@ export class StoredArtifactIntake implements ArtifactIntake {
     };
   }
 
+  private async settleAndTell(props: {
+    principalId: string;
+    kind: AgentArtifact['payload']['kind'];
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  }): Promise<ArtifactVersionRecord> {
+    const settled = await this.settle(props);
+    await this.verdicts.settled({
+      principalId: props.principalId,
+      artifact: props.artifact,
+      version: settled,
+    });
+    return settled;
+  }
+
   private async settle(props: {
     principalId: string;
     kind: AgentArtifact['payload']['kind'];
     version: ArtifactVersionRecord;
   }): Promise<ArtifactVersionRecord> {
     const { version } = props;
+    const stored = await Promise.all(
+      version.variants.map((variant) =>
+        this.objects.find({
+          principalId: props.principalId,
+          sha256: variant.sha256,
+        }),
+      ),
+    );
+    const mismatches = version.variants.flatMap((variant, index) =>
+      StoredArtifactIntake.mismatchOf({ variant, stored: stored[index] }),
+    );
+    if (mismatches.length > 0) {
+      return this.verdict({ versionId: version.id, problems: mismatches });
+    }
+
     const problems = this.validation.validate({
       kind: props.kind,
       variants: await Promise.all(
@@ -226,5 +264,26 @@ export class StoredArtifactIntake implements ArtifactIntake {
       kept.description = variant.description;
     }
     return kept;
+  }
+
+  /** A problem for a variant whose content was uploaded as another media type or size than the envelope declares, so what is stored is never judged by what it claims not to be. */
+  private static mismatchOf(props: {
+    variant: ArtifactVariant;
+    stored: ArtifactObjectRecord | null | undefined;
+  }): ArtifactProblem[] {
+    const { variant, stored } = props;
+    if (
+      stored === null ||
+      stored === undefined ||
+      (stored.mediaType === variant.mediaType && stored.bytes === variant.bytes)
+    ) {
+      return [];
+    }
+    return [
+      {
+        code: 'hash-mismatch',
+        message: `Variant “${variant.key}” is declared as ${variant.mediaType}, ${variant.bytes} bytes, but its content was uploaded as ${stored.mediaType}, ${stored.bytes} bytes.`,
+      },
+    ];
   }
 }

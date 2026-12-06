@@ -1,5 +1,8 @@
 const externalUrlPattern = /^(?:https?:|\/\/)/;
 const cssUrlPattern = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi;
+const cssImageSetPattern =
+  /image-set\(((?:"[^"]*"|'[^']*'|\([^)]*\)|[^()"'])*)\)/gi;
+const quotedStringPattern = /"([^"]*)"|'([^']*)'/g;
 const cssImportPattern = /@import\s*(?:"([^"]*)"|'([^']*)')/gi;
 const cssCommentPattern = /\/\*[\s\S]*?\*\//g;
 const cssHexEscapePattern = /\\([0-9a-f]{1,6})\s?/gi;
@@ -17,7 +20,7 @@ export class ExternalReferences {
     return externalUrlPattern.test(normalized);
   }
 
-  /** The URLs a stylesheet or style attribute loads with `url()` or `@import`. */
+  /** The URLs a stylesheet or style attribute loads with `url()`, `@import` or a string in `image-set()`. */
   static inCss(css: string): string[] {
     const plain = css
       .replace(cssCommentPattern, '')
@@ -29,6 +32,11 @@ export class ExternalReferences {
     for (const pattern of [cssUrlPattern, cssImportPattern]) {
       for (const match of plain.matchAll(pattern)) {
         urls.push(match[1] ?? match[2] ?? match[3] ?? '');
+      }
+    }
+    for (const set of plain.matchAll(cssImageSetPattern)) {
+      for (const quoted of (set[1] ?? '').matchAll(quotedStringPattern)) {
+        urls.push(quoted[1] ?? quoted[2] ?? '');
       }
     }
     return urls;

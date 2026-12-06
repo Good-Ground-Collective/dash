@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   agent,
@@ -195,4 +195,110 @@ describe('POST /api/agents/:reporterName/mailbox an artifact that fails validati
       ).toMatchObject({ status: 'rejected', problems: [{ code }] });
     },
   );
+});
+
+describe('POST /api/agents/:reporterName/mailbox an artifact uploaded as another media type than it declares', () => {
+  const scripted = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+  );
+
+  it('rejects the version rather than accepting content it never scanned', async () => {
+    await scenario.requests.put({ body: scripted, mediaType: 'image/svg+xml' });
+    const message = fixtures.artifact({
+      kind: 'image',
+      contents: [{ key: 'a', bytes: scripted, mediaType: 'image/png' }],
+    });
+
+    const response = await served.deliverAsBench([message]);
+
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'created', status: 'rejected' }],
+    });
+    expect(
+      await served.artifactWorld.artifacts.latest({
+        artifactId: message.payload.artifactId,
+      }),
+    ).toMatchObject({
+      status: 'rejected',
+      problems: [{ code: 'hash-mismatch' }],
+    });
+  });
+
+  it('rejects a variant declaring another size than was uploaded', async () => {
+    const content = fixtures.html('a');
+    await scenario.requests.upload(content);
+    const message = fixtures.artifact({ contents: [content] });
+    const [variant] = message.payload.variants;
+    if (variant === undefined) {
+      throw new Error('The artifact has a variant');
+    }
+    variant.content.bytes += 1;
+
+    const response = await served.deliverAsBench([message]);
+
+    expect(response.body).toMatchObject({
+      results: [{ status: 'rejected' }],
+    });
+  });
+});
+
+describe('POST /api/agents/:reporterName/mailbox an artifact sent again after a failure part way', () => {
+  it('settles the version it left pending, telling the question once', async () => {
+    const { artifactId } = await scenario.asked();
+    const contents = [fixtures.html('a', '<p>two</p>')];
+    await scenario.requests.uploadAll(contents);
+    const second = fixtures.artifact({ artifactId, version: 2, contents });
+    vi.spyOn(served.store, 'get').mockRejectedValueOnce(
+      new Error('The bucket went away'),
+    );
+
+    const first = await served.deliverAsBench([second]);
+    expect(first.statusCode).toBe(500);
+    expect(
+      await served.artifactWorld.artifacts.latest({ artifactId }),
+    ).toMatchObject({ version: 2, status: 'pending' });
+    expect(served.openedEvents()).toHaveLength(1);
+
+    const again = await served.deliverAsBench([second]);
+
+    expect(again.body).toEqual({
+      results: [
+        { outcome: 'duplicate', artifactId, version: 2, status: 'accepted' },
+      ],
+    });
+    expect(
+      await served.artifactWorld.artifacts.latest({ artifactId }),
+    ).toMatchObject({ version: 2, status: 'accepted' });
+    expect(served.openedEvents()).toHaveLength(2);
+
+    await served.deliverAsBench([second]);
+    expect(served.openedEvents()).toHaveLength(2);
+  });
+
+  it('settles a pending version as rejected when its content fails validation', async () => {
+    const [rejected] = fixtures.rejectedCases();
+    if (rejected === undefined) {
+      throw new Error('There is a rejected case');
+    }
+    await scenario.requests.uploadAll(rejected.contents);
+    const message = fixtures.artifact({
+      contents: rejected.contents,
+      kind: rejected.kind,
+    });
+    vi.spyOn(served.store, 'get').mockRejectedValueOnce(
+      new Error('The bucket went away'),
+    );
+
+    expect((await served.deliverAsBench([message])).statusCode).toBe(500);
+    const again = await served.deliverAsBench([message]);
+
+    expect(again.body).toMatchObject({
+      results: [{ outcome: 'duplicate', status: 'rejected' }],
+    });
+    expect(
+      await served.artifactWorld.artifacts.latest({
+        artifactId: message.payload.artifactId,
+      }),
+    ).toMatchObject({ status: 'rejected' });
+  });
 });

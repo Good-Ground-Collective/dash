@@ -66,10 +66,38 @@ export class StaticArtifactValidation implements ArtifactValidation {
       ];
     }
 
-    const findings = MarkupScan.scan(new TextDecoder().decode(variant.content));
+    const markup = StaticArtifactValidation.decode(variant.content);
+    if (markup === null) {
+      return [
+        {
+          code: 'unsupported-kind',
+          message: `Variant “${variant.key}” is in an encoding that cannot be checked, so it cannot be shown.`,
+        },
+      ];
+    }
+    const findings = MarkupScan.scan(markup);
     return variant.mediaType === 'text/html'
       ? StaticArtifactValidation.htmlProblems(variant.key, findings)
       : StaticArtifactValidation.svgProblems(variant.key, findings);
+  }
+
+  /** The text as a browser would read it, by its byte order mark, or `null` when it is in an encoding that cannot be checked: four bytes to a character, or text holding NUL characters. */
+  private static decode(content: Uint8Array): string | null {
+    const [first, second, third, fourth] = content;
+    let encoding = 'utf-8';
+    if (first === 0xff && second === 0xfe && third === 0 && fourth === 0) {
+      return null;
+    }
+    if (first === 0 && second === 0 && third === 0xfe && fourth === 0xff) {
+      return null;
+    }
+    if (first === 0xff && second === 0xfe) {
+      encoding = 'utf-16le';
+    } else if (first === 0xfe && second === 0xff) {
+      encoding = 'utf-16be';
+    }
+    const text = new TextDecoder(encoding).decode(content);
+    return text.includes('\u0000') ? null : text;
   }
 
   private static htmlProblems(

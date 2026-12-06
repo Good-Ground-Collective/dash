@@ -13,6 +13,8 @@ export interface MarkupFindings {
 
 const urlAttributes = ['src', 'poster', 'background'] as const;
 const navigationElements = ['a', 'area'];
+const animationElements = ['set', 'animate'];
+const animatedValueAttributes = ['to', 'from', 'by', 'values'] as const;
 
 /** Reads HTML or SVG with a tolerant tokenizer, never running it, and reports what a browser could load or run from it. */
 export class MarkupScan {
@@ -48,17 +50,25 @@ export class MarkupScan {
     return findings;
   }
 
+  private static localName(name: string): string {
+    return name.slice(name.lastIndexOf(':') + 1);
+  }
+
   private static readElement(props: {
     name: string;
     attributes: Record<string, string>;
     findings: MarkupFindings;
   }): void {
     const { name, attributes, findings } = props;
+    const local = MarkupScan.localName(name);
     if (name === 'base') {
       findings.base = true;
     }
-    if (name === 'script') {
+    if (local === 'script') {
       findings.scripts = true;
+    }
+    if (animationElements.includes(local)) {
+      MarkupScan.readAnimation({ attributes, findings });
     }
     if (name === 'meta') {
       const metaName = attributes['name']?.trim().toLowerCase();
@@ -88,21 +98,42 @@ export class MarkupScan {
     if (
       urlAttributes.some((candidate) => candidate === attribute) ||
       (attribute === 'data' && name === 'object') ||
-      ((attribute === 'href' || attribute === 'xlink:href') &&
-        !navigationElements.includes(name))
+      (MarkupScan.localName(attribute) === 'href' &&
+        !navigationElements.includes(MarkupScan.localName(name)))
     ) {
       MarkupScan.addExternal(findings, [value]);
     }
     if (attribute === 'srcset' || attribute === 'imagesrcset') {
       MarkupScan.addExternal(findings, ExternalReferences.inSrcset(value));
     }
-    if (attribute === 'style' || /^\s*url\(/i.test(value)) {
+    if (attribute === 'style' || /url\(|image-set\(/i.test(value)) {
       MarkupScan.addExternal(findings, ExternalReferences.inCss(value));
     }
     if (attribute === 'srcdoc') {
       const nested = MarkupScan.scan(value);
       findings.scripts ||= nested.scripts;
       MarkupScan.addExternal(findings, nested.externalReferences, true);
+    }
+  }
+
+  private static readAnimation(props: {
+    attributes: Record<string, string>;
+    findings: MarkupFindings;
+  }): void {
+    const { attributes, findings } = props;
+    const target = MarkupScan.localName(
+      attributes['attributename']?.trim().toLowerCase() ?? '',
+    );
+    if (target !== 'href') {
+      return;
+    }
+    for (const attribute of animatedValueAttributes) {
+      for (const value of (attributes[attribute] ?? '').split(';')) {
+        if (/^[\s\u0000-\u001f]*javascript:/i.test(value)) {
+          findings.scripts = true;
+        }
+        MarkupScan.addExternal(findings, [value]);
+      }
     }
   }
 

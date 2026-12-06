@@ -26,7 +26,7 @@ const publishingAgentQuestionIngestPropsSchema = z.object({
 });
 
 export interface AgentQuestionIngest {
-  /** Takes in each valid envelope and answers one result per envelope, in order. The caller check applies to the whole batch. Throws `MailboxContentMissingError` before anything is stored when an `agent.artifact` names content the caller has not uploaded, and when a question names an artifact that has not arrived, which stops the batch there: what came before is stored and comes back as a duplicate when the batch is sent again. Artifacts are taken in before the other envelopes, so a question may name an artifact sent in the same batch. A question already stored is a duplicate and announces nothing. A question that names artifacts is held back from the person until all of them are accepted, and is withdrawn if one is rejected. An `agent.answer` closes the caller's open question and is `created`; for a question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
+  /** Takes in each valid envelope and answers one result per envelope, in order. The caller check applies to the whole batch. Throws `MailboxContentMissingError` before anything is stored when an `agent.artifact` names content the caller has not uploaded, and when a question names an artifact that has not arrived, which stops the batch there: what came before is stored and comes back as a duplicate when the batch is sent again. Artifacts are taken in before the other envelopes, so a question may name an artifact sent in the same batch. A question already stored is a duplicate and announces nothing, except that a held question the first try left unfinished, still without its Needs you item, is tied to its artifacts and reconsidered again. A question that names artifacts is held back from the person until all of them are accepted, and is withdrawn if one is rejected. An `agent.answer` closes the caller's open question and is `created`; for a question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
   ingest(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -163,20 +163,18 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       return { outcome: 'invalid', reason: 'id-in-use', issues: [] };
     }
     if (taken.kind === 'existing') {
+      if (
+        hold &&
+        taken.question.status === 'open' &&
+        taken.question.needsYouItemId === null
+      ) {
+        await this.settleHeld({ principalId, message });
+      }
       return { outcome: 'duplicate', questionId: taken.question.id };
     }
 
     if (hold) {
-      await this.artifactGate.attach({
-        principalId,
-        questionId: message.id,
-        message,
-      });
-      await this.artifactGate.reconsider({
-        principalId,
-        questionId: message.id,
-        verdict: null,
-      });
+      await this.settleHeld({ principalId, message });
     } else {
       await this.announcements.opened({
         principalId,
@@ -185,6 +183,24 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       });
     }
     return { outcome: 'created', questionId: taken.question.id };
+  }
+
+  /** Ties a held question to its artifacts and puts it in front of the person or withdraws it, as far as the artifacts allow. Safe to repeat: it finishes what a first try left half done. */
+  private async settleHeld(props: {
+    principalId: string;
+    message: MailboxQuestion;
+  }): Promise<void> {
+    const { principalId, message } = props;
+    await this.artifactGate.attach({
+      principalId,
+      questionId: message.id,
+      message,
+    });
+    await this.artifactGate.reconsider({
+      principalId,
+      questionId: message.id,
+      verdict: null,
+    });
   }
 
   private static rank(item: MailboxItem | undefined): number {
