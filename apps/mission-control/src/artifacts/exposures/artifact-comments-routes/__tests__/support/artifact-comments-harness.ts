@@ -1,0 +1,219 @@
+import { z } from 'zod';
+
+import {
+  ArtifactFixtures,
+  artifactPrincipals,
+} from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-memory-artifact-comments.ts';
+import { InMemoryArtifactObjects } from '#src/artifacts/__tests__/support/in-memory-artifact-objects.ts';
+import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
+import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
+import { ArtifactsModule } from '#src/artifacts/module.ts';
+import { PublishingArtifactCommenting } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
+import {
+  harnessWebOrigin,
+  ServiceAccountHarness,
+} from '#src/auth/__tests__/support/service-account-harness.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+
+const responseBodySchema = z.json();
+const commentIdSchema = z.object({ id: z.uuid() });
+const commentListSchema = z.object({ comments: z.array(z.json()) });
+
+const artifactCommentsHarnessPropsSchema = z.object({
+  accounts: z.instanceof(ServiceAccountHarness),
+  artifacts: z.instanceof(InMemoryArtifacts),
+  comments: z.instanceof(InMemoryArtifactComments),
+  published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
+  app: z.custom<ZodFastifyInstance>(),
+  cookie: z.string().min(1),
+  otherCookie: z.string().min(1),
+});
+
+/** A JSON answer from Mission Control. */
+export interface CommentsResponse {
+  statusCode: number;
+  body: z.infer<typeof responseBodySchema>;
+}
+
+/** Mission Control with the artifact comment routes over in-memory records: Ada, signed in, owns one artifact, and Grace owns another. */
+export class ArtifactCommentsHarness {
+  readonly accounts: ServiceAccountHarness;
+  readonly artifacts: InMemoryArtifacts;
+  readonly comments: InMemoryArtifactComments;
+  readonly published: LiveEvent[];
+  readonly app: ZodFastifyInstance;
+  readonly cookie: string;
+  readonly otherCookie: string;
+  readonly artifactId = ArtifactFixtures.ARTIFACT_ID;
+  readonly graceArtifactId = ArtifactFixtures.OTHER_ARTIFACT_ID;
+
+  private constructor(
+    props: z.input<typeof artifactCommentsHarnessPropsSchema>,
+  ) {
+    const parsed = artifactCommentsHarnessPropsSchema.parse(props);
+    this.accounts = parsed.accounts;
+    this.artifacts = parsed.artifacts;
+    this.comments = parsed.comments;
+    this.published = parsed.published;
+    this.app = parsed.app;
+    this.cookie = parsed.cookie;
+    this.otherCookie = parsed.otherCookie;
+  }
+
+  /** Ada's id. */
+  get adaId(): string {
+    return this.accounts.personIdOf({ email: 'ada@example.com' });
+  }
+
+  /** Sends a request as Ada from the web origin, with `headers` laid over those and any left `undefined` removed. */
+  async send(props: {
+    method: 'GET' | 'POST';
+    path: string;
+    payload?: unknown;
+    headers?: Record<string, string | undefined>;
+  }): Promise<CommentsResponse> {
+    const headers = new Headers({ cookie: this.cookie });
+    if (props.method === 'POST') {
+      headers.set('content-type', 'application/json');
+      headers.set('origin', harnessWebOrigin);
+    }
+    for (const [name, value] of Object.entries(props.headers ?? {})) {
+      if (value === undefined) {
+        headers.delete(name);
+      } else {
+        headers.set(name, value);
+      }
+    }
+
+    const response = await this.app.inject({
+      method: props.method,
+      url: props.path,
+      headers: Object.fromEntries(headers),
+      payload: props.payload === undefined ? '' : JSON.stringify(props.payload),
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
+  /** The path of an artifact's comments. */
+  commentsPath(artifactId: string): string {
+    return `/api/artifacts/${artifactId}/comments`;
+  }
+
+  /** Posts a comment on Ada's artifact as Ada, on version 1, and answers its id. */
+  async postComment(body: string): Promise<string> {
+    const response = await this.send({
+      method: 'POST',
+      path: this.commentsPath(this.artifactId),
+      payload: { version: 1, body },
+    });
+    return commentIdSchema.parse(response.body).id;
+  }
+
+  /** How many comments Ada's artifact has. */
+  async commentCount(): Promise<number> {
+    const response = await this.send({
+      method: 'GET',
+      path: this.commentsPath(this.artifactId),
+    });
+    return commentListSchema.parse(response.body).comments.length;
+  }
+
+  /** The events of `type` published so far. */
+  eventsOf(type: string): LiveEvent[] {
+    return this.published.filter((event) => event.type === type);
+  }
+
+  async stop(): Promise<void> {
+    await this.app.close();
+  }
+
+  static async start(): Promise<ArtifactCommentsHarness> {
+    const accounts = new ServiceAccountHarness();
+    const cookie = await accounts.signIn({ email: 'ada@example.com' });
+    const otherCookie = await accounts.signIn({ email: 'grace@example.com' });
+    const artifacts = new InMemoryArtifacts();
+    const comments = new InMemoryArtifactComments({
+      artifacts,
+      owners: {
+        [artifactPrincipals.first]: {
+          userId: accounts.personIdOf({ email: 'ada@example.com' }),
+          name: 'Ada',
+        },
+        [artifactPrincipals.second]: {
+          userId: accounts.personIdOf({ email: 'grace@example.com' }),
+          name: 'Grace',
+        },
+      },
+    });
+    await ArtifactCommentsHarness.seed(artifacts);
+
+    const liveEvents = new InProcessLiveEvents();
+    const published: LiveEvent[] = [];
+    liveEvents.subscribe((event) => published.push(event));
+    return new ArtifactCommentsHarness({
+      accounts,
+      artifacts,
+      comments,
+      published,
+      app: await ArtifactCommentsHarness.serve({
+        accounts,
+        artifacts,
+        comments,
+        liveEvents,
+      }),
+      cookie,
+      otherCookie,
+    });
+  }
+
+  private static async seed(artifacts: InMemoryArtifacts): Promise<void> {
+    await artifacts.recordVersion(
+      ArtifactFixtures.version(ArtifactFixtures.envelope(1)),
+    );
+    await artifacts.recordVersion(
+      ArtifactFixtures.version(ArtifactFixtures.envelope(2), {
+        principalId: artifactPrincipals.second,
+        artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
+      }),
+    );
+  }
+
+  private static async serve(props: {
+    accounts: ServiceAccountHarness;
+    artifacts: InMemoryArtifacts;
+    comments: InMemoryArtifactComments;
+    liveEvents: InProcessLiveEvents;
+  }): Promise<ZodFastifyInstance> {
+    const { accounts, artifacts, comments, liveEvents } = props;
+    return new HttpServer({
+      config: {
+        corsOrigins: [harnessWebOrigin],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [
+        accounts.auth,
+        new ArtifactsModule({
+          objects: new InMemoryArtifactObjects(),
+          artifacts,
+          renders: new InMemoryArtifactRenders({ artifacts }),
+          comments,
+          commenting: new PublishingArtifactCommenting({
+            comments,
+            liveEvents,
+          }),
+          identity: accounts.auth.identity,
+          store: null,
+          origin: null,
+        }),
+      ],
+    }).build();
+  }
+}

@@ -284,6 +284,8 @@ export class MissionControlHttpModules {
       ArtifactsModule.on({
         database: this.database,
         settings: this.config.artifactStorage,
+        auth: this.auth,
+        liveEvents: this.liveEvents,
       }),
       this.summaries,
       this.mentions,

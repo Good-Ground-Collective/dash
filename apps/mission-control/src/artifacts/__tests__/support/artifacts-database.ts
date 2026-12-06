@@ -7,11 +7,14 @@ import { z } from 'zod';
 
 import {
   type ArtifactWorld,
+  artifactOwnerName,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import { DrizzleArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import { artifactObjectTable } from '#src/artifacts/repositories/artifact-objects/artifact-objects-table.ts';
 import { DrizzleArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
+import { artifactCommentTable } from '#src/artifacts/repositories/artifact-comments/artifact-comments-table.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
 import { DrizzleArtifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -34,6 +37,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
   readonly objects: DrizzleArtifactObjects;
   readonly artifacts: DrizzleArtifacts;
   readonly renders: DrizzleArtifactRenders;
+  readonly comments: DrizzleArtifactComments;
 
   private constructor(props: z.input<typeof artifactsDatabasePropsSchema>) {
     const parsed = artifactsDatabasePropsSchema.parse(props);
@@ -44,6 +48,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
     this.objects = new DrizzleArtifactObjects({ database: this.database });
     this.artifacts = new DrizzleArtifacts({ database: this.database });
     this.renders = new DrizzleArtifactRenders({ database: this.database });
+    this.comments = new DrizzleArtifactComments({ database: this.database });
   }
 
   async question(): Promise<string> {
@@ -60,6 +65,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
 
   async reset(): Promise<void> {
     const orm = this.database.orm;
+    await orm.delete(artifactCommentTable);
     await orm.delete(artifactRenderTable);
     await orm.delete(artifactVersionTable);
     await orm.delete(artifactTable);
@@ -70,7 +76,11 @@ export class ArtifactsDatabase implements ArtifactWorld {
       .delete(userTable)
       .where(inArray(userTable.id, Object.values(artifactPrincipals)));
     await orm.insert(userTable).values([
-      { id: artifactPrincipals.owner, name: 'Ada', email: 'ada@example.com' },
+      {
+        id: artifactPrincipals.owner,
+        name: artifactOwnerName,
+        email: 'ada@example.com',
+      },
       {
         id: artifactPrincipals.first,
         name: 'Agent one',

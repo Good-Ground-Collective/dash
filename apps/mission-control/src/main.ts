@@ -202,6 +202,8 @@ const push = PushModule.on({
 const artifacts = ArtifactsModule.on({
   database,
   settings: config.artifactStorage,
+  auth,
+  liveEvents,
 });
 
 const mentions = MentionsModule.on({

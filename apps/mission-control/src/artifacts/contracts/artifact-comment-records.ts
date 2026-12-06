@@ -1,0 +1,25 @@
+import type { ArtifactComment } from '@good-ground-collective/agentic-communication-standards';
+
+import type { ArtifactCommentStatus } from '#src/artifacts/definitions/artifact-comment-statuses/artifact-comment-statuses.ts';
+
+export type ArtifactCommentAnchor = NonNullable<
+  ArtifactComment['payload']['anchor']
+>;
+
+/** One comment on an artifact as the thread rail shows it. */
+export interface ArtifactCommentRecord {
+  id: string;
+  artifactId: string;
+  version: number;
+  variantKey: string | null;
+  authorUserId: string;
+  authorName: string;
+  body: string;
+  anchor: ArtifactCommentAnchor | null;
+  number: number;
+  status: ArtifactCommentStatus;
+  addressedInVersion: number | null;
+  deliveredAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
