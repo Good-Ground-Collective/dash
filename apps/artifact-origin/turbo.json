@@ -6,7 +6,11 @@
       "inputs": ["$TURBO_DEFAULT$", "../web/src/lib/theme/themes/**"]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "../web/src/lib/theme/themes/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../web/src/lib/theme/themes/**",
+        "../../plugins/dash-heartbeats/skills/dash-artifacts/kit/**"
+      ]
     }
   }
 }

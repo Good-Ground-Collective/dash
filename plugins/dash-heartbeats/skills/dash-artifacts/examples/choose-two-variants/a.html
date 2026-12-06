@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-theme="disciplined" data-mode="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Status strip</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: var(--space-4);
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: var(--font-size-md);
+        line-height: var(--line-height-body);
+        overflow-wrap: anywhere;
+      }
+
+      .strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2) var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        background: var(--mark);
+        border: var(--border-hairline) solid var(--line);
+        border-radius: var(--radius-control);
+      }
+
+      .strip strong {
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .panel {
+        margin-top: var(--space-4);
+        padding: var(--space-4);
+        background: var(--surface);
+        border: var(--border-hairline) solid var(--line);
+        border-radius: var(--radius-panel);
+      }
+
+      .muted {
+        color: var(--ink-muted);
+      }
+
+      button {
+        min-height: var(--touch-target);
+        margin-top: var(--space-4);
+        padding: 0 var(--space-4);
+        background: var(--surface);
+        color: var(--ink);
+        border: var(--border-hairline) solid var(--line);
+        border-radius: var(--radius-control);
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="strip">
+      <strong>Order 4821</strong>
+      <span>Packed</span>
+      <span class="muted">Arrives Thursday</span>
+    </div>
+    <div class="panel">
+      <h2>Your basket</h2>
+      <p class="muted">Two boxes of Harbor Tea, 40 bags each.</p>
+    </div>
+    <button type="button" id="pick">Pick the status strip</button>
+    <script>
+      if (window.dash) {
+        document.getElementById('pick').addEventListener('click', () => {
+          window.dash.select('Status strip');
+        });
+        window.dash.ready();
+      }
+    </script>
+  </body>
+</html>

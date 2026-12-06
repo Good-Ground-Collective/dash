@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-theme="disciplined" data-mode="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Side card</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: var(--space-4);
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: var(--font-size-md);
+        line-height: var(--line-height-body);
+        overflow-wrap: anywhere;
+      }
+
+      .layout {
+        display: grid;
+        gap: var(--space-4);
+      }
+
+      @media (min-width: 720px) {
+        .layout {
+          grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        }
+      }
+
+      .panel {
+        padding: var(--space-4);
+        background: var(--surface);
+        border: var(--border-hairline) solid var(--line);
+        border-radius: var(--radius-panel);
+      }
+
+      .muted {
+        color: var(--ink-muted);
+      }
+
+      ol {
+        margin: var(--space-3) 0 0;
+        padding-left: var(--space-5);
+      }
+
+      .done {
+        color: var(--ok);
+      }
+
+      button {
+        min-height: var(--touch-target);
+        margin-top: var(--space-4);
+        padding: 0 var(--space-4);
+        background: var(--surface);
+        color: var(--ink);
+        border: var(--border-hairline) solid var(--line);
+        border-radius: var(--radius-control);
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <section class="panel">
+        <h2>Your basket</h2>
+        <p class="muted">Two boxes of Harbor Tea, 40 bags each.</p>
+      </section>
+      <aside class="panel">
+        <h2>Order 4821</h2>
+        <ol>
+          <li class="done">Paid</li>
+          <li class="done">Packed</li>
+          <li>On the way, arrives Thursday</li>
+        </ol>
+      </aside>
+    </div>
+    <button type="button" id="pick">Pick the side card</button>
+    <script>
+      if (window.dash) {
+        document.getElementById('pick').addEventListener('click', () => {
+          window.dash.select('Side card');
+        });
+        window.dash.ready();
+      }
+    </script>
+  </body>
+</html>
