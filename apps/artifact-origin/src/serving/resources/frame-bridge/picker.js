@@ -153,7 +153,8 @@ function dashArtifactPicker(config) {
     const text = textOf(element);
     return (
       text === snippet ||
-      (snippet.length >= maxSnippet && text.includes(snippet))
+      // A cut that would split a surrogate pair leaves one character fewer.
+      (snippet.length >= maxSnippet - 1 && text.includes(snippet))
     );
   }
 

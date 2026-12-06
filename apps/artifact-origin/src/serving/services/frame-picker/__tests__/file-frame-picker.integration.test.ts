@@ -73,6 +73,21 @@ describe('pins that stay attached', () => {
   });
 });
 
+describe('pins whose snippet was cut', () => {
+  it('accepts a cut snippet that lost a character to a surrogate pair', async () => {
+    const long = `${'a'.repeat(499)}\u{1F600} tail`;
+    session.framed.setBody(`<p id="long">${long}</p>`);
+    const anchor = await session.pickedThenOff('#long');
+    session.framed.setBody(`<p id="long">${long} and more</p>`);
+
+    expect(anchor.textSnippet).toHaveLength(499);
+    expect(await session.resolved([{ number: 1, anchor }])).toEqual({
+      attached: [1],
+      detached: [],
+    });
+  });
+});
+
 describe('pins that detach', () => {
   it('detaches a pin whose element is still there but whose text changed', async () => {
     const anchor = await session.pickedThenOff('#title');
