@@ -45,6 +45,7 @@ type network struct {
 	probes       int
 	oldHostOut   bool
 	oldHostHangs bool
+	oldHostCode  int
 }
 
 func newNetwork(server *dashtest.Server, probe func(attempt int) bool) *network {
@@ -57,6 +58,12 @@ func (n *network) setOldHostOut(out bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.oldHostOut = out
+}
+
+func (n *network) setOldHostCode(code int) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.oldHostCode = code
 }
 
 func (n *network) sent() []sentRequest {
@@ -84,7 +91,7 @@ func (n *network) RoundTrip(request *http.Request) (*http.Response, error) {
 	if isProbe {
 		n.probes++
 	}
-	attempt, out, hangs := n.probes, n.oldHostOut, n.oldHostHangs
+	attempt, out, hangs, code := n.probes, n.oldHostOut, n.oldHostHangs, n.oldHostCode
 	n.mu.Unlock()
 
 	switch {
@@ -97,6 +104,8 @@ func (n *network) RoundTrip(request *http.Request) (*http.Response, error) {
 		return nil, request.Context().Err()
 	case sent.host == oldHost && out:
 		return nil, errors.New("tls: failed to verify certificate")
+	case sent.host == oldHost && code != 0:
+		return respond(request, code, "text/html", webApp404), nil
 	case sent.host == oldHost:
 		return n.forward(request, request.URL.Path)
 	case sent.host == newHost && strings.HasPrefix(sent.path, "/mc/"):
@@ -301,6 +310,91 @@ func TestServeMovesAfterTransportFailuresAndExitsOnce(t *testing.T) {
 	}
 	if got := strings.Count(b.out.String(), "Mission Control moved to "+dash.CurrentAPIURL); got != 1 {
 		t.Errorf("announcements of the move = %d, want 1:\n%s", got, b.out.String())
+	}
+}
+
+func TestServeMovesWhenTheOldHostAnswersAMovedRouteStatus(t *testing.T) {
+	for _, code := range []int{http.StatusNotFound, http.StatusMisdirectedRequest, http.StatusBadGateway} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			server := newServer(t, dashtest.Options{})
+			net := newNetwork(server, func(attempt int) bool { return attempt >= 2 })
+			net.setOldHostCode(code)
+			b := pairedAt(t, dash.LegacyAPIURL, net)
+			b.daemon.Timing = sampling.Timing{MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond}
+
+			served := make(chan error, 1)
+			go func() { served <- b.daemon.Serve(t.Context()) }()
+
+			var err error
+			select {
+			case err = <-served:
+			case <-time.After(20 * time.Second):
+				t.Fatalf("Serve() did not exit after a %d from the old host", code)
+			}
+			if !errors.Is(err, command.ErrMovedAddress) {
+				t.Fatalf("Serve() = %v after a %d from the old host, want ErrMovedAddress", err, code)
+			}
+			if got := net.count(func(r sentRequest) bool { return r.host == oldHost }); got == 0 {
+				t.Errorf("requests to the old host = 0, want the one answered %d before the probe", code)
+			}
+			if got := net.probeCount(); got != 2 {
+				t.Errorf("probes = %d, want 2 (the start and one after the %d)", got, code)
+			}
+			if got := savedSettings(t, b).APIURL; got != dash.CurrentAPIURL {
+				t.Errorf("saved API URL = %q, want %q", got, dash.CurrentAPIURL)
+			}
+		})
+	}
+}
+
+func TestServeLimitsProbesAfterMovedRouteStatuses(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	net := newNetwork(server, never)
+	net.setOldHostCode(http.StatusBadGateway)
+	b := pairedAt(t, dash.LegacyAPIURL, net)
+	b.daemon.Timing = sampling.Timing{MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond}
+	b.daemon.Clock = func() time.Time { return time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC) }
+
+	err := serveUntil(t, b, func() bool {
+		return net.count(func(r sentRequest) bool { return r.host == oldHost }) >= 5
+	})
+	if err != nil {
+		t.Fatalf("Serve() failed: %v", err)
+	}
+
+	if got := net.probeCount(); got != 2 {
+		t.Errorf("probes within a minute = %d, want 2 (the start and one after the first 502)", got)
+	}
+}
+
+func TestServeIgnoresMovedRouteStatusesAtAnotherAddress(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	counted := &network{server: server, probe: always}
+	b := newBench(t, server)
+	b.keys.key = secretKey
+	b.daemon.HTTPClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		counted.mu.Lock()
+		counted.requests = append(counted.requests, sentRequest{host: r.URL.Host, path: r.URL.Path})
+		counted.mu.Unlock()
+		return respond(r, http.StatusBadGateway, "text/html", webApp404), nil
+	})}
+	if err := b.daemon.Settings.Save(settings.Settings{APIURL: server.URL, BenchID: "bench-7"}); err != nil {
+		t.Fatal(err)
+	}
+	b.daemon.Timing = sampling.Timing{MinBackoff: time.Millisecond, MaxBackoff: 2 * time.Millisecond}
+
+	err := serveUntil(t, b, func() bool {
+		return counted.count(func(r sentRequest) bool { return strings.HasSuffix(r.path, "/config") }) >= 3
+	})
+	if err != nil {
+		t.Fatalf("Serve() failed: %v", err)
+	}
+
+	if got := counted.count(func(r sentRequest) bool { return strings.HasSuffix(r.path, "healthz") }); got != 0 {
+		t.Errorf("probe requests = %d, want none", got)
+	}
+	if got := savedSettings(t, b).APIURL; got != server.URL {
+		t.Errorf("saved API URL = %q, want it untouched at %q", got, server.URL)
 	}
 }
 
