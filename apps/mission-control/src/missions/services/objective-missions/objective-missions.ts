@@ -64,6 +64,7 @@ export class StoredObjectiveMissions implements ObjectiveMissions {
           : {
               requestedAt: stop.requestedAt.toISOString(),
               deliveredAt: stop.deliveredAt?.toISOString() ?? null,
+              expiredAt: stop.expiredAt?.toISOString() ?? null,
             },
     };
   }

@@ -5,6 +5,7 @@ import type {
   NewMissionStop,
 } from '#src/missions/contracts/mission-stop-record.ts';
 import { missionStopClaimLimit } from '#src/missions/contracts/mission-stop.ts';
+import { MissionStopExpiry } from '#src/missions/repositories/mission-stops/mission-stop-expiry.ts';
 import type {
   MissionStopRepository,
   MissionStopSession,
@@ -13,30 +14,41 @@ import type {
 /** Stop requests held in memory, with the same rules as the Postgres repository. */
 export class InMemoryMissionStops implements MissionStopRepository {
   private readonly stored = new Map<string, MissionStopRecord>();
+  private readonly now: () => Date;
+
+  constructor(props: { now?: () => Date } = {}) {
+    this.now = props.now ?? (() => new Date());
+  }
 
   /** Every stop kept, oldest request first. */
   all(): MissionStopRecord[] {
     return InMemoryMissionStops.oldestFirst([...this.stored.values()]).map(
-      (stop) => structuredClone(stop),
+      (stop) => this.view(stop),
     );
   }
 
   async request(stop: NewMissionStop): Promise<MissionStopRequestResult> {
-    const pending = [...this.stored.values()].find(
+    const waiting = [...this.stored.values()].find(
       (kept) =>
         kept.reportedBy === stop.reportedBy &&
         kept.sessionId === stop.sessionId &&
-        kept.deliveredAt === null,
+        kept.deliveredAt === null &&
+        kept.expiredAt === null,
     );
-    if (pending !== undefined) {
-      return { kind: 'pending', stop: structuredClone(pending) };
+    if (waiting !== undefined) {
+      const expiredAt = this.expiredAt(waiting);
+      if (expiredAt === null) {
+        return { kind: 'pending', stop: this.view(waiting) };
+      }
+      waiting.expiredAt = expiredAt;
     }
     const created: MissionStopRecord = {
       ...structuredClone(stop),
       deliveredAt: null,
+      expiredAt: null,
     };
     this.stored.set(created.id, created);
-    return { kind: 'requested', stop: structuredClone(created) };
+    return { kind: 'requested', stop: this.view(created) };
   }
 
   async latestFor(
@@ -48,16 +60,19 @@ export class InMemoryMissionStops implements MissionStopRepository {
         stop.sessionId === session.sessionId,
     );
     const newest = InMemoryMissionStops.oldestFirst(fits).at(-1);
-    return newest === undefined ? null : structuredClone(newest);
+    return newest === undefined ? null : this.view(newest);
   }
 
   async claimPending(principalId: string): Promise<MissionStopRecord[]> {
     const pending = [...this.stored.values()].filter(
-      (stop) => stop.reportedBy === principalId && stop.deliveredAt === null,
+      (stop) =>
+        stop.reportedBy === principalId &&
+        stop.deliveredAt === null &&
+        this.expiredAt(stop) === null,
     );
     return InMemoryMissionStops.oldestFirst(pending)
       .slice(0, missionStopClaimLimit)
-      .map((stop) => structuredClone(stop));
+      .map((stop) => this.view(stop));
   }
 
   async markDelivered(
@@ -74,7 +89,7 @@ export class InMemoryMissionStops implements MissionStopRepository {
         stop.deliveredAt === null
       ) {
         stop.deliveredAt = now;
-        delivered.push(structuredClone(stop));
+        delivered.push(this.view(stop));
       }
     }
     const deliveredIds = new Set(delivered.map(({ id }) => id));
@@ -82,6 +97,14 @@ export class InMemoryMissionStops implements MissionStopRepository {
       delivered,
       ignoredIds: ids.filter((id) => !deliveredIds.has(id)),
     };
+  }
+
+  private expiredAt(stop: MissionStopRecord): Date | null {
+    return MissionStopExpiry.reported({ ...stop, now: this.now() });
+  }
+
+  private view(stop: MissionStopRecord): MissionStopRecord {
+    return { ...structuredClone(stop), expiredAt: this.expiredAt(stop) };
   }
 
   private static oldestFirst(stops: MissionStopRecord[]): MissionStopRecord[] {

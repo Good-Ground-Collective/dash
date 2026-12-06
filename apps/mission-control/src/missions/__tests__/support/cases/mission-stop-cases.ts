@@ -1,14 +1,20 @@
 import { expect, it } from 'vitest';
 
 import { MissionStopFixtures } from '#src/missions/__tests__/support/mission-stop-fixtures.ts';
+import type { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import type { MissionStopRepository } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
+
+/** Twenty minutes after the fixtures' default request, well inside the expiry bound. */
+export const missionStopCasesNow = '2026-12-05T10:30:00.000Z';
 
 /** One stop repository under test, and how to start each test from an empty store. */
 export interface MissionStopRepositorySubject {
   label: string;
   skip: boolean;
   repository(): MissionStopRepository;
+  /** The clock the repository judges expiry by. */
+  clock(): TestClock;
   reset(): Promise<void>;
 }
 
@@ -31,6 +37,7 @@ export class MissionStopCases {
   ): void {
     it.skipIf(subject.skip)(`${subject.label}: ${title}`, async () => {
       await subject.reset();
+      subject.clock().set(missionStopCasesNow);
       await body(() => subject.repository());
     });
   }
@@ -48,7 +55,7 @@ export class MissionStopCases {
 
         expect(result).toEqual({
           kind: 'requested',
-          stop: { ...stop, deliveredAt: null },
+          stop: { ...stop, deliveredAt: null, expiredAt: null },
         });
       },
     );
@@ -70,10 +77,10 @@ export class MissionStopCases {
 
         expect(second).toEqual({
           kind: 'pending',
-          stop: { ...first, deliveredAt: null },
+          stop: { ...first, deliveredAt: null, expiredAt: null },
         });
         expect(await repository().claimPending(missionIds.deskBench)).toEqual([
-          { ...first, deliveredAt: null },
+          { ...first, deliveredAt: null, expiredAt: null },
         ]);
       },
     );
@@ -226,6 +233,7 @@ export class MissionStopCases {
         expect(await repository().latestFor(session)).toEqual({
           ...second,
           deliveredAt: null,
+          expiredAt: null,
         });
         expect(
           await repository().latestFor({

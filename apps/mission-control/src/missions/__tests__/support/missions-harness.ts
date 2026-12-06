@@ -20,6 +20,7 @@ import {
   MissionStatusFixtures,
 } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { InMemoryMissionStatuses } from '#src/missions/__tests__/support/in-memory-mission-statuses.ts';
+import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { InMemoryMissionStops } from '#src/missions/__tests__/support/in-memory-mission-stops.ts';
 import {
   type MissionStopRequestResponse,
@@ -35,6 +36,7 @@ const missionsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   statuses: z.instanceof(InMemoryMissionStatuses),
   stops: z.instanceof(InMemoryMissionStops),
+  clock: z.instanceof(TestClock),
   records: z.instanceof(InMemoryObjectiveRecords),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   app: z.custom<ZodFastifyInstance>(),
@@ -70,6 +72,8 @@ export class MissionsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly statuses: InMemoryMissionStatuses;
   readonly stops: InMemoryMissionStops;
+  /** The clock stop expiry is judged by; it starts at the real time. */
+  readonly clock: TestClock;
   readonly records: InMemoryObjectiveRecords;
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
@@ -80,6 +84,7 @@ export class MissionsHarness {
     this.accounts = parsed.accounts;
     this.statuses = parsed.statuses;
     this.stops = parsed.stops;
+    this.clock = parsed.clock;
     this.records = parsed.records;
     this.published = parsed.published;
     this.app = parsed.app;
@@ -293,7 +298,8 @@ export class MissionsHarness {
   ): Promise<MissionsHarness> {
     const accounts = new ServiceAccountHarness();
     const statuses = new InMemoryMissionStatuses();
-    const stops = new InMemoryMissionStops();
+    const clock = new TestClock();
+    const stops = new InMemoryMissionStops({ now: () => clock.now() });
     const records = new InMemoryObjectiveRecords();
     const published: LiveEvent[] = [];
     const recording = new InProcessLiveEvents();
@@ -324,6 +330,7 @@ export class MissionsHarness {
       accounts,
       statuses,
       stops,
+      clock,
       records,
       published,
       app,
