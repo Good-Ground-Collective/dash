@@ -22,3 +22,25 @@ export class ObjectStoreError extends Error {
     this.storeStatusCode = props.storeStatusCode;
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ArtifactCommentNotFoundError extends Error {
+  override name = 'ArtifactCommentNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'ARTIFACT_COMMENT_NOT_FOUND';
+
+  constructor() {
+    super('No artifact or comment of yours matches that.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ArtifactCommentSignInRequiredError extends Error {
+  override name = 'ArtifactCommentSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to comment on an artifact.');
+  }
+}
