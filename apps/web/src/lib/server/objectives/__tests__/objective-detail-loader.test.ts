@@ -4,6 +4,7 @@ import {
   MissionControlObjectiveDetailLoader,
   type ObjectiveDetailPageEvent,
 } from '#lib/server/objectives/objective-detail-loader.ts';
+import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
 
 const ada: Viewer = {
@@ -27,6 +28,7 @@ class DetailVisit {
       id: string;
       viewer: Viewer | null;
       answer?: () => Response;
+      mission?: () => Response;
     },
   ) {}
 
@@ -38,6 +40,11 @@ class DetailVisit {
       fetch: async (input) => {
         const url = new URL(String(input));
         this.queries.push(`${url.pathname}${url.search}`);
+        if (url.pathname.endsWith('/mission')) {
+          return (
+            this.props.mission ?? (() => Response.json({ mission: null }))
+          )();
+        }
         return (
           this.props.answer ??
           (() => Response.json(SampleObjectives.objectives()))
@@ -61,9 +68,9 @@ describe('MissionControlObjectiveDetailLoader', () => {
     expect(
       data.detail.status === 'loaded' ? data.detail.objective.id : null,
     ).toBe('PVT_1');
-    expect(visit.queries).toEqual([
+    expect(visit.queries).toContain(
       '/objectives?status=active%2Cparked%2Cdone',
-    ]);
+    );
   });
 
   it('finds an epic inside its initiative', async () => {
@@ -93,7 +100,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
       }).event,
     );
 
-    expect(data).toEqual({ detail: { status: 'failed' } });
+    expect(data).toEqual({ detail: { status: 'failed' }, mission: null });
   });
 
   it('sends a signed-out visitor to sign in and back', async () => {
@@ -103,5 +110,57 @@ describe('MissionControlObjectiveDetailLoader', () => {
       status: 303,
       location: '/sign-in?returnTo=%2Fobjectives%2FPVT_1',
     });
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader mission', () => {
+  it('reads the mission over an epic alongside the objectives', async () => {
+    const visit = new DetailVisit({
+      id: 'E_1',
+      viewer: ada,
+      mission: () => Response.json({ mission: SampleMissions.running() }),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.mission?.status.scope.title).toBe('Sync queue');
+    expect(data.mission?.reportedAt).toEqual(new Date('2026-12-05T10:00:00Z'));
+    expect(visit.queries).toContain('/objectives/E_1/mission');
+  });
+
+  it('has no mission for an epic no mission has run over', async () => {
+    const data = await loader.load(
+      new DetailVisit({ id: 'E_1', viewer: ada }).event,
+    );
+
+    expect(data.mission).toBeNull();
+  });
+
+  it('shows no mission over an initiative', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'PVT_1',
+        viewer: ada,
+        mission: () => Response.json({ mission: SampleMissions.running() }),
+      }).event,
+    );
+
+    expect(data.mission).toBeNull();
+  });
+
+  it('keeps the page when the mission read fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        mission: () => new Response('down', { status: 503 }),
+      }).event,
+    );
+
+    expect(data.detail.status).toBe('loaded');
+    expect(data.mission).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

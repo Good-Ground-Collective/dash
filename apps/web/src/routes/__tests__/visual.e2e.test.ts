@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { desktop, phone } from './support/layout/tap-targets.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
 import { ObjectiveDetailCapture } from './support/visual/objective-detail-capture.ts';
+import { ObjectiveMissionCapture } from './support/visual/objective-mission-capture.ts';
 import { PullReviewCapture } from './support/visual/pull-review-capture.ts';
 import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
@@ -250,12 +251,14 @@ for (const theme of themes) {
       await page.request.post(`${missionControl}/api/auth/appearance/update`, {
         data: { theme, mode },
       });
-      await ObjectiveDetailCapture.capture({
+      const capture = {
         page,
         missionControl,
         name: `${theme}-${mode}`,
         testInfo,
-      });
+      };
+      await ObjectiveDetailCapture.capture(capture);
+      await ObjectiveMissionCapture.capture(capture);
     });
 
     test(`${theme} ${mode}: review queue`, async ({ page }, testInfo) => {
