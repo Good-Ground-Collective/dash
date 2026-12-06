@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
 
+import { OriginDocumentStub } from '#support/artifacts/origin-document-stub.ts';
+
 const bridgeSource = readFileSync(
   new URL(
     '../../../../../../artifact-origin/src/serving/resources/frame-bridge/frame-bridge.js',
@@ -17,16 +19,22 @@ const frameQuerySchema = z.object({
     .string()
     .regex(/^[\w-]{8,64}$/u)
     .catch(''),
+  width: z.coerce.number().int().min(1).max(4000).nullable().catch(null),
 });
 
 /**
- * Stands in for the artifact origin, which the web e2e tests reach on the Mission Control stub's port: a different origin from the web app, as in production. `GET /v/:versionId/:variantKey` answers a page under the origin's own CSP, `sandbox allow-scripts` and `connect-src 'none'` included. The page reports what a script in a sandboxed frame can do (`#probe`), proposes a choice from a button, forges a message under the wrong nonce from another, and follows `theme` messages from its parent as the origin's bridge does.
+ * Stands in for the artifact origin, which the web e2e tests reach on the Mission Control stub's port: a different origin from the web app, as in production. `GET /v/:versionId/:variantKey` answers a page under the origin's own CSP, `sandbox allow-scripts` and `connect-src 'none'` included. The page reports what a script in a sandboxed frame can do (`#probe`), proposes a choice from a button, forges a message under the wrong nonce from another, and follows `theme` messages from its parent as the origin's bridge does. The variants `notes` (Markdown) and `diagram` (Mermaid) are written by the origin's own frame wrapper.
  */
 export class ArtifactFrameStub {
+  private readonly originDocuments = new OriginDocumentStub();
+
   serve(props: { response: ServerResponse; url: URL }): void {
     const query = frameQuerySchema.parse(
       Object.fromEntries(props.url.searchParams),
     );
+    const variantKey = props.url.pathname.split('/').pop() ?? '';
+    const page = this.page({ variantKey, query });
+
     props.response.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
       'content-security-policy': [
@@ -42,10 +50,22 @@ export class ArtifactFrameStub {
         'frame-ancestors http://localhost:*',
       ].join('; '),
     });
-    const page = props.url.pathname.endsWith('/viewport-tall')
-      ? ArtifactFrameStub.viewportTallPage(query)
-      : ArtifactFrameStub.page(query);
     props.response.end(page);
+  }
+
+  private page(props: {
+    variantKey: string;
+    query: z.output<typeof frameQuerySchema>;
+  }): string {
+    if (OriginDocumentStub.handles(props.variantKey)) {
+      return this.originDocuments.page({
+        variantKey: props.variantKey,
+        frame: props.query,
+      });
+    }
+    return props.variantKey === 'viewport-tall'
+      ? ArtifactFrameStub.viewportTallPage(props.query)
+      : ArtifactFrameStub.page(props.query);
   }
 
   /** Whether `pathname` asks for an artifact frame. */
