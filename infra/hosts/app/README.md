@@ -59,6 +59,26 @@ in the [database host runbook](../db/README.md#hybrid-tls-endpoint). An absent
 `transport` marker preserves the existing connection URL behavior; an invalid
 marker stops the application rather than silently selecting a transport.
 
+## The artifact renderer service
+
+`deploy/artifact-renderer.yml` runs the artifact renderer on `dash-app` as a second
+service beside the proxied apps. It has `proxy: false`, so kamal-proxy never routes to it
+and it publishes no port: it only calls out, to Mission Control at
+`https://dash.doublel.studio/mc`. It runs with a 768 MB memory cap and no swap, `--init`,
+a 256 MB `/dev/shm`, and `CAP_SYS_ADMIN`, so Chromium can create the user namespace its
+sandbox needs under Docker's default seccomp profile; the process itself is the
+unprivileged `node` user. If the host's memory looks tight beside Mission Control and web,
+watch `docker stats dash-artifact-renderer` while an artifact with several variants is
+rendered and move the cap in the deploy file.
+
+Its key is a service account key with only the `artifact:render` scope, created on
+the service accounts page the way the artifact origin's `artifact:serve` key is: an agent
+account named `artifact-renderer`, with `artifact:render` ticked, which no bench pairing
+ever grants. Give the key to CI with `gh secret set DASH_ARTIFACT_RENDERER_API_KEY --env
+production`; `.kamal/secrets` passes it to the service as `ARTIFACT_RENDERER_API_KEY`.
+Until the secret is set, `deploy` skips the renderer and Mission Control keeps HTML
+artifacts pending.
+
 ## Check public ingress before a host handoff
 
 From a machine with IPv4, IPv6, Python 3 and curl, run the command once with

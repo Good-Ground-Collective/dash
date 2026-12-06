@@ -1,0 +1,44 @@
+service: dash-artifact-renderer
+image: good-ground-collective/dash-artifact-renderer
+
+servers:
+  web:
+    hosts:
+      - 100.107.66.72
+    proxy: false
+    options:
+      memory: 768m
+      memory-swap: 768m
+      shm-size: 256m
+      init: true
+      cap-add: SYS_ADMIN
+
+registry:
+  server: ghcr.io
+  username:
+    - KAMAL_REGISTRY_USERNAME
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  context: .
+  dockerfile: apps/artifact-renderer/Dockerfile
+  secrets:
+    - NODE_AUTH_TOKEN
+
+env:
+  clear:
+    MISSION_CONTROL_URL: https://dash.doublel.studio/mc
+  secret:
+    - ARTIFACT_RENDERER_API_KEY
+
+ssh:
+  user: '<%= ENV.fetch(%q(DASH_DEPLOY_SSH_USER), %q()).then { |u| u.empty? ? %q(deploy) : u } %>'
+  config: false
+
+logging:
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: 5

@@ -37,6 +37,11 @@ import type {
 
 const drizzleNeedsYouItemRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
+  thumbnailOrigin: z
+    .url()
+    .nullable()
+    .default(null)
+    .describe('Where artifact thumbnails are served from.'),
 });
 
 export interface NeedsYouItemRepository {
@@ -115,10 +120,12 @@ export interface NeedsYouItemRepository {
 
 export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   private readonly database: Database;
+  private readonly thumbnailOrigin: string | null;
 
   constructor(props: z.input<typeof drizzleNeedsYouItemRepositoryPropsSchema>) {
-    this.database =
-      drizzleNeedsYouItemRepositoryPropsSchema.parse(props).database;
+    const parsed = drizzleNeedsYouItemRepositoryPropsSchema.parse(props);
+    this.database = parsed.database;
+    this.thumbnailOrigin = parsed.thumbnailOrigin;
   }
 
   async open(props: {
@@ -273,6 +280,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     return NeedsYouItemListing.openFor({
       executor: this.database.orm,
       userId: props.userId,
+      thumbnailOrigin: this.thumbnailOrigin,
     });
   }
 

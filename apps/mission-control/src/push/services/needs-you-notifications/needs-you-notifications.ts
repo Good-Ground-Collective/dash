@@ -16,6 +16,8 @@ const ellipsis = '…';
  * not know still gets a plain notification, so a new kind reaches people before anyone
  * teaches this class about it.
  *
+ * A question about artifacts carries the compact thumbnail of its first variant as the notification's image, which Chrome and Android show and other browsers ignore.
+ *
  * Clicking one opens Dash with the Needs you panel showing, on the Agents page focused on the
  * item's session when it has one, else on Home.
  */
@@ -29,7 +31,7 @@ export class NeedsYouNotifications {
     });
 
     if (item?.kind === 'needs_input') {
-      return {
+      const notification: PushNotification = {
         title: NeedsYouNotifications.agentName(item),
         body:
           NeedsYouNotifications.trimmed({
@@ -38,6 +40,11 @@ export class NeedsYouNotifications {
           }) || 'Waiting for your input',
         url,
       };
+      const image = NeedsYouNotifications.thumbnailOf(item);
+      if (image !== null) {
+        notification.image = image;
+      }
+      return notification;
     }
     if (item?.kind === 'major_break') {
       return {
@@ -76,6 +83,17 @@ export class NeedsYouNotifications {
         }) || 'A mention needs your attention',
       url: props.url,
     };
+  }
+
+  /** The compact thumbnail of the first variant of the first artifact a question on the item is about, or null when no question has one. */
+  private static thumbnailOf(item: NeedsYouOpenedData): string | null {
+    for (const ask of item.asks ?? []) {
+      const variant = ask.artifacts?.[0]?.variants?.[0];
+      if (variant !== undefined) {
+        return variant.thumbnails?.compact ?? null;
+      }
+    }
+    return null;
   }
 
   /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. */

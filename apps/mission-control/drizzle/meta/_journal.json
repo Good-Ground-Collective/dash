@@ -554,6 +554,13 @@
       "when": 1796548821536,
       "tag": "0079_artifact_version_title_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796589576185,
+      "tag": "0080_artifact_render_attempts",
+      "breakpoints": true
     }
   ]
 }

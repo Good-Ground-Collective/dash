@@ -16,6 +16,7 @@ import type {
   Artifacts,
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { ArtifactIntakeResult } from '#src/artifacts/services/artifact-intake/artifact-intake-result.ts';
+import type { ArtifactRenderPlanning } from '#src/artifacts/services/artifact-render-planning/artifact-render-planning.ts';
 import type { ArtifactValidation } from '#src/artifacts/services/artifact-validation/artifact-validation.ts';
 import type { ArtifactVerdicts } from '#src/artifacts/services/artifact-verdicts/artifact-verdicts.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
@@ -30,6 +31,7 @@ const storedArtifactIntakePropsSchema = z.object({
       'Where content is read from to check it. Null while artifact storage is not configured, when no content can have been uploaded.',
     ),
   validation: z.custom<ArtifactValidation>(),
+  planning: z.custom<ArtifactRenderPlanning>(),
   verdicts: z.custom<ArtifactVerdicts>(),
 });
 
@@ -39,19 +41,20 @@ export interface ArtifactIntake {
     principalId: string;
     messages: AgentArtifact[];
   }): Promise<string[]>;
-  /** Records the version, checks its content and settles it as accepted, or as rejected with the problems found, then tells the verdicts so. Taking in the same message again changes nothing, unless the first time stopped before the version was settled, in which case it settles it now. The content must have been uploaded; see `missingContent`. */
+  /** Records the version and checks its content. It is settled as rejected with the problems found, or as accepted when nothing needs a renderer, and the verdicts are told so; otherwise it stays pending until its renders settle. Taking in the same message again changes nothing, unless the first time stopped before the version was settled, in which case it settles it now. The content must have been uploaded; see `missingContent`. */
   take(props: {
     principalId: string;
     message: AgentArtifact;
   }): Promise<ArtifactIntakeResult>;
 }
 
-/** Takes in artifact versions an agent reports, and keeps only the ones that pass static validation fit to show. Rendering is not part of the check yet, so a version that passes is accepted here. */
+/** Takes in artifact versions an agent reports, and keeps only the ones that pass static validation and rendering fit to show. A version that passes static validation stays pending while a renderer checks it; the verdict comes when its renders settle, or at once when it needs no browser. */
 export class StoredArtifactIntake implements ArtifactIntake {
   private readonly objects: ArtifactObjects;
   private readonly artifacts: Artifacts;
   private readonly store: ObjectStore | null;
   private readonly validation: ArtifactValidation;
+  private readonly planning: ArtifactRenderPlanning;
   private readonly verdicts: ArtifactVerdicts;
 
   constructor(props: z.input<typeof storedArtifactIntakePropsSchema>) {
@@ -60,6 +63,7 @@ export class StoredArtifactIntake implements ArtifactIntake {
     this.artifacts = parsed.artifacts;
     this.store = parsed.store;
     this.validation = parsed.validation;
+    this.planning = parsed.planning;
     this.verdicts = parsed.verdicts;
   }
 
@@ -165,11 +169,13 @@ export class StoredArtifactIntake implements ArtifactIntake {
     version: ArtifactVersionRecord;
   }): Promise<ArtifactVersionRecord> {
     const settled = await this.settle(props);
-    await this.verdicts.settled({
-      principalId: props.principalId,
-      artifact: props.artifact,
-      version: settled,
-    });
+    if (settled.status !== 'pending') {
+      await this.verdicts.settled({
+        principalId: props.principalId,
+        artifact: props.artifact,
+        version: settled,
+      });
+    }
     return settled;
   }
 
@@ -207,7 +213,17 @@ export class StoredArtifactIntake implements ArtifactIntake {
         })),
       ),
     });
-    return this.verdict({ versionId: version.id, problems });
+    if (problems.length > 0) {
+      return this.verdict({ versionId: version.id, problems });
+    }
+
+    const plan = await this.planning.plan({
+      principalId: props.principalId,
+      version,
+    });
+    return plan.kind === 'awaiting'
+      ? version
+      : this.verdict({ versionId: version.id, problems: plan.problems });
   }
 
   private async verdict(props: {

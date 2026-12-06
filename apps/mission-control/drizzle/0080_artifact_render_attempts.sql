@@ -1,0 +1,1 @@
+ALTER TABLE "artifact_render" ADD COLUMN "attempts" integer DEFAULT 0 NOT NULL;

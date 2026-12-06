@@ -36,6 +36,7 @@
     "htmlparser2": "catalog:",
     "openai": "catalog:",
     "pg": "catalog:",
+    "sharp": "catalog:",
     "web-push": "catalog:",
     "zod": "catalog:"
   },

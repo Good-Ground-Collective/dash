@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+import type { RendererSettings } from '#src/rendering/definitions/config/renderer-config.ts';
+import type { PageRenderer } from '#src/rendering/services/page-renderer/page-renderer.ts';
+import { ChromiumPageRenderer } from '#src/rendering/services/page-renderer/chromium-page-renderer.ts';
+import type { RenderLoop } from '#src/rendering/services/render-loop/render-loop.ts';
+import { PollingRenderLoop } from '#src/rendering/services/render-loop/polling-render-loop.ts';
+import { MissionControlRenderJobs } from '#src/rendering/services/render-jobs/mission-control-render-jobs.ts';
+
+const renderingModulePropsSchema = z.object({
+  loop: z.custom<RenderLoop>(),
+  renderer: z.custom<PageRenderer>(),
+});
+
+/**
+ * Draws agents' artifacts for Mission Control. It asks Mission Control for a render with its own key, draws the variant in headless Chromium at the width asked with the network blocked, and reports the page's overflow and a PNG of the viewport, or why the page could not be drawn. It listens on no port: Mission Control never calls it.
+ */
+export class RenderingModule {
+  private readonly props: z.output<typeof renderingModulePropsSchema>;
+
+  constructor(input: z.input<typeof renderingModulePropsSchema>) {
+    this.props = renderingModulePropsSchema.parse(input);
+  }
+
+  /** Draws jobs until `signal` aborts, then closes the browser. */
+  async run(signal: AbortSignal): Promise<void> {
+    try {
+      await this.props.loop.run(signal);
+    } finally {
+      await this.props.renderer.close();
+    }
+  }
+
+  /** Wires the module from the environment's settings. */
+  static on(props: { settings: RendererSettings }): RenderingModule {
+    const { settings } = props;
+    const renderer = new ChromiumPageRenderer({
+      loadTimeoutMilliseconds: settings.loadTimeoutMilliseconds,
+    });
+    return new RenderingModule({
+      renderer,
+      loop: new PollingRenderLoop({
+        jobs: new MissionControlRenderJobs(settings.missionControl),
+        renderer,
+        pollIntervalMilliseconds: settings.pollIntervalMilliseconds,
+      }),
+    });
+  }
+}

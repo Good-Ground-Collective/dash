@@ -32,6 +32,8 @@ export class ArtifactRenderCases {
           overflowPx: null,
           failure: null,
           thumbnailSha256: null,
+          id: expect.any(String),
+          attempts: 0,
         },
       });
     });
@@ -68,14 +70,17 @@ export class ArtifactRenderCases {
       const first = await world().renders.claim({
         claimedAt: RenderFixtures.NOON,
         staleBefore: RenderFixtures.later(-10),
+        maxAttempts: RenderFixtures.MAX_ATTEMPTS,
       });
       const second = await world().renders.claim({
         claimedAt: RenderFixtures.NOON,
         staleBefore: RenderFixtures.later(-10),
+        maxAttempts: RenderFixtures.MAX_ATTEMPTS,
       });
       const third = await world().renders.claim({
         claimedAt: RenderFixtures.NOON,
         staleBefore: RenderFixtures.later(-10),
+        maxAttempts: RenderFixtures.MAX_ATTEMPTS,
       });
 
       expect(first?.variantKey).toBe('a');
@@ -87,11 +92,13 @@ export class ArtifactRenderCases {
       await world().renders.claim({
         claimedAt: RenderFixtures.NOON,
         staleBefore: RenderFixtures.later(-10),
+        maxAttempts: RenderFixtures.MAX_ATTEMPTS,
       });
 
       const retaken = await world().renders.claim({
         claimedAt: RenderFixtures.later(30),
         staleBefore: RenderFixtures.later(20),
+        maxAttempts: RenderFixtures.MAX_ATTEMPTS,
       });
 
       expect(retaken?.variantKey).toBe('a');
@@ -107,6 +114,7 @@ export class ArtifactRenderCases {
         await world().renders.claim({
           claimedAt: RenderFixtures.later(60),
           staleBefore: RenderFixtures.later(50),
+          maxAttempts: RenderFixtures.MAX_ATTEMPTS,
         }),
       ).toBeNull();
     });

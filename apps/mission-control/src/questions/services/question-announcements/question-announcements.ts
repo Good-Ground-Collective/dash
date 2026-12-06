@@ -18,6 +18,12 @@ const liveQuestionAnnouncementsPropsSchema = z.object({
     z.custom<Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>>(),
   artifacts: z.custom<Pick<Artifacts, 'historiesForQuestions'>>(),
   comments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
+  thumbnailOrigin: z
+    .url()
+    .nullable()
+    .describe(
+      'The origin thumbnails are served from. Null while artifact storage is not configured, when no thumbnail can exist.',
+    ),
 });
 
 export interface QuestionAnnouncements {
@@ -48,6 +54,7 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
   >;
   private readonly artifacts: Pick<Artifacts, 'historiesForQuestions'>;
   private readonly comments: Pick<ArtifactComments, 'openCounts'>;
+  private readonly thumbnailOrigin: string | null;
 
   constructor(props: z.input<typeof liveQuestionAnnouncementsPropsSchema>) {
     const parsed = liveQuestionAnnouncementsPropsSchema.parse(props);
@@ -56,6 +63,7 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
     this.questions = parsed.questions;
     this.artifacts = parsed.artifacts;
     this.comments = parsed.comments;
+    this.thumbnailOrigin = parsed.thumbnailOrigin;
   }
 
   async opened(props: {
@@ -147,6 +155,11 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
     const openComments = await this.comments.openCounts({
       artifactIds: histories.map(({ artifact }) => artifact.id),
     });
-    return NeedsYouItemAsks.forQuestions(open, histories, openComments);
+    return NeedsYouItemAsks.forQuestions({
+      questions: open,
+      histories,
+      openComments,
+      thumbnailOrigin: this.thumbnailOrigin,
+    });
   }
 }

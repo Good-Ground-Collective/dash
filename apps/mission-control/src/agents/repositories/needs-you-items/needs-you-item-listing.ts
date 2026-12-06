@@ -17,6 +17,7 @@ export class NeedsYouItemListing {
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
+    thumbnailOrigin: string | null;
   }): Promise<NeedsYouItem[]> {
     const { executor } = props;
     const [attention, lost] = await Promise.all([
@@ -42,6 +43,7 @@ export class NeedsYouItemListing {
 
     const agentItems = await NeedsYouItemAsks.attach({
       executor,
+      thumbnailOrigin: props.thumbnailOrigin,
       items: await NeedsYouItemSessions.itemsOf({
         executor,
         rows: rows.filter(({ kind }) => NeedsYouItemRows.isAgentKind(kind)),

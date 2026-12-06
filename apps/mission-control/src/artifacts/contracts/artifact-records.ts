@@ -27,6 +27,7 @@ export interface ArtifactVariant {
 export interface ArtifactProblem {
   code: string;
   message: string;
+  width?: ArtifactWidth;
 }
 
 /** An artifact as the card shows it: the reporting principal's, across all its versions. */
@@ -59,10 +60,11 @@ export interface ArtifactVersionRecord {
   createdAt: Date;
 }
 
-/** An artifact with every version recorded for it, oldest first. */
+/** An artifact with every version recorded for it, oldest first, and the renders of all of them. */
 export interface ArtifactHistory {
   artifact: ArtifactRecord;
   versions: ArtifactVersionRecord[];
+  renders: ArtifactRenderRecord[];
 }
 
 /** A content object kept for one principal under `<principal>/<sha256>`. */
@@ -74,7 +76,9 @@ export interface ArtifactObjectRecord {
   objectKey: string;
 }
 
+/** One rendering of a variant at a width, as the queue holds it. */
 export interface ArtifactRenderRecord {
+  id: string;
   versionId: string;
   variantKey: string;
   width: ArtifactWidth;
@@ -82,6 +86,7 @@ export interface ArtifactRenderRecord {
   overflowPx: number | null;
   failure: string | null;
   thumbnailSha256: string | null;
+  attempts: number;
 }
 
 export interface ArtifactRenderTarget {

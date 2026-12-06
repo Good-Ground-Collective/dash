@@ -41,20 +41,22 @@ export class NeedsYouItemAsks {
     return ask;
   }
 
-  /** The asks of the open questions, each carrying the artifacts it is about among `histories` with their counts in `openComments`. */
-  static forQuestions(
-    questions: { id: string; message: AgentQuestion; openedAt: Date }[],
-    histories: ArtifactHistory[],
-    openComments: ReadonlyMap<string, number>,
-  ): NeedsYouAsk[] {
-    return questions.map((question) =>
+  /** The asks of the open questions, each carrying the artifacts it is about among `histories` with their counts in `openComments` and their thumbnails under `thumbnailOrigin`. */
+  static forQuestions(props: {
+    questions: { id: string; message: AgentQuestion; openedAt: Date }[];
+    histories: ArtifactHistory[];
+    openComments: ReadonlyMap<string, number>;
+    thumbnailOrigin: string | null;
+  }): NeedsYouAsk[] {
+    return props.questions.map((question) =>
       NeedsYouItemAsks.of(
         question,
-        NeedsYouItemAskArtifacts.forQuestion(
-          histories,
-          openComments,
-          question.id,
-        ),
+        NeedsYouItemAskArtifacts.forQuestion({
+          histories: props.histories,
+          openComments: props.openComments,
+          thumbnailOrigin: props.thumbnailOrigin,
+          questionId: question.id,
+        }),
       ),
     );
   }
@@ -63,6 +65,7 @@ export class NeedsYouItemAsks {
   static async attach(props: {
     executor: DatabaseExecutor;
     items: AgentNeedsYouItem[];
+    thumbnailOrigin: string | null;
   }): Promise<AgentNeedsYouItem[]> {
     if (props.items.length === 0) return props.items;
 
@@ -100,11 +103,12 @@ export class NeedsYouItemAsks {
         .map((question) =>
           NeedsYouItemAsks.of(
             question,
-            NeedsYouItemAskArtifacts.forQuestion(
+            NeedsYouItemAskArtifacts.forQuestion({
               histories,
               openComments,
-              question.id,
-            ),
+              thumbnailOrigin: props.thumbnailOrigin,
+              questionId: question.id,
+            }),
           ),
         );
       return asks.length === 0 ? item : { ...item, asks };

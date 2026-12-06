@@ -47,6 +47,7 @@ import { PresenceModule } from '#src/presence/module.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
+import { RendererModule } from '#src/renderer/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { inventoryEnvironment } from '#src/platform/exposures/http/__tests__/support/inventory-environment.ts';
@@ -265,6 +266,17 @@ export class MissionControlHttpModules {
       auth,
       liveEvents,
     });
+    const questions = QuestionsModule.on({
+      database,
+      auth,
+      liveEvents,
+      artifacts,
+    });
+    const renderer = RendererModule.on({
+      auth,
+      artifacts,
+      verdicts: questions.artifactVerdicts,
+    });
     return [
       new HealthModule({
         probes: [this.database],
@@ -282,19 +294,13 @@ export class MissionControlHttpModules {
         identity: this.auth.identity,
         connections: this.connectionRepository,
       }),
-      new LiveModule({
-        liveEvents: this.liveEvents,
-        identity: this.auth.identity,
-      }),
+      new LiveModule({ liveEvents, identity: auth.identity }),
       this.briefing,
       this.push,
       artifacts,
       this.summaries,
       this.mentions,
-      NeedsYouDiagnosticsModule.on({
-        database: this.database,
-        identity: this.auth.identity,
-      }),
+      NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
       this.reviewPicks,
       PresenceModule.on({
         database: this.database,
@@ -302,7 +308,8 @@ export class MissionControlHttpModules {
         auth: this.auth,
         servicePrincipals: this.servicePrincipals,
       }),
-      QuestionsModule.on({ database, auth, liveEvents, artifacts }),
+      questions,
+      renderer,
       MissionsModule.on({ database, auth, liveEvents }),
     ];
   }

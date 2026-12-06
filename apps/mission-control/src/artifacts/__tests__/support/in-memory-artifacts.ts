@@ -4,6 +4,7 @@ import type {
   ArtifactRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
 import type {
   ArtifactVersionInput,
   Artifacts,
@@ -19,6 +20,13 @@ export class InMemoryArtifacts implements Artifacts {
   private readonly recordedListeners: ((
     version: ArtifactVersionRecord,
   ) => void)[] = [];
+
+  private renderSource: Pick<ArtifactRenders, 'forVersion'> | null = null;
+
+  /** Reads the renders that histories carry from `source`, as the Postgres repository reads them from the same database. */
+  readRendersFrom(source: Pick<ArtifactRenders, 'forVersion'>): void {
+    this.renderSource = source;
+  }
 
   /** Calls `listener` with each version once it is recorded, as the Postgres repository addresses comments in the same transaction. */
   afterRecorded(listener: (version: ArtifactVersionRecord) => void): void {
@@ -102,6 +110,22 @@ export class InMemoryArtifacts implements Artifacts {
     return artifact?.principalId === props.principalId ? artifact : null;
   }
 
+  async findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null> {
+    const version = this.versionRecords.find(
+      ({ id }) => id === props.versionId,
+    );
+    const artifact =
+      version === undefined
+        ? undefined
+        : this.artifacts.get(version.artifactId);
+    return version === undefined || artifact === undefined
+      ? null
+      : { artifact, version };
+  }
+
   async latest(props: {
     artifactId: string;
   }): Promise<ArtifactVersionRecord | null> {
@@ -158,10 +182,17 @@ export class InMemoryArtifacts implements Artifacts {
           left.id.localeCompare(right.id),
       );
     return Promise.all(
-      artifacts.map(async (artifact) => ({
-        artifact,
-        versions: await this.versions({ artifactId: artifact.id }),
-      })),
+      artifacts.map(async (artifact) => {
+        const versions = await this.versions({ artifactId: artifact.id });
+        const source = this.renderSource;
+        const renders =
+          source === null
+            ? []
+            : await Promise.all(
+                versions.map(({ id }) => source.forVersion({ versionId: id })),
+              );
+        return { artifact, versions, renders: renders.flat() };
+      }),
     );
   }
 

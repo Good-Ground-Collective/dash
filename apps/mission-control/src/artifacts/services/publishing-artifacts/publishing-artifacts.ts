@@ -66,6 +66,13 @@ export class PublishingArtifacts implements Artifacts {
     return this.artifacts.findForPrincipal(props);
   }
 
+  findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null> {
+    return this.artifacts.findVersion(props);
+  }
+
   latest(props: { artifactId: string }): Promise<ArtifactVersionRecord | null> {
     return this.artifacts.latest(props);
   }

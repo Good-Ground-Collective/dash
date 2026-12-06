@@ -77,9 +77,13 @@ describe('an agent.question 1.1 whose artifacts are accepted', () => {
     expect(response.body).toMatchObject({
       results: [
         { outcome: 'created' },
-        { outcome: 'created', status: 'accepted' },
+        { outcome: 'created', status: 'pending' },
       ],
     });
+    expect(await served.openNeedsYou()).toEqual([]);
+
+    await served.renderer.drain();
+
     expect(await served.openNeedsYou()).toHaveLength(1);
     expect(served.openedEvents()).toHaveLength(1);
   });

@@ -41,8 +41,11 @@ export class ArtifactRetryCases {
         const again = await served().deliverAsBench([second]);
 
         expect(again.body).toMatchObject({
-          results: [{ outcome: 'duplicate', artifactId, status: 'accepted' }],
+          results: [{ outcome: 'duplicate', artifactId, status: 'pending' }],
         });
+        expect(served().openedEvents()).toHaveLength(1);
+
+        await served().renderer.drain();
         expect(
           await served().artifactWorld.artifacts.latest({ artifactId }),
         ).toMatchObject({ version: 2, status: 'accepted' });
@@ -165,12 +168,18 @@ export class ArtifactRetryCases {
 
       it('releases the held question once the retry finds the version settled', async () => {
         const { message, question } = await heldQuestion();
+        await served().deliverAsBench([message]);
         vi.spyOn(served().questions, 'findForPrincipal').mockRejectedValueOnce(
           new Error('The database went away'),
         );
 
-        expect((await served().deliverAsBench([message])).statusCode).toBe(500);
+        await served().renderer.drain();
         expect(await served().openNeedsYou()).toEqual([]);
+        expect(
+          await served().artifactWorld.artifacts.latest({
+            artifactId: message.payload.artifactId,
+          }),
+        ).toMatchObject({ status: 'accepted' });
         const again = await served().deliverAsBench([message]);
 
         expect(again.body).toMatchObject({

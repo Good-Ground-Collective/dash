@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { BenchPairingStub } from './bench-pairing/bench-pairing-stub.ts';
 
 const scopesSchema = z.array(
-  z.enum(['heartbeat:write', 'telemetry:write', 'artifact:serve']),
+  z.enum([
+    'heartbeat:write',
+    'telemetry:write',
+    'artifact:serve',
+    'artifact:render',
+  ]),
 );
 const hueSchema = z
   .enum([

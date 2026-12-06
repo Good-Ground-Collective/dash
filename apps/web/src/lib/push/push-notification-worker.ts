@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { jsonTextSchema } from '#lib/api/mission-control-endpoint.ts';
-import { pushNotificationSchema } from '#lib/push/push-contracts.ts';
+import {
+  type PushNotification,
+  pushNotificationSchema,
+} from '#lib/push/push-contracts.ts';
 import type { PushWorkerScope } from '#lib/push/push-worker-scope.ts';
 
 export const pushNotificationWorkerPropsSchema = z.object({
@@ -52,7 +55,7 @@ export class ServicePushNotificationWorker implements PushNotificationWorker {
     const notification = jsonTextSchema
       .pipe(pushNotificationSchema)
       .safeParse(payload);
-    const shown = notification.success
+    const shown: PushNotification = notification.success
       ? notification.data
       : {
           title: 'Dash',
@@ -60,12 +63,18 @@ export class ServicePushNotificationWorker implements PushNotificationWorker {
           url: this.homeUrl(),
         };
 
-    await this.scope.registration.showNotification(shown.title, {
+    const options: Parameters<
+      PushWorkerScope['registration']['showNotification']
+    >[1] = {
       body: shown.body,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
       data: { url: shown.url },
-    });
+    };
+    if (shown.image !== undefined) {
+      options.image = shown.image;
+    }
+    await this.scope.registration.showNotification(shown.title, options);
   }
 
   private async openDash(url: string): Promise<void> {

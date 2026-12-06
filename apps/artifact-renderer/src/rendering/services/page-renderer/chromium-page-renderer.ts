@@ -1,0 +1,162 @@
+import { type Browser, chromium } from 'playwright-core';
+import { z } from 'zod';
+
+import {
+  type RenderWidth,
+  renderViewports,
+} from '#src/rendering/definitions/render-viewports/render-viewports.ts';
+import {
+  BrowserUnavailableError,
+  PageRenderFailedError,
+} from '#src/rendering/errors.ts';
+import type {
+  PageRender,
+  PageRenderer,
+} from '#src/rendering/services/page-renderer/page-renderer.ts';
+
+const chromiumPageRendererPropsSchema = z.object({
+  loadTimeoutMilliseconds: z
+    .number()
+    .int()
+    .min(1)
+    .default(10_000)
+    .describe('How long loading, fonts and the screenshot may each take.'),
+  rendersPerBrowser: z
+    .number()
+    .int()
+    .min(1)
+    .default(100)
+    .describe(
+      'How many pages one browser draws before a fresh one replaces it, so a leak never grows without end.',
+    ),
+});
+
+const overflowSchema = z
+  .number()
+  .transform((value) => Math.max(0, Math.round(value)));
+
+const maxReportedErrors = 5;
+
+/**
+ * Draws pages in headless Chromium with its sandbox on. Each page gets a context of its own, so nothing is shared between artifacts, and every request the page makes is aborted, so what it draws is only what the file holds. The browser's own resolver is also told no host exists, which stops what routing cannot see, such as sockets.
+ */
+export class ChromiumPageRenderer implements PageRenderer {
+  private readonly props: z.output<typeof chromiumPageRendererPropsSchema>;
+  private current: { browser: Browser; renders: number } | null = null;
+
+  constructor(props: z.input<typeof chromiumPageRendererPropsSchema> = {}) {
+    this.props = chromiumPageRendererPropsSchema.parse(props);
+  }
+
+  async render(props: {
+    html: string;
+    width: RenderWidth;
+  }): Promise<PageRender> {
+    const browser = await this.browser();
+    const viewport = renderViewports[props.width];
+    const context = await browser.newContext({
+      viewport,
+      serviceWorkers: 'block',
+      acceptDownloads: false,
+      deviceScaleFactor: 1,
+    });
+    try {
+      return await this.draw({ context, html: props.html });
+    } finally {
+      await context.close().catch(() => undefined);
+    }
+  }
+
+  async close(): Promise<void> {
+    const { current } = this;
+    this.current = null;
+    await current?.browser.close().catch(() => undefined);
+  }
+
+  private async draw(props: {
+    context: Awaited<ReturnType<Browser['newContext']>>;
+    html: string;
+  }): Promise<PageRender> {
+    const { context } = props;
+    const timeout = this.props.loadTimeoutMilliseconds;
+    const consoleErrors: string[] = [];
+    const thrown: string[] = [];
+    try {
+      await context.route('**/*', (route) => route.abort('blockedbyclient'));
+      const page = await context.newPage();
+      page.on('console', (message) => {
+        if (message.type() === 'error') {
+          consoleErrors.push(message.text());
+        }
+      });
+      page.on('pageerror', (error) => {
+        thrown.push(error.message);
+      });
+
+      await page.setContent(props.html, { waitUntil: 'load', timeout });
+      await page.waitForFunction("document.fonts.status === 'loaded'", null, {
+        timeout,
+      });
+      const overflowPx = overflowSchema.parse(
+        await page.evaluate(
+          'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+        ),
+      );
+      const png = await page.screenshot({ type: 'png', timeout });
+
+      if (thrown.length > 0) {
+        throw new PageRenderFailedError({
+          message: ChromiumPageRenderer.summary({
+            prefix: 'The page threw',
+            errors: thrown,
+          }),
+        });
+      }
+      return { overflowPx, png, consoleErrors };
+    } catch (cause) {
+      if (cause instanceof PageRenderFailedError) {
+        throw cause;
+      }
+      const reason =
+        cause instanceof Error ? cause.message.split('\n')[0] : 'unknown error';
+      throw new PageRenderFailedError({
+        message: ChromiumPageRenderer.summary({
+          prefix: `The page could not be drawn (${reason ?? 'unknown error'})`,
+          errors: [...thrown, ...consoleErrors],
+        }),
+        cause,
+      });
+    }
+  }
+
+  private async browser(): Promise<Browser> {
+    const { current } = this;
+    if (
+      current !== null &&
+      current.browser.isConnected() &&
+      current.renders < this.props.rendersPerBrowser
+    ) {
+      current.renders += 1;
+      return current.browser;
+    }
+
+    await this.close();
+    try {
+      const browser = await chromium.launch({
+        headless: true,
+        chromiumSandbox: true,
+        args: ['--host-resolver-rules=MAP * ~NOTFOUND'],
+      });
+      this.current = { browser, renders: 1 };
+      return browser;
+    } catch (cause) {
+      throw new BrowserUnavailableError({ cause });
+    }
+  }
+
+  private static summary(props: { prefix: string; errors: string[] }): string {
+    const listed = props.errors.slice(0, maxReportedErrors).join('; ');
+    const text = listed === '' ? props.prefix : `${props.prefix}: ${listed}`;
+    return text.length > 300 ? `${text.slice(0, 299)}…` : text;
+  }
+}

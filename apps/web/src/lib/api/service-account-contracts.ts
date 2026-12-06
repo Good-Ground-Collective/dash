@@ -6,6 +6,7 @@ export const apiKeyScopeSchema = z.enum([
   'telemetry:write',
   'bench:harness-update',
   'artifact:serve',
+  'artifact:render',
 ]);
 
 /** The scopes the New service account dialog offers. `bench:harness-update` is granted only when a bench is approved on `/pair`. */

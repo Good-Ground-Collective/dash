@@ -115,6 +115,18 @@ test('the dialog offers artifact serving for the artifact origin’s account, un
   await expect(dialog).toBeHidden();
 });
 
+test('the dialog offers artifact rendering for the renderer’s account, unchecked until chosen', async () => {
+  await page.getByRole('button', { name: 'New service account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New service account' });
+
+  await expect(dialog.getByText('artifact:render')).toBeVisible();
+  await expect(
+    dialog.getByRole('checkbox', { name: /Artifact rendering/u }),
+  ).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test('an agent account’s key expires', async () => {
   await page.getByRole('button', { name: 'New service account' }).click();
   await page.getByRole('radio', { name: /Agent/u }).click();

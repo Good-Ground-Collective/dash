@@ -28,13 +28,15 @@ export class ArtifactScenario {
   /** Uploads `contents` and sends an artifact of them through the mailbox, and answers the artifact's id. */
   async sent(
     contents: VariantContent[] = ArtifactMailboxFixtures.pair(),
+    kind: 'html' | 'image' = 'html',
   ): Promise<string> {
     await this.requests.uploadAll(contents);
-    const message = ArtifactMailboxFixtures.artifact({ contents });
+    const message = ArtifactMailboxFixtures.artifact({ contents, kind });
     const response = await this.served.deliverAsBench([message]);
     if (response.statusCode !== 200) {
       throw new Error(`The artifact was refused: ${response.statusCode}`);
     }
+    await this.served.renderer.drain();
     return message.payload.artifactId;
   }
 

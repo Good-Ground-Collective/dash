@@ -69,24 +69,30 @@ describe('POST /api/agents/:reporterName/mailbox artifact access', () => {
 });
 
 describe('POST /api/agents/:reporterName/mailbox an agent.artifact', () => {
-  it('stores an accepted version and answers a duplicate to the same envelope', async () => {
+  it('keeps a version pending until its renders settle, then answers a duplicate to the same envelope as accepted', async () => {
     const content = fixtures.html('a');
     await scenario.requests.upload(content);
     const message = fixtures.artifact({ contents: [content] });
-
-    const first = await served.deliverAsBench([message]);
-    const again = await served.deliverAsBench([message]);
-
     const stored = {
       artifactId: message.payload.artifactId,
       version: 1,
-      status: 'accepted',
     };
+
+    const first = await served.deliverAsBench([message]);
     expect(first.body).toEqual({
-      results: [{ outcome: 'created', ...stored }],
+      results: [{ outcome: 'created', ...stored, status: 'pending' }],
     });
+    expect(
+      await served.artifactWorld.artifacts.latest({
+        artifactId: message.payload.artifactId,
+      }),
+    ).toMatchObject({ status: 'pending' });
+
+    await served.renderer.drain();
+    const again = await served.deliverAsBench([message]);
+
     expect(again.body).toEqual({
-      results: [{ outcome: 'duplicate', ...stored }],
+      results: [{ outcome: 'duplicate', ...stored, status: 'accepted' }],
     });
     expect(
       await served.artifactWorld.artifacts.latest({
@@ -94,7 +100,35 @@ describe('POST /api/agents/:reporterName/mailbox an agent.artifact', () => {
       }),
     ).toMatchObject({ status: 'accepted', problems: null });
   });
+});
 
+describe('POST /api/agents/:reporterName/mailbox an agent.artifact of html', () => {
+  it('queues one render for each variant and width the version declares', async () => {
+    const contents = fixtures.pair();
+    await scenario.requests.uploadAll(contents);
+    const message = fixtures.artifact({ contents });
+
+    await served.deliverAsBench([message]);
+
+    const renders = await served.artifactWorld.renders.forVersion({
+      versionId: message.id,
+    });
+    expect(
+      renders.map(({ variantKey, width, status }) => ({
+        variantKey,
+        width,
+        status,
+      })),
+    ).toEqual([
+      { variantKey: 'a', width: 'compact', status: 'pending' },
+      { variantKey: 'a', width: 'wide', status: 'pending' },
+      { variantKey: 'b', width: 'compact', status: 'pending' },
+      { variantKey: 'b', width: 'wide', status: 'pending' },
+    ]);
+  });
+});
+
+describe('POST /api/agents/:reporterName/mailbox an agent.artifact that is malformed', () => {
   it('answers invalid for variant keys that repeat', async () => {
     const content = fixtures.html('a');
     await scenario.requests.upload(content);

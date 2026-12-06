@@ -68,6 +68,11 @@ export interface Artifacts {
     principalId: string;
     artifactId: string;
   }): Promise<ArtifactRecord | null>;
+  /** The version recorded under this envelope id with the artifact it belongs to, or null. */
+  findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null>;
   /** The artifact's highest version, or null when it has none. */
   latest(props: { artifactId: string }): Promise<ArtifactVersionRecord | null>;
   /** The artifact's versions, oldest first. */
@@ -131,6 +136,26 @@ export class DrizzleArtifacts implements Artifacts {
         ),
       );
     return row === undefined ? null : ArtifactRows.artifact(row);
+  }
+
+  async findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null> {
+    const [row] = await this.database.orm
+      .select({ artifact: artifactTable, version: artifactVersionTable })
+      .from(artifactVersionTable)
+      .innerJoin(
+        artifactTable,
+        eq(artifactTable.id, artifactVersionTable.artifactId),
+      )
+      .where(eq(artifactVersionTable.id, props.versionId));
+    return row === undefined
+      ? null
+      : {
+          artifact: ArtifactRows.artifact(row.artifact),
+          version: ArtifactRows.version(row.version),
+        };
   }
 
   async latest(props: {

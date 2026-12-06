@@ -1,0 +1,185 @@
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
+
+import { z } from 'zod';
+
+import type { RenderResult } from '#src/rendering/contracts/render-job.ts';
+import { FakeHttpServer } from '#src/rendering/services/render-jobs/__tests__/support/fake-http-server.ts';
+
+const run = promisify(execFile);
+
+const reportedResultSchema = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('rendered'),
+    overflowPx: z.number(),
+    png: z.string(),
+  }),
+  z.object({ outcome: z.literal('failed'), message: z.string() }),
+]);
+
+const hostConfigSchema = z.object({
+  Memory: z.number(),
+  Init: z.boolean().nullable(),
+});
+
+const runningRendererImagePropsSchema = z.object({
+  image: z.string().min(1),
+  missionControl: z.custom<FakeHttpServer>(),
+  container: z.string().min(1),
+  process: z.custom<ChildProcess>(),
+  results: z.custom<Map<string, RenderResult>>(),
+});
+
+/** A page the sample pair offers Mission Control to draw. */
+export interface SampleJob {
+  id: string;
+  variantKey: string;
+  width: 'compact' | 'wide';
+  html: string;
+}
+
+/** The real renderer image running against a stand-in for Mission Control, which hands out the jobs given and keeps what is reported for each. */
+export class RunningRendererImage {
+  private readonly props: z.output<typeof runningRendererImagePropsSchema>;
+
+  private constructor(props: z.input<typeof runningRendererImagePropsSchema>) {
+    this.props = runningRendererImagePropsSchema.parse(props);
+  }
+
+  /** What was reported for each job id so far. */
+  get results(): ReadonlyMap<string, RenderResult> {
+    return this.props.results;
+  }
+
+  /** What Docker says about the running container's memory cap and `--init`. */
+  async hostConfig() {
+    const { stdout } = await run('docker', [
+      'inspect',
+      '--format',
+      '{{json .HostConfig}}',
+      this.props.container,
+    ]);
+    return hostConfigSchema.parse(JSON.parse(stdout));
+  }
+
+  /** Waits until a result has been reported for every job, or `timeoutMilliseconds` passes. */
+  async resultsFor(
+    jobs: SampleJob[],
+    timeoutMilliseconds: number,
+  ): Promise<void> {
+    const deadline = Date.now() + timeoutMilliseconds;
+    while (
+      jobs.some(({ id }) => !this.props.results.has(id)) &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+
+  async stop(): Promise<void> {
+    await run('docker', ['rm', '--force', this.props.container]).catch(
+      () => undefined,
+    );
+    this.props.process.kill();
+    await this.props.missionControl.stop();
+  }
+
+  /** The user id the image's process runs as. */
+  static async userId(image: string): Promise<number> {
+    const { stdout } = await run('docker', [
+      'run',
+      '--rm',
+      '--entrypoint',
+      'node',
+      image,
+      '-e',
+      'console.log(process.getuid())',
+    ]);
+    return Number(stdout.trim());
+  }
+
+  /** Starts the image with the `--init`, memory cap, shared memory and capability the Kamal service gets, against a Mission Control that holds `jobs`. */
+  static async start(props: {
+    image: string;
+    jobs: SampleJob[];
+  }): Promise<RunningRendererImage> {
+    const missionControl = await FakeHttpServer.start();
+    const pending = [...props.jobs];
+    const results = new Map<string, RenderResult>();
+    RunningRendererImage.serve({ missionControl, pending, results });
+
+    const container = `renderer-e2e-${randomUUID().slice(0, 8)}`;
+    const child = spawn(
+      'docker',
+      [
+        'run',
+        '--rm',
+        '--name',
+        container,
+        '--network',
+        'host',
+        '--init',
+        '--memory',
+        '768m',
+        '--memory-swap',
+        '768m',
+        '--shm-size',
+        '256m',
+        '--cap-add',
+        'SYS_ADMIN',
+        '--env',
+        `MISSION_CONTROL_URL=${missionControl.url}`,
+        '--env',
+        'ARTIFACT_RENDERER_API_KEY=e2e-key',
+        '--env',
+        'RENDER_POLL_INTERVAL_MS=200',
+        props.image,
+      ],
+      { stdio: 'inherit' },
+    );
+    return new RunningRendererImage({
+      image: props.image,
+      missionControl,
+      container,
+      process: child,
+      results,
+    });
+  }
+
+  private static serve(props: {
+    missionControl: FakeHttpServer;
+    pending: SampleJob[];
+    results: Map<string, RenderResult>;
+  }): void {
+    props.missionControl.answerWith((request) => {
+      if (request.headers.authorization !== 'Bearer e2e-key') {
+        return { status: 401 };
+      }
+      if (request.url.endsWith('/claim')) {
+        const next = props.pending.shift();
+        return {
+          status: 200,
+          body: {
+            job:
+              next === undefined
+                ? null
+                : {
+                    id: next.id,
+                    versionId: randomUUID(),
+                    variantKey: next.variantKey,
+                    width: next.width,
+                    content: Buffer.from(next.html).toString('base64'),
+                  },
+          },
+        };
+      }
+      const id = request.url.split('/').at(-2) ?? '';
+      props.results.set(
+        id,
+        reportedResultSchema.parse(JSON.parse(request.body)),
+      );
+      return { status: 204 };
+    });
+  }
+}
