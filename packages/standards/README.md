@@ -88,6 +88,7 @@ Each agent session has a mailbox on the machine it runs on. The agent writes mes
     └── inbox/                          Dash → agent
         ├── <question id>.answer.json
         ├── <envelope id>.comment.json
+        ├── <envelope id>.stop.json
         └── <artifactId>.v<version>.status.json
 ```
 
@@ -106,9 +107,9 @@ A session's folder is `<root>/<sessionStem>/`. `<sessionStem>` is the session ID
 ### Files
 
 - **Outbox.** `outbox/<envelope id>.json` holds one envelope, named by the envelope's `id`. One envelope per file.
-- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone. `inbox/<envelope id>.comment.json` holds one `artifact.comment`, named by its envelope `id`. `inbox/<artifactId>.v<version>.status.json` holds the `artifact.status` of one artifact version; a later verdict for the same version replaces it.
+- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone. `inbox/<envelope id>.comment.json` holds one `artifact.comment`, named by its envelope `id`. `inbox/<artifactId>.v<version>.status.json` holds the `artifact.status` of one artifact version; a later verdict for the same version replaces it. `inbox/<envelope id>.stop.json` holds one `agent.stop`, named by its envelope `id` and written atomically with mode `0600`, like an answer. A reader that does not understand stop requests ignores the file.
 - **Writing.** A writer creates a dot-prefixed temporary file in the same folder, then renames it to the final name, so a reader never sees half a message. Readers ignore every file whose name starts with `.`.
-- **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer, comment and status files it has read.
+- **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer, comment, status and stop files it has read.
 - **Permissions.** Folders are mode `0700` and files are mode `0600`; the mailbox holds what the agent asked and what the person answered.
 - **Descriptor.** `session.json` is optional and reads `{ "role": "orchestrator" | "worker" }`. A session with no descriptor is a worker.
 
@@ -135,12 +136,14 @@ const mailbox = new SessionMailbox({ root, sessionId });
 
 mailbox.outboxFile(envelope.id);
 mailbox.answerFile(questionId);
+mailbox.stopFile(envelope.id);
 ```
 
 ```go
 root, err := standards.MailboxRoot(os.Getenv, home)
 directory, err := standards.SessionDirectory(root, sessionID)
 answer, err := standards.AnswerFile(directory, questionID)
+stop, err := standards.StopFile(directory, envelopeID)
 ```
 
 A file ID holds only letters, digits, `_` and `-`, which every envelope and question ID does; both resolvers refuse anything else rather than build a path that leaves the folder.
@@ -262,6 +265,17 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
   `agent.question` is at 1.1: `artifacts` and `variant` are optional additions, so it is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`, so `agent.answer` is unchanged. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 reader strips the new fields and still reads a 1.1 message.
 
 A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
+
+## Agent stop requests
+
+`agent.stop` (`agentStop`) says a person asked an agent session to stop after its current step and leave its work as it is. Dash writes it into the session's inbox as `inbox/<envelope id>.stop.json`, atomically and with mode `0600` like an answer, so an agent can read it without knowing who wrote it. The message says what was asked, not how to do it: it carries no command line, path or argument, so it can never become a remote-execution channel. A reader that does not understand stop requests ignores it.
+
+| Field         | Required | Meaning                                                                                 |
+| ------------- | -------- | --------------------------------------------------------------------------------------- |
+| `sessionId`   | yes      | The harness session asked to stop                                                       |
+| `agentId`     | no       | The agent inside the session, when the request is for one agent rather than the session |
+| `reason`      | no       | 1 to 500 characters: why the person asked                                               |
+| `requestedBy` | no       | 1 to 200 characters: the display name of the person who asked                           |
 
 ## Agent answers
 

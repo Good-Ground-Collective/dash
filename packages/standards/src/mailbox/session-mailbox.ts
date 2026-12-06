@@ -55,6 +55,14 @@ export class SessionMailbox {
     );
   }
 
+  /** The file holding the stop request with this envelope ID. */
+  stopFile(envelopeId: string): string {
+    return path.join(
+      this.inboxDirectory,
+      `${SessionMailbox.fileId(envelopeId)}.stop.json`,
+    );
+  }
+
   /**
    * The folder all sessions' mailboxes sit in: an absolute `AGENTIC_STATE_DIR`, else
    * `agentic` inside an absolute `XDG_STATE_HOME`, else `agentic` in `.local/state` under home.

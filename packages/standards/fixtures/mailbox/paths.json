@@ -61,6 +61,7 @@
       "sessionDirectory": "/home/ada/.local/state/agentic/a_b_c_d",
       "outboxFile": "/home/ada/.local/state/agentic/a_b_c_d/outbox/0f8fad5b-d9cb-469f-a165-70867728950e.json",
       "answerFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/7c9e6679-7425-40de-944b-e07fc1f90ae7.answer.json",
+      "stopFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/0f8fad5b-d9cb-469f-a165-70867728950e.stop.json",
       "sessionDescriptorFile": "/home/ada/.local/state/agentic/a_b_c_d/session.json"
     },
     {
@@ -72,6 +73,7 @@
       "sessionDirectory": "/srv/agentic/abc-123",
       "outboxFile": "/srv/agentic/abc-123/outbox/e1.json",
       "answerFile": "/srv/agentic/abc-123/inbox/q1.answer.json",
+      "stopFile": "/srv/agentic/abc-123/inbox/e1.stop.json",
       "sessionDescriptorFile": "/srv/agentic/abc-123/session.json"
     }
   ]
