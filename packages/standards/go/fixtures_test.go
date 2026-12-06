@@ -17,6 +17,7 @@ func decoders() map[string]func([]byte) (any, error) {
 		"agent.artifact.v1":       decode[AgentArtifactV1],
 		"agent.heartbeat.v1":      decode[AgentHeartbeatV1],
 		"agent.question.v1":       decode[AgentQuestionV1],
+		"agent.stop.v1":           decode[AgentStopV1],
 		"artifact.comment.v1":     decode[ArtifactCommentV1],
 		"artifact.status.v1":      decode[ArtifactStatusV1],
 		"bench.command-result.v2": decode[BenchCommandResultV2],

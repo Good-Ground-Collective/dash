@@ -31,6 +31,7 @@ const pathCasesSchema = z.object({
       sessionDirectory: z.string(),
       outboxFile: z.string(),
       answerFile: z.string(),
+      stopFile: z.string(),
       sessionDescriptorFile: z.string(),
     }),
   ),
@@ -63,6 +64,7 @@ describe('SessionMailbox', () => {
     expect(mailbox.sessionDirectory).toBe(expected.sessionDirectory);
     expect(mailbox.outboxFile(expected.envelopeId)).toBe(expected.outboxFile);
     expect(mailbox.answerFile(expected.questionId)).toBe(expected.answerFile);
+    expect(mailbox.stopFile(expected.envelopeId)).toBe(expected.stopFile);
     expect(mailbox.sessionDescriptorFile).toBe(expected.sessionDescriptorFile);
   });
 
@@ -76,6 +78,8 @@ describe('SessionMailbox', () => {
     expect(() => mailbox.outboxFile('../escape')).toThrow(MailboxPathError);
     expect(() => mailbox.answerFile('a/b')).toThrow(MailboxPathError);
     expect(() => mailbox.answerFile('')).toThrow(MailboxPathError);
+    expect(() => mailbox.stopFile('../escape')).toThrow(MailboxPathError);
+    expect(() => mailbox.stopFile('')).toThrow(MailboxPathError);
   });
 
   it('refuses an empty session ID, which would be the root itself', () => {
