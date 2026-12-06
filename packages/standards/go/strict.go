@@ -13,7 +13,7 @@ import (
 // on the decoded structs: it reads an explicit null as a zero value, skips null array
 // entries, and checks neither the bounds of array items nor the bounds of a nullable
 // string. scripts/generate-go.sh derives one from each schema into a generated
-// strict_<kind>_v<major>.go file, and every message decoder runs it before its own checks.
+// <kind>_v<major>_strict.go file, and every message decoder runs it before its own checks.
 type strictness struct {
 	Nullable   bool                   `json:"nullable"`
 	Properties map[string]*strictness `json:"properties"`

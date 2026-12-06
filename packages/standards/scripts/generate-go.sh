@@ -28,7 +28,7 @@ for schema in "$root"/schemas/*.json; do
   done
   # go-jsonschema reads `anyOf: [string, null]` as an untyped interface{} and checks nothing, so
   # each nullable string is handed to it as `type: ["string", "null"]` instead, which it reads
-  # as *string. The bounds are added below.
+  # as *string. checkStrict enforces the bounds of those strings.
   jq 'walk(
     if type == "object" and (.anyOf | type) == "array" and (.anyOf | length) == 2
       and ((.anyOf | map(.type) | sort) == ["null", "string"])
