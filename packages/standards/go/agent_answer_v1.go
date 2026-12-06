@@ -97,6 +97,9 @@ type AgentAnswerV1PayloadAnswersElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentAnswerV1PayloadAnswersElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentAnswerV1PayloadAnswersElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -195,6 +198,9 @@ func (j *AgentAnswerV1PayloadReason) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentAnswerV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentAnswerV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

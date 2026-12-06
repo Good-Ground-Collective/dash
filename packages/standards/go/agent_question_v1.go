@@ -65,6 +65,9 @@ type AgentQuestionV1PayloadArtifactsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentQuestionV1PayloadArtifactsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1PayloadArtifactsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -101,6 +104,9 @@ type AgentQuestionV1PayloadLinks struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentQuestionV1PayloadLinks) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1PayloadLinks, value); err != nil {
+		return err
+	}
 	type Plain AgentQuestionV1PayloadLinks
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
@@ -180,6 +186,9 @@ type AgentQuestionV1PayloadQuestionsElemOptionsElemVariant struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentQuestionV1PayloadQuestionsElemOptionsElemVariant) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1PayloadQuestionsElemOptionsElemVariant, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -213,6 +222,9 @@ func (j *AgentQuestionV1PayloadQuestionsElemOptionsElemVariant) UnmarshalJSON(va
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentQuestionV1PayloadQuestionsElemOptionsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1PayloadQuestionsElemOptionsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -249,6 +261,9 @@ func (j *AgentQuestionV1PayloadQuestionsElemOptionsElem) UnmarshalJSON(value []b
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentQuestionV1PayloadQuestionsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1PayloadQuestionsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -300,6 +315,9 @@ func (j *AgentQuestionV1PayloadQuestionsElem) UnmarshalJSON(value []byte) error 
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentQuestionV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

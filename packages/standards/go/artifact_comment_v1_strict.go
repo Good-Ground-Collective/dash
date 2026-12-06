@@ -7,3 +7,11 @@ import "sync"
 var strictArtifactCommentV1 = sync.OnceValues(func() (*strictness, error) {
 	return loadStrictness(`{"properties":{"emittedAt":{"pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"id":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"kind":{},"payload":{"properties":{"anchor":{"properties":{"box":{"properties":{"height":{},"width":{},"x":{},"y":{}}},"selector":{"minLength":1,"maxLength":1000},"textSnippet":{"maxLength":500},"viewportWidth":{}}},"artifactId":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"artifactVersion":{},"author":{"properties":{"displayName":{"minLength":1,"maxLength":200}}},"body":{"minLength":1,"maxLength":4000},"questionId":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"sessionId":{"minLength":1,"maxLength":256},"variantKey":{"minLength":1,"maxLength":32}}},"schemaVersion":{"pattern":"^1\\.(0|[1-9]\\d*)$"}}}`)
 })
+
+var strictArtifactCommentV1Payload = strictnessAt(strictArtifactCommentV1, "payload")
+
+var strictArtifactCommentV1PayloadAnchor = strictnessAt(strictArtifactCommentV1, "payload", "anchor")
+
+var strictArtifactCommentV1PayloadAnchorBox = strictnessAt(strictArtifactCommentV1, "payload", "anchor", "box")
+
+var strictArtifactCommentV1PayloadAuthor = strictnessAt(strictArtifactCommentV1, "payload", "author")
