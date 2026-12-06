@@ -33,6 +33,16 @@ describe('TypedApiKeyScopeRegistry', () => {
     ]);
   });
 
+  it('offers artifact serving to a service account but never to a pairing', () => {
+    expect(apiKeyScopes.selectable).toContain('artifact:serve');
+    expect(apiKeyScopes.forPairedBench({ harnessUpdate: true })).not.toContain(
+      'artifact:serve',
+    );
+    expect(apiKeyScopes.forPairedBench({ harnessUpdate: false })).not.toContain(
+      'artifact:serve',
+    );
+  });
+
   it('grants nothing for statements it doesn’t know', () => {
     expect(
       apiKeyScopes.fromStatements({ heartbeat: ['read'], admin: ['write'] }),

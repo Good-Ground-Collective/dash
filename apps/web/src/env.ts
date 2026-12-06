@@ -1,5 +1,6 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { artifactOriginSchema } from '#lib/artifacts/artifact-frame-url.ts';
 
 /** Accepts an unset variable; `EnvironmentBuildStamp` decides what blank or malformed values show. */
 const optionalValidator = (value: string | undefined): string | undefined =>
@@ -13,6 +14,12 @@ export const variables = defineEnvVars({
     ),
     description:
       "Base URL of Mission Control, which the proxy serves under `/mc` on the web app's host so the host-only session cookie reaches it. The browser and server-side rendering both call it.",
+  },
+  ARTIFACT_ORIGIN: {
+    public: true,
+    schema: artifactOriginSchema.default('https://artifacts.doublel.studio'),
+    description:
+      'The origin that serves artifacts in sandboxed frames, which is neither this app nor Mission Control. A frame loads from it, so a browser gives the artifact an origin of its own.',
   },
   APP_VERSION: {
     schema: optionalValidator,

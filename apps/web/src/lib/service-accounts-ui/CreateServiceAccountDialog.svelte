@@ -22,6 +22,12 @@
     onCreate: (input: NewServiceAccount) => void;
   } = $props();
 
+  /** What a bench or agent reports with. Serving artifacts is for the artifact origin's own account, so it starts unchecked. */
+  const defaultScopes: readonly SelectableApiKeyScope[] = [
+    'heartbeat:write',
+    'telemetry:write',
+  ];
+
   const kinds: readonly {
     value: ServiceAccountKind;
     label: string;
@@ -45,7 +51,7 @@
   let name = $state('');
   let identifier = $state('');
   let description = $state('');
-  let scopes = $state<string[]>([...selectableApiKeyScopeSchema.options]);
+  let scopes = $state<string[]>([...defaultScopes]);
 
   let chosenScopes: SelectableApiKeyScope[] = $derived(
     selectableApiKeyScopeSchema.options.filter((scope) =>
@@ -58,7 +64,7 @@
     name = '';
     identifier = '';
     description = '';
-    scopes = [...selectableApiKeyScopeSchema.options];
+    scopes = [...defaultScopes];
   };
 
   const submit = (event: SubmitEvent): void => {
