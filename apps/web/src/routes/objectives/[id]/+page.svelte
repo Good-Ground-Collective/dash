@@ -29,6 +29,12 @@
       ? new ObjectiveDetail({ objective: data.detail.objective })
       : null,
   );
+
+  let initiative = $derived(
+    data.detail.status === 'loaded' && 'epics' in data.detail.objective
+      ? data.detail.objective
+      : null,
+  );
 </script>
 
 <svelte:head>
@@ -57,6 +63,7 @@
           {#if data.mission !== null}
             <ObjectiveMission
               report={data.mission}
+              {initiative}
               stopMessage={form?.missionStop?.message ?? null}
             />
           {/if}
