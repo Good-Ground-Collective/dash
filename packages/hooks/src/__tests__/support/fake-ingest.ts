@@ -51,6 +51,8 @@ export class FakeIngest {
   readonly artifactsRoute = new FakeArtifactsRoute(this.events);
   /** While set, the mailbox route answers 409 as it does for content or artifacts it lacks. */
   mailboxMissing: { hashes: string[]; artifactIds: string[] } | undefined;
+  /** Clears `mailboxMissing` after it has answered once. */
+  mailboxMissingOnce = false;
   mailboxStatus: number | undefined;
   /** Mailbox requests with a body over this many bytes get a 413, as Mission Control's body limit does. */
   mailboxBodyLimit: number | undefined;
@@ -259,13 +261,17 @@ export class FakeIngest {
     const { messages } = body;
     this.events.push(`post:${messages.map(({ id }) => id).join(',')}`);
     if (this.mailboxMissing !== undefined) {
+      const missing = this.mailboxMissing;
+      if (this.mailboxMissingOnce) {
+        this.mailboxMissing = undefined;
+      }
       response.writeHead(409, { 'content-type': 'application/json' }).end(
         JSON.stringify({
           statusCode: 409,
           code: 'ARTIFACT_CONTENT_MISSING',
           error: 'Conflict',
           message: 'content missing',
-          ...this.mailboxMissing,
+          ...missing,
         }),
       );
       return;

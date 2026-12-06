@@ -341,11 +341,11 @@ describe('OutboxHeartbeatRelay presence', () => {
     expect(await FakeTimers.runUntil(running)).toBe('drained');
   });
 
-  it('polls presence, and no answers, with no question open', async () => {
+  it('polls presence and the inbox with no question open', async () => {
     expect(await TestRelay.run()).toBe('drained');
 
     expect(ingest.presenceRoute.requests.length).toBeGreaterThan(0);
-    expect(ingest.inboxRoute.polls).toBe(0);
+    expect(ingest.inboxRoute.polls).toBeGreaterThan(0);
     expect(await RelayFixture.awayCache()).toMatchObject({ away: false });
   });
 });

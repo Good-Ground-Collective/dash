@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -13,6 +13,7 @@ import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { ArtifactRejectedError } from '#src/errors.js';
+import { ArtifactContentCheck } from '#src/services/artifact-publisher/artifact-content-check.js';
 import { SessionArtifactContent } from '#src/services/artifact-uploader/session-artifact-content.js';
 import { type ConfirmedArtifacts } from '#src/services/confirmed-artifacts/confirmed-artifacts.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
@@ -65,7 +66,7 @@ export interface ArtifactUploader {
  * An `ArtifactUploader` for the relay. For each variant of each `agent.artifact` it skips content already
  * confirmed, otherwise asks with `HEAD` and uploads `<session>/artifacts/<sha256>` with `PUT`, remembering
  * what Mission Control holds in the relay's state folder. A refused upload becomes the matching
- * `artifact.status` rejection; content missing locally becomes `hash-mismatch`, since nothing hashes to it.
+ * `artifact.status` rejection, as is a 413; content missing locally, or whose size is not the envelope's `bytes`, becomes `hash-mismatch`, since nothing hashes to it, and a file over the 2 MiB cap is `too-large` without any request being sent.
  * Content is deleted after a batch once no envelope waiting in that session names it (and Mission Control
  * holds it, or it has sat unclaimed past the grace period), or at once for content of a rejected envelope.
  */
@@ -175,22 +176,36 @@ export class MailboxArtifactUploader implements ArtifactUploader {
       return undefined;
     }
 
-    const bytes = await readFile(
-      this.mailbox(sessionDirectory).artifactFile(sha256),
-    ).catch((cause: unknown) => {
-      if (
-        cause instanceof Error &&
-        'code' in cause &&
-        cause.code === 'ENOENT'
-      ) {
-        return undefined;
-      }
-      throw cause;
-    });
-    if (bytes === undefined) {
+    const file = this.mailbox(sessionDirectory).artifactFile(sha256);
+    const info = await stat(file).catch(
+      MailboxArtifactUploader.missingAsUndefined,
+    );
+    if (info === undefined || !info.isFile()) {
       return {
         code: 'hash-mismatch',
         message: `The content file ${sha256} is not in the session's artifacts folder, so nothing could be uploaded for it.`,
+      };
+    }
+    if (info.size > ArtifactContentCheck.MAX_BYTES) {
+      return {
+        code: 'too-large',
+        message: `The content file ${sha256} is ${info.size} bytes; Mission Control accepts at most ${ArtifactContentCheck.MAX_BYTES}.`,
+      };
+    }
+    if (info.size !== content.bytes) {
+      return {
+        code: 'hash-mismatch',
+        message: `The content file ${sha256} is ${info.size} bytes but the envelope says ${content.bytes}.`,
+      };
+    }
+
+    const bytes = await readFile(file).catch(
+      MailboxArtifactUploader.missingAsUndefined,
+    );
+    if (bytes?.byteLength !== content.bytes) {
+      return {
+        code: 'hash-mismatch',
+        message: `The content file ${sha256} changed while it was read, so nothing could be uploaded for it.`,
       };
     }
 
@@ -256,5 +271,12 @@ export class MailboxArtifactUploader implements ArtifactUploader {
       root: this.config.mailboxRoot,
       sessionId: path.basename(sessionDirectory),
     });
+  }
+
+  private static missingAsUndefined(cause: unknown): undefined {
+    if (cause instanceof Error && 'code' in cause && cause.code === 'ENOENT') {
+      return undefined;
+    }
+    throw cause;
   }
 }

@@ -35,14 +35,14 @@ describe('OutboxHeartbeatRelay expiring questions nobody waits on', () => {
   const staleMs = openQuestionLifetimeMs + 1;
   const otherQuestion = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c77';
 
-  it('drops and logs a stale question, polls no answers and takes its idle exit', async () => {
+  it('drops and logs a stale question, still polls the inbox and takes its idle exit', async () => {
     await RelayFixture.saveOpenQuestionsAged({
       [RelayFixture.QUESTION]: staleMs,
     });
 
     expect(await TestRelay.run()).toBe('drained');
 
-    expect(ingest.inboxRoute.polls).toBe(0);
+    expect(ingest.inboxRoute.polls).toBeGreaterThan(0);
     expect(await RelayFixture.openQuestions()).toEqual([]);
     expect(await state.relayLog()).toContain(
       `OpenQuestionExpiredError: Question ${RelayFixture.QUESTION} dropped`,

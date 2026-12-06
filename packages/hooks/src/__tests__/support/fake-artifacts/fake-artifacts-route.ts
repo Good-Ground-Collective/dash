@@ -21,6 +21,8 @@ export class FakeArtifactsRoute {
   readonly keys: string[] = [];
   readonly events: string[];
   status: number | undefined;
+  /** While set, `PUT` answers this status without storing anything. */
+  putStatus: number | undefined;
 
   constructor(events: string[]) {
     this.events = events;
@@ -52,6 +54,10 @@ export class FakeArtifactsRoute {
 
     this.puts.push(sha256);
     this.events.push(`put:${sha256}`);
+    if (this.putStatus !== undefined) {
+      response.writeHead(this.putStatus).end();
+      return;
+    }
     const refusal = this.refusals.get(sha256);
     if (refusal !== undefined) {
       response

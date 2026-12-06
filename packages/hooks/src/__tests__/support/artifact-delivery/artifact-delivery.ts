@@ -22,6 +22,8 @@ export class ArtifactDelivery {
   static readonly FIRST_ENVELOPE = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c01';
   static readonly SECOND_ENVELOPE = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c02';
 
+  private static readonly SIZES = new Map<string, number>();
+
   /** A delivery of the scratch state's mailboxes to the fake ingest, with the real uploader. */
   static delivery(state: ScratchState, ingest: FakeIngest): MailboxDelivery {
     return new MailboxDelivery({
@@ -95,6 +97,7 @@ export class ArtifactDelivery {
 
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, content);
+    ArtifactDelivery.SIZES.set(sha256, Buffer.byteLength(content));
     return sha256;
   }
 
@@ -118,6 +121,8 @@ export class ArtifactDelivery {
     sha256s: string[];
     version?: number;
     sessionId?: string;
+    artifactId?: string;
+    bytes?: number;
   }): string {
     return JSON.stringify({
       schemaVersion: '1.0',
@@ -126,7 +131,7 @@ export class ArtifactDelivery {
       emittedAt: '2026-12-05T10:00:00.000Z',
       payload: {
         sessionId: props.sessionId ?? ArtifactDelivery.SESSION,
-        artifactId: ArtifactDelivery.ARTIFACT,
+        artifactId: props.artifactId ?? ArtifactDelivery.ARTIFACT,
         version: props.version ?? 1,
         title: 'Pick a layout',
         kind: 'html',
@@ -134,7 +139,11 @@ export class ArtifactDelivery {
         variants: props.sha256s.map((sha256, index) => ({
           key: `V${index}`,
           label: `Variant ${index}`,
-          content: { sha256, bytes: 10, mediaType: 'text/html' },
+          content: {
+            sha256,
+            bytes: props.bytes ?? ArtifactDelivery.SIZES.get(sha256) ?? 10,
+            mediaType: 'text/html',
+          },
         })),
       },
     });
@@ -143,7 +152,13 @@ export class ArtifactDelivery {
   /** Puts an artifact envelope in the session's outbox and returns its file. */
   static async publish(
     state: ScratchState,
-    props: { id: string; sha256s: string[]; version?: number },
+    props: {
+      id: string;
+      sha256s: string[];
+      version?: number;
+      artifactId?: string;
+      bytes?: number;
+    },
   ): Promise<string> {
     return state.writeEnvelope(
       ArtifactDelivery.SESSION,

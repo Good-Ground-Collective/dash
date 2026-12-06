@@ -82,7 +82,7 @@ export class MissionControlArtifacts {
   }
 
   /**
-   * Uploads the raw bytes of one variant. A 201 or 200 is `stored`, a 422 is `refused` with its issue.
+   * Uploads the raw bytes of one variant. A 201 or 200 is `stored`, a 422 is `refused` with its issue, and a 413 is `refused` as `too-large`.
    * Fails as `holds` does.
    */
   async upload(props: {
@@ -106,6 +106,14 @@ export class MissionControlArtifacts {
     if (response.status === 200 || response.status === 201) {
       await response.body?.cancel();
       return { outcome: 'stored' };
+    }
+    if (response.status === 413) {
+      await response.body?.cancel();
+      return {
+        outcome: 'refused',
+        issue: 'too-large',
+        message: 'Mission Control refused the content as too large.',
+      };
     }
     if (response.status === 422) {
       const refused = refusedUploadSchema.safeParse(

@@ -29,9 +29,9 @@ const openQuestionsFileSchema = jsonLineSchema.pipe(
 export interface OpenQuestions {
   /** How many questions are open. */
   readonly size: number;
-  /** How many questions have their answer written and still await acknowledgement. */
+  /** How many inbox items (answers, verdicts, comments) are written and still await acknowledgement. */
   readonly pendingAckSize: number;
-  /** The question ids whose acknowledgement is still to be sent or confirmed. */
+  /** The ids whose acknowledgement is still to be sent or confirmed: a question id for an answer, the envelope id for any other inbox item. */
   readonly pendingAckIds: readonly string[];
   /** Replaces what is held with what was last saved; a missing or damaged file means none are open. */
   load(): Promise<void>;
