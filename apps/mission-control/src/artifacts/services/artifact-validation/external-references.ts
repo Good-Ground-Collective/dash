@@ -89,6 +89,7 @@ export class ExternalReferences {
   private static tokenUrls(tokens: CSSToken[]): Set<string> {
     const urls = new Set<string>();
     const enclosing: string[] = [];
+    let imageSets = 0;
     let afterImport = false;
     for (const token of tokens) {
       if (isTokenWhitespace(token) || isTokenComment(token)) {
@@ -97,15 +98,21 @@ export class ExternalReferences {
       if (isTokenURL(token)) {
         urls.add(token[4].value);
       } else if (isTokenString(token)) {
-        if (afterImport || ExternalReferences.holdsUrls(enclosing)) {
+        if (afterImport || ExternalReferences.holdsUrls(enclosing, imageSets)) {
           urls.add(token[4].value);
         }
       } else if (isTokenFunction(token)) {
-        enclosing.push(token[4].value.toLowerCase());
+        const name = token[4].value.toLowerCase();
+        enclosing.push(name);
+        if (name.endsWith('image-set')) {
+          imageSets += 1;
+        }
       } else if (isTokenOpenParen(token)) {
         enclosing.push('');
       } else if (isTokenCloseParen(token)) {
-        enclosing.pop();
+        if (enclosing.pop()?.endsWith('image-set')) {
+          imageSets -= 1;
+        }
       }
       afterImport =
         isTokenAtKeyword(token) && token[4].value.toLowerCase() === 'import';
@@ -113,13 +120,9 @@ export class ExternalReferences {
     return urls;
   }
 
-  private static holdsUrls(enclosing: string[]): boolean {
+  private static holdsUrls(enclosing: string[], imageSets: number): boolean {
     const innermost = enclosing.at(-1);
-    return (
-      innermost === 'url' ||
-      innermost === 'src' ||
-      enclosing.some((name) => name.endsWith('image-set'))
-    );
+    return innermost === 'url' || innermost === 'src' || imageSets > 0;
   }
 
   private static dataStylesheetUrls(url: string, seen: Set<string>): string[] {

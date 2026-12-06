@@ -51,7 +51,7 @@ export class ElementReading {
 
     for (const [attribute, value] of attributes) {
       const lowered = attribute.toLowerCase();
-      if (lowered.startsWith('on') && !lowered.startsWith('xmlns')) {
+      if (lowered.startsWith('on')) {
         findings.scripts = true;
       }
       if (ExternalReferences.isScriptUrl(value)) {

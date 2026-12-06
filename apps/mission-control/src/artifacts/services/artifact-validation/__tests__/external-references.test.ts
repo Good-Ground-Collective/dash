@@ -78,6 +78,32 @@ describe('ExternalReferences.inCss', () => {
   });
 });
 
+describe('ExternalReferences.inCss with deeply nested functions', () => {
+  const depth = 200_000;
+
+  it('reads strings under thousands of enclosing functions in linear time', () => {
+    const started = performance.now();
+
+    const urls = ExternalReferences.inCss(
+      `${'f('.repeat(depth)}${'"x" '.repeat(depth)}${')'.repeat(depth)}`,
+    );
+
+    expect(urls).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('still finds a string inside an image-set() among the nested functions', () => {
+    const started = performance.now();
+
+    const urls = ExternalReferences.inCss(
+      `a{b:image-set(${'f('.repeat(depth)}"https://x.example/a.png" ${')'.repeat(depth)})}`,
+    );
+
+    expect(urls).toEqual(['https://x.example/a.png']);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
 describe('ExternalReferences.inCss as a CSS tokenizer reads it', () => {
   it('ignores strings that are not URLs and URLs that are not valid', () => {
     const urls = ExternalReferences.inCss(

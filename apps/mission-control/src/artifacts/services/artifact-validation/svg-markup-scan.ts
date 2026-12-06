@@ -7,16 +7,8 @@ import type { MarkupFindings } from '#src/artifacts/services/artifact-validation
 import { MarkupReadError } from '#src/artifacts/services/artifact-validation/markup-read-error.ts';
 
 const stylesheetTarget = /^xml-stylesheet$/i;
-const instructionHref = /\bhref\s*=\s*(["'])(.*?)\1/is;
-const characterReference =
-  /&(?:#x([0-9a-f]+)|#([0-9]+)|(amp|lt|gt|quot|apos));/gi;
-const namedReferences = new Map([
-  ['amp', '&'],
-  ['lt', '<'],
-  ['gt', '>'],
-  ['quot', '"'],
-  ['apos', "'"],
-]);
+const instructionUnreadable =
+  'its xml-stylesheet instruction is not well-formed';
 
 /** Reads an SVG document with an XML parser, as a browser reads one, never running it, and reports what a browser could load or run from it. A document that is not well formed XML, or whose DOCTYPE declares entities, is reported as unreadable instead of being read further. An inline frame (`srcdoc`), as on an XHTML `<iframe>` inside `<foreignObject>`, is read as the HTML document it holds. */
 export class SvgMarkupScan {
@@ -57,6 +49,10 @@ export class SvgMarkupScan {
     parser.on('processinginstruction', (instruction) => {
       SvgMarkupScan.readInstruction(instruction, findings);
     });
+    parser.on('error', (error) => {
+      const reason = error.message.split('\n')[0] ?? '';
+      throw new MarkupReadError(`it is not well-formed XML (${reason})`);
+    });
     parser.on('doctype', (doctype) => {
       if (doctype.includes('[')) {
         throw new MarkupReadError('its DOCTYPE declares entities');
@@ -66,10 +62,10 @@ export class SvgMarkupScan {
     try {
       parser.write(markup).close();
     } catch (error) {
-      findings.unreadable =
-        error instanceof MarkupReadError
-          ? error.message
-          : `it is not well-formed XML (${error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'unknown'})`;
+      if (!(error instanceof MarkupReadError)) {
+        throw error;
+      }
+      findings.unreadable = error.message;
     }
     return findings;
   }
@@ -100,24 +96,29 @@ export class SvgMarkupScan {
     if (!stylesheetTarget.test(instruction.target)) {
       return;
     }
-    const href = instructionHref.exec(instruction.body)?.[2] ?? '';
     ElementReading.addMarkupUrl(
       findings,
-      href.replace(
-        characterReference,
-        (_match, hex?: string, decimal?: string, name?: string) =>
-          name === undefined
-            ? String.fromCodePoint(
-                Math.min(
-                  Number.parseInt(
-                    hex ?? decimal ?? '0',
-                    hex === undefined ? 10 : 16,
-                  ),
-                  0x10ffff,
-                ),
-              )
-            : (namedReferences.get(name.toLowerCase()) ?? ''),
-      ),
+      SvgMarkupScan.pseudoAttributeHref(instruction.body),
     );
+  }
+
+  /** The `href` pseudo-attribute of an `<?xml-stylesheet?>` body, read as the attributes of an element so references are decoded and no other pseudo-attribute can hide it. A body that does not parse as attributes makes the document unreadable. */
+  private static pseudoAttributeHref(body: string): string {
+    let href = '';
+    let elements = 0;
+    const parser = new SaxesParser();
+    parser.on('opentag', (tag) => {
+      elements += 1;
+      href = tag.attributes['href'] ?? '';
+    });
+    parser.on('error', (error) => {
+      const reason = error.message.split('\n')[0] ?? '';
+      throw new MarkupReadError(`${instructionUnreadable} (${reason})`);
+    });
+    parser.write(`<p ${body}/>`).close();
+    if (elements !== 1) {
+      throw new MarkupReadError(instructionUnreadable);
+    }
+    return href;
   }
 }
