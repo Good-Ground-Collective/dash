@@ -11,6 +11,7 @@ import {
 import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
+import { ArtifactGateRetry } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-retry.ts';
 import { ArtifactGateComments } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-comments.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
 
@@ -109,6 +110,37 @@ describe.skipIf(databaseUrl === null)(
       );
       expect(world.published.map(({ type }) => type)).toEqual([
         'question.closed',
+      ]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'PublishingAgentQuestionIngest on Postgres, retrying a held question',
+  () => {
+    it('ties the stored question to its own artifacts when a retry under its id lists others', async () => {
+      const retry = new ArtifactGateRetry(world);
+      const own = await world.pending({ title: 'Own' });
+      const other = await world.pending({ title: 'Other' });
+      const questionId = await retry.stopPartWay(own);
+      await world.accept(own);
+      await world.accept(other);
+
+      const results = await retry.redeliverAbout(questionId, other);
+
+      expect(results).toEqual([{ outcome: 'duplicate', questionId }]);
+      expect(
+        await world.artifacts.find({ artifactId: own.artifactId }),
+      ).toMatchObject({ questionId });
+      expect(
+        await world.artifacts.find({ artifactId: other.artifactId }),
+      ).toMatchObject({
+        questionId: null,
+      });
+      expect(
+        await world.items.listOpen({ userId: questionIds.ada }),
+      ).toMatchObject([
+        { asks: [{ questionId, artifacts: [{ artifactId: own.artifactId }] }] },
       ]);
     });
   },

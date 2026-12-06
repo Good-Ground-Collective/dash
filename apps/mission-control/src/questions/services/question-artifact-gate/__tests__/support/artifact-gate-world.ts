@@ -64,7 +64,7 @@ export class ArtifactGateWorld {
   readonly artifacts: Artifacts;
   readonly published: LiveEvent[] = [];
   readonly gate: PublishingQuestionArtifactGate;
-  private readonly intake: AgentQuestionIntakeRepository;
+  readonly intake: AgentQuestionIntakeRepository;
 
   private constructor(props: z.input<typeof artifactGateWorldPropsSchema>) {
     const parsed = artifactGateWorldPropsSchema.parse(props);

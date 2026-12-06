@@ -11,6 +11,8 @@ import type {
   MailboxQuestion,
   MailboxResult,
 } from '#src/questions/contracts/mailbox-batch.ts';
+import { mailboxQuestionSchema } from '#src/questions/contracts/mailbox-batch.ts';
+import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import { MailboxContentMissingError } from '#src/questions/errors.ts';
 import type { AgentQuestionClosingRepository } from '#src/questions/repositories/agent-question-closing/agent-question-closing-repository.ts';
 import type { AgentQuestionIntakeRepository } from '#src/questions/repositories/agent-question-intake/agent-question-intake-repository.ts';
@@ -163,13 +165,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       return { outcome: 'invalid', reason: 'id-in-use', issues: [] };
     }
     if (taken.kind === 'existing') {
-      if (
-        hold &&
-        taken.question.status === 'open' &&
-        taken.question.needsYouItemId === null
-      ) {
-        await this.settleHeld({ principalId, message });
-      }
+      await this.recoverHeld({ principalId, question: taken.question });
       return { outcome: 'duplicate', questionId: taken.question.id };
     }
 
@@ -183,6 +179,28 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
       });
     }
     return { outcome: 'created', questionId: taken.question.id };
+  }
+
+  /** Finishes a held question a first try left without its Needs you item, from the message stored when it was first taken in. A retry under the same id may list other artifacts, and only the stored ones belong to the question, so they are checked again and the retry's are never linked. */
+  private async recoverHeld(props: {
+    principalId: string;
+    question: AgentQuestionRecord;
+  }): Promise<void> {
+    const { principalId, question } = props;
+    if (question.status !== 'open' || question.needsYouItemId !== null) {
+      return;
+    }
+    const stored = mailboxQuestionSchema.safeParse(question.message);
+    if (!stored.success) {
+      return;
+    }
+    const checked = await this.artifactGate.check({
+      principalId,
+      message: stored.data,
+    });
+    if (checked.kind === 'checked') {
+      await this.settleHeld({ principalId, message: stored.data });
+    }
   }
 
   /** Ties a held question to its artifacts and puts it in front of the person or withdraws it, as far as the artifacts allow. Safe to repeat: it finishes what a first try left half done. */
