@@ -1,0 +1,64 @@
+import type { ArtifactVersionInput } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
+import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
+import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+
+/** The principals in the artifact tests: two agents the same person owns. */
+export const artifactPrincipals = {
+  owner: '00000000-0000-4000-8000-0000000000c0',
+  first: '00000000-0000-4000-8000-0000000000c1',
+  second: '00000000-0000-4000-8000-0000000000c2',
+} as const;
+
+/** The repositories under test, empty, with the two principals known to them. */
+export interface ArtifactWorld {
+  readonly objects: ArtifactObjects;
+  readonly artifacts: Artifacts;
+  readonly renders: ArtifactRenders;
+  /** Makes a question `artifactPrincipals.first` asked, and answers its id. */
+  question(): Promise<string>;
+}
+
+/** Calls to the repositories as the tests make them. */
+export class ArtifactFixtures {
+  static readonly ARTIFACT_ID = '10000000-0000-4000-8000-000000000001';
+  static readonly OTHER_ARTIFACT_ID = '10000000-0000-4000-8000-000000000002';
+  static readonly SHA = 'a'.repeat(64);
+  static readonly OTHER_SHA = 'b'.repeat(64);
+
+  /** Version 1 of `ARTIFACT_ID` from the first principal, enveloped as `versionId`. */
+  static version(
+    versionId: string,
+    overrides: Partial<ArtifactVersionInput> = {},
+  ): ArtifactVersionInput {
+    return {
+      principalId: artifactPrincipals.first,
+      versionId,
+      artifactId: ArtifactFixtures.ARTIFACT_ID,
+      sessionId: 'session-1',
+      agentId: null,
+      questionId: null,
+      title: 'Login screen',
+      kind: 'html',
+      links: null,
+      version: 1,
+      widths: ['compact'],
+      variants: [
+        {
+          key: 'a',
+          label: 'Option A',
+          sha256: ArtifactFixtures.SHA,
+          bytes: 1200,
+          mediaType: 'text/html',
+        },
+      ],
+      addresses: [],
+      ...overrides,
+    };
+  }
+
+  /** An envelope id, `n` apart from the others. */
+  static envelope(n: number): string {
+    return `20000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  }
+}

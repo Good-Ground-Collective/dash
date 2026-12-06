@@ -1,0 +1,82 @@
+import type {
+  agentArtifactKinds,
+  agentArtifactMediaTypes,
+  agentArtifactWidths,
+  AgentArtifact,
+} from '@good-ground-collective/agentic-communication-standards';
+
+import type { ArtifactRenderStatus } from '#src/artifacts/definitions/artifact-render-statuses/artifact-render-statuses.ts';
+import type { ArtifactVersionStatus } from '#src/artifacts/definitions/artifact-version-statuses/artifact-version-statuses.ts';
+
+export type ArtifactKind = (typeof agentArtifactKinds)[number];
+export type ArtifactWidth = (typeof agentArtifactWidths)[number];
+export type ArtifactMediaType = (typeof agentArtifactMediaTypes)[number];
+export type ArtifactLinks = NonNullable<AgentArtifact['payload']['links']>;
+
+/** One alternative of an artifact, its content referenced by hash. */
+export interface ArtifactVariant {
+  key: string;
+  label: string;
+  description?: string;
+  sha256: string;
+  bytes: number;
+  mediaType: ArtifactMediaType;
+}
+
+/** What was wrong with a rejected version. */
+export interface ArtifactProblem {
+  code: string;
+  message: string;
+}
+
+/** An artifact as the card shows it: the reporting principal's, across all its versions. */
+export interface ArtifactRecord {
+  id: string;
+  principalId: string;
+  sessionId: string;
+  agentId: string | null;
+  questionId: string | null;
+  title: string;
+  kind: ArtifactKind;
+  links: ArtifactLinks | null;
+  latestVersion: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ArtifactVersionRecord {
+  id: string;
+  artifactId: string;
+  version: number;
+  widths: ArtifactWidth[];
+  variants: ArtifactVariant[];
+  addresses: string[];
+  status: ArtifactVersionStatus;
+  problems: ArtifactProblem[] | null;
+  createdAt: Date;
+}
+
+/** A content object kept for one principal under `<principal>/<sha256>`. */
+export interface ArtifactObjectRecord {
+  principalId: string;
+  sha256: string;
+  bytes: number;
+  mediaType: ArtifactMediaType;
+  objectKey: string;
+}
+
+export interface ArtifactRenderRecord {
+  versionId: string;
+  variantKey: string;
+  width: ArtifactWidth;
+  status: ArtifactRenderStatus;
+  overflowPx: number | null;
+  failure: string | null;
+  thumbnailSha256: string | null;
+}
+
+export interface ArtifactRenderTarget {
+  versionId: string;
+  variantKey: string;
+  width: ArtifactWidth;
+}

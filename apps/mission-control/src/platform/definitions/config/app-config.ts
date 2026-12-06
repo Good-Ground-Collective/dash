@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
+import {
+  ArtifactStorageEnvironment,
+  type ArtifactStorageSettings,
+  artifactStorageVariableSchemas,
+} from '#src/platform/definitions/artifact-storage/artifact-storage-environment.ts';
 import { DatabaseTlsEnvironment } from '#src/platform/definitions/database-tls/database-tls-environment.ts';
+import {
+  GithubAppEnvironment,
+  type GithubAppSettings,
+  githubAppVariableSchemas,
+} from '#src/platform/definitions/github-app/github-app-environment.ts';
 import { GithubGuestTokenEnvironment } from '#src/platform/definitions/config/github-guest-token-environment.ts';
 import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
 import {
@@ -75,27 +85,6 @@ export const publicBaseUrlSchema = z.url({ protocol: /^https?$/u }).refine(
   { message: 'Expected an origin with an optional path prefix' },
 );
 
-const optionalSecretSchema = z.string().min(1).optional();
-
-/** The registered GitHub App's variables, set all together or not at all. The provider checks the values themselves. */
-const githubAppVariables = [
-  'GITHUB_APP_ID',
-  'GITHUB_APP_SLUG',
-  'GITHUB_APP_CLIENT_ID',
-  'GITHUB_APP_CLIENT_SECRET',
-  'GITHUB_APP_PRIVATE_KEY',
-  'GITHUB_WEBHOOK_SECRET',
-] as const;
-
-export interface GithubAppSettings {
-  appId: string;
-  slug: string;
-  clientId: string;
-  clientSecret: string;
-  privateKey: string;
-  webhookSecret: string;
-}
-
 export const appConfigSchema = z
   .object({
     NODE_ENV: environmentSchema,
@@ -122,46 +111,27 @@ export const appConfigSchema = z
     ...projectsTokenVariableSchemas,
     ...JiraTokenEnvironment.variableSchemas(),
     ...GithubGuestTokenEnvironment.variableSchemas(),
-    GITHUB_APP_ID: optionalSecretSchema,
-    GITHUB_APP_SLUG: optionalSecretSchema,
-    GITHUB_APP_CLIENT_ID: optionalSecretSchema,
-    GITHUB_APP_CLIENT_SECRET: optionalSecretSchema,
-    GITHUB_APP_PRIVATE_KEY: optionalSecretSchema,
-    GITHUB_WEBHOOK_SECRET: optionalSecretSchema,
+    ...githubAppVariableSchemas,
     OPENAI_API_KEY: z
       .preprocess(
         (value) => (value === '' ? undefined : value),
-        optionalSecretSchema,
+        z.string().min(1).optional(),
       )
       .describe(
         'Turns the AI briefing on. Unset or empty, the briefing is off and production still boots.',
       ),
     ...webPushVariableSchemas,
+    ...artifactStorageVariableSchemas,
     ...summaryVariableSchemas,
     ...mentionVariableSchemas,
     ...reviewPickVariableSchemas,
     ...briefingVariableSchemas,
     ...reviewBotVariableSchemas,
   })
-  .refine(
-    (env) => {
-      const set = githubAppVariables.filter((name) => env[name] !== undefined);
-      return set.length === 0 || set.length === githubAppVariables.length;
-    },
-    {
-      message: `Set all of ${githubAppVariables.join(', ')} for the GitHub App, or none of them`,
-      path: ['GITHUB_APP_ID'],
-    },
-  )
-  .refine(
-    (env) => env.NODE_ENV !== 'production' || env.GITHUB_APP_ID !== undefined,
-    {
-      message: `Production needs the GitHub App: set ${githubAppVariables.join(', ')}`,
-      path: ['GITHUB_APP_ID'],
-    },
-  )
   .superRefine((env, context) => {
+    GithubAppEnvironment.report({ env, context });
     WebPushEnvironment.report({ env, context });
+    ArtifactStorageEnvironment.report({ env, context });
     ProjectsTokenEnvironment.report({ env, context });
     JiraTokenEnvironment.report({ env, context });
     GithubGuestTokenEnvironment.report({ env, context });
@@ -214,23 +184,9 @@ export const appConfigSchema = z
       version: env.APP_VERSION?.trim() || 'dev',
       commit: env.APP_COMMIT?.trim() || null,
     },
-    githubApp:
-      env.GITHUB_APP_ID === undefined ||
-      env.GITHUB_APP_SLUG === undefined ||
-      env.GITHUB_APP_CLIENT_ID === undefined ||
-      env.GITHUB_APP_CLIENT_SECRET === undefined ||
-      env.GITHUB_APP_PRIVATE_KEY === undefined ||
-      env.GITHUB_WEBHOOK_SECRET === undefined
-        ? null
-        : {
-            appId: env.GITHUB_APP_ID,
-            slug: env.GITHUB_APP_SLUG,
-            clientId: env.GITHUB_APP_CLIENT_ID,
-            clientSecret: env.GITHUB_APP_CLIENT_SECRET,
-            privateKey: env.GITHUB_APP_PRIVATE_KEY,
-            webhookSecret: env.GITHUB_WEBHOOK_SECRET,
-          },
+    githubApp: GithubAppEnvironment.settings(env),
     webPush: WebPushEnvironment.settings(env),
+    artifactStorage: ArtifactStorageEnvironment.settings(env),
     briefing: BriefingEnvironment.settings({
       env,
       apiKey: env.OPENAI_API_KEY,
@@ -258,6 +214,8 @@ export class AppConfig {
   /** Service account keys start `dash_live_` in production and `dash_dev_` elsewhere, so a key shows where it works. */
   readonly apiKeyPrefix: 'dash_live_' | 'dash_dev_';
   readonly authBaseUrl: string;
+  /** The artifact bucket's S3 settings and the origin that serves its content, or null outside production when they aren't configured. */
+  readonly artifactStorage: ArtifactStorageSettings | null;
   readonly authSecret: string;
   /** The release tag and commit `bin/image` bakes in. Unset, the version is `dev` and the commit null. */
   readonly build: { version: string; commit: string | null };
@@ -314,6 +272,7 @@ export class AppConfig {
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;
     this.webPush = config.webPush;
+    this.artifactStorage = config.artifactStorage;
     this.summaries = config.summaries;
     this.mentions = config.mentions;
     this.reviewPicks = config.reviewPicks;

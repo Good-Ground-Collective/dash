@@ -1,0 +1,24 @@
+/** The object store could not be reached or refused a request for a reason other than the object being absent. */
+export class ObjectStoreError extends Error {
+  override name = 'ObjectStoreError';
+  readonly operation: string;
+  readonly key: string;
+  readonly storeStatusCode: number | null;
+
+  constructor(props: {
+    operation: string;
+    key: string;
+    storeStatusCode: number | null;
+    cause?: unknown;
+  }) {
+    super(
+      props.storeStatusCode === null
+        ? `The object store could not be reached to ${props.operation} ${props.key}`
+        : `The object store answered ${props.storeStatusCode} to ${props.operation} ${props.key}`,
+      { cause: props.cause },
+    );
+    this.operation = props.operation;
+    this.key = props.key;
+    this.storeStatusCode = props.storeStatusCode;
+  }
+}
