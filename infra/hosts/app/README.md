@@ -72,6 +72,18 @@ unprivileged `node` user, and Chromium's sandbox stays on. If the host's memory 
 watch `docker stats dash-artifact-renderer` while an artifact with several variants is
 rendered and move the cap in the deploy file.
 
+Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor, so Chromium's sandbox
+also needs `apparmor/dash-chrome-headless-shell`, a profile that grants `userns` to the
+headless shell binary and nothing else. The host-wide
+`kernel.apparmor_restrict_unprivileged_userns` stays on. Install and load it before the
+first renderer deploy, and again whenever the profile changes:
+
+```sh
+infra/hosts/app/install-apparmor.sh
+```
+
+CI loads the same profile on its runners before the renderer's end-to-end and image tests.
+
 Its key is a service account key with only the `artifact:render` scope, created on
 the service accounts page the way the artifact origin's `artifact:serve` key is: an agent
 account named `artifact-renderer`, with `artifact:render` ticked, which no bench pairing

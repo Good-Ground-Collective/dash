@@ -1,0 +1,13 @@
+# Lets Playwright's Chromium headless shell create the user namespaces its
+# sandbox needs on Ubuntu 23.10 and later, which restrict unprivileged user
+# namespaces through AppArmor. Only this binary gains the permission; the
+# host-wide kernel.apparmor_restrict_unprivileged_userns setting is untouched.
+# Modelled on the chrome profile Ubuntu ships in /etc/apparmor.d.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile dash-chrome-headless-shell /{home/*/.cache/ms-playwright,ms-playwright}/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+  userns,
+
+  include if exists <local/dash-chrome-headless-shell>
+}
