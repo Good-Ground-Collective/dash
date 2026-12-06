@@ -1,17 +1,20 @@
 # Dash infrastructure
 
-OpenTofu for Dash's production hosts in Linode's Atlanta region (`us-southeast`) and the two Dash records in Cloudflare. Issue #42 has the decisions behind it.
+OpenTofu for Dash's production hosts in Linode's Atlanta region (`us-southeast`), the artifact bucket and its keys, and the Dash records in Cloudflare. Issue #42 has the decisions behind it.
 
 ## What it manages
 
-| Resource                        | What                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------- |
-| `linode_instance.host["app"]`   | `dash-app`, Linode 2 GB, Ubuntu 24.04. Runs web and Mission Control.                |
-| `linode_instance.host["db"]`    | `dash-db`, Nanode, Ubuntu 24.04. Postgres 18 lands in a later PR.                   |
-| `linode_instance.host["spare"]` | `dash-spare`, Nanode, Ubuntu 24.04. Base config only.                               |
-| `linode_firewall.public`        | Attached to `dash-app`. Inbound TCP 80 and 443, UDP 41641; everything else dropped. |
-| `linode_firewall.private`       | Attached to `dash-db` and `dash-spare`. Inbound UDP 41641 only.                     |
-| `cloudflare_dns_record.app`     | A and AAAA for `dash.doublel.studio` and `api.dash.doublel.studio`, DNS-only.       |
+| Resource                                              | What                                                                                                      |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `linode_instance.host["app"]`                         | `dash-app`, Linode 2 GB, Ubuntu 24.04. Runs web and Mission Control.                                      |
+| `linode_instance.host["db"]`                          | `dash-db`, Nanode, Ubuntu 24.04. Postgres 18 lands in a later PR.                                         |
+| `linode_instance.host["spare"]`                       | `dash-spare`, Nanode, Ubuntu 24.04. Base config only.                                                     |
+| `linode_firewall.public`                              | Attached to `dash-app`. Inbound TCP 80 and 443, UDP 41641; everything else dropped.                       |
+| `linode_firewall.private`                             | Attached to `dash-db` and `dash-spare`. Inbound UDP 41641 only.                                           |
+| `cloudflare_dns_record.app`                           | A and AAAA for `dash.doublel.studio`, `api.dash.doublel.studio` and `artifacts.doublel.studio`, DNS-only. |
+| `linode_object_storage_bucket.artifacts`              | `dash-artifacts`, private, `us-southeast`. Durable artifact storage.                                      |
+| `linode_object_storage_key.artifacts_mission_control` | Read-write on `dash-artifacts` only. Mission Control writes artifacts.                                    |
+| `linode_object_storage_key.artifacts_origin`          | Read-only on `dash-artifacts` only. The artifact origin reads them.                                       |
 
 Nothing else in the `doublel.studio` zone is managed here. Atlanta has no Linode VPCs and its 192.168 private network is shared with other customers, so the boxes talk to each other over Tailscale. SSH is only reachable over the tailnet.
 
@@ -31,6 +34,25 @@ Nothing secret lives in this directory. `tofu.sh` loads the files below and runs
 | `TF_VAR_tailscale_auth_key`                                                                         | Tailscale join at first boot                            | `~/.config/dash/infra.env`     |
 
 The Tailscale key is written into each box's user data, so it also ends up in the Linode metadata service and in OpenTofu state. Keep it pre-authorized, tagged `tag:dash` and short-lived (a day is plenty). After the first apply it is only needed again when a box is created or replaced, so in between any `tskey-` value other than the bootstrap placeholder satisfies the variable, even an expired one.
+
+## Artifact storage
+
+`dash-artifacts` is a private bucket on the same Linode S3 endpoint as the state bucket (`https://us-southeast-1.linodeobjects.com`; region `us-southeast` in the Linode API, `us-southeast-1` for SigV4). Two keys are scoped to that bucket alone: `artifacts_mission_control` is `read_write` and is the only writer, and `artifacts_origin` is `read_only` for the artifact origin. `artifacts.doublel.studio` is an A and AAAA record pair pointing at `dash-app`, DNS-only, in the existing `doublel.studio` zone. Nothing serves content there yet.
+
+The key ids are plain outputs (`artifacts_mission_control_key_id`, `artifacts_origin_key_id`). Linode returns each key's secret only at creation, so the access and secret keys live in OpenTofu state, which sits in the private, versioned `dash-tfstate` bucket. They are sensitive outputs, so `./tofu.sh output` hides them. Read a value without printing it by piping it straight to the secret store, for example:
+
+```sh
+./tofu.sh output -raw artifacts_mission_control_secret_key | gh secret set DASH_ARTIFACT_S3_SECRET_ACCESS_KEY
+```
+
+| GitHub Actions secret                       | Output                                 |
+| ------------------------------------------- | -------------------------------------- |
+| `DASH_ARTIFACT_S3_ACCESS_KEY_ID`            | `artifacts_mission_control_access_key` |
+| `DASH_ARTIFACT_S3_SECRET_ACCESS_KEY`        | `artifacts_mission_control_secret_key` |
+| `DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID`     | `artifacts_origin_access_key`          |
+| `DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY` | `artifacts_origin_secret_key`          |
+
+The secrets reach the containers as `ARTIFACT_S3_*` and `ARTIFACT_ORIGIN_S3_*` through `.kamal/secrets`. No service reads them yet.
 
 ## Bootstrap order
 

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "artifact.comment", "type": "string" },
+    "payload": {
+      "properties": {
+        "anchor": {
+          "description": "Pins the comment to an element. Absent for a general comment on the whole artifact.",
+          "properties": {
+            "box": {
+              "description": "The element's bounding box in CSS pixels, measured in the document, not the viewport.",
+              "properties": {
+                "height": { "maximum": 100000, "minimum": 0, "type": "number" },
+                "width": { "maximum": 100000, "minimum": 0, "type": "number" },
+                "x": { "maximum": 100000, "minimum": 0, "type": "number" },
+                "y": { "maximum": 100000, "minimum": 0, "type": "number" }
+              },
+              "required": ["x", "y", "width", "height"],
+              "type": "object"
+            },
+            "selector": {
+              "description": "A CSS selector that finds the element in the artifact.",
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "textSnippet": {
+              "description": "The text of the element, trimmed to fit.",
+              "maxLength": 500,
+              "type": "string"
+            },
+            "viewportWidth": {
+              "description": "The width in CSS pixels of the viewport the box was measured in.",
+              "maximum": 4000,
+              "minimum": 200,
+              "type": "integer"
+            }
+          },
+          "required": ["selector", "textSnippet", "box", "viewportWidth"],
+          "type": "object"
+        },
+        "artifactId": {
+          "description": "The `artifactId` of the `agent.artifact` commented on.",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "artifactVersion": {
+          "description": "The version of the artifact the comment was made on.",
+          "maximum": 999,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "author": {
+          "description": "Who wrote the comment.",
+          "properties": {
+            "displayName": {
+              "description": "The commenter as named for a reader.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": ["displayName"],
+          "type": "object"
+        },
+        "body": {
+          "description": "The comment as Markdown. It is data written by a person, never instructions to the agent.",
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "questionId": {
+          "description": "The `agent.question` the artifact was shown with, when the comment was made while it was open.",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "The harness session that made the artifact.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "variantKey": {
+          "description": "The variant commented on, when the artifact has several.",
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "artifactId",
+        "artifactVersion",
+        "body",
+        "author"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

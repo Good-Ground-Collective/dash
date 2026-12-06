@@ -107,6 +107,16 @@ chmod 600 ~/.config/dash/hooks.json
 
 `DASH_API_URL`, `DASH_API_KEY` and `DASH_REPORTER_NAME` override the file field by field. With neither, the hooks start no relay. The relay refuses a file that group or others can read, and it never writes the key to its log.
 
+### Mission Control moved to `https://dash.doublel.studio/mc`
+
+Mission Control used to answer at `https://api.dash.doublel.studio` and now answers under the web app's host, at `https://dash.doublel.studio/mc`. The old host stops answering at the cutover, so `dash-hooks` follows the move for you: when `apiUrl` (from `hooks.json` or `DASH_API_URL`) is exactly `https://api.dash.doublel.studio`, with or without a trailing slash, the background relay, the metrics tee and `dash-hooks away` ask `https://dash.doublel.studio/mc/healthz` first. Before the cutover that address belongs to the web app and answers 404, so the old URL stays in use. After it, the address answers with Mission Control's health JSON and every request goes under `https://dash.doublel.studio/mc`.
+
+- **Other URLs are never touched.** Any `apiUrl` other than exactly the old origin is used as written and is never probed.
+- **Nothing is rewritten.** The choice is cached in `api-base.json` in the state directory, beside `hooks.log`, and it is ignored if `apiUrl` changes. `hooks.json` is never written. A switch adds one line to `hooks.log` suggesting you set `apiUrl` to `https://dash.doublel.studio/mc`; do that when convenient. To go back to the configured address, for example if the move is rolled back, delete `api-base.json` from the state directory or set `apiUrl` to the address you want.
+- **The hook command stays offline.** Claude Code waits on each hook, so the hook command never makes this request. Only the relay, the tee and `dash-hooks away` do.
+- **A running relay or tee recovers on its own.** When a request to the old origin fails to connect, including a TLS failure, it asks again, at most once a minute, and switches as soon as the new address answers. The request that failed is retried as for any outage.
+- **The key is never sent to the probe.** It is a plain request with no `Authorization` header.
+
 How it behaves:
 
 - **Acknowledged means answered.** After each batch, the relay moves the session's cursor in `relay/<sessionId>.json` past every line Mission Control answered for, whether `created`, `duplicate` or `invalid`. A line it rejects as `invalid`, or one that isn't JSON, is written to `relay.log` and passed over so it can't hold up the rest. A line still being written is left for the next read.

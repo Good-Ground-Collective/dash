@@ -1,7 +1,8 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AwayCommand } from '#src/cli/away-command.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
@@ -46,6 +47,45 @@ class AwayRun {
     return `${run.stdout}${run.stderr}${await state.log()}${await state.relayLog()}`;
   }
 }
+
+describe('dash-hooks away when Mission Control has moved', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('sets presence under the new address when the old origin is configured and the probe succeeds', async () => {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        requested.push(url);
+        return Promise.resolve(
+          url.endsWith('/healthz')
+            ? Response.json({ status: 'ok', checks: {} })
+            : Response.json({ away: true, updatedAt: null }),
+        );
+      }),
+    );
+    vi.stubEnv('DASH_STATE_DIR', state.directory);
+    vi.stubEnv('XDG_CONFIG_HOME', state.directory);
+    vi.stubEnv('DASH_API_URL', 'https://api.dash.doublel.studio/');
+    vi.stubEnv('DASH_API_KEY', FakeIngest.API_KEY);
+    vi.stubEnv('DASH_REPORTER_NAME', FakeIngest.REPORTER);
+    const stdout = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+
+    await AwayCommand.main(['away', 'on']);
+
+    expect(requested).toEqual([
+      'https://dash.doublel.studio/mc/healthz',
+      `https://dash.doublel.studio/mc/api/agents/${FakeIngest.REPORTER}/presence`,
+    ]);
+    expect(stdout).toHaveBeenCalledWith("I'm away: on\n");
+  });
+});
 
 describe('dash-hooks away', () => {
   it("prints Mission Control's current state and refreshes the cache", async () => {

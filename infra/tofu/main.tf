@@ -100,7 +100,7 @@ locals {
     key => one([for ip in host.ipv4 : ip if !cidrcontains("192.168.0.0/16", ip)])
   }
   app_records = merge([
-    for name in ["dash", "api.dash"] : {
+    for name in ["dash", "api.dash", "artifacts"] : {
       "${name}-A" = {
         name    = "${name}.${var.zone_name}"
         type    = "A"
@@ -125,4 +125,30 @@ resource "cloudflare_dns_record" "app" {
   ttl     = 300
   proxied = false
   comment = "Managed by OpenTofu in Good-Ground-Collective/dash"
+}
+
+resource "linode_object_storage_bucket" "artifacts" {
+  label  = "dash-artifacts"
+  region = var.region
+  acl    = "private"
+}
+
+resource "linode_object_storage_key" "artifacts_mission_control" {
+  label = "dash-artifacts-mission-control"
+
+  bucket_access {
+    bucket_name = linode_object_storage_bucket.artifacts.label
+    region      = linode_object_storage_bucket.artifacts.region
+    permissions = "read_write"
+  }
+}
+
+resource "linode_object_storage_key" "artifacts_origin" {
+  label = "dash-artifacts-origin"
+
+  bucket_access {
+    bucket_name = linode_object_storage_bucket.artifacts.label
+    region      = linode_object_storage_bucket.artifacts.region
+    permissions = "read_only"
+  }
 }

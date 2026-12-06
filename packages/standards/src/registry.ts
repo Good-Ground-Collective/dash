@@ -1,6 +1,9 @@
 import { agentAnswer } from '#src/messages/agent/agent-answer.js';
+import { agentArtifact } from '#src/messages/agent/agent-artifact.js';
 import { agentHeartbeat } from '#src/messages/agent/agent-heartbeat.js';
 import { agentQuestion } from '#src/messages/agent/agent-question.js';
+import { artifactComment } from '#src/messages/artifact-comment.js';
+import { artifactStatus } from '#src/messages/artifact-status.js';
 import { benchCommand } from '#src/messages/bench-command.js';
 import { benchCommandResult } from '#src/messages/bench-command-result.js';
 import { benchConfig } from '#src/messages/bench-config.js';
@@ -16,6 +19,9 @@ export const messageRegistry = [
   agentHeartbeat,
   agentQuestion,
   agentAnswer,
+  agentArtifact,
+  artifactComment,
+  artifactStatus,
   benchInfo,
   benchMetrics,
   benchProcesses,

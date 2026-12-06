@@ -8,6 +8,13 @@ export {
   agentAnswerReasons,
 } from '#src/messages/agent/agent-answer.js';
 export {
+  type AgentArtifact,
+  agentArtifact,
+  agentArtifactKinds,
+  agentArtifactMediaTypes,
+  agentArtifactWidths,
+} from '#src/messages/agent/agent-artifact.js';
+export {
   type AgentHeartbeat,
   agentHeartbeat,
   agentHeartbeatStatuses,
@@ -17,6 +24,16 @@ export {
   type AgentQuestion,
   agentQuestion,
 } from '#src/messages/agent/agent-question.js';
+export {
+  type ArtifactComment,
+  artifactComment,
+} from '#src/messages/artifact-comment.js';
+export {
+  type ArtifactStatus,
+  artifactProblemCodes,
+  artifactStatus,
+  artifactStatusStates,
+} from '#src/messages/artifact-status.js';
 export {
   type BenchCommand,
   benchCommand,

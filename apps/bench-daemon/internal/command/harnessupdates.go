@@ -17,7 +17,7 @@ func (d *Daemon) harnessUpdater(bench pairedBench, tracker *activity.Tracker, ou
 		return nil
 	}
 
-	client, err := dash.New(bench.settings.APIURL, d.HTTPClient)
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
 	if err != nil {
 		d.say("Harness updates are off: %v", err)
 		return nil

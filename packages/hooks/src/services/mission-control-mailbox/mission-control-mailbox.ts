@@ -6,6 +6,7 @@ import {
   MissionControlRefusedKeyError,
   MissionControlUnavailableError,
 } from '#src/errors.js';
+import type { ApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import {
   type AnswerAcknowledgement,
   answerAcknowledgementSchema,
@@ -26,6 +27,12 @@ const errorIdentifierSchema = z.string().regex(/^\w{1,64}$/);
 
 const missionControlMailboxPropsSchema = z.object({
   config: z.instanceof(RelayConfig),
+  resolver: z
+    .custom<ApiBaseResolver>()
+    .optional()
+    .describe(
+      'Asked where Mission Control is after a request fails to connect, so a relay running when it moves keeps sending.',
+    ),
   timeoutMs: z.int().positive().default(30_000),
 });
 
@@ -35,13 +42,15 @@ export type MissionControlMailboxProps = z.input<
 
 /** Talks to Mission Control's mailbox, answers and presence routes with the relay's key. */
 export class MissionControlMailbox {
-  private readonly config: RelayConfig;
+  private config: RelayConfig;
+  private readonly resolver: ApiBaseResolver | undefined;
   private readonly timeoutMs: number;
 
   constructor(props: MissionControlMailboxProps) {
     const valid = missionControlMailboxPropsSchema.parse(props);
 
     this.config = valid.config;
+    this.resolver = valid.resolver;
     this.timeoutMs = valid.timeoutMs;
   }
 
@@ -175,6 +184,8 @@ export class MissionControlMailbox {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (cause) {
+      this.config =
+        (await this.resolver?.resolveConfig(this.config)) ?? this.config;
       throw new MissionControlUnavailableError({
         detail: MissionControlMailbox.describe(cause),
         cause,
