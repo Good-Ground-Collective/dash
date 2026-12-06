@@ -26,7 +26,7 @@ const productionEnvWithoutGithub = {
   PROJECTS_TOKEN_SECRET: 'projects-token-secret-that-is-long-enough',
   JIRA_TOKEN_SECRET: 'jira-token-secret-that-is-long-enough-here',
   GITHUB_GUEST_TOKEN_SECRET: 'github-guest-token-secret-long-enough-x',
-  BETTER_AUTH_URL: 'https://api.dash.doublel.studio',
+  BETTER_AUTH_URL: 'https://dash.doublel.studio/mc',
 };
 const webPushEnv = WebPushEnvironmentValues.environment();
 const productionEnv = {
@@ -98,18 +98,16 @@ describe('AppConfig auth settings', () => {
     );
   });
 
-  it('shares secure auth cookies with dash.doublel.studio in production', () => {
+  it('keeps secure auth cookies host-only on the web app host in production', () => {
     const config = new AppConfig(productionEnv);
 
-    expect(config.authCookieDomain).toBe('dash.doublel.studio');
     expect(config.secureCookies).toBe(true);
-    expect(config.authBaseUrl).toBe('https://api.dash.doublel.studio');
+    expect(config.authBaseUrl).toBe('https://dash.doublel.studio/mc');
   });
 
   it('keeps auth cookies host-only and non-secure in development', () => {
     const config = new AppConfig(developmentEnv);
 
-    expect(config.authCookieDomain).toBeUndefined();
     expect(config.secureCookies).toBe(false);
   });
 
@@ -174,26 +172,6 @@ describe('AppConfig auth secret', () => {
     ).toThrow(ConfigError);
   });
 
-  it('rejects a production auth URL outside the cookie domain', () => {
-    expect(
-      () =>
-        new AppConfig({
-          ...productionEnv,
-          BETTER_AUTH_URL: 'https://mission-control.example.com',
-        }),
-    ).toThrow(ConfigError);
-  });
-
-  it('rejects a plain-http auth URL in production', () => {
-    expect(
-      () =>
-        new AppConfig({
-          ...productionEnv,
-          BETTER_AUTH_URL: 'http://api.dash.doublel.studio',
-        }),
-    ).toThrow(ConfigError);
-  });
-
   it('adds the local web origin in development', () => {
     const config = new AppConfig(developmentEnv);
 
@@ -202,6 +180,31 @@ describe('AppConfig auth secret', () => {
       'http://localhost:5173',
     ]);
   });
+});
+
+describe('AppConfig production auth URL', () => {
+  it('keeps the /mc path prefix Mission Control is served under', () => {
+    expect(new AppConfig(productionEnv).authBaseUrl).toBe(
+      'https://dash.doublel.studio/mc',
+    );
+  });
+
+  it.each([
+    'https://api.dash.doublel.studio',
+    'https://mission-control.example.com',
+    'http://dash.doublel.studio/mc',
+    'https://dash.doublel.studio/',
+    'https://dash.doublel.studio/mc/',
+    'https://dash.doublel.studio/mc?x=1',
+    'https://dash.doublel.studio/mc#x',
+  ])(
+    'rejects %s, which is not the web app host over https with an optional path prefix',
+    (authUrl) => {
+      expect(
+        () => new AppConfig({ ...productionEnv, BETTER_AUTH_URL: authUrl }),
+      ).toThrow(ConfigError);
+    },
+  );
 });
 
 describe('AppConfig build', () => {

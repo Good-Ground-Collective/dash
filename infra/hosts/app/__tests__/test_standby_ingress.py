@@ -19,7 +19,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         host = self.headers["Host"].split(":")[0]
         self.server.requests.append((self.server.sni, host, self.path))
-        code, body = self.server.replies[host]
+        code, body = self.server.replies[(host, self.path)]
         self.send_response(code)
         self.send_header("Content-Length", str(len(body)))
         if code == 302:
@@ -46,7 +46,7 @@ class IngressTest(unittest.TestCase):
         config.write_text(
             "[req]\ndistinguished_name=dn\nx509_extensions=extensions\nprompt=no\n"
             "[dn]\nCN=Dash test\n[extensions]\nbasicConstraints=critical,CA:TRUE\n"
-            f"subjectAltName=DNS:{ingress.WEB},DNS:{ingress.API},DNS:{ingress.ARTIFACTS}\n"
+            f"subjectAltName=DNS:{ingress.HOST},DNS:{ingress.ARTIFACTS_HOST}\n"
         )
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -83,22 +83,22 @@ class IngressTest(unittest.TestCase):
 
     def check_all(self):
         real_probe = ingress.probe
-        def local_probe(host, addr):
-            return real_probe(host, addr, self.servers[addr].server_port)
+        def local_probe(route, addr):
+            return real_probe(route, addr, self.servers[addr].server_port)
         output = io.StringIO()
         with patch.object(ingress, "probe", local_probe), contextlib.redirect_stdout(output):
             status = ingress.main(["127.0.0.1", "::1"])
         self.assertEqual(len(output.getvalue().splitlines()), 6)
         return status, output.getvalue()
 
-    def test_both_routes_and_address_families(self):
+    def test_every_route_and_address_family(self):
         status, output = self.check_all()
         self.assertEqual((status, output.count(" OK")), (0, 6))
         for server in self.servers.values():
             self.assertEqual(server.requests, [
-                (ingress.WEB, ingress.WEB, "/healthz"),
-                (ingress.API, ingress.API, "/healthz"),
-                (ingress.ARTIFACTS, ingress.ARTIFACTS, "/healthz"),
+                (ingress.HOST, ingress.HOST, "/healthz"),
+                (ingress.HOST, ingress.HOST, "/mc/healthz"),
+                (ingress.ARTIFACTS_HOST, ingress.ARTIFACTS_HOST, "/healthz"),
             ])
 
     def test_all_results_even_when_routes_misbehave(self):
@@ -126,7 +126,7 @@ class IngressTest(unittest.TestCase):
 
     def test_hostname_and_transport_failure(self):
         address, server = next(iter(self.servers.items()))
-        self.assertIsNotNone(ingress.probe("wrong.example", address, server.server_port))
+        self.assertIsNotNone(ingress.probe(("wrong.example", "/healthz"), address, server.server_port))
         self.assertEqual(server.requests, [])
         with socket.socket() as reserved:
             reserved.bind(("127.0.0.1", 0))

@@ -5,10 +5,14 @@ export interface SessionCookie {
   isPresent(props: { get: (name: string) => string | undefined }): boolean;
 }
 
-/** The Better Auth session cookie Mission Control sets, with or without the `__Secure-` prefix. */
+/**
+ * The Better Auth session cookie Mission Control sets: `__Host-` prefixed where it is secure, which
+ * no other host can set or shadow, and plain in development. The earlier `__Secure-` name is
+ * deliberately absent, so a leftover one is neither a session nor forwarded.
+ */
 export class BetterAuthSessionCookie implements SessionCookie {
   readonly names = [
-    '__Secure-better-auth.session_token',
+    '__Host-better-auth.session_token',
     'better-auth.session_token',
   ];
 

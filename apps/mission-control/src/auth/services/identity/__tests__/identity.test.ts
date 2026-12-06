@@ -21,10 +21,9 @@ const localSettings: IdentitySettings = {
 
 const productionSettings: IdentitySettings = {
   secret,
-  baseUrl: 'https://api.dash.doublel.studio',
+  baseUrl: 'https://dash.doublel.studio/mc',
   webOrigin: 'https://dash.doublel.studio',
   trustedOrigins: ['https://dash.doublel.studio'],
-  cookieDomain: 'dash.doublel.studio',
   secureCookies: true,
 };
 
@@ -68,21 +67,6 @@ describe('BetterAuthIdentity cookies and lifetime', () => {
     vi.useRealTimers();
   });
 
-  it('keeps the production session cookie on dash.doublel.studio, Secure, HttpOnly and SameSite=Lax', async () => {
-    const { identity } = new IdentityFixture({ settings: productionSettings });
-
-    const { sessionToken } = (await identity.auth.$context).authCookies;
-
-    expect(sessionToken.name).toBe('__Secure-better-auth.session_token');
-    expect(sessionToken.attributes).toMatchObject({
-      domain: 'dash.doublel.studio',
-      secure: true,
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 30 * daySeconds,
-    });
-  });
-
   it('keeps the local session cookie host-only and usable over http', async () => {
     const { identity } = new IdentityFixture({ settings: localSettings });
 
@@ -123,6 +107,71 @@ describe('BetterAuthIdentity cookies and lifetime', () => {
       expect.stringContaining('better-auth.session_token='),
     );
     expect(slid?.expiresAt.toISOString()).toBe('2026-02-02T00:00:00.000Z');
+  });
+});
+
+describe('BetterAuthIdentity production cookies', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('names the production session cookie with the __Host- prefix, host-only, Secure, HttpOnly and SameSite=Lax', async () => {
+    const { identity } = new IdentityFixture({ settings: productionSettings });
+
+    const { sessionToken } = (await identity.auth.$context).authCookies;
+
+    expect(sessionToken.name).toBe('__Host-better-auth.session_token');
+    expect(sessionToken.attributes).toMatchObject({
+      secure: true,
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 30 * daySeconds,
+    });
+    expect(sessionToken.attributes.domain).toBeUndefined();
+  });
+
+  it('sends the production session cookie as a raw __Host- Set-Cookie with Secure, Path=/ and no Domain', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const fixture = new IdentityFixture({ settings: productionSettings });
+    const { cookie } = await fixture.signIn();
+
+    vi.setSystemTime(new Date('2026-01-03T00:00:00Z'));
+    const refreshed = await fixture.identity.handle(
+      new Request('https://dash.doublel.studio/api/auth/get-session', {
+        headers: { cookie },
+      }),
+    );
+
+    const [header] = refreshed.headers.getSetCookie();
+    expect(header).toMatch(/^__Host-better-auth\.session_token=/u);
+    expect(header).toContain('; Secure');
+    expect(header).toContain('; Path=/');
+    expect(header).not.toMatch(/domain=/iu);
+    expect(refreshed.headers.getSetCookie()).toHaveLength(1);
+  });
+
+  it('prefixes every cookie it can set with __Host-, so none carries the shadowable name', async () => {
+    const { identity } = new IdentityFixture({ settings: productionSettings });
+
+    const cookies = (await identity.auth.$context).authCookies;
+
+    for (const cookie of Object.values(cookies)) {
+      expect(cookie.name.startsWith('__Host-better-auth.')).toBe(true);
+      expect(cookie.attributes.domain).toBeUndefined();
+    }
+  });
+
+  it('routes /api/auth on the stripped path although its public address carries /mc', async () => {
+    const { identity } = new IdentityFixture({ settings: productionSettings });
+
+    const response = await identity.handle(
+      new Request('https://dash.doublel.studio/api/auth/get-session'),
+    );
+
+    expect(response.status).toBe(200);
+    expect(identity.baseUrl).toBe('https://dash.doublel.studio/mc');
   });
 });
 
