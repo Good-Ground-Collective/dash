@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -7,11 +7,14 @@ import type {
   ArtifactLinks,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusKey,
+  ArtifactStatusRecord,
   ArtifactVariant,
   ArtifactVersionRecord,
   ArtifactWidth,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
+import { ArtifactStatuses } from '#src/artifacts/repositories/artifacts/artifact-statuses.ts';
 import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -79,6 +82,20 @@ export interface Artifacts {
     versionId: string;
     problems: ArtifactProblem[];
   }): Promise<SettleVersionResult>;
+  /** The verdicts on the principal's settled versions that have not been delivered, oldest first and at most `limit`. It changes nothing, so a verdict not acknowledged comes back on the next call. */
+  undeliveredStatuses(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactStatusRecord[]>;
+  /** The keys of every verdict on the principal's settled versions that has not been delivered, with no limit, so a verdict can be found by the envelope id made from its key. It changes nothing. */
+  undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]>;
+  /** Marks the verdicts on the principal's settled versions among `versionIds` as delivered, and answers the ids it marked. A version that is not the principal's, is pending, or was delivered already is left out. */
+  markStatusesDelivered(props: {
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]>;
   /** The artifacts made for a question, oldest first. */
   forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]>;
   /** The artifacts made for any of the questions, each with its versions, oldest first. */
@@ -173,6 +190,53 @@ export class DrizzleArtifacts implements Artifacts {
       versionId: props.versionId,
       set: { status: 'rejected', problems: props.problems },
     });
+  }
+
+  async undeliveredStatuses(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactStatusRecord[]> {
+    return ArtifactStatuses.undelivered({
+      executor: this.database.orm,
+      ...props,
+    });
+  }
+
+  async undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]> {
+    return ArtifactStatuses.undeliveredKeys({
+      executor: this.database.orm,
+      ...props,
+    });
+  }
+
+  async markStatusesDelivered(props: {
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]> {
+    if (props.versionIds.length === 0) {
+      return [];
+    }
+    const delivered = await this.database.orm
+      .update(artifactVersionTable)
+      .set({ statusDeliveredAt: new Date() })
+      .where(
+        and(
+          inArray(artifactVersionTable.id, props.versionIds),
+          ne(artifactVersionTable.status, 'pending'),
+          isNull(artifactVersionTable.statusDeliveredAt),
+          inArray(
+            artifactVersionTable.artifactId,
+            this.database.orm
+              .select({ id: artifactTable.id })
+              .from(artifactTable)
+              .where(eq(artifactTable.serviceProfileId, props.principalId)),
+          ),
+        ),
+      )
+      .returning({ id: artifactVersionTable.id });
+    return delivered.map(({ id }) => id);
   }
 
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
