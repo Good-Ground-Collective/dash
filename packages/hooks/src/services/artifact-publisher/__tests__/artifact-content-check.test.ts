@@ -81,6 +81,49 @@ describe('ArtifactContentCheck.load accepts', () => {
   });
 });
 
+describe('ArtifactContentCheck.load viewport meta', () => {
+  it.each([
+    ['double-quoted', '<meta name="viewport" content="width=device-width">'],
+    ['single-quoted', "<meta name='viewport' content='width=device-width'>"],
+    ['unquoted', '<meta name=viewport content=width=device-width>'],
+    ['after other attributes', '<META content="x" id="v" NAME = "Viewport" />'],
+  ])('HTML with a %s viewport meta name', async (_name, meta) => {
+    const content = await ArtifactContentCheck.load({
+      file: await scratch.file('v.html', `<head>${meta}</head>`),
+      kind: 'html',
+    });
+
+    expect(content.mediaType).toBe('text/html');
+  });
+
+  it.each([
+    [
+      'HTML whose viewport meta is commented out',
+      'c.html',
+      Buffer.from('<!-- <meta name="viewport" content="x"> --><p>hi'),
+    ],
+    [
+      'HTML with a data-name viewport meta',
+      'd.html',
+      Buffer.from('<meta data-name="viewport" content="x">'),
+    ],
+    [
+      'HTML with a viewport-extra meta name',
+      'e.html',
+      Buffer.from('<meta name="viewport-extra" content="x">'),
+    ],
+  ] as const)('rejects %s', async (_name, name, content) => {
+    await expect(
+      ArtifactContentCheck.load({
+        file: await scratch.file(name, content),
+        kind: 'html',
+      }),
+    ).rejects.toThrow(
+      expect.objectContaining({ message: expect.stringContaining('viewport') }),
+    );
+  });
+});
+
 describe('ArtifactContentCheck.load rejects', () => {
   it.each([
     ['a file that is missing', 'nope.html', undefined, 'html', 'not a file'],

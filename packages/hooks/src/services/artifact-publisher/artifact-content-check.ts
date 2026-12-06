@@ -19,7 +19,10 @@ export interface ArtifactContent {
   mediaType: MediaType;
 }
 
-const viewportMeta = /<meta\b[^>]*\bname\s*=\s*["']?viewport\b/iu;
+const htmlComment = /<!--[\s\S]*?-->/gu;
+
+const viewportMeta =
+  /<meta\b[^>]*?\sname\s*=\s*(?:"viewport"|'viewport'|viewport(?=[\s/>]))/iu;
 
 const svgRoot =
   /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE\s+svg\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>/]/iu;
@@ -74,7 +77,7 @@ export class ArtifactContentCheck {
     const text = ArtifactContentCheck.text({ file, bytes });
 
     if (kind === 'html') {
-      if (!viewportMeta.test(text)) {
+      if (!viewportMeta.test(text.replace(htmlComment, ''))) {
         throw new ArtifactContentError({
           file,
           detail:
