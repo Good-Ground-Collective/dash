@@ -1,0 +1,66 @@
+import {
+  type MissionStatus,
+  missionScopeKinds,
+} from '@good-ground-collective/agentic-communication-standards';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+
+/**
+ * The latest `mission.status` snapshot for each owner, repository and scope, so the Objective
+ * page can show where a mission stands. Only the newest report by `emitted_at` is kept; history
+ * is not. It is deleted with the person who owns it or the service account that reported it.
+ *
+ * `message` is the whole envelope. `repository` is `owner/name`, or an empty string when the
+ * report named none, so the unique index holds for those too. There is no foreign key to the
+ * objectives: they are replaced on every sync and hold tracker ids, so a reader matches the
+ * objective by repository and scope when it reads.
+ */
+export const missionStatusTable = pgTable(
+  'mission_status',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => userTable.id, { onDelete: 'cascade' }),
+    reportedBy: uuid('reported_by')
+      .notNull()
+      .references(() => serviceProfileTable.principalId, {
+        onDelete: 'cascade',
+      }),
+    repository: text('repository').notNull().default(''),
+    scopeKind: text('scope_kind', { enum: missionScopeKinds }).notNull(),
+    scopeId: text('scope_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    harness: text('harness').notNull(),
+    message: jsonb('message').$type<MissionStatus>().notNull(),
+    emittedAt: timestamp('emitted_at', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('mission_status_scope_idx').on(
+      table.ownerUserId,
+      table.repository,
+      table.scopeKind,
+      table.scopeId,
+    ),
+    index('mission_status_reported_by_idx').on(table.reportedBy),
+    check(
+      'mission_status_scope_kind_check',
+      sql`${table.scopeKind} in ('epic', 'initiative')`,
+    ),
+  ],
+);

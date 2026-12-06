@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -164,6 +164,7 @@ export class AskScenario {
     });
   }
 
+  /** Writes the answer the way Dash does, a temp dot-file and then a rename, so the hook never reads half of it. */
   async answerWith(
     questionId: string,
     answers: EnvelopeEntry[],
@@ -173,8 +174,12 @@ export class AskScenario {
     const file = mailbox.answerFile(questionId);
 
     await mkdir(mailbox.inboxDirectory, { recursive: true });
+    const temporary = path.join(
+      mailbox.inboxDirectory,
+      `.${path.basename(file)}.tmp`,
+    );
     await writeFile(
-      file,
+      temporary,
       JSON.stringify({
         schemaVersion: '1.0',
         kind: 'agent.answer',
@@ -189,6 +194,7 @@ export class AskScenario {
         },
       }),
     );
+    await rename(temporary, file);
 
     return file;
   }

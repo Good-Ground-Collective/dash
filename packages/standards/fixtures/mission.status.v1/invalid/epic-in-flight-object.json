@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "5a2e8c1b-7d4f-4e96-a3b0-6c1d9f2e8a47",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "initiative",
+      "id": "4"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "initiative",
+        "id": "4",
+        "title": "Dash v1.5"
+      },
+      "epicInFlight": {
+        "id": "662"
+      },
+      "complete": false,
+      "next": ["start"],
+      "counts": {
+        "startable": 1,
+        "inFlight": 0,
+        "mergeable": 0,
+        "awaitingHuman": 0,
+        "blocked": 1,
+        "done": 0
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "669",
+            "title": "Add artifact.comment",
+            "status": "todo",
+            "epicId": "662"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "deps-done",
+              "detail": "Every blocker is done."
+            }
+          ]
+        }
+      ],
+      "inFlight": [],
+      "mergeable": [],
+      "awaitingHuman": [],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "701",
+            "title": "Later epic ticket",
+            "status": "todo",
+            "epicId": "700"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "epic-not-in-flight",
+              "detail": "Epic 700 is not in flight."
+            }
+          ]
+        }
+      ],
+      "done": [],
+      "cycles": [["801", "802"]],
+      "crossEpicEdges": [
+        {
+          "ticket": "701",
+          "ticketEpic": "700",
+          "blockedBy": "669",
+          "blockerEpic": "662",
+          "justification": null
+        }
+      ],
+      "warnings": ["Ticket 900 is not in any epic."]
+    }
+  }
+}

@@ -1,0 +1,101 @@
+import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
+import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type {
+  MissionStatusKey,
+  MissionStatusRecord,
+  MissionStatusUpsertResult,
+} from '#src/missions/contracts/mission-status-record.ts';
+import { MissionStatusKeys } from '#src/missions/repositories/mission-statuses/mission-status-keys.ts';
+import { MissionStatusRows } from '#src/missions/repositories/mission-statuses/mission-status-rows.ts';
+import { missionStatusTable } from '#src/missions/repositories/mission-statuses/mission-statuses-table.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
+
+const drizzleMissionStatusRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+export interface MissionStatusRepository {
+  /** Keeps `message` as the owner's latest snapshot for its repository and scope when none is kept yet or the kept one was emitted earlier. A report emitted at the same time or earlier changes nothing. Runs on `transaction` when given. */
+  upsert(props: {
+    ownerUserId: string;
+    principalId: string;
+    message: MissionStatus;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<MissionStatusUpsertResult>;
+  /** The kept snapshot, or `null` when there is none. */
+  find(key: MissionStatusKey): Promise<MissionStatusRecord | null>;
+}
+
+export class DrizzleMissionStatusRepository implements MissionStatusRepository {
+  private readonly database: Database;
+
+  constructor(
+    props: z.input<typeof drizzleMissionStatusRepositoryPropsSchema>,
+  ) {
+    this.database =
+      drizzleMissionStatusRepositoryPropsSchema.parse(props).database;
+  }
+
+  async upsert(props: {
+    ownerUserId: string;
+    principalId: string;
+    message: MissionStatus;
+    transaction?: DatabaseExecutor | undefined;
+  }): Promise<MissionStatusUpsertResult> {
+    const executor = props.transaction ?? this.database.orm;
+    const { message } = props;
+    const key = MissionStatusKeys.of(props);
+    const [stored] = await executor
+      .insert(missionStatusTable)
+      .values({
+        ...key,
+        reportedBy: props.principalId,
+        sessionId: message.payload.sessionId,
+        harness: message.payload.harness,
+        message,
+        emittedAt: new Date(message.emittedAt),
+      })
+      .onConflictDoUpdate({
+        target: [
+          missionStatusTable.ownerUserId,
+          missionStatusTable.repository,
+          missionStatusTable.scopeKind,
+          missionStatusTable.scopeId,
+        ],
+        set: {
+          reportedBy: sql`excluded.reported_by`,
+          sessionId: sql`excluded.session_id`,
+          harness: sql`excluded.harness`,
+          message: sql`excluded.message`,
+          emittedAt: sql`excluded.emitted_at`,
+          receivedAt: sql`now()`,
+        },
+        setWhere: sql`${missionStatusTable.emittedAt} < excluded.emitted_at`,
+      })
+      .returning();
+    return stored === undefined
+      ? { kind: 'unchanged' }
+      : { kind: 'stored', status: MissionStatusRows.record(stored) };
+  }
+
+  async find(key: MissionStatusKey): Promise<MissionStatusRecord | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(missionStatusTable)
+      .where(
+        and(
+          eq(missionStatusTable.ownerUserId, key.ownerUserId),
+          eq(missionStatusTable.repository, key.repository),
+          eq(missionStatusTable.scopeKind, key.scopeKind),
+          eq(missionStatusTable.scopeId, key.scopeId),
+        ),
+      )
+      .limit(1);
+    return row === undefined ? null : MissionStatusRows.record(row);
+  }
+}

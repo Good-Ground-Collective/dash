@@ -127,13 +127,6 @@ func (j *AgentAnswerV1PayloadAnswersElem) UnmarshalJSON(value []byte) error {
 	if len(plain.Selected) > 4 {
 		return fmt.Errorf("field %s length: must be <= %d", "selected", 4)
 	}
-	for _, label := range plain.Selected {
-		if n := utf8.RuneCountInString(label); n < 1 {
-			return fmt.Errorf("field %s item length: must be >= %d", "selected", 1)
-		} else if n > 200 {
-			return fmt.Errorf("field %s item length: must be <= %d", "selected", 200)
-		}
-	}
 	*j = AgentAnswerV1PayloadAnswersElem(plain)
 	return nil
 }
@@ -244,6 +237,9 @@ func (j *AgentAnswerV1Payload) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentAnswerV1) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentAnswerV1, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

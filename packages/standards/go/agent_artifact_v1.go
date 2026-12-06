@@ -356,11 +356,6 @@ func (j *AgentArtifactV1Payload) UnmarshalJSON(value []byte) error {
 	if len(plain.Addresses) > 50 {
 		return fmt.Errorf("field %s length: must be <= %d", "addresses", 50)
 	}
-	for _, address := range plain.Addresses {
-		if matched, _ := regexp.MatchString(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`, address); !matched {
-			return fmt.Errorf("field %s item pattern match: must match %s", "addresses", `^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
-		}
-	}
 	if plain.AgentID != nil && utf8.RuneCountInString(string(*plain.AgentID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "agentId", 1)
 	}
@@ -406,6 +401,9 @@ func (j *AgentArtifactV1Payload) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentArtifactV1) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentArtifactV1, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

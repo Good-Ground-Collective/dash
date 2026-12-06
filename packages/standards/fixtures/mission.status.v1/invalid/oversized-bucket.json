@@ -1,0 +1,2591 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "4e8a1c7d-2b6f-4d93-9a15-7c0e3f5b8d21",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "epic",
+      "id": "352"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "epic",
+        "id": "352",
+        "title": "Mission status"
+      },
+      "epicInFlight": "352",
+      "complete": false,
+      "next": ["start", "merge", "remediate"],
+      "counts": {
+        "startable": 1,
+        "inFlight": 1,
+        "mergeable": 1,
+        "awaitingHuman": 1,
+        "blocked": 2,
+        "done": 3
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "1000",
+            "title": "Ticket 0",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1001",
+            "title": "Ticket 1",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1002",
+            "title": "Ticket 2",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1003",
+            "title": "Ticket 3",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1004",
+            "title": "Ticket 4",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1005",
+            "title": "Ticket 5",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1006",
+            "title": "Ticket 6",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1007",
+            "title": "Ticket 7",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1008",
+            "title": "Ticket 8",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1009",
+            "title": "Ticket 9",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1010",
+            "title": "Ticket 10",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1011",
+            "title": "Ticket 11",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1012",
+            "title": "Ticket 12",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1013",
+            "title": "Ticket 13",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1014",
+            "title": "Ticket 14",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1015",
+            "title": "Ticket 15",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1016",
+            "title": "Ticket 16",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1017",
+            "title": "Ticket 17",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1018",
+            "title": "Ticket 18",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1019",
+            "title": "Ticket 19",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1020",
+            "title": "Ticket 20",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1021",
+            "title": "Ticket 21",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1022",
+            "title": "Ticket 22",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1023",
+            "title": "Ticket 23",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1024",
+            "title": "Ticket 24",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1025",
+            "title": "Ticket 25",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1026",
+            "title": "Ticket 26",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1027",
+            "title": "Ticket 27",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1028",
+            "title": "Ticket 28",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1029",
+            "title": "Ticket 29",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1030",
+            "title": "Ticket 30",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1031",
+            "title": "Ticket 31",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1032",
+            "title": "Ticket 32",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1033",
+            "title": "Ticket 33",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1034",
+            "title": "Ticket 34",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1035",
+            "title": "Ticket 35",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1036",
+            "title": "Ticket 36",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1037",
+            "title": "Ticket 37",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1038",
+            "title": "Ticket 38",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1039",
+            "title": "Ticket 39",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1040",
+            "title": "Ticket 40",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1041",
+            "title": "Ticket 41",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1042",
+            "title": "Ticket 42",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1043",
+            "title": "Ticket 43",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1044",
+            "title": "Ticket 44",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1045",
+            "title": "Ticket 45",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1046",
+            "title": "Ticket 46",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1047",
+            "title": "Ticket 47",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1048",
+            "title": "Ticket 48",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1049",
+            "title": "Ticket 49",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1050",
+            "title": "Ticket 50",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1051",
+            "title": "Ticket 51",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1052",
+            "title": "Ticket 52",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1053",
+            "title": "Ticket 53",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1054",
+            "title": "Ticket 54",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1055",
+            "title": "Ticket 55",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1056",
+            "title": "Ticket 56",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1057",
+            "title": "Ticket 57",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1058",
+            "title": "Ticket 58",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1059",
+            "title": "Ticket 59",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1060",
+            "title": "Ticket 60",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1061",
+            "title": "Ticket 61",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1062",
+            "title": "Ticket 62",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1063",
+            "title": "Ticket 63",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1064",
+            "title": "Ticket 64",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1065",
+            "title": "Ticket 65",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1066",
+            "title": "Ticket 66",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1067",
+            "title": "Ticket 67",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1068",
+            "title": "Ticket 68",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1069",
+            "title": "Ticket 69",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1070",
+            "title": "Ticket 70",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1071",
+            "title": "Ticket 71",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1072",
+            "title": "Ticket 72",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1073",
+            "title": "Ticket 73",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1074",
+            "title": "Ticket 74",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1075",
+            "title": "Ticket 75",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1076",
+            "title": "Ticket 76",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1077",
+            "title": "Ticket 77",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1078",
+            "title": "Ticket 78",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1079",
+            "title": "Ticket 79",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1080",
+            "title": "Ticket 80",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1081",
+            "title": "Ticket 81",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1082",
+            "title": "Ticket 82",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1083",
+            "title": "Ticket 83",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1084",
+            "title": "Ticket 84",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1085",
+            "title": "Ticket 85",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1086",
+            "title": "Ticket 86",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1087",
+            "title": "Ticket 87",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1088",
+            "title": "Ticket 88",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1089",
+            "title": "Ticket 89",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1090",
+            "title": "Ticket 90",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1091",
+            "title": "Ticket 91",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1092",
+            "title": "Ticket 92",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1093",
+            "title": "Ticket 93",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1094",
+            "title": "Ticket 94",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1095",
+            "title": "Ticket 95",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1096",
+            "title": "Ticket 96",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1097",
+            "title": "Ticket 97",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1098",
+            "title": "Ticket 98",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1099",
+            "title": "Ticket 99",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1100",
+            "title": "Ticket 100",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1101",
+            "title": "Ticket 101",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1102",
+            "title": "Ticket 102",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1103",
+            "title": "Ticket 103",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1104",
+            "title": "Ticket 104",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1105",
+            "title": "Ticket 105",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1106",
+            "title": "Ticket 106",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1107",
+            "title": "Ticket 107",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1108",
+            "title": "Ticket 108",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1109",
+            "title": "Ticket 109",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1110",
+            "title": "Ticket 110",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1111",
+            "title": "Ticket 111",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1112",
+            "title": "Ticket 112",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1113",
+            "title": "Ticket 113",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1114",
+            "title": "Ticket 114",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1115",
+            "title": "Ticket 115",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1116",
+            "title": "Ticket 116",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1117",
+            "title": "Ticket 117",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1118",
+            "title": "Ticket 118",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1119",
+            "title": "Ticket 119",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1120",
+            "title": "Ticket 120",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1121",
+            "title": "Ticket 121",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1122",
+            "title": "Ticket 122",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1123",
+            "title": "Ticket 123",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1124",
+            "title": "Ticket 124",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1125",
+            "title": "Ticket 125",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1126",
+            "title": "Ticket 126",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1127",
+            "title": "Ticket 127",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1128",
+            "title": "Ticket 128",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1129",
+            "title": "Ticket 129",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1130",
+            "title": "Ticket 130",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1131",
+            "title": "Ticket 131",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1132",
+            "title": "Ticket 132",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1133",
+            "title": "Ticket 133",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1134",
+            "title": "Ticket 134",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1135",
+            "title": "Ticket 135",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1136",
+            "title": "Ticket 136",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1137",
+            "title": "Ticket 137",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1138",
+            "title": "Ticket 138",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1139",
+            "title": "Ticket 139",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1140",
+            "title": "Ticket 140",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1141",
+            "title": "Ticket 141",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1142",
+            "title": "Ticket 142",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1143",
+            "title": "Ticket 143",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1144",
+            "title": "Ticket 144",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1145",
+            "title": "Ticket 145",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1146",
+            "title": "Ticket 146",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1147",
+            "title": "Ticket 147",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1148",
+            "title": "Ticket 148",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1149",
+            "title": "Ticket 149",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1150",
+            "title": "Ticket 150",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1151",
+            "title": "Ticket 151",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1152",
+            "title": "Ticket 152",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1153",
+            "title": "Ticket 153",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1154",
+            "title": "Ticket 154",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1155",
+            "title": "Ticket 155",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1156",
+            "title": "Ticket 156",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1157",
+            "title": "Ticket 157",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1158",
+            "title": "Ticket 158",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1159",
+            "title": "Ticket 159",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1160",
+            "title": "Ticket 160",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1161",
+            "title": "Ticket 161",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1162",
+            "title": "Ticket 162",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1163",
+            "title": "Ticket 163",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1164",
+            "title": "Ticket 164",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1165",
+            "title": "Ticket 165",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1166",
+            "title": "Ticket 166",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1167",
+            "title": "Ticket 167",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1168",
+            "title": "Ticket 168",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1169",
+            "title": "Ticket 169",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1170",
+            "title": "Ticket 170",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1171",
+            "title": "Ticket 171",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1172",
+            "title": "Ticket 172",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1173",
+            "title": "Ticket 173",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1174",
+            "title": "Ticket 174",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1175",
+            "title": "Ticket 175",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1176",
+            "title": "Ticket 176",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1177",
+            "title": "Ticket 177",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1178",
+            "title": "Ticket 178",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1179",
+            "title": "Ticket 179",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1180",
+            "title": "Ticket 180",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1181",
+            "title": "Ticket 181",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1182",
+            "title": "Ticket 182",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1183",
+            "title": "Ticket 183",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1184",
+            "title": "Ticket 184",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1185",
+            "title": "Ticket 185",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1186",
+            "title": "Ticket 186",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1187",
+            "title": "Ticket 187",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1188",
+            "title": "Ticket 188",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1189",
+            "title": "Ticket 189",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1190",
+            "title": "Ticket 190",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1191",
+            "title": "Ticket 191",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1192",
+            "title": "Ticket 192",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1193",
+            "title": "Ticket 193",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1194",
+            "title": "Ticket 194",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1195",
+            "title": "Ticket 195",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1196",
+            "title": "Ticket 196",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1197",
+            "title": "Ticket 197",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1198",
+            "title": "Ticket 198",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1199",
+            "title": "Ticket 199",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "1200",
+            "title": "Ticket 200",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": []
+        }
+      ],
+      "inFlight": [
+        {
+          "ticket": {
+            "id": "363",
+            "title": "Fix the planner",
+            "status": "in-progress",
+            "epicId": "352"
+          },
+          "wave": 1,
+          "action": "remediate",
+          "pr": {
+            "number": 413,
+            "url": "https://github.com/example/widgets/pull/412",
+            "state": "open",
+            "isDraft": true,
+            "headSha": "abc123def4567890abc123def4567890abc12345",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "checks-failing",
+              "detail": "The lint job failed."
+            }
+          ]
+        }
+      ],
+      "mergeable": [
+        {
+          "ticket": {
+            "id": "361",
+            "title": "Normalize ticket status",
+            "status": "in-review",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "merge",
+          "pr": {
+            "number": 412,
+            "url": "https://github.com/example/widgets/pull/412",
+            "state": "open",
+            "isDraft": false,
+            "headSha": "abc123def4567890abc123def4567890abc12345",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "policy-ready",
+              "detail": "Approved and green."
+            }
+          ]
+        }
+      ],
+      "awaitingHuman": [
+        {
+          "ticket": {
+            "id": "364",
+            "title": "Choose the layout",
+            "status": "in-review",
+            "epicId": "352"
+          },
+          "wave": 2,
+          "action": "human",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "needs-decision",
+              "detail": "A person has to pick."
+            }
+          ]
+        }
+      ],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "365",
+            "title": "Ship it",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 3,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "blocked-by",
+              "detail": "Waiting on 362."
+            }
+          ]
+        },
+        {
+          "ticket": {
+            "id": "366",
+            "title": "Document it",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 3,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        }
+      ],
+      "done": [
+        {
+          "ticket": {
+            "id": "358",
+            "title": "Done ticket 1",
+            "status": "done",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "359",
+            "title": "Done ticket 2",
+            "status": "done",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        },
+        {
+          "ticket": {
+            "id": "360",
+            "title": "Done ticket 3",
+            "status": "done",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": []
+        }
+      ],
+      "cycles": [],
+      "crossEpicEdges": [],
+      "warnings": []
+    }
+  }
+}
