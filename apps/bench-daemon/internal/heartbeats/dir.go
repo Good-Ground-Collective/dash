@@ -61,6 +61,10 @@ func (d Dir) AwayCache() string { return filepath.Join(d.Root, "away.json") }
 // is not yet written or acknowledged. The Node relay keeps the same file.
 func (d Dir) OpenQuestions() string { return filepath.Join(d.Root, "relay-open-questions.json") }
 
+// Missions holds one file per session naming the mission scope it runs, which
+// the hooks write and a forwarder reads to know what to report on.
+func (d Dir) Missions() string { return filepath.Join(d.Root, "missions") }
+
 func (d Dir) outboxFile(stem string) string {
 	return filepath.Join(d.Outbox(), stem+".jsonl")
 }
