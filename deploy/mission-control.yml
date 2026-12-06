@@ -9,7 +9,8 @@ servers:
 proxy:
   host: dash.doublel.studio
   path_prefix: /mc
-  ssl: true
+  ssl: false
+  forward_headers: false
   app_port: 3000
   healthcheck:
     path: /healthz
