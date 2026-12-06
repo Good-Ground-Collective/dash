@@ -160,7 +160,7 @@ describe('VisitorContext server-side fetches to Mission Control on the app origi
     expect(network.sent[0]?.headers.get('origin')).toBe(appOrigin);
   });
 
-  it('adds no Origin to a same-origin read, and leaves the app own routes to SvelteKit', async () => {
+  it('sends Origin on a same-origin read too, and leaves the app own routes to SvelteKit', async () => {
     const network = new Network();
     const internal = new Network();
     const context = new CookieVisitorContext({
@@ -181,11 +181,36 @@ describe('VisitorContext server-side fetches to Mission Control on the app origi
       fetch: internal.fetch,
     });
 
-    expect(network.sent[0]?.headers.get('origin')).toBeNull();
+    expect(network.sent[0]?.headers.get('origin')).toBe(appOrigin);
     expect(internal.sent.map((request) => request.url)).toEqual([
       `${appOrigin}/settings`,
     ]);
   });
+});
+
+describe('VisitorContext Origin on every Mission Control request', () => {
+  it.each(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])(
+    'sets the app origin on a cross-origin %s',
+    async (method) => {
+      const sent: Request[] = [];
+      const context = new CookieVisitorContext({
+        apiBaseUrl: 'https://api.example.test',
+        network: async (input) => {
+          sent.push(new Request(input));
+          return new Response(null, { status: 204 });
+        },
+      });
+
+      await context.fetchAsVisitor({
+        request: new Request('https://api.example.test/api/x', { method }),
+        browserCookie: null,
+        appOrigin: 'https://web.example.test',
+        fetch: async () => new Response(null),
+      });
+
+      expect(sent[0]?.headers.get('origin')).toBe('https://web.example.test');
+    },
+  );
 });
 
 describe('VisitorContext server-side fetches', () => {
