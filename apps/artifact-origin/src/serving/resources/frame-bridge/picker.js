@@ -171,22 +171,11 @@ function dashArtifactPicker(config) {
     return Math.hypot(at.x - box.x, at.y - box.y);
   }
 
-  // A path cut to fit 1000 characters can match more than one element, so of those whose text still matches, take the one nearest where the anchor was picked.
-  function findBySelector(anchor) {
-    let found;
-    try {
-      found = Array.from(document.querySelectorAll(anchor.selector));
-    } catch {
-      return null;
-    }
-    const matches = found.filter(
-      (element) =>
-        element !== overlay && textMatches(element, anchor.textSnippet),
-    );
+  function nearestTo(elements, box) {
     let nearest = null;
     let nearestDistance = Infinity;
-    for (const element of matches) {
-      const distance = distanceTo(element, anchor.box);
+    for (const element of elements) {
+      const distance = distanceTo(element, box);
       if (distance < nearestDistance) {
         nearest = element;
         nearestDistance = distance;
@@ -195,7 +184,26 @@ function dashArtifactPicker(config) {
     return nearest;
   }
 
-  function findByText(snippet) {
+  // A path cut to fit 1000 characters can match more than one element, so of those whose text still matches, take the one nearest where the anchor was picked.
+  function findBySelector(anchor) {
+    let found;
+    try {
+      found = Array.from(document.querySelectorAll(anchor.selector));
+    } catch {
+      return null;
+    }
+    return nearestTo(
+      found.filter(
+        (element) =>
+          element !== overlay && textMatches(element, anchor.textSnippet),
+      ),
+      anchor.box,
+    );
+  }
+
+  // Of the innermost elements whose text is the snippet, such as two "Save" buttons, take the one nearest where the anchor was picked.
+  function findByText(anchor) {
+    const snippet = anchor.textSnippet;
     if (snippet === '') {
       return null;
     }
@@ -207,18 +215,19 @@ function dashArtifactPicker(config) {
         (element.textContent || '').length >= snippet.length &&
         textOf(element) === snippet,
     );
-    return (
-      candidates.find(
+    return nearestTo(
+      candidates.filter(
         (candidate) =>
           !candidates.some(
             (other) => other !== candidate && candidate.contains(other),
           ),
-      ) || null
+      ),
+      anchor.box,
     );
   }
 
   function resolve(anchor) {
-    return findBySelector(anchor) || findByText(anchor.textSnippet);
+    return findBySelector(anchor) || findByText(anchor);
   }
 
   function isAnchor(value) {
@@ -292,7 +301,11 @@ function dashArtifactPicker(config) {
   }
 
   function isShown(element) {
-    return element.isConnected && element.getClientRects().length > 0;
+    return (
+      element.isConnected &&
+      element.getClientRects().length > 0 &&
+      window.getComputedStyle(element).visibility === 'visible'
+    );
   }
 
   function layout() {

@@ -85,3 +85,68 @@ describe('the text snippet of a picked element', () => {
     expect((await session.picked('p')).textSnippet).toBe('a'.repeat(499));
   });
 });
+
+describe('pins out of view', () => {
+  it('hides a pin whose element scrolled out of the frame or out of a clipping container', async () => {
+    const { framed } = session;
+    framed.run(`
+      const title = document.querySelector('#title');
+      title.getClientRects = () => [{}];
+      window.titleTop = 100;
+      title.getBoundingClientRect = () => ({ left: 10, right: 210, top: window.titleTop, width: 200, height: 30 });
+      const main = document.querySelector('main');
+      main.getBoundingClientRect = () => ({ left: 0, right: 400, top: 50, width: 400, height: 200 });
+    `);
+    await session.resolved([
+      PickerSession.pin({
+        number: 1,
+        selector: '#title',
+        textSnippet: 'Quarterly plan',
+      }),
+    ]);
+    const display = () =>
+      framed.run(
+        "document.querySelector('dash-frame-overlay').shadowRoot.querySelector('.pin').style.display",
+      );
+    expect(display()).toBe('block');
+
+    framed.run(
+      "window.titleTop = -100; window.dispatchEvent(new Event('scroll'))",
+    );
+    await framed.settled();
+    expect(display()).toBe('none');
+
+    framed.run(
+      "window.titleTop = 300; document.querySelector('main').style.overflow = 'auto'; window.dispatchEvent(new Event('scroll'))",
+    );
+    await framed.settled();
+    expect(display()).toBe('none');
+  });
+
+  it('hides a pin whose element or its container is visibility hidden', async () => {
+    const { framed } = session;
+    framed.run(`
+      const title = document.querySelector('#title');
+      title.getClientRects = () => [{}];
+      title.getBoundingClientRect = () => ({ left: 10, right: 210, top: 100, width: 200, height: 30 });
+    `);
+    await session.resolved([
+      PickerSession.pin({
+        number: 1,
+        selector: '#title',
+        textSnippet: 'Quarterly plan',
+      }),
+    ]);
+
+    framed.run(
+      "document.querySelector('main').style.visibility = 'hidden'; window.dispatchEvent(new Event('scroll'))",
+    );
+    await framed.settled();
+
+    expect(
+      framed.run(
+        "document.querySelector('dash-frame-overlay').shadowRoot.querySelector('.pin').style.display",
+      ),
+    ).toBe('none');
+  });
+});

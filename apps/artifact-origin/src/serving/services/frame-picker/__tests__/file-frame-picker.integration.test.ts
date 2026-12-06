@@ -237,41 +237,32 @@ describe('following the page', () => {
   });
 });
 
-describe('pins out of view', () => {
-  it('hides a pin whose element scrolled out of the frame or out of a clipping container', async () => {
+describe('repeated text', () => {
+  it('attaches by text to the element nearest the picked box when the selector no longer matches', async () => {
     const { framed } = session;
+    framed.setBody('<button>Save</button><button>Save</button>');
     framed.run(`
-      const title = document.querySelector('#title');
-      title.getClientRects = () => [{}];
-      window.titleTop = 100;
-      title.getBoundingClientRect = () => ({ left: 10, right: 210, top: window.titleTop, width: 200, height: 30 });
-      const main = document.querySelector('main');
-      main.getBoundingClientRect = () => ({ left: 0, right: 400, top: 50, width: 400, height: 200 });
+      document.querySelectorAll('button').forEach((button, index) => {
+        button.getClientRects = () => [{}];
+        button.getBoundingClientRect = () => ({ left: 0, right: 80, top: 100 + index * 400, width: 80, height: 20 });
+      });
     `);
-    await session.resolved([
-      PickerSession.pin({
-        number: 1,
-        selector: '#title',
-        textSnippet: 'Quarterly plan',
-      }),
-    ]);
-    const display = () =>
+    const anchor = {
+      selector: '#gone',
+      textSnippet: 'Save',
+      box: { x: 0, y: 500, width: 80, height: 20 },
+      viewportWidth: 800,
+    };
+
+    expect(await session.resolved([{ number: 1, anchor }])).toEqual({
+      attached: [1],
+      detached: [],
+    });
+    expect(
       framed.run(
-        "document.querySelector('dash-frame-overlay').shadowRoot.querySelector('.pin').style.display",
-      );
-    expect(display()).toBe('block');
-
-    framed.run(
-      "window.titleTop = -100; window.dispatchEvent(new Event('scroll'))",
-    );
-    await framed.settled();
-    expect(display()).toBe('none');
-
-    framed.run(
-      "window.titleTop = 300; document.querySelector('main').style.overflow = 'auto'; window.dispatchEvent(new Event('scroll'))",
-    );
-    await framed.settled();
-    expect(display()).toBe('none');
+        "document.querySelector('dash-frame-overlay').shadowRoot.querySelector('.pin').style.top",
+      ),
+    ).toBe('500px');
   });
 });
 
