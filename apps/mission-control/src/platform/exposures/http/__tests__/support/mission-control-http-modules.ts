@@ -32,6 +32,7 @@ import { IntegrationsModule } from '#src/integrations/module.ts';
 import { LiveModule } from '#src/live/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
+import { MissionsModule } from '#src/missions/module.ts';
 import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
@@ -298,6 +299,11 @@ export class MissionControlHttpModules {
         servicePrincipals: this.servicePrincipals,
       }),
       QuestionsModule.on({
+        database: this.database,
+        auth: this.auth,
+        liveEvents: this.liveEvents,
+      }),
+      MissionsModule.on({
         database: this.database,
         auth: this.auth,
         liveEvents: this.liveEvents,
