@@ -1,0 +1,146 @@
+import { randomUUID } from 'node:crypto';
+
+import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
+import { inArray } from 'drizzle-orm';
+import pg from 'pg';
+import { z } from 'zod';
+
+import {
+  type ArtifactWorld,
+  artifactPrincipals,
+} from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { DrizzleArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
+import { artifactObjectTable } from '#src/artifacts/repositories/artifact-objects/artifact-objects-table.ts';
+import { DrizzleArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
+import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
+import { DrizzleArtifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
+import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
+import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+
+const artifactsDatabasePropsSchema = z.object({ url: z.url() });
+
+/**
+ * A migrated database of its own on the test Postgres, so test files running side by side never
+ * reset each other's rows. After each reset it holds the owner and two agents, `agent-one` and
+ * `agent-two`, and no artifacts.
+ */
+export class ArtifactsDatabase implements ArtifactWorld {
+  readonly database: PostgresDatabase;
+  readonly objects: DrizzleArtifactObjects;
+  readonly artifacts: DrizzleArtifacts;
+  readonly renders: DrizzleArtifactRenders;
+
+  private constructor(props: z.input<typeof artifactsDatabasePropsSchema>) {
+    const parsed = artifactsDatabasePropsSchema.parse(props);
+    this.database = new PostgresDatabase({
+      url: parsed.url,
+      queryTimeoutMilliseconds: 0,
+    });
+    this.objects = new DrizzleArtifactObjects({ database: this.database });
+    this.artifacts = new DrizzleArtifacts({ database: this.database });
+    this.renders = new DrizzleArtifactRenders({ database: this.database });
+  }
+
+  async question(): Promise<string> {
+    const id = randomUUID();
+    await this.database.orm.insert(agentQuestionTable).values({
+      id,
+      reportedBy: artifactPrincipals.first,
+      sessionId: 'session-1',
+      // SAFETY: the column is jsonb, which no repository under test reads back as a question.
+      message: {} as AgentQuestion,
+    });
+    return id;
+  }
+
+  async reset(): Promise<void> {
+    const orm = this.database.orm;
+    await orm.delete(artifactRenderTable);
+    await orm.delete(artifactVersionTable);
+    await orm.delete(artifactTable);
+    await orm.delete(artifactObjectTable);
+    await orm.delete(agentQuestionTable);
+    await orm.delete(serviceProfileTable);
+    await orm
+      .delete(userTable)
+      .where(inArray(userTable.id, Object.values(artifactPrincipals)));
+    await orm.insert(userTable).values([
+      { id: artifactPrincipals.owner, name: 'Ada', email: 'ada@example.com' },
+      {
+        id: artifactPrincipals.first,
+        name: 'Agent one',
+        email: 'agent-one@example.com',
+      },
+      {
+        id: artifactPrincipals.second,
+        name: 'Agent two',
+        email: 'agent-two@example.com',
+      },
+    ]);
+    await orm.insert(serviceProfileTable).values([
+      {
+        principalId: artifactPrincipals.first,
+        ownerUserId: artifactPrincipals.owner,
+        agentName: 'agent-one',
+        description: 'The first agent',
+      },
+      {
+        principalId: artifactPrincipals.second,
+        ownerUserId: artifactPrincipals.owner,
+        agentName: 'agent-two',
+        description: 'The second agent',
+      },
+    ]);
+  }
+
+  /** Deletes an agent's account, which takes its artifacts with it. */
+  async deletePrincipal(principalId: string): Promise<void> {
+    await this.database.orm
+      .delete(userTable)
+      .where(inArray(userTable.id, [principalId]));
+  }
+
+  /** Deletes a question the way an agent's account deletion would. */
+  async deleteQuestion(questionId: string): Promise<void> {
+    await this.database.orm
+      .delete(agentQuestionTable)
+      .where(inArray(agentQuestionTable.id, [questionId]));
+  }
+
+  async close(): Promise<void> {
+    await this.database.close();
+  }
+
+  /** Creates `name` on the server at `serverUrl` when it is missing, and migrates it. */
+  static async open(props: {
+    serverUrl: string;
+    name: string;
+  }): Promise<ArtifactsDatabase> {
+    const server = new pg.Client({ connectionString: props.serverUrl });
+    await server.connect();
+    try {
+      const existing = await server.query(
+        'select 1 from pg_database where datname = $1',
+        [props.name],
+      );
+      if (existing.rowCount === 0) {
+        await server.query(`create database "${props.name}"`);
+      }
+    } finally {
+      await server.end();
+    }
+
+    const url = new URL(props.serverUrl);
+    url.pathname = `/${props.name}`;
+    const opened = new ArtifactsDatabase({ url: url.toString() });
+    await opened.database.migrate({
+      migrationsFolder: MigrationsFolder.path(),
+    });
+    return opened;
+  }
+}

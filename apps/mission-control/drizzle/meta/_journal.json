@@ -512,6 +512,13 @@
       "when": 1796425695071,
       "tag": "0073_user_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796512940886,
+      "tag": "0074_artifact_storage",
+      "breakpoints": true
     }
   ]
 }

@@ -53,6 +53,7 @@ import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow
 import { PresenceModule } from '#src/presence/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
+import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
@@ -197,6 +198,11 @@ const push = PushModule.on({
   webPush: config.webPush,
 });
 
+const artifacts = ArtifactsModule.on({
+  database,
+  settings: config.artifactStorage,
+});
+
 const mentions = MentionsModule.on({
   database,
   integrations,
@@ -244,6 +250,7 @@ const platform = new PlatformModule({
     new LiveModule({ liveEvents, identity: auth.identity }),
     briefing,
     push,
+    artifacts,
     summaries,
     mentions,
     NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),

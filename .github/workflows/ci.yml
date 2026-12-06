@@ -313,6 +313,7 @@ jobs:
             args+=(-e WEB_PUSH_VAPID_PUBLIC_KEY="$(tail -c 65 "$vapid_der" | base64url)")
             args+=(-e WEB_PUSH_VAPID_PRIVATE_KEY="$(tail -c +8 "$vapid_der" | head -c 32 | base64url)")
             args+=(-e WEB_PUSH_SUBJECT=mailto:image-check@example.com)
+            args+=(-e ARTIFACT_S3_ENDPOINT=http://127.0.0.1:9 -e ARTIFACT_S3_REGION=us-southeast-1 -e ARTIFACT_S3_BUCKET=image-check -e ARTIFACT_S3_ACCESS_KEY_ID=image-check -e ARTIFACT_S3_SECRET_ACCESS_KEY=image-check -e ARTIFACT_ORIGIN=https://artifacts.doublel.studio)
             rm -f "$vapid_der"
           else
             args+=(-e ORIGIN=http://127.0.0.1:3000 -e API_BASE_URL=https://dash.doublel.studio/mc)
