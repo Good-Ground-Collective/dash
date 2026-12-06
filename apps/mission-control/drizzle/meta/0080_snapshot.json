@@ -1,5 +1,5 @@
 {
-  "id": "a2433b23-51f3-47bc-9d56-6546a75a87c1",
+  "id": "b77250a5-a1ce-4557-be75-e326043bf3ce",
   "prevId": "7a4fe173-b159-4c6f-b6a8-dc82c038333a",
   "version": "7",
   "dialect": "postgresql",
@@ -1141,13 +1141,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "claimed_at": {
           "name": "claimed_at",
           "type": "timestamp with time zone",
@@ -1266,6 +1259,12 @@
         "problems": {
           "name": "problems",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_delivered_at": {
+          "name": "status_delivered_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

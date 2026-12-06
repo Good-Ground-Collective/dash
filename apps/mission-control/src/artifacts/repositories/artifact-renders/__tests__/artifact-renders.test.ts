@@ -1,6 +1,6 @@
-import { ArtifactRenderAttemptCases } from '#src/artifacts/__tests__/support/cases/artifact-render-attempt-cases.ts';
-import { ArtifactRenderCases } from '#src/artifacts/__tests__/support/cases/artifact-render-cases.ts';
-import { ArtifactRenderDatabaseCases } from '#src/artifacts/__tests__/support/cases/artifact-render-database-cases.ts';
+import { ArtifactRenderAttemptCases } from '#src/artifacts/__tests__/support/cases/renders/artifact-render-attempt-cases.ts';
+import { ArtifactRenderCases } from '#src/artifacts/__tests__/support/cases/renders/artifact-render-cases.ts';
+import { ArtifactRenderDatabaseCases } from '#src/artifacts/__tests__/support/cases/renders/artifact-render-database-cases.ts';
 import { ArtifactWorlds } from '#src/artifacts/__tests__/support/artifact-worlds.ts';
 
 ArtifactWorlds.behaves('ArtifactRenders', {

@@ -558,8 +558,15 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1796589576185,
-      "tag": "0080_artifact_render_attempts",
+      "when": 1796589344443,
+      "tag": "0080_artifact_version_status_delivered",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796591825436,
+      "tag": "0081_artifact_render_attempts",
       "breakpoints": true
     }
   ]

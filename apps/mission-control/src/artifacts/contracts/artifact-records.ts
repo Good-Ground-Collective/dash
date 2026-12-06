@@ -60,6 +60,23 @@ export interface ArtifactVersionRecord {
   createdAt: Date;
 }
 
+/** The verdict on a settled version, with what the agent's inbox needs to name and file it. `reportedAt` is when the version arrived, which never changes, so the verdict's `emittedAt` is the same on every delivery attempt. */
+export interface ArtifactStatusRecord {
+  versionId: string;
+  artifactId: string;
+  sessionId: string;
+  version: number;
+  state: Exclude<ArtifactVersionStatus, 'pending'>;
+  problems: ArtifactProblem[];
+  reportedAt: Date;
+}
+
+/** What identifies a verdict: the version and the state it settled in, which is all its envelope id is made from. */
+export type ArtifactStatusKey = Pick<
+  ArtifactStatusRecord,
+  'versionId' | 'state'
+>;
+
 /** An artifact with every version recorded for it, oldest first, and the renders of all of them. */
 export interface ArtifactHistory {
   artifact: ArtifactRecord;

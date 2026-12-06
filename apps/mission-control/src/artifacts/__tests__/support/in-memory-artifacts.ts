@@ -2,6 +2,8 @@ import type {
   ArtifactHistory,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusKey,
+  ArtifactStatusRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
@@ -11,12 +13,14 @@ import type {
   RecordVersionResult,
   SettleVersionResult,
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { ArtifactMoves } from '#src/artifacts/__tests__/support/artifact-moves.ts';
 
 /** Artifacts and their versions held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifacts implements Artifacts {
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private readonly versionRecords: ArtifactVersionRecord[] = [];
   private readonly questions = new Set<string>();
+  private readonly deliveredStatuses = new Set<string>();
   private readonly recordedListeners: ((
     version: ArtifactVersionRecord,
   ) => void)[] = [];
@@ -76,7 +80,7 @@ export class InMemoryArtifacts implements Artifacts {
     }
 
     const now = new Date();
-    const artifact = InMemoryArtifacts.moved(props, existing, now);
+    const artifact = ArtifactMoves.of(props, existing, now);
     this.artifacts.set(artifact.id, artifact);
     const version: ArtifactVersionRecord = {
       id: props.versionId,
@@ -157,6 +161,63 @@ export class InMemoryArtifacts implements Artifacts {
     });
   }
 
+  async undeliveredStatuses(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactStatusRecord[]> {
+    return this.versionRecords
+      .filter((version) => this.awaitsDelivery(version, props.principalId))
+      .sort(
+        (left, right) =>
+          left.createdAt.getTime() - right.createdAt.getTime() ||
+          left.id.localeCompare(right.id),
+      )
+      .slice(0, props.limit)
+      .flatMap((version) => {
+        const artifact = this.artifacts.get(version.artifactId);
+        return version.status === 'pending' || artifact === undefined
+          ? []
+          : [
+              {
+                versionId: version.id,
+                artifactId: version.artifactId,
+                sessionId: artifact.sessionId,
+                version: version.version,
+                state: version.status,
+                problems: version.problems ?? [],
+                reportedAt: version.createdAt,
+              },
+            ];
+      });
+  }
+
+  async undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]> {
+    const waiting = await this.undeliveredStatuses({
+      ...props,
+      limit: Number.MAX_SAFE_INTEGER,
+    });
+    return waiting.map(({ versionId, state }) => ({ versionId, state }));
+  }
+
+  async markStatusesDelivered(props: {
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]> {
+    const delivered = this.versionRecords
+      .filter(
+        (version) =>
+          props.versionIds.includes(version.id) &&
+          this.awaitsDelivery(version, props.principalId),
+      )
+      .map((version) => version.id);
+    for (const id of delivered) {
+      this.deliveredStatuses.add(id);
+    }
+    return delivered;
+  }
+
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
     return [...this.artifacts.values()]
       .filter((artifact) => artifact.questionId === props.questionId)
@@ -219,6 +280,17 @@ export class InMemoryArtifacts implements Artifacts {
     return linked;
   }
 
+  private awaitsDelivery(
+    version: ArtifactVersionRecord,
+    principalId: string,
+  ): boolean {
+    return (
+      version.status !== 'pending' &&
+      !this.deliveredStatuses.has(version.id) &&
+      this.artifacts.get(version.artifactId)?.principalId === principalId
+    );
+  }
+
   private duplicate(
     props: ArtifactVersionInput,
     recorded: ArtifactVersionRecord,
@@ -253,40 +325,5 @@ export class InMemoryArtifacts implements Artifacts {
     const version = { ...existing, ...set };
     this.versionRecords[index] = version;
     return { outcome: 'settled', version };
-  }
-
-  /** The artifact once `props` is recorded: new, moved to a higher version, or as it was for an older one. */
-  private static moved(
-    props: ArtifactVersionInput,
-    existing: ArtifactRecord | undefined,
-    now: Date,
-  ): ArtifactRecord {
-    if (existing === undefined) {
-      return {
-        id: props.artifactId,
-        principalId: props.principalId,
-        sessionId: props.sessionId,
-        agentId: props.agentId,
-        questionId: props.questionId,
-        title: props.title,
-        kind: props.kind,
-        links: props.links,
-        latestVersion: props.version,
-        createdAt: now,
-        updatedAt: now,
-      };
-    }
-    if (props.version <= existing.latestVersion) {
-      return existing;
-    }
-    return {
-      ...existing,
-      title: props.title,
-      kind: props.kind,
-      links: props.links,
-      latestVersion: props.version,
-      questionId: props.questionId ?? existing.questionId,
-      updatedAt: now,
-    };
   }
 }

@@ -23,3 +23,10 @@ export interface ArtifactCommentRecord {
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** A comment waiting for the agent's inbox, with the artifact's session and question that the `artifact.comment` names. */
+export interface ArtifactCommentDelivery {
+  comment: ArtifactCommentRecord;
+  sessionId: string;
+  questionId: string | null;
+}
