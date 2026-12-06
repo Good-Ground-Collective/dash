@@ -158,17 +158,41 @@ function dashArtifactPicker(config) {
     );
   }
 
+  function distanceTo(element, box) {
+    if (
+      box === null ||
+      typeof box !== 'object' ||
+      !Number.isFinite(box.x) ||
+      !Number.isFinite(box.y)
+    ) {
+      return 0;
+    }
+    const at = boxOf(element);
+    return Math.hypot(at.x - box.x, at.y - box.y);
+  }
+
+  // A path cut to fit 1000 characters can match more than one element, so of those whose text still matches, take the one nearest where the anchor was picked.
   function findBySelector(anchor) {
+    let found;
     try {
-      const found = document.querySelector(anchor.selector);
-      return found !== null &&
-        found !== overlay &&
-        textMatches(found, anchor.textSnippet)
-        ? found
-        : null;
+      found = Array.from(document.querySelectorAll(anchor.selector));
     } catch {
       return null;
     }
+    const matches = found.filter(
+      (element) =>
+        element !== overlay && textMatches(element, anchor.textSnippet),
+    );
+    let nearest = null;
+    let nearestDistance = Infinity;
+    for (const element of matches) {
+      const distance = distanceTo(element, anchor.box);
+      if (distance < nearestDistance) {
+        nearest = element;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
   }
 
   function findByText(snippet) {

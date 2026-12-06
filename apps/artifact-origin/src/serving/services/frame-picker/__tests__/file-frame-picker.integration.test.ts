@@ -228,3 +228,34 @@ describe('following the page', () => {
     expect(place()).toBe('210px 40px');
   });
 });
+
+describe('selectors cut to fit', () => {
+  it('attaches to the element nearest the picked box when a cut path matches more than one', async () => {
+    const { framed } = session;
+    const nested = `${'<div>'.repeat(70)}<button>Same</button>${'</div>'.repeat(70)}`;
+    framed.setBody(`<section>${nested}</section><section>${nested}</section>`);
+    framed.run(`
+      document.querySelectorAll('button').forEach((button, index) => {
+        button.getClientRects = () => [{}];
+        button.getBoundingClientRect = () => ({ left: 0, right: 80, top: 100 + index * 400, width: 80, height: 20 });
+      });
+    `);
+    const anchor = await session.pickedThenOff('section:nth-of-type(2) button');
+
+    expect(anchor.selector.length).toBeLessThanOrEqual(1000);
+    expect(
+      framed.run(
+        `document.querySelectorAll(${JSON.stringify(anchor.selector)}).length`,
+      ),
+    ).toBe(2);
+    expect(await session.resolved([{ number: 1, anchor }])).toEqual({
+      attached: [1],
+      detached: [],
+    });
+    expect(
+      framed.run(
+        "document.querySelector('dash-frame-overlay').shadowRoot.querySelector('.pin').style.top",
+      ),
+    ).toBe('500px');
+  });
+});
