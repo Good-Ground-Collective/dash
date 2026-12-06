@@ -334,3 +334,29 @@ export class OpenQuestionExpiredError extends Error {
     );
   }
 }
+
+/** No `flight-rules` executable is on the relay's PATH, so no mission status is read on this machine. */
+export class FlightRulesNotInstalledError extends Error {
+  override name = 'FlightRulesNotInstalledError';
+
+  constructor() {
+    super('flight-rules is not installed, so mission status is not reported');
+  }
+}
+
+/** `flight-rules mission status` gave nothing a snapshot can be made of: it failed, timed out, or printed JSON that is not the v1 status. */
+export class MissionStatusUnreadableError extends Error {
+  override name = 'MissionStatusUnreadableError';
+
+  constructor(props: {
+    kind: string;
+    id: string;
+    detail: string;
+    cause?: unknown;
+  }) {
+    super(
+      `flight-rules mission status ${props.kind} ${props.id} gave no report: ${props.detail}`,
+      { cause: props.cause },
+    );
+  }
+}
