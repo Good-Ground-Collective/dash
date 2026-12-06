@@ -39,4 +39,46 @@ describe('OutboxHeartbeatRelay stop requests', () => {
     );
     expect(ingest.stopsRoute.ackBatches).toEqual([[StopEnvelope.ID]]);
   });
+
+  it.each([500, 404])(
+    'still drains when the stops route answers %i and nothing else is pending',
+    async (status) => {
+      ingest.stopsRoute.status = status;
+
+      expect(await TestRelay.run()).toBe('drained');
+
+      expect(ingest.stopsRoute.polls).toBeGreaterThan(0);
+      expect(await state.relayLog()).toContain('relay');
+    },
+  );
+
+  it('backs the mailbox side off on a failing stops poll, then delivers once it recovers', async () => {
+    const mailbox = await state.createSession('session-a');
+    ingest.stopsRoute.stops = [StopEnvelope.for('session-a')];
+    ingest.stopsRoute.status = 500;
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const backoffSpy = TestRelay.spyOnBackoff();
+
+    const running = TestRelay.start();
+    await FakeTimers.fire(running, 3);
+    expect(backoffSpy.mock.results.length).toBeGreaterThan(0);
+    expect(await TestRelay.exists(mailbox.stopFile(StopEnvelope.ID))).toBe(
+      false,
+    );
+    ingest.stopsRoute.status = undefined;
+
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(await TestRelay.exists(mailbox.stopFile(StopEnvelope.ID))).toBe(
+      true,
+    );
+  });
+
+  it.each([401, 403])(
+    'halts when the stops route answers %i',
+    async (status) => {
+      ingest.stopsRoute.status = status;
+
+      expect(await TestRelay.run()).toBe('halted');
+    },
+  );
 });
