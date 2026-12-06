@@ -92,6 +92,7 @@ export class ObjectiveMission {
             initiative,
             items,
             epicInFlight: status.epicInFlight,
+            repository: report.repository,
           })
         : [];
     this.harness = AgentWording.harnessLabel(report.harness);

@@ -4,11 +4,16 @@ import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objec
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 
 class Launch {
-  static epic(issue: number, title: string) {
+  static epic(
+    issue: number,
+    title: string,
+    overrides: { repo?: string; id?: string; status?: 'done' | 'active' } = {},
+  ) {
     return SampleObjectives.epic({
-      id: `E_${String(issue)}`,
+      id: overrides.id ?? `E_${String(issue)}`,
       title,
-      url: `https://github.com/orchard/sync/issues/${String(issue)}`,
+      url: `https://github.com/${overrides.repo ?? 'orchard/sync'}/issues/${String(issue)}`,
+      status: overrides.status ?? 'active',
     });
   }
 
@@ -109,5 +114,93 @@ describe('ObjectiveMission over an initiative', () => {
       200, 201, 210, 211,
     ]);
     expect(whole.next.map(({ action }) => action)).toEqual(['merge', 'start']);
+  });
+});
+
+describe('ObjectiveMission epic order edge cases', () => {
+  const twins = () =>
+    SampleObjectives.initiative({
+      epics: [
+        Launch.epic(11, 'Sync queue', { id: 'E_a', repo: 'orchard/sync' }),
+        Launch.epic(11, 'Web queue', { id: 'E_b', repo: 'orchard/web' }),
+      ],
+    });
+
+  it('gives the tickets of two epics numbered alike to the one in the mission repository', () => {
+    const report = {
+      ...SampleMissions.initiative(),
+      repository: 'orchard/web',
+    };
+
+    const rows = new ObjectiveMission({ report, initiative: twins() })
+      .epicOrder;
+
+    expect(
+      rows
+        .filter(({ key }) => key === '11')
+        .map(({ id, label, total }) => [id, label, total]),
+    ).toEqual([
+      ['E_a', 'Later', 0],
+      ['E_b', 'Now', 3],
+    ]);
+    expect(new Set(rows.map(({ id }) => id)).size).toBe(rows.length);
+  });
+
+  it('gives them to the first of two alike epics when the repository is unknown', () => {
+    const rows = new ObjectiveMission({
+      report: SampleMissions.initiative(),
+      initiative: twins(),
+    }).epicOrder;
+
+    expect(rows.find(({ id }) => id === 'E_a')).toMatchObject({
+      label: 'Now',
+      total: 3,
+    });
+    expect(rows.find(({ id }) => id === 'E_b')).toMatchObject({
+      label: 'Later',
+      total: 0,
+    });
+  });
+});
+
+describe('ObjectiveMission epics without tickets', () => {
+  it('skips an epic with no tickets in the mission when choosing Next', () => {
+    const initiative = SampleObjectives.initiative({
+      epics: [
+        Launch.epic(11, 'Sync queue'),
+        Launch.epic(14, 'Partners'),
+        Launch.epic(12, 'Billing'),
+      ],
+    });
+
+    const rows = new ObjectiveMission({
+      report: SampleMissions.initiative(),
+      initiative,
+    }).epicOrder;
+
+    expect(rows.map(({ key, label }) => [key, label])).toEqual([
+      ['11', 'Now'],
+      ['14', 'Later'],
+      ['12', 'Next'],
+      ['10', 'Done'],
+      ['13', 'Later'],
+      ['99', 'Later'],
+    ]);
+  });
+
+  it('shows an epic with no tickets in the mission as Done when the tracker closed it', () => {
+    const initiative = SampleObjectives.initiative({
+      epics: [
+        Launch.epic(11, 'Sync queue'),
+        Launch.epic(14, 'Partners', { status: 'done' }),
+      ],
+    });
+
+    const row = new ObjectiveMission({
+      report: SampleMissions.initiative(),
+      initiative,
+    }).epicOrder.find(({ key }) => key === '14');
+
+    expect(row).toMatchObject({ label: 'Done', total: 0 });
   });
 });

@@ -27,6 +27,8 @@ export type MissionEpicState = 'done' | 'now' | 'next' | 'later';
 
 /** One epic of an initiative mission, as the Epic order lists it. Only the Now epic carries waves. */
 export interface MissionEpicRow {
+  /** Unique among the rows: the epic's objective id, or `unlisted:` and its key for an epic Dash doesn't list. */
+  id: string;
   key: string;
   reference: string;
   title: string | null;

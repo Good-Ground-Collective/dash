@@ -7,7 +7,7 @@
 </script>
 
 <ol class="epics" aria-label="Epic order">
-  {#each epics as epic (epic.key)}
+  {#each epics as epic (epic.id)}
     <li class="epic" data-state={epic.state}>
       <div class="line">
         <Chip tone={epic.tone}>{epic.label}</Chip>
@@ -50,7 +50,8 @@
   }
 
   .epic[data-state='now'] {
-    background: var(--mark);
+    border-color: var(--ink);
+    box-shadow: inset var(--space-1) 0 0 var(--ink);
   }
 
   .epic[data-state='later'] {
