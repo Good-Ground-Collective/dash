@@ -9,7 +9,7 @@ import { FakeHttpServer } from '#src/rendering/services/render-jobs/__tests__/su
 
 const run = promisify(execFile);
 
-/** The `docker run` options the Kamal service in deploy/artifact-renderer.yml gets, including its own AppArmor profile. */
+/** The `docker run` options the Kamal service in deploy/artifact-renderer.yml gets. */
 const serviceOptions = [
   '--init',
   '--memory',
@@ -20,32 +20,9 @@ const serviceOptions = [
   '256m',
   '--cap-drop',
   'ALL',
-  '--cap-add',
-  'SYS_ADMIN',
   '--security-opt',
   'no-new-privileges:true',
-  '--security-opt',
-  'apparmor=dash-artifact-renderer',
 ];
-
-/** Prints the process's AppArmor label, no-new-privileges, seccomp mode and capabilities, whether a plain user namespace can be made, and then launches the image's Chromium once, sandbox on, with its own logging, and prints why it could not start. */
-const launchProbe = `
-const { readFileSync } = require('node:fs');
-const { spawnSync } = require('node:child_process');
-const read = (file) => { try { return readFileSync(file, 'utf8').trim(); } catch (error) { return String(error); } };
-console.log('apparmor label: ' + read('/proc/self/attr/current'));
-console.log(read('/proc/self/status').split('\\n').filter((line) => /^(NoNewPrivs|Seccomp|Cap(Inh|Prm|Eff|Bnd|Amb))/.test(line)).join('\\n'));
-const unshare = spawnSync('unshare', ['--user', '--map-root-user', 'true'], { encoding: 'utf8' });
-console.log('unshare --user: status ' + unshare.status + ' ' + (unshare.error ? String(unshare.error) : unshare.stderr.trim()));
-import('playwright-core').then(({ chromium }) =>
-  chromium.launch({ chromiumSandbox: true, args: ['--enable-logging=stderr', '--v=1'] }).then(
-    (browser) => browser.close().then(() => console.log('Chromium started')),
-    (error) => { console.error(String(error)); process.exitCode = 1; },
-  ),
-);
-`;
-
-const failedRunSchema = z.object({ stdout: z.string(), stderr: z.string() });
 
 const reportedResultSchema = z.discriminatedUnion('outcome', [
   z.object({
@@ -154,49 +131,6 @@ export class RunningRendererImage {
       'console.log(process.getuid())',
     ]);
     return Number(stdout.trim());
-  }
-
-  /** Starts the image's Chromium once with the service's options and returns what it printed, so a launch failure can be shown in full. */
-  static async launchReport(
-    image: string,
-    options: string[] = serviceOptions,
-  ): Promise<string> {
-    try {
-      const { stdout, stderr } = await run('docker', [
-        'run',
-        '--rm',
-        ...options,
-        '--entrypoint',
-        'node',
-        image,
-        '-e',
-        launchProbe,
-      ]);
-      return `${stdout}${stderr}`.trim();
-    } catch (error) {
-      const failed = failedRunSchema.safeParse(error);
-      return failed.success
-        ? `${failed.data.stdout}${failed.data.stderr}`.trim()
-        : String(error);
-    }
-  }
-
-  /** The same launch with capability sets the deploy does not use, so a failed run shows which capability Docker's seccomp profile wanted. Diagnostic only: the service keeps `serviceOptions`. */
-  static async capabilityReports(image: string): Promise<string> {
-    const variants = {
-      'with SYS_CHROOT added': [...serviceOptions, '--cap-add', 'SYS_CHROOT'],
-      'with SYS_CHROOT in place of SYS_ADMIN': serviceOptions.map((option) =>
-        option === 'SYS_ADMIN' ? 'SYS_CHROOT' : option,
-      ),
-    };
-    const reports = await Promise.all(
-      Object.entries(variants).map(async ([name, options]) => {
-        const report = await RunningRendererImage.launchReport(image, options);
-        const started = report.includes('Chromium started');
-        return `${name}: ${started ? 'Chromium started' : 'failed'}`;
-      }),
-    );
-    return reports.join('\n');
   }
 
   /** Starts the image with the `--init`, memory cap, shared memory, capabilities and security options the Kamal service gets, against a Mission Control that holds `jobs`. */

@@ -54,17 +54,6 @@ let running: RunningRendererImage;
 beforeAll(async () => {
   running = await RunningRendererImage.start({ image, jobs: sample });
   await running.resultsFor(sample, 120_000);
-  if (
-    sample.some(({ id }) => running.results.get(id)?.outcome !== 'rendered')
-  ) {
-    const report = [
-      await RunningRendererImage.launchReport(image),
-      await RunningRendererImage.capabilityReports(image),
-    ].join('\n');
-    console.error(
-      `::group::Chromium launch in the renderer image\n${report}\n::endgroup::`,
-    );
-  }
 });
 
 afterAll(async () => {
@@ -133,14 +122,11 @@ describe('the artifact renderer image as it runs', () => {
     });
   });
 
-  it('drops every capability but the one Chromium’s sandbox needs, never gains more, and runs under the renderer’s own AppArmor profile', async () => {
+  it('drops every capability and never gains one', async () => {
     expect(await running.hostConfig()).toMatchObject({
       capDrop: ['ALL'],
-      capAdd: ['SYS_ADMIN'],
-      securityOpt: [
-        'no-new-privileges:true',
-        'apparmor=dash-artifact-renderer',
-      ],
+      capAdd: [],
+      securityOpt: ['no-new-privileges:true'],
     });
   });
 });

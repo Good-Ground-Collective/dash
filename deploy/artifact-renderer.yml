@@ -12,10 +12,7 @@ servers:
       shm-size: 256m
       init: true
       cap-drop: ALL
-      cap-add: SYS_ADMIN
-      security-opt:
-        - no-new-privileges:true
-        - apparmor=dash-artifact-renderer
+      security-opt: no-new-privileges:true
 
 registry:
   server: ghcr.io

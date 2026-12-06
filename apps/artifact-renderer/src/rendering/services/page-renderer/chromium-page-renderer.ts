@@ -65,7 +65,7 @@ const diagramsDrawn =
   "document.querySelectorAll('.dash-diagram-canvas:empty').length === 0";
 
 /**
- * Draws pages in headless Chromium with its sandbox on. Each page gets a context of its own, so nothing is shared between artifacts. The document is served under the headers the artifact origin sends, its Content-Security-Policy and `sandbox` included, so a script the live page would refuse fails here too, and every other request the page makes is aborted, so what it draws is only what the file holds. The browser's own resolver is also told no host exists, which stops what routing cannot see, such as sockets.
+ * Draws pages in headless Chromium without its own sandbox, by decision: the container it runs in is the boundary, with every capability dropped, no new privileges, a non-root user and every request blocked. Each page gets a context of its own, so nothing is shared between artifacts. The document is served under the headers the artifact origin sends, its Content-Security-Policy and `sandbox` included, so a script the live page would refuse fails here too, and every other request the page makes is aborted, so what it draws is only what the file holds. The browser's own resolver is also told no host exists, which stops what routing cannot see, such as sockets.
  */
 export class ChromiumPageRenderer implements PageRenderer {
   private readonly props: z.output<typeof chromiumPageRendererPropsSchema>;
@@ -203,7 +203,7 @@ export class ChromiumPageRenderer implements PageRenderer {
     try {
       const browser = await chromium.launch({
         headless: true,
-        chromiumSandbox: true,
+        chromiumSandbox: false,
         args: ['--host-resolver-rules=MAP * ~NOTFOUND'],
       });
       this.current = { browser, renders: 1 };

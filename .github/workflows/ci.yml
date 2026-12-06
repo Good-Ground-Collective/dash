@@ -162,9 +162,6 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @dash/web exec playwright install-deps chromium
 
-      - name: Load the Chromium headless shell AppArmor profile
-        run: sudo apparmor_parser -r -W infra/hosts/app/apparmor/dash-chrome-headless-shell
-
       - name: End-to-end test affected packages
         if: github.event_name == 'pull_request'
         run: pnpm turbo run test:e2e --affected
@@ -364,7 +361,7 @@ jobs:
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
             changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
-            pattern='^apps/(artifact-renderer|artifact-origin)/|^packages/config/|^apps/web/src/lib/theme/themes/|^deploy/artifact-renderer\.yml$|^infra/hosts/app/apparmor/|^bin/(image|lib/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^\.dockerignore$|^\.github/workflows/ci\.yml$'
+            pattern='^apps/(artifact-renderer|artifact-origin)/|^packages/config/|^apps/web/src/lib/theme/themes/|^deploy/artifact-renderer\.yml$|^bin/(image|lib/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^\.dockerignore$|^\.github/workflows/ci\.yml$'
             if ! grep -qE "$pattern" <<<"$changed"; then
               echo "::notice title=Renderer image test skipped::No change in this pull request can affect the artifact renderer image."
               exit 0
@@ -403,22 +400,11 @@ jobs:
           IMAGE_CACHE_FROM: type=gha,scope=image-artifact-renderer
           IMAGE_CACHE_TO: type=gha,mode=max,scope=image-artifact-renderer
 
-      - name: Load the renderer container's AppArmor profile
-        if: steps.changes.outputs.build == 'true'
-        run: sudo apparmor_parser -r -W infra/hosts/app/apparmor/dash-artifact-renderer
-
       - name: Render a sample pair with the real image
         if: steps.changes.outputs.build == 'true'
         run: |
           RENDERER_IMAGE="ghcr.io/good-ground-collective/dash-artifact-renderer:$(git rev-parse HEAD)" \
             pnpm --filter @dash/artifact-renderer run test:image
-
-      - name: Show what the kernel refused the renderer
-        if: failure() && steps.changes.outputs.build == 'true'
-        run: |
-          sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces || true
-          sudo grep dash- /sys/kernel/security/apparmor/profiles || true
-          sudo dmesg | grep -E 'apparmor|audit|seccomp' | tail -n 60 || true
 
   release:
     needs: [shellcheck, verify, e2e, tofu, renderer-image]
