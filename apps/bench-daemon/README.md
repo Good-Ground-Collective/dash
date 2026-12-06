@@ -367,6 +367,27 @@ and it starts asking at its usual pace once it takes the claim.
   once. Answers and presence are asked for apart, and neither
   stops the forwarder.
 
+### Reporting mission status
+
+Beside the mailbox the daemon reports `flight-rules mission status` for the
+missions running on this bench, as the hooks' relay does. Read
+[Mission status](../../packages/hooks/README.md#mission-status) in the hooks
+README for the rules, which are the same here, and
+[Mission scope records](../../packages/hooks/README.md#mission-scope-records)
+for the records it reads. The daemon reports only while it holds the
+single-sender claim, and only when `flight-rules` is found on its `PATH` or in
+the user install directories, so a
+bench without flight-rules reports nothing. It reports to
+`POST /api/agents/<reporterName>/missions` under the same reporter name and
+bench key as the mailbox, and a key Dash rejects slows it to one try every 10
+minutes. A failure is logged once, with the end of the command's error output,
+to the daemon's output and to `relay.log`, and the next snapshot replaces it.
+
+The daemon runs with a service's short environment, not the user's shell
+profile. A flight-rules installed through a Node version manager, or one that
+needs tracker credentials from environment variables, may therefore fail to run
+here, and the logged error says why.
+
 ## Installing from a release
 
 Each release of the daemon is a GitHub release tagged `bench-daemon-v<version>`
@@ -532,7 +553,8 @@ line, arguments, a path or an environment.
   the computer, `internal/harness` finds the harnesses, and `internal/backlog`
   keeps the samples Dash has not taken.
 - `internal/heartbeats` forwards the hooks' outbox to Dash,
-  `internal/mailbox` forwards the agents' mailbox outboxes, and
+  `internal/mailbox` forwards the agents' mailbox outboxes,
+  `internal/missions` reports mission status, and
   `internal/relaylock` and `internal/filelease` are the claims it shares with
   the hooks.
 - `internal/keychain`, `internal/systemdcreds` and `internal/settings` hold

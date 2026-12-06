@@ -39,6 +39,24 @@ func TestBusyWhileASessionOfTheHarnessIsWorking(t *testing.T) {
 	}
 }
 
+func TestSeenCoversSessionsWithinTheWindowOfTheirHarness(t *testing.T) {
+	now := start
+	tracker := trackerAt(&now)
+	tracker.Observe([]json.RawMessage{beat("claude-code", "s1", "complete", start)})
+
+	if !tracker.Seen("claude-code", "s1") {
+		t.Error("Seen(claude-code, s1) = false, want true for a recent heartbeat whatever its status")
+	}
+	if tracker.Seen("codex", "s1") || tracker.Seen("claude-code", "s2") {
+		t.Error("Seen() = true for a harness or session with no heartbeat, want false")
+	}
+
+	now = start.Add(activity.DefaultWindow + time.Second)
+	if tracker.Seen("claude-code", "s1") {
+		t.Error("Seen(claude-code, s1) = true after the window, want false")
+	}
+}
+
 func TestBusyCountsAWaitingSessionButNotOneAwaitingAPerson(t *testing.T) {
 	now := start
 	tracker := trackerAt(&now)
