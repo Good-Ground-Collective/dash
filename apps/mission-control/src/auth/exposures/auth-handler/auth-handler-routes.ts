@@ -40,7 +40,7 @@ export class AuthHandlerRoutes {
     );
 
     app.route({
-      method: ['GET', 'POST'],
+      method: ['GET', 'POST', 'PATCH'],
       config: RouteWrites.browser({
         exceptPaths: benchDeviceFlowEndpoints.map(
           (endpoint) => `${this.identity.basePath}${endpoint}`,

@@ -92,6 +92,12 @@ export interface ApiKeys {
     context: AuthContext;
     principalIds: readonly string[];
   }): Promise<Map<string, ApiKeySummary[]>>;
+  /** Gives every key the principal holds exactly `scopes`, so a key already in use follows its account without being replaced. */
+  replaceScopesFor(props: {
+    context: AuthContext;
+    principalId: string;
+    scopes: readonly ApiKeyScope[];
+  }): Promise<void>;
   ownerOf(props: {
     context: AuthContext;
     keyId: string;
@@ -217,6 +223,21 @@ export class PluginApiKeys implements ApiKeys {
       ]);
     }
     return keys;
+  }
+
+  async replaceScopesFor(props: {
+    context: AuthContext;
+    principalId: string;
+    scopes: readonly ApiKeyScope[];
+  }): Promise<void> {
+    await props.context.adapter.updateMany({
+      model: apiKeyModel,
+      where: [{ field: 'referenceId', value: props.principalId }],
+      update: {
+        permissions: JSON.stringify(apiKeyScopes.toStatements(props.scopes)),
+        updatedAt: new Date(),
+      },
+    });
   }
 
   async ownerOf(props: {

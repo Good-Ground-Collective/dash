@@ -55,7 +55,7 @@ export class StubRequest {
     response.setHeader('access-control-allow-headers', 'accept, content-type');
     response.setHeader(
       'access-control-allow-methods',
-      'GET, POST, PUT, DELETE',
+      'GET, POST, PUT, PATCH, DELETE',
     );
     response.setHeader('access-control-expose-headers', 'retry-after');
   }

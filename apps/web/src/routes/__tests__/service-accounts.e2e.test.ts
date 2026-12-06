@@ -143,10 +143,13 @@ test('an agent account’s key expires', async () => {
   ).toBeVisible();
 });
 
-test('at 390 px New key, Remove and Revoke are 44 px tall', async () => {
+test('at 390 px Edit, New key, Remove and Revoke are 44 px tall', async () => {
   await page.setViewportSize(phone);
   await page.goto('/settings/service-accounts');
 
+  await TapTargets.expectTallEnough(
+    page.getByRole('button', { name: 'Edit Studio Mac' }),
+  );
   await TapTargets.expectTallEnough(
     page.getByRole('button', { name: 'New key for Studio Mac' }),
   );
@@ -160,6 +163,129 @@ test('at 390 px New key, Remove and Revoke are 44 px tall', async () => {
       .first(),
   );
   await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test('a service account needs no bench id or agent name, shows as a service, and its key never expires', async () => {
+  await page.getByRole('button', { name: 'New service account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New service account' });
+  await dialog.getByRole('radio', { name: /Service/u }).click();
+
+  await expect(dialog.getByLabel('Bench ID')).toHaveCount(0);
+  await expect(dialog.getByLabel('Agent name')).toHaveCount(0);
+  await expect(
+    dialog.getByRole('checkbox', { name: /Artifact serving/u }),
+  ).toBeChecked();
+  await expect(
+    dialog.getByRole('checkbox', { name: /Heartbeats/u }),
+  ).not.toBeChecked();
+  await dialog.getByLabel('Name', { exact: true }).fill('Artifact origin');
+  await dialog.getByLabel('What it’s for').fill('Serves artifacts');
+  await dialog.getByRole('button', { name: 'Create and show key' }).click();
+  await page.getByRole('button', { name: 'I’ve stored it' }).click();
+
+  const account = page.getByRole('listitem').filter({
+    has: page.getByRole('heading', { name: 'Artifact origin', exact: true }),
+  });
+  await expect(account.getByText('Service', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('list', { name: 'Keys for Artifact origin' })
+      .getByText('Never used · Never expires'),
+  ).toBeVisible();
+});
+
+test('editing an account changes its name, colour and scopes', async () => {
+  await page.getByRole('button', { name: 'Edit Artifact origin' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit service account' });
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue(
+    'Artifact origin',
+  );
+  await expect(dialog.getByText('Make this a service account')).toHaveCount(0);
+
+  await dialog.getByLabel('Name', { exact: true }).fill('Artifact renderer');
+  await dialog.getByRole('radio', { name: 'rose' }).click();
+  await dialog.getByRole('checkbox', { name: /Telemetry/u }).click();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole('heading', { name: 'Artifact renderer', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('list', { name: 'Keys for Artifact renderer' })
+      .getByText('Telemetry'),
+  ).toBeVisible();
+});
+
+test('at 390 px the Edit dialog fills the screen, scrolls only down and has 44 px targets', async () => {
+  await page.setViewportSize(phone);
+  await page.goto('/settings/service-accounts');
+  await page.getByRole('button', { name: 'Edit Studio Mac' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit service account' });
+
+  const box = await dialog.boundingBox();
+  expect(box).toMatchObject({
+    x: 0,
+    y: 0,
+    width: phone.width,
+    height: phone.height,
+  });
+  const overflow = await page.evaluate(() => ({
+    page:
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+    dialog: Array.from(document.querySelectorAll('[role="dialog"]')).map(
+      (element) => element.scrollWidth - element.clientWidth,
+    ),
+  }));
+  expect(overflow.page).toBeLessThanOrEqual(0);
+  expect(Math.max(...overflow.dialog)).toBeLessThanOrEqual(0);
+  await TapTargets.expectTallEnough(dialog.getByLabel('Name', { exact: true }));
+  await TapTargets.expectTallEnough(dialog.getByRole('radio').first());
+  await TapTargets.expectTallEnough(
+    dialog.getByRole('button', { name: 'Cancel' }),
+  );
+  await TapTargets.expectTallEnough(
+    dialog.getByRole('button', { name: 'Save changes' }),
+  );
+  await TapTargets.expectTallEnough(
+    dialog.locator('label').filter({ hasText: /Telemetry/u }),
+  );
+  await TapTargets.expectTallEnough(
+    dialog.locator('label').filter({ hasText: 'Make this a service account' }),
+  );
+
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test('a bench made a service leaves the benches and keeps its key', async () => {
+  await page.goto('/settings/service-accounts');
+  await page.getByRole('button', { name: 'Edit Studio Mac' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit service account' });
+  await dialog
+    .getByRole('checkbox', { name: /Make this a service account/u })
+    .click();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+
+  await expect(dialog).toBeHidden();
+  const account = page.getByRole('listitem').filter({
+    has: page.getByRole('heading', { name: 'Studio Mac', exact: true }),
+  });
+  await expect(account.getByText('Service', { exact: true })).toBeVisible();
+  await expect(account.getByText('studio-mac')).toHaveCount(0);
+  await expect(
+    page.getByRole('list', { name: 'Keys for Studio Mac' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Studio Mac' }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Edit service account' })
+      .getByText('Make this a service account'),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 test('revoking a key and removing an account', async () => {

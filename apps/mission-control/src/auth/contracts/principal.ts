@@ -12,7 +12,7 @@ import {
 export const principalKindSchema = z
   .enum(['user', 'service'])
   .describe(
-    'A `user` is a person who signs in with a passkey. A `service` is a bench or agent that authenticates with an API key and never holds a web session.',
+    'A `user` is a person who signs in with a passkey. A `service` is a bench, an agent or an infrastructure caller that authenticates with an API key and never holds a web session.',
   );
 
 export type PrincipalKind = z.infer<typeof principalKindSchema>;
@@ -29,17 +29,23 @@ export const newServicePrincipalSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Set for a bench account. Unset for an agent account.'),
+      .describe(
+        'Set for a bench account. Unset for an agent or service account.',
+      ),
     agentName: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Set for an agent account. Unset for a bench account.'),
+      .describe(
+        'Set for an agent account. Unset for a bench or service account.',
+      ),
     description: z.string().trim().min(1),
     hue: characterHueSchema
       .optional()
-      .describe('Unset picks one from the bench id or agent name.'),
+      .describe(
+        'Unset picks one from the bench id, agent name or, for a service account, its name.',
+      ),
     scopes: z
       .array(apiKeyScopeSchema)
       .default([])
@@ -47,9 +53,10 @@ export const newServicePrincipalSchema = z
   })
   .refine(
     (principal) =>
-      (principal.benchId === undefined) !== (principal.agentName === undefined),
+      principal.benchId === undefined || principal.agentName === undefined,
     {
-      message: 'Set exactly one of benchId (a bench) and agentName (an agent)',
+      message:
+        'Set at most one of benchId (a bench) and agentName (an agent); set neither for a service',
     },
   );
 

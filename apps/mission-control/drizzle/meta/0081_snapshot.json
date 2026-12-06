@@ -1,5 +1,5 @@
 {
-  "id": "a82f3bd2-76a7-4a44-83a5-dde92823c3d1",
+  "id": "c7b0bbe1-57fa-4148-b0c8-e6f20f93d0f6",
   "prevId": "b77250a5-a1ce-4557-be75-e326043bf3ce",
   "version": "7",
   "dialect": "postgresql",
@@ -1140,13 +1140,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "claimed_at": {
           "name": "claimed_at",
@@ -2672,9 +2665,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "service_profile_bench_or_agent_check": {
-          "name": "service_profile_bench_or_agent_check",
-          "value": "(\"service_profile\".\"bench_id\" is null) <> (\"service_profile\".\"agent_name\" is null)"
+        "service_profile_not_bench_and_agent_check": {
+          "name": "service_profile_not_bench_and_agent_check",
+          "value": "\"service_profile\".\"bench_id\" is null or \"service_profile\".\"agent_name\" is null"
         }
       },
       "isRLSEnabled": false

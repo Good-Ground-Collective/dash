@@ -7,6 +7,9 @@ import {
   type IssuedApiKey,
   issuedApiKeySchema,
   type NewServiceAccount,
+  type ServiceAccount,
+  type ServiceAccountEdit,
+  serviceAccountSchema,
 } from '#lib/api/service-account-contracts.ts';
 
 export const httpServiceAccountsPropsSchema = z.object({
@@ -21,6 +24,8 @@ export type HttpServiceAccountsProps = z.input<
 /** Changes to the signed-in person's service accounts, from the browser. Each needs a fresh passkey sign-in, or rejects with code `SESSION_NOT_FRESH`. */
 export interface ServiceAccountChanges {
   create(input: NewServiceAccount): Promise<CreatedServiceAccount>;
+  /** Existing keys follow the new scopes at once: nothing is rotated. */
+  update(input: ServiceAccountEdit): Promise<ServiceAccount>;
   /** Mission Control gives the key the scopes chosen when the account was created. */
   issueKey(props: { serviceAccountId: string }): Promise<IssuedApiKey>;
   revokeKey(props: { keyId: string }): Promise<void>;
@@ -39,15 +44,26 @@ export class HttpServiceAccounts implements ServiceAccountChanges {
   }
 
   async create(input: NewServiceAccount): Promise<CreatedServiceAccount> {
-    return this.post({
+    return this.send({
+      method: 'POST',
       path: 'create',
       body: input,
       schema: createdServiceAccountSchema,
     });
   }
 
+  async update(input: ServiceAccountEdit): Promise<ServiceAccount> {
+    return this.send({
+      method: 'PATCH',
+      path: 'update',
+      body: input,
+      schema: serviceAccountSchema,
+    });
+  }
+
   async issueKey(props: { serviceAccountId: string }): Promise<IssuedApiKey> {
-    return this.post({
+    return this.send({
+      method: 'POST',
       path: 'keys/create',
       body: props,
       schema: issuedApiKeySchema,
@@ -55,21 +71,32 @@ export class HttpServiceAccounts implements ServiceAccountChanges {
   }
 
   async revokeKey(props: { keyId: string }): Promise<void> {
-    await this.post({ path: 'keys/revoke', body: props, schema: z.unknown() });
+    await this.send({
+      method: 'POST',
+      path: 'keys/revoke',
+      body: props,
+      schema: z.unknown(),
+    });
   }
 
   async revokeAccount(props: { serviceAccountId: string }): Promise<void> {
-    await this.post({ path: 'revoke', body: props, schema: z.unknown() });
+    await this.send({
+      method: 'POST',
+      path: 'revoke',
+      body: props,
+      schema: z.unknown(),
+    });
   }
 
-  private async post<T>(props: {
+  private async send<T>(props: {
+    method: 'POST' | 'PATCH';
     path: string;
     body: object;
     schema: z.ZodType<T>;
   }): Promise<T> {
     const path = `api/auth/service-accounts/${props.path}`;
     const response = await this.fetcher(this.endpoint.url(path), {
-      method: 'POST',
+      method: props.method,
       credentials: 'include',
       headers: {
         accept: 'application/json',

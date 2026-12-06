@@ -565,22 +565,15 @@
     {
       "idx": 81,
       "version": "7",
-      "when": 1796591825436,
-      "tag": "0081_artifact_render_attempts",
+      "when": 1796596167671,
+      "tag": "0081_service_kind",
       "breakpoints": true
     },
     {
       "idx": 82,
       "version": "7",
-      "when": 1796594166725,
-      "tag": "0082_artifact_version_verdict_delivered",
-      "breakpoints": true
-    },
-    {
-      "idx": 83,
-      "version": "7",
-      "when": 1796597777983,
-      "tag": "0083_artifact_render_claim_id",
+      "when": 1796598252298,
+      "tag": "0082_artifact_renders",
       "breakpoints": true
     }
   ]

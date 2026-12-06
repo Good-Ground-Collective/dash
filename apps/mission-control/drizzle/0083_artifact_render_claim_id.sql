@@ -1,1 +1,0 @@
-ALTER TABLE "artifact_render" ADD COLUMN "claim_id" uuid;

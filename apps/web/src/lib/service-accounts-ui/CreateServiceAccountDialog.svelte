@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Checkbox, Dialog, RadioGroup } from 'bits-ui';
+  import { Dialog, RadioGroup } from 'bits-ui';
   import {
     type NewServiceAccount,
     type SelectableApiKeyScope,
@@ -7,7 +7,7 @@
     type ServiceAccountKind,
     serviceAccountKindSchema,
   } from '#lib/api/service-account-contracts.ts';
-  import { serviceAccountWording } from '#lib/service-accounts/service-account-wording.ts';
+  import ScopePicker from '#lib/service-accounts-ui/ScopePicker.svelte';
 
   let {
     open = $bindable(false),
@@ -22,11 +22,14 @@
     onCreate: (input: NewServiceAccount) => void;
   } = $props();
 
-  /** What a bench or agent reports with. Serving artifacts is for the artifact origin's own account, so it starts unchecked. */
+  /** What a bench or agent reports with. Serving artifacts is for infrastructure, so it starts unchecked. */
   const defaultScopes: readonly SelectableApiKeyScope[] = [
     'heartbeat:write',
     'telemetry:write',
   ];
+
+  /** What infrastructure such as the artifact origin starts with: it reports nothing, so no heartbeats or telemetry. */
+  const serviceScopes: readonly SelectableApiKeyScope[] = ['artifact:serve'];
 
   const kinds: readonly {
     value: ServiceAccountKind;
@@ -45,6 +48,12 @@
       detail:
         'An agent away from a bench, like CI. Reports only as itself. The key expires after 90 days.',
     },
+    {
+      value: 'service',
+      label: 'Service',
+      detail:
+        'Infrastructure, like the artifact origin. Not a bench or an agent, so it never shows in the sidebar. The key never expires.',
+    },
   ];
 
   let kind = $state<ServiceAccountKind>('bench');
@@ -58,6 +67,23 @@
       scopes.includes(scope),
     ),
   );
+
+  const chooseKind = (next: ServiceAccountKind): void => {
+    kind = next;
+    scopes = [...(next === 'service' ? serviceScopes : defaultScopes)];
+  };
+
+  const namePlaceholders = {
+    bench: 'Studio Mac',
+    agent: 'CI reviewer',
+    service: 'Artifact origin',
+  } as const satisfies Record<ServiceAccountKind, string>;
+
+  const descriptionPlaceholders = {
+    bench: 'The desk machine',
+    agent: 'Reviews pull requests in GitHub Actions',
+    service: 'Serves artifacts to the browser',
+  } as const satisfies Record<ServiceAccountKind, string>;
 
   const reset = (): void => {
     kind = 'bench';
@@ -74,11 +100,13 @@
       description: description.trim(),
       scopes: chosenScopes,
     };
-    onCreate(
-      kind === 'bench'
-        ? { kind, benchId: identifier.trim(), ...details }
-        : { kind, agentName: identifier.trim(), ...details },
-    );
+    if (kind === 'bench') {
+      onCreate({ kind, benchId: identifier.trim(), ...details });
+    } else if (kind === 'agent') {
+      onCreate({ kind, agentName: identifier.trim(), ...details });
+    } else {
+      onCreate({ kind, ...details });
+    }
   };
 
   $effect(() => {
@@ -120,7 +148,7 @@
               aria-label="Kind"
               value={kind}
               onValueChange={(value) =>
-                (kind = serviceAccountKindSchema.parse(value))}
+                chooseKind(serviceAccountKindSchema.parse(value))}
             >
               {#each kinds as option (option.value)}
                 <RadioGroup.Item value={option.value}>
@@ -145,84 +173,44 @@
                 id="account-name"
                 bind:value={name}
                 maxlength="100"
-                placeholder={kind === 'bench' ? 'Studio Mac' : 'CI reviewer'}
+                placeholder={namePlaceholders[kind]}
                 required
               />
             </div>
-            <div class="auth-field">
-              <label for="account-identifier">
-                {kind === 'bench' ? 'Bench ID' : 'Agent name'}
-              </label>
-              <input
-                id="account-identifier"
-                class="mono"
-                bind:value={identifier}
-                maxlength="100"
-                pattern={'(?!\\.+$)[\\w.\\-]+'}
-                placeholder={kind === 'bench' ? 'studio-mac' : 'ci-reviewer'}
-                required
-              />
-              <span class="hint">
-                Letters, digits, dots, dashes and underscores.
-                {kind === 'bench'
-                  ? 'One account per bench.'
-                  : 'The key can report only as this agent.'}
-              </span>
-            </div>
+            {#if kind !== 'service'}
+              <div class="auth-field">
+                <label for="account-identifier">
+                  {kind === 'bench' ? 'Bench ID' : 'Agent name'}
+                </label>
+                <input
+                  id="account-identifier"
+                  class="mono"
+                  bind:value={identifier}
+                  maxlength="100"
+                  pattern={'(?!\\.+$)[\\w.\\-]+'}
+                  placeholder={kind === 'bench' ? 'studio-mac' : 'ci-reviewer'}
+                  required
+                />
+                <span class="hint">
+                  Letters, digits, dots, dashes and underscores.
+                  {kind === 'bench'
+                    ? 'One account per bench.'
+                    : 'The key can report only as this agent.'}
+                </span>
+              </div>
+            {/if}
             <div class="auth-field">
               <label for="account-description">What it’s for</label>
               <input
                 id="account-description"
                 bind:value={description}
                 maxlength="500"
-                placeholder={kind === 'bench'
-                  ? 'The desk machine'
-                  : 'Reviews pull requests in GitHub Actions'}
+                placeholder={descriptionPlaceholders[kind]}
                 required
               />
             </div>
 
-            <fieldset class="scopes">
-              <legend>Its keys may</legend>
-              <Checkbox.Group bind:value={scopes} name="scopes">
-                {#each selectableApiKeyScopeSchema.options as scope (scope)}
-                  <label class="scope">
-                    <Checkbox.Root value={scope}>
-                      {#snippet child({ props: boxProps, checked })}
-                        <button
-                          {...boxProps}
-                          type="button"
-                          class="box"
-                          class:checked
-                        >
-                          {#if checked}
-                            <svg viewBox="0 0 16 16" aria-hidden="true">
-                              <path
-                                d="M3.5 8.5l3 3 6-7"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                              />
-                            </svg>
-                          {/if}
-                        </button>
-                      {/snippet}
-                    </Checkbox.Root>
-                    <span>
-                      <span class="scope-label">
-                        {serviceAccountWording.scopeLabel(scope)}
-                      </span>
-                      <code>{scope}</code>
-                      <span class="scope-detail">
-                        {serviceAccountWording.scopeDescription(scope)}
-                      </span>
-                    </span>
-                  </label>
-                {/each}
-              </Checkbox.Group>
-            </fieldset>
+            <ScopePicker bind:value={scopes} />
 
             {#if error}
               <p class="auth-error" role="alert">{error}</p>
@@ -291,12 +279,13 @@
 
   :global(.kinds) {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     gap: var(--space-2);
   }
 
   .kind {
     display: grid;
+    min-height: var(--touch-target);
     gap: var(--space-1);
     padding: var(--space-3);
     text-align: left;
@@ -315,78 +304,9 @@
     font-weight: var(--font-weight-semibold);
   }
 
-  .kind-detail,
-  .scope-detail {
+  .kind-detail {
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
-  }
-
-  .scopes {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  legend {
-    margin-bottom: var(--space-2);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-  }
-
-  .scope {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-1) 0;
-    cursor: pointer;
-  }
-
-  .scope > span {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--space-2);
-  }
-
-  .scope-label {
-    font-weight: var(--font-weight-medium);
-  }
-
-  .scope-detail {
-    flex-basis: 100%;
-  }
-
-  code {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
-    color: var(--ink-muted);
-  }
-
-  .box {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 1.25rem;
-    height: 1.25rem;
-    margin-top: var(--border-hairline);
-    padding: 0;
-    background: var(--bg);
-    border: var(--border-hairline) solid var(--line);
-    border-radius: calc(var(--radius-control) / 2);
-    cursor: pointer;
-  }
-
-  .box.checked {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--bg);
-  }
-
-  .box svg {
-    width: 0.875rem;
-    height: 0.875rem;
   }
 
   .actions {
@@ -394,5 +314,17 @@
     justify-content: flex-end;
     gap: var(--space-2);
     margin-top: var(--space-1);
+  }
+
+  @media (width < 40rem) {
+    .dialog {
+      inset: 0;
+      width: 100%;
+      max-height: none;
+      height: 100dvh;
+      transform: none;
+      border: 0;
+      border-radius: 0;
+    }
   }
 </style>

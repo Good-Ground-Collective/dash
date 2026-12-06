@@ -19,9 +19,9 @@ export const agentIdentifierSchema = z
   );
 
 export const serviceAccountKindSchema = z
-  .enum(['bench', 'agent'])
+  .enum(['bench', 'agent', 'service'])
   .describe(
-    'A `bench` account is one machine and may report for any agent on it. An `agent` account runs away from a bench and may report only as itself.',
+    'A `bench` account is one machine and may report for any agent on it. An `agent` account runs away from a bench and may report only as itself. A `service` account is infrastructure, such as the artifact origin: it has no machine or agent identity and never appears among benches or agents.',
   );
 
 export type ServiceAccountKind = z.infer<typeof serviceAccountKindSchema>;
@@ -37,7 +37,7 @@ const accountDetailsSchema = z.object({
   hue: characterHueSchema
     .optional()
     .describe(
-      'The colour Dash draws it in. Unset picks one from the bench id or agent name.',
+      'The colour Dash draws it in. Unset picks one from the bench id, agent name or, for a service account, its name.',
     ),
   scopes: scopesSchema.describe(
     'What the account’s keys may do, now and when rotated.',
@@ -53,9 +53,24 @@ export const newServiceAccountSchema = z.discriminatedUnion('kind', [
     kind: z.literal('agent'),
     agentName: agentIdentifierSchema,
   }),
+  accountDetailsSchema.extend({ kind: z.literal('service') }),
 ]);
 
 export type NewServiceAccount = z.input<typeof newServiceAccountSchema>;
+
+export const serviceAccountChangesSchema = accountDetailsSchema.extend({
+  serviceAccountId: z.uuid(),
+  hue: characterHueSchema
+    .optional()
+    .describe('The colour Dash draws it in. Unset keeps the current one.'),
+  kind: serviceAccountKindSchema
+    .optional()
+    .describe(
+      'Unset keeps the current kind. The only change accepted is a `bench` account becoming a `service` account.',
+    ),
+});
+
+export type ServiceAccountChanges = z.input<typeof serviceAccountChangesSchema>;
 
 export const newApiKeySchema = z.object({ serviceAccountId: z.uuid() });
 
@@ -78,7 +93,7 @@ export const apiKeySummarySchema = z.object({
   expiresAt: z.iso
     .datetime({ offset: true })
     .nullable()
-    .describe('`null` for bench keys, which never expire.'),
+    .describe('`null` for bench and service keys, which never expire.'),
   lastUsedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
@@ -123,7 +138,7 @@ export const createdServiceAccountSchema = z.object({
 
 export type CreatedServiceAccount = z.infer<typeof createdServiceAccountSchema>;
 
-/** Who an API key speaks for, as routes see it. */
+/** Who an API key speaks for, as routes see it. A `service` caller has no bench or agent identity, so routes that act for a bench or an agent refuse it. */
 export const agentCallerSchema = z.object({
   principalId: z.uuid(),
   keyId: z.string(),
@@ -134,6 +149,7 @@ export const agentCallerSchema = z.object({
   account: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('bench'), benchId: z.string() }),
     z.object({ kind: z.literal('agent'), agentName: z.string() }),
+    z.object({ kind: z.literal('service') }),
   ]),
 });
 

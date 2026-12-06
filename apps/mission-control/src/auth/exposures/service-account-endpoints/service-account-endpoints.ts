@@ -5,6 +5,7 @@ import {
   apiKeyRefSchema,
   newApiKeySchema,
   newServiceAccountSchema,
+  serviceAccountChangesSchema,
   serviceAccountRefSchema,
 } from '#src/auth/contracts/service-account.ts';
 import type { ServiceAccounts } from '#src/auth/services/service-accounts/service-accounts.ts';
@@ -14,7 +15,7 @@ const managing = 'manage service accounts';
 
 /**
  * The owner-facing API under `/api/auth/service-accounts`, as Better Auth endpoints so the origin
- * check and session cookie apply. People only. Listing needs any session; creating, issuing and
+ * check and session cookie apply. People only. Listing needs any session; creating, editing, issuing and
  * revoking need a passkey sign-in from the fresh window, as passkey changes do.
  */
 export class ServiceAccountEndpoints {
@@ -30,7 +31,11 @@ export class ServiceAccountEndpoints {
     this.sessionOwner = props.sessionOwner;
     this.plugin = {
       id: 'service-accounts',
-      endpoints: { ...this.reads(), ...this.changes() },
+      endpoints: {
+        ...this.reads(),
+        ...this.accountChanges(),
+        ...this.keyChanges(),
+      },
     };
   }
 
@@ -50,7 +55,7 @@ export class ServiceAccountEndpoints {
     };
   }
 
-  private changes(): NonNullable<BetterAuthPlugin['endpoints']> {
+  private accountChanges(): NonNullable<BetterAuthPlugin['endpoints']> {
     const use = [sessionMiddleware];
     return {
       createServiceAccount: createAuthEndpoint(
@@ -59,6 +64,18 @@ export class ServiceAccountEndpoints {
         async (context) =>
           context.json(
             await this.serviceAccounts.create({
+              context: context.context,
+              ownerUserId: this.freshOwner(context.context.session),
+              input: context.body,
+            }),
+          ),
+      ),
+      updateServiceAccount: createAuthEndpoint(
+        '/service-accounts/update',
+        { method: 'PATCH', body: serviceAccountChangesSchema, use },
+        async (context) =>
+          context.json(
+            await this.serviceAccounts.update({
               context: context.context,
               ownerUserId: this.freshOwner(context.context.session),
               input: context.body,
@@ -77,6 +94,12 @@ export class ServiceAccountEndpoints {
           return context.json({ success: true });
         },
       ),
+    };
+  }
+
+  private keyChanges(): NonNullable<BetterAuthPlugin['endpoints']> {
+    const use = [sessionMiddleware];
+    return {
       createServiceAccountKey: createAuthEndpoint(
         '/service-accounts/keys/create',
         { method: 'POST', body: newApiKeySchema, use },

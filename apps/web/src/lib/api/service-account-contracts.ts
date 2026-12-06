@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { reportedCharacterHueSchema } from '#lib/theme/character-hue.ts';
+import {
+  characterHueSchema,
+  reportedCharacterHueSchema,
+} from '#lib/theme/character-hue.ts';
 
 export const apiKeyScopeSchema = z.enum([
   'heartbeat:write',
@@ -22,7 +25,7 @@ export const reportedScopesSchema = z.array(z.string()).transform((values) =>
   }),
 );
 
-export const serviceAccountKindSchema = z.enum(['bench', 'agent']);
+export const serviceAccountKindSchema = z.enum(['bench', 'agent', 'service']);
 
 export const apiKeySummarySchema = z.object({
   id: z.string(),
@@ -77,7 +80,23 @@ export const newServiceAccountSchema = z.discriminatedUnion('kind', [
     agentName: z.string(),
     scopes: z.array(selectableApiKeyScopeSchema),
   }),
+  z.object({
+    kind: z.literal('service'),
+    name: z.string(),
+    description: z.string(),
+    scopes: z.array(selectableApiKeyScopeSchema),
+  }),
 ]);
+
+/** What the Edit dialog sends. `kind` is set only to turn a bench into a service, the one kind change Mission Control accepts. */
+export const serviceAccountEditSchema = z.object({
+  serviceAccountId: z.string(),
+  kind: z.literal('service').optional(),
+  name: z.string(),
+  description: z.string(),
+  hue: characterHueSchema,
+  scopes: z.array(selectableApiKeyScopeSchema),
+});
 
 export type ApiKeyScope = z.infer<typeof apiKeyScopeSchema>;
 export type SelectableApiKeyScope = z.infer<typeof selectableApiKeyScopeSchema>;
@@ -87,3 +106,4 @@ export type ServiceAccount = z.infer<typeof serviceAccountSchema>;
 export type IssuedApiKey = z.infer<typeof issuedApiKeySchema>;
 export type CreatedServiceAccount = z.infer<typeof createdServiceAccountSchema>;
 export type NewServiceAccount = z.infer<typeof newServiceAccountSchema>;
+export type ServiceAccountEdit = z.infer<typeof serviceAccountEditSchema>;

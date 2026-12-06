@@ -26,6 +26,8 @@ export class BrokenApiKeys implements ApiKeys {
     return new Map();
   }
 
+  async replaceScopesFor(): Promise<void> {}
+
   async ownerOf(): Promise<string | null> {
     return null;
   }

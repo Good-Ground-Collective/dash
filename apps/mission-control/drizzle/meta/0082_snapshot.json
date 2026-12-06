@@ -1,6 +1,6 @@
 {
-  "id": "9f79eb7a-e411-4399-b4dd-e4f3af442ddd",
-  "prevId": "a82f3bd2-76a7-4a44-83a5-dde92823c3d1",
+  "id": "13e37e2b-7fcd-4412-bfbc-d385f1b48bd4",
+  "prevId": "c7b0bbe1-57fa-4148-b0c8-e6f20f93d0f6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1151,6 +1151,12 @@
         "claimed_at": {
           "name": "claimed_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
@@ -2678,9 +2684,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "service_profile_bench_or_agent_check": {
-          "name": "service_profile_bench_or_agent_check",
-          "value": "(\"service_profile\".\"bench_id\" is null) <> (\"service_profile\".\"agent_name\" is null)"
+        "service_profile_not_bench_and_agent_check": {
+          "name": "service_profile_not_bench_and_agent_check",
+          "value": "\"service_profile\".\"bench_id\" is null or \"service_profile\".\"agent_name\" is null"
         }
       },
       "isRLSEnabled": false

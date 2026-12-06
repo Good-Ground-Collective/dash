@@ -164,6 +164,18 @@ export class ServiceAccountNotFoundError extends APIError {
   }
 }
 
+/** Only a bench becoming a service has data that carries over, so every other kind change is refused. */
+export class ServiceAccountKindChangeError extends APIError {
+  override name = 'ServiceAccountKindChangeError';
+
+  constructor(props: { from: string; to: string }) {
+    super('BAD_REQUEST', {
+      code: 'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
+      message: `A ${props.from} account can't become a ${props.to} account. Only a bench can become a service. Create a new account instead.`,
+    });
+  }
+}
+
 export class ServiceAccountTakenError extends APIError {
   override name = 'ServiceAccountTakenError';
 
@@ -249,6 +261,19 @@ export class ApiKeyScopeError extends Error {
 
   constructor(props: { scope: string }) {
     super(`This key lacks the \`${props.scope}\` scope.`);
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ServiceCallerRefusedError extends Error {
+  override name = 'ServiceCallerRefusedError';
+  readonly statusCode = 403;
+  readonly code = 'SERVICE_ACCOUNT_REFUSED';
+
+  constructor() {
+    super(
+      'This key belongs to a service account, which has no bench or agent identity. Use a bench or agent key here.',
+    );
   }
 }
 

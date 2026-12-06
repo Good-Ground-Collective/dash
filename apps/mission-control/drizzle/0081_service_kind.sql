@@ -1,0 +1,2 @@
+ALTER TABLE "service_profile" DROP CONSTRAINT "service_profile_bench_or_agent_check";--> statement-breakpoint
+ALTER TABLE "service_profile" ADD CONSTRAINT "service_profile_not_bench_and_agent_check" CHECK ("service_profile"."bench_id" is null or "service_profile"."agent_name" is null);
