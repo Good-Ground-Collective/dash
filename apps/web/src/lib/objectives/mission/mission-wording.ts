@@ -1,4 +1,6 @@
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
+import type { ChipTone } from '#lib/objectives/chip-tones.ts';
+import type { MissionEpicState } from '#lib/objectives/mission/mission-rows.ts';
 
 export type MissionBucketKey =
   'startable' | 'inFlight' | 'mergeable' | 'awaitingHuman' | 'blocked' | 'done';
@@ -52,6 +54,20 @@ const standingLabels = {
   now: 'Now',
   blocked: 'Blocked',
 } satisfies Record<MissionWaveStanding, string>;
+
+const epicStateLabels = {
+  done: 'Done',
+  now: 'Now',
+  next: 'Next',
+  later: 'Later',
+} satisfies Record<MissionEpicState, string>;
+
+const epicStateTones = {
+  done: 'neutral',
+  now: 'warn',
+  next: 'hint',
+  later: 'hint',
+} satisfies Record<MissionEpicState, ChipTone>;
 
 const actionLabels = new Map([
   ['start', 'Start'],
@@ -114,6 +130,14 @@ export class MissionWording {
 
   static standingLabel(standing: MissionWaveStanding): string {
     return standingLabels[standing];
+  }
+
+  static epicStateLabel(state: MissionEpicState): string {
+    return epicStateLabels[state];
+  }
+
+  static epicStateTone(state: MissionEpicState): ChipTone {
+    return epicStateTones[state];
   }
 
   /** The verb an agent action reads as, as a sentence's start: “Merge”, “Fix”, “Start”. */

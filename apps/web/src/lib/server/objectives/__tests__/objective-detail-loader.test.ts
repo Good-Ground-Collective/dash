@@ -136,18 +136,6 @@ describe('MissionControlObjectiveDetailLoader mission', () => {
     expect(data.mission).toBeNull();
   });
 
-  it('shows no mission over an initiative', async () => {
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'PVT_1',
-        viewer: ada,
-        mission: () => Response.json({ mission: SampleMissions.running() }),
-      }).event,
-    );
-
-    expect(data.mission).toBeNull();
-  });
-
   it('keeps the page when the mission read fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -162,5 +150,43 @@ describe('MissionControlObjectiveDetailLoader mission', () => {
     expect(data.detail.status).toBe('loaded');
     expect(data.mission).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader initiative mission', () => {
+  it('reads an initiative mission for the initiative page', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'PVT_1',
+        viewer: ada,
+        mission: () => Response.json({ mission: SampleMissions.initiative() }),
+      }).event,
+    );
+
+    expect(data.mission?.status.scope.kind).toBe('initiative');
+  });
+
+  it('shows an epic inside a running initiative mission no panel of its own', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        mission: () => Response.json({ mission: SampleMissions.initiative() }),
+      }).event,
+    );
+
+    expect(data.mission).toBeNull();
+  });
+
+  it('shows no epic mission over an initiative', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'PVT_1',
+        viewer: ada,
+        mission: () => Response.json({ mission: SampleMissions.running() }),
+      }).event,
+    );
+
+    expect(data.mission).toBeNull();
   });
 });

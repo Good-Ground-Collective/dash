@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest';
+import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
+import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
+import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
+
+class Launch {
+  static epic(
+    issue: number,
+    title: string,
+    overrides: { repo?: string; id?: string; status?: 'done' | 'active' } = {},
+  ) {
+    return SampleObjectives.epic({
+      id: overrides.id ?? `E_${String(issue)}`,
+      title,
+      url: `https://github.com/${overrides.repo ?? 'orchard/sync'}/issues/${String(issue)}`,
+      status: overrides.status ?? 'active',
+    });
+  }
+
+  static initiative(extra: ReturnType<typeof Launch.epic>[] = []) {
+    return SampleObjectives.initiative({
+      epics: [
+        Launch.epic(10, 'Sign-in'),
+        Launch.epic(11, 'Sync queue'),
+        Launch.epic(12, 'Billing'),
+        Launch.epic(13, 'Docs'),
+        ...extra,
+      ],
+    });
+  }
+
+  static mission(extra: ReturnType<typeof Launch.epic>[] = []) {
+    return new ObjectiveMission({
+      report: SampleMissions.initiative(),
+      initiative: Launch.initiative(extra),
+    });
+  }
+}
+
+describe('ObjectiveMission epic order', () => {
+  it('names the initiative rather than an epic', () => {
+    expect(Launch.mission().epic).toBe('Initiative Launch');
+  });
+
+  it('lists the epics in the initiative order as Done, Now, Next and Later, then an unknown epic', () => {
+    expect(
+      Launch.mission().epicOrder.map(({ key, label }) => [key, label]),
+    ).toEqual([
+      ['10', 'Done'],
+      ['11', 'Now'],
+      ['12', 'Next'],
+      ['13', 'Later'],
+      ['99', 'Later'],
+    ]);
+  });
+
+  it('links each known epic to its objective page and shows its done count', () => {
+    const [done, now, , , unknown] = Launch.mission().epicOrder;
+
+    expect(done).toMatchObject({
+      href: '/objectives/E_10',
+      title: 'Sign-in',
+      detail: '2 of 2 done',
+    });
+    expect(now).toMatchObject({
+      href: '/objectives/E_11',
+      detail: '1 of 3 done',
+    });
+    expect(unknown).toMatchObject({
+      href: null,
+      title: null,
+      reference: '#99',
+    });
+  });
+
+  it('lists an epic Dash knows but the status has no tickets for as Later', () => {
+    const row = Launch.mission([Launch.epic(14, 'Partners')]).epicOrder.find(
+      ({ key }) => key === '14',
+    );
+
+    expect(row).toMatchObject({
+      label: 'Later',
+      detail: 'No tickets in the mission',
+    });
+  });
+
+  it('has no epic order for an epic mission, or without the initiative', () => {
+    const running = new ObjectiveMission({ report: SampleMissions.running() });
+    const bare = new ObjectiveMission({ report: SampleMissions.initiative() });
+
+    expect([running.epicOrder, bare.epicOrder]).toEqual([[], []]);
+  });
+});
+
+describe('ObjectiveMission over an initiative', () => {
+  it('expands only the Now epic to its own waves', () => {
+    const [done, now, next, later, unknown] = Launch.mission().epicOrder;
+
+    expect(now?.waves.map(({ number, label }) => [number, label])).toEqual([
+      [0, 'Done'],
+      [1, 'Now'],
+      [2, 'Blocked'],
+    ]);
+    expect(
+      [done, next, later, unknown].map((row) => row?.waves.length),
+    ).toEqual([0, 0, 0, 0]);
+  });
+
+  it('keeps buckets, next actions and pull requests across the whole initiative', () => {
+    const whole = Launch.mission();
+
+    expect(whole.buckets.map(({ count }) => count)).toEqual([1, 0, 1, 0, 3, 3]);
+    expect(whole.pulls.map(({ number }) => number)).toEqual([
+      200, 201, 210, 211,
+    ]);
+    expect(whole.next.map(({ action }) => action)).toEqual(['merge', 'start']);
+  });
+});
+
+describe('ObjectiveMission epic order edge cases', () => {
+  const twins = () =>
+    SampleObjectives.initiative({
+      epics: [
+        Launch.epic(11, 'Sync queue', { id: 'E_a', repo: 'orchard/sync' }),
+        Launch.epic(11, 'Web queue', { id: 'E_b', repo: 'orchard/web' }),
+      ],
+    });
+
+  it('gives the tickets of two epics numbered alike to the one in the mission repository', () => {
+    const report = {
+      ...SampleMissions.initiative(),
+      repository: 'orchard/web',
+    };
+
+    const rows = new ObjectiveMission({ report, initiative: twins() })
+      .epicOrder;
+
+    expect(
+      rows
+        .filter(({ key }) => key === '11')
+        .map(({ id, label, total }) => [id, label, total]),
+    ).toEqual([
+      ['E_a', 'Later', 0],
+      ['E_b', 'Now', 3],
+    ]);
+    expect(new Set(rows.map(({ id }) => id)).size).toBe(rows.length);
+  });
+
+  it('gives them to the first of two alike epics when the repository is unknown', () => {
+    const rows = new ObjectiveMission({
+      report: SampleMissions.initiative(),
+      initiative: twins(),
+    }).epicOrder;
+
+    expect(rows.find(({ id }) => id === 'E_a')).toMatchObject({
+      label: 'Now',
+      total: 3,
+    });
+    expect(rows.find(({ id }) => id === 'E_b')).toMatchObject({
+      label: 'Later',
+      total: 0,
+    });
+  });
+});
+
+describe('ObjectiveMission epics without tickets', () => {
+  it('skips an epic with no tickets in the mission when choosing Next', () => {
+    const initiative = SampleObjectives.initiative({
+      epics: [
+        Launch.epic(11, 'Sync queue'),
+        Launch.epic(14, 'Partners'),
+        Launch.epic(12, 'Billing'),
+      ],
+    });
+
+    const rows = new ObjectiveMission({
+      report: SampleMissions.initiative(),
+      initiative,
+    }).epicOrder;
+
+    expect(rows.map(({ key, label }) => [key, label])).toEqual([
+      ['11', 'Now'],
+      ['14', 'Later'],
+      ['12', 'Next'],
+      ['10', 'Done'],
+      ['13', 'Later'],
+      ['99', 'Later'],
+    ]);
+  });
+
+  it('shows an epic with no tickets in the mission as Done when the tracker closed it', () => {
+    const initiative = SampleObjectives.initiative({
+      epics: [
+        Launch.epic(11, 'Sync queue'),
+        Launch.epic(14, 'Partners', { status: 'done' }),
+      ],
+    });
+
+    const row = new ObjectiveMission({
+      report: SampleMissions.initiative(),
+      initiative,
+    }).epicOrder.find(({ key }) => key === '14');
+
+    expect(row).toMatchObject({ label: 'Done', total: 0 });
+  });
+});
