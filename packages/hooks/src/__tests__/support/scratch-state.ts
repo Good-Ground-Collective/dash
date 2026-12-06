@@ -113,9 +113,9 @@ export class ScratchState {
   /**
    * A relay configuration for the fake ingest at `url`. It polls every `pollMs`
    * when given and at the RelayConfig default (1 s) when omitted, and exits
-   * soon after draining.
+   * soon after draining. Mission status is read every `missionPollMs`.
    */
-  relayConfig(url: string, pollMs?: number): RelayConfig {
+  relayConfig(url: string, pollMs?: number, missionPollMs = 40): RelayConfig {
     return new RelayConfig({
       apiUrl: url,
       apiKey: FakeIngest.API_KEY,
@@ -124,6 +124,7 @@ export class ScratchState {
       pollMs,
       answerPollMs: 20,
       presencePollMs: 40,
+      missionPollMs,
     });
   }
 

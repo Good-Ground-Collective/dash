@@ -16,6 +16,12 @@ import {
 import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
 import { MissionControlIngest } from '#src/services/mission-control-ingest/mission-control-ingest.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
+import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
+import { FlightRulesMissionSource } from '#src/services/mission-status/flight-rules-mission-source.js';
+import {
+  BestEffortMissionStatusRefresh,
+  type MissionStatusRefresher,
+} from '#src/services/mission-status/mission-status-refresh.js';
 import {
   FileOpenQuestions,
   type OpenQuestions,
@@ -29,6 +35,7 @@ import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-reco
 import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
 import { RelayPermission } from '#src/services/relay-permission/relay-permission.js';
 import { RelayTakeover } from '#src/services/relay-takeover/relay-takeover.js';
+import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
 
 const outboxHeartbeatRelayPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
@@ -90,6 +97,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly openQuestions: OpenQuestions;
   private readonly answerPoller: AnswerPoller;
   private readonly presenceCache: PresenceCache;
+  private readonly mailbox: MissionControlMailbox;
 
   constructor(props: OutboxHeartbeatRelayProps) {
     const valid = outboxHeartbeatRelayPropsSchema.parse(props);
@@ -113,6 +121,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       config: valid.relayConfig,
       resolver,
     });
+    this.mailbox = mailbox;
     this.openQuestions = new FileOpenQuestions({
       filePath: valid.config.openQuestionsPath,
     });
@@ -179,46 +188,63 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       log: this.log,
       intervalMs: this.relayConfig.presencePollMs,
     });
+    const missionStatus = this.missionStatusRefresh();
     await this.openQuestions.load();
 
-    for (;;) {
-      if (this.mustHandOver()) {
-        return 'deferred';
-      }
-      if (!this.lock.holdsLock()) {
-        return 'busy';
-      }
-
-      try {
-        await this.expireStaleQuestions();
-        const heartbeats = await this.delivery.deliverAll();
-
-        const mailboxActive = await this.relayMailbox(mailbox);
-        await presence.refreshIfDue();
-
-        if (heartbeats || mailboxActive) {
-          quietSince = Date.now();
-        } else if (
-          mailbox.failures === 0 &&
-          !this.hasOutstandingAnswers() &&
-          Date.now() - quietSince >= this.relayConfig.idleExitMs
-        ) {
-          return 'drained';
+    try {
+      for (;;) {
+        if (this.mustHandOver()) {
+          return 'deferred';
         }
-        failures = 0;
-        await OutboxHeartbeatRelay.sleep(this.relayConfig.pollMs);
-      } catch (cause) {
-        if (cause instanceof MissionControlRefusedKeyError) {
-          await this.halt(cause);
-          return 'halted';
+        if (!this.lock.holdsLock()) {
+          return 'busy';
         }
-        if (failures === 0) {
-          this.log.failure({ event: 'relay', cause, now: new Date() });
+
+        try {
+          await this.expireStaleQuestions();
+          const heartbeats = await this.delivery.deliverAll();
+
+          const mailboxActive = await this.relayMailbox(mailbox);
+          await presence.refreshIfDue();
+          await missionStatus.refreshIfDue();
+
+          if (heartbeats || mailboxActive) {
+            quietSince = Date.now();
+          } else if (
+            mailbox.failures === 0 &&
+            !this.hasOutstandingAnswers() &&
+            Date.now() - quietSince >= this.relayConfig.idleExitMs
+          ) {
+            return 'drained';
+          }
+          failures = 0;
+          await OutboxHeartbeatRelay.sleep(this.relayConfig.pollMs);
+        } catch (cause) {
+          if (cause instanceof MissionControlRefusedKeyError) {
+            await this.halt(cause);
+            return 'halted';
+          }
+          if (failures === 0) {
+            this.log.failure({ event: 'relay', cause, now: new Date() });
+          }
+          failures += 1;
+          await OutboxHeartbeatRelay.sleep(this.backoffMs(failures));
         }
-        failures += 1;
-        await OutboxHeartbeatRelay.sleep(this.backoffMs(failures));
       }
+    } finally {
+      missionStatus.stop();
     }
+  }
+
+  private missionStatusRefresh(): MissionStatusRefresher {
+    return new BestEffortMissionStatusRefresh({
+      scopes: new FileMissionScopeStore({ config: this.config }),
+      ledger: new FileSessionLedger({ config: this.config }),
+      source: new FlightRulesMissionSource(),
+      mailbox: this.mailbox,
+      log: this.log,
+      intervalMs: this.relayConfig.missionPollMs,
+    });
   }
 
   /**

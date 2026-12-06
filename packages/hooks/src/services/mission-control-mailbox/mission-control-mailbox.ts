@@ -1,3 +1,4 @@
+import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { RelayConfig } from '#src/config/relay-config.js';
@@ -80,6 +81,27 @@ export class MissionControlMailbox {
       });
     }
     return parsed.data.results;
+  }
+
+  /**
+   * Reports one `mission.status` envelope. Fails as `send` does, for any answer but a 2xx. When
+   * `signal` aborts, the request stops and the abort is not taken as a sign Mission Control moved.
+   */
+  async sendMissionStatus(
+    envelope: MissionStatus,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const response = await this.request(
+      this.config.missionsUrl,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(envelope),
+      },
+      signal,
+    );
+    await MissionControlMailbox.requireOk(response);
+    await response.body?.cancel();
   }
 
   /**
@@ -173,7 +195,9 @@ export class MissionControlMailbox {
   private async request(
     url: string,
     init: { method: string; headers?: Record<string, string>; body?: string },
+    cancellation?: AbortSignal,
   ): Promise<Response> {
+    const timeout = AbortSignal.timeout(this.timeoutMs);
     try {
       return await fetch(url, {
         ...init,
@@ -181,11 +205,16 @@ export class MissionControlMailbox {
           authorization: `Bearer ${this.config.apiKey}`,
           ...init.headers,
         },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal:
+          cancellation === undefined
+            ? timeout
+            : AbortSignal.any([timeout, cancellation]),
       });
     } catch (cause) {
-      this.config =
-        (await this.resolver?.resolveConfig(this.config)) ?? this.config;
+      if (cancellation?.aborted !== true) {
+        this.config =
+          (await this.resolver?.resolveConfig(this.config)) ?? this.config;
+      }
       throw new MissionControlUnavailableError({
         detail: MissionControlMailbox.describe(cause),
         cause,

@@ -161,5 +161,37 @@ describe('RelayConfig answers and presence', () => {
     expect(config.presenceUrl).toBe(
       'https://dash.example.com/api/agents/seth-laptop/presence',
     );
+    expect(config.missionsUrl).toBe(
+      'https://dash.example.com/api/agents/seth-laptop/missions',
+    );
+  });
+});
+
+describe('RelayConfig mission status', () => {
+  it('reads mission status every minute unless DASH_RELAY_MISSION_POLL_MS says otherwise, and ignores a value that is not a positive number', async () => {
+    const environment = {
+      XDG_CONFIG_HOME: configHome,
+      DASH_API_URL: 'https://dash.example.com',
+      DASH_API_KEY: apiKey,
+      DASH_REPORTER_NAME: 'seth-laptop',
+    };
+
+    expect((await RelayConfig.load(environment))?.missionPollMs).toBe(60_000);
+    expect(
+      (
+        await RelayConfig.load({
+          ...environment,
+          DASH_RELAY_MISSION_POLL_MS: '5000',
+        })
+      )?.missionPollMs,
+    ).toBe(5_000);
+    expect(
+      (
+        await RelayConfig.load({
+          ...environment,
+          DASH_RELAY_MISSION_POLL_MS: '0',
+        })
+      )?.missionPollMs,
+    ).toBe(60_000);
   });
 });
