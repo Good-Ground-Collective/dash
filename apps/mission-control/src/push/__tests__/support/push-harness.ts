@@ -6,6 +6,7 @@ import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { FakePushSender } from '#src/push/__tests__/support/fake-push-sender.ts';
 import { InMemoryPushSubscriptions } from '#src/push/__tests__/support/in-memory-push-subscriptions.ts';
 import { PushModule } from '#src/push/module.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 export const harnessPublicKey = 'B'.repeat(87);
 
@@ -40,8 +41,12 @@ export class PushHarness {
 
   async start(): Promise<ZodFastifyInstance> {
     this.app ??= await new HttpServer({
-      config: { corsOrigins: [], environment: 'test', logLevel: 'silent' },
-      modules: [this.module],
+      config: {
+        corsOrigins: [BrowserOrigin.DASH_ORIGIN],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN), this.module],
     }).build();
     return this.app;
   }

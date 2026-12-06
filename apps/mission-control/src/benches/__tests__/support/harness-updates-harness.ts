@@ -19,6 +19,7 @@ import type { HarnessLatestVersions } from '#src/benches/services/harness-latest
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
 
@@ -239,6 +240,7 @@ export class HarnessUpdatesHarness {
         logLevel: 'silent',
       },
       modules: [
+        BrowserOrigin.stamping(harnessWebOrigin),
         accounts.auth,
         new BenchesModule({
           authentication: accounts.auth.agentAuthentication,

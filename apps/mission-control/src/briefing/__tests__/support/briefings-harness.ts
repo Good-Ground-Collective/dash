@@ -7,6 +7,7 @@ import { fixedNow } from '#src/objectives/__tests__/support/objectives-fixtures.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import type { BriefingSettings } from '#src/platform/definitions/config/app-config.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 const settings: BriefingSettings = {
   apiKey: 'sk-test',
@@ -62,8 +63,12 @@ export class BriefingsHarness {
 
   async start(): Promise<ZodFastifyInstance> {
     this.app ??= await new HttpServer({
-      config: { corsOrigins: [], environment: 'test', logLevel: 'silent' },
-      modules: [this.module],
+      config: {
+        corsOrigins: [BrowserOrigin.DASH_ORIGIN],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN), this.module],
     }).build();
     return this.app;
   }

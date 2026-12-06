@@ -52,6 +52,7 @@ import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 export const adaId = '00000000-0000-4000-8000-00000000000a';
 export const graceId = '00000000-0000-4000-8000-00000000000b';
@@ -197,7 +198,7 @@ export class ConnectionsHarness {
         environment: 'test',
         logLevel: this.logLevel,
       },
-      modules: [this.module],
+      modules: [BrowserOrigin.stamping(webOrigin), this.module],
     }).build();
     return this.app;
   }

@@ -11,11 +11,17 @@ import type {
   HttpModule,
   ZodFastifyInstance,
 } from '#src/platform/contracts/http-module.ts';
+import { routeWritesSchema } from '#src/platform/contracts/route-writes.ts';
 import {
   environmentSchema,
   logLevelSchema,
   webOriginSchema,
 } from '#src/platform/definitions/config/app-config.ts';
+import { UndeclaredWriteRouteError } from '#src/platform/errors.ts';
+import {
+  BrowserWriteGuard,
+  writeMethods,
+} from '#src/platform/exposures/http/browser-write-guard.ts';
 
 export const httpServerConfigSchema = z.object({
   corsOrigins: z.array(webOriginSchema).readonly(),
@@ -34,7 +40,7 @@ type LoggedRequest = {
   remotePort: number;
 };
 
-/** Builds the Fastify app: pino logging, Zod schemas, the CORS allowlist (which lets the web app read `Retry-After`) and one scope per module. */
+/** Builds the Fastify app: pino logging, Zod schemas, the CORS allowlist (which lets the web app read `Retry-After`), the exact-origin guard on every browser write route, and one scope per module. A write route that doesn't declare `config.writes` stops the app from starting. */
 export class HttpServer {
   private readonly props: {
     config: z.output<typeof httpServerConfigSchema>;
@@ -67,6 +73,7 @@ export class HttpServer {
 
     app.setValidatorCompiler(validatorCompiler);
     app.setSerializerCompiler(serializerCompiler);
+    this.guardWriteRoutes(app);
 
     await app.register(cors, {
       origin: [...this.props.config.corsOrigins],
@@ -79,6 +86,33 @@ export class HttpServer {
       await app.register(module.plugin);
     }
     return app;
+  }
+
+  private guardWriteRoutes(app: ZodFastifyInstance): void {
+    const guard = new BrowserWriteGuard({
+      origins: this.props.config.corsOrigins,
+    });
+    app.addHook('onRoute', (route) => {
+      const methods = [route.method].flat();
+      if (!methods.some((method) => writeMethods.has(method))) {
+        return;
+      }
+
+      const declared = routeWritesSchema.safeParse(route.config?.writes);
+      if (!declared.success) {
+        throw new UndeclaredWriteRouteError({
+          method: methods.join('|'),
+          url: route.url,
+          problem: z.prettifyError(declared.error),
+        });
+      }
+      if (declared.data.kind === 'browser') {
+        route.onRequest = [
+          guard.hook({ exceptPaths: declared.data.exceptPaths ?? [] }),
+          ...[route.onRequest ?? []].flat(),
+        ];
+      }
+    });
   }
 
   /** Logs the path without its query string, which can carry one-time credentials such as a passkey enrolment's `context`. */

@@ -13,6 +13,7 @@ import {
 import { ReviewThrottledError } from '#src/github-feed/services/pull-review-submissions/pull-review-submission-errors.ts';
 import type { PullReviewSubmissions } from '#src/github-feed/services/pull-review-submissions/pull-review-submissions.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const pullReviewParamsSchema = z.object({
   id: z
@@ -41,6 +42,7 @@ export class PullReviewSubmitRoutes {
     app.post(
       '/integrations/github/pulls/:id/reviews',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: pullReviewParamsSchema,
           body: pullReviewBodySchema,

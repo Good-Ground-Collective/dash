@@ -23,6 +23,7 @@ import {
 } from '#src/connections/services/jira-site-follows/jira-site-follows.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * The ideas and epics a person follows on one of their Jira sites, which are all Dash reads
@@ -93,6 +94,7 @@ export class JiraFollowRoutes {
     app.post(
       '/api/jira/sites/:id/follows',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: jiraFollowSiteParamsSchema,
           body: jiraFollowBodySchema,
@@ -113,6 +115,7 @@ export class JiraFollowRoutes {
     app.delete(
       '/api/jira/sites/:id/follows/:key',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: jiraFollowParamsSchema,
           response: { 200: jiraFollowsSchema },

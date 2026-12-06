@@ -106,7 +106,8 @@ export class CookieVisitorContext implements VisitorContext {
    * Mission Control shares the app's origin in production, and SvelteKit's `fetch` answers a
    * same-origin URL from its own routes instead of the network, which would never reach the proxy's
    * `/mc` route. Requests for Mission Control therefore go straight to the network, with the
-   * `Origin` header SvelteKit would have added.
+   * `Origin` header on every one of them, reads included: Mission Control's write guard compares it
+   * with the app's origin, and Node's fetch sends none.
    */
   async fetchAsVisitor(props: VisitorFetch): Promise<Response> {
     const request = this.cookieForwarder.forward({
@@ -119,11 +120,7 @@ export class CookieVisitorContext implements VisitorContext {
     }
 
     const headers = new Headers(request.headers);
-    const readOnly = request.method === 'GET' || request.method === 'HEAD';
-    const sameOrigin = new URL(request.url).origin === props.appOrigin;
-    if (!headers.has('origin') && !(readOnly && sameOrigin)) {
-      headers.set('origin', props.appOrigin);
-    }
+    if (!headers.has('origin')) headers.set('origin', props.appOrigin);
     return this.network(new Request(request, { headers }));
   }
 }

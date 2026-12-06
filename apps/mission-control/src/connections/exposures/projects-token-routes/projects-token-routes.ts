@@ -11,6 +11,7 @@ import {
 import { SignInRequiredError } from '#src/connections/errors.ts';
 import type { ProjectsTokens } from '#src/connections/services/projects-tokens/projects-tokens.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * A personal-account connection's Projects token, for the person who made the connection:
@@ -52,6 +53,7 @@ export class ProjectsTokenRoutes {
     app.put(
       '/api/connections/:id/projects-token',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: projectsTokenParamsSchema,
           body: projectsTokenBodySchema,
@@ -69,6 +71,7 @@ export class ProjectsTokenRoutes {
     app.delete(
       '/api/connections/:id/projects-token',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: projectsTokenParamsSchema,
           response: { 200: projectsTokenStatusSchema },

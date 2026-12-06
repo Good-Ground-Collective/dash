@@ -7,6 +7,7 @@ import {
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 const sessionTimeZoneSchema = z
   .object({ user: z.object({ timeZone: z.string() }) })
@@ -49,7 +50,7 @@ beforeEach(async () => {
       environment: 'test',
       logLevel: 'silent',
     },
-    modules: [accounts.auth],
+    modules: [BrowserOrigin.stamping(harnessWebOrigin), accounts.auth],
   }).build();
   cookie = await accounts.signIn();
 });

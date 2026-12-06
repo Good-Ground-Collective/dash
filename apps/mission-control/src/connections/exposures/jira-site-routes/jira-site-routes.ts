@@ -20,6 +20,7 @@ import {
   VaultedJiraSites,
 } from '#src/connections/services/jira-sites/jira-sites.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * The Atlassian sites a person reads Jira from:
@@ -53,6 +54,7 @@ export class JiraSiteRoutes {
     app.post(
       '/api/jira/sites',
       {
+        config: RouteWrites.browser(),
         schema: {
           body: jiraSiteBodySchema,
           response: { 201: jiraSiteSchema },
@@ -70,6 +72,7 @@ export class JiraSiteRoutes {
     app.delete(
       '/api/jira/sites/:id',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: jiraSiteParamsSchema,
           response: { 200: jiraSitesSchema },

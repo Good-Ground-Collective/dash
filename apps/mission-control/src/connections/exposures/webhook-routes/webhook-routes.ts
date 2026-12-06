@@ -8,6 +8,7 @@ import type { ConnectionRepository } from '#src/connections/repositories/connect
 import type { WebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
 import type { WebhookDispatch } from '#src/connections/services/webhook-dispatch/webhook-dispatch.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * GitHub caps a delivery at 25 MB, but the events the App subscribes to describe one pull
@@ -73,6 +74,9 @@ export class WebhookRoutes {
     scope.post(
       `/integrations/${this.provider}/webhooks`,
       {
+        config: RouteWrites.machine(
+          "The provider calls it, and Dash verifies the delivery's signature.",
+        ),
         bodyLimit: webhookBodyLimitBytes,
         schema: { response: { 202: webhookAcknowledgementSchema } },
       },

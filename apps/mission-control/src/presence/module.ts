@@ -7,7 +7,6 @@ import type { AuthModule } from '#src/auth/module.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
-import { BrowserWriteGuard } from '#src/platform/exposures/http/browser-write-guard.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { PresenceRoutes } from '#src/presence/exposures/presence-routes/presence-routes.ts';
 import {
@@ -22,10 +21,6 @@ const presenceModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  webOrigins: z
-    .array(z.string())
-    .readonly()
-    .describe('The web origins a signed-in person may change I’m away from.'),
 });
 
 /**
@@ -45,7 +40,6 @@ export class PresenceModule implements HttpModule {
       }),
       authentication: props.authentication,
       principals: props.principals,
-      browserWrites: new BrowserWriteGuard({ origins: props.webOrigins }),
       identity: props.identity,
     });
     this.plugin = async (app) => {
@@ -53,13 +47,12 @@ export class PresenceModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds. The web origins that may change I’m away are the CORS allowlist. */
+  /** Wires the module from what the composition root already holds. */
   static on(props: {
     database: Database;
     liveEvents: LiveEvents;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     servicePrincipals: Pick<ServicePrincipalRepository, 'find'>;
-    config: { corsOrigins: readonly string[] };
   }): PresenceModule {
     return new PresenceModule({
       presence: new DrizzleUserPresenceRepository({
@@ -69,7 +62,6 @@ export class PresenceModule implements HttpModule {
       authentication: props.auth.agentAuthentication,
       principals: props.servicePrincipals,
       identity: props.auth.identity,
-      webOrigins: props.config.corsOrigins,
     });
   }
 }

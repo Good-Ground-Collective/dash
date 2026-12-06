@@ -24,6 +24,7 @@ import {
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * The GitHub Projects a person follows on one of their connections, which are all Dash reads
@@ -94,6 +95,7 @@ export class GithubProjectFollowRoutes {
     app.post(
       '/api/connections/:id/github-project-follows',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: githubProjectFollowConnectionParamsSchema,
           body: githubProjectFollowBodySchema,
@@ -114,6 +116,7 @@ export class GithubProjectFollowRoutes {
     app.delete(
       '/api/connections/:id/github-project-follows/:projectId',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: githubProjectFollowParamsSchema,
           response: { 200: githubProjectFollowsSchema },

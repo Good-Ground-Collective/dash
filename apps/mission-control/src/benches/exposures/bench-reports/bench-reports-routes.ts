@@ -12,6 +12,7 @@ import {
 import { benchStateSchema } from '#src/benches/contracts/bench-state.ts';
 import type { BenchReports } from '#src/benches/services/bench-reports/bench-reports.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const benchReportsRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -45,6 +46,9 @@ export class BenchReportsRoutes {
     app.post(
       '/api/benches/:benchId/info',
       {
+        config: RouteWrites.machine(
+          'A bench daemon reports with a telemetry:write API key.',
+        ),
         onRequest: this.authentication.require('telemetry:write'),
         schema: {
           params: benchReportParamsSchema,
@@ -65,6 +69,9 @@ export class BenchReportsRoutes {
     app.post(
       '/api/benches/:benchId/metrics',
       {
+        config: RouteWrites.machine(
+          'A bench daemon reports with a telemetry:write API key.',
+        ),
         onRequest: this.authentication.require('telemetry:write'),
         schema: {
           params: benchReportParamsSchema,
@@ -92,6 +99,9 @@ export class BenchReportsRoutes {
     app.post(
       '/api/benches/:benchId/processes',
       {
+        config: RouteWrites.machine(
+          'A bench daemon reports with a telemetry:write API key.',
+        ),
         onRequest: this.authentication.require('telemetry:write'),
         schema: {
           params: benchReportParamsSchema,
@@ -112,6 +122,9 @@ export class BenchReportsRoutes {
     app.post(
       '/api/benches/:benchId/harnesses',
       {
+        config: RouteWrites.machine(
+          'A bench daemon reports with a telemetry:write API key.',
+        ),
         onRequest: this.authentication.require('telemetry:write'),
         schema: {
           params: benchReportParamsSchema,

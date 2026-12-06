@@ -11,6 +11,7 @@ import {
 import type { TicketLinkRuleLists } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-lists.ts';
 import { TicketLinkSignInRequiredError } from '#src/github-feed/services/ticket-link-rule-lists/ticket-link-rule-list-errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const ticketLinksPath =
   '/integrations/github/connections/:connectionId/ticket-links';
@@ -45,6 +46,7 @@ export class TicketLinkRuleRoutes {
     app.post(
       ticketLinksPath,
       {
+        config: RouteWrites.browser(),
         schema: {
           params,
           body: ticketLinkRuleDraftSchema,
@@ -63,7 +65,10 @@ export class TicketLinkRuleRoutes {
 
     app.delete(
       `${ticketLinksPath}/:ruleId`,
-      { schema: { params: ticketLinkRuleParamsSchema, response } },
+      {
+        config: RouteWrites.browser(),
+        schema: { params: ticketLinkRuleParamsSchema, response },
+      },
       async (request) =>
         this.lists.remove({
           userId: await this.signedIn(request),

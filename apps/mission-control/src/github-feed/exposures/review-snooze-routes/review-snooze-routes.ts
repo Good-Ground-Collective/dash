@@ -13,6 +13,7 @@ import {
 } from '#src/github-feed/services/review-snoozes/review-snoozes.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const snoozePath = '/integrations/github/review-requests/:pullRequestId/snooze';
 
@@ -35,6 +36,7 @@ export class ReviewSnoozeRoutes {
     app.put(
       snoozePath,
       {
+        config: RouteWrites.browser(),
         schema: {
           params: reviewSnoozeParamsSchema,
           body: reviewSnoozeBodySchema,
@@ -52,7 +54,10 @@ export class ReviewSnoozeRoutes {
 
     app.delete(
       snoozePath,
-      { schema: { params: reviewSnoozeParamsSchema, response } },
+      {
+        config: RouteWrites.browser(),
+        schema: { params: reviewSnoozeParamsSchema, response },
+      },
       async (request) =>
         this.snoozes.unsnooze({
           userId: await this.signedIn(request),

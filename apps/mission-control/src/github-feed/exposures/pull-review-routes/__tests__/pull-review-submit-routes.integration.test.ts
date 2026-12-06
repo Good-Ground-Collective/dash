@@ -18,6 +18,7 @@ import {
   reviewKey,
   ReviewRequests,
 } from '#src/github-feed/exposures/pull-review-routes/__tests__/support/review-requests.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -70,8 +71,13 @@ describe('POST /integrations/github/pulls/:id/reviews asking for a read', () => 
 describe('POST /integrations/github/pulls/:id/reviews 429 without a reset time', () => {
   it('sets retry-after to a minute', async () => {
     const app = await new HttpServer({
-      config: { corsOrigins: [], environment: 'test', logLevel: 'silent' },
+      config: {
+        corsOrigins: [BrowserOrigin.DASH_ORIGIN],
+        environment: 'test',
+        logLevel: 'silent',
+      },
       modules: [
+        BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN),
         {
           plugin: async (instance) => {
             new PullReviewSubmitRoutes({

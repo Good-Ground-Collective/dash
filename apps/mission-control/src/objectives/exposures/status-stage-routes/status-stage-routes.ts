@@ -10,6 +10,7 @@ import {
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { StatusStageSettings } from '#src/objectives/services/status-stage-settings/status-stage-settings.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * The stage mapping behind Settings › Status mapping, for the signed-in person’s connections
@@ -43,6 +44,7 @@ export class StatusStageRoutes {
     app.put(
       '/objectives/status-stages',
       {
+        config: RouteWrites.browser(),
         schema: {
           body: statusStageChangeBodySchema,
           response: { 200: statusStagesSchema },
@@ -58,6 +60,7 @@ export class StatusStageRoutes {
     app.delete(
       '/objectives/status-stages',
       {
+        config: RouteWrites.browser(),
         schema: {
           querystring: statusStageResetQuerySchema,
           response: { 200: statusStagesSchema },

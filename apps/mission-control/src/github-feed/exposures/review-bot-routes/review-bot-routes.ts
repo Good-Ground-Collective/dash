@@ -10,6 +10,7 @@ import {
 import { ReviewBotSignInRequiredError } from '#src/github-feed/errors.ts';
 import type { ReviewBotLists } from '#src/github-feed/services/review-bot-lists/review-bot-lists.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const reviewBotsPath =
   '/integrations/github/connections/:connectionId/review-bots';
@@ -40,7 +41,10 @@ export class ReviewBotRoutes {
 
     app.put(
       reviewBotsPath,
-      { schema: { params, body: reviewBotListSchema, response } },
+      {
+        config: RouteWrites.browser(),
+        schema: { params, body: reviewBotListSchema, response },
+      },
       async (request) =>
         this.lists.replace({
           userId: await this.signedIn(request),

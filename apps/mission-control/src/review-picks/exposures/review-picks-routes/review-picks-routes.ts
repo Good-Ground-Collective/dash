@@ -26,6 +26,7 @@ import type { ReviewPickReevaluationThrottle } from '#src/review-picks/services/
 import type { ReviewPickWorkflows } from '#src/review-picks/services/review-pick-workflows/review-pick-workflows.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -110,6 +111,7 @@ export class ReviewPicksRoutes {
     app.post(
       '/review-picks/:pullId/re-evaluate',
       {
+        config: RouteWrites.browser(),
         schema: {
           params: reviewPicksParamsSchema,
           response: { 202: reviewPicksQueuedSchema },
