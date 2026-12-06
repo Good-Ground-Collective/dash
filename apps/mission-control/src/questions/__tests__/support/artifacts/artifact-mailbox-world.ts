@@ -14,7 +14,11 @@ export class ArtifactMailboxWorld {
 
   /** The artifacts and comments a Needs you item's asks are joined from. */
   get lookup(): Omit<ItemAskLookup, 'questions'> {
-    return { artifacts: this.world.artifacts, comments: this.world.comments };
+    return {
+      artifacts: this.world.artifacts,
+      comments: this.world.comments,
+      thumbnailOrigin: ArtifactMailboxWorld.ORIGIN,
+    };
   }
 
   /** The artifacts module serving upload routes over these records. */
@@ -35,7 +39,9 @@ export class ArtifactMailboxWorld {
       identity: props.auth.identity,
       originVersions: new InMemoryArtifactOriginVersions(),
       store: this.store,
-      origin: null,
+      origin: ArtifactMailboxWorld.ORIGIN,
     });
   }
+
+  static readonly ORIGIN = 'https://artifacts.test';
 }

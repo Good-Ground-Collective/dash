@@ -4,14 +4,11 @@ import type { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-
 import type { InMemoryObjectStore } from '#src/artifacts/__tests__/support/in-memory-object-store.ts';
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
-import { InMemoryAgentSessionUsage } from '#src/agents/__tests__/support/in-memory-agent-session-usage.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
-import { RecordedSessionSummaryRequests } from '#src/agents/__tests__/support/recorded-session-summary-requests.ts';
 import {
   type AgentNeedsYouItem,
   needsYouItemsSchema,
 } from '#src/agents/contracts/needs-you-item.ts';
-import { AgentsModule } from '#src/agents/module.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
@@ -23,10 +20,11 @@ import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
-import { InMemoryNeedsYouItemQuestions } from '#src/questions/__tests__/support/in-memory-needs-you-item-questions.ts';
+import { FakeRenderer } from '#src/renderer/__tests__/support/fake-renderer.ts';
+import { RendererModule } from '#src/renderer/module.ts';
+import { InMemoryAgentsModule } from '#src/questions/__tests__/support/modules/in-memory-agents-module.ts';
 import { InMemoryQuestionsModule } from '#src/questions/__tests__/support/modules/in-memory-questions-module.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
-import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
 
@@ -35,6 +33,7 @@ const questionsHarnessPropsSchema = z.object({
   needsYouItems: z.instanceof(InMemoryNeedsYouItems),
   questions: z.instanceof(InMemoryAgentQuestions),
   artifactMailbox: z.instanceof(ArtifactMailboxWorld),
+  renderer: z.instanceof(FakeRenderer),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
@@ -53,6 +52,7 @@ export class QuestionsHarness {
   readonly questions: InMemoryAgentQuestions;
   readonly artifactWorld: InMemoryArtifactWorld;
   readonly store: InMemoryObjectStore;
+  readonly renderer: FakeRenderer;
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
@@ -67,6 +67,7 @@ export class QuestionsHarness {
     this.questions = parsed.questions;
     this.artifactWorld = parsed.artifactMailbox.world;
     this.store = parsed.artifactMailbox.store;
+    this.renderer = parsed.renderer;
     this.published = parsed.published;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
@@ -274,6 +275,17 @@ export class QuestionsHarness {
     const published: LiveEvent[] = [];
     liveEvents.subscribe((event) => published.push(event));
 
+    const artifactsModule = artifactMailbox.module({
+      auth: accounts.auth,
+      liveEvents,
+    });
+    const questionsModule = InMemoryQuestionsModule.of({
+      accounts,
+      questions,
+      needsYouItems,
+      liveEvents,
+      artifactMailbox,
+    });
     const app = await new HttpServer({
       config: {
         corsOrigins: [harnessWebOrigin],
@@ -282,43 +294,32 @@ export class QuestionsHarness {
       },
       modules: [
         accounts.auth,
-        new AgentsModule({
-          authentication: accounts.auth.agentAuthentication,
-          identity: accounts.auth.identity,
-          heartbeatRepository: records,
-          sessionRepository: records,
-          usageRepository: new InMemoryAgentSessionUsage(),
-          needsYouRepository: needsYouItems,
-          liveEvents,
-          principals: accounts.repository,
-          summaries: new RecordedSessionSummaryRequests(),
-          sessionQuestions: new StoredSessionQuestions({
-            questions,
-            links: questions,
-            questionItems: new InMemoryNeedsYouItemQuestions({
-              items: needsYouItems,
-            }),
-            liveEvents,
-          }),
-        }),
-        artifactMailbox.module({ auth: accounts.auth, liveEvents }),
-        InMemoryQuestionsModule.of({
+        InMemoryAgentsModule.of({
           accounts,
+          records,
           questions,
           needsYouItems,
           liveEvents,
-          artifactMailbox,
+        }),
+        artifactsModule,
+        questionsModule,
+        RendererModule.on({
+          auth: accounts.auth,
+          artifacts: artifactsModule,
+          verdicts: questionsModule.artifactVerdicts,
         }),
       ],
     }).build();
+    const cookie = await accounts.signIn();
     return new QuestionsHarness({
       accounts,
       needsYouItems,
       questions,
       artifactMailbox,
+      renderer: await FakeRenderer.registered({ accounts, cookie, app }),
       published,
       app,
-      cookie: await accounts.signIn(),
+      cookie,
     });
   }
 }

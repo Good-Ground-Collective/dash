@@ -38,6 +38,7 @@
     "openai": "catalog:",
     "pg": "catalog:",
     "saxes": "catalog:",
+    "sharp": "catalog:",
     "web-push": "catalog:",
     "zod": "catalog:"
   },

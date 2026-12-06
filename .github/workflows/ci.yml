@@ -345,8 +345,69 @@ jobs:
             exit 1
           fi
 
+  renderer-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check for renderer image changes
+        id: changes
+        run: |
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
+            pattern='^apps/(artifact-renderer|artifact-origin)/|^packages/config/|^apps/web/src/lib/theme/themes/|^deploy/artifact-renderer\.yml$|^bin/(image|lib/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^\.dockerignore$|^\.github/workflows/ci\.yml$'
+            if ! grep -qE "$pattern" <<<"$changed"; then
+              echo "::notice title=Renderer image test skipped::No change in this pull request can affect the artifact renderer image."
+              exit 0
+            fi
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.changes.outputs.build == 'true'
+        with:
+          node-version-file: .nvmrc
+
+      - name: Configure registry auth
+        if: steps.changes.outputs.build == 'true'
+        run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+
+      - run: corepack enable
+        if: steps.changes.outputs.build == 'true'
+
+      - run: pnpm install --frozen-lockfile --filter '@dash/artifact-renderer...'
+        if: steps.changes.outputs.build == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+        if: steps.changes.outputs.build == 'true'
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.changes.outputs.build == 'true'
+
+      - name: Build and scan
+        if: steps.changes.outputs.build == 'true'
+        run: bin/image artifact-renderer
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_CACHE_FROM: type=gha,scope=image-artifact-renderer
+          IMAGE_CACHE_TO: type=gha,mode=max,scope=image-artifact-renderer
+
+      - name: Render a sample pair with the real image
+        if: steps.changes.outputs.build == 'true'
+        run: |
+          RENDERER_IMAGE="ghcr.io/good-ground-collective/dash-artifact-renderer:$(git rev-parse HEAD)" \
+            pnpm --filter @dash/artifact-renderer run test:image
+
   release:
-    needs: [shellcheck, verify, e2e, tofu]
+    needs: [shellcheck, verify, e2e, tofu, renderer-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -534,7 +595,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [web, mission-control, artifact-origin]
+        app: [web, mission-control, artifact-origin, artifact-renderer]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -673,7 +734,7 @@ jobs:
           ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
         run: |
           if [[ -z $ORIGIN_API_KEY ]]; then
-            echo "::notice title=Artifact origin skipped::The production environment lacks DASH_ARTIFACT_ORIGIN_API_KEY, so artifacts.doublel.studio was not deployed. See README.md, Deploys."
+            echo "::notice title=Artifact origin skipped::The production environment lacks DASH_ARTIFACT_ORIGIN_API_KEY, so artifacts.doublel.studio and the artifact renderer were not deployed. See README.md, Deploys."
           else
             echo "go=true" >> "$GITHUB_OUTPUT"
           fi
@@ -687,6 +748,14 @@ jobs:
           DASH_ARTIFACT_ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
           DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}
           DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY }}
+
+      - name: Deploy artifact renderer
+        if: steps.origin.outputs.go == 'true'
+        run: bin/kamal deploy -c deploy/artifact-renderer.yml --skip-push --version "$VERSION"
+        env:
+          KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
+          KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          DASH_ARTIFACT_ORIGIN_API_KEY: ${{ secrets.DASH_ARTIFACT_ORIGIN_API_KEY }}
 
       - name: Smoke check
         if: steps.gate.outputs.go == 'true'

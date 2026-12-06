@@ -41,6 +41,7 @@ export interface PushWorkerScope {
         icon: string;
         badge: string;
         data: { url: string };
+        image?: string;
       },
     ): Promise<void>;
   };

@@ -11,6 +11,7 @@ import {
 import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
+import { GateThumbnails } from '#src/questions/services/question-artifact-gate/__tests__/support/gate-thumbnails.ts';
 import { ArtifactGateRetry } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-retry.ts';
 import { ArtifactGateComments } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-comments.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
@@ -75,7 +76,59 @@ describe.skipIf(databaseUrl === null)(
         { type: 'needs-you.opened', data: { id: item?.id } },
       ]);
     });
+  },
+);
 
+describe.skipIf(databaseUrl === null)(
+  'PublishingQuestionArtifactGate on Postgres thumbnails',
+  () => {
+    it('carries each variant’s thumbnails, from its finished renders, in the listing and the announcement', async () => {
+      const pending = await world.pending();
+      await world.hold([pending]);
+      await GateThumbnails.finish({ renders: world.renders, pending });
+
+      await world.accept(pending);
+
+      const { url } = GateThumbnails;
+      const thumbnails = {
+        asks: [
+          {
+            artifacts: [
+              {
+                variants: [
+                  {
+                    key: 'a',
+                    thumbnails: {
+                      compact: url('a', 'compact'),
+                      wide: url('a', 'wide'),
+                    },
+                  },
+                  {
+                    key: 'b',
+                    thumbnails: {
+                      compact: url('b', 'compact'),
+                      wide: url('b', 'wide'),
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      expect(
+        await world.items.listOpen({ userId: questionIds.ada }),
+      ).toMatchObject([thumbnails]);
+      expect(world.published).toMatchObject([
+        { type: 'needs-you.opened', data: thumbnails },
+      ]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'PublishingQuestionArtifactGate on Postgres comments and rejections',
+  () => {
     it('counts the open comments on each artifact it opens and lists', async () => {
       const pending = await world.pending();
       await world.hold([pending]);

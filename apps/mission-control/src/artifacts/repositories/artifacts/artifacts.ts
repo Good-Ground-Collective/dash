@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -15,6 +15,7 @@ import type {
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import { ArtifactStatuses } from '#src/artifacts/repositories/artifacts/artifact-statuses.ts';
+import { ArtifactVerdictDeliveries } from '#src/artifacts/repositories/artifacts/artifact-verdict-deliveries.ts';
 import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -71,6 +72,11 @@ export interface Artifacts {
     principalId: string;
     artifactId: string;
   }): Promise<ArtifactRecord | null>;
+  /** The version recorded under this envelope id with the artifact it belongs to, or null. */
+  findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null>;
   /** The artifact's highest version, or null when it has none. */
   latest(props: { artifactId: string }): Promise<ArtifactVersionRecord | null>;
   /** The artifact's versions, oldest first. */
@@ -82,6 +88,15 @@ export interface Artifacts {
     versionId: string;
     problems: ArtifactProblem[];
   }): Promise<SettleVersionResult>;
+  /** Records that the verdict on a settled version reached whatever waits on the artifact. Answers true when this call recorded it, false when the version is pending, is not found, or was recorded before. */
+  markVerdictDelivered(props: { versionId: string }): Promise<boolean>;
+  /** The settled versions whose verdict has not reached whatever waits on the artifact, oldest first and at most `limit`, each with its artifact. It changes nothing. */
+  undeliveredVerdicts(props: { limit: number }): Promise<
+    {
+      artifact: ArtifactRecord;
+      version: ArtifactVersionRecord;
+    }[]
+  >;
   /** The verdicts on the principal's settled versions that have not been delivered, oldest first and at most `limit`. It changes nothing, so a verdict not acknowledged comes back on the next call. */
   undeliveredStatuses(props: {
     principalId: string;
@@ -150,6 +165,26 @@ export class DrizzleArtifacts implements Artifacts {
     return row === undefined ? null : ArtifactRows.artifact(row);
   }
 
+  async findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null> {
+    const [row] = await this.database.orm
+      .select({ artifact: artifactTable, version: artifactVersionTable })
+      .from(artifactVersionTable)
+      .innerJoin(
+        artifactTable,
+        eq(artifactTable.id, artifactVersionTable.artifactId),
+      )
+      .where(eq(artifactVersionTable.id, props.versionId));
+    return row === undefined
+      ? null
+      : {
+          artifact: ArtifactRows.artifact(row.artifact),
+          version: ArtifactRows.version(row.version),
+        };
+  }
+
   async latest(props: {
     artifactId: string;
   }): Promise<ArtifactVersionRecord | null> {
@@ -192,6 +227,25 @@ export class DrizzleArtifacts implements Artifacts {
     });
   }
 
+  async markVerdictDelivered(props: { versionId: string }): Promise<boolean> {
+    return ArtifactVerdictDeliveries.markDelivered({
+      executor: this.database.orm,
+      ...props,
+    });
+  }
+
+  async undeliveredVerdicts(props: { limit: number }): Promise<
+    {
+      artifact: ArtifactRecord;
+      version: ArtifactVersionRecord;
+    }[]
+  > {
+    return ArtifactVerdictDeliveries.undelivered({
+      executor: this.database.orm,
+      ...props,
+    });
+  }
+
   async undeliveredStatuses(props: {
     principalId: string;
     limit: number;
@@ -215,28 +269,10 @@ export class DrizzleArtifacts implements Artifacts {
     principalId: string;
     versionIds: string[];
   }): Promise<string[]> {
-    if (props.versionIds.length === 0) {
-      return [];
-    }
-    const delivered = await this.database.orm
-      .update(artifactVersionTable)
-      .set({ statusDeliveredAt: new Date() })
-      .where(
-        and(
-          inArray(artifactVersionTable.id, props.versionIds),
-          ne(artifactVersionTable.status, 'pending'),
-          isNull(artifactVersionTable.statusDeliveredAt),
-          inArray(
-            artifactVersionTable.artifactId,
-            this.database.orm
-              .select({ id: artifactTable.id })
-              .from(artifactTable)
-              .where(eq(artifactTable.serviceProfileId, props.principalId)),
-          ),
-        ),
-      )
-      .returning({ id: artifactVersionTable.id });
-    return delivered.map(({ id }) => id);
+    return ArtifactStatuses.markDelivered({
+      executor: this.database.orm,
+      ...props,
+    });
   }
 
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {

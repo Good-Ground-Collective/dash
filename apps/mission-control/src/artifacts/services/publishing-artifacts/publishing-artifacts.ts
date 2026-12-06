@@ -68,6 +68,13 @@ export class PublishingArtifacts implements Artifacts {
     return this.artifacts.findForPrincipal(props);
   }
 
+  findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null> {
+    return this.artifacts.findVersion(props);
+  }
+
   latest(props: { artifactId: string }): Promise<ArtifactVersionRecord | null> {
     return this.artifacts.latest(props);
   }
@@ -85,6 +92,16 @@ export class PublishingArtifacts implements Artifacts {
     problems: ArtifactProblem[];
   }): Promise<SettleVersionResult> {
     return this.artifacts.markRejected(props);
+  }
+
+  markVerdictDelivered(props: { versionId: string }): Promise<boolean> {
+    return this.artifacts.markVerdictDelivered(props);
+  }
+
+  undeliveredVerdicts(props: {
+    limit: number;
+  }): Promise<{ artifact: ArtifactRecord; version: ArtifactVersionRecord }[]> {
+    return this.artifacts.undeliveredVerdicts(props);
   }
 
   undeliveredStatuses(props: {

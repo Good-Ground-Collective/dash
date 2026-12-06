@@ -59,6 +59,32 @@ in the [database host runbook](../db/README.md#hybrid-tls-endpoint). An absent
 `transport` marker preserves the existing connection URL behavior; an invalid
 marker stops the application rather than silently selecting a transport.
 
+## The artifact renderer service
+
+`deploy/artifact-renderer.yml` runs the artifact renderer on `dash-app` as a second
+service beside the proxied apps. It has `proxy: false`, so kamal-proxy never routes to it
+and it publishes no port: it only calls out, to Mission Control at
+`https://dash.doublel.studio/mc`. It runs with a 768 MB memory cap and no swap, `--init`,
+a 256 MB `/dev/shm`, every capability dropped (`cap-drop: ALL`) and none added, and
+`no-new-privileges`; the process itself is the unprivileged `node` user. By Seth's
+decision, Chromium runs without its own sandbox (`chromiumSandbox: false`): the hardened
+container is the boundary, and every request a page makes is blocked. The container uses
+Docker's default AppArmor and seccomp profiles, so the host needs no setup step for it. If
+the host's memory looks tight beside Mission Control and web, watch
+`docker stats dash-artifact-renderer` while an artifact with several variants is rendered
+and move the cap in the deploy file.
+
+It shares the artifact origin's key: `.kamal/secrets` passes the production
+`DASH_ARTIFACT_ORIGIN_API_KEY` to the renderer as `ARTIFACT_RENDERER_API_KEY`, so there
+is no separate renderer secret. That service account needs `artifact:render` beside its
+`artifact:serve` scope, and the account should be of the `service` kind; the render
+routes, like the origin's, accept a service key. Make both changes on the service accounts
+page before the renderer can take jobs (a key without the scope gets 403 from the render
+routes). `deploy` skips the renderer whenever it skips the artifact origin, because the
+secret is missing. A render nobody claims within ten minutes fails with "No renderer took
+it in time.", so Mission Control rejects the artifact and its question goes back to the
+agent instead of waiting.
+
 ## Check public ingress before a host handoff
 
 From a machine with IPv4, IPv6, Python 3 and curl, run the command once with

@@ -152,8 +152,9 @@ describe('a new version of an artifact on an open question', () => {
     ]);
 
     expect(response.body).toMatchObject({
-      results: [{ outcome: 'created', version: 2, status: 'accepted' }],
+      results: [{ outcome: 'created', version: 2, status: 'pending' }],
     });
+    await served.renderer.drain();
     const open = await served.openNeedsYou();
     expect(open.map(({ id }) => id)).toEqual([itemId]);
     expect(open[0]?.asks?.[0]?.artifacts?.[0]).toMatchObject({

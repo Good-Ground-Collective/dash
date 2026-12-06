@@ -38,6 +38,7 @@ export class ArtifactRows {
       addresses: row.addresses,
       status: row.status,
       problems: row.problems,
+      verdictDeliveredAt: row.verdictDeliveredAt,
       createdAt: row.createdAt,
     };
   }

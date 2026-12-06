@@ -8,15 +8,30 @@
     "dist"
   ],
   "exports": {
-    "./frame-wrapping": "./src/serving/services/frame-wrapping/standard-frame-wrapper.ts",
-    "./kit-building": "./src/serving/services/kit-building/postcss-kit-builder.ts",
-    "./prose.css": "./src/serving/resources/prose/prose.css"
+    "./frame-wrapping": {
+      "dash-dist": "./dist/serving/services/frame-wrapping/standard-frame-wrapper.js",
+      "default": "./src/serving/services/frame-wrapping/standard-frame-wrapper.ts"
+    },
+    "./response-headers": {
+      "dash-dist": "./dist/serving/definitions/response-headers/response-headers.js",
+      "default": "./src/serving/definitions/response-headers/response-headers.ts"
+    },
+    "./kit-building": {
+      "dash-dist": "./dist/serving/services/kit-building/postcss-kit-builder.js",
+      "default": "./src/serving/services/kit-building/postcss-kit-builder.ts"
+    },
+    "./prose.css": "./src/serving/resources/prose/prose.css",
+    "./kit.css": "./dist/dash-artifact.css",
+    "./mermaid.js": "./dist/mermaid.min.js"
   },
   "imports": {
-    "#src/*": "./src/*"
+    "#src/*.ts": {
+      "dash-dist": "./dist/*.js",
+      "default": "./src/*.ts"
+    }
   },
   "scripts": {
-    "build": "node src/build-kit.ts",
+    "build": "dash-strip-types && node src/build-kit.ts",
     "dev": "node --run build && node --env-file-if-exists=.env --watch src/main.ts",
     "start": "node src/main.ts",
     "sync-kit-preview": "node src/sync-kit-preview.ts",

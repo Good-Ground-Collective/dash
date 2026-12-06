@@ -53,6 +53,7 @@ import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-r
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
 import { PresenceModule } from '#src/presence/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
+import { RendererModule } from '#src/renderer/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { PushModule } from '#src/push/module.ts';
@@ -150,7 +151,10 @@ const agents = new AgentsModule({
   heartbeatRepository: new DrizzleAgentHeartbeatRepository({ database }),
   sessionRepository: agentSessions,
   usageRepository: new DrizzleAgentSessionUsageRepository({ database }),
-  needsYouRepository: new DrizzleNeedsYouItemRepository({ database }),
+  needsYouRepository: new DrizzleNeedsYouItemRepository({
+    database,
+    thumbnailOrigin: config.artifactStorage?.origin ?? null,
+  }),
   liveEvents,
   principals: servicePrincipals,
   summaries: summaries.requests,
@@ -206,6 +210,13 @@ const artifacts = ArtifactsModule.on({
   liveEvents,
 });
 
+const questions = QuestionsModule.on({ database, auth, liveEvents, artifacts });
+const renderer = RendererModule.on({
+  auth,
+  artifacts,
+  verdicts: questions.artifactVerdicts,
+});
+
 const mentions = MentionsModule.on({
   database,
   integrations,
@@ -259,7 +270,8 @@ const platform = new PlatformModule({
     NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
     reviewPicks,
     PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
-    QuestionsModule.on({ database, auth, liveEvents, artifacts }),
+    questions,
+    renderer,
     MissionsModule.on({ database, auth, liveEvents }),
   ],
   workflowModules: [
@@ -274,6 +286,7 @@ const platform = new PlatformModule({
     new JiraDueRetirement(),
     mentions,
     reviewPicks,
+    renderer,
   ],
 });
 

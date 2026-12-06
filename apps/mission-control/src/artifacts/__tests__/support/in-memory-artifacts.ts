@@ -6,12 +6,14 @@ import type {
   ArtifactStatusRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
 import type {
   ArtifactVersionInput,
   Artifacts,
   RecordVersionResult,
   SettleVersionResult,
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import { InMemoryArtifactStatusDeliveries } from '#src/artifacts/__tests__/support/deliveries/in-memory-artifact-status-deliveries.ts';
 import { ArtifactMoves } from '#src/artifacts/__tests__/support/artifact-moves.ts';
 
 /** Artifacts and their versions held in memory, with the same rules as the Postgres repository. */
@@ -19,10 +21,20 @@ export class InMemoryArtifacts implements Artifacts {
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private readonly versionRecords: ArtifactVersionRecord[] = [];
   private readonly questions = new Set<string>();
-  private readonly deliveredStatuses = new Set<string>();
+  private readonly statusDeliveries = new InMemoryArtifactStatusDeliveries({
+    artifacts: this.artifacts,
+    versions: this.versionRecords,
+  });
   private readonly recordedListeners: ((
     version: ArtifactVersionRecord,
   ) => void)[] = [];
+
+  private renderSource: Pick<ArtifactRenders, 'forVersion'> | null = null;
+
+  /** Reads the renders that histories carry from `source`, as the Postgres repository reads them from the same database. */
+  readRendersFrom(source: Pick<ArtifactRenders, 'forVersion'>): void {
+    this.renderSource = source;
+  }
 
   /** Calls `listener` with each version once it is recorded, as the Postgres repository addresses comments in the same transaction. */
   afterRecorded(listener: (version: ArtifactVersionRecord) => void): void {
@@ -32,6 +44,11 @@ export class InMemoryArtifacts implements Artifacts {
   /** Makes a question exist, as an `agent_question` row does for the Postgres repository. */
   knowQuestion(questionId: string): void {
     this.questions.add(questionId);
+  }
+
+  /** The recorded versions still pending, in the order they were recorded. */
+  pendingVersions(): ArtifactVersionRecord[] {
+    return this.versionRecords.filter(({ status }) => status === 'pending');
   }
 
   /** Whether a version with this envelope id is recorded. */
@@ -85,6 +102,7 @@ export class InMemoryArtifacts implements Artifacts {
       addresses: props.addresses,
       status: 'pending',
       problems: null,
+      verdictDeliveredAt: null,
       createdAt: now,
     };
     this.versionRecords.push(version);
@@ -104,6 +122,22 @@ export class InMemoryArtifacts implements Artifacts {
   }): Promise<ArtifactRecord | null> {
     const artifact = this.artifacts.get(props.artifactId);
     return artifact?.principalId === props.principalId ? artifact : null;
+  }
+
+  async findVersion(props: { versionId: string }): Promise<{
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  } | null> {
+    const version = this.versionRecords.find(
+      ({ id }) => id === props.versionId,
+    );
+    const artifact =
+      version === undefined
+        ? undefined
+        : this.artifacts.get(version.artifactId);
+    return version === undefined || artifact === undefined
+      ? null
+      : { artifact, version };
   }
 
   async latest(props: {
@@ -137,71 +171,63 @@ export class InMemoryArtifacts implements Artifacts {
     });
   }
 
+  async markVerdictDelivered(props: { versionId: string }): Promise<boolean> {
+    const existing = this.versionRecords.find(
+      ({ id }) => id === props.versionId,
+    );
+    if (
+      existing === undefined ||
+      existing.status === 'pending' ||
+      existing.verdictDeliveredAt !== null
+    ) {
+      return false;
+    }
+    this.replace(existing, { verdictDeliveredAt: new Date() });
+    return true;
+  }
+
+  async undeliveredVerdicts(props: {
+    limit: number;
+  }): Promise<{ artifact: ArtifactRecord; version: ArtifactVersionRecord }[]> {
+    return this.versionRecords
+      .filter(
+        (version) =>
+          version.status !== 'pending' && version.verdictDeliveredAt === null,
+      )
+      .sort(InMemoryArtifacts.oldestFirst)
+      .slice(0, props.limit)
+      .flatMap((version) => {
+        const artifact = this.artifacts.get(version.artifactId);
+        return artifact === undefined ? [] : [{ artifact, version }];
+      });
+  }
+
   async undeliveredStatuses(props: {
     principalId: string;
     limit: number;
   }): Promise<ArtifactStatusRecord[]> {
-    return this.versionRecords
-      .filter((version) => this.awaitsDelivery(version, props.principalId))
-      .sort(
-        (left, right) =>
-          left.createdAt.getTime() - right.createdAt.getTime() ||
-          left.id.localeCompare(right.id),
-      )
-      .slice(0, props.limit)
-      .flatMap((version) => {
-        const artifact = this.artifacts.get(version.artifactId);
-        return version.status === 'pending' || artifact === undefined
-          ? []
-          : [
-              {
-                versionId: version.id,
-                artifactId: version.artifactId,
-                sessionId: artifact.sessionId,
-                version: version.version,
-                state: version.status,
-                problems: version.problems ?? [],
-                reportedAt: version.createdAt,
-              },
-            ];
-      });
+    return this.statusDeliveries.waiting(props);
   }
 
   async undeliveredStatusKeys(props: {
     principalId: string;
   }): Promise<ArtifactStatusKey[]> {
-    const waiting = await this.undeliveredStatuses({
-      ...props,
-      limit: Number.MAX_SAFE_INTEGER,
-    });
-    return waiting.map(({ versionId, state }) => ({ versionId, state }));
+    return this.statusDeliveries
+      .waiting({ ...props, limit: Number.MAX_SAFE_INTEGER })
+      .map(({ versionId, state }) => ({ versionId, state }));
   }
 
   async markStatusesDelivered(props: {
     principalId: string;
     versionIds: string[];
   }): Promise<string[]> {
-    const delivered = this.versionRecords
-      .filter(
-        (version) =>
-          props.versionIds.includes(version.id) &&
-          this.awaitsDelivery(version, props.principalId),
-      )
-      .map((version) => version.id);
-    for (const id of delivered) {
-      this.deliveredStatuses.add(id);
-    }
-    return delivered;
+    return this.statusDeliveries.markDelivered(props);
   }
 
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
     return [...this.artifacts.values()]
       .filter((artifact) => artifact.questionId === props.questionId)
-      .sort(
-        (left, right) =>
-          left.createdAt.getTime() - right.createdAt.getTime() ||
-          left.id.localeCompare(right.id),
-      );
+      .sort(InMemoryArtifacts.oldestFirst);
   }
 
   async historiesForQuestions(props: {
@@ -213,16 +239,19 @@ export class InMemoryArtifacts implements Artifacts {
           artifact.questionId !== null &&
           props.questionIds.includes(artifact.questionId),
       )
-      .sort(
-        (left, right) =>
-          left.createdAt.getTime() - right.createdAt.getTime() ||
-          left.id.localeCompare(right.id),
-      );
+      .sort(InMemoryArtifacts.oldestFirst);
     return Promise.all(
-      artifacts.map(async (artifact) => ({
-        artifact,
-        versions: await this.versions({ artifactId: artifact.id }),
-      })),
+      artifacts.map(async (artifact) => {
+        const versions = await this.versions({ artifactId: artifact.id });
+        const source = this.renderSource;
+        const renders =
+          source === null
+            ? []
+            : await Promise.all(
+                versions.map(({ id }) => source.forVersion({ versionId: id })),
+              );
+        return { artifact, versions, renders: renders.flat() };
+      }),
     );
   }
 
@@ -249,17 +278,6 @@ export class InMemoryArtifacts implements Artifacts {
     return linked;
   }
 
-  private awaitsDelivery(
-    version: ArtifactVersionRecord,
-    principalId: string,
-  ): boolean {
-    return (
-      version.status !== 'pending' &&
-      !this.deliveredStatuses.has(version.id) &&
-      this.artifacts.get(version.artifactId)?.principalId === principalId
-    );
-  }
-
   private duplicate(
     props: ArtifactVersionInput,
     recorded: ArtifactVersionRecord,
@@ -281,18 +299,32 @@ export class InMemoryArtifacts implements Artifacts {
     versionId: string,
     set: Pick<ArtifactVersionRecord, 'status' | 'problems'>,
   ): SettleVersionResult {
-    const index = this.versionRecords.findIndex(
-      (version) => version.id === versionId,
-    );
-    const existing = this.versionRecords[index];
+    const existing = this.versionRecords.find(({ id }) => id === versionId);
     if (existing === undefined) {
       return { outcome: 'notFound' };
     }
     if (existing.status !== 'pending') {
       return { outcome: 'alreadySettled', version: existing };
     }
+    return { outcome: 'settled', version: this.replace(existing, set) };
+  }
+
+  private replace(
+    existing: ArtifactVersionRecord,
+    set: Partial<ArtifactVersionRecord>,
+  ): ArtifactVersionRecord {
     const version = { ...existing, ...set };
-    this.versionRecords[index] = version;
-    return { outcome: 'settled', version };
+    this.versionRecords[this.versionRecords.indexOf(existing)] = version;
+    return version;
+  }
+
+  private static oldestFirst(
+    left: { createdAt: Date; id: string },
+    right: { createdAt: Date; id: string },
+  ): number {
+    return (
+      left.createdAt.getTime() - right.createdAt.getTime() ||
+      left.id.localeCompare(right.id)
+    );
   }
 }

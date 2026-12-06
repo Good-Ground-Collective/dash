@@ -11,6 +11,7 @@ const scopeLabels = {
   'telemetry:write': 'Telemetry',
   'bench:harness-update': 'Harness updates',
   'artifact:serve': 'Artifact serving',
+  'artifact:render': 'Artifact rendering',
 } as const satisfies Record<ApiKeyScope, string>;
 
 const scopeDescriptions = {
@@ -18,6 +19,8 @@ const scopeDescriptions = {
   'telemetry:write': 'Send usage and activity.',
   'bench:harness-update': 'Run harness updates on the bench.',
   'artifact:serve': 'Let the artifact origin ask which artifacts it may show.',
+  'artifact:render':
+    'Let the renderer take render jobs and report what it drew.',
 } as const satisfies Record<ApiKeyScope, string>;
 
 const kindLabels = {

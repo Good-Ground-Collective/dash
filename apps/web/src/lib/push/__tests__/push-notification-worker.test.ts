@@ -12,7 +12,12 @@ type FakeEvent = PushWorkerPushEvent & PushWorkerClickEvent;
 type Listener = (event: never) => void;
 
 class FakeScope implements PushWorkerScope {
-  readonly shown: { title: string; body: string; url: string }[] = [];
+  readonly shown: {
+    title: string;
+    body: string;
+    url: string;
+    image?: string;
+  }[] = [];
   readonly opened: string[] = [];
   readonly navigated: string[] = [];
   focused = 0;
@@ -20,7 +25,15 @@ class FakeScope implements PushWorkerScope {
   readonly location = { origin: 'https://dash.example.test' };
   readonly registration: PushWorkerScope['registration'] = {
     showNotification: async (title, options) => {
-      this.shown.push({ title, body: options.body, url: options.data.url });
+      const shown: (typeof this.shown)[number] = {
+        title,
+        body: options.body,
+        url: options.data.url,
+      };
+      if (options.image !== undefined) {
+        shown.image = options.image;
+      }
+      this.shown.push(shown);
     },
   };
 
@@ -98,6 +111,25 @@ describe('ServicePushNotificationWorker', () => {
 
     expect(scope.shown).toEqual([
       { title: 'Ada', body: 'Which branch?', url: dashUrl },
+    ]);
+  });
+
+  it('passes the image of a push to the notification', async () => {
+    const scope = new FakeScope();
+    new ServicePushNotificationWorker({ scope }).listen();
+    const image = 'https://artifacts.example.test/t/abc.png';
+
+    await scope.receive(
+      JSON.stringify({
+        title: 'Ada',
+        body: 'Which design?',
+        url: dashUrl,
+        image,
+      }),
+    );
+
+    expect(scope.shown).toEqual([
+      { title: 'Ada', body: 'Which design?', url: dashUrl, image },
     ]);
   });
 

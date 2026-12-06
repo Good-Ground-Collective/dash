@@ -14,6 +14,10 @@ import {
   type ArtifactComments,
   DrizzleArtifactComments,
 } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import {
+  type ArtifactRenders,
+  DrizzleArtifactRenders,
+} from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { DrizzleArtifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
@@ -28,6 +32,7 @@ import {
 } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentQuestionIntakeWorld } from '#src/questions/__tests__/support/agent-question-intake-world.ts';
 import type { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
+import { GateThumbnails } from '#src/questions/services/question-artifact-gate/__tests__/support/gate-thumbnails.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
@@ -42,6 +47,7 @@ const artifactGateWorldPropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   items: z.custom<NeedsYouItemRepository>(),
   artifacts: z.custom<Artifacts>(),
+  renders: z.custom<ArtifactRenders>(),
   comments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
   liveEvents: z.custom<InProcessLiveEvents>(),
   principals:
@@ -62,6 +68,7 @@ export class ArtifactGateWorld {
   readonly questions: AgentQuestionRepository;
   readonly items: NeedsYouItemRepository;
   readonly artifacts: Artifacts;
+  readonly renders: ArtifactRenders;
   readonly published: LiveEvent[] = [];
   readonly gate: PublishingQuestionArtifactGate;
   readonly intake: AgentQuestionIntakeRepository;
@@ -72,6 +79,7 @@ export class ArtifactGateWorld {
     this.questions = parsed.questions;
     this.items = parsed.items;
     this.artifacts = parsed.artifacts;
+    this.renders = parsed.renders;
     this.intake = parsed.intake;
     parsed.liveEvents.subscribe((event) => this.published.push(event));
     this.gate = new PublishingQuestionArtifactGate({
@@ -85,6 +93,7 @@ export class ArtifactGateWorld {
         questions: parsed.questions,
         artifacts: parsed.artifacts,
         comments: parsed.comments,
+        thumbnailOrigin: GateThumbnails.ORIGIN,
       }),
     });
   }
@@ -272,6 +281,7 @@ export class ArtifactGateWorld {
         questions,
         artifacts: world.artifacts,
         comments: world.comments,
+        thumbnailOrigin: GateThumbnails.ORIGIN,
       },
     });
     return new ArtifactGateWorld({
@@ -280,6 +290,7 @@ export class ArtifactGateWorld {
       intake: new InMemoryAgentQuestionIntake({ questions, items }),
       items,
       artifacts: world.artifacts,
+      renders: world.renders,
       comments: world.comments,
       liveEvents: new InProcessLiveEvents(),
       principals: accounts.repository,
@@ -294,8 +305,12 @@ export class ArtifactGateWorld {
       principalId: questionIds.studioMac,
       questions: intake.questions,
       intake: intake.intake,
-      items: new DrizzleNeedsYouItemRepository({ database }),
+      items: new DrizzleNeedsYouItemRepository({
+        database,
+        thumbnailOrigin: GateThumbnails.ORIGIN,
+      }),
       artifacts: new DrizzleArtifacts({ database }),
+      renders: new DrizzleArtifactRenders({ database }),
       comments: new DrizzleArtifactComments({ database }),
       liveEvents: new InProcessLiveEvents(),
       principals: new DrizzleServicePrincipalRepository({ database }),

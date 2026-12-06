@@ -39,6 +39,36 @@ export const needsYouOpenedDataSchema = z.object({
     .nullish()
     .catch(null)
     .describe('The workflow a `major_break` item is about'),
+  asks: z
+    .array(
+      z.object({
+        artifacts: z
+          .array(
+            z.object({
+              variants: z
+                .array(
+                  z.object({
+                    thumbnails: z
+                      .object({
+                        compact: z.url().nullish().catch(null),
+                      })
+                      .nullish()
+                      .catch(null),
+                  }),
+                )
+                .nullish()
+                .catch(null),
+            }),
+          )
+          .nullish()
+          .catch(null),
+      }),
+    )
+    .nullish()
+    .catch(null)
+    .describe(
+      'The open questions on the item, whose first artifact variant carries the thumbnail a notification shows',
+    ),
   mention: z
     .object({
       author: z.string().nullish().catch(null),

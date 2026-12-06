@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 
 import type {
   ArtifactStatusKey,
@@ -9,7 +9,7 @@ import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/arti
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
-/** Reads the verdicts on a principal's settled versions that have not been delivered. */
+/** Reads the verdicts on a principal's settled versions that have not been delivered to the agent's inbox, and marks them delivered. */
 export class ArtifactStatuses {
   /** The verdicts, oldest first and at most `limit`. */
   static async undelivered(props: {
@@ -56,6 +56,36 @@ export class ArtifactStatuses {
       versionId: row.versionId,
       state: row.status === 'accepted' ? 'accepted' : 'rejected',
     }));
+  }
+
+  /** Marks the verdicts on the principal's settled versions among `versionIds` as delivered, and answers the ids it marked. A version that is not the principal's, is pending, or was delivered already is left out. */
+  static async markDelivered(props: {
+    executor: DatabaseExecutor;
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]> {
+    if (props.versionIds.length === 0) {
+      return [];
+    }
+    const delivered = await props.executor
+      .update(artifactVersionTable)
+      .set({ statusDeliveredAt: new Date() })
+      .where(
+        and(
+          inArray(artifactVersionTable.id, props.versionIds),
+          ne(artifactVersionTable.status, 'pending'),
+          isNull(artifactVersionTable.statusDeliveredAt),
+          inArray(
+            artifactVersionTable.artifactId,
+            props.executor
+              .select({ id: artifactTable.id })
+              .from(artifactTable)
+              .where(eq(artifactTable.serviceProfileId, props.principalId)),
+          ),
+        ),
+      )
+      .returning({ id: artifactVersionTable.id });
+    return delivered.map(({ id }) => id);
   }
 
   private static waiting(principalId: string) {

@@ -16,7 +16,7 @@ import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/arti
 /**
  * Each rendering of one variant of a version at one width, queued so a renderer can check how it lays out and make its thumbnail. It is deleted with its version.
  *
- * A render is `pending` when queued, and `claimed_at` records when a renderer took it so another leaves it alone until the claim goes stale. It ends once, as `ok` with the `overflow_px` it measured and a `thumbnail_sha256`, or `failed` with the `failure`; neither changes again.
+ * A render is `pending` when queued, and `claimed_at` records when a renderer took it so another leaves it alone until the claim goes stale, and `claim_id` names that one claim, so a report from a claim since replaced can be told from the current one. `attempts` counts the claims made, so a render that keeps failing or going stale is given up on. It ends once, as `ok` with the `overflow_px` it measured and a `thumbnail_sha256`, or `failed` with the `failure`; neither changes again.
  */
 export const artifactRenderTable = pgTable(
   'artifact_render',
@@ -33,7 +33,9 @@ export const artifactRenderTable = pgTable(
     overflowPx: integer('overflow_px'),
     failure: text('failure'),
     thumbnailSha256: text('thumbnail_sha256'),
+    attempts: integer('attempts').notNull().default(0),
     claimedAt: timestamp('claimed_at', { withTimezone: true }),
+    claimId: uuid('claim_id'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

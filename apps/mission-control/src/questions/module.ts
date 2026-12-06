@@ -6,6 +6,13 @@ import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objec
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { StoredArtifactIntake } from '#src/artifacts/services/artifact-intake/artifact-intake.ts';
+import {
+  type ArtifactRenderPlanning,
+  StoredArtifactRenderPlanning,
+} from '#src/artifacts/services/artifact-render-planning/artifact-render-planning.ts';
+import type { ArtifactVerdicts } from '#src/artifacts/services/artifact-verdicts/artifact-verdicts.ts';
+import { SharpImageThumbnails } from '#src/artifacts/services/image-thumbnails/sharp-image-thumbnails.ts';
+import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/object-thumbnail-store.ts';
 import { StaticArtifactValidation } from '#src/artifacts/services/artifact-validation/artifact-validation.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import { DrizzleNeedsYouItemQuestions } from '#src/agents/repositories/needs-you-items/needs-you-item-questions.ts';
@@ -82,6 +89,13 @@ const questionsModulePropsSchema = z.object({
       Pick<ArtifactComments, 'openCounts' | 'undelivered' | 'markDelivered'>
     >(),
   artifactObjects: z.custom<ArtifactObjects>(),
+  artifactPlanning: z.custom<ArtifactRenderPlanning>(),
+  thumbnailOrigin: z
+    .url()
+    .nullable()
+    .describe(
+      'The origin thumbnails are served from, for the thumbnail URLs a question carries. Null while artifact storage is not configured.',
+    ),
   artifactStore: z
     .custom<ObjectStore>()
     .nullable()
@@ -95,7 +109,8 @@ const questionsModulePropsSchema = z.object({
  * messages a forwarder carries from an agent's mailbox, stores each, and attaches it to the
  * session's Needs you item, which `GET /api/needs-you` lists with every open question as `asks`.
  * It takes the `agent.artifact` messages an agent sends too, checks each version, and holds a
- * question that names artifacts back from Needs you until all of them are accepted. The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
+ * question that names artifacts back from Needs you until all of them are accepted and rendered,
+ * so the first announcement already carries their thumbnails. The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
  * withdrew the question, and closes the question and its item. A session that ends or is lost
  * cancels its open questions. `POST /api/needs-you/:id/answer` lets the signed-in owner answer it,
  * and the same forwarder key fetches the answer from `GET /api/agents/:reporterName/mailbox/answers`
@@ -105,6 +120,7 @@ const questionsModulePropsSchema = z.object({
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
+  readonly artifactVerdicts: ArtifactVerdicts;
 
   constructor(input: z.input<typeof questionsModulePropsSchema>) {
     const props = questionsModulePropsSchema.parse(input);
@@ -114,6 +130,7 @@ export class QuestionsModule implements HttpModule {
       questions: props.questions,
       artifacts: props.artifacts,
       comments: props.artifactComments,
+      thumbnailOrigin: props.thumbnailOrigin,
     });
     const artifactGate = new PublishingQuestionArtifactGate({
       artifacts: props.artifacts,
@@ -122,6 +139,7 @@ export class QuestionsModule implements HttpModule {
       items: props.items,
       announcements,
     });
+    this.artifactVerdicts = artifactGate;
     const handoff = new PrincipalAgentAnswerHandoff({
       questions: props.questions,
     });
@@ -137,6 +155,7 @@ export class QuestionsModule implements HttpModule {
           artifacts: props.artifacts,
           store: props.artifactStore,
           validation: new StaticArtifactValidation(),
+          planning: props.artifactPlanning,
           verdicts: artifactGate,
         }),
       }),
@@ -167,7 +186,7 @@ export class QuestionsModule implements HttpModule {
     liveEvents: LiveEvents;
     artifacts: Pick<
       ArtifactsModule,
-      'artifacts' | 'comments' | 'objects' | 'store'
+      'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
     >;
   }): QuestionsModule {
     const { database } = props;
@@ -205,7 +224,23 @@ export class QuestionsModule implements HttpModule {
       artifacts: props.artifacts.artifacts,
       artifactComments: props.artifacts.comments,
       artifactObjects: props.artifacts.objects,
+      artifactPlanning: QuestionsModule.planningOver(props.artifacts),
+      thumbnailOrigin: props.artifacts.origin,
       artifactStore: props.artifacts.store,
+    });
+  }
+
+  private static planningOver(
+    artifacts: Pick<ArtifactsModule, 'renders' | 'store'>,
+  ): ArtifactRenderPlanning {
+    const { store } = artifacts;
+    return new StoredArtifactRenderPlanning({
+      renders: artifacts.renders,
+      images: new SharpImageThumbnails(),
+      storage:
+        store === null
+          ? null
+          : { store, thumbnails: new ObjectThumbnailStore({ store }) },
     });
   }
 

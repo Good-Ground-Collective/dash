@@ -9,6 +9,7 @@ export interface ItemAskLookup {
   questions: Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>;
   artifacts: Pick<Artifacts, 'historiesForQuestions'>;
   comments: Pick<ArtifactComments, 'openCounts'>;
+  thumbnailOrigin?: string | null;
 }
 
 /** The open questions an in-memory item asks, joined as the Drizzle listing joins them. */
@@ -33,7 +34,12 @@ export class InMemoryItemAsks {
     });
     return {
       ...item,
-      asks: NeedsYouItemAsks.forQuestions(open, histories, openComments),
+      asks: NeedsYouItemAsks.forQuestions({
+        questions: open,
+        histories,
+        openComments,
+        thumbnailOrigin: lookup.thumbnailOrigin ?? null,
+      }),
     };
   }
 }

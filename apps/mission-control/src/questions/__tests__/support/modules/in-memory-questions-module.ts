@@ -1,7 +1,10 @@
+import { StoredArtifactRenderPlanning } from '#src/artifacts/services/artifact-render-planning/artifact-render-planning.ts';
+import { SharpImageThumbnails } from '#src/artifacts/services/image-thumbnails/sharp-image-thumbnails.ts';
+import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/object-thumbnail-store.ts';
 import type { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
+import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { InMemoryAgentQuestionClosing } from '#src/questions/__tests__/support/in-memory-agent-question-closing.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
 import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
@@ -41,6 +44,17 @@ export class InMemoryQuestionsModule {
       artifacts: artifactMailbox.world.artifacts,
       artifactComments: artifactMailbox.world.comments,
       artifactObjects: artifactMailbox.world.objects,
+      artifactPlanning: new StoredArtifactRenderPlanning({
+        renders: artifactMailbox.world.renders,
+        images: new SharpImageThumbnails(),
+        storage: {
+          store: artifactMailbox.store,
+          thumbnails: new ObjectThumbnailStore({
+            store: artifactMailbox.store,
+          }),
+        },
+      }),
+      thumbnailOrigin: ArtifactMailboxWorld.ORIGIN,
       artifactStore: artifactMailbox.store,
     });
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import {
   type EventData,
@@ -228,6 +229,89 @@ describe('NeedsYouNotifications for anything else', () => {
       body: 'Waiting for your input',
       url: 'https://dash.example.com/?needsYou=open',
     });
+  });
+});
+
+/** What an ask carries of its artifacts in a `needs-you.opened` event. */
+interface ArtifactAsk {
+  artifacts?: {
+    variants: { key: string; thumbnails: { compact?: string } }[];
+  }[];
+}
+
+class ArtifactAsks {
+  static thumbnail(letter: string) {
+    return `https://artifacts.example.com/t/${letter.repeat(64)}.png`;
+  }
+
+  static variant(compact: string | null) {
+    return { key: 'a', thumbnails: compact === null ? {} : { compact } };
+  }
+
+  static asking(asks: ArtifactAsk[]): EventData {
+    return z.json().parse({ ...NeedsYouEvents.item(), asks });
+  }
+}
+
+describe('NeedsYouNotifications for a question about artifacts', () => {
+  const { asking, thumbnail, variant } = ArtifactAsks;
+
+  it('shows the compact thumbnail of the first variant as the image', () => {
+    const notification = Worded.of(
+      asking([
+        {
+          artifacts: [
+            {
+              variants: [variant(thumbnail('a')), variant(thumbnail('b'))],
+            },
+          ],
+        },
+      ]),
+    );
+
+    expect(notification.image).toBe(thumbnail('a'));
+  });
+
+  it('takes the first question that has artifacts', () => {
+    const notification = Worded.of(
+      asking([
+        {},
+        { artifacts: [{ variants: [variant(thumbnail('c'))] }] },
+        { artifacts: [{ variants: [variant(thumbnail('d'))] }] },
+      ]),
+    );
+
+    expect(notification.image).toBe(thumbnail('c'));
+  });
+
+  it('carries no image when the first variant has no compact thumbnail', () => {
+    const notification = Worded.of(
+      asking([
+        {
+          artifacts: [{ variants: [variant(null), variant(thumbnail('b'))] }],
+        },
+      ]),
+    );
+
+    expect(notification).not.toHaveProperty('image');
+  });
+
+  it('carries no image for a question without artifacts, or a thumbnail that is no URL', () => {
+    expect(Worded.of(NeedsYouEvents.needsInput())).not.toHaveProperty('image');
+    expect(
+      Worded.of(
+        asking([{ artifacts: [{ variants: [variant('not a url')] }] }]),
+      ),
+    ).not.toHaveProperty('image');
+  });
+
+  it('carries no image for a kind other than a question', () => {
+    const notification = Worded.of({
+      kind: 'mention',
+      asks: [{ artifacts: [{ variants: [variant(thumbnail('a'))] }] }],
+    });
+
+    expect(notification).not.toHaveProperty('image');
   });
 });
 

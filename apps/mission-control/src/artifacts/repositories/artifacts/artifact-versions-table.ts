@@ -22,7 +22,7 @@ import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-t
 /**
  * Each version of an artifact, as the `agent.artifact` message that reported it described it, including its `title` and `kind`. It is deleted with its artifact.
  *
- * `id` is that message's envelope id, so recording the same message again changes nothing. A version is `pending` until Dash has checked it; then it is `accepted` and may be shown, or `rejected` with the `problems` found, and it stays that way. `variants` name the content by hash, and the bytes live in `artifact_object`. `status_delivered_at` stays null until the verdict of a settled version has been written to the agent's inbox as an `artifact.status`.
+ * `id` is that message's envelope id, so recording the same message again changes nothing. A version is `pending` until Dash has checked it; then it is `accepted` and may be shown, or `rejected` with the `problems` found, and it stays that way. `variants` name the content by hash, and the bytes live in `artifact_object`. `status_delivered_at` stays null until the verdict of a settled version has been written to the agent's inbox as an `artifact.status`. `verdict_delivered_at` stays null until the verdict has been told to whatever waits on the artifact, such as its question, so a verdict that failed to reach it is told again.
  */
 export const artifactVersionTable = pgTable(
   'artifact_version',
@@ -45,6 +45,9 @@ export const artifactVersionTable = pgTable(
       .default('pending'),
     problems: jsonb('problems').$type<ArtifactProblem[]>(),
     statusDeliveredAt: timestamp('status_delivered_at', {
+      withTimezone: true,
+    }),
+    verdictDeliveredAt: timestamp('verdict_delivered_at', {
       withTimezone: true,
     }),
     createdAt: timestamp('created_at', { withTimezone: true })

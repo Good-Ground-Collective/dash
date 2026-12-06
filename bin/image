@@ -6,17 +6,17 @@
 # APP_COMMIT (the commit SHA) as runtime environment, for the web app's
 # account menu and Mission Control's /healthz.
 # Run from anywhere in the repository.
-# Usage: bin/image <web|mission-control|artifact-origin> [--push] [--tag <tag>]...
+# Usage: bin/image <web|mission-control|artifact-origin|artifact-renderer> [--push] [--tag <tag>]...
 # Pushing reads GHCR_PUSH_USERNAME and GHCR_PUSH_TOKEN (write:packages), and
 # falls back to the gh CLI's login and token.
 # IMAGE_CACHE_FROM and IMAGE_CACHE_TO, when set, pass through to buildx as
 # --cache-from and --cache-to (CI uses type=gha).
 set -euo pipefail
 
-usage='usage: bin/image <web|mission-control|artifact-origin> [--push] [--tag <tag>]...'
+usage='usage: bin/image <web|mission-control|artifact-origin|artifact-renderer> [--push] [--tag <tag>]...'
 app=${1:-}
 case $app in
-  web | mission-control | artifact-origin) shift ;;
+  web | mission-control | artifact-origin | artifact-renderer) shift ;;
   *) echo "$usage" >&2 && exit 2 ;;
 esac
 push=
