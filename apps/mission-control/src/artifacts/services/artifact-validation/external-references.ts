@@ -12,9 +12,7 @@ const cssEscapePattern = /\\(.)/g;
 export class ExternalReferences {
   /** Whether a browser would fetch `url` from another origin: `http:`, `https:` or protocol-relative, however it is spaced or slashed. `data:` URLs and in-page fragments are not external. */
   static isExternal(url: string): boolean {
-    const normalized = url
-      .replace(/[\t\n\r]/g, '')
-      .replace(/^[\u0000- ]+/, '')
+    const normalized = ExternalReferences.stripped(url)
       .replaceAll('\\', '/')
       .toLowerCase();
     return externalUrlPattern.test(normalized);
@@ -22,14 +20,12 @@ export class ExternalReferences {
 
   /** Whether a browser would run `url` as script: a `javascript:` scheme, however it is cased, padded with control characters or split by tabs and line breaks. */
   static isScriptUrl(url: string): boolean {
-    return /^javascript:/i.test(
-      url.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+/, ''),
-    );
+    return /^javascript:/i.test(ExternalReferences.stripped(url));
   }
 
   /** Whether `url` is a `data:` URL whose content is not an inert raster image, so a browser would load it as a document that can fetch things of its own. */
   static isEmbeddedDocument(url: string): boolean {
-    const normalized = url.replace(/\s/g, '').toLowerCase();
+    const normalized = ExternalReferences.stripped(url).toLowerCase();
     return (
       normalized.startsWith('data:') &&
       !/^data:image\/(?:png|jpeg|gif|webp)[;,]/.test(normalized)
@@ -82,5 +78,9 @@ export class ExternalReferences {
       }
     }
     return urls;
+  }
+
+  private static stripped(url: string): string {
+    return url.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+/, '');
   }
 }

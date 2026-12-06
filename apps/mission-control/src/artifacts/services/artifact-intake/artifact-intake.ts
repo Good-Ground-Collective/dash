@@ -109,7 +109,6 @@ export class StoredArtifactIntake implements ArtifactIntake {
       const { artifact, version } = recorded;
       const current = await this.settleDuplicate({
         principalId,
-        kind: payload.kind,
         artifact,
         version,
       });
@@ -130,7 +129,6 @@ export class StoredArtifactIntake implements ArtifactIntake {
 
     const settled = await this.settleAndTell({
       principalId,
-      kind: payload.kind,
       artifact: recorded.artifact,
       version: recorded.version,
     });
@@ -145,7 +143,6 @@ export class StoredArtifactIntake implements ArtifactIntake {
   /** Settles a version a first delivery left pending. For one already settled, makes sure the verdict reached whatever waits on it, which a first delivery that failed after settling will not have done. */
   private async settleDuplicate(props: {
     principalId: string;
-    kind: AgentArtifact['payload']['kind'];
     artifact: ArtifactRecord;
     version: ArtifactVersionRecord;
   }): Promise<ArtifactVersionRecord> {
@@ -164,7 +161,6 @@ export class StoredArtifactIntake implements ArtifactIntake {
 
   private async settleAndTell(props: {
     principalId: string;
-    kind: AgentArtifact['payload']['kind'];
     artifact: ArtifactRecord;
     version: ArtifactVersionRecord;
   }): Promise<ArtifactVersionRecord> {
@@ -179,7 +175,6 @@ export class StoredArtifactIntake implements ArtifactIntake {
 
   private async settle(props: {
     principalId: string;
-    kind: AgentArtifact['payload']['kind'];
     version: ArtifactVersionRecord;
   }): Promise<ArtifactVersionRecord> {
     const { version } = props;
@@ -199,7 +194,7 @@ export class StoredArtifactIntake implements ArtifactIntake {
     }
 
     const problems = this.validation.validate({
-      kind: props.kind,
+      kind: version.kind,
       variants: await Promise.all(
         version.variants.map(async ({ key, mediaType, sha256 }) => ({
           key,

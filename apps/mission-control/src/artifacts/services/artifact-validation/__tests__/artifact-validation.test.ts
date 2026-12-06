@@ -23,6 +23,16 @@ describe('html that reaches outside the artifact', () => {
     ]);
   });
 
+  it('reports an iframe of a data document behind a control character', () => {
+    const found = problems({
+      content: page(
+        '<iframe src="&#1;data:text/html,%3Cimg%20src=https://example.com/a%3E"></iframe>',
+      ),
+    });
+
+    expect(found).toMatchObject([{ code: 'external-resource' }]);
+  });
+
   it('reports a base element', () => {
     const found = problems({ content: page('<base href="data:text/html,x">') });
 

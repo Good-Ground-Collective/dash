@@ -25,6 +25,23 @@ describe('ExternalReferences.isExternal', () => {
   });
 });
 
+describe('ExternalReferences.isEmbeddedDocument', () => {
+  it.each([
+    '\u0001data:text/html,x',
+    '\u0000 data:image/svg+xml,x',
+    'da\nta:text/html,x',
+  ])('treats %j as an embedded document', (url) => {
+    expect(ExternalReferences.isEmbeddedDocument(url)).toBe(true);
+  });
+
+  it.each(['\u0001data:image/png;base64,AA', 'logo.png'])(
+    'treats %j as no document',
+    (url) => {
+      expect(ExternalReferences.isEmbeddedDocument(url)).toBe(false);
+    },
+  );
+});
+
 describe('ExternalReferences.inCss', () => {
   it('finds url() and @import targets, quoted or not', () => {
     const urls = ExternalReferences.inCss(

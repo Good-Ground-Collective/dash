@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   agent,
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import { ArtifactRetryCases } from '#src/artifacts/services/artifact-intake/__tests__/support/artifact-retry-cases.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactScenario } from '#src/questions/__tests__/support/artifacts/artifact-scenario.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
@@ -242,103 +243,7 @@ describe('POST /api/agents/:reporterName/mailbox an artifact uploaded as another
   });
 });
 
-describe('POST /api/agents/:reporterName/mailbox an artifact sent again after a failure part way', () => {
-  it('settles the version it left pending, telling the question once', async () => {
-    const { artifactId } = await scenario.asked();
-    const contents = [fixtures.html('a', '<p>two</p>')];
-    await scenario.requests.uploadAll(contents);
-    const second = fixtures.artifact({ artifactId, version: 2, contents });
-    vi.spyOn(served.store, 'get').mockRejectedValueOnce(
-      new Error('The bucket went away'),
-    );
-
-    const first = await served.deliverAsBench([second]);
-    expect(first.statusCode).toBe(500);
-    expect(
-      await served.artifactWorld.artifacts.latest({ artifactId }),
-    ).toMatchObject({ version: 2, status: 'pending' });
-    expect(served.openedEvents()).toHaveLength(1);
-
-    const again = await served.deliverAsBench([second]);
-
-    expect(again.body).toEqual({
-      results: [
-        { outcome: 'duplicate', artifactId, version: 2, status: 'accepted' },
-      ],
-    });
-    expect(
-      await served.artifactWorld.artifacts.latest({ artifactId }),
-    ).toMatchObject({ version: 2, status: 'accepted' });
-    expect(served.openedEvents()).toHaveLength(2);
-
-    await served.deliverAsBench([second]);
-    expect(served.openedEvents()).toHaveLength(2);
-  });
-
-  it('settles a pending version as rejected when its content fails validation', async () => {
-    const [rejected] = fixtures.rejectedCases();
-    if (rejected === undefined) {
-      throw new Error('There is a rejected case');
-    }
-    await scenario.requests.uploadAll(rejected.contents);
-    const message = fixtures.artifact({
-      contents: rejected.contents,
-      kind: rejected.kind,
-    });
-    vi.spyOn(served.store, 'get').mockRejectedValueOnce(
-      new Error('The bucket went away'),
-    );
-
-    expect((await served.deliverAsBench([message])).statusCode).toBe(500);
-    const again = await served.deliverAsBench([message]);
-
-    expect(again.body).toMatchObject({
-      results: [{ outcome: 'duplicate', status: 'rejected' }],
-    });
-    expect(
-      await served.artifactWorld.artifacts.latest({
-        artifactId: message.payload.artifactId,
-      }),
-    ).toMatchObject({ status: 'rejected' });
-  });
-});
-
-describe('POST /api/agents/:reporterName/mailbox an artifact sent again after its verdict was lost', () => {
-  async function heldQuestion() {
-    const contents = fixtures.pair();
-    await scenario.requests.uploadAll(contents);
-    const message = fixtures.artifact({ contents });
-    const { artifactId } = message.payload;
-    vi.spyOn(served.store, 'get').mockRejectedValueOnce(
-      new Error('The bucket went away'),
-    );
-    expect((await served.deliverAsBench([message])).statusCode).toBe(500);
-    const question = fixtures.question({ artifactIds: [artifactId] });
-    await served.deliverAsBench([question]);
-    expect(await served.openNeedsYou()).toEqual([]);
-    return { message, question };
-  }
-
-  it('releases the held question once the retry finds the version settled', async () => {
-    const { message, question } = await heldQuestion();
-    vi.spyOn(served.questions, 'findForPrincipal').mockRejectedValueOnce(
-      new Error('The database went away'),
-    );
-
-    expect((await served.deliverAsBench([message])).statusCode).toBe(500);
-    expect(await served.openNeedsYou()).toEqual([]);
-    const again = await served.deliverAsBench([message]);
-
-    expect(again.body).toMatchObject({
-      results: [{ outcome: 'duplicate', status: 'accepted' }],
-    });
-    expect(await served.openNeedsYou()).toHaveLength(1);
-    expect(await served.questions.find(question.id)).toMatchObject({
-      status: 'open',
-    });
-    expect(served.openedEvents()).toHaveLength(1);
-
-    await served.deliverAsBench([message]);
-    expect(served.openedEvents()).toHaveLength(1);
-  });
+ArtifactRetryCases.define({
+  served: () => served,
+  scenario: () => scenario,
 });
