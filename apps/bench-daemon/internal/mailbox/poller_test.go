@@ -19,11 +19,13 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const (
 	firstQuestion  = "0b6f2a3e-5c1d-4e8a-9f27-3d4c5b6a7e81"
 	secondQuestion = "1c7a3b4f-6d2e-4f9b-8a38-4e5d6c7b8f92"
+	testReporter   = "bench-laptop"
 )
 
 // syncedBuffer lets the poller's two loops share one Out.
@@ -48,15 +50,23 @@ func (b *syncedBuffer) String() string {
 type clientLink struct{ rig *rig }
 
 func (l clientLink) FetchAnswers(ctx context.Context) (dash.AnswerBatch, error) {
-	return l.rig.client.FetchAnswers(ctx, "seth-laptop", *l.rig.key.Load())
+	return l.rig.client.FetchAnswers(ctx, testReporter, *l.rig.key.Load())
 }
 
 func (l clientLink) AckAnswers(ctx context.Context, ids []string) (dash.AnswerAck, error) {
-	return l.rig.client.AckAnswers(ctx, "seth-laptop", *l.rig.key.Load(), ids)
+	return l.rig.client.AckAnswers(ctx, testReporter, *l.rig.key.Load(), ids)
+}
+
+func (l clientLink) FetchStops(ctx context.Context) ([]standards.AgentStopV1, error) {
+	return l.rig.client.FetchStops(ctx, testReporter, *l.rig.key.Load())
+}
+
+func (l clientLink) AckStops(ctx context.Context, ids []string) (dash.StopAck, error) {
+	return l.rig.client.AckStops(ctx, testReporter, *l.rig.key.Load(), ids)
 }
 
 func (l clientLink) FetchPresence(ctx context.Context, etag string) (dash.Presence, error) {
-	return l.rig.client.FetchPresence(ctx, "seth-laptop", *l.rig.key.Load(), etag)
+	return l.rig.client.FetchPresence(ctx, testReporter, *l.rig.key.Load(), etag)
 }
 
 type pollerRig struct {
