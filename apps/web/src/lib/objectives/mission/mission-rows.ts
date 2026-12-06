@@ -1,8 +1,16 @@
+import type { MissionItem } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
+import type { ChipTone } from '#lib/objectives/chip-tones.ts';
 import type {
   MissionBucketKey,
   MissionWaveStanding,
 } from '#lib/objectives/mission/mission-wording.ts';
+
+/** A mission item with the bucket the status listed it in. */
+export interface BucketedItem {
+  bucket: MissionBucketKey;
+  item: MissionItem;
+}
 
 /** One wave of the epic: the tickets that can run together once the wave before it is done. */
 export interface MissionWave {
@@ -13,6 +21,26 @@ export interface MissionWave {
   done: number;
   merged: number;
   inReview: number;
+}
+
+export type MissionEpicState = 'done' | 'now' | 'next' | 'later';
+
+/** One epic of an initiative mission, as the Epic order lists it. Only the Now epic carries waves. */
+export interface MissionEpicRow {
+  /** Unique among the rows: the epic's objective id, or `unlisted:` and its key for an epic Dash doesn't list. */
+  id: string;
+  key: string;
+  reference: string;
+  title: string | null;
+  /** The epic's Objective page, or null for an epic Dash doesn't know. */
+  href: string | null;
+  state: MissionEpicState;
+  label: string;
+  tone: ChipTone;
+  done: number;
+  total: number;
+  detail: string;
+  waves: MissionWave[];
 }
 
 /** How many tickets sit in one bucket. */

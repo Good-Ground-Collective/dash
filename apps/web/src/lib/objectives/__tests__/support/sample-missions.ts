@@ -9,6 +9,7 @@ type Status = ObjectiveMissionReport['status'];
 export class SampleMissions {
   static item(props: {
     id: string;
+    epicId?: string;
     title?: string;
     wave?: number;
     status?: MissionItem['ticket']['status'];
@@ -21,7 +22,7 @@ export class SampleMissions {
         id: props.id,
         title: props.title ?? `Ticket ${props.id}`,
         status: props.status ?? 'todo',
-        epicId: '41',
+        epicId: props.epicId ?? '41',
       },
       wave: props.wave ?? 1,
       action: props.action ?? 'none',
@@ -83,6 +84,59 @@ export class SampleMissions {
     };
   }
 
+  /**
+   * Orchard's Launch initiative mid-run: epic 10 done, epic 11 in flight (a done ticket, one in review and one blocked),
+   * epics 12 and 13 not started, and epic 99, which Dash does not list under the initiative, holding one startable ticket.
+   */
+  static initiative(): ObjectiveMissionReport {
+    const base = SampleMissions.running();
+    const startable = [
+      SampleMissions.item({ id: '990', epicId: '99', action: 'start' }),
+    ];
+    const mergeable = [
+      SampleMissions.item({
+        id: '111',
+        epicId: '11',
+        wave: 1,
+        status: 'in-review',
+        action: 'merge',
+        pr: { number: 211 },
+        reasons: [{ code: 'policy-ready', detail: 'Approved and green.' }],
+      }),
+    ];
+    const blocked = [
+      SampleMissions.item({ id: '112', epicId: '11', wave: 2 }),
+      SampleMissions.item({ id: '120', epicId: '12', wave: 0 }),
+      SampleMissions.item({ id: '130', epicId: '13', wave: 0 }),
+    ];
+    const done = SampleMissions.initiativeDone();
+
+    return {
+      ...base,
+      repository: null,
+      status: {
+        ...base.status,
+        scope: { kind: 'initiative', id: '4', title: 'Launch' },
+        epicInFlight: '11',
+        next: ['merge', 'start'],
+        counts: {
+          startable: startable.length,
+          inFlight: 0,
+          mergeable: mergeable.length,
+          awaitingHuman: 0,
+          blocked: blocked.length,
+          done: done.length,
+        },
+        startable,
+        inFlight: [],
+        mergeable,
+        awaitingHuman: [],
+        blocked,
+        done,
+      },
+    };
+  }
+
   private static startable(): MissionItem {
     return SampleMissions.item({
       id: '47',
@@ -138,6 +192,22 @@ export class SampleMissions {
       wave: 3,
       reasons: [{ code: 'waiting-on-blocker', detail: 'Waiting on 47.' }],
     });
+  }
+
+  private static initiativeDone(): MissionItem[] {
+    const merged = (id: string, epicId: string, number: number) =>
+      SampleMissions.item({
+        id,
+        epicId,
+        wave: 0,
+        status: 'done',
+        pr: { number, state: 'merged' },
+      });
+    return [
+      merged('100', '10', 200),
+      merged('101', '10', 201),
+      merged('110', '11', 210),
+    ];
   }
 
   private static done(): MissionItem[] {
