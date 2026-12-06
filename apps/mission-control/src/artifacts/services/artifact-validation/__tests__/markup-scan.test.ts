@@ -49,6 +49,27 @@ describe('MarkupScan', () => {
   });
 });
 
+describe('MarkupScan of embedded data: documents', () => {
+  it.each([
+    [
+      'an iframe of html',
+      '<iframe src="data:text/html,%3Cimg%20src%3Dhttps%3A%2F%2Fexample.com%2Fa.png%3E"></iframe>',
+    ],
+    ['an iframe of svg', '<iframe src=data:image/svg+xml,%3Csvg%3E></iframe>'],
+    ['an object of html', '<object data=data:text/html,x></object>'],
+    ['an embed of spaced, upper case html', '<embed src=" DATA: Text/HTML,x">'],
+  ])('reports %s', (_name, markup) => {
+    expect(MarkupScan.scan(markup).externalReferences).toHaveLength(1);
+  });
+
+  it('keeps allowing inline raster images', () => {
+    expect(
+      MarkupScan.scan('<img src=data:image/png;base64,AAAA>')
+        .externalReferences,
+    ).toEqual([]);
+  });
+});
+
 describe('MarkupScan of prefixed names, animations and style functions', () => {
   it.each([
     ['a prefixed script element', '<s:script>1</s:script>'],

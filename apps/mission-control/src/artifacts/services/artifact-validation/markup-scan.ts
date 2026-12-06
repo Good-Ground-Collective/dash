@@ -103,6 +103,13 @@ export class MarkupScan {
     ) {
       MarkupScan.addExternal(findings, [value]);
     }
+    if (
+      ((attribute === 'src' && ['iframe', 'frame', 'embed'].includes(name)) ||
+        (attribute === 'data' && name === 'object')) &&
+      ExternalReferences.isEmbeddedDocument(value)
+    ) {
+      findings.externalReferences.push(value);
+    }
     if (attribute === 'srcset' || attribute === 'imagesrcset') {
       MarkupScan.addExternal(findings, ExternalReferences.inSrcset(value));
     }

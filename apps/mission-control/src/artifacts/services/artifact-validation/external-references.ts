@@ -20,6 +20,15 @@ export class ExternalReferences {
     return externalUrlPattern.test(normalized);
   }
 
+  /** Whether `url` is a `data:` URL whose content is not an inert raster image, so a browser would load it as a document that can fetch things of its own. */
+  static isEmbeddedDocument(url: string): boolean {
+    const normalized = url.replace(/\s/g, '').toLowerCase();
+    return (
+      normalized.startsWith('data:') &&
+      !/^data:image\/(?:png|jpeg|gif|webp)[;,]/.test(normalized)
+    );
+  }
+
   /** The URLs a stylesheet or style attribute loads with `url()`, `@import` or a string in `image-set()`. */
   static inCss(css: string): string[] {
     const plain = css

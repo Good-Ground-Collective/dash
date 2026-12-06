@@ -302,3 +302,43 @@ describe('POST /api/agents/:reporterName/mailbox an artifact sent again after a 
     ).toMatchObject({ status: 'rejected' });
   });
 });
+
+describe('POST /api/agents/:reporterName/mailbox an artifact sent again after its verdict was lost', () => {
+  async function heldQuestion() {
+    const contents = fixtures.pair();
+    await scenario.requests.uploadAll(contents);
+    const message = fixtures.artifact({ contents });
+    const { artifactId } = message.payload;
+    vi.spyOn(served.store, 'get').mockRejectedValueOnce(
+      new Error('The bucket went away'),
+    );
+    expect((await served.deliverAsBench([message])).statusCode).toBe(500);
+    const question = fixtures.question({ artifactIds: [artifactId] });
+    await served.deliverAsBench([question]);
+    expect(await served.openNeedsYou()).toEqual([]);
+    return { message, question };
+  }
+
+  it('releases the held question once the retry finds the version settled', async () => {
+    const { message, question } = await heldQuestion();
+    vi.spyOn(served.questions, 'findForPrincipal').mockRejectedValueOnce(
+      new Error('The database went away'),
+    );
+
+    expect((await served.deliverAsBench([message])).statusCode).toBe(500);
+    expect(await served.openNeedsYou()).toEqual([]);
+    const again = await served.deliverAsBench([message]);
+
+    expect(again.body).toMatchObject({
+      results: [{ outcome: 'duplicate', status: 'accepted' }],
+    });
+    expect(await served.openNeedsYou()).toHaveLength(1);
+    expect(await served.questions.find(question.id)).toMatchObject({
+      status: 'open',
+    });
+    expect(served.openedEvents()).toHaveLength(1);
+
+    await served.deliverAsBench([message]);
+    expect(served.openedEvents()).toHaveLength(1);
+  });
+});

@@ -137,3 +137,86 @@ describe('an open question whose artifact gets a rejected newer version', () => 
     });
   });
 });
+
+describe('a question tied to an artifact while its version was being checked', () => {
+  it('is opened, once, when the version settles accepted', async () => {
+    const pending = await world.pending();
+    const snapshot = await world.snapshot(pending);
+    const questionId = await world.hold([pending]);
+
+    await world.accept(pending, snapshot);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'open',
+      needsYouItemId: expect.any(String),
+    });
+    expect(
+      world.published.filter(({ type }) => type === 'needs-you.opened'),
+    ).toHaveLength(1);
+  });
+
+  it('is withdrawn when the version settles rejected', async () => {
+    const pending = await world.pending();
+    const snapshot = await world.snapshot(pending);
+    const questionId = await world.hold([pending]);
+
+    await world.reject(pending, snapshot);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'withdrawn',
+    });
+  });
+
+  it('is left alone when no question was tied to the artifact', async () => {
+    const pending = await world.pending();
+
+    await world.accept(pending, await world.snapshot(pending));
+
+    expect(world.published).toEqual([]);
+  });
+});
+
+describe('a settled version told to the gate again', () => {
+  it('releases the held question when the first telling never got through', async () => {
+    const pending = await world.pending();
+    const questionId = await world.hold([pending]);
+    await world.artifacts.markAccepted({ versionId: pending.versionId });
+
+    await world.redeliver(pending);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'open',
+      needsYouItemId: expect.any(String),
+    });
+  });
+
+  it('withdraws the held question of a rejected version', async () => {
+    const pending = await world.pending();
+    const questionId = await world.hold([pending]);
+    await world.artifacts.markRejected({
+      versionId: pending.versionId,
+      problems: [{ code: 'external-resource', message: 'Loads from outside.' }],
+    });
+
+    await world.redeliver(pending);
+
+    expect(await world.questions.find(questionId)).toMatchObject({
+      status: 'withdrawn',
+    });
+  });
+
+  it('announces nothing a second time for a question already shown or closed', async () => {
+    const shown = await world.pending();
+    await world.hold([shown]);
+    await world.accept(shown);
+    const withdrawn = await world.pending();
+    await world.hold([withdrawn]);
+    await world.reject(withdrawn);
+    const before = world.published.length;
+
+    await world.redeliver(shown);
+    await world.redeliver(withdrawn);
+
+    expect(world.published).toHaveLength(before);
+  });
+});

@@ -107,15 +107,12 @@ export class StoredArtifactIntake implements ArtifactIntake {
     );
     if (recorded.outcome === 'duplicate') {
       const { artifact, version } = recorded;
-      const current =
-        version.status === 'pending'
-          ? await this.settleAndTell({
-              principalId,
-              kind: payload.kind,
-              artifact,
-              version,
-            })
-          : version;
+      const current = await this.settleDuplicate({
+        principalId,
+        kind: payload.kind,
+        artifact,
+        version,
+      });
       return {
         kind: 'duplicate',
         artifactId: artifact.id,
@@ -143,6 +140,26 @@ export class StoredArtifactIntake implements ArtifactIntake {
       version: settled.version,
       status: settled.status,
     };
+  }
+
+  /** Settles a version a first delivery left pending. For one already settled, makes sure the verdict reached whatever waits on it, which a first delivery that failed after settling will not have done. */
+  private async settleDuplicate(props: {
+    principalId: string;
+    kind: AgentArtifact['payload']['kind'];
+    artifact: ArtifactRecord;
+    version: ArtifactVersionRecord;
+  }): Promise<ArtifactVersionRecord> {
+    const { version } = props;
+    if (version.status === 'pending') {
+      return this.settleAndTell(props);
+    }
+    await this.verdicts.settled({
+      principalId: props.principalId,
+      artifact: props.artifact,
+      version,
+      redelivery: true,
+    });
+    return version;
   }
 
   private async settleAndTell(props: {

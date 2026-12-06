@@ -179,18 +179,23 @@ export class PublishingQuestionArtifactGate
     principalId: string;
     artifact: ArtifactRecord;
     version: ArtifactVersionRecord;
+    redelivery?: boolean;
   }): Promise<void> {
-    const { questionId } = props.artifact;
+    const current = await this.artifacts.find({
+      artifactId: props.artifact.id,
+    });
+    const questionId = current?.questionId ?? null;
     if (questionId === null) {
       return;
     }
+    const { status } = props.version;
     await this.reconsider({
       principalId: props.principalId,
       questionId,
       verdict:
-        props.version.status === 'accepted' ||
-        props.version.status === 'rejected'
-          ? props.version.status
+        props.redelivery !== true &&
+        (status === 'accepted' || status === 'rejected')
+          ? status
           : null,
     });
   }

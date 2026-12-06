@@ -161,19 +161,41 @@ export class ArtifactGateWorld {
     return message.id;
   }
 
-  /** Accepts the version and tells the gate, as the intake does. */
-  async accept(pending: PendingArtifact): Promise<void> {
-    await this.artifacts.markAccepted({ versionId: pending.versionId });
-    await this.settled(pending);
+  /** The artifact as the intake holds it when it starts checking a version, before any question is tied to it. */
+  async snapshot(pending: PendingArtifact): Promise<ArtifactRecord> {
+    const artifact = await this.artifacts.find({
+      artifactId: pending.artifactId,
+    });
+    if (artifact === null) {
+      throw new TypeError('The artifact was not recorded');
+    }
+    return artifact;
   }
 
-  /** Rejects the version for a problem and tells the gate, as the intake does. */
-  async reject(pending: PendingArtifact): Promise<void> {
+  /** Accepts the version and tells the gate, as the intake does, from `snapshot` when given. */
+  async accept(
+    pending: PendingArtifact,
+    snapshot?: ArtifactRecord,
+  ): Promise<void> {
+    await this.artifacts.markAccepted({ versionId: pending.versionId });
+    await this.settled(pending, { snapshot });
+  }
+
+  /** Rejects the version for a problem and tells the gate, as the intake does, from `snapshot` when given. */
+  async reject(
+    pending: PendingArtifact,
+    snapshot?: ArtifactRecord,
+  ): Promise<void> {
     await this.artifacts.markRejected({
       versionId: pending.versionId,
       problems: [{ code: 'external-resource', message: 'Loads from outside.' }],
     });
-    await this.settled(pending);
+    await this.settled(pending, { snapshot });
+  }
+
+  /** Tells the gate again about a version that is already settled, as a retried delivery does. */
+  async redeliver(pending: PendingArtifact): Promise<void> {
+    await this.settled(pending, { redelivery: true });
   }
 
   private async record(props: {
@@ -208,10 +230,13 @@ export class ArtifactGateWorld {
     return { artifactId, versionId };
   }
 
-  private async settled(pending: PendingArtifact): Promise<void> {
-    const artifact: ArtifactRecord | null = await this.artifacts.find({
-      artifactId: pending.artifactId,
-    });
+  private async settled(
+    pending: PendingArtifact,
+    options: { snapshot?: ArtifactRecord | undefined; redelivery?: boolean },
+  ): Promise<void> {
+    const artifact: ArtifactRecord | null =
+      options.snapshot ??
+      (await this.artifacts.find({ artifactId: pending.artifactId }));
     const version = await this.artifacts.latest({
       artifactId: pending.artifactId,
     });
@@ -222,6 +247,7 @@ export class ArtifactGateWorld {
       principalId: this.principalId,
       artifact,
       version,
+      redelivery: options.redelivery === true,
     });
   }
 
