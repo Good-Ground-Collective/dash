@@ -34,6 +34,17 @@ describe('GET /v/:versionId/:variantKey for an HTML variant', () => {
     expect(response.headers['content-type']).toBe('text/html; charset=utf-8');
   });
 
+  it('injects the picker after the bridge and before the artifact’s own head', async () => {
+    const response = await app.inject({ url: ServingFixtures.frameUrl('a') });
+
+    const html = response.body;
+    const bridge = html.indexOf('dashArtifactBridge(');
+    const picker = html.indexOf('dashArtifactPicker(');
+    expect(bridge).toBeGreaterThan(-1);
+    expect(picker).toBeGreaterThan(bridge);
+    expect(picker).toBeLessThan(html.indexOf('<title>Login</title>'));
+  });
+
   it('sets the theme, mode and width on the html element and gives the bridge the nonce', async () => {
     const response = await app.inject({
       url: ServingFixtures.frameUrl(
@@ -78,6 +89,9 @@ describe('GET /v/:versionId/:variantKey for an image variant', () => {
     expect(response.body).toContain('data-theme="characters"');
     expect(response.body).toContain(
       `<style>${ServingFixtures.KIT_CSS}</style>`,
+    );
+    expect(response.body.indexOf('dashArtifactPicker(')).toBeGreaterThan(
+      response.body.indexOf('dashArtifactBridge('),
     );
   });
 });

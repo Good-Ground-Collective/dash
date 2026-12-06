@@ -12,6 +12,7 @@ import { S3ArtifactBytes } from '#src/serving/services/artifact-bytes/s3-artifac
 import type { ArtifactVersions } from '#src/serving/services/artifact-versions/artifact-versions.ts';
 import { MissionControlArtifactVersions } from '#src/serving/services/artifact-versions/mission-control-artifact-versions.ts';
 import { FileFrameBridge } from '#src/serving/services/frame-bridge/file-frame-bridge.ts';
+import { FileFramePicker } from '#src/serving/services/frame-picker/file-frame-picker.ts';
 import type { FrameWrapper } from '#src/serving/services/frame-wrapping/frame-wrapper.ts';
 import { KitFrameWrapper } from '#src/serving/services/frame-wrapping/kit-frame-wrapper.ts';
 
@@ -72,6 +73,7 @@ export class ServingModule {
       wrapper: new KitFrameWrapper({
         kitCss: props.kitCss,
         bridge: new FileFrameBridge(),
+        picker: new FileFramePicker(),
       }),
       webOrigin: settings.webOrigin,
       logLevel: settings.logLevel,

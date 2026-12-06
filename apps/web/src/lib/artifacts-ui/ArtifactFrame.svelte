@@ -66,7 +66,7 @@
       onselect?.(event.optionLabel);
     } else if (event.type === 'comment') {
       oncomment?.(event.text);
-    } else {
+    } else if (event.type === 'height') {
       height = event.height;
       onheight?.(event.height);
     }

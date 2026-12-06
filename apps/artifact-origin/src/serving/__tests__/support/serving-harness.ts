@@ -5,6 +5,7 @@ import { InMemoryArtifactVersions } from '#src/serving/__tests__/support/in-memo
 import type { ArtifactVariantMetadata } from '#src/serving/contracts/artifact-version-metadata.ts';
 import { ServingModule } from '#src/serving/module.ts';
 import { FileFrameBridge } from '#src/serving/services/frame-bridge/file-frame-bridge.ts';
+import { FileFramePicker } from '#src/serving/services/frame-picker/file-frame-picker.ts';
 import { KitFrameWrapper } from '#src/serving/services/frame-wrapping/kit-frame-wrapper.ts';
 
 /** What the harness serves. */
@@ -63,6 +64,7 @@ export class ServingHarness {
       wrapper: new KitFrameWrapper({
         kitCss: ServingFixtures.KIT_CSS,
         bridge: new FileFrameBridge(),
+        picker: new FileFramePicker(),
       }),
       webOrigin: ServingFixtures.WEB_ORIGIN,
       logLevel: 'silent',

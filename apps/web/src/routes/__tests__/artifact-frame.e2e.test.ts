@@ -6,6 +6,21 @@ const heightMessageSchema = z.object({
   type: z.literal('height'),
   height: z.number(),
 });
+const pickedMessageSchema = z.object({
+  source: z.literal('dash-artifact'),
+  type: z.literal('picked'),
+  anchor: z.object({
+    selector: z.string(),
+    textSnippet: z.string(),
+    box: z.object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number().positive(),
+      height: z.number().positive(),
+    }),
+    viewportWidth: z.number().positive(),
+  }),
+});
 const versionId = 'a0000000-0000-4000-8000-000000000001';
 
 test.describe.configure({ mode: 'serial' });
@@ -130,6 +145,44 @@ test('a choice the frame proposes is listed, and nothing else the frame or anoth
     'Choose Option B',
     'Choose Option B',
   ]);
+});
+
+test('turning the picker on lets a click in the cross-origin frame select an element and report its anchor', async () => {
+  const anchors: { selector: string; textSnippet: string }[] = [];
+  const onConsole = (entry: ConsoleMessage): void => {
+    const text = entry.text();
+    if (text.startsWith('dash-picked ')) {
+      const message = pickedMessageSchema.safeParse(
+        JSON.parse(text.slice('dash-picked '.length)),
+      );
+      if (message.success) {
+        anchors.push({
+          selector: message.data.anchor.selector,
+          textSnippet: message.data.anchor.textSnippet,
+        });
+      }
+    }
+  };
+  page.on('console', onConsole);
+  await Preview.open();
+  await page.evaluate(() => {
+    addEventListener('message', (event) => {
+      console.log(`dash-picked ${JSON.stringify(event.data)}`);
+    });
+    document
+      .querySelector('iframe')
+      ?.contentWindow?.postMessage({ type: 'picker', on: true }, '*');
+  });
+
+  await Preview.frame().getByRole('button', { name: 'Choose B' }).click();
+
+  await expect
+    .poll(() => anchors)
+    .toEqual([{ selector: '#choose', textSnippet: 'Choose B' }]);
+  await expect(Preview.proposals()).toHaveText([
+    'Nothing yet. Nothing is sent until you send it.',
+  ]);
+  page.off('console', onConsole);
 });
 
 test('a page as tall as its viewport settles at a bounded height instead of growing', async () => {
