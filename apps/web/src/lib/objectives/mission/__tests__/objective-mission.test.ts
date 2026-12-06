@@ -18,7 +18,7 @@ describe('ObjectiveMission state', () => {
   });
 
   it('is waiting on you when only you can move it on', () => {
-    const report = SampleMissions.running({ next: ['human'] });
+    const report = SampleMissions.running({ next: [] });
 
     expect(new ObjectiveMission({ report }).stateLabel).toBe('Waiting on you');
   });
@@ -118,7 +118,7 @@ describe('ObjectiveMission pull requests', () => {
     });
     expect(pulls.find(({ number }) => number === 64)).toMatchObject({
       verdict: 'Waiting on you',
-      reasons: [{ word: 'Needs your decision' }],
+      reasons: [{ word: 'Review not approved' }],
     });
   });
 

@@ -101,6 +101,18 @@ test('the pull request table links each pull request and says the verdict and re
   const table = page.getByRole('table', { name: 'Pull requests' });
   await expect(table.getByRole('row')).toHaveCount(6);
 
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'PR',
+    'Verdict',
+    'Ticket',
+    'Why',
+  ]);
+  const cells = table.locator('[data-pull="63"]').locator('> *');
+  await expect(cells.nth(0)).toContainText('#63');
+  await expect(cells.nth(1)).toHaveAttribute('class', /verdict/u);
+  await expect(cells.nth(2)).toHaveAttribute('class', /ticket/u);
+  await expect(cells.nth(3)).toHaveAttribute('class', /why/u);
+
   const mergeable = table.locator('[data-pull="63"]');
   await expect(mergeable.getByRole('link', { name: /^#63/u })).toHaveAttribute(
     'href',
@@ -117,7 +129,7 @@ test('the pull request table links each pull request and says the verdict and re
 
   await expect(table.locator('[data-pull="58"]')).toContainText('Merged');
   await expect(table.locator('[data-pull="64"]')).toContainText(
-    'Needs your decision',
+    'Review not approved',
   );
 });
 

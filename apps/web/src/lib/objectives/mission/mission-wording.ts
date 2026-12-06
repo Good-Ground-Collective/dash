@@ -53,11 +53,30 @@ const actionLabels = new Map([
 ]);
 
 const reasonWords = new Map([
-  ['deps-done', 'Nothing blocks it'],
+  ['policy-never', 'Never merged by policy'],
+  ['not-open', 'Pull request not open'],
+  ['draft', 'Still a draft'],
+  ['hold-label', 'Held by a label'],
+  ['no-reviewer-verdict', 'No reviewer verdict yet'],
+  ['verdict-not-approved', 'Review not approved'],
+  ['verdict-stale', 'Review is out of date'],
+  ['checks-pending', 'Checks still running'],
+  ['checks-failed', 'Checks failing'],
+  ['checks-truncated', 'Checks list cut short'],
+  ['unresolved-threads', 'Open review threads'],
+  ['conflicting', 'Merge conflicts'],
+  ['merge-state-unknown', 'Merge state unknown'],
+  ['merge-state-blocked', 'GitHub blocks the merge'],
+  ['behind', 'Behind the base branch'],
   ['policy-ready', 'Approved and green'],
-  ['checks-failing', 'Checks failing'],
-  ['needs-decision', 'Needs your decision'],
-  ['blocked-by', 'Blocked by another ticket'],
+  ['ready-to-start', 'Ready to start'],
+  ['ticket-done', 'Ticket is done'],
+  ['no-open-pr', 'No open pull request'],
+  ['in-review-without-pr', 'In review without a pull request'],
+  ['external-blocker', 'Blocked outside this epic'],
+  ['epic-not-in-flight', 'Epic not in flight'],
+  ['waiting-on-blocker', 'Waiting on another ticket'],
+  ['merged-pending-close', 'Merged, ticket still open'],
 ]);
 
 /** The words the Mission panel uses for what flight-rules reports. */

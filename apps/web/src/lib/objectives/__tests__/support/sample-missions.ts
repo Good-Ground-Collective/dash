@@ -88,7 +88,7 @@ export class SampleMissions {
       title: 'Retry failed uploads with backoff',
       wave: 1,
       action: 'start',
-      reasons: [{ code: 'deps-done', detail: 'Every blocker is done.' }],
+      reasons: [{ code: 'ready-to-start', detail: 'Every blocker is done.' }],
     });
   }
 
@@ -100,7 +100,7 @@ export class SampleMissions {
       status: 'in-review',
       action: 'remediate',
       pr: { number: 65, isDraft: true },
-      reasons: [{ code: 'checks-failing', detail: 'The lint job failed.' }],
+      reasons: [{ code: 'checks-failed', detail: 'The lint job failed.' }],
     });
   }
 
@@ -124,7 +124,9 @@ export class SampleMissions {
       status: 'in-review',
       action: 'human',
       pr: { number: 64 },
-      reasons: [{ code: 'needs-decision', detail: 'A person has to pick.' }],
+      reasons: [
+        { code: 'verdict-not-approved', detail: 'A person has to pick.' },
+      ],
     });
   }
 
@@ -133,7 +135,7 @@ export class SampleMissions {
       id: '48',
       title: 'Drain the queue on reconnect',
       wave: 3,
-      reasons: [{ code: 'blocked-by', detail: 'Waiting on 47.' }],
+      reasons: [{ code: 'waiting-on-blocker', detail: 'Waiting on 47.' }],
     });
   }
 

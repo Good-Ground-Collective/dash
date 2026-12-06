@@ -12,8 +12,8 @@
     <thead>
       <tr>
         <th scope="col">PR</th>
-        <th scope="col">Ticket</th>
         <th scope="col">Verdict</th>
+        <th scope="col">Ticket</th>
         <th scope="col">Why</th>
       </tr>
     </thead>
@@ -53,7 +53,7 @@
               <span class="muted">No reasons given</span>
             {:else}
               <ul class="reasons">
-                {#each pull.reasons as reason (reason.word)}
+                {#each pull.reasons as reason, index (index)}
                   <li title={reason.detail === '' ? undefined : reason.detail}>
                     {reason.word}
                   </li>
