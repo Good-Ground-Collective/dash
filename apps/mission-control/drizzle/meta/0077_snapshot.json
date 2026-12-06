@@ -1,5 +1,5 @@
 {
-  "id": "24a0b840-4e09-461d-beb5-493f105b6ffb",
+  "id": "3c2ead97-0882-4ab1-a587-15b3b9a802a5",
   "prevId": "a4c022ea-a6d6-466f-8e96-7b5bf1fbc957",
   "version": "7",
   "dialect": "postgresql",
@@ -1063,18 +1063,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "widths": {
           "name": "widths",
           "type": "text[]",
@@ -1144,10 +1132,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "artifact_version_kind_check": {
-          "name": "artifact_version_kind_check",
-          "value": "\"artifact_version\".\"kind\" in ('html', 'image', 'markdown', 'mermaid')"
-        },
         "artifact_version_status_check": {
           "name": "artifact_version_status_check",
           "value": "\"artifact_version\".\"status\" in ('pending', 'accepted', 'rejected')"
@@ -6948,6 +6932,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "expired_at": {
+          "name": "expired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -6968,7 +6958,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mission_stop\".\"delivered_at\" is null",
+          "where": "\"mission_stop\".\"delivered_at\" is null and \"mission_stop\".\"expired_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

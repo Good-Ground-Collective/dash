@@ -7,14 +7,17 @@ import {
   MissionStopCases,
   type MissionStopRepositorySubject,
 } from '#src/missions/__tests__/support/cases/mission-stop-cases.ts';
+import { MissionStopExpiryCases } from '#src/missions/__tests__/support/cases/mission-stop-expiry-cases.ts';
 import { InMemoryMissionStops } from '#src/missions/__tests__/support/in-memory-mission-stops.ts';
 import { MissionStopFixtures } from '#src/missions/__tests__/support/mission-stop-fixtures.ts';
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
+import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
 import { MissionStatusesDatabase } from '#src/missions/__tests__/support/mission-statuses-database.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: MissionStatusesDatabase | undefined;
-let memory = new InMemoryMissionStops();
+const memoryClock = new TestClock();
+let memory = new InMemoryMissionStops({ now: () => memoryClock.now() });
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -33,6 +36,7 @@ const postgres: MissionStopRepositorySubject = {
   label: 'postgres',
   skip: databaseUrl === null,
   repository: () => MissionStatusesDatabase.required(store).stops,
+  clock: () => MissionStatusesDatabase.required(store).clock,
   reset: () => MissionStatusesDatabase.required(store).reset(),
 };
 
@@ -40,13 +44,15 @@ const inMemory: MissionStopRepositorySubject = {
   label: 'in-memory',
   skip: false,
   repository: () => memory,
+  clock: () => memoryClock,
   reset: async () => {
-    memory = new InMemoryMissionStops();
+    memory = new InMemoryMissionStops({ now: () => memoryClock.now() });
   },
 };
 
 for (const subject of [postgres, inMemory]) {
   MissionStopCases.define(subject);
+  MissionStopExpiryCases.define(subject);
 }
 
 it.skipIf(databaseUrl === null)(

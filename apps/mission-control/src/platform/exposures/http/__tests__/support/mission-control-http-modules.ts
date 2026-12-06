@@ -242,11 +242,6 @@ export class MissionControlHttpModules {
     identity: this.auth.identity,
     settings: this.config.mentions,
   });
-  private readonly artifacts = ArtifactsModule.on({
-    database: this.database,
-    settings: this.config.artifactStorage,
-    auth: this.auth,
-  });
   private readonly reviewPicks = ReviewPicksModule.on({
     database: this.database,
     config: this.config,
@@ -263,6 +258,13 @@ export class MissionControlHttpModules {
 
   /** The modules in the order `main.ts` lists them. */
   modules(): readonly HttpModule[] {
+    const { database, auth, liveEvents } = this;
+    const artifacts = ArtifactsModule.on({
+      database,
+      settings: this.config.artifactStorage,
+      auth,
+      liveEvents,
+    });
     return [
       new HealthModule({
         probes: [this.database],
@@ -286,7 +288,7 @@ export class MissionControlHttpModules {
       }),
       this.briefing,
       this.push,
-      this.artifacts,
+      artifacts,
       this.summaries,
       this.mentions,
       NeedsYouDiagnosticsModule.on({
@@ -300,17 +302,8 @@ export class MissionControlHttpModules {
         auth: this.auth,
         servicePrincipals: this.servicePrincipals,
       }),
-      QuestionsModule.on({
-        database: this.database,
-        auth: this.auth,
-        liveEvents: this.liveEvents,
-        artifacts: this.artifacts,
-      }),
-      MissionsModule.on({
-        database: this.database,
-        auth: this.auth,
-        liveEvents: this.liveEvents,
-      }),
+      QuestionsModule.on({ database, auth, liveEvents, artifacts }),
+      MissionsModule.on({ database, auth, liveEvents }),
     ];
   }
 }

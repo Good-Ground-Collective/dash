@@ -1,7 +1,9 @@
 import { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-memory-artifact-world.ts';
 import { InMemoryObjectStore } from '#src/artifacts/__tests__/support/in-memory-object-store.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
-import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
+import { PublishingArtifactCommenting } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
+import type { AuthModule } from '#src/auth/module.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 /** The artifact records and object store the mailbox tests run over, held in memory. */
 export class ArtifactMailboxWorld {
@@ -9,12 +11,21 @@ export class ArtifactMailboxWorld {
   readonly store = new InMemoryObjectStore();
 
   /** The artifacts module serving upload routes over these records. */
-  module(authentication: AgentAuthentication): ArtifactsModule {
+  module(props: {
+    auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
+    liveEvents: LiveEvents;
+  }): ArtifactsModule {
     return new ArtifactsModule({
-      authentication,
+      authentication: props.auth.agentAuthentication,
       objects: this.world.objects,
       artifacts: this.world.artifacts,
       renders: this.world.renders,
+      comments: this.world.comments,
+      commenting: new PublishingArtifactCommenting({
+        comments: this.world.comments,
+        liveEvents: props.liveEvents,
+      }),
+      identity: props.auth.identity,
       store: this.store,
       origin: null,
     });

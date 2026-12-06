@@ -301,7 +301,7 @@ export class QuestionsHarness {
             liveEvents,
           }),
         }),
-        artifactMailbox.module(accounts.auth.agentAuthentication),
+        artifactMailbox.module({ auth: accounts.auth, liveEvents }),
         InMemoryQuestionsModule.of({
           accounts,
           questions,
