@@ -1,0 +1,117 @@
+<script lang="ts">
+  import { invalidateAll } from '$app/navigation';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+  import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+  import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
+  import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
+  import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
+  import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
+  import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  const liveEvents = getLiveEventStream();
+
+  $effect(() =>
+    new LiveFeedRefresh({
+      stream: liveEvents,
+      definitions: [ObjectivesLiveEvents.SYNCED],
+      refresh: () => invalidateAll(),
+    }).start(),
+  );
+
+  let detail = $derived(
+    data.detail.status === 'loaded'
+      ? new ObjectiveDetail({ objective: data.detail.objective })
+      : null,
+  );
+</script>
+
+<svelte:head>
+  <title>{detail?.title ?? 'Objective'} · Objectives · Dash</title>
+</svelte:head>
+
+<section class="objective" aria-labelledby="objective-title">
+  {#if detail === null}
+    <a class="back" href="/objectives">← Objectives</a>
+    <div class="notice" role="status">
+      <h1 id="objective-title" class="notice-title">
+        This objective didn’t load
+      </h1>
+      <p class="notice-body">
+        Mission Control didn’t send your objectives. Reload to try again; the
+        rest of Dash still works.
+      </p>
+    </div>
+  {:else}
+    <ObjectiveDetailHeader {detail} titleId="objective-title" />
+    <ObjectiveProgressBar progress={detail.progress} />
+    <div class="columns">
+      <ObjectiveWork {detail} />
+      <div class="side">
+        <div class="mission-slot" data-slot="mission"></div>
+        <ObjectiveArtifacts artifacts={detail.artifacts} />
+      </div>
+    </div>
+  {/if}
+</section>
+
+<style>
+  .objective {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    min-height: var(--touch-target);
+    color: var(--ink-muted);
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .side {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .mission-slot:empty {
+    display: none;
+  }
+
+  .notice {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--warn-surface);
+  }
+
+  .notice-title {
+    font-size: inherit;
+    font-weight: var(--font-weight-medium);
+    color: var(--warn);
+  }
+
+  .notice-body {
+    font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+  }
+
+  @media (width < 40rem) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

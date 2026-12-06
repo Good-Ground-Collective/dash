@@ -24,7 +24,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await objectives.scenario('with-jira');
 });
 
-test('a followed Jira idea links to its issue from its title and carries no source pill', async () => {
+test('a followed Jira idea links to its own page from its title and carries no source pill', async () => {
   await objectives.open();
 
   const idea = objectives
@@ -33,7 +33,7 @@ test('a followed Jira idea links to its issue from its title and carries no sour
     .filter({ has: page.getByRole('heading', { name: /Faster onboarding/u }) });
   await expect(
     idea.getByRole('heading', { level: 3 }).getByRole('link'),
-  ).toHaveAttribute('href', 'https://acme.atlassian.net/browse/IDEA-1');
+  ).toHaveAttribute('href', '/objectives/10001');
   await expect(idea.getByRole('link', { name: /on Jira$/u })).toHaveCount(0);
   await expect(
     idea.locator('.head').getByText('Jira', { exact: true }),

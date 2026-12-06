@@ -328,8 +328,8 @@ test('a long epic title takes at most two lines at desktop and three on a phone'
   await objectives.open('?show=parked,done');
 
   const title = objectives
-    .epicToggle('Onboarding Checklist: Welcome Reminder Emails')
-    .locator('.title');
+    .epicRow('Onboarding Checklist: Welcome Reminder Emails')
+    .locator('.summary .title');
   await expect(title).toBeVisible();
   expect(await EpicGeometries.lineCount(title)).toBeLessThanOrEqual(2);
 

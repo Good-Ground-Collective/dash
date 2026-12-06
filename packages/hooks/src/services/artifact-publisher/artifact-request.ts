@@ -1,0 +1,60 @@
+import {
+  agentArtifactKinds,
+  agentArtifactWidths,
+} from '@good-ground-collective/agentic-communication-standards';
+import { z } from 'zod';
+
+function commaListSchema<List extends z.ZodType<unknown, string[]>>(
+  list: List,
+) {
+  return z
+    .string()
+    .transform((value) => value.split(',').map((entry) => entry.trim()))
+    .pipe(list);
+}
+
+/** One `--variant KEY=LABEL=FILE` argument: the key runs to the first `=` and the file starts after the last. */
+export const variantArgumentSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,32}=.+=.+$/u)
+  .transform((value) => ({
+    key: value.slice(0, value.indexOf('=')),
+    label: value.slice(value.indexOf('=') + 1, value.lastIndexOf('=')),
+    file: value.slice(value.lastIndexOf('=') + 1),
+  }));
+
+/** What one `dash-hooks artifact` call asks for, once its command line is parsed. */
+export const artifactRequestSchema = z.object({
+  kind: z.enum(agentArtifactKinds),
+  widths: commaListSchema(
+    z.array(z.enum(agentArtifactWidths)).min(1).max(2),
+  ).refine((widths) => new Set(widths).size === widths.length, {
+    error: 'Give each width once',
+  }),
+  title: z.string().min(1).max(200),
+  variants: z
+    .array(
+      z.object({
+        key: z.string(),
+        label: z.string().min(1).max(200),
+        file: z.string().min(1),
+      }),
+    )
+    .min(1)
+    .max(4)
+    .refine(
+      (variants) =>
+        new Set(variants.map(({ key }) => key)).size === variants.length,
+      { error: 'Give each variant key once' },
+    ),
+  artifactId: z.uuid().optional(),
+  addresses: commaListSchema(z.array(z.uuid()).max(50)).optional(),
+  links: z.object({
+    repository: z.string().min(1).max(256).optional(),
+    branch: z.string().min(1).max(256).optional(),
+    ticket: z.string().min(1).max(512).optional(),
+    pullRequest: z.string().min(1).max(512).optional(),
+  }),
+});
+
+export type ArtifactRequest = z.output<typeof artifactRequestSchema>;
