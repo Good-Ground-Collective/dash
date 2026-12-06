@@ -218,6 +218,39 @@ describe('OutboxRetention in mailboxes', () => {
   });
 });
 
+describe('OutboxRetention of artifact content', () => {
+  const sessionFolder = (name: string) =>
+    path.join(state.config.mailboxRoot, name);
+
+  it('deletes the artifact content of a session folder nothing has touched for 7 days, and keeps the folder while content is recent', async () => {
+    const file = await state.writeEnvelope('session-old', 'q-1');
+    const artifacts = path.join(sessionFolder('session-old'), 'artifacts');
+    await mkdir(artifacts);
+    const content = path.join(artifacts, 'a'.repeat(64));
+    await writeFile(content, '<p>x');
+    const everything = [
+      file,
+      path.dirname(file),
+      sessionFolder('session-old'),
+      artifacts,
+    ];
+
+    await utimes(content, now, now);
+    for (const entry of everything) {
+      await utimes(entry, longAgo, longAgo);
+    }
+    expect(await OutboxRetention.prune(state.config, now)).toEqual([]);
+    expect(await RetentionFixture.exists(content)).toBe(true);
+
+    await utimes(content, longAgo, longAgo);
+    const removed = await OutboxRetention.prune(state.config, now);
+
+    expect(removed).toEqual([sessionFolder('session-old')]);
+    expect(await RetentionFixture.exists(content)).toBe(false);
+    expect(await RetentionFixture.exists(artifacts)).toBe(false);
+  });
+});
+
 describe('OutboxRetention against a concurrent mailbox writer', () => {
   it('keeps a file published into an expired folder after the scan, and does not report the folder removed', async () => {
     const folder = path.join(state.config.mailboxRoot, 'session-resumed');

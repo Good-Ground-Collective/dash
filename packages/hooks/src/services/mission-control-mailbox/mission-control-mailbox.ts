@@ -7,17 +7,18 @@ import { z } from 'zod';
 
 import { RelayConfig } from '#src/config/relay-config.js';
 import {
+  MailboxContentMissingError,
   MailboxRequestTooLargeError,
   MissionControlRefusedKeyError,
   MissionControlUnavailableError,
 } from '#src/errors.js';
 import type { ApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import {
-  type AnswerAcknowledgement,
-  answerAcknowledgementSchema,
-  type PendingAnswer,
-  pendingAnswersSchema,
-} from '#src/services/mission-control-mailbox/answer-exchange.js';
+  type InboxAcknowledgement,
+  inboxAcknowledgementSchema,
+  type PendingInboxItem,
+  pendingInboxSchema,
+} from '#src/services/mission-control-mailbox/inbox-exchange.js';
 import {
   type PresenceReading,
   type PresenceState,
@@ -33,6 +34,12 @@ const pendingStopsSchema = z.object({ stops: z.array(agentStop.schema) });
 const stopAcknowledgementSchema = z.object({
   delivered: z.array(z.string()),
   ignoredIds: z.array(z.string()),
+});
+
+const contentMissingSchema = z.object({
+  code: z.literal('ARTIFACT_CONTENT_MISSING'),
+  hashes: z.array(z.string()),
+  artifactIds: z.array(z.string()),
 });
 
 const errorIdentifierSchema = z.string().regex(/^\w{1,64}$/);
@@ -71,8 +78,8 @@ export class MissionControlMailbox {
 
   /**
    * One result per envelope, in order. Throws `MissionControlRefusedKeyError` on a 401 or 403,
-   * which retrying can't fix, `MailboxRequestTooLargeError` on a 413, and `MissionControlUnavailableError`
-   * for anything worth retrying.
+   * which retrying can't fix, `MailboxRequestTooLargeError` on a 413, `MailboxContentMissingError` on a 409
+   * naming content or artifacts it lacks, and `MissionControlUnavailableError` for anything worth retrying.
    */
   async send(messages: unknown[]): Promise<MailboxResult[]> {
     const response = await this.request(this.config.mailboxUrl, {
@@ -83,6 +90,14 @@ export class MissionControlMailbox {
     if (response.status === 413) {
       await response.body?.cancel();
       throw new MailboxRequestTooLargeError();
+    }
+    if (response.status === 409) {
+      const missing = contentMissingSchema.safeParse(
+        await response.json().catch(() => undefined),
+      );
+      if (missing.success) {
+        throw new MailboxContentMissingError(missing.data);
+      }
     }
     await MissionControlMailbox.requireOk(response);
 
@@ -119,41 +134,45 @@ export class MissionControlMailbox {
   }
 
   /**
-   * The answers waiting for this reporter, oldest first and at most 100, each checked against the
-   * standards `agent.answer` schema. Fetching marks nothing; only `ackAnswers` does. Fails as `send` does.
+   * The items waiting in the inbox feed for this reporter's agents (answers, `artifact.status` verdicts
+   * and `artifact.comment` comments), oldest first and at most 100, each checked against its standards
+   * schema. Fetching marks nothing; only `ackInbox` does. Fails as `send` does.
    */
-  async fetchAnswers(): Promise<PendingAnswer[]> {
-    const response = await this.request(this.config.answersUrl, {
+  async fetchInbox(): Promise<PendingInboxItem[]> {
+    const response = await this.request(this.config.inboxUrl, {
       method: 'GET',
     });
     await MissionControlMailbox.requireOk(response);
 
-    const parsed = pendingAnswersSchema.safeParse(
+    const parsed = pendingInboxSchema.safeParse(
       await response.json().catch(() => undefined),
     );
     if (!parsed.success) {
       throw new MissionControlUnavailableError({
-        detail: 'its answer did not list the pending answers',
+        detail: 'its answer did not list the pending inbox items',
       });
     }
-    return parsed.data.answers;
+    return parsed.data.items;
   }
 
-  /** Tells Mission Control these answers are in their inboxes, 1 to 100 question IDs. Acknowledging twice is not an error. */
-  async ackAnswers(questionIds: string[]): Promise<AnswerAcknowledgement> {
-    const response = await this.request(this.config.answersAckUrl, {
+  /**
+   * Tells Mission Control these items are in their inboxes, 1 to 100 ids: an answer's question ID, any other
+   * item's envelope ID. Acknowledging twice is not an error.
+   */
+  async ackInbox(ids: string[]): Promise<InboxAcknowledgement> {
+    const response = await this.request(this.config.inboxAckUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ questionIds }),
+      body: JSON.stringify({ ids }),
     });
     await MissionControlMailbox.requireOk(response);
 
-    const parsed = answerAcknowledgementSchema.safeParse(
+    const parsed = inboxAcknowledgementSchema.safeParse(
       await response.json().catch(() => undefined),
     );
     if (!parsed.success) {
       throw new MissionControlUnavailableError({
-        detail: 'its answer did not say which answers it delivered',
+        detail: 'its answer did not say which inbox items it delivered',
       });
     }
     return parsed.data;

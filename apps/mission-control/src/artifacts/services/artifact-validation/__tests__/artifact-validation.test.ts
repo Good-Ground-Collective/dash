@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { DivergentSamples } from '#src/artifacts/services/artifact-validation/__tests__/support/divergent-samples.ts';
 import { ValidationSamples } from '#src/artifacts/services/artifact-validation/__tests__/support/validation-samples.ts';
 
 const { html, page, problems, svg } = ValidationSamples;
@@ -73,6 +74,83 @@ describe('html that reaches outside the artifact', () => {
       },
     ]);
   });
+});
+
+describe('inline frames', () => {
+  const asImage = { kind: 'image', mediaType: 'image/svg+xml' } as const;
+  const foreignFrame = svg(
+    '<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" srcdoc="&lt;img src=https://example.com/a.png&gt;&lt;script&gt;1&lt;/script&gt;"/></foreignObject>',
+  );
+
+  it('reports what an iframe inside an svg foreignObject loads and runs', () => {
+    expect(problems({ ...asImage, content: foreignFrame })).toEqual([
+      expect.objectContaining({
+        code: 'external-resource',
+        message: expect.stringContaining('https://example.com/a.png'),
+      }),
+      expect.objectContaining({
+        code: 'external-resource',
+        message: expect.stringContaining('holds script'),
+      }),
+    ]);
+  });
+
+  it('reports what a frame two deep loads', () => {
+    const content = page(
+      '',
+      ValidationSamples.frameChain(2, '<img src=https://example.com/a.png>'),
+    );
+
+    expect(problems({ content })).toMatchObject([
+      {
+        code: 'external-resource',
+        message: expect.stringContaining('https://example.com/a.png'),
+      },
+    ]);
+  });
+});
+
+describe('inline frames near the upload cap', () => {
+  const asImage = { kind: 'image', mediaType: 'image/svg+xml' } as const;
+  const chain = ValidationSamples.frameChain(
+    719,
+    '<img src=https://example.com/a.png>',
+  );
+
+  it.each([
+    [
+      'an html page',
+      {},
+      page(
+        '',
+        `<iframe srcdoc="${chain.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"></iframe>`,
+      ),
+    ],
+    [
+      'an svg',
+      asImage,
+      svg(
+        `<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" srcdoc="${chain.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')}"/></foreignObject>`,
+      ),
+    ],
+  ] as const)(
+    'rejects %s holding a chain of frames near the upload cap, quickly',
+    (_name, media, content) => {
+      const started = performance.now();
+
+      const found = problems({ ...media, content });
+
+      expect(content.length).toBeGreaterThan(2_000_000);
+      expect(content.length).toBeLessThan(2 * 1024 * 1024);
+      expect(found).toMatchObject([
+        {
+          code: 'unsupported-kind',
+          message: expect.stringContaining('inline frames (srcdoc)'),
+        },
+      ]);
+      expect(performance.now() - started).toBeLessThan(1000);
+    },
+  );
 });
 
 describe('what a problem says', () => {
@@ -195,4 +273,31 @@ describe('media types and kinds', () => {
       { code: 'hash-mismatch' },
     ]);
   });
+});
+
+describe('documents a browser reads differently from a tolerant scan', () => {
+  it.each(DivergentSamples.rejected())(
+    'rejects %s',
+    (_name, mediaType, content, message) => {
+      const kind = mediaType === 'text/html' ? 'html' : 'image';
+
+      expect(problems({ kind, mediaType, content })).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: 'external-resource',
+            message: expect.stringContaining(message),
+          }),
+        ]),
+      );
+    },
+  );
+
+  it.each(DivergentSamples.unreadableSvg())(
+    'rejects %s as one a browser would not show',
+    (_name, content) => {
+      expect(
+        problems({ kind: 'image', mediaType: 'image/svg+xml', content }),
+      ).toMatchObject([{ code: 'unsupported-kind' }]);
+    },
+  );
 });

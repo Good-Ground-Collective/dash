@@ -27,6 +27,18 @@ export class ValidationSamples {
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">${inner}</svg>`;
   }
 
+  /** `inner` framed `depth` times, each frame's document in the `srcdoc` of the frame around it, with quotes and ampersands escaped again at every level. */
+  static frameChain(depth: number, inner: string): string {
+    let document = inner;
+    for (let level = 0; level < depth; level += 1) {
+      const escaped = document
+        .replaceAll('&', '&amp;')
+        .replaceAll('"', '&quot;');
+      document = `<iframe srcdoc="${escaped}"></iframe>`;
+    }
+    return document;
+  }
+
   /** The problems found in one variant `a`, an HTML page unless the kind and media type say otherwise; `null` content is content the store lost. */
   static problems(props: {
     content: string | Uint8Array | null;
@@ -215,7 +227,10 @@ export class ValidationSamples {
         'an animated fragment href',
         svg('<use href="#a"><set attributeName="href" to="#b"/></use>'),
       ],
-      ['a prefixed in-page href', svg('<use x:href="#g"/>')],
+      [
+        'a prefixed in-page href',
+        svg('<use xmlns:x="http://www.w3.org/1999/xlink" x:href="#g"/>'),
+      ],
     ];
   }
 

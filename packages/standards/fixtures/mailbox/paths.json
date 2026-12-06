@@ -58,10 +58,17 @@
       "sessionId": "a/b c.d",
       "envelopeId": "0f8fad5b-d9cb-469f-a165-70867728950e",
       "questionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "artifactId": "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+      "artifactVersion": 3,
+      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
       "sessionDirectory": "/home/ada/.local/state/agentic/a_b_c_d",
       "outboxFile": "/home/ada/.local/state/agentic/a_b_c_d/outbox/0f8fad5b-d9cb-469f-a165-70867728950e.json",
       "answerFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/7c9e6679-7425-40de-944b-e07fc1f90ae7.answer.json",
       "stopFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/0f8fad5b-d9cb-469f-a165-70867728950e.stop.json",
+      "commentFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/0f8fad5b-d9cb-469f-a165-70867728950e.comment.json",
+      "statusFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/3f2504e0-4f89-41d3-9a0c-0305e82c3301.v3.status.json",
+      "artifactsDirectory": "/home/ada/.local/state/agentic/a_b_c_d/artifacts",
+      "artifactFile": "/home/ada/.local/state/agentic/a_b_c_d/artifacts/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
       "sessionDescriptorFile": "/home/ada/.local/state/agentic/a_b_c_d/session.json"
     },
     {
@@ -70,10 +77,17 @@
       "sessionId": "abc-123",
       "envelopeId": "e1",
       "questionId": "q1",
+      "artifactId": "art-1",
+      "artifactVersion": 12,
+      "sha256": "000000000000000000000000000000000000000000000000000000000000000f",
       "sessionDirectory": "/srv/agentic/abc-123",
       "outboxFile": "/srv/agentic/abc-123/outbox/e1.json",
       "answerFile": "/srv/agentic/abc-123/inbox/q1.answer.json",
       "stopFile": "/srv/agentic/abc-123/inbox/e1.stop.json",
+      "commentFile": "/srv/agentic/abc-123/inbox/e1.comment.json",
+      "statusFile": "/srv/agentic/abc-123/inbox/art-1.v12.status.json",
+      "artifactsDirectory": "/srv/agentic/abc-123/artifacts",
+      "artifactFile": "/srv/agentic/abc-123/artifacts/000000000000000000000000000000000000000000000000000000000000000f",
       "sessionDescriptorFile": "/srv/agentic/abc-123/session.json"
     }
   ]

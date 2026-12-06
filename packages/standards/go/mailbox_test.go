@@ -25,10 +25,17 @@ type mailboxCases struct {
 		SessionID             string            `json:"sessionId"`
 		EnvelopeID            string            `json:"envelopeId"`
 		QuestionID            string            `json:"questionId"`
+		ArtifactID            string            `json:"artifactId"`
+		ArtifactVersion       int               `json:"artifactVersion"`
+		SHA256                string            `json:"sha256"`
 		SessionDirectory      string            `json:"sessionDirectory"`
 		OutboxFile            string            `json:"outboxFile"`
 		AnswerFile            string            `json:"answerFile"`
 		StopFile              string            `json:"stopFile"`
+		CommentFile           string            `json:"commentFile"`
+		StatusFile            string            `json:"statusFile"`
+		ArtifactsDirectory    string            `json:"artifactsDirectory"`
+		ArtifactFile          string            `json:"artifactFile"`
 		SessionDescriptorFile string            `json:"sessionDescriptorFile"`
 	} `json:"sessions"`
 }
@@ -108,6 +115,31 @@ func TestSessionPaths(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			comment, err := CommentFile(directory, c.EnvelopeID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			status, err := StatusFile(directory, c.ArtifactID, c.ArtifactVersion)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content, err := ArtifactContentFile(directory, c.SHA256)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if comment != c.CommentFile {
+				t.Errorf("CommentFile(%q, %q) = %q, want %q", directory, c.EnvelopeID, comment, c.CommentFile)
+			}
+			if status != c.StatusFile {
+				t.Errorf("StatusFile(%q, %q, %d) = %q, want %q", directory, c.ArtifactID, c.ArtifactVersion, status, c.StatusFile)
+			}
+			if got := ArtifactsDirectory(directory); got != c.ArtifactsDirectory {
+				t.Errorf("ArtifactsDirectory(%q) = %q, want %q", directory, got, c.ArtifactsDirectory)
+			}
+			if content != c.ArtifactFile {
+				t.Errorf("ArtifactContentFile(%q, %q) = %q, want %q", directory, c.SHA256, content, c.ArtifactFile)
+			}
+
 			if directory != c.SessionDirectory {
 				t.Errorf("SessionDirectory(%q, %q) = %q, want %q", root, c.SessionID, directory, c.SessionDirectory)
 			}
@@ -141,5 +173,17 @@ func TestMailboxRefusesIDsThatCouldLeaveTheFolder(t *testing.T) {
 		if _, err := StopFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
 			t.Errorf("StopFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
 		}
+		if _, err := CommentFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("CommentFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+		if _, err := StatusFile("/state/s", id, 1); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("StatusFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+		if _, err := ArtifactContentFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("ArtifactContentFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+	}
+	if _, err := StatusFile("/state/s", "a", 0); !errors.Is(err, ErrInvalidMailboxID) {
+		t.Errorf("StatusFile with version 0 error = %v, want ErrInvalidMailboxID", err)
 	}
 }

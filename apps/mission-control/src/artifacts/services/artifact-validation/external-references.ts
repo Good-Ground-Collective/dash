@@ -1,13 +1,17 @@
+import {
+  type CSSToken,
+  isTokenAtKeyword,
+  isTokenCloseParen,
+  isTokenComment,
+  isTokenFunction,
+  isTokenOpenParen,
+  isTokenString,
+  isTokenURL,
+  isTokenWhitespace,
+  tokenize,
+} from '@csstools/css-tokenizer';
+
 const externalUrlPattern = /^(?:https?:|\/\/)/;
-const cssUrlPattern = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi;
-const cssImageSetPattern =
-  /image-set\(((?:"[^"]*"|'[^']*'|\([^)]*\)|[^()"'])*)\)/gi;
-const quotedStringPattern = /"([^"]*)"|'([^']*)'/g;
-const cssImportPattern = /@import\s*(?:"([^"]*)"|'([^']*)')/gi;
-const cssCommentPattern = /\/\*[\s\S]*?\*\//g;
-const cssHexEscapePattern = /\\([0-9a-f]{1,6})\s?/gi;
-const cssEscapePattern = /\\(.)/g;
-const cssContinuationPattern = /\\(?:\r\n|[\n\r\f])/g;
 const cssDataUrlPattern = /^data:text\/css(?:;[^,]*)?,/i;
 
 /** Decides which URLs reach outside the artifact, and finds the URLs that stylesheets and `srcset` values hold. */
@@ -72,31 +76,53 @@ export class ExternalReferences {
 
   /** The distinct URLs `css` names, then those its data stylesheets load. `seen` holds every URL already expanded in this traversal, so each data stylesheet is read once however often or deeply it is named, and the work stays linear in the size of the content. */
   private static cssUrls(css: string, seen: Set<string>): string[] {
-    const plain = css
-      .replace(cssCommentPattern, '')
-      .replace(cssContinuationPattern, '')
-      .replace(cssHexEscapePattern, (_match, hex: string) =>
-        String.fromCodePoint(Math.min(Number.parseInt(hex, 16), 0x10ffff)),
-      )
-      .replace(cssEscapePattern, '$1');
-    const urls = new Set<string>();
-    for (const pattern of [cssUrlPattern, cssImportPattern]) {
-      for (const match of plain.matchAll(pattern)) {
-        urls.add(match[1] ?? match[2] ?? match[3] ?? '');
-      }
-    }
-    for (const set of plain.matchAll(cssImageSetPattern)) {
-      for (const quoted of (set[1] ?? '').matchAll(quotedStringPattern)) {
-        urls.add(quoted[1] ?? quoted[2] ?? '');
-      }
-    }
-    const distinct = [...urls];
+    const distinct = [...ExternalReferences.tokenUrls(tokenize({ css }))];
     return [
       ...distinct,
       ...distinct.flatMap((url) =>
         ExternalReferences.dataStylesheetUrls(url, seen),
       ),
     ];
+  }
+
+  /** The URLs the tokens of a stylesheet name: `url()` tokens, strings given to `url()`, `src()` or `image-set()` however deeply nested, and the string after `@import`. */
+  private static tokenUrls(tokens: CSSToken[]): Set<string> {
+    const urls = new Set<string>();
+    const enclosing: string[] = [];
+    let imageSets = 0;
+    let afterImport = false;
+    for (const token of tokens) {
+      if (isTokenWhitespace(token) || isTokenComment(token)) {
+        continue;
+      }
+      if (isTokenURL(token)) {
+        urls.add(token[4].value);
+      } else if (isTokenString(token)) {
+        if (afterImport || ExternalReferences.holdsUrls(enclosing, imageSets)) {
+          urls.add(token[4].value);
+        }
+      } else if (isTokenFunction(token)) {
+        const name = token[4].value.toLowerCase();
+        enclosing.push(name);
+        if (name.endsWith('image-set')) {
+          imageSets += 1;
+        }
+      } else if (isTokenOpenParen(token)) {
+        enclosing.push('');
+      } else if (isTokenCloseParen(token)) {
+        if (enclosing.pop()?.endsWith('image-set')) {
+          imageSets -= 1;
+        }
+      }
+      afterImport =
+        isTokenAtKeyword(token) && token[4].value.toLowerCase() === 'import';
+    }
+    return urls;
+  }
+
+  private static holdsUrls(enclosing: string[], imageSets: number): boolean {
+    const innermost = enclosing.at(-1);
+    return innermost === 'url' || innermost === 'src' || imageSets > 0;
   }
 
   private static dataStylesheetUrls(url: string, seen: Set<string>): string[] {
