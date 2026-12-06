@@ -2,6 +2,11 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { ArtifactCommentsRoutes } from '#src/artifacts/exposures/artifact-comments-routes/artifact-comments-routes.ts';
+import { ArtifactOriginRoutes } from '#src/artifacts/exposures/artifact-origin-routes/artifact-origin-routes.ts';
+import {
+  type ArtifactOriginVersions,
+  DrizzleArtifactOriginVersions,
+} from '#src/artifacts/repositories/artifact-origin-versions/artifact-origin-versions.ts';
 import {
   type ArtifactComments,
   DrizzleArtifactComments,
@@ -27,11 +32,11 @@ import type { ObjectStore } from '#src/artifacts/services/object-store/object-st
 import { StoredArtifactUploads } from '#src/artifacts/services/artifact-uploads/artifact-uploads.ts';
 import { S3ObjectStore } from '#src/artifacts/services/object-store/s3-object-store.ts';
 import { PublishingArtifacts } from '#src/artifacts/services/publishing-artifacts/publishing-artifacts.ts';
+import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { ArtifactStorageSettings } from '#src/platform/definitions/artifact-storage/artifact-storage-environment.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -44,6 +49,7 @@ const artifactsModulePropsSchema = z.object({
   comments: z.custom<ArtifactComments>(),
   commenting: z.custom<ArtifactCommenting>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  originVersions: z.custom<ArtifactOriginVersions>(),
   store: z
     .custom<ObjectStore>()
     .nullable()
@@ -59,7 +65,7 @@ const artifactsModulePropsSchema = z.object({
 });
 
 /**
- * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts, and holds what the features built on it read and write through. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
+ * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
  */
 export class ArtifactsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -93,9 +99,14 @@ export class ArtifactsModule implements HttpModule {
       commenting: props.commenting,
       identity: props.identity,
     });
+    const originRoutes = new ArtifactOriginRoutes({
+      authentication: props.authentication,
+      versions: props.originVersions,
+    });
     this.plugin = async (app) => {
       commentRoutes.register(app);
       uploadRoutes?.register(app);
+      originRoutes.register(app);
     };
   }
 
@@ -109,6 +120,7 @@ export class ArtifactsModule implements HttpModule {
     const { database, settings, liveEvents } = props;
     const comments = new DrizzleArtifactComments({ database });
     return new ArtifactsModule({
+      originVersions: new DrizzleArtifactOriginVersions({ database }),
       authentication: props.auth.agentAuthentication,
       objects: new DrizzleArtifactObjects({ database }),
       artifacts: new PublishingArtifacts({

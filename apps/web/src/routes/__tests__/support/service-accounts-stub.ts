@@ -2,7 +2,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { BenchPairingStub } from './bench-pairing/bench-pairing-stub.ts';
 
-const scopesSchema = z.array(z.enum(['heartbeat:write', 'telemetry:write']));
+const scopesSchema = z.array(
+  z.enum(['heartbeat:write', 'telemetry:write', 'artifact:serve']),
+);
 const hueSchema = z
   .enum([
     'amber',

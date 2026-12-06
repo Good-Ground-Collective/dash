@@ -1,0 +1,51 @@
+service: dash-artifact-origin
+image: good-ground-collective/dash-artifact-origin
+
+servers:
+  web:
+    hosts:
+      - 100.107.66.72
+
+proxy:
+  host: artifacts.doublel.studio
+  ssl: true
+  app_port: 3000
+  healthcheck:
+    path: /healthz
+
+registry:
+  server: ghcr.io
+  username:
+    - KAMAL_REGISTRY_USERNAME
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  context: .
+  dockerfile: apps/artifact-origin/Dockerfile
+  secrets:
+    - NODE_AUTH_TOKEN
+
+env:
+  clear:
+    WEB_ORIGIN: https://dash.doublel.studio
+    MISSION_CONTROL_URL: https://dash.doublel.studio/mc
+    LOG_LEVEL: info
+    ARTIFACT_S3_ENDPOINT: https://us-southeast-1.linodeobjects.com
+    ARTIFACT_S3_REGION: us-southeast-1
+    ARTIFACT_S3_BUCKET: dash-artifacts
+  secret:
+    - ARTIFACT_ORIGIN_API_KEY
+    - ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID
+    - ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY
+
+ssh:
+  user: '<%= ENV.fetch(%q(DASH_DEPLOY_SSH_USER), %q()).then { |u| u.empty? ? %q(deploy) : u } %>'
+  config: false
+
+logging:
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: 5

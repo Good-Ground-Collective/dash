@@ -1,0 +1,35 @@
+{
+  "name": "@dash/artifact-origin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src",
+    "dist"
+  ],
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "scripts": {
+    "build": "node src/build-kit.ts",
+    "dev": "node --run build && node --env-file-if-exists=.env --watch src/main.ts",
+    "start": "node src/main.ts",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "aws4fetch": "catalog:",
+    "fastify": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@dash/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "postcss": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

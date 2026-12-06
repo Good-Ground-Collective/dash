@@ -9,12 +9,14 @@ const scopeLabels = {
   'heartbeat:write': 'Heartbeats',
   'telemetry:write': 'Telemetry',
   'bench:harness-update': 'Harness updates',
+  'artifact:serve': 'Artifact serving',
 } as const satisfies Record<ApiKeyScope, string>;
 
 const scopeDescriptions = {
   'heartbeat:write': 'Report that an agent is alive.',
   'telemetry:write': 'Send usage and activity.',
   'bench:harness-update': 'Run harness updates on the bench.',
+  'artifact:serve': 'Let the artifact origin ask which artifacts it may show.',
 } as const satisfies Record<ApiKeyScope, string>;
 
 const messages: ReadonlyMap<string, string> = new Map([

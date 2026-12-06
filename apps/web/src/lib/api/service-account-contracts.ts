@@ -5,6 +5,7 @@ export const apiKeyScopeSchema = z.enum([
   'heartbeat:write',
   'telemetry:write',
   'bench:harness-update',
+  'artifact:serve',
 ]);
 
 /** The scopes the New service account dialog offers. `bench:harness-update` is granted only when a bench is approved on `/pair`. */

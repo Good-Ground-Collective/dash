@@ -9,6 +9,7 @@ Open questions live in [discussions](./discussions). Each one is a conversation 
 ```
 apps/web              SvelteKit web app
 apps/mission-control  Fastify server with Drizzle and DBOS on Postgres
+apps/artifact-origin  Fastify service that serves agent-made artifacts in sandboxed frames at artifacts.doublel.studio
 packages/standards    Zod message schemas shared between components, published as @good-ground-collective/agentic-communication-standards
 packages/hooks        Claude Code hooks that write agent heartbeats to a local outbox, published as @good-ground-collective/dash-hooks
 packages/config       Shared tsconfig, ESLint and Stylelint config
@@ -74,6 +75,12 @@ The passkey e2e (`passkeys.e2e.test.ts`) drives setup, passkey settings, sign-ou
 DASH_E2E_PORT_OFFSET=0 DASH_E2E_API_BASE_URL=http://localhost:3000 DASH_E2E_SETUP_TOKEN=<token> \
   pnpm --filter @dash/web exec playwright test --project passkeys
 ```
+
+## Artifact origin
+
+`apps/artifact-origin` serves the artifacts agents hand Dash, each inside a frame wrapper Dash controls, from `https://artifacts.doublel.studio`. `GET /v/:versionId/:variantKey?theme&mode&width&nonce` answers the variant's HTML with the kit (`dash-artifact.css`, Dash's tokens for both themes in light and dark, generated at build time from `apps/web/src/lib/theme/themes`) and the bridge (`window.dash`, which posts proposals to the parent page) inlined at the top of its `<head>`, or an image at its natural size. `GET /t/:sha256.png` streams a thumbnail and `GET /healthz` answers for the proxy.
+
+The service asks Mission Control for a version's variants (`GET /api/artifact-origin/versions/:versionId`, with a key holding `artifact:serve`, remembered for a minute) and reads their bytes from the bucket with a read-only key. Every response carries a CSP whose `sandbox` directive grants `allow-scripts` and never `allow-same-origin`, so whatever is served runs with an opaque origin even when its URL is opened directly, and no response sets or reads a cookie. In the web app, `ArtifactFrame.svelte` frames a version and authenticates the messages it gets by the frame's window and a per-frame nonce, never by origin. `ARTIFACT_ORIGIN` tells the web app where the origin is.
 
 ## Lint gates
 
@@ -197,7 +204,7 @@ Dash's Needs you count is what Mission Control holds open for a person, less the
 
 ## Deploys
 
-Production is one Linode box, `dash-app`, running both apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio` and Mission Control on the same host at `https://dash.doublel.studio/mc`, where kamal-proxy routes the `/mc` path prefix to it and strips the prefix. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `deploy`, an unprivileged user with no sudo and no password that the CI key alone can log in as (see [`infra/hosts/app`](infra/hosts/app/README.md)).
+Production is one Linode box, `dash-app`, running the apps under [Kamal 2](https://kamal-deploy.org) behind kamal-proxy, which gets Let's Encrypt certificates: web at `https://dash.doublel.studio`, Mission Control on the same host at `https://dash.doublel.studio/mc`, where kamal-proxy routes the `/mc` path prefix to it and strips the prefix, and the artifact origin at `https://artifacts.doublel.studio`. Each app has its own config in `deploy/`. Kamal reaches the box over the tailnet as `deploy`, an unprivileged user with no sudo and no password that the CI key alone can log in as (see [`infra/hosts/app`](infra/hosts/app/README.md)).
 
 Images live on GHCR as `ghcr.io/good-ground-collective/dash-web` and `ghcr.io/good-ground-collective/dash-mission-control`, tagged with the commit SHA and, when CI releases them, with the version (`v1.2.0`). They are built for linux/amd64 with Node 24 slim, run as the `node` user, and get the GitHub Packages token only as a BuildKit secret in a build stage that never ships. `bin/image` builds an app's image, then runs `bin/image-secret-scan`, which fails if the image history, config or filesystem holds a token, a private key, a `.npmrc` or `.env` file, or the value of any production secret. Only then does `--push` publish it, with one more tag per `--tag`. Each image carries `APP_VERSION` (the first `--tag`, or `dev`) and `APP_COMMIT` (the commit SHA) as runtime environment: the web app shows them in the account menu and Mission Control adds them to `/healthz`. `bin/test-image-secret-scan` checks the scan itself against a canary image with planted credentials.
 
@@ -209,8 +216,8 @@ Every push to `main` runs the full CI, then releases and deploys whatever passed
 
 1. `shellcheck`, `verify` (including every end-to-end test) and `tofu` must all pass.
 2. `release` runs [semantic-release](https://semantic-release.gitbook.io) over the conventional commits since the last `vX.Y.Z` tag. `feat` cuts a minor, `fix` and `perf` a patch, and a `!` or `BREAKING CHANGE` footer a major. It pushes the tag and a GitHub release with notes, and commits nothing back to `main`. The whole repository shares one version. Commits that need no release (`docs`, `chore`, `test` and so on) stop the pipeline here.
-3. `images` runs in the `production` environment, so its scan can check the production secrets, and builds, scans and pushes both images with `bin/image --push --tag vX.Y.Z`, using the job's `GITHUB_TOKEN`.
-4. `deploy` runs in the `production` environment, one at a time (`concurrency: production`, never cancelled). It runs `bin/deploy-gate` to confirm its version is still the newest release, joins the tailnet as an ephemeral `tag:ci` node, checks `dash-app`'s SSH host key against the pinned `DASH_APP_SSH_HOST_KEY` variable, deploys Mission Control first (it migrates at boot), then web, both with `--skip-push --version vX.Y.Z`, then checks both `/healthz` endpoints. The box logs in to GHCR with the job's `GITHUB_TOKEN`, which expires when the job ends.
+3. `images` runs in the `production` environment, so its scan can check the production secrets, and builds, scans and pushes the three images with `bin/image --push --tag vX.Y.Z`, using the job's `GITHUB_TOKEN`.
+4. `deploy` runs in the `production` environment, one at a time (`concurrency: production`, never cancelled). It runs `bin/deploy-gate` to confirm its version is still the newest release, joins the tailnet as an ephemeral `tag:ci` node, checks `dash-app`'s SSH host key against the pinned `DASH_APP_SSH_HOST_KEY` variable, deploys Mission Control first (it migrates at boot), then web, then the artifact origin when the `DASH_ARTIFACT_ORIGIN_API_KEY` secret is set (otherwise it posts a notice and skips it), all with `--skip-push --version vX.Y.Z`, then checks each deployed service's `/healthz`. The box logs in to GHCR with the job's `GITHUB_TOKEN`, which expires when the job ends.
 
 `packages/standards` has a release line of its own. Once `verify` and `standards-go` pass, `release-standards` runs semantic-release from `packages/standards`, with the config in that package's `package.json`, over only the commits that touch `packages/standards/`. A small local plugin, `packages/standards/release/package-commits.ts`, drops the other commits before the stock commit analyzer and notes generator see them. It tags `standards-vX.Y.Z`, which neither `release`'s `v*` lookup nor `bin/deploy-gate` matches, so a package release never builds images or deploys. It sets the version, builds, runs `pnpm pack` so the `catalog:` and `workspace:` versions are rewritten, publishes the tarball to GitHub Packages as `@good-ground-collective/agentic-communication-standards`, and makes a GitHub release with its own notes. It uses the job's `GITHUB_TOKEN` with `packages: write`, so it needs no environment or secret. A fix to the web app never publishes the package; a `feat(standards)` commit releases the package and, because the repository release counts every commit, the app too.
 
@@ -309,6 +316,8 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
    Replacing the pair stops pushes to every browser that subscribed with the old key: each one has to subscribe again.
 
    Mission Control keeps artifacts in the private `dash-artifacts` bucket (see `infra/tofu/README.md`), and refuses to start in production without it. `deploy/mission-control.yml` sets `ARTIFACT_S3_ENDPOINT`, `ARTIFACT_S3_REGION`, `ARTIFACT_S3_BUCKET` and `ARTIFACT_ORIGIN`, and the read-write key arrives as the `ARTIFACT_S3_ACCESS_KEY_ID` and `ARTIFACT_S3_SECRET_ACCESS_KEY` secrets. All six are set or none are, and outside production none means artifacts have nowhere to be stored.
+
+   The artifact origin (`deploy/artifact-origin.yml`) reads the bucket with a read-only key, the `ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID` and `ARTIFACT_ORIGIN_S3_SECRET_ACCESS_KEY` secrets, and asks Mission Control which versions it may serve with `ARTIFACT_ORIGIN_API_KEY`: a service account key with the `artifact:serve` scope, which the New service account dialog offers and bench pairing never grants. Create the account on the service accounts page, then `gh secret set DASH_ARTIFACT_ORIGIN_API_KEY --env production`. Until that secret is set, `deploy` leaves the artifact origin undeployed. Once it is, `artifacts.doublel.studio` carries its own certificate, and its DNS record already points at `dash-app` (see `infra/tofu`).
 
 9. Delete the repository-level `DASH_BETTER_AUTH_SECRET` and `DASH_DATABASE_URL` secrets, so only `main` deploys can read them: `gh secret delete DASH_BETTER_AUTH_SECRET` and `gh secret delete DASH_DATABASE_URL`.
 

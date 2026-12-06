@@ -1,4 +1,5 @@
 import type { ItemAskLookup } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-asks.ts';
+import { InMemoryArtifactOriginVersions } from '#src/artifacts/__tests__/support/in-memory-artifact-origin-versions.ts';
 import { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-memory-artifact-world.ts';
 import { InMemoryObjectStore } from '#src/artifacts/__tests__/support/in-memory-object-store.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
@@ -32,6 +33,7 @@ export class ArtifactMailboxWorld {
         liveEvents: props.liveEvents,
       }),
       identity: props.auth.identity,
+      originVersions: new InMemoryArtifactOriginVersions(),
       store: this.store,
       origin: null,
     });
