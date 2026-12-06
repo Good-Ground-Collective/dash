@@ -7,6 +7,7 @@ import { ServingModule } from '#src/serving/module.ts';
 import { InlineDiagramLibrary } from '#src/serving/services/diagram-library/inline-diagram-library.ts';
 import { FileDocumentRuntime } from '#src/serving/services/document-runtime/file-document-runtime.ts';
 import { FileFrameBridge } from '#src/serving/services/frame-bridge/file-frame-bridge.ts';
+import { FileFramePicker } from '#src/serving/services/frame-picker/file-frame-picker.ts';
 import { KitFrameWrapper } from '#src/serving/services/frame-wrapping/kit-frame-wrapper.ts';
 import { MarkdownItMarkdownRenderer } from '#src/serving/services/markdown-rendering/markdown-it-markdown-renderer.ts';
 
@@ -82,6 +83,7 @@ export class ServingHarness {
       wrapper: new KitFrameWrapper({
         kitCss: ServingFixtures.KIT_CSS,
         bridge: new FileFrameBridge(),
+        picker: new FileFramePicker(),
         markdown: new MarkdownItMarkdownRenderer(),
         runtime: new FileDocumentRuntime(),
         diagrams: new InlineDiagramLibrary({

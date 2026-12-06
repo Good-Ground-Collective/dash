@@ -12,6 +12,14 @@ const bridgeSource = readFileSync(
   'utf8',
 );
 
+const pickerSource = readFileSync(
+  new URL(
+    '../../../../../../artifact-origin/src/serving/resources/frame-bridge/picker.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
+
 const frameQuerySchema = z.object({
   theme: z.enum(['characters', 'disciplined']).catch('characters'),
   mode: z.enum(['light', 'dark']).catch('light'),
@@ -23,7 +31,7 @@ const frameQuerySchema = z.object({
 });
 
 /**
- * Stands in for the artifact origin, which the web e2e tests reach on the Mission Control stub's port: a different origin from the web app, as in production. `GET /v/:versionId/:variantKey` answers a page under the origin's own CSP, `sandbox allow-scripts` and `connect-src 'none'` included. The page reports what a script in a sandboxed frame can do (`#probe`), proposes a choice from a button, forges a message under the wrong nonce from another, and follows `theme` messages from its parent as the origin's bridge does. The variants `notes` (Markdown) and `diagram` (Mermaid) are written by the origin's own frame wrapper.
+ * Stands in for the artifact origin, which the web e2e tests reach on the Mission Control stub's port: a different origin from the web app, as in production. `GET /v/:versionId/:variantKey` answers a page under the origin's own CSP, `sandbox allow-scripts` and `connect-src 'none'` included. The page reports what a script in a sandboxed frame can do (`#probe`), runs the origin's real picker script, proposes a choice from a button, forges a message under the wrong nonce from another, and follows `theme` messages from its parent as the origin's bridge does. The variants `notes` (Markdown) and `diagram` (Mermaid) are written by the origin's own frame wrapper.
  */
 export class ArtifactFrameStub {
   private readonly originDocuments = new OriginDocumentStub();
@@ -102,6 +110,12 @@ dashArtifactBridge(${JSON.stringify({ nonce: query.nonce })});
 <button id="forge">Forge</button>
 <div style="height: 240px"></div>
 <pre id="probe"></pre>
+<script>
+(function () {
+${pickerSource}
+dashArtifactPicker(${JSON.stringify({ nonce: query.nonce })});
+})();
+</script>
 <script>
 const nonce = ${JSON.stringify(query.nonce)};
 const send = (message) => parent.postMessage({ source: 'dash-artifact', nonce, ...message }, '*');
