@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.1",
+  "kind": "agent.question",
+  "id": "5b0f6a52-3c1e-4a0e-9d0b-2f7c1a9e4d10",
+  "emittedAt": "2026-01-15T09:30:00Z",
+  "payload": {
+    "sessionId": "REPLACE-WITH-CLAUDE_CODE_SESSION_ID",
+    "harness": "claude-code",
+    "artifacts": [{ "artifactId": "6c1d8e2a-7f3b-4b5d-8a90-1e2f3a4b5c6d" }],
+    "context": "I am reworking the Harbor Tea order page and have two layouts for the delivery status. Both fit a phone and a wide pane. Which one should I build?",
+    "questions": [
+      {
+        "question": "Which layout should the order status use?",
+        "header": "Status layout",
+        "multiSelect": false,
+        "options": [
+          {
+            "label": "Status strip",
+            "description": "A single line above the basket: order number, stage and arrival day.",
+            "variant": {
+              "artifactId": "6c1d8e2a-7f3b-4b5d-8a90-1e2f3a4b5c6d",
+              "key": "A"
+            }
+          },
+          {
+            "label": "Side card",
+            "description": "A card beside the basket that lists each stage of the order.",
+            "variant": {
+              "artifactId": "6c1d8e2a-7f3b-4b5d-8a90-1e2f3a4b5c6d",
+              "key": "B"
+            }
+          }
+        ],
+        "recommended": "Status strip"
+      }
+    ],
+    "blocking": false
+  }
+}
