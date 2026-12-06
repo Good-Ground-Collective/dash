@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { ArtifactScratch } from '#src/__tests__/support/artifact-scratch/artifact-scratch.js';
+import { ArtifactContentCheck } from '#src/services/artifact-publisher/artifact-content-check.js';
+import { ArtifactContentError } from '#src/services/artifact-publisher/artifact-errors.js';
+
+const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const jpeg = Buffer.from('ffd8ffe000104a464946', 'hex');
+const webp = Buffer.concat([
+  Buffer.from('RIFF'),
+  Buffer.alloc(4),
+  Buffer.from('WEBPVP8 '),
+]);
+const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+const twoMiB = 2 * 1024 * 1024;
+
+let scratch: ArtifactScratch;
+
+beforeEach(() => {
+  scratch = new ArtifactScratch();
+});
+
+afterEach(async () => {
+  await scratch.remove();
+});
+
+describe('ArtifactContentCheck.load accepts', () => {
+  it('HTML with a viewport meta tag, hashing the bytes it read', async () => {
+    const html = `<html><head>${ArtifactScratch.VIEWPORT}</head></html>`;
+
+    const content = await ArtifactContentCheck.load({
+      file: await scratch.file('a.html', html),
+      kind: 'html',
+    });
+
+    expect(content.mediaType).toBe('text/html');
+    expect(content.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(content.bytes.toString()).toBe(html);
+  });
+
+  it.each([
+    ['png', png, 'image/png'],
+    ['jpeg', jpeg, 'image/jpeg'],
+    ['webp', webp, 'image/webp'],
+    ['svg', svg, 'image/svg+xml'],
+  ])('a %s image', async (_name, bytes, mediaType) => {
+    const content = await ArtifactContentCheck.load({
+      file: await scratch.file('mock', bytes),
+      kind: 'image',
+    });
+
+    expect(content.mediaType).toBe(mediaType);
+  });
+
+  it.each([
+    ['markdown', 'text/markdown'],
+    ['mermaid', 'text/vnd.mermaid'],
+  ] as const)('text as %s', async (kind, mediaType) => {
+    const content = await ArtifactContentCheck.load({
+      file: await scratch.file('doc.txt', 'graph TD; A-->B'),
+      kind,
+    });
+
+    expect(content.mediaType).toBe(mediaType);
+  });
+
+  it('a file of exactly 2 MiB', async () => {
+    const content = await ArtifactContentCheck.load({
+      file: await scratch.file('max.md', Buffer.alloc(twoMiB, 'a')),
+      kind: 'markdown',
+    });
+
+    expect(content.bytes).toHaveLength(twoMiB);
+  });
+});
+
+describe('ArtifactContentCheck.load rejects', () => {
+  it.each([
+    ['a file that is missing', 'nope.html', undefined, 'html', 'not a file'],
+    ['an empty file', 'e.html', Buffer.alloc(0), 'html', 'empty'],
+    [
+      'a file over 2 MiB',
+      'big.md',
+      Buffer.alloc(twoMiB + 1, 'a'),
+      'markdown',
+      'the most an artifact may hold',
+    ],
+    [
+      'HTML with no viewport meta tag',
+      'n.html',
+      Buffer.from('<html></html>'),
+      'html',
+      'viewport',
+    ],
+    [
+      'binary content as markdown',
+      'b.md',
+      Buffer.from([0x61, 0x00, 0x62]),
+      'markdown',
+      'not UTF-8 text',
+    ],
+    [
+      'text as an image',
+      't.png',
+      Buffer.from('just words'),
+      'image',
+      'not a PNG, JPEG, WebP or SVG image',
+    ],
+  ] as const)('%s', async (_name, name, content, kind, detail) => {
+    const file =
+      content === undefined
+        ? `${scratch.directory}/${name}`
+        : await scratch.file(name, content);
+
+    await expect(ArtifactContentCheck.load({ file, kind })).rejects.toThrow(
+      expect.objectContaining({
+        name: ArtifactContentError.name,
+        message: expect.stringContaining(detail),
+      }),
+    );
+  });
+
+  it('a folder', async () => {
+    await expect(
+      ArtifactContentCheck.load({ file: scratch.directory, kind: 'html' }),
+    ).rejects.toBeInstanceOf(ArtifactContentError);
+  });
+});

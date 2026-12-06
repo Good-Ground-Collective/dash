@@ -49,13 +49,17 @@ export class HookProcess {
     stdin: string;
     env?: Record<string, string>;
     args?: string[];
+    directory?: string;
     onStart?: ((child: ChildProcess) => void) | undefined;
   }): Promise<HookRun> {
     return new Promise((resolve) => {
       const child = execFile(
         process.execPath,
         [...HookProcess.ARGS, ...(props.args ?? [props.command])],
-        { env: HookProcess.env(props.stateDirectory, props.env) },
+        {
+          env: HookProcess.env(props.stateDirectory, props.env),
+          cwd: props.directory,
+        },
         (_error, stdout, stderr) => {
           resolve({ code: child.exitCode, stdout, stderr });
         },

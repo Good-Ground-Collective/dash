@@ -1,0 +1,186 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
+import { agentArtifact } from '@good-ground-collective/agentic-communication-standards';
+import type { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
+import { z } from 'zod';
+
+import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
+import {
+  InvalidArtifactEnvelopeError,
+  UnknownArtifactError,
+} from '#src/services/artifact-publisher/artifact-errors.js';
+import {
+  type ArtifactContent,
+  ArtifactContentCheck,
+} from '#src/services/artifact-publisher/artifact-content-check.js';
+import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
+import type { ArtifactRequest } from '#src/services/artifact-publisher/artifact-request.js';
+import {
+  FileMailboxWriter,
+  type MailboxWriter,
+} from '#src/services/mailbox-writer/mailbox-writer.js';
+
+const artifactPublisherPropsSchema = z.object({
+  writer: z
+    .custom<MailboxWriter>()
+    .default(() => new FileMailboxWriter())
+    .describe('Where the `agent.artifact` envelope is published.'),
+});
+
+export type ArtifactPublisherProps = z.input<
+  typeof artifactPublisherPropsSchema
+>;
+
+/** What was published: enough for the agent to refer to the artifact in an `agent.question`. */
+export interface PublishedArtifact {
+  artifactId: string;
+  version: number;
+  envelopeId: string;
+  variants: { key: string; sha256: string }[];
+}
+
+/** Hands an artifact to Dash through a session's mailbox. */
+export interface ArtifactPublisher {
+  publish(props: {
+    mailbox: SessionMailbox;
+    sessionId: string;
+    request: ArtifactRequest;
+    now: Date;
+  }): Promise<PublishedArtifact>;
+}
+
+/**
+ * An `ArtifactPublisher` on the local disk. Every file is checked and the envelope validated
+ * before anything is written; then the content files are written, then the envelope, so Dash
+ * never sees an envelope whose content is missing; the record of the version comes last.
+ */
+export class MailboxArtifactPublisher implements ArtifactPublisher {
+  private readonly writer: MailboxWriter;
+
+  constructor(props: ArtifactPublisherProps = {}) {
+    this.writer = artifactPublisherPropsSchema.parse(props).writer;
+  }
+
+  async publish(props: {
+    mailbox: SessionMailbox;
+    sessionId: string;
+    request: ArtifactRequest;
+    now: Date;
+  }): Promise<PublishedArtifact> {
+    const { mailbox, sessionId, request, now } = props;
+    const folder = new FileArtifactFolder({
+      directory: path.join(mailbox.sessionDirectory, 'artifacts'),
+    });
+
+    const checked = await Promise.all(
+      request.variants.map(async ({ key, label, file }) => ({
+        key,
+        label,
+        content: await ArtifactContentCheck.load({ file, kind: request.kind }),
+      })),
+    );
+    const { artifactId, version } = await this.next({
+      folder,
+      sessionId,
+      artifactId: request.artifactId,
+    });
+    const envelope = MailboxArtifactPublisher.envelope({
+      sessionId,
+      request,
+      checked,
+      artifactId,
+      version,
+      now,
+    });
+
+    for (const { content } of checked) {
+      await folder.writeContent(content);
+    }
+    await mkdir(mailbox.outboxDirectory, { recursive: true, mode: 0o700 });
+    await this.writer.publish({ mailbox, envelope });
+    await folder.recordPublished(artifactId, {
+      version,
+      envelopeId: envelope.id,
+    });
+
+    return {
+      artifactId,
+      version,
+      envelopeId: envelope.id,
+      variants: checked.map(({ key, content }) => ({
+        key,
+        sha256: content.sha256,
+      })),
+    };
+  }
+
+  private async next(props: {
+    folder: FileArtifactFolder;
+    sessionId: string;
+    artifactId: string | undefined;
+  }): Promise<{ artifactId: string; version: number }> {
+    if (props.artifactId === undefined) {
+      return { artifactId: randomUUID(), version: 1 };
+    }
+
+    const last = await props.folder.lastPublished(props.artifactId);
+
+    if (last === undefined) {
+      throw new UnknownArtifactError({
+        artifactId: props.artifactId,
+        sessionId: props.sessionId,
+      });
+    }
+    return { artifactId: props.artifactId, version: last.version + 1 };
+  }
+
+  private static envelope(props: {
+    sessionId: string;
+    request: ArtifactRequest;
+    checked: { key: string; label: string; content: ArtifactContent }[];
+    artifactId: string;
+    version: number;
+    now: Date;
+  }) {
+    const { request } = props;
+    const hasLinks = Object.values(request.links).some(
+      (value) => value !== undefined,
+    );
+    const parsed = agentArtifact.schema.safeParse({
+      schemaVersion: agentArtifact.version,
+      kind: agentArtifact.kind,
+      id: OrderedEnvelopeId.at(props.now.getTime()),
+      emittedAt: props.now.toISOString(),
+      payload: {
+        sessionId: props.sessionId,
+        artifactId: props.artifactId,
+        version: props.version,
+        title: request.title,
+        kind: request.kind,
+        widths: request.widths,
+        links: hasLinks ? request.links : undefined,
+        variants: props.checked.map(({ key, label, content }) => ({
+          key,
+          label,
+          content: {
+            sha256: content.sha256,
+            bytes: content.bytes.length,
+            mediaType: content.mediaType,
+          },
+        })),
+        addresses: request.addresses,
+      },
+    });
+
+    if (!parsed.success) {
+      throw new InvalidArtifactEnvelopeError({
+        issues: parsed.error.issues.map(
+          ({ path: at, message }) => `${at.join('.')}: ${message}`,
+        ),
+      });
+    }
+    return parsed.data;
+  }
+}
