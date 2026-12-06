@@ -6,6 +6,7 @@ packages:
 catalog:
   '@better-auth/api-key': 1.7.28
   '@better-auth/passkey': 1.7.28
+  '@csstools/css-tokenizer': 4.0.3
   '@dbos-inc/dbos-sdk': 5.7.0
   '@eslint-community/eslint-plugin-eslint-comments': 4.8.1
   '@fastify/compress': 9.2.2
@@ -59,6 +60,7 @@ catalog:
   prettier: 3.10.1
   prettier-plugin-svelte: 4.2.0
   sanitize-html: 2.18.2
+  saxes: 6.0.0
   semantic-release: 25.0.9
   sharp: 0.35.6
   stylelint: 18.1.0

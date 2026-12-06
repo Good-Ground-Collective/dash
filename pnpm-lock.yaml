@@ -189,6 +189,9 @@ catalogs:
     '@better-auth/passkey':
       specifier: 1.7.28
       version: 1.7.28
+    '@csstools/css-tokenizer':
+      specifier: 4.0.3
+      version: 4.0.3
     '@dbos-inc/dbos-sdk':
       specifier: 5.7.0
       version: 5.7.0
@@ -348,6 +351,9 @@ catalogs:
     sanitize-html:
       specifier: 2.18.2
       version: 2.18.2
+    saxes:
+      specifier: 6.0.0
+      version: 6.0.0
     semantic-release:
       specifier: 25.0.9
       version: 25.0.9
@@ -511,6 +517,9 @@ importers:
       '@better-auth/passkey':
         specifier: 'catalog:'
         version: 1.7.28(aef2ef33ede013427c4fcadd2b73022f)
+      '@csstools/css-tokenizer':
+        specifier: 'catalog:'
+        version: 4.0.3
       '@dash/integrations-core':
         specifier: workspace:*
         version: link:../../integrations/core
@@ -556,6 +565,9 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.23.1
+      saxes:
+        specifier: 'catalog:'
+        version: 6.0.0
       sharp:
         specifier: 'catalog:'
         version: 0.35.6(@types/node@24.19.2)

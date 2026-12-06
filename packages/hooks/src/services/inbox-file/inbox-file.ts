@@ -11,6 +11,14 @@ export class InboxFile {
     if (await InboxFile.exists(file)) {
       return;
     }
+    await InboxFile.replace(file, content);
+  }
+
+  /**
+   * Builds the file as `writeOnce` does and renames it over whatever is there, for a file whose
+   * later content supersedes the earlier, such as the verdict on an artifact version.
+   */
+  static async replace(file: string, content: string): Promise<void> {
     const temporary = path.join(
       path.dirname(file),
       `.${path.basename(file)}.${process.pid}.tmp`,

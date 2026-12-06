@@ -4,10 +4,8 @@ import type {
   ArtifactProblem,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { artifactKindMediaTypes } from '#src/artifacts/definitions/artifact-kind-media-types/artifact-kind-media-types.ts';
-import {
-  type MarkupFindings,
-  MarkupScan,
-} from '#src/artifacts/services/artifact-validation/markup-scan.ts';
+import type { MarkupFindings } from '#src/artifacts/services/artifact-validation/markup-findings.ts';
+import { MarkupScan } from '#src/artifacts/services/artifact-validation/markup-scan.ts';
 
 /** One variant of a version as validation sees it: its declared media type and its bytes, or `null` when the store has none. */
 export interface ArtifactVariantContent {
@@ -75,7 +73,15 @@ export class StaticArtifactValidation implements ArtifactValidation {
         },
       ];
     }
-    const findings = MarkupScan.scan(markup);
+    const findings = MarkupScan.scan(markup, variant.mediaType);
+    if (findings.unreadable !== null) {
+      return [
+        {
+          code: 'unsupported-kind',
+          message: `Variant “${variant.key}” cannot be shown: ${findings.unreadable}.`,
+        },
+      ];
+    }
     return variant.mediaType === 'text/html'
       ? StaticArtifactValidation.htmlProblems(variant.key, findings)
       : StaticArtifactValidation.svgProblems(variant.key, findings);

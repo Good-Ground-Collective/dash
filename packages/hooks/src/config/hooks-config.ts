@@ -124,6 +124,14 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'relay-open-questions.json');
   }
 
+  /**
+   * The artifact content hashes Mission Control is known to hold, so the relay skips a `HEAD` for them.
+   * Kept beside `relay/`, not in it, for the same reason as `openQuestionsPath`.
+   */
+  get confirmedArtifactsPath(): string {
+    return path.join(this.stateDirectory, 'relay-confirmed-artifacts.json');
+  }
+
   /** The owner's "I'm away" flag as Mission Control last reported it, cached for the hooks. */
   get awayCachePath(): string {
     return path.join(this.stateDirectory, 'away.json');

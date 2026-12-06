@@ -148,14 +148,14 @@ export class RelayConfig {
     return `${this.reporterUrl}/mailbox`;
   }
 
-  /** Where the answers given in Dash wait for this reporter to fetch them. */
-  get answersUrl(): string {
-    return `${this.mailboxUrl}/answers`;
+  /** The inbox feed: the answers, `artifact.status` verdicts and `artifact.comment` comments waiting for this reporter's agents. */
+  get inboxUrl(): string {
+    return `${this.reporterUrl}/inbox`;
   }
 
-  /** Where the reporter acknowledges the answers it has written to an inbox. */
-  get answersAckUrl(): string {
-    return `${this.answersUrl}/ack`;
+  /** Where the reporter acknowledges the inbox items it has written to an inbox. */
+  get inboxAckUrl(): string {
+    return `${this.inboxUrl}/ack`;
   }
 
   /** Where the stop requests made in Dash wait for this reporter to fetch them. */
@@ -186,6 +186,11 @@ export class RelayConfig {
     return createHash('sha256')
       .update(`${this.apiUrl}\n${this.reporterName}\n${this.apiKey}`)
       .digest('hex');
+  }
+
+  /** Where artifact content with this lowercase hex digest is checked for, with `HEAD`, and uploaded, with `PUT`. */
+  artifactUrl(sha256: string): string {
+    return `${this.reporterUrl}/artifacts/${encodeURIComponent(sha256)}`;
   }
 
   /** The same configuration sending to `resolvedApiUrl`; `apiUrl` stays what the person configured. */

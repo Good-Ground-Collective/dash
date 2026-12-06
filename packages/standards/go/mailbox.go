@@ -84,6 +84,36 @@ func StopFile(sessionDirectory, envelopeID string) (string, error) {
 	return filepath.Join(sessionDirectory, "inbox", envelopeID+".stop.json"), nil
 }
 
+// CommentFile is the file holding the artifact.comment with this envelope ID,
+// which Dash writes for the agent to read.
+func CommentFile(sessionDirectory, envelopeID string) (string, error) {
+	if !fileIDPattern.MatchString(envelopeID) {
+		return "", fmt.Errorf("%w: envelope id %q", ErrInvalidMailboxID, envelopeID)
+	}
+
+	return filepath.Join(sessionDirectory, "inbox", envelopeID+".comment.json"), nil
+}
+
+// StatusFile is the file holding the verdict on one version of an artifact,
+// which Dash writes for the agent to read. A later verdict for the same version
+// replaces it.
+func StatusFile(sessionDirectory, artifactID string, version int) (string, error) {
+	if !fileIDPattern.MatchString(artifactID) {
+		return "", fmt.Errorf("%w: artifact id %q", ErrInvalidMailboxID, artifactID)
+	}
+	if version < 1 {
+		return "", fmt.Errorf("%w: artifact version %d", ErrInvalidMailboxID, version)
+	}
+
+	return filepath.Join(sessionDirectory, "inbox", fmt.Sprintf("%s.v%d.status.json", artifactID, version)), nil
+}
+
+// ArtifactsDirectory is the folder holding the content files an agent.artifact
+// references.
+func ArtifactsDirectory(sessionDirectory string) string {
+	return filepath.Join(sessionDirectory, "artifacts")
+}
+
 // ArtifactContentFile is the file holding the artifact content whose lowercase
 // hex sha256 digest this is, which the agent writes beside its outbox for
 // forwarders to upload before they send the envelope that names it.
@@ -92,7 +122,7 @@ func ArtifactContentFile(sessionDirectory, sha256 string) (string, error) {
 		return "", fmt.Errorf("%w: content hash %q", ErrInvalidMailboxID, sha256)
 	}
 
-	return filepath.Join(sessionDirectory, "artifacts", sha256), nil
+	return filepath.Join(ArtifactsDirectory(sessionDirectory), sha256), nil
 }
 
 // InboxFile is the file Dash's message for the agent is written to, named as
