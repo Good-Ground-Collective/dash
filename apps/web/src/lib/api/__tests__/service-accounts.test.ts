@@ -137,3 +137,45 @@ describe('HttpServiceAccounts failures', () => {
     expect(failure).toMatchObject({ status: 502, code: 'UNKNOWN' });
   });
 });
+
+describe('HttpServiceAccounts updating', () => {
+  it('patches the account with credentials and returns it with its keys', async () => {
+    const recorder = new RecordingFetch({
+      response: () =>
+        Response.json({
+          id: 'a1',
+          kind: 'service',
+          name: 'Artifact origin',
+          benchId: null,
+          agentName: null,
+          description: 'Serves artifacts',
+          hue: 'rose',
+          scopes: ['artifact:serve'],
+          createdAt: '2026-11-26T18:00:00.000Z',
+          keys: [],
+        }),
+    });
+    const accounts = new HttpServiceAccounts({
+      baseUrl,
+      fetch: recorder.fetch,
+    });
+
+    const updated = await accounts.update({
+      serviceAccountId: 'a1',
+      kind: 'service',
+      name: 'Artifact origin',
+      description: 'Serves artifacts',
+      hue: 'rose',
+      scopes: ['artifact:serve'],
+    });
+
+    expect(updated).toMatchObject({ kind: 'service', benchId: null });
+    expect(recorder.calls[0]?.url).toBe(
+      'https://api.example.test/api/auth/service-accounts/update',
+    );
+    expect(recorder.calls[0]?.init).toMatchObject({
+      method: 'PATCH',
+      credentials: 'include',
+    });
+  });
+});

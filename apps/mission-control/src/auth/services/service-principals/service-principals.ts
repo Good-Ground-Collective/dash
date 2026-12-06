@@ -7,7 +7,10 @@ import {
 import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { characterHues } from '#src/auth/definitions/character-hues/character-hues.ts';
 import { ServicePrincipalOwnerError } from '#src/auth/errors.ts';
-import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type {
+  ServicePrincipalChange,
+  ServicePrincipalRepository,
+} from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 
 export interface ServicePrincipals {
   /** Creates a `service` principal owned by a person, with a synthetic `svc-<id>@service.invalid` email. */
@@ -18,6 +21,11 @@ export interface ServicePrincipals {
   findByBench(props: { benchId: string }): Promise<ServicePrincipal | null>;
   /** The service principals a person owns, oldest first. */
   listOwnedBy(props: { ownerUserId: string }): Promise<ServicePrincipal[]>;
+  /** Replaces the account's name, description, colour, scopes and bench id together, or none of them. `null` when it didn't exist. */
+  update(props: {
+    id: string;
+    change: ServicePrincipalChange;
+  }): Promise<ServicePrincipal | null>;
   /** Replaces what the principal's keys may do. `false` when it didn't exist. */
   updateScopes(props: {
     id: string;
@@ -52,7 +60,9 @@ export class StoredServicePrincipals implements ServicePrincipals {
       description: input.description,
       hue:
         input.hue ??
-        characterHues.forIdentifier(input.benchId ?? input.agentName ?? ''),
+        characterHues.forIdentifier(
+          input.benchId ?? input.agentName ?? input.name,
+        ),
       scopes: input.scopes,
     });
   }
@@ -71,6 +81,13 @@ export class StoredServicePrincipals implements ServicePrincipals {
     ownerUserId: string;
   }): Promise<ServicePrincipal[]> {
     return this.repository.listOwnedBy(props);
+  }
+
+  async update(props: {
+    id: string;
+    change: ServicePrincipalChange;
+  }): Promise<ServicePrincipal | null> {
+    return this.repository.update(props);
   }
 
   async updateScopes(props: {

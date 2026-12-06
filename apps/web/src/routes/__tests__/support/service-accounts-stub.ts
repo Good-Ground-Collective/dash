@@ -35,7 +35,22 @@ const newAccountSchema = z.discriminatedUnion('kind', [
     hue: hueSchema,
     scopes: scopesSchema,
   }),
+  z.object({
+    kind: z.literal('service'),
+    name: z.string(),
+    description: z.string(),
+    hue: hueSchema,
+    scopes: scopesSchema,
+  }),
 ]);
+const editSchema = z.object({
+  serviceAccountId: z.string(),
+  kind: z.literal('service').optional(),
+  name: z.string(),
+  description: z.string(),
+  hue: hueSchema,
+  scopes: scopesSchema,
+});
 const accountRefSchema = z.object({ serviceAccountId: z.string() });
 const keyRefSchema = z.object({ keyId: z.string() });
 
@@ -50,7 +65,7 @@ interface StubKey {
 
 interface StubAccount {
   id: string;
-  kind: 'bench' | 'agent';
+  kind: 'bench' | 'agent' | 'service';
   name: string;
   benchId: string | null;
   agentName: string | null;
@@ -92,6 +107,8 @@ export class ServiceAccountsStub {
         return { status: 200, body: { serviceAccounts: this.accounts } };
       case '/service-accounts/create':
         return this.create(newAccountSchema.parse(body));
+      case '/service-accounts/update':
+        return this.update(editSchema.parse(body));
       case '/service-accounts/keys/create':
         return this.issue(accountRefSchema.parse(body));
       case '/service-accounts/keys/revoke':
@@ -104,8 +121,9 @@ export class ServiceAccountsStub {
   }
 
   private create(input: z.infer<typeof newAccountSchema>): StubAnswer {
-    const identifier = input.kind === 'bench' ? input.benchId : input.agentName;
+    const identifier = ServiceAccountsStub.identifierOf(input);
     if (
+      identifier !== null &&
       this.accounts.some(
         (account) => (account.benchId ?? account.agentName) === identifier,
       )
@@ -133,6 +151,27 @@ export class ServiceAccountsStub {
     this.accounts.push(account);
     const apiKey = this.newKey({ account });
     return { status: 200, body: { serviceAccount: account, apiKey } };
+  }
+
+  private update(input: z.infer<typeof editSchema>): StubAnswer {
+    const account = this.accounts.find(
+      (candidate) => candidate.id === input.serviceAccountId,
+    );
+    if (account === undefined) {
+      return { status: 404, body: { code: 'SERVICE_ACCOUNT_NOT_FOUND' } };
+    }
+    account.name = input.name;
+    account.description = input.description;
+    account.hue = input.hue;
+    account.scopes = input.scopes;
+    for (const key of account.keys) {
+      key.scopes = input.scopes;
+    }
+    if (input.kind === 'service') {
+      account.kind = 'service';
+      account.benchId = null;
+    }
+    return { status: 200, body: account };
   }
 
   private issue(input: z.infer<typeof accountRefSchema>): StubAnswer {
@@ -177,5 +216,13 @@ export class ServiceAccountsStub {
     };
     props.account.keys.push(key);
     return { key, secret };
+  }
+
+  private static identifierOf(
+    input: z.infer<typeof newAccountSchema>,
+  ): string | null {
+    if (input.kind === 'bench') return input.benchId;
+    if (input.kind === 'agent') return input.agentName;
+    return null;
   }
 }

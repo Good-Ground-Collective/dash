@@ -28,6 +28,15 @@ export interface ServicePrincipalRecord {
   scopes: ApiKeyScope[];
 }
 
+/** What a person may change on a stored account. `benchId` is `null` when a bench becomes a service. */
+export interface ServicePrincipalChange {
+  name: string;
+  description: string;
+  hue: CharacterHue;
+  scopes: ApiKeyScope[];
+  benchId: string | null;
+}
+
 export interface ServicePrincipalRepository {
   /** The principal's kind, or `null` when no principal has that id. */
   findKind(props: { id: string }): Promise<PrincipalKind | null>;
@@ -39,6 +48,11 @@ export interface ServicePrincipalRepository {
   findByBench(props: { benchId: string }): Promise<ServicePrincipal | null>;
   /** Service principals a person owns, oldest first. */
   listOwnedBy(props: { ownerUserId: string }): Promise<ServicePrincipal[]>;
+  /** Replaces the account's name, description, colour, scopes and bench id together, or none of them. `null` when it didn't exist. */
+  update(props: {
+    id: string;
+    change: ServicePrincipalChange;
+  }): Promise<ServicePrincipal | null>;
   /** Replaces what the principal's keys may do. `false` when it didn't exist. */
   updateScopes(props: {
     id: string;
@@ -101,6 +115,35 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
       eq(serviceProfileTable.benchId, props.benchId),
     );
     return row === undefined ? null : this.toServicePrincipal(row);
+  }
+
+  async update(props: {
+    id: string;
+    change: ServicePrincipalChange;
+  }): Promise<ServicePrincipal | null> {
+    const { change } = props;
+    const updated = await this.database.orm.transaction(async (transaction) => {
+      const profiles = await transaction
+        .update(serviceProfileTable)
+        .set({
+          description: change.description,
+          hue: change.hue,
+          scopes: change.scopes,
+          benchId: change.benchId,
+        })
+        .where(eq(serviceProfileTable.principalId, props.id))
+        .returning({ id: serviceProfileTable.principalId });
+      if (profiles.length === 0) {
+        return false;
+      }
+
+      await transaction
+        .update(userTable)
+        .set({ name: change.name })
+        .where(eq(userTable.id, props.id));
+      return true;
+    });
+    return updated ? this.find({ id: props.id }) : null;
   }
 
   async updateScopes(props: {

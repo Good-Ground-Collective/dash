@@ -5,6 +5,7 @@ import type {
 import type { ApiKeyScope } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { ServiceAccountTakenError } from '#src/auth/errors.ts';
 import type {
+  ServicePrincipalChange,
   ServicePrincipalRecord,
   ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -87,6 +88,24 @@ export class InMemoryServicePrincipalRepository implements ServicePrincipalRepos
         (principal) => principal.benchId === props.benchId,
       ) ?? null
     );
+  }
+
+  async update(props: {
+    id: string;
+    change: ServicePrincipalChange;
+  }): Promise<ServicePrincipal | null> {
+    const principal = this.principals.get(props.id);
+    if (principal === undefined) {
+      return null;
+    }
+
+    const changed = { ...principal, ...props.change };
+    this.principals.set(props.id, changed);
+    const user = this.users.find((row) => row.id === props.id);
+    if (user !== undefined) {
+      user.name = props.change.name;
+    }
+    return changed;
   }
 
   async updateScopes(props: {

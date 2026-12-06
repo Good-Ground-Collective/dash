@@ -3,6 +3,7 @@ import type {
   ApiKeyScope,
   ApiKeySummary,
   ServiceAccount,
+  ServiceAccountKind,
 } from '#lib/api/service-account-contracts.ts';
 
 const scopeLabels = {
@@ -19,6 +20,12 @@ const scopeDescriptions = {
   'artifact:serve': 'Let the artifact origin ask which artifacts it may show.',
 } as const satisfies Record<ApiKeyScope, string>;
 
+const kindLabels = {
+  bench: 'Bench',
+  agent: 'Agent',
+  service: 'Service',
+} as const satisfies Record<ServiceAccountKind, string>;
+
 const messages: ReadonlyMap<string, string> = new Map([
   [
     'SESSION_NOT_FRESH',
@@ -26,6 +33,10 @@ const messages: ReadonlyMap<string, string> = new Map([
   ],
   ['SERVICE_ACCOUNT_NOT_FOUND', 'That service account is already gone.'],
   ['API_KEY_NOT_FOUND', 'That key is already revoked.'],
+  [
+    'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
+    'Only a bench can become a service account. Create a new account for anything else.',
+  ],
 ]);
 
 const dateFormat = new Intl.DateTimeFormat('en-US', {
@@ -48,8 +59,12 @@ const units: readonly { unit: Intl.RelativeTimeFormatUnit; seconds: number }[] =
 export interface ServiceAccountWording {
   scopeLabel(scope: ApiKeyScope): string;
   scopeDescription(scope: ApiKeyScope): string;
-  /** “Bench · studio-mac” or “Agent · ci-reviewer”. */
+  /** “Bench · studio-mac”, “Agent · ci-reviewer” or “Service”. */
   identity(account: ServiceAccount): string;
+  /** “Bench”, “Agent” or “Service”. */
+  kindLabel(kind: ServiceAccountKind): string;
+  /** The bench id or agent name, or `null` for a service, which has neither. */
+  identifier(account: ServiceAccount): string | null;
   /** The latest use of any of the account's keys, or `null` if none was used. */
   lastUsed(account: ServiceAccount): Date | null;
   /** “Used 4 minutes ago”, or “Never used”. Within a minute it is “just now”. */
@@ -73,9 +88,17 @@ export class EnglishServiceAccountWording implements ServiceAccountWording {
   }
 
   identity(account: ServiceAccount): string {
-    return account.kind === 'bench'
-      ? `Bench · ${account.benchId ?? ''}`
-      : `Agent · ${account.agentName ?? ''}`;
+    const identifier = this.identifier(account);
+    const kind = this.kindLabel(account.kind);
+    return identifier === null ? kind : `${kind} · ${identifier}`;
+  }
+
+  kindLabel(kind: ServiceAccountKind): string {
+    return kindLabels[kind];
+  }
+
+  identifier(account: ServiceAccount): string | null {
+    return account.benchId ?? account.agentName;
   }
 
   lastUsed(account: ServiceAccount): Date | null {

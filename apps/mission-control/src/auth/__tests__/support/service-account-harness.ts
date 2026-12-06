@@ -11,6 +11,7 @@ import {
   type CreatedServiceAccount,
   createdServiceAccountSchema,
   type NewServiceAccount,
+  type ServiceAccountChanges,
 } from '#src/auth/contracts/service-account.ts';
 import { AuthModule } from '#src/auth/module.ts';
 
@@ -140,6 +141,34 @@ export class ServiceAccountHarness {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(props.body),
       },
+    });
+  }
+
+  async patch(props: {
+    path: string;
+    cookie: string;
+    body: object;
+  }): Promise<Response> {
+    return this.send({
+      path: props.path,
+      cookie: props.cookie,
+      init: {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(props.body),
+      },
+    });
+  }
+
+  /** Edits a service account through the owner endpoint. */
+  async updateAccount(props: {
+    cookie: string;
+    changes: ServiceAccountChanges;
+  }): Promise<Response> {
+    return this.patch({
+      path: '/service-accounts/update',
+      cookie: props.cookie,
+      body: props.changes,
     });
   }
 

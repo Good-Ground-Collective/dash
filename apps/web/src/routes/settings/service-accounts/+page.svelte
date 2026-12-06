@@ -6,11 +6,13 @@
   import {
     type NewServiceAccount,
     type ServiceAccount,
+    type ServiceAccountEdit,
   } from '#lib/api/service-account-contracts.ts';
   import { HttpServiceAccounts } from '#lib/api/service-accounts.ts';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
   import { passkeyWording } from '#lib/auth/passkey-wording.ts';
   import ConfirmDialog from '#lib/service-accounts-ui/ConfirmDialog.svelte';
+  import EditServiceAccountDialog from '#lib/service-accounts-ui/EditServiceAccountDialog.svelte';
   import CreateServiceAccountDialog from '#lib/service-accounts-ui/CreateServiceAccountDialog.svelte';
   import KeyRevealDialog from '#lib/service-accounts-ui/KeyRevealDialog.svelte';
   import CharacterAvatar from '#lib/theme-ui/CharacterAvatar.svelte';
@@ -26,6 +28,8 @@
   let error = $state<string | null>(null);
   let creating = $state(false);
   let createError = $state<string | null>(null);
+  let editing = $state<ServiceAccount | null>(null);
+  let editError = $state<string | null>(null);
   let pending = $state<(() => Promise<void>) | null>(null);
   let revealed = $state<{ secret: string; accountName: string } | null>(null);
   let now = $state(new Date());
@@ -50,6 +54,7 @@
         cause.code === 'SESSION_NOT_FRESH'
       ) {
         creating = false;
+        editing = null;
         pending = action;
       } else if (passkeyWording.isCancellation(cause)) {
         pending = null;
@@ -86,6 +91,18 @@
     );
   };
 
+  /** Like `create`, the dialog stays open until Mission Control saves the change. */
+  const save = (edit: ServiceAccountEdit): void => {
+    editError = null;
+    void change(
+      async () => {
+        await accounts.update(edit);
+        editing = null;
+      },
+      (message) => (editError = message),
+    );
+  };
+
   const issueKey = (account: ServiceAccount): void => {
     void change(async () => {
       const issued = await accounts.issueKey({ serviceAccountId: account.id });
@@ -95,6 +112,10 @@
 
   $effect(() => {
     if (!creating) createError = null;
+  });
+
+  $effect(() => {
+    if (editing === null) editError = null;
   });
 </script>
 
@@ -107,8 +128,10 @@
     <div>
       <h1 id="service-accounts-title">Service accounts</h1>
       <p class="muted">
-        Benches and agents report to Dash with API keys. A bench key reports for
-        any agent on that machine; an agent key reports only as itself.
+        Benches, agents and infrastructure use Dash with API keys. A bench key
+        reports for any agent on that machine; an agent key reports only as
+        itself; a service key, like the artifact origin’s, has no machine or
+        agent behind it.
       </p>
     </div>
     <CreateServiceAccountDialog
@@ -154,11 +177,21 @@
               <CharacterAvatar name={account.name} hue={account.hue} />
               <h2>{account.name}</h2>
               <span class="badge">
-                {account.kind === 'bench' ? 'Bench' : 'Agent'}
+                {wording.kindLabel(account.kind)}
               </span>
-              <code>{account.benchId ?? account.agentName}</code>
+              {#if wording.identifier(account) !== null}
+                <code>{wording.identifier(account)}</code>
+              {/if}
             </div>
             <div class="row-actions">
+              <button
+                class="auth-button quiet small"
+                disabled={busy}
+                onclick={() => (editing = account)}
+                aria-label={`Edit ${account.name}`}
+              >
+                Edit
+              </button>
               <button
                 class="auth-button quiet small"
                 disabled={busy}
@@ -235,6 +268,14 @@
     </ul>
   {/if}
 </section>
+
+<EditServiceAccountDialog
+  account={editing}
+  {busy}
+  error={editError}
+  onSave={save}
+  onClose={() => (editing = null)}
+/>
 
 <KeyRevealDialog
   secret={revealed?.secret ?? null}
@@ -362,6 +403,7 @@
 
   .row-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
