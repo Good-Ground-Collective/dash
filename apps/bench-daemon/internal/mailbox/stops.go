@@ -11,11 +11,11 @@ import (
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
-// pollAnswersAndStops runs both mailbox polls on the answers' cadence. One
+// pollInboxAndStops runs both mailbox polls on the inbox's cadence. One
 // failing does not keep the other from running; the Poller backs off on
 // either's error and slows on a rejected key from either.
-func (p *Poller) pollAnswersAndStops(ctx context.Context) error {
-	return errors.Join(p.pollAnswers(ctx), p.pollStops(ctx))
+func (p *Poller) pollInboxAndStops(ctx context.Context) error {
+	return errors.Join(p.pollInbox(ctx), p.pollStops(ctx))
 }
 
 // pollStops fetches the stop requests Dash holds, writes each into its

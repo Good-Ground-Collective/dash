@@ -29,12 +29,73 @@ const heightSchema = z
   .max(20_000)
   .describe('The height of the artifact’s document in CSS pixels.');
 
+const selectorSchema = z
+  .string()
+  .min(1)
+  .max(1000)
+  .describe(
+    'A CSS selector that finds the element in the artifact’s document.',
+  );
+
+const textSnippetSchema = z
+  .string()
+  .max(500)
+  .describe(
+    'The element’s trimmed, whitespace-collapsed text, cut to 500 characters.',
+  );
+
+const documentPixelSchema = z.number().min(-1_000_000).max(1_000_000);
+
+const lengthSchema = z.number().min(0).max(1_000_000);
+
+const boxSchema = z
+  .object({
+    x: documentPixelSchema,
+    y: documentPixelSchema,
+    width: lengthSchema,
+    height: lengthSchema,
+  })
+  .describe('The element’s box in document CSS pixels.');
+
+const viewportWidthSchema = z
+  .number()
+  .min(0)
+  .max(100_000)
+  .describe('The frame’s width in CSS pixels when the element was picked.');
+
+const pinNumberSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(1_000_000)
+  .describe('The number shown on a pin.');
+
+const pinNumbersSchema = z.array(pinNumberSchema).max(100);
+
+/** Where a comment attaches in an artifact's document; the version it belongs to is added by Dash, never by the frame. */
+export const artifactAnchorSchema = z.object({
+  selector: selectorSchema,
+  textSnippet: textSnippetSchema,
+  box: boxSchema,
+  viewportWidth: viewportWidthSchema,
+});
+
+export type ArtifactAnchor = z.infer<typeof artifactAnchorSchema>;
+
 /** What an artifact's frame can say to Dash. The artifact is untrusted, so each field is bounded; none of it is acted on until a person sends it from Dash. */
 export const artifactEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready') }),
   z.object({ type: z.literal('select'), optionLabel: optionLabelSchema }),
   z.object({ type: z.literal('comment'), text: commentTextSchema }),
   z.object({ type: z.literal('height'), height: heightSchema }),
+  z.object({ type: z.literal('picked'), anchor: artifactAnchorSchema }),
+  z.object({
+    type: z.literal('pins-resolved'),
+    attached: pinNumbersSchema,
+    detached: pinNumbersSchema,
+  }),
+  z.object({ type: z.literal('pin'), number: pinNumberSchema }),
+  z.object({ type: z.literal('key'), key: z.literal('Escape') }),
 ]);
 
 export type ArtifactEvent = z.infer<typeof artifactEventSchema>;
@@ -57,6 +118,27 @@ const frameMessageSchema = z
       type: z.literal('height'),
       height: heightSchema,
     }),
+    z.object({
+      ...frameMessageBase,
+      type: z.literal('picked'),
+      anchor: artifactAnchorSchema,
+    }),
+    z.object({
+      ...frameMessageBase,
+      type: z.literal('pins-resolved'),
+      attached: pinNumbersSchema,
+      detached: pinNumbersSchema,
+    }),
+    z.object({
+      ...frameMessageBase,
+      type: z.literal('pin'),
+      number: pinNumberSchema,
+    }),
+    z.object({
+      ...frameMessageBase,
+      type: z.literal('key'),
+      key: z.literal('Escape'),
+    }),
   ])
   .transform(({ source: _source, nonce, ...event }) => ({ nonce, event }));
 
@@ -69,6 +151,24 @@ export const artifactThemeMessageSchema = z.object({
 
 export type ArtifactThemeMessage = z.infer<typeof artifactThemeMessageSchema>;
 
+/** Turns the frame's picker mode on or off. */
+export const artifactPickerMessageSchema = z.object({
+  type: z.literal('picker'),
+  on: z.boolean(),
+});
+
+export type ArtifactPickerMessage = z.infer<typeof artifactPickerMessageSchema>;
+
+/** The comments Dash wants pinned in the frame, each with the number to draw. The frame answers with `pins-resolved`. */
+export const artifactPinsMessageSchema = z.object({
+  type: z.literal('pins'),
+  pins: z
+    .array(z.object({ number: pinNumberSchema, anchor: artifactAnchorSchema }))
+    .max(100),
+});
+
+export type ArtifactPinsMessage = z.infer<typeof artifactPinsMessageSchema>;
+
 /** The messages between Dash and an artifact's frame. */
 export interface ArtifactMessages {
   /** The event a message carries when it came from `frame` itself with `nonce` and says something Dash knows, or null. */
@@ -79,6 +179,10 @@ export interface ArtifactMessages {
   }): ArtifactEvent | null;
   /** The message that puts the frame in `preference`. */
   theme(preference: ThemePreference): ArtifactThemeMessage;
+  /** The message that turns the frame's picker mode on or off. */
+  picker(on: boolean): ArtifactPickerMessage;
+  /** The message that has the frame pin `pins`, replacing any it drew before. */
+  pins(pins: ArtifactPinsMessage['pins']): ArtifactPinsMessage;
 }
 
 /**
@@ -106,6 +210,14 @@ export class NonceArtifactMessages implements ArtifactMessages {
       theme: preference.theme,
       mode: preference.mode,
     });
+  }
+
+  picker(on: boolean): ArtifactPickerMessage {
+    return artifactPickerMessageSchema.parse({ type: 'picker', on });
+  }
+
+  pins(pins: ArtifactPinsMessage['pins']): ArtifactPinsMessage {
+    return artifactPinsMessageSchema.parse({ type: 'pins', pins });
   }
 }
 

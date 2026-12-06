@@ -38,6 +38,14 @@ func TooLarge(err error) bool {
 	return errors.As(err, &status) && status.Status == http.StatusRequestEntityTooLarge
 }
 
+// ContentMissing is true when Dash answered a mailbox batch with a 409: an
+// envelope names content it does not hold, which is no fault of the batch, so
+// the sender keeps its files and sends them again after uploading.
+func ContentMissing(err error) bool {
+	var status *StatusError
+	return errors.As(err, &status) && status.Status == http.StatusConflict
+}
+
 // RefusedAsInvalid is true when Dash answered that the request itself is wrong,
 // as opposed to being busy, down, or refusing the key.
 func RefusedAsInvalid(err error) bool {

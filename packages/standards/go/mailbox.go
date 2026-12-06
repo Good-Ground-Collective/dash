@@ -17,7 +17,8 @@ var ErrInvalidMailboxID = errors.New("invalid mailbox id")
 var (
 	unsafeStemCharacters = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 	fileIDPattern        = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-	sha256Pattern        = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	contentHashPattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	inboxFileNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.answer|\.v[0-9]+\.status|\.comment)\.json$`)
 )
 
 // MailboxRoot finds the folder all sessions' mailboxes sit in: an absolute
@@ -113,13 +114,26 @@ func ArtifactsDirectory(sessionDirectory string) string {
 	return filepath.Join(sessionDirectory, "artifacts")
 }
 
-// ArtifactFile is the content file named by this lowercase hex SHA-256.
-func ArtifactFile(sessionDirectory, sha256 string) (string, error) {
-	if !sha256Pattern.MatchString(sha256) {
-		return "", fmt.Errorf("%w: sha256 %q", ErrInvalidMailboxID, sha256)
+// ArtifactContentFile is the file holding the artifact content whose lowercase
+// hex sha256 digest this is, which the agent writes beside its outbox for
+// forwarders to upload before they send the envelope that names it.
+func ArtifactContentFile(sessionDirectory, sha256 string) (string, error) {
+	if !contentHashPattern.MatchString(sha256) {
+		return "", fmt.Errorf("%w: content hash %q", ErrInvalidMailboxID, sha256)
 	}
 
 	return filepath.Join(ArtifactsDirectory(sessionDirectory), sha256), nil
+}
+
+// InboxFile is the file Dash's message for the agent is written to, named as
+// Mission Control names it: `<questionId>.answer.json`,
+// `<artifactId>.v<version>.status.json` or `<commentId>.comment.json`.
+func InboxFile(sessionDirectory, fileName string) (string, error) {
+	if !inboxFileNamePattern.MatchString(fileName) {
+		return "", fmt.Errorf("%w: inbox file name %q", ErrInvalidMailboxID, fileName)
+	}
+
+	return filepath.Join(sessionDirectory, "inbox", fileName), nil
 }
 
 // SessionDescriptorFile is the optional session.json naming the session's role.

@@ -1,6 +1,8 @@
 import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 
+import { FramePicker } from '#support/artifacts/frame-picker.ts';
+
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const heightMessageSchema = z.object({
   type: z.literal('height'),
@@ -130,6 +132,22 @@ test('a choice the frame proposes is listed, and nothing else the frame or anoth
     'Choose Option B',
     'Choose Option B',
   ]);
+});
+
+test('turning the picker on lets a click in the cross-origin frame select an element and report its anchor', async () => {
+  const picker = new FramePicker(page);
+  await Preview.open();
+  await picker.start('Artifact a');
+
+  await Preview.frame().getByRole('button', { name: 'Choose B' }).click();
+
+  await expect
+    .poll(() => picker.anchors)
+    .toEqual([{ selector: '#choose', textSnippet: 'Choose B' }]);
+  await expect(Preview.proposals()).toHaveText([
+    'Nothing yet. Nothing is sent until you send it.',
+  ]);
+  picker.stop();
 });
 
 test('a page as tall as its viewport settles at a bounded height instead of growing', async () => {
@@ -294,4 +312,20 @@ test('a rendered heading has an id the picker can anchor to, and repeated headin
   for (const id of ids) {
     await expect(notes.locator(`#${id}`)).toHaveCount(1);
   }
+});
+
+test('the picker anchors a heading in a Markdown variant by the id the origin gave it', async () => {
+  const picker = new FramePicker(page);
+  await OriginDocument.open('notes');
+  await picker.start('Artifact notes');
+
+  await OriginDocument.frame('notes')
+    .getByRole('heading', { name: 'Risks' })
+    .first()
+    .click();
+
+  await expect
+    .poll(() => picker.anchors)
+    .toEqual([{ selector: '#risks', textSnippet: 'Risks' }]);
+  picker.stop();
 });

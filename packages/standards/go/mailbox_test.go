@@ -123,7 +123,7 @@ func TestSessionPaths(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			content, err := ArtifactFile(directory, c.SHA256)
+			content, err := ArtifactContentFile(directory, c.SHA256)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -137,7 +137,7 @@ func TestSessionPaths(t *testing.T) {
 				t.Errorf("ArtifactsDirectory(%q) = %q, want %q", directory, got, c.ArtifactsDirectory)
 			}
 			if content != c.ArtifactFile {
-				t.Errorf("ArtifactFile(%q, %q) = %q, want %q", directory, c.SHA256, content, c.ArtifactFile)
+				t.Errorf("ArtifactContentFile(%q, %q) = %q, want %q", directory, c.SHA256, content, c.ArtifactFile)
 			}
 
 			if directory != c.SessionDirectory {
@@ -179,8 +179,8 @@ func TestMailboxRefusesIDsThatCouldLeaveTheFolder(t *testing.T) {
 		if _, err := StatusFile("/state/s", id, 1); !errors.Is(err, ErrInvalidMailboxID) {
 			t.Errorf("StatusFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
 		}
-		if _, err := ArtifactFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
-			t.Errorf("ArtifactFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		if _, err := ArtifactContentFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("ArtifactContentFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
 		}
 	}
 	if _, err := StatusFile("/state/s", "a", 0); !errors.Is(err, ErrInvalidMailboxID) {
