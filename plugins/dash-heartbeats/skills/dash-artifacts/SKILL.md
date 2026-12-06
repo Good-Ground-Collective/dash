@@ -125,9 +125,12 @@ Dash writes to `<root>/<stem>/inbox/` (the same folder as above). Read each file
 Make a new version that fixes what the comment asks and name the comments it answers by their envelope `id`, which is the filename without `.comment.json`:
 
 ```sh
-dash-hooks artifact ./a.html --kind html --widths compact,wide --title "Order status layout" \
+dash-hooks artifact --kind html --widths compact,wide --title "Order status layout" \
+  --variant A="Stacked"=./a.html --variant B="Side by side"=./b.html \
   --artifact <artifactId> --addresses <commentId>,<commentId>
 ```
+
+A new version replaces the whole variant set. On a multi-variant (Choose) artifact, repeat every `--variant KEY=LABEL=FILE` with the same keys as before, or the omitted variants disappear while their options still name them. For a one-variant (Review or Comment) artifact, give the single file instead: `dash-hooks artifact ./a.html --kind html --widths compact,wide --title "Order status layout" --artifact <artifactId> --addresses <commentId>`.
 
 The new version refreshes the same card on an open question. `--artifact` keeps the `artifactId`, so the question stays valid and needs no rewrite. Use `anchor.selector` to find the element in your source.
 

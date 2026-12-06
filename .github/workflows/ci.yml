@@ -92,6 +92,21 @@ jobs:
             exit 1
           fi
 
+      - name: Check artifact kit preview
+        run: |
+          pnpm --filter @dash/artifact-origin sync-kit-preview
+          if [[ -n $(git status --porcelain -- plugins/dash-heartbeats/skills/dash-artifacts/kit) ]]; then
+            git status --short -- plugins/dash-heartbeats/skills/dash-artifacts/kit
+            git diff -- plugins/dash-heartbeats/skills/dash-artifacts/kit
+            echo "::error title=Artifact kit preview is stale::plugins/dash-heartbeats/skills/dash-artifacts/kit does not match the artifact origin build. Run 'pnpm --filter @dash/artifact-origin sync-kit-preview' and commit the result."
+            exit 1
+          fi
+
+      - name: Test artifact authoring skill example
+        run: |
+          pnpm turbo run build --filter=@good-ground-collective/agentic-communication-standards
+          pnpm --filter @dash/mission-control exec vitest run src/artifacts/__tests__/module.integration.test.ts
+
       - name: Verify affected packages
         if: github.event_name == 'pull_request'
         run: pnpm turbo run lint typecheck test build --affected

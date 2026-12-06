@@ -8,4 +8,4 @@ Both files are generated from the artifact origin's build and must not be edited
 pnpm --filter @dash/artifact-origin sync-kit-preview
 ```
 
-A test in `apps/artifact-origin` fails when they differ from what the build produces.
+A test in `apps/artifact-origin` and the `Check artifact kit preview` step in CI fail when they differ from what the build produces.
