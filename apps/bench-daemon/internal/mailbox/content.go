@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -24,6 +25,8 @@ const (
 	maxArtifactVersion  = 999
 	statusMessageLength = 500
 )
+
+var contentHashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // HasContentFunc asks Dash whether it already holds the content with this
 // sha256. dash.ErrKeyRejected means Dash refuses the key.
@@ -157,6 +160,11 @@ func (f *Forwarder) prepareContent(ctx context.Context, batch []envelopeFile) ([
 // answers the first reason any of it can never be sent.
 func (f *Forwarder) ensureContent(ctx context.Context, session string, artifact artifactEnvelope) (*contentRefusal, error) {
 	for _, ref := range artifact.contents {
+		// An invalid hash is never sent to Dash's content routes or confirmed.
+		// The envelope stays in the batch, and Dash judges it and answers it invalid.
+		if !contentHashPattern.MatchString(ref.sha256) {
+			continue
+		}
 		if f.confirmed.holds(ref.sha256) {
 			continue
 		}

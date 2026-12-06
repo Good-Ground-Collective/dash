@@ -22,10 +22,11 @@ type ReceivedUpload struct {
 
 // artifactStore is what the fake Dash holds of the artifact content uploaded to it.
 type artifactStore struct {
-	mu      sync.Mutex
-	held    map[string]bool
-	uploads []ReceivedUpload
-	heads   []string
+	mu       sync.Mutex
+	held     map[string]bool
+	withheld map[string]bool
+	uploads  []ReceivedUpload
+	heads    []string
 
 	outage        bool
 	uploadStatus  int
@@ -81,6 +82,18 @@ func (s *Server) ForgetArtifacts() {
 	s.artifacts.held = nil
 }
 
+// WithholdArtifact makes the mailbox route answer 409 for any batch that names
+// content with this sha256, even when it was uploaded, as it does for content
+// Mission Control lost. The upload and HEAD routes behave as usual.
+func (s *Server) WithholdArtifact(sha256 string) {
+	s.artifacts.mu.Lock()
+	defer s.artifacts.mu.Unlock()
+	if s.artifacts.withheld == nil {
+		s.artifacts.withheld = map[string]bool{}
+	}
+	s.artifacts.withheld[sha256] = true
+}
+
 // SetArtifactOutage makes the artifact routes answer 503 while on.
 func (s *Server) SetArtifactOutage(on bool) {
 	s.artifacts.mu.Lock()
@@ -113,7 +126,7 @@ func (a *artifactStore) missing(hashes []string) []string {
 	defer a.mu.Unlock()
 	var missing []string
 	for _, sha := range hashes {
-		if !a.held[sha] && !slices.Contains(missing, sha) {
+		if (!a.held[sha] || a.withheld[sha]) && !slices.Contains(missing, sha) {
 			missing = append(missing, sha)
 		}
 	}

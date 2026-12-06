@@ -295,7 +295,12 @@ exactly as the hooks' relay does, so either can take over from the other.
   `<artifactId>.v<version>.status.json`, deletes the envelope and sends the rest.
   A refused key behaves as it does for the mailbox; a network error, a 5xx, or a
   `409` from the mailbox (content it was told Dash holds is gone, so the confirmed
-  hashes are forgotten) keeps every file and retries. Uploads use their own client
+  hashes are forgotten) keeps every file and retries. A `409` for a batch of
+  several envelopes sends them again one at a time, so the envelopes that get
+  through are delivered and deleted; one that still gets a `409` on its own keeps
+  its file, and the daemon backs off and retries it after the rest. A content hash
+  that is not 64 lowercase hex characters is never sent to Dash's content routes;
+  the envelope is posted with the batch and Dash refuses it. Uploads use their own client
   with a 60 second timeout; every other request keeps the 30 second one. A content
   file is deleted with the last envelope in its session that names it, and the
   hooks' seven-day pruning of session folders removes any that is left.

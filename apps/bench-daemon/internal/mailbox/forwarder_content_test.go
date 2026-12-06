@@ -362,3 +362,71 @@ func TestForwarderKeepsContentWhileAnotherEnvelopeInTheSessionStillNamesIt(t *te
 		t.Errorf("%d envelope files remain, want only the last", got)
 	}
 }
+
+func TestForwarderSendsTheRestOneByOneWhenOneEnvelopesContentNeverArrives(t *testing.T) {
+	r := newRig(t)
+	good := r.writeContent(t, "s1", "# good")
+	bad := r.writeContent(t, "s1", "# bad")
+	r.server.WithholdArtifact(bad)
+	first := r.write(t, "s1", "a-1.json", artifactEnvelope("a-1", artifactOne, 1, "s1", good))
+	stuck := r.write(t, "s1", "a-2.json", artifactEnvelope("a-2", artifactTwo, 1, "s1", bad))
+	last := r.writeQuestion(t, "s1", "q-3")
+	r.start(t, r.contentForwarder())
+
+	waitFor(t, "the envelopes around the stuck one to be deleted", func() bool { return !fileExists(first) && !fileExists(last) })
+	waitFor(t, "the stuck envelope to be tried again", func() bool { return r.server.MailboxConflicts() >= 3 })
+
+	if !fileExists(stuck) {
+		t.Error("the envelope whose content never arrived was deleted, want it kept")
+	}
+	if diff := cmp.Diff([]string{"a-1"}, r.server.MailboxArtifacts()); diff != "" {
+		t.Errorf("stored artifacts (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]string{"q-3"}, r.server.MailboxQuestions()); diff != "" {
+		t.Errorf("stored questions (-want +got):\n%s", diff)
+	}
+	if fileExists(r.contentFile("s1", good)) {
+		t.Error("the delivered envelope's content is still there")
+	}
+	if !fileExists(r.contentFile("s1", bad)) {
+		t.Error("the stuck envelope's content was deleted, want it kept for the retry")
+	}
+}
+
+func TestForwarderLeavesAnInvalidContentHashToDashAndSendsTheBatch(t *testing.T) {
+	r := newRig(t)
+	good := r.writeContent(t, "s1", "# good")
+	cases := []string{"", "not-a-hash", strings.ToUpper(good)}
+	var files []string
+	for i, sha := range cases {
+		name := fmt.Sprintf("a-%d", i)
+		files = append(files, r.write(t, "s1", name+".json", artifactEnvelope(name, artifactOne, i+1, "s1", sha)))
+	}
+	valid := r.write(t, "s1", "b-1.json", artifactEnvelope("b-1", artifactTwo, 1, "s1", good))
+	r.start(t, r.contentForwarder())
+
+	waitFor(t, "every envelope to be deleted", func() bool {
+		for _, file := range append(files, valid) {
+			if fileExists(file) {
+				return false
+			}
+		}
+		return true
+	})
+
+	if diff := cmp.Diff([]string{good}, r.server.ArtifactHeads()); diff != "" {
+		t.Errorf("heads (-want +got):\n%s", diff)
+	}
+	if got := r.server.ArtifactUploads(); len(got) != 1 || got[0].SHA256 != good {
+		t.Errorf("uploads = %+v, want only the valid content", got)
+	}
+	if diff := cmp.Diff([]string{"b-1"}, r.server.MailboxArtifacts()); diff != "" {
+		t.Errorf("stored artifacts (-want +got):\n%s", diff)
+	}
+	if got := r.server.MailboxConflicts(); got != 0 {
+		t.Errorf("%d batches answered 409, want an invalid hash left to Dash's validation", got)
+	}
+	if got := r.server.MailboxDeliveries(); got != 4 {
+		t.Errorf("Dash received %d envelopes, want all 4 posted in the batch", got)
+	}
+}

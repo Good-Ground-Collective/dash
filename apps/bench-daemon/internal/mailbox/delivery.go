@@ -103,23 +103,42 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 // deliver sends one batch and deletes the files Dash answered for, logging
 // the envelopes it refused. When Dash says the batch is too large it sends the
 // envelopes one at a time, and sets aside one that is too large on its own, so
-// the envelopes batched with it are not held up.
+// the envelopes batched with it are not held up. When Dash answers 409 for the
+// batch, because one envelope needs content that never arrived, it also sends
+// them one at a time: the envelopes that get through are deleted, the one that
+// still gets 409 keeps its file, and the error is returned only after the last
+// envelope so the next pass tries the kept one again.
 func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
 	err := f.deliverBatch(ctx, batch)
-	if !dash.TooLarge(err) {
-		return err
-	}
-	if len(batch) == 1 {
-		f.setAside(batch[0].path, err, ignored)
-		return nil
-	}
-
-	for _, file := range batch {
-		if err := f.deliver(ctx, []envelopeFile{file}, ignored); err != nil {
-			return err
+	switch {
+	case dash.TooLarge(err):
+		if len(batch) == 1 {
+			f.setAside(batch[0].path, err, ignored)
+			return nil
 		}
+		for _, file := range batch {
+			if err := f.deliver(ctx, []envelopeFile{file}, ignored); err != nil {
+				return err
+			}
+		}
+		return nil
+	case dash.ContentMissing(err) && len(batch) > 1:
+		var kept error
+		for _, file := range batch {
+			err := f.deliver(ctx, []envelopeFile{file}, ignored)
+			switch {
+			case err == nil:
+			case dash.ContentMissing(err):
+				if kept == nil {
+					kept = err
+				}
+			default:
+				return err
+			}
+		}
+		return kept
 	}
-	return nil
+	return err
 }
 
 // deliverBatch uploads the content the batch's artifacts name, sends the batch
