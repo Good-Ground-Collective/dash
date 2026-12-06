@@ -23,7 +23,7 @@ const productionEnv = {
   ...baseEnv,
   ...WebPushEnvironmentValues.environment(),
   NODE_ENV: 'production',
-  BETTER_AUTH_URL: 'https://api.dash.doublel.studio',
+  BETTER_AUTH_URL: 'https://dash.doublel.studio/mc',
 };
 const developmentEnv = {
   ...baseEnv,
