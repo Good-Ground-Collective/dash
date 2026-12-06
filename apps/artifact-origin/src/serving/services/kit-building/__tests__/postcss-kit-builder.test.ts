@@ -40,7 +40,10 @@ const fixture = `
 
 describe('PostcssKitBuilder', () => {
   it('keeps each theme’s token blocks and leaves out everything that styles Dash’s pages', () => {
-    const kit = new PostcssKitBuilder().build({ themeFiles: [fixture] });
+    const kit = new PostcssKitBuilder().build({
+      themeFiles: [fixture],
+      proseCss: '',
+    });
 
     expect(kit).toContain("[data-theme='alpha'] {");
     expect(kit).toContain("[data-theme='alpha'][data-mode='dark'] {");
@@ -52,7 +55,10 @@ describe('PostcssKitBuilder', () => {
   });
 
   it('keeps only the system fallbacks of a font token, so nothing is loaded', () => {
-    const kit = new PostcssKitBuilder().build({ themeFiles: [fixture] });
+    const kit = new PostcssKitBuilder().build({
+      themeFiles: [fixture],
+      proseCss: '',
+    });
 
     expect(kit).toContain('--font-body: ui-sans-serif, system-ui, sans-serif;');
     expect(kit).toContain('--font-display: var(--font-body);');
@@ -64,7 +70,7 @@ describe('PostcssKitBuilder', () => {
       readFileSync(new URL(name, themeDirectory), 'utf8'),
     );
 
-    const kit = new PostcssKitBuilder().build({ themeFiles });
+    const kit = new PostcssKitBuilder().build({ themeFiles, proseCss: '' });
 
     for (const selector of [
       "[data-theme='disciplined'] {",
@@ -79,5 +85,41 @@ describe('PostcssKitBuilder', () => {
     }
     expect(kit).not.toMatch(/url\(|@import|@font-face|Variable|DM Mono/u);
     expect(kit).not.toMatch(/^\s*(?:h1|\.|:root)/mu);
+  });
+});
+
+describe('PostcssKitBuilder prose styles', () => {
+  it('puts the prose styles after the tokens, as written', () => {
+    const prose = '.dash-prose h1 { font-size: var(--font-size-xl); }';
+
+    const kit = new PostcssKitBuilder().build({
+      themeFiles: [fixture],
+      proseCss: prose,
+    });
+
+    expect(kit.indexOf(prose)).toBeGreaterThan(
+      kit.indexOf("[data-mode='dark']"),
+    );
+  });
+
+  it('has prose styles that use only tokens every theme defines', () => {
+    const themeFiles = ['disciplined.css', 'characters.css'].map((name) =>
+      readFileSync(new URL(name, themeDirectory), 'utf8'),
+    );
+    const proseCss = readFileSync(
+      new URL('../../../resources/prose/prose.css', import.meta.url),
+      'utf8',
+    );
+    const kit = new PostcssKitBuilder().build({ themeFiles, proseCss: '' });
+
+    const used = [...proseCss.matchAll(/var\((--[\w-]+)\)/gu)].map(
+      (match) => match[1],
+    );
+
+    expect(used.length).toBeGreaterThan(10);
+    for (const token of new Set(used)) {
+      expect(kit).toContain(`${token}:`);
+    }
+    expect(proseCss).not.toMatch(/#[\da-f]{3,8}\b|\brgb\(|\bhsl\(/iu);
   });
 });

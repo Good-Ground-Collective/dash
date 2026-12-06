@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
 import type { FrameQuery } from '#src/serving/contracts/frame-request.ts';
+import type { DiagramLibrary } from '#src/serving/services/diagram-library/diagram-library.ts';
+import type { DocumentRuntime } from '#src/serving/services/document-runtime/document-runtime.ts';
 import type { FrameBridge } from '#src/serving/services/frame-bridge/frame-bridge.ts';
 import type { FrameWrapper } from '#src/serving/services/frame-wrapping/frame-wrapper.ts';
 import { HtmlHeadInjection } from '#src/serving/services/frame-wrapping/html-head-injection.ts';
+import type { MarkdownRenderer } from '#src/serving/services/markdown-rendering/markdown-renderer.ts';
 
 const kitFrameWrapperPropsSchema = z.object({
   kitCss: z
@@ -14,17 +17,26 @@ const kitFrameWrapperPropsSchema = z.object({
     })
     .describe('The kit, `dash-artifact.css`, inlined into every frame.'),
   bridge: z.custom<FrameBridge>(),
+  markdown: z.custom<MarkdownRenderer>(),
+  runtime: z.custom<DocumentRuntime>(),
+  diagrams: z.custom<DiagramLibrary>(),
 });
 
-/** Inlines the kit stylesheet and the bridge script, which are Dash's own, ahead of anything the artifact brings. */
+/** Inlines the kit stylesheet and the bridge script, which are Dash's own, ahead of anything the artifact brings. Markdown and Mermaid arrive as pages Dash writes: the text is converted here, on the origin, and drawn by Dash's own scripts, so untrusted text never reaches Dash's pages. */
 export class KitFrameWrapper implements FrameWrapper {
   private readonly kitCss: string;
   private readonly bridge: FrameBridge;
+  private readonly markdownRenderer: MarkdownRenderer;
+  private readonly runtime: DocumentRuntime;
+  private readonly diagrams: DiagramLibrary;
 
   constructor(props: z.input<typeof kitFrameWrapperPropsSchema>) {
     const parsed = kitFrameWrapperPropsSchema.parse(props);
     this.kitCss = parsed.kitCss;
     this.bridge = parsed.bridge;
+    this.markdownRenderer = parsed.markdown;
+    this.runtime = parsed.runtime;
+    this.diagrams = parsed.diagrams;
   }
 
   html(props: { html: string; frame: FrameQuery }): string {
@@ -32,6 +44,24 @@ export class KitFrameWrapper implements FrameWrapper {
       html: props.html,
       attributes: KitFrameWrapper.attributes(props.frame),
       prelude: this.prelude(props.frame),
+    });
+  }
+
+  markdown(props: { markdown: string; frame: FrameQuery }): string {
+    const rendered = this.markdownRenderer.render({ markdown: props.markdown });
+    return this.document({
+      frame: props.frame,
+      body: `<main class="dash-prose">${rendered.html}</main>`,
+      withDiagrams: rendered.hasDiagrams,
+    });
+  }
+
+  mermaid(props: { diagram: string; frame: FrameQuery }): string {
+    const source = KitFrameWrapper.escapeText(props.diagram);
+    return this.document({
+      frame: props.frame,
+      body: `<main class="dash-prose dash-diagram-page"><figure class="dash-diagram"><pre class="mermaid">${source}</pre></figure></main>`,
+      withDiagrams: true,
     });
   }
 
@@ -51,6 +81,24 @@ export class KitFrameWrapper implements FrameWrapper {
     ].join('');
   }
 
+  private document(props: {
+    frame: FrameQuery;
+    body: string;
+    withDiagrams: boolean;
+  }): string {
+    const library = props.withDiagrams ? this.diagrams.markup() : '';
+    return [
+      '<!doctype html>',
+      `<html lang="en" ${KitFrameWrapper.attributes(props.frame)}>`,
+      '<head><meta charset="utf-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+      `${this.prelude(props.frame)}</head>`,
+      `<body class="dash-document">${props.body}${library}`,
+      `<script>${this.runtime.script()}</script></body>`,
+      '</html>',
+    ].join('');
+  }
+
   private prelude(frame: FrameQuery): string {
     return `<style>${this.kitCss}</style><script>${this.bridge.script({ nonce: frame.nonce })}</script>`;
   }
@@ -58,5 +106,12 @@ export class KitFrameWrapper implements FrameWrapper {
   private static attributes(frame: FrameQuery): string {
     const width = frame.width === null ? '' : ` data-width="${frame.width}"`;
     return `data-theme="${frame.theme}" data-mode="${frame.mode}"${width}`;
+  }
+
+  private static escapeText(text: string): string {
+    return text
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
   }
 }
