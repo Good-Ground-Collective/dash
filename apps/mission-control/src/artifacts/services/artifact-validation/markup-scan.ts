@@ -15,6 +15,8 @@ const urlAttributes = ['src', 'poster', 'background'] as const;
 const navigationElements = ['a', 'area'];
 const animationElements = ['set', 'animate'];
 const animatedValueAttributes = ['to', 'from', 'by', 'values'] as const;
+const stylesheetInstruction = /^\?xml-stylesheet\b/i;
+const instructionHref = /\bhref\s*=\s*(["'])(.*?)\1/is;
 
 /** Reads HTML or SVG with a tolerant tokenizer, never running it, and reports what a browser could load or run from it. */
 export class MarkupScan {
@@ -39,6 +41,12 @@ export class MarkupScan {
           openStyles.pop();
         }
       },
+      onprocessinginstruction: (_name, data) => {
+        MarkupScan.readInstruction(data, findings);
+      },
+      oncomment: (data) => {
+        MarkupScan.readInstruction(data, findings);
+      },
       ontext: (text) => {
         if (openStyles.length > 0) {
           MarkupScan.addExternal(findings, ExternalReferences.inCss(text));
@@ -48,6 +56,13 @@ export class MarkupScan {
     parser.write(markup);
     parser.end();
     return findings;
+  }
+
+  /** Collects the stylesheet an `<?xml-stylesheet?>` instruction names, which an SVG document loads. The tokenizer reads one as a comment outside XML mode, so both arrive here. */
+  private static readInstruction(data: string, findings: MarkupFindings): void {
+    if (stylesheetInstruction.test(data)) {
+      MarkupScan.addExternal(findings, [instructionHref.exec(data)?.[2] ?? '']);
+    }
   }
 
   private static localName(name: string): string {
@@ -97,6 +112,7 @@ export class MarkupScan {
     const { name, attribute, value, findings } = props;
     if (
       urlAttributes.some((candidate) => candidate === attribute) ||
+      attribute === 'xml:base' ||
       (attribute === 'data' && name === 'object') ||
       (MarkupScan.localName(attribute) === 'href' &&
         !navigationElements.includes(MarkupScan.localName(name)))

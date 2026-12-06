@@ -168,3 +168,25 @@ describe('MarkupScan of the same names and functions that stay inside', () => {
     expect(scripts('<a href="https://example.com">x</a>')).toBe(false);
   });
 });
+
+describe('MarkupScan of SVG documents', () => {
+  it('collects the stylesheet an SVG names in a processing instruction', () => {
+    const found = MarkupScan.scan(
+      '<?xml-stylesheet type="text/css" href="https://example.com/style.css"?><svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>',
+    );
+    const inline = MarkupScan.scan(
+      '<?xml-stylesheet type="text/css" href="data:text/css,rect{}"?><svg><rect/></svg>',
+    );
+
+    expect(found.externalReferences).toEqual(['https://example.com/style.css']);
+    expect(inline.externalReferences).toEqual([]);
+  });
+
+  it('collects an external xml:base, which every relative URL under it resolves against', () => {
+    const found = MarkupScan.scan(
+      '<svg xmlns="http://www.w3.org/2000/svg" xml:base="https://example.com/"><image href="image.png"/></svg>',
+    );
+
+    expect(found.externalReferences).toEqual(['https://example.com/']);
+  });
+});
