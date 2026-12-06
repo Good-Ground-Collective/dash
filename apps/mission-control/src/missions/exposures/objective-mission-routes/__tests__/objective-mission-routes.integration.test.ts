@@ -1,0 +1,167 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  missionIds,
+  MissionStatusFixtures,
+} from '#src/missions/__tests__/support/mission-status-fixtures.ts';
+import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
+
+let served: MissionsHarness;
+
+beforeEach(async () => {
+  served = await MissionsHarness.start();
+});
+
+afterEach(async () => {
+  await served.stop();
+});
+
+const widgetsEpic = {
+  nodeId: 'epicNode',
+  url: 'https://github.com/example/widgets/issues/662',
+};
+
+describe('GET /objectives/:id/mission access', () => {
+  it('answers 401 without a session', async () => {
+    const response = await served.objectiveMission({
+      id: 'epicNode',
+      cookie: null,
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('answers 404 for an objective the person has not got', async () => {
+    const response = await served.objectiveMission({ id: 'unknownNode' });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('answers 404 for an objective another person’s connection read', async () => {
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [widgetsEpic],
+      connectedBy: missionIds.grace,
+    });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('GET /objectives/:id/mission no snapshot', () => {
+  it('answers null when no snapshot matches', async () => {
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [
+        {
+          ...widgetsEpic,
+          url: 'https://github.com/example/widgets/issues/700',
+        },
+      ],
+    });
+    await served.keepStatus({ changes: { repository: 'example/widgets' } });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response).toEqual({ statusCode: 200, body: { mission: null } });
+  });
+
+  it('answers null for a snapshot another person owns', async () => {
+    await served.trackObjectives({ provider: 'github', epics: [widgetsEpic] });
+    await served.keepStatus({ ownerUserId: missionIds.grace });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body).toEqual({ mission: null });
+  });
+});
+
+describe('GET /objectives/:id/mission matching', () => {
+  it('answers the snapshot of a GitHub epic in its repository', async () => {
+    await served.trackObjectives({ provider: 'github', epics: [widgetsEpic] });
+    const report = await served.keepStatus({
+      changes: { repository: 'example/widgets' },
+    });
+    await served.keepStatus({ changes: { repository: 'example/gadgets' } });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response).toEqual({
+      statusCode: 200,
+      body: {
+        mission: {
+          sessionId: MissionStatusFixtures.SESSION,
+          harness: 'claude-code',
+          repository: 'example/widgets',
+          reportedAt: '2026-12-05T10:00:00.000Z',
+          status: report.payload.status,
+          stop: null,
+        },
+      },
+    });
+  });
+
+  it('answers the newest snapshot of a GitHub Project among its owner’s repositories', async () => {
+    await served.trackObjectives({
+      provider: 'github',
+      initiatives: [
+        {
+          nodeId: 'projectNode',
+          url: 'https://github.com/orgs/example/projects/4',
+        },
+      ],
+    });
+    const project = { scopeId: '4', scopeKind: 'initiative' } as const;
+    await served.keepStatus({
+      changes: { ...project, repository: 'example/widgets' },
+    });
+    await served.keepStatus({
+      changes: {
+        ...project,
+        repository: 'example/gadgets',
+        emittedAt: '2026-12-05T11:00:00Z',
+      },
+    });
+    await served.keepStatus({
+      changes: {
+        ...project,
+        repository: 'other/widgets',
+        emittedAt: '2026-12-05T12:00:00Z',
+      },
+    });
+
+    const response = await served.objectiveMission({ id: 'projectNode' });
+
+    expect(response.body).toMatchObject({
+      mission: { repository: 'example/gadgets' },
+    });
+  });
+});
+
+describe('GET /objectives/:id/mission Jira matching', () => {
+  it('answers the snapshot of a Jira epic and a Jira idea by key', async () => {
+    await served.trackObjectives({
+      provider: 'jira',
+      initiatives: [
+        { nodeId: '10001', url: 'https://acme.atlassian.net/browse/IDEA-1' },
+      ],
+      epics: [
+        { nodeId: '10011', url: 'https://acme.atlassian.net/browse/DL-11' },
+      ],
+    });
+    await served.keepStatus({
+      changes: { repository: null, scopeId: 'DL-11' },
+    });
+    await served.keepStatus({
+      changes: { repository: null, scopeId: 'IDEA-1', scopeKind: 'initiative' },
+    });
+
+    const epic = await served.objectiveMission({ id: '10011' });
+    const idea = await served.objectiveMission({ id: '10001' });
+
+    expect(epic.body).toMatchObject({ mission: { repository: null } });
+    expect(idea.body).toMatchObject({ mission: { repository: null } });
+  });
+});

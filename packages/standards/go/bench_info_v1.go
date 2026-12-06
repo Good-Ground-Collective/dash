@@ -56,6 +56,9 @@ type BenchInfoV1PayloadCpu struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchInfoV1PayloadCpu) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadCpu, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -98,6 +101,9 @@ type BenchInfoV1PayloadOs struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchInfoV1PayloadOs) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadOs, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -131,6 +137,9 @@ func (j *BenchInfoV1PayloadOs) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchInfoV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

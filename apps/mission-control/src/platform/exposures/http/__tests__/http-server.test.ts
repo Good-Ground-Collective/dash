@@ -6,6 +6,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import { UndeclaredWriteRouteError } from '#src/platform/errors.ts';
 import { CapturedLog } from '#src/platform/exposures/http/__tests__/support/captured-log.ts';
+import { ImportedModules } from '#src/platform/exposures/http/__tests__/support/imported-modules.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
 describe('HttpServer', () => {
@@ -243,5 +244,31 @@ describe('HttpServer routes that need no origin', () => {
     const response = await app.inject({ method: 'POST', url: '/hook' });
 
     expect(response.statusCode).toBe(200);
+  });
+});
+
+/** Modules `main.ts` builds that the inventory does not name: `PlatformModule` serves no HTTP surface of its own, and the inventory's `ServiceAccountHarness` stands in for `AuthModule` over Better Auth's memory adapter. */
+const notBuiltByInventory: ReadonlySet<string> = new Set([
+  'PlatformModule',
+  'AuthModule',
+]);
+
+describe('the route inventory behind the write sweeps', () => {
+  it('builds every module main.ts builds', () => {
+    const served = ImportedModules.of(
+      new URL('../../../../main.ts', import.meta.url),
+    );
+    const inventoried = ImportedModules.of(
+      new URL('./support/mission-control-http-modules.ts', import.meta.url),
+    );
+
+    const missing = [...served].filter(
+      (name) => !inventoried.has(name) && !notBuiltByInventory.has(name),
+    );
+
+    expect(
+      missing,
+      `main.ts builds modules that MissionControlHttpModules does not: ${missing.join(', ')}`,
+    ).toEqual([]);
   });
 });

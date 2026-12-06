@@ -89,6 +89,9 @@ type ArtifactCommentV1PayloadAnchorBox struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *ArtifactCommentV1PayloadAnchorBox) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactCommentV1PayloadAnchorBox, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -140,6 +143,9 @@ func (j *ArtifactCommentV1PayloadAnchorBox) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *ArtifactCommentV1PayloadAnchor) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactCommentV1PayloadAnchor, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -188,6 +194,9 @@ type ArtifactCommentV1PayloadAuthor struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *ArtifactCommentV1PayloadAuthor) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactCommentV1PayloadAuthor, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -212,6 +221,9 @@ func (j *ArtifactCommentV1PayloadAuthor) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *ArtifactCommentV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactCommentV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

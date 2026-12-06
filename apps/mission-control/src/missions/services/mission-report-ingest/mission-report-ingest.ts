@@ -1,4 +1,3 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -10,17 +9,13 @@ import type {
   MissionReport,
   MissionReportResult,
 } from '#src/missions/contracts/mission-report.ts';
-import type { MissionStatusRecord } from '#src/missions/contracts/mission-status-record.ts';
-import {
-  missionUpdatedEventSchema,
-  missionUpdatedEventType,
-} from '#src/missions/contracts/missions-live-events.ts';
 import {
   MissionOwnerNotFoundError,
   MissionScopeMismatchError,
   MissionStatusVersionUnsupportedError,
 } from '#src/missions/errors.ts';
 import type { MissionStatusRepository } from '#src/missions/repositories/mission-statuses/mission-status-repository.ts';
+import { MissionUpdates } from '#src/missions/services/mission-updates/mission-updates.ts';
 
 const publishingMissionReportIngestPropsSchema = z.object({
   statuses: z.custom<Pick<MissionStatusRepository, 'upsert'>>(),
@@ -41,13 +36,13 @@ export interface MissionReportIngest {
 export class PublishingMissionReportIngest implements MissionReportIngest {
   private readonly statuses: Pick<MissionStatusRepository, 'upsert'>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
-  private readonly liveEvents: LiveEvents;
+  private readonly updates: MissionUpdates;
 
   constructor(props: z.input<typeof publishingMissionReportIngestPropsSchema>) {
     const parsed = publishingMissionReportIngestPropsSchema.parse(props);
     this.statuses = parsed.statuses;
     this.principals = parsed.principals;
-    this.liveEvents = parsed.liveEvents;
+    this.updates = new MissionUpdates({ liveEvents: parsed.liveEvents });
   }
 
   async ingest(props: {
@@ -74,26 +69,15 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
       return { outcome: 'unchanged' };
     }
 
-    this.announce(stored.status);
+    const { status } = stored;
+    this.updates.announce({
+      userId: status.ownerUserId,
+      repository: status.repository,
+      scopeKind: status.scopeKind,
+      scopeId: status.scopeId,
+      what: 'a committed mission status',
+    });
     return { outcome: 'stored' };
-  }
-
-  private announce(status: MissionStatusRecord): void {
-    try {
-      this.liveEvents.publish({
-        type: missionUpdatedEventType,
-        audience: { kind: 'person', userId: status.ownerUserId },
-        data: missionUpdatedEventSchema.parse({
-          repository: status.repository,
-          kind: status.scopeKind,
-          id: status.scopeId,
-        }),
-      });
-    } catch (error) {
-      DBOS.logger.warn(
-        `Could not announce a committed mission status: ${String(error)}`,
-      );
-    }
   }
 
   private static supported(report: MissionReport): MissionStatus {

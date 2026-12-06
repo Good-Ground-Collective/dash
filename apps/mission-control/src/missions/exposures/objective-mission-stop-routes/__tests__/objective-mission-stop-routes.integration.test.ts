@@ -1,0 +1,147 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import {
+  missionIds,
+  MissionStatusFixtures,
+} from '#src/missions/__tests__/support/mission-status-fixtures.ts';
+import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
+
+let served: MissionsHarness;
+let benchKey: string;
+
+beforeEach(async () => {
+  served = await MissionsHarness.start();
+  benchKey = await served.keyFor(bench);
+  await served.trackObjectives({
+    provider: 'github',
+    epics: [
+      {
+        nodeId: 'epicNode',
+        url: 'https://github.com/example/widgets/issues/662',
+      },
+    ],
+  });
+});
+
+afterEach(async () => {
+  await served.stop();
+});
+
+describe('POST /objectives/:id/mission/stop access', () => {
+  it('answers 401 without a session', async () => {
+    await served.reportMission({ authorization: benchKey });
+
+    const response = await served.requestStop({ id: 'epicNode', cookie: null });
+
+    expect(response.statusCode).toBe(401);
+    expect(served.stops.all()).toEqual([]);
+  });
+
+  it('answers 403 from an origin that is not Dash’s', async () => {
+    await served.reportMission({ authorization: benchKey });
+
+    const response = await served.requestStop({
+      id: 'epicNode',
+      headers: { origin: 'https://elsewhere.example' },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(served.stops.all()).toEqual([]);
+  });
+
+  it('answers 404 for an objective the person has not got', async () => {
+    const response = await served.requestStop({ id: 'unknownNode' });
+
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('POST /objectives/:id/mission/stop refusals', () => {
+  it('answers 404 when no mission has reported over the objective', async () => {
+    await served.keepStatus({ ownerUserId: missionIds.grace });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body).toMatchObject({ code: 'MISSION_NOT_FOUND' });
+    expect(served.stops.all()).toEqual([]);
+  });
+
+  it('answers 409 when the mission is complete', async () => {
+    await served.reportMission({ authorization: benchKey, complete: true });
+    const reported = served.eventsOf('mission.updated').length;
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body).toMatchObject({ code: 'MISSION_COMPLETE' });
+    expect(served.stops.all()).toEqual([]);
+    expect(served.eventsOf('mission.updated')).toHaveLength(reported);
+  });
+});
+
+describe('POST /objectives/:id/mission/stop queuing', () => {
+  it('queues one agent.stop for the session, addressed to the reporting key, and announces it', async () => {
+    await served.reportMission({ authorization: benchKey });
+    const reported = served.eventsOf('mission.updated').length;
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    const [stop] = served.stops.all();
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response)).toEqual({
+      id: stop?.id,
+      requestedAt: stop?.requestedAt.toISOString(),
+    });
+    expect(stop).toMatchObject({
+      sessionId: MissionStatusFixtures.SESSION,
+      requestedByUserId: served.ownerId(),
+      repository: 'example/widgets',
+      scopeKind: 'epic',
+      scopeId: '662',
+      deliveredAt: null,
+      message: {
+        schemaVersion: '1.0',
+        kind: 'agent.stop',
+        id: stop?.id,
+        payload: { sessionId: MissionStatusFixtures.SESSION },
+      },
+    });
+    expect(served.eventsOf('mission.updated').slice(reported)).toEqual([
+      {
+        type: 'mission.updated',
+        audience: { kind: 'person', userId: served.ownerId() },
+        data: { repository: 'example/widgets', kind: 'epic', id: '662' },
+      },
+    ]);
+  });
+
+  it('answers the pending stop to a second request without queuing or announcing another', async () => {
+    await served.reportMission({ authorization: benchKey });
+    const first = await served.requestStop({ id: 'epicNode' });
+    const announced = served.eventsOf('mission.updated').length;
+
+    const second = await served.requestStop({ id: 'epicNode' });
+
+    expect(second).toEqual(first);
+    expect(served.stops.all()).toHaveLength(1);
+    expect(served.eventsOf('mission.updated')).toHaveLength(announced);
+  });
+
+  it('shows the pending stop on the mission read', async () => {
+    await served.reportMission({ authorization: benchKey });
+    const requested = await served.requestStop({ id: 'epicNode' });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body).toMatchObject({
+      mission: {
+        stop: {
+          requestedAt: MissionsHarness.stopOf(requested).requestedAt,
+          deliveredAt: null,
+        },
+      },
+    });
+  });
+});

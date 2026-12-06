@@ -15,16 +15,18 @@ export const missionIds = {
 export class MissionStatusFixtures {
   static readonly SESSION = '3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b';
 
-  /** An epic snapshot for `example/widgets` epic 662, emitted at `emittedAt`. */
+  /** A snapshot for `example/widgets` epic 662, emitted at `emittedAt`, unless `changes` name another repository, scope or time. */
   static message(
     changes: {
       emittedAt?: string;
       repository?: string | null;
       scopeId?: string;
+      scopeKind?: 'epic' | 'initiative';
       title?: string;
     } = {},
   ): MissionStatus {
     const scopeId = changes.scopeId ?? '662';
+    const scopeKind = changes.scopeKind ?? 'epic';
     const repository =
       changes.repository === null
         ? {}
@@ -38,11 +40,11 @@ export class MissionStatusFixtures {
         sessionId: MissionStatusFixtures.SESSION,
         harness: 'claude-code',
         ...repository,
-        scope: { kind: 'epic', id: scopeId },
+        scope: { kind: scopeKind, id: scopeId },
         status: {
           v: 1,
           scope: {
-            kind: 'epic',
+            kind: scopeKind,
             id: scopeId,
             title: changes.title ?? 'Mission Control',
           },

@@ -129,6 +129,9 @@ func (j *ArtifactStatusV1PayloadProblemsElemWidth) UnmarshalJSON(value []byte) e
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *ArtifactStatusV1PayloadProblemsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactStatusV1PayloadProblemsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -186,6 +189,9 @@ func (j *ArtifactStatusV1PayloadState) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *ArtifactStatusV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactStatusV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

@@ -4,6 +4,7 @@ import type { MissionStatus } from '@good-ground-collective/agentic-communicatio
 
 import type {
   MissionStatusKey,
+  MissionStatusLookup,
   MissionStatusRecord,
   MissionStatusUpsertResult,
 } from '#src/missions/contracts/mission-status-record.ts';
@@ -51,6 +52,28 @@ export class InMemoryMissionStatuses implements MissionStatusRepository {
   async find(key: MissionStatusKey): Promise<MissionStatusRecord | null> {
     const status = this.stored.get(InMemoryMissionStatuses.slot(key));
     return status === undefined ? null : structuredClone(status);
+  }
+
+  async latestFor(
+    lookup: MissionStatusLookup,
+  ): Promise<MissionStatusRecord | null> {
+    const fits = [...this.stored.values()].filter(
+      (status) =>
+        status.ownerUserId === lookup.ownerUserId &&
+        status.scopeKind === lookup.scopeKind &&
+        status.scopeId === lookup.scopeId &&
+        (lookup.repository === undefined ||
+          status.repository.toLowerCase() ===
+            lookup.repository.toLowerCase()) &&
+        (lookup.owner === undefined ||
+          status.repository
+            .toLowerCase()
+            .startsWith(`${lookup.owner.toLowerCase()}/`)),
+    );
+    const [newest] = fits.toSorted(
+      (left, right) => right.emittedAt.getTime() - left.emittedAt.getTime(),
+    );
+    return newest === undefined ? null : structuredClone(newest);
   }
 
   private static slot(key: MissionStatusKey): string {

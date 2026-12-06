@@ -200,7 +200,7 @@ export class MissionControlStub {
       case '/appearance/update':
         return this.appearance.save(props.body);
       case '/service-accounts/list':
-      case '/bench-pairing/lookup':
+      case '/bench-pairing/claim':
       case '/bench-pairing/deny':
         return this.serviceAccounts.route(props);
       default:

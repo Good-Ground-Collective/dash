@@ -1,5 +1,5 @@
 {
-  "id": "0dd9c138-d19c-40ba-a34d-9b9ed355e2fb",
+  "id": "a4c022ea-a6d6-466f-8e96-7b5bf1fbc957",
   "prevId": "461b8b7f-b27f-4bd2-b11d-75959bea3367",
   "version": "7",
   "dialect": "postgresql",
@@ -1063,18 +1063,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "widths": {
           "name": "widths",
           "type": "text[]",
@@ -1144,10 +1132,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "artifact_version_kind_check": {
-          "name": "artifact_version_kind_check",
-          "value": "\"artifact_version\".\"kind\" in ('html', 'image', 'markdown', 'mermaid')"
-        },
         "artifact_version_status_check": {
           "name": "artifact_version_status_check",
           "value": "\"artifact_version\".\"status\" in ('pending', 'accepted', 'rejected')"
@@ -6880,6 +6864,177 @@
         "mission_status_scope_kind_check": {
           "name": "mission_status_scope_kind_check",
           "value": "\"mission_status\".\"scope_kind\" in ('epic', 'initiative')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mission_stop": {
+      "name": "mission_stop",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reported_by": {
+          "name": "reported_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by_user_id": {
+          "name": "requested_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repository": {
+          "name": "repository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_id": {
+          "name": "scope_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "mission_stop_pending_idx": {
+          "name": "mission_stop_pending_idx",
+          "columns": [
+            {
+              "expression": "reported_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"mission_stop\".\"delivered_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mission_stop_session_idx": {
+          "name": "mission_stop_session_idx",
+          "columns": [
+            {
+              "expression": "reported_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mission_stop_requested_by_idx": {
+          "name": "mission_stop_requested_by_idx",
+          "columns": [
+            {
+              "expression": "requested_by_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mission_stop_reported_by_service_profile_principal_id_fk": {
+          "name": "mission_stop_reported_by_service_profile_principal_id_fk",
+          "tableFrom": "mission_stop",
+          "tableTo": "service_profile",
+          "columnsFrom": [
+            "reported_by"
+          ],
+          "columnsTo": [
+            "principal_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "mission_stop_requested_by_user_id_user_id_fk": {
+          "name": "mission_stop_requested_by_user_id_user_id_fk",
+          "tableFrom": "mission_stop",
+          "tableTo": "user",
+          "columnsFrom": [
+            "requested_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mission_stop_scope_kind_check": {
+          "name": "mission_stop_scope_kind_check",
+          "value": "\"mission_stop\".\"scope_kind\" in ('epic', 'initiative')"
         }
       },
       "isRLSEnabled": false

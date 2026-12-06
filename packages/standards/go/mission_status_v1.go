@@ -86,6 +86,9 @@ func (j *MissionStatusV1PayloadScopeKind) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadScope) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadScope, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -259,6 +262,9 @@ type MissionStatusV1PayloadStatusAwaitingHumanElemPr_0 struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusAwaitingHumanElemPr_0) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusAwaitingHumanElemPr_0, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -322,6 +328,9 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemPr_0) UnmarshalJSON(value 
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusAwaitingHumanElemPr) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusAwaitingHumanElemPr, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -353,6 +362,9 @@ type MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -431,6 +443,9 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemTicketStatus) UnmarshalJSO
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusAwaitingHumanElemTicket) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusAwaitingHumanElemTicket, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -476,6 +491,9 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemTicket) UnmarshalJSON(valu
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusAwaitingHumanElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusAwaitingHumanElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -613,6 +631,9 @@ type MissionStatusV1PayloadStatusBlockedElemPr_0 struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusBlockedElemPr_0) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusBlockedElemPr_0, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -676,6 +697,9 @@ func (j *MissionStatusV1PayloadStatusBlockedElemPr_0) UnmarshalJSON(value []byte
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusBlockedElemPr) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusBlockedElemPr, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -707,6 +731,9 @@ type MissionStatusV1PayloadStatusBlockedElemReasonsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusBlockedElemReasonsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusBlockedElemReasonsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -785,6 +812,9 @@ func (j *MissionStatusV1PayloadStatusBlockedElemTicketStatus) UnmarshalJSON(valu
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusBlockedElemTicket) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusBlockedElemTicket, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -830,6 +860,9 @@ func (j *MissionStatusV1PayloadStatusBlockedElemTicket) UnmarshalJSON(value []by
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusBlockedElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusBlockedElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -889,6 +922,9 @@ type MissionStatusV1PayloadStatusCounts struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusCounts) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusCounts, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -979,6 +1015,9 @@ type MissionStatusV1PayloadStatusCrossEpicEdgesElemJustification *string
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusCrossEpicEdgesElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusCrossEpicEdgesElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1125,6 +1164,9 @@ type MissionStatusV1PayloadStatusDoneElemPr_0 struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusDoneElemPr_0) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusDoneElemPr_0, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1188,6 +1230,9 @@ func (j *MissionStatusV1PayloadStatusDoneElemPr_0) UnmarshalJSON(value []byte) e
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusDoneElemPr) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusDoneElemPr, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1219,6 +1264,9 @@ type MissionStatusV1PayloadStatusDoneElemReasonsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusDoneElemReasonsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusDoneElemReasonsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1297,6 +1345,9 @@ func (j *MissionStatusV1PayloadStatusDoneElemTicketStatus) UnmarshalJSON(value [
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusDoneElemTicket) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusDoneElemTicket, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1342,6 +1393,9 @@ func (j *MissionStatusV1PayloadStatusDoneElemTicket) UnmarshalJSON(value []byte)
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusDoneElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1482,6 +1536,9 @@ type MissionStatusV1PayloadStatusInFlightElemPr_0 struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusInFlightElemPr_0) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusInFlightElemPr_0, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1545,6 +1602,9 @@ func (j *MissionStatusV1PayloadStatusInFlightElemPr_0) UnmarshalJSON(value []byt
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusInFlightElemPr) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusInFlightElemPr, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1576,6 +1636,9 @@ type MissionStatusV1PayloadStatusInFlightElemReasonsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusInFlightElemReasonsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusInFlightElemReasonsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1654,6 +1717,9 @@ func (j *MissionStatusV1PayloadStatusInFlightElemTicketStatus) UnmarshalJSON(val
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusInFlightElemTicket) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusInFlightElemTicket, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1699,6 +1765,9 @@ func (j *MissionStatusV1PayloadStatusInFlightElemTicket) UnmarshalJSON(value []b
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusInFlightElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusInFlightElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1836,6 +1905,9 @@ type MissionStatusV1PayloadStatusMergeableElemPr_0 struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusMergeableElemPr_0) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusMergeableElemPr_0, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1899,6 +1971,9 @@ func (j *MissionStatusV1PayloadStatusMergeableElemPr_0) UnmarshalJSON(value []by
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusMergeableElemPr) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusMergeableElemPr, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -1930,6 +2005,9 @@ type MissionStatusV1PayloadStatusMergeableElemReasonsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusMergeableElemReasonsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusMergeableElemReasonsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2008,6 +2086,9 @@ func (j *MissionStatusV1PayloadStatusMergeableElemTicketStatus) UnmarshalJSON(va
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusMergeableElemTicket) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusMergeableElemTicket, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2053,6 +2134,9 @@ func (j *MissionStatusV1PayloadStatusMergeableElemTicket) UnmarshalJSON(value []
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusMergeableElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2173,6 +2257,9 @@ func (j *MissionStatusV1PayloadStatusScopeKind) UnmarshalJSON(value []byte) erro
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusScope) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusScope, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2307,6 +2394,9 @@ type MissionStatusV1PayloadStatusStartableElemPr_0 struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusStartableElemPr_0) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusStartableElemPr_0, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2370,6 +2460,9 @@ func (j *MissionStatusV1PayloadStatusStartableElemPr_0) UnmarshalJSON(value []by
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusStartableElemPr) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusStartableElemPr, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2401,6 +2494,9 @@ type MissionStatusV1PayloadStatusStartableElemReasonsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusStartableElemReasonsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusStartableElemReasonsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2479,6 +2575,9 @@ func (j *MissionStatusV1PayloadStatusStartableElemTicketStatus) UnmarshalJSON(va
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusStartableElemTicket) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusStartableElemTicket, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2524,6 +2623,9 @@ func (j *MissionStatusV1PayloadStatusStartableElemTicket) UnmarshalJSON(value []
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatusStartableElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusStartableElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2563,6 +2665,9 @@ func (j *MissionStatusV1PayloadStatusStartableElem) UnmarshalJSON(value []byte) 
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatus, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -2656,6 +2761,9 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *MissionStatusV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

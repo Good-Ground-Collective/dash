@@ -1,0 +1,117 @@
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { FakeFlightRules } from '#src/__tests__/support/fake-flight-rules/fake-flight-rules.js';
+import {
+  FlightRulesNotInstalledError,
+  MissionStatusUnreadableError,
+} from '#src/errors.js';
+import {
+  FlightRulesMissionSource,
+  type MissionScopeRequest,
+} from '#src/services/mission-status/flight-rules-mission-source.js';
+
+let directory: string;
+let request: MissionScopeRequest;
+let fake: FakeFlightRules | undefined;
+
+beforeEach(async () => {
+  directory = await realpath(
+    await mkdtemp(path.join(tmpdir(), 'flight-rules-source-')),
+  );
+  request = { kind: 'epic', id: '10', cwd: directory };
+});
+
+afterEach(async () => {
+  await fake?.restorePath();
+  fake = undefined;
+  await rm(directory, { recursive: true, force: true });
+});
+
+describe('FlightRulesMissionSource reading a status', () => {
+  it('runs flight-rules mission status in the mission directory and returns the snapshot', async () => {
+    fake = await FakeFlightRules.install(directory);
+    await fake.prints(FakeFlightRules.snapshot());
+
+    const snapshot = await new FlightRulesMissionSource().read(request);
+
+    expect(snapshot).toEqual(FakeFlightRules.snapshot());
+    expect(await fake.calls()).toEqual([`${directory} mission status epic 10`]);
+  });
+
+  it('still returns the snapshot when flight-rules exits non-zero after printing it', async () => {
+    fake = await FakeFlightRules.install(directory);
+    await fake.prints(
+      { ...FakeFlightRules.snapshot(), cycles: [['1', '2', '1']] },
+      1,
+    );
+
+    const snapshot = await new FlightRulesMissionSource().read(request);
+
+    expect(snapshot.cycles).toEqual([['1', '2', '1']]);
+  });
+
+  it('reports a missing executable as not installed', async () => {
+    fake = await FakeFlightRules.uninstalled(directory);
+
+    await expect(
+      new FlightRulesMissionSource().read(request),
+    ).rejects.toBeInstanceOf(FlightRulesNotInstalledError);
+  });
+
+  it('does not mistake a vanished mission directory for a missing executable', async () => {
+    fake = await FakeFlightRules.install(directory);
+
+    await expect(
+      new FlightRulesMissionSource().read({
+        ...request,
+        cwd: path.join(directory, 'gone'),
+      }),
+    ).rejects.toBeInstanceOf(MissionStatusUnreadableError);
+  });
+});
+
+describe('FlightRulesMissionSource leaving no snapshot', () => {
+  it.each([
+    [
+      'text from a flight-rules without the verb',
+      'unknown command: mission',
+      1,
+    ],
+    ['an empty answer', '', 0],
+    ['JSON that is not a status', '{"v":1}', 0],
+    [
+      'a status of another version',
+      JSON.stringify({ ...FakeFlightRules.snapshot(), v: 2 }),
+      0,
+    ],
+  ])('for %s', async (_name, stdout, exitCode) => {
+    fake = await FakeFlightRules.install(directory);
+    await fake.printsText(stdout, exitCode);
+
+    await expect(
+      new FlightRulesMissionSource().read(request),
+    ).rejects.toBeInstanceOf(MissionStatusUnreadableError);
+  });
+
+  it('for a run that outlasts its timeout', async () => {
+    fake = await FakeFlightRules.install(directory);
+    await fake.hangs();
+
+    await expect(
+      new FlightRulesMissionSource({ timeoutMs: 200 }).read(request),
+    ).rejects.toThrow(/did not finish within 200 ms/);
+  });
+
+  it('for output past its cap', async () => {
+    fake = await FakeFlightRules.install(directory);
+    await fake.prints(FakeFlightRules.snapshot());
+
+    await expect(
+      new FlightRulesMissionSource({ maxOutputBytes: 64 }).read(request),
+    ).rejects.toThrow(/more than 64 bytes/);
+  });
+});

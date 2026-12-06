@@ -174,7 +174,7 @@ func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.
 
 	var mailed sync.WaitGroup
 	mailed.Go(func() {
-		if err := d.forwardMailbox(running, bench, out); err != nil {
+		if err := d.forwardMailbox(running, bench, out, tracker); err != nil {
 			_, _ = fmt.Fprintf(out, "not forwarding the mailbox: %v\n", err)
 		}
 	})
@@ -192,8 +192,9 @@ func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.
 // every request. A Daemon with no HooksState or MailboxRoot has nothing to
 // forward. The answers and presence are asked for only while this process holds
 // that claim, as the hooks' relay does, so a bench is served by one sender; the
-// answers' trouble with Dash never stops the forwarding.
-func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.Writer) error {
+// answers' trouble with Dash never stops the forwarding. Mission status is
+// reported under the same claim.
+func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.Writer, tracker *activity.Tracker) error {
 	if d.HooksState.Root == "" || d.MailboxRoot == "" {
 		return nil
 	}
@@ -229,6 +230,10 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 
 	var polled sync.WaitGroup
 	polled.Go(func() { poller.Run(running) })
+
+	if missionReporter := d.missionReporter(client, reporter, tracker, holding, out); missionReporter != nil {
+		polled.Go(func() { missionReporter.Run(running) })
+	}
 
 	forwarder := &mailbox.Forwarder{
 		Questions: questions,

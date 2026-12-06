@@ -40,6 +40,9 @@ type BenchHarnessesV1PayloadHarnessesElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchHarnessesV1PayloadHarnessesElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchHarnessesV1PayloadHarnessesElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -73,6 +76,9 @@ func (j *BenchHarnessesV1PayloadHarnessesElem) UnmarshalJSON(value []byte) error
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchHarnessesV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchHarnessesV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

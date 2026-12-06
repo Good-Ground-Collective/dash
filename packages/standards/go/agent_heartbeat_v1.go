@@ -77,6 +77,9 @@ type AgentHeartbeatV1PayloadAgent struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentHeartbeatV1PayloadAgent) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentHeartbeatV1PayloadAgent, value); err != nil {
+		return err
+	}
 	type Plain AgentHeartbeatV1PayloadAgent
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
@@ -109,6 +112,9 @@ type AgentHeartbeatV1PayloadError struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentHeartbeatV1PayloadError) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentHeartbeatV1PayloadError, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -159,6 +165,9 @@ type AgentHeartbeatV1PayloadQuestionOptionsElem struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentHeartbeatV1PayloadQuestionOptionsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentHeartbeatV1PayloadQuestionOptionsElem, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -189,6 +198,9 @@ func (j *AgentHeartbeatV1PayloadQuestionOptionsElem) UnmarshalJSON(value []byte)
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentHeartbeatV1PayloadQuestion) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentHeartbeatV1PayloadQuestion, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err
@@ -268,6 +280,9 @@ type AgentHeartbeatV1PayloadWorkspace struct {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentHeartbeatV1PayloadWorkspace) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentHeartbeatV1PayloadWorkspace, value); err != nil {
+		return err
+	}
 	type Plain AgentHeartbeatV1PayloadWorkspace
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
@@ -297,6 +312,9 @@ func (j *AgentHeartbeatV1PayloadWorkspace) UnmarshalJSON(value []byte) error {
 
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *AgentHeartbeatV1Payload) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentHeartbeatV1Payload, value); err != nil {
+		return err
+	}
 	var raw map[string]interface{}
 	if err := json.Unmarshal(value, &raw); err != nil {
 		return err

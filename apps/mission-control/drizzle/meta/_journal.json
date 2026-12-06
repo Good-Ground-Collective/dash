@@ -530,8 +530,15 @@
     {
       "idx": 76,
       "version": "7",
-      "when": 1796537268942,
-      "tag": "0076_artifact_version_title_kind",
+      "when": 1796536575555,
+      "tag": "0076_mission_stops",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796538368770,
+      "tag": "0077_artifact_version_title_kind",
       "breakpoints": true
     }
   ]
