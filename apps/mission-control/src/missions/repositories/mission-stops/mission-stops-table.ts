@@ -20,7 +20,9 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 /**
  * The `agent.stop` requests people made from a mission, waiting for the forwarder of the key that
  * reported the mission to collect them. `id` is the envelope id. A request is pending until
- * `delivered_at` is set, and only one is pending per key and session at a time. It is deleted
+ * `delivered_at` or `expired_at` is set, and only one is pending per key and session at a time.
+ * `expired_at` is set when a later request finds the pending one past the expiry bound; reads
+ * treat an undelivered stop past the bound as expired whether or not that has happened yet. It is deleted
  * with the service account it is addressed to or the person who asked.
  *
  * `repository`, `scope_kind` and `scope_id` name the mission the request was made from, so its
@@ -45,11 +47,12 @@ export const missionStopTable = pgTable(
     message: jsonb('message').$type<AgentStop>().notNull(),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    expiredAt: timestamp('expired_at', { withTimezone: true }),
   },
   (table) => [
     uniqueIndex('mission_stop_pending_idx')
       .on(table.reportedBy, table.sessionId)
-      .where(sql`${table.deliveredAt} is null`),
+      .where(sql`${table.deliveredAt} is null and ${table.expiredAt} is null`),
     index('mission_stop_session_idx').on(
       table.reportedBy,
       table.sessionId,

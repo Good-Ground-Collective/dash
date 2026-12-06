@@ -1,5 +1,5 @@
 {
-  "id": "ceaae996-d654-4db2-aba6-1b3b2eced31c",
+  "id": "3c2ead97-0882-4ab1-a587-15b3b9a802a5",
   "prevId": "a4c022ea-a6d6-466f-8e96-7b5bf1fbc957",
   "version": "7",
   "dialect": "postgresql",
@@ -856,161 +856,6 @@
         "needs_you_item_subject_check": {
           "name": "needs_you_item_subject_check",
           "value": "(\"needs_you_item\".\"kind\" = 'orphaned_objective' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"node_id\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" = 'jira_due_issue' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"issue_key\" is not null and \"needs_you_item\".\"issue_summary\" is not null and \"needs_you_item\".\"issue_url\" is not null and \"needs_you_item\".\"issue_due_date\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" = 'major_break' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"connection_id\" is not null and \"needs_you_item\".\"break_repository\" is not null and \"needs_you_item\".\"break_workflow\" is not null and \"needs_you_item\".\"break_branch\" is not null and \"needs_you_item\".\"break_run_number\" is not null and \"needs_you_item\".\"break_run_url\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" in ('needs_input', 'stopped_responding') and \"needs_you_item\".\"reported_by\" is not null and \"needs_you_item\".\"session_id\" is not null and \"needs_you_item\".\"owner_user_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null and \"needs_you_item\".\"mention_provider\" is null and \"needs_you_item\".\"mention_external_id\" is null and \"needs_you_item\".\"mention_author\" is null and \"needs_you_item\".\"mention_excerpt\" is null and \"needs_you_item\".\"mention_url\" is null and \"needs_you_item\".\"mention_subject\" is null and \"needs_you_item\".\"mention_urgency\" is null) or (\"needs_you_item\".\"kind\" = 'mention' and \"needs_you_item\".\"owner_user_id\" is not null and \"needs_you_item\".\"mention_provider\" is not null and \"needs_you_item\".\"mention_external_id\" is not null and \"needs_you_item\".\"mention_author\" is not null and \"needs_you_item\".\"mention_excerpt\" is not null and \"needs_you_item\".\"mention_url\" is not null and \"needs_you_item\".\"mention_subject\" is not null and \"needs_you_item\".\"mention_urgency\" is not null and \"needs_you_item\".\"reported_by\" is null and \"needs_you_item\".\"session_id\" is null and \"needs_you_item\".\"node_id\" is null and \"needs_you_item\".\"objective_title\" is null and \"needs_you_item\".\"connection_id\" is null and \"needs_you_item\".\"issue_key\" is null and \"needs_you_item\".\"break_repository\" is null and \"needs_you_item\".\"break_workflow\" is null and \"needs_you_item\".\"break_branch\" is null and \"needs_you_item\".\"break_run_number\" is null and \"needs_you_item\".\"break_run_url\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.artifact_comment": {
-      "name": "artifact_comment",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "artifact_id": {
-          "name": "artifact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "variant_key": {
-          "name": "variant_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "author_user_id": {
-          "name": "author_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "anchor": {
-          "name": "anchor",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "addressed_in_version": {
-          "name": "addressed_in_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "delivered_at": {
-          "name": "delivered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "artifact_comment_author_idx": {
-          "name": "artifact_comment_author_idx",
-          "columns": [
-            {
-              "expression": "author_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "artifact_comment_artifact_id_artifact_id_fk": {
-          "name": "artifact_comment_artifact_id_artifact_id_fk",
-          "tableFrom": "artifact_comment",
-          "tableTo": "artifact",
-          "columnsFrom": [
-            "artifact_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "artifact_comment_author_user_id_user_id_fk": {
-          "name": "artifact_comment_author_user_id_user_id_fk",
-          "tableFrom": "artifact_comment",
-          "tableTo": "user",
-          "columnsFrom": [
-            "author_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "artifact_comment_artifact_number_unique": {
-          "name": "artifact_comment_artifact_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "artifact_id",
-            "number"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "artifact_comment_status_check": {
-          "name": "artifact_comment_status_check",
-          "value": "\"artifact_comment\".\"status\" in ('open', 'addressed', 'resolved')"
-        },
-        "artifact_comment_body_check": {
-          "name": "artifact_comment_body_check",
-          "value": "char_length(\"artifact_comment\".\"body\") between 1 and 4000"
         }
       },
       "isRLSEnabled": false
@@ -7087,6 +6932,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "expired_at": {
+          "name": "expired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -7107,7 +6958,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mission_stop\".\"delivered_at\" is null",
+          "where": "\"mission_stop\".\"delivered_at\" is null and \"mission_stop\".\"expired_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

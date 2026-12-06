@@ -4,6 +4,13 @@ import { z } from 'zod';
 /** The most stops one fetch hands a forwarder, and the most one acknowledgement names. */
 export const missionStopClaimLimit = 100;
 
+/**
+ * How long a stop may wait for its forwarder before it expires. A forwarder polls every few
+ * seconds, so a stop still waiting after this long is addressed to a session with no mailbox
+ * on that machine, or a machine that stayed offline well past when a stop was useful.
+ */
+export const missionStopExpiryMilliseconds = 6 * 60 * 60 * 1000;
+
 /** `POST /objectives/:id/mission/stop`. */
 export const missionStopRequestResponseSchema = z.object({
   stop: z
@@ -28,6 +35,12 @@ export const objectiveMissionStopSchema = z.object({
     .nullable()
     .describe(
       'When the forwarder collected it for the session’s inbox, or null while it waits.',
+    ),
+  expiredAt: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe(
+      'When the stop stopped being offered to the forwarder because it went undelivered too long, or null. A stop with neither `deliveredAt` nor `expiredAt` is pending.',
     ),
 });
 

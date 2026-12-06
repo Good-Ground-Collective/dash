@@ -14,10 +14,15 @@ export interface MissionStopRecord {
   message: AgentStop;
   requestedAt: Date;
   deliveredAt: Date | null;
+  /** When an undelivered stop passed the expiry bound and stopped being offered; `null` while it is pending or once it is delivered. */
+  expiredAt: Date | null;
 }
 
-/** A stop to store: everything but when it is delivered. */
-export type NewMissionStop = Omit<MissionStopRecord, 'deliveredAt'>;
+/** A stop to store: everything but when it is delivered or expired. */
+export type NewMissionStop = Omit<
+  MissionStopRecord,
+  'deliveredAt' | 'expiredAt'
+>;
 
 /** What asking for a stop did: `requested` when the request is new, `pending` when one for the same key and session was already waiting and is answered instead. */
 export interface MissionStopRequestResult {
