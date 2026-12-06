@@ -74,20 +74,20 @@ func (l benchLink) FetchCommands(ctx context.Context) (dash.CommandBatch, error)
 
 func (l benchLink) reporter() string { return l.daemon.reporterName(l.benchID) }
 
-func (l benchLink) FetchAnswers(ctx context.Context) (dash.AnswerBatch, error) {
+func (l benchLink) FetchInbox(ctx context.Context) (dash.InboxBatch, error) {
 	key, err := l.key(ctx)
 	if err != nil {
-		return dash.AnswerBatch{}, err
+		return dash.InboxBatch{}, err
 	}
-	return l.client.FetchAnswers(ctx, l.reporter(), key)
+	return l.client.FetchInbox(ctx, l.reporter(), key)
 }
 
-func (l benchLink) AckAnswers(ctx context.Context, questionIDs []string) (dash.AnswerAck, error) {
+func (l benchLink) AckInbox(ctx context.Context, ids []string) (dash.InboxAck, error) {
 	key, err := l.key(ctx)
 	if err != nil {
-		return dash.AnswerAck{}, err
+		return dash.InboxAck{}, err
 	}
-	return l.client.AckAnswers(ctx, l.reporter(), key, questionIDs)
+	return l.client.AckInbox(ctx, l.reporter(), key, ids)
 }
 
 func (l benchLink) FetchStops(ctx context.Context) ([]standards.AgentStopV1, error) {

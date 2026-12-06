@@ -2,7 +2,6 @@ package mailbox
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -18,23 +18,25 @@ const (
 	answerMode      = 0o600
 )
 
-// pollAnswers acknowledges what is still owed, fetches the answers Dash holds,
-// writes each into its session's inbox and acknowledges the ones now safely
-// there. An answer's content is data, written as it came and never acted on.
+// pollInbox acknowledges what is still owed, fetches the answers, artifact
+// statuses and artifact comments Dash holds, writes each into its session's
+// inbox under the file name Dash gave it and acknowledges the ones now safely
+// there. An item's content is data, written as it came and never acted on.
 //
-// A question moves to the pending-acknowledgement set only after its file is
+// An item moves to the pending-acknowledgement set only after its file is
 // renamed into place, or was already there, and the set is saved before the
-// acknowledgement is posted. An answer for a session whose folder does not
-// exist, and an unreadable answer that names its question, are logged and
-// treated the same, so neither is handed over again to block the answers
-// behind it. A file that cannot be written, or a folder or file that cannot be
-// checked for any reason but not existing, is logged and left unacknowledged;
-// pollAnswers then returns an error once it has acknowledged the rest, so the
-// Poller backs off. Acknowledgements whose call failed stay pending and are
-// repeated at the start of the next poll, even when nothing is open. A question
-// open past the await timeout plus a margin is logged and dropped first, but an
-// answer that still arrives for it is written and acknowledged as usual.
-func (p *Poller) pollAnswers(ctx context.Context) error {
+// acknowledgement is posted. An item for a session whose folder does not
+// exist, and an unreadable item that names an id, are logged and treated the
+// same, so neither is handed over again to block the items behind it. An item
+// with a file name the inbox does not take is logged and skipped. A file that
+// cannot be written, or a folder or file that cannot be checked for any reason
+// but not existing, is logged and left unacknowledged; pollInbox then returns
+// an error once it has acknowledged the rest, so the Poller backs off.
+// Acknowledgements whose call failed stay pending and are repeated at the
+// start of the next poll, even when nothing is open. A question open past the
+// await timeout plus a margin is logged and dropped first, but an answer that
+// still arrives for it is written and acknowledged as usual.
+func (p *Poller) pollInbox(ctx context.Context) error {
 	for _, id := range p.Questions.Expire() {
 		p.logRelay("dropped question %s: no answer came within the await timeout, so no agent is still waiting", id)
 	}
@@ -46,24 +48,24 @@ func (p *Poller) pollAnswers(ctx context.Context) error {
 		return err
 	}
 
-	batch, err := p.Link.FetchAnswers(ctx)
+	batch, err := p.Link.FetchInbox(ctx)
 	if err != nil {
 		return err
 	}
 
 	for _, unreadable := range batch.Unreadable {
-		p.logRelay("ignored an answer that is not a valid agent.answer (%s)", unreadable.Problem)
-		if unreadable.QuestionID != "" {
-			p.Questions.MoveToPendingAck(unreadable.QuestionID)
+		p.logRelay("ignored an inbox item that is not a valid answer, status or comment (%s)", unreadable.Problem)
+		if unreadable.AckID != "" {
+			p.Questions.MoveToPendingAck(unreadable.AckID)
 		}
 	}
 
 	unwritten := 0
-	for _, answer := range batch.Answers {
-		id, err := p.settle(answer)
+	for _, item := range batch.Items {
+		id, err := p.settle(item)
 		if err != nil {
 			unwritten++
-			p.logRelay("could not write the answer to question %s, will try again: %v", answer.Payload.QuestionID, err)
+			p.logRelay("could not write the inbox file %s of session %s, will try again: %v", item.FileName, item.SessionID, err)
 			continue
 		}
 		if id != "" {
@@ -78,24 +80,22 @@ func (p *Poller) pollAnswers(ctx context.Context) error {
 		return err
 	}
 	if unwritten > 0 {
-		return fmt.Errorf("could not write %d answers into their inboxes", unwritten)
+		return fmt.Errorf("could not write %d inbox items into their inboxes", unwritten)
 	}
 	return nil
 }
 
-// settle writes one answer and answers with the question to acknowledge: the
-// answer's, or empty when it can only be logged.
-func (p *Poller) settle(answer standards.AgentAnswerV1) (string, error) {
-	questionID := answer.Payload.QuestionID
-
-	session, err := standards.SessionDirectory(p.Root, answer.Payload.SessionID)
+// settle writes one inbox item and answers with the id to acknowledge: the
+// item's, or empty when it can only be logged.
+func (p *Poller) settle(item dash.InboxItem) (string, error) {
+	session, err := standards.SessionDirectory(p.Root, item.SessionID)
 	if err != nil {
-		p.logRelay("ignored the answer to question %s: %v", questionID, err)
-		return questionID, nil
+		p.logRelay("ignored the inbox file %s: %v", item.FileName, err)
+		return item.AckID, nil
 	}
-	file, err := standards.AnswerFile(session, questionID)
+	file, err := standards.InboxFile(session, item.FileName)
 	if err != nil {
-		p.logRelay("ignored the answer to question %s: %v", questionID, err)
+		p.logRelay("ignored the inbox file %s of session %s: %v", item.FileName, item.SessionID, err)
 		return "", nil
 	}
 
@@ -104,36 +104,32 @@ func (p *Poller) settle(answer standards.AgentAnswerV1) (string, error) {
 		return "", fmt.Errorf("check the session folder: %w", err)
 	}
 	if !present {
-		p.logRelay("dropped the answer to question %s: session %s has no mailbox folder", questionID, answer.Payload.SessionID)
-		return questionID, nil
+		p.logRelay("dropped the inbox file %s: session %s has no mailbox folder", item.FileName, item.SessionID)
+		return item.AckID, nil
 	}
 
 	written, err := exists(file)
 	if err != nil {
-		return "", fmt.Errorf("check the answer file: %w", err)
+		return "", fmt.Errorf("check the inbox file: %w", err)
 	}
 	if written {
-		return questionID, nil
+		return item.AckID, nil
 	}
 
-	content, err := json.Marshal(answer)
-	if err != nil {
-		return "", fmt.Errorf("encode the answer: %w", err)
-	}
-	if err := atomicfile.Write(file, content, answerMode); err != nil {
+	if err := atomicfile.Write(file, item.Envelope, answerMode); err != nil {
 		return "", err
 	}
-	return questionID, nil
+	return item.AckID, nil
 }
 
-// acknowledgePending posts every question in the pending-acknowledgement set,
-// at most 100 to a request, and forgets the ones Dash returns as delivered or
-// as ignored, saving the set after each request. Ids Dash did not take stay
+// acknowledgePending posts every id in the pending-acknowledgement set, at
+// most 100 to a request, and forgets the ones Dash returns as delivered or as
+// ignored, saving the set after each request. Ids Dash did not take stay
 // pending.
 func (p *Poller) acknowledgePending(ctx context.Context) error {
 	owed := p.Questions.PendingAck()
 	for chunk := range slices.Chunk(owed, maxAcknowledged) {
-		ack, err := p.Link.AckAnswers(ctx, chunk)
+		ack, err := p.Link.AckInbox(ctx, chunk)
 		if err != nil {
 			return err
 		}
