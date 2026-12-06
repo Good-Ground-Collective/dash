@@ -3,6 +3,7 @@ import { ArtifactLookupCases } from '#src/artifacts/__tests__/support/cases/arti
 import { ArtifactQuestionCases } from '#src/artifacts/__tests__/support/cases/artifact-question-cases.ts';
 import { ArtifactRecordingCases } from '#src/artifacts/__tests__/support/cases/artifact-recording-cases.ts';
 import { ArtifactRollbackCases } from '#src/artifacts/__tests__/support/cases/artifact-rollback-cases.ts';
+import { ArtifactStatusDeliveryCases } from '#src/artifacts/__tests__/support/cases/artifact-status-delivery-cases.ts';
 import { ArtifactSettlingCases } from '#src/artifacts/__tests__/support/cases/artifact-settling-cases.ts';
 import { ArtifactWorlds } from '#src/artifacts/__tests__/support/artifact-worlds.ts';
 
@@ -13,6 +14,7 @@ ArtifactWorlds.behaves('Artifacts', {
     ArtifactLookupCases.define(world);
     ArtifactQuestionCases.define(world);
     ArtifactSettlingCases.define(world);
+    ArtifactStatusDeliveryCases.define(world);
     ArtifactRollbackCases.define(world);
   },
   databaseCases: (database) => {

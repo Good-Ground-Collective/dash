@@ -4,6 +4,8 @@ import type {
   ArtifactHistory,
   ArtifactProblem,
   ArtifactRecord,
+  ArtifactStatusKey,
+  ArtifactStatusRecord,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactCommentEvents } from '#src/artifacts/definitions/artifact-comment-events/artifact-comment-events.ts';
@@ -83,6 +85,26 @@ export class PublishingArtifacts implements Artifacts {
     problems: ArtifactProblem[];
   }): Promise<SettleVersionResult> {
     return this.artifacts.markRejected(props);
+  }
+
+  undeliveredStatuses(props: {
+    principalId: string;
+    limit: number;
+  }): Promise<ArtifactStatusRecord[]> {
+    return this.artifacts.undeliveredStatuses(props);
+  }
+
+  undeliveredStatusKeys(props: {
+    principalId: string;
+  }): Promise<ArtifactStatusKey[]> {
+    return this.artifacts.undeliveredStatusKeys(props);
+  }
+
+  markStatusesDelivered(props: {
+    principalId: string;
+    versionIds: string[];
+  }): Promise<string[]> {
+    return this.artifacts.markStatusesDelivered(props);
   }
 
   forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
