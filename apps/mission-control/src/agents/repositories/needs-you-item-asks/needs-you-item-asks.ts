@@ -8,6 +8,7 @@ import type {
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouItemAskArtifacts } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-ask-artifacts.ts';
 import type { ArtifactHistory } from '#src/artifacts/contracts/artifact-records.ts';
+import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
@@ -40,15 +41,20 @@ export class NeedsYouItemAsks {
     return ask;
   }
 
-  /** The asks of the open questions, each carrying the artifacts it is about among `histories`. */
+  /** The asks of the open questions, each carrying the artifacts it is about among `histories` with their counts in `openComments`. */
   static forQuestions(
     questions: { id: string; message: AgentQuestion; openedAt: Date }[],
     histories: ArtifactHistory[],
+    openComments: ReadonlyMap<string, number>,
   ): NeedsYouAsk[] {
     return questions.map((question) =>
       NeedsYouItemAsks.of(
         question,
-        NeedsYouItemAskArtifacts.forQuestion(histories, question.id),
+        NeedsYouItemAskArtifacts.forQuestion(
+          histories,
+          openComments,
+          question.id,
+        ),
       ),
     );
   }
@@ -83,6 +89,10 @@ export class NeedsYouItemAsks {
       executor: props.executor,
       questionIds: questions.map((question) => question.id),
     });
+    const openComments = await DrizzleArtifactComments.openCountsIn({
+      executor: props.executor,
+      artifactIds: histories.map(({ artifact }) => artifact.id),
+    });
 
     return props.items.map((item) => {
       const asks = questions
@@ -90,7 +100,11 @@ export class NeedsYouItemAsks {
         .map((question) =>
           NeedsYouItemAsks.of(
             question,
-            NeedsYouItemAskArtifacts.forQuestion(histories, question.id),
+            NeedsYouItemAskArtifacts.forQuestion(
+              histories,
+              openComments,
+              question.id,
+            ),
           ),
         );
       return asks.length === 0 ? item : { ...item, asks };

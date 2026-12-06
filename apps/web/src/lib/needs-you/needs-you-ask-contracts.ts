@@ -33,6 +33,10 @@ export const needsYouAskArtifactSchema = z.object({
   widths: z.array(z.enum(['compact', 'wide'])),
   version: z.number().int().describe('The newest accepted version shown.'),
   versions: z.number().int().describe('How many accepted versions there are.'),
+  openComments: z
+    .number()
+    .int()
+    .describe('How many comments on the artifact are still open.'),
   variants: z.array(
     z.object({
       key: z.string(),

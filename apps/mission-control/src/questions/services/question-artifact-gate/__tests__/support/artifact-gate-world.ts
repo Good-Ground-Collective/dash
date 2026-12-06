@@ -10,6 +10,10 @@ import type {
   ArtifactKind,
   ArtifactRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import {
+  type ArtifactComments,
+  DrizzleArtifactComments,
+} from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { DrizzleArtifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
@@ -38,6 +42,7 @@ const artifactGateWorldPropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   items: z.custom<NeedsYouItemRepository>(),
   artifacts: z.custom<Artifacts>(),
+  comments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
   liveEvents: z.custom<InProcessLiveEvents>(),
   principals:
     z.custom<
@@ -79,6 +84,7 @@ export class ArtifactGateWorld {
         principals: parsed.principals,
         questions: parsed.questions,
         artifacts: parsed.artifacts,
+        comments: parsed.comments,
       }),
     });
   }
@@ -262,7 +268,11 @@ export class ArtifactGateWorld {
     const world = new InMemoryArtifactWorld();
     const items = new InMemoryNeedsYouItems({
       records: new InMemoryAgentRecords(),
-      asks: { questions, artifacts: world.artifacts },
+      asks: {
+        questions,
+        artifacts: world.artifacts,
+        comments: world.comments,
+      },
     });
     return new ArtifactGateWorld({
       principalId: created.serviceAccount.id,
@@ -270,6 +280,7 @@ export class ArtifactGateWorld {
       intake: new InMemoryAgentQuestionIntake({ questions, items }),
       items,
       artifacts: world.artifacts,
+      comments: world.comments,
       liveEvents: new InProcessLiveEvents(),
       principals: accounts.repository,
     });
@@ -285,6 +296,7 @@ export class ArtifactGateWorld {
       intake: intake.intake,
       items: new DrizzleNeedsYouItemRepository({ database }),
       artifacts: new DrizzleArtifacts({ database }),
+      comments: new DrizzleArtifactComments({ database }),
       liveEvents: new InProcessLiveEvents(),
       principals: new DrizzleServicePrincipalRepository({ database }),
     });

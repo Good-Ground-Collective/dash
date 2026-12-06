@@ -6,8 +6,11 @@ import type {
 
 /** The artifacts of a question as the Needs you item that asks it shows them. */
 export class NeedsYouItemAskArtifacts {
-  /** The artifacts that have an accepted version, each as its newest accepted version shows it, in the order given. Thumbnails stay empty until a render of the version exists. */
-  static of(histories: ArtifactHistory[]): NeedsYouAskArtifact[] {
+  /** The artifacts that have an accepted version, each as its newest accepted version shows it with its count in `openComments`, in the order given. Thumbnails stay empty until a render of the version exists. */
+  static of(
+    histories: ArtifactHistory[],
+    openComments: ReadonlyMap<string, number>,
+  ): NeedsYouAskArtifact[] {
     return histories.flatMap(({ artifact, versions }) => {
       const accepted = versions.filter(({ status }) => status === 'accepted');
       const shown = accepted.at(-1);
@@ -22,6 +25,7 @@ export class NeedsYouItemAskArtifacts {
           widths: shown.widths,
           version: shown.version,
           versions: accepted.length,
+          openComments: openComments.get(artifact.id) ?? 0,
           variants: shown.variants.map((variant) =>
             NeedsYouItemAskArtifacts.variantOf(variant),
           ),
@@ -33,10 +37,12 @@ export class NeedsYouItemAskArtifacts {
   /** The artifacts of one question among `histories`. */
   static forQuestion(
     histories: ArtifactHistory[],
+    openComments: ReadonlyMap<string, number>,
     questionId: string,
   ): NeedsYouAskArtifact[] {
     return NeedsYouItemAskArtifacts.of(
       histories.filter(({ artifact }) => artifact.questionId === questionId),
+      openComments,
     );
   }
 

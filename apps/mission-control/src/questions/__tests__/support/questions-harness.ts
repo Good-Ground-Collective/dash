@@ -268,7 +268,7 @@ export class QuestionsHarness {
     const artifactMailbox = new ArtifactMailboxWorld();
     const needsYouItems = new InMemoryNeedsYouItems({
       records,
-      asks: { questions, artifacts: artifactMailbox.world.artifacts },
+      asks: { questions, ...artifactMailbox.lookup },
     });
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];

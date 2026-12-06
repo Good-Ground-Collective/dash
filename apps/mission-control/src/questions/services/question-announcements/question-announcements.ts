@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
+import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -16,6 +17,7 @@ const liveQuestionAnnouncementsPropsSchema = z.object({
   questions:
     z.custom<Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>>(),
   artifacts: z.custom<Pick<Artifacts, 'historiesForQuestions'>>(),
+  comments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
 });
 
 export interface QuestionAnnouncements {
@@ -45,6 +47,7 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
     'listOpenForNeedsYouItem'
   >;
   private readonly artifacts: Pick<Artifacts, 'historiesForQuestions'>;
+  private readonly comments: Pick<ArtifactComments, 'openCounts'>;
 
   constructor(props: z.input<typeof liveQuestionAnnouncementsPropsSchema>) {
     const parsed = liveQuestionAnnouncementsPropsSchema.parse(props);
@@ -52,6 +55,7 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
     this.principals = parsed.principals;
     this.questions = parsed.questions;
     this.artifacts = parsed.artifacts;
+    this.comments = parsed.comments;
   }
 
   async opened(props: {
@@ -140,6 +144,9 @@ export class LiveQuestionAnnouncements implements QuestionAnnouncements {
     const histories = await this.artifacts.historiesForQuestions({
       questionIds: open.map((question) => question.id),
     });
-    return NeedsYouItemAsks.forQuestions(open, histories);
+    const openComments = await this.comments.openCounts({
+      artifactIds: histories.map(({ artifact }) => artifact.id),
+    });
+    return NeedsYouItemAsks.forQuestions(open, histories, openComments);
   }
 }

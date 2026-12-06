@@ -22,16 +22,11 @@ import type {
   MajorBreakRead,
   MajorBreakReplacement,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
-import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
-import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
-import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
-
-/** Where the open questions an item asks are found among stored questions, and the artifacts they are about. */
-export interface ItemAskLookup {
-  questions: Pick<AgentQuestionRepository, 'listOpenForNeedsYouItem'>;
-  artifacts: Pick<Artifacts, 'historiesForQuestions'>;
-}
+import {
+  InMemoryItemAsks,
+  type ItemAskLookup,
+} from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-asks.ts';
 
 /** The most open items of one group a person is answered. */
 const openItemLimit = 100;
@@ -276,22 +271,10 @@ export class InMemoryNeedsYouItems
     return Promise.all(
       shown.map(async (item) =>
         InMemoryNeedsYouItems.isAgentItem(item)
-          ? this.withAsk(this.withCurrentWhere(item))
+          ? InMemoryItemAsks.attach(this.asks, this.withCurrentWhere(item))
           : item,
       ),
     );
-  }
-
-  private async withAsk(item: AgentNeedsYouItem): Promise<AgentNeedsYouItem> {
-    const open =
-      (await this.asks?.questions.listOpenForNeedsYouItem(item.id)) ?? [];
-    const histories =
-      (await this.asks?.artifacts.historiesForQuestions({
-        questionIds: open.map(({ id }) => id),
-      })) ?? [];
-    return open.length === 0
-      ? item
-      : { ...item, asks: NeedsYouItemAsks.forQuestions(open, histories) };
   }
 
   /** The item with where its session runs now, as the Drizzle repository reads it when answering, not as it was when the item opened. */

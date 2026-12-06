@@ -170,11 +170,22 @@ export class DrizzleArtifactComments implements ArtifactComments {
   async openCounts(props: {
     artifactIds: string[];
   }): Promise<Map<string, number>> {
+    return DrizzleArtifactComments.openCountsIn({
+      executor: this.database.orm,
+      artifactIds: props.artifactIds,
+    });
+  }
+
+  /** `openCounts` read through `executor`, so a caller inside a transaction sees what it has written. */
+  static async openCountsIn(props: {
+    executor: DatabaseExecutor;
+    artifactIds: string[];
+  }): Promise<Map<string, number>> {
     const counts = new Map(props.artifactIds.map((id) => [id, 0]));
     if (props.artifactIds.length === 0) {
       return counts;
     }
-    const rows = await this.database.orm
+    const rows = await props.executor
       .select({
         artifactId: artifactCommentTable.artifactId,
         open: sql<number>`count(*)::int`,

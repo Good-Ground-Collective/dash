@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { ArtifactsModule } from '#src/artifacts/module.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
+import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { StoredArtifactIntake } from '#src/artifacts/services/artifact-intake/artifact-intake.ts';
 import { StaticArtifactValidation } from '#src/artifacts/services/artifact-validation/artifact-validation.ts';
@@ -73,6 +74,7 @@ const questionsModulePropsSchema = z.object({
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   artifacts: z.custom<Artifacts>(),
+  artifactComments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
   artifactObjects: z.custom<ArtifactObjects>(),
   artifactStore: z
     .custom<ObjectStore>()
@@ -103,6 +105,7 @@ export class QuestionsModule implements HttpModule {
       principals: props.principals,
       questions: props.questions,
       artifacts: props.artifacts,
+      comments: props.artifactComments,
     });
     const artifactGate = new PublishingQuestionArtifactGate({
       artifacts: props.artifacts,
@@ -150,7 +153,10 @@ export class QuestionsModule implements HttpModule {
     database: Database;
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
-    artifacts: Pick<ArtifactsModule, 'artifacts' | 'objects' | 'store'>;
+    artifacts: Pick<
+      ArtifactsModule,
+      'artifacts' | 'comments' | 'objects' | 'store'
+    >;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -185,6 +191,7 @@ export class QuestionsModule implements HttpModule {
       liveEvents: props.liveEvents,
       principals: new DrizzleServicePrincipalRepository({ database }),
       artifacts: props.artifacts.artifacts,
+      artifactComments: props.artifacts.comments,
       artifactObjects: props.artifacts.objects,
       artifactStore: props.artifacts.store,
     });

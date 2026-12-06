@@ -8,13 +8,16 @@ import {
   it,
 } from 'vitest';
 
+import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
+import { ArtifactGateComments } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-comments.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: AgentQuestionsDatabase | undefined;
 let world: ArtifactGateWorld;
+let comments: ArtifactGateComments;
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -33,6 +36,9 @@ beforeEach(async () => {
   await store?.reset();
   if (store !== undefined) {
     world = ArtifactGateWorld.onPostgres(store);
+    comments = new ArtifactGateComments(
+      new DrizzleArtifactComments({ database: store.database }),
+    );
   }
 });
 
@@ -66,6 +72,24 @@ describe.skipIf(databaseUrl === null)(
       });
       expect(world.published).toMatchObject([
         { type: 'needs-you.opened', data: { id: item?.id } },
+      ]);
+    });
+
+    it('counts the open comments on each artifact it opens and lists', async () => {
+      const pending = await world.pending();
+      await world.hold([pending]);
+      await comments.leave(pending, { resolved: false });
+      await comments.leave(pending, { resolved: false });
+      await comments.leave(pending, { resolved: true });
+
+      await world.accept(pending);
+
+      const counted = { asks: [{ artifacts: [{ openComments: 2 }] }] };
+      expect(
+        await world.items.listOpen({ userId: questionIds.ada }),
+      ).toMatchObject([counted]);
+      expect(world.published).toMatchObject([
+        { type: 'needs-you.opened', data: counted },
       ]);
     });
 

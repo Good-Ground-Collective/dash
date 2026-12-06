@@ -39,6 +39,7 @@ export class InMemoryQuestionsModule {
       }),
       identity: accounts.auth.identity,
       artifacts: artifactMailbox.world.artifacts,
+      artifactComments: artifactMailbox.world.comments,
       artifactObjects: artifactMailbox.world.objects,
       artifactStore: artifactMailbox.store,
     });

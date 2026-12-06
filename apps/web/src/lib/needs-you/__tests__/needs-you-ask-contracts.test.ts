@@ -28,6 +28,7 @@ const artifact = {
   widths: ['compact', 'wide'],
   version: 2,
   versions: 2,
+  openComments: 3,
   variants: [
     { key: 'a', label: 'Option A', thumbnails: {} },
     {

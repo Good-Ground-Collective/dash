@@ -30,6 +30,10 @@ export const needsYouAskArtifactSchema = z.object({
     .number()
     .int()
     .describe('How many accepted versions the artifact has.'),
+  openComments: z
+    .number()
+    .int()
+    .describe('How many of the comments on the artifact are still open.'),
   variants: z.array(
     z.object({
       key: z.string(),
