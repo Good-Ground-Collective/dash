@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { ArtifactDelivery } from '#src/__tests__/support/artifact-delivery/artifact-delivery.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { TestRelay } from '#src/__tests__/support/test-relay.js';
@@ -37,6 +38,7 @@ class DeliveryFixture {
       }),
       log: new FileHookLog({ logPath: state.config.relayLogPath }),
       openQuestions,
+      uploader: ArtifactDelivery.uploader(state, ingest),
     });
   }
 }

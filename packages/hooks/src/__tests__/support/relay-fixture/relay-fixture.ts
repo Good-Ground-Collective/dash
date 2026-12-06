@@ -64,7 +64,7 @@ export class RelayFixture {
   /** Until the returned spy is restored, Mission Control answers every acknowledgement with no ids at all. */
   static confirmNothing() {
     return vi
-      .spyOn(MissionControlMailbox.prototype, 'ackAnswers')
+      .spyOn(MissionControlMailbox.prototype, 'ackInbox')
       .mockResolvedValue({ delivered: [], ignoredIds: [] });
   }
 

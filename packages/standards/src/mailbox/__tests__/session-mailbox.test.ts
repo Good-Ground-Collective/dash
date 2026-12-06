@@ -28,10 +28,17 @@ const pathCasesSchema = z.object({
       sessionId: z.string(),
       envelopeId: z.string(),
       questionId: z.string(),
+      artifactId: z.string(),
+      artifactVersion: z.number(),
+      sha256: z.string(),
       sessionDirectory: z.string(),
       outboxFile: z.string(),
       answerFile: z.string(),
       stopFile: z.string(),
+      commentFile: z.string(),
+      statusFile: z.string(),
+      artifactsDirectory: z.string(),
+      artifactFile: z.string(),
       sessionDescriptorFile: z.string(),
     }),
   ),
@@ -65,6 +72,12 @@ describe('SessionMailbox', () => {
     expect(mailbox.outboxFile(expected.envelopeId)).toBe(expected.outboxFile);
     expect(mailbox.answerFile(expected.questionId)).toBe(expected.answerFile);
     expect(mailbox.stopFile(expected.envelopeId)).toBe(expected.stopFile);
+    expect(mailbox.commentFile(expected.envelopeId)).toBe(expected.commentFile);
+    expect(
+      mailbox.statusFile(expected.artifactId, expected.artifactVersion),
+    ).toBe(expected.statusFile);
+    expect(mailbox.artifactsDirectory).toBe(expected.artifactsDirectory);
+    expect(mailbox.artifactFile(expected.sha256)).toBe(expected.artifactFile);
     expect(mailbox.sessionDescriptorFile).toBe(expected.sessionDescriptorFile);
   });
 
@@ -80,6 +93,13 @@ describe('SessionMailbox', () => {
     expect(() => mailbox.answerFile('')).toThrow(MailboxPathError);
     expect(() => mailbox.stopFile('../escape')).toThrow(MailboxPathError);
     expect(() => mailbox.stopFile('')).toThrow(MailboxPathError);
+    expect(() => mailbox.commentFile('../escape')).toThrow(MailboxPathError);
+    expect(() => mailbox.statusFile('../escape', 1)).toThrow(MailboxPathError);
+    expect(() => mailbox.statusFile('a', 0)).toThrow(MailboxPathError);
+    expect(() => mailbox.artifactFile('../escape')).toThrow(MailboxPathError);
+    expect(() => mailbox.artifactFile('A'.repeat(64))).toThrow(
+      MailboxPathError,
+    );
   });
 
   it('refuses an empty session ID, which would be the root itself', () => {

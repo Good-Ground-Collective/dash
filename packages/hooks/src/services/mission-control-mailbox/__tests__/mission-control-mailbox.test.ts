@@ -37,7 +37,7 @@ beforeEach(() => {
       if (url.startsWith(legacy)) {
         return Promise.reject(new TypeError('fetch failed'));
       }
-      return Promise.resolve(Response.json({ results: [], answers: [] }));
+      return Promise.resolve(Response.json({ results: [], items: [] }));
     }),
   );
   mailbox = new MissionControlMailbox({
@@ -69,13 +69,13 @@ describe('MissionControlMailbox when Mission Control moves', () => {
       MissionControlUnavailableError,
     );
     await mailbox.send([]);
-    await mailbox.fetchAnswers();
+    await mailbox.fetchInbox();
 
     expect(requested).toEqual([
       `${legacy}/api/agents/seth-laptop/mailbox`,
       `${current}/healthz`,
       `${current}/api/agents/seth-laptop/mailbox`,
-      `${current}/api/agents/seth-laptop/mailbox/answers`,
+      `${current}/api/agents/seth-laptop/inbox`,
     ]);
   });
 

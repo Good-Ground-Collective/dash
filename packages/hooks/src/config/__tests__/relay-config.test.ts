@@ -152,11 +152,14 @@ describe('RelayConfig answers and presence', () => {
 
     expect(config.answerPollMs).toBe(2_000);
     expect(config.presencePollMs).toBe(10_000);
-    expect(config.answersUrl).toBe(
-      'https://dash.example.com/api/agents/seth-laptop/mailbox/answers',
+    expect(config.inboxUrl).toBe(
+      'https://dash.example.com/api/agents/seth-laptop/inbox',
     );
-    expect(config.answersAckUrl).toBe(
-      'https://dash.example.com/api/agents/seth-laptop/mailbox/answers/ack',
+    expect(config.inboxAckUrl).toBe(
+      'https://dash.example.com/api/agents/seth-laptop/inbox/ack',
+    );
+    expect(config.artifactUrl('ab'.repeat(32))).toBe(
+      `https://dash.example.com/api/agents/seth-laptop/artifacts/${'ab'.repeat(32)}`,
     );
     expect(config.presenceUrl).toBe(
       'https://dash.example.com/api/agents/seth-laptop/presence',

@@ -133,6 +133,9 @@ const mailbox = new SessionMailbox({ root, sessionId });
 mailbox.outboxFile(envelope.id);
 mailbox.answerFile(questionId);
 mailbox.stopFile(envelope.id);
+mailbox.commentFile(envelope.id);
+mailbox.statusFile(artifactId, version);
+mailbox.artifactFile(sha256);
 ```
 
 ```go
@@ -140,6 +143,9 @@ root, err := standards.MailboxRoot(os.Getenv, home)
 directory, err := standards.SessionDirectory(root, sessionID)
 answer, err := standards.AnswerFile(directory, questionID)
 stop, err := standards.StopFile(directory, envelopeID)
+comment, err := standards.CommentFile(directory, envelopeID)
+status, err := standards.StatusFile(directory, artifactID, version)
+content, err := standards.ArtifactContentFile(directory, sha256)
 ```
 
 A file ID holds only letters, digits, `_` and `-`, which every envelope and question ID does; both resolvers refuse anything else rather than build a path that leaves the folder.
