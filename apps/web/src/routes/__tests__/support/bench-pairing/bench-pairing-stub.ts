@@ -75,8 +75,8 @@ export class BenchPairingStub {
         return this.issueCode();
       case '/bench-pairing/key':
         return this.collectKey(keyRequestSchema.parse(body));
-      case '/bench-pairing/lookup':
-        return this.lookup(props.userCode ?? '');
+      case '/bench-pairing/claim':
+        return this.claim(decisionSchema.parse(body).userCode);
       case '/bench-pairing/approve':
         return this.approve(approvalSchema.parse(body));
       case '/bench-pairing/deny':
@@ -114,7 +114,7 @@ export class BenchPairingStub {
     };
   }
 
-  private lookup(typed: string): BenchPairingReply {
+  private claim(typed: string): BenchPairingReply {
     const request = this.find(typed);
     if (request === undefined) return this.unknown();
     return {

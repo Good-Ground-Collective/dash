@@ -11,7 +11,6 @@ import {
   benchApprovalSchema,
   benchDecisionSchema,
   keyRequestSchema,
-  pairingLookupQuerySchema,
 } from '#src/auth/contracts/bench-pairing.ts';
 import { DeviceEndpointClosedError } from '#src/auth/services/bench-pairing/bench-pairing-errors.ts';
 import type { BenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
@@ -47,11 +46,12 @@ const approving = 'approve a bench';
 
 /**
  * Bench pairing under `/api/auth`. A bench asks the device-authorization plugin for a code at
- * `/device/code`. A person claims it at `/bench-pairing/lookup`, then approves it at
- * `/bench-pairing/approve`, which needs a passkey sign-in from the fresh window, as creating a
- * service account does. The bench collects its key at `/bench-pairing/key`. The plugin's other
- * endpoints are closed to HTTP, because they would approve a code with any session or exchange one
- * for a web session. Each new code request clears the codes that have expired.
+ * `/device/code`. A person claims it at `/bench-pairing/claim`, a `POST` because claiming
+ * changes who may decide the code, then approves it at `/bench-pairing/approve`, which needs a
+ * passkey sign-in from the fresh window, as creating a service account does. The bench collects
+ * its key at `/bench-pairing/key`. The plugin's other endpoints are closed to HTTP, because they
+ * would approve a code with any session or exchange one for a web session. Each new code request
+ * clears the codes that have expired.
  */
 export class BenchPairingEndpoints {
   readonly plugins: readonly BetterAuthPlugin[];
@@ -105,18 +105,18 @@ export class BenchPairingEndpoints {
   private people(): NonNullable<BetterAuthPlugin['endpoints']> {
     const use = [sessionMiddleware];
     return {
-      lookupBenchPairing: createAuthEndpoint(
-        '/bench-pairing/lookup',
-        { method: 'GET', query: pairingLookupQuerySchema, use },
+      claimBenchPairing: createAuthEndpoint(
+        '/bench-pairing/claim',
+        { method: 'POST', body: benchDecisionSchema, use },
         async (context) =>
           context.json(
-            await this.pairing.lookup({
+            await this.pairing.claim({
               context: context.context,
               personId: this.sessionOwner.person({
                 session: context.context.session,
                 action: approving,
               }),
-              userCode: context.query.userCode,
+              userCode: context.body.userCode,
             }),
           ),
       ),

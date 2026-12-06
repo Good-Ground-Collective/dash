@@ -1,6 +1,6 @@
 import type { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
 
-/** A person at /pair: looks a code up, approves or denies it, and signs in again when Dash asks for a fresh passkey. */
+/** A person at /pair: claims a code, approves or denies it, and signs in again when Dash asks for a fresh passkey. */
 export class BenchPairingPerson {
   readonly browser: PasskeyBrowser;
 
@@ -8,9 +8,10 @@ export class BenchPairingPerson {
     this.browser = props.browser;
   }
 
-  async lookup(userCode: string): Promise<Response> {
-    return this.browser.get(
-      `/bench-pairing/lookup?userCode=${encodeURIComponent(userCode)}`,
+  async claim(userCode: string): Promise<Response> {
+    return this.browser.post(
+      '/bench-pairing/claim',
+      JSON.stringify({ userCode }),
     );
   }
 

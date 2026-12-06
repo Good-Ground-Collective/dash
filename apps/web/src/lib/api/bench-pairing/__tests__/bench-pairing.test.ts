@@ -19,7 +19,7 @@ class RecordingFetch {
 }
 
 describe('HttpBenchPairing', () => {
-  it('looks a code up with credentials', async () => {
+  it('claims a code with a POST and credentials', async () => {
     const recorder = new RecordingFetch({
       response: () =>
         Response.json({
@@ -34,8 +34,12 @@ describe('HttpBenchPairing', () => {
 
     expect(found).toMatchObject({ userCode: 'KXQF-7HPM', status: 'pending' });
     expect(recorder.calls[0]?.url).toBe(
-      'https://api.example.test/api/auth/bench-pairing/lookup?userCode=KXQF7HPM',
+      'https://api.example.test/api/auth/bench-pairing/claim',
     );
+    expect(recorder.calls[0]?.init?.method).toBe('POST');
+    expect(JSON.parse(String(recorder.calls[0]?.init?.body))).toEqual({
+      userCode: 'KXQF7HPM',
+    });
     expect(recorder.calls[0]?.init?.credentials).toBe('include');
   });
 

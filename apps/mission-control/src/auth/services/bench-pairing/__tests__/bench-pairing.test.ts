@@ -8,18 +8,20 @@ import {
 } from '#src/auth/contracts/bench-pairing.ts';
 
 describe('OwnedBenchPairing claiming', () => {
-  it('lets only the first person to look a code up decide it', async () => {
+  it('lets only the first person to claim a code decide it', async () => {
     const harness = new ServiceAccountHarness();
     const ada = await harness.signIn();
     const grace = await harness.signIn({ email: 'grace@example.com' });
     const { userCode } = await harness.requestBenchCode();
 
-    const first = await harness.get({
-      path: `/bench-pairing/lookup?userCode=${userCode}`,
+    const first = await harness.post({
+      path: '/bench-pairing/claim',
+      body: { userCode },
       cookie: ada,
     });
-    const second = await harness.get({
-      path: `/bench-pairing/lookup?userCode=${userCode}`,
+    const second = await harness.post({
+      path: '/bench-pairing/claim',
+      body: { userCode },
       cookie: grace,
     });
     const approved = await harness.post({
@@ -39,15 +41,18 @@ describe('OwnedBenchPairing claiming', () => {
       code: 'BENCH_PAIRING_CODE_UNKNOWN',
     });
   });
+});
 
+describe('OwnedBenchPairing claiming a typed code', () => {
   it('reads a code in any case, with or without the dash', async () => {
     const harness = new ServiceAccountHarness();
     const cookie = await harness.signIn();
     const { userCode } = await harness.requestBenchCode();
     const typed = `${userCode.slice(0, 4)}-${userCode.slice(4)}`.toLowerCase();
 
-    const response = await harness.get({
-      path: `/bench-pairing/lookup?userCode=${typed}`,
+    const response = await harness.post({
+      path: '/bench-pairing/claim',
+      body: { userCode: typed },
       cookie,
     });
 
@@ -63,8 +68,9 @@ describe('OwnedBenchPairing claiming', () => {
       stored.expiresAt = new Date(Date.now() - 1000);
     }
 
-    const response = await harness.get({
-      path: `/bench-pairing/lookup?userCode=${userCode}`,
+    const response = await harness.post({
+      path: '/bench-pairing/claim',
+      body: { userCode },
       cookie,
     });
 
