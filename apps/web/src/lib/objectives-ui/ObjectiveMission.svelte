@@ -8,10 +8,18 @@
   import MissionBuckets from '#lib/objectives-ui/MissionBuckets.svelte';
   import MissionNextActions from '#lib/objectives-ui/MissionNextActions.svelte';
   import MissionPullTable from '#lib/objectives-ui/MissionPullTable.svelte';
+  import MissionStopControl from '#lib/objectives-ui/MissionStopControl.svelte';
   import MissionWaitingOnYou from '#lib/objectives-ui/MissionWaitingOnYou.svelte';
   import MissionWaves from '#lib/objectives-ui/MissionWaves.svelte';
 
-  let { report }: { report: ObjectiveMissionReport } = $props();
+  let {
+    report,
+    stopMessage = null,
+  }: {
+    report: ObjectiveMissionReport;
+    /** Why Mission Control didn't take the stop the person asked for. */
+    stopMessage?: string | null;
+  } = $props();
 
   const needsYou = getNeedsYouSelection();
 
@@ -21,9 +29,12 @@
 </script>
 
 <div class="mission" data-part="objective-mission" data-state={mission.state}>
-  <HomeSection id="mission-title" title="Mission">
+  <HomeSection id="mission-title" title="Mission" spread>
     {#snippet aside()}
-      <AgentTonePill label={mission.stateLabel} tone={mission.stateTone} />
+      <span class="state">
+        <AgentTonePill label={mission.stateLabel} tone={mission.stateTone} />
+      </span>
+      <MissionStopControl {mission} message={stopMessage} />
     {/snippet}
 
     <div class="body">
@@ -69,6 +80,10 @@
 <style>
   .mission {
     min-width: 0;
+  }
+
+  .state {
+    margin-left: auto;
   }
 
   .body {
