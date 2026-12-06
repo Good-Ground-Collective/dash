@@ -312,15 +312,46 @@ function dashArtifactPicker(config) {
       outline.style.display = 'none';
     }
     for (const pin of pins) {
-      if (isShown(pin.element)) {
+      const visible = isShown(pin.element) ? visibleRect(pin.element) : null;
+      if (visible === null) {
+        pin.button.style.display = 'none';
+      } else {
         const rect = pin.element.getBoundingClientRect();
         pin.button.style.display = 'block';
-        pin.button.style.left = `${clamp(rect.right, pinRadius, viewportWidth() - pinRadius)}px`;
-        pin.button.style.top = `${Math.max(rect.top, pinRadius)}px`;
-      } else {
-        pin.button.style.display = 'none';
+        pin.button.style.left = `${clamp(clamp(rect.left + rect.width, visible.left, visible.right), pinRadius, viewportWidth() - pinRadius)}px`;
+        pin.button.style.top = `${Math.max(clamp(rect.top, visible.top, visible.bottom), pinRadius)}px`;
       }
     }
+  }
+
+  // The part of the element left after the viewport and every ancestor that clips its overflow, or null when nothing of it can be seen.
+  function visibleRect(element) {
+    const rect = element.getBoundingClientRect();
+    let visible = {
+      left: Math.max(rect.left, 0),
+      top: Math.max(rect.top, 0),
+      right: Math.min(rect.left + rect.width, viewportWidth()),
+      bottom: Math.min(rect.top + rect.height, window.innerHeight),
+    };
+    for (
+      let ancestor = element.parentElement;
+      ancestor !== null && ancestor !== document.body && ancestor !== root;
+      ancestor = ancestor.parentElement
+    ) {
+      const style = window.getComputedStyle(ancestor);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+        const clip = ancestor.getBoundingClientRect();
+        visible = {
+          left: Math.max(visible.left, clip.left),
+          top: Math.max(visible.top, clip.top),
+          right: Math.min(visible.right, clip.left + clip.width),
+          bottom: Math.min(visible.bottom, clip.top + clip.height),
+        };
+      }
+    }
+    return visible.right >= visible.left && visible.bottom >= visible.top
+      ? visible
+      : null;
   }
 
   function queueLayout() {
