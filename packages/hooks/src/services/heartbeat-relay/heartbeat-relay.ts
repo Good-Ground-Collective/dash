@@ -13,6 +13,11 @@ import {
   MailboxAnswerPoller,
   type AnswerPoller,
 } from '#src/services/answer-poller/answer-poller.js';
+import {
+  MailboxStopPoller,
+  type StopPoller,
+} from '#src/services/stop-poller/stop-poller.js';
+import { MailboxPass } from '#src/services/heartbeat-relay/mailbox-pass.js';
 import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
 import { MissionControlIngest } from '#src/services/mission-control-ingest/mission-control-ingest.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
@@ -54,12 +59,6 @@ export type OutboxHeartbeatRelayProps = z.input<
   typeof outboxHeartbeatRelayPropsSchema
 >;
 
-interface MailboxPassState {
-  failures: number;
-  retryAt: number;
-  answersDueAt: number;
-}
-
 /**
  * How a relay run ended: `drained`, every line delivered and nothing new for the idle period;
  * `halted`, Mission Control refused the key; `busy`, another relay already runs or took the pid
@@ -76,14 +75,13 @@ export interface HeartbeatRelay {
 
 /**
  * A relay that runs while there is something to send and exits once the outbox has been drained
- * and quiet for the idle period. While any question it delivered is still open, or its answer unacknowledged, it never exits idle:
- * it fetches the answers every `answerPollMs` and writes them to the session inboxes. Whatever it
- * does, it refreshes the cached "I'm away" flag every `presencePollMs`; a failed refresh is logged
- * and does not fail the pass. One runs per state directory. While Mission Control is unreachable
- * it backs off exponentially, with jitter, up to `maxBackoffMs`, and never drops a heartbeat; mailbox failures back off on a schedule of their own, so they never slow heartbeats; a 401
- * or 403 stops it and is remembered until the configuration changes. It checks on every poll whether
- * it may still send (`RelayPermission`) and whether the bench daemon has asked it to hand over
- * (`RelayTakeover`), and stops at once, between batches, when either says to.
+ * and quiet for the idle period. While a question it delivered is open, or its answer unacknowledged,
+ * it never exits idle: it fetches answers every `answerPollMs` into the session inboxes. It also
+ * refreshes the cached "I'm away" flag every `presencePollMs`. One runs per state directory. While
+ * Mission Control is unreachable it backs off exponentially, with jitter, up to `maxBackoffMs`;
+ * mailbox failures back off on their own schedule, so they never slow heartbeats. A 401 or 403
+ * stops it until the configuration changes, as does losing permission (`RelayPermission`) or a
+ * hand-over request from the bench daemon (`RelayTakeover`), checked between batches.
  */
 export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly config: HooksConfig;
@@ -96,6 +94,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly mailboxDelivery: MailboxDelivery;
   private readonly openQuestions: OpenQuestions;
   private readonly answerPoller: AnswerPoller;
+  private readonly stopPoller: StopPoller;
   private readonly presenceCache: PresenceCache;
   private readonly mailbox: MissionControlMailbox;
 
@@ -135,6 +134,11 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       config: valid.config,
       mailbox,
       openQuestions: this.openQuestions,
+      log: this.log,
+    });
+    this.stopPoller = new MailboxStopPoller({
+      config: valid.config,
+      mailbox,
       log: this.log,
     });
     this.presenceCache = new FilePresenceCache({
@@ -178,11 +182,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   > {
     let quietSince = Date.now();
     let failures = 0;
-    const mailbox: MailboxPassState = {
-      failures: 0,
-      retryAt: 0,
-      answersDueAt: 0,
-    };
+    const mailboxPass = this.newMailboxPass();
     const presence = new BestEffortPresenceRefresh({
       cache: this.presenceCache,
       log: this.log,
@@ -204,15 +204,15 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
           await this.expireStaleQuestions();
           const heartbeats = await this.delivery.deliverAll();
 
-          const mailboxActive = await this.relayMailbox(mailbox);
+          const mailboxActive = await mailboxPass.run();
           await presence.refreshIfDue();
           await missionStatus.refreshIfDue();
 
           if (heartbeats || mailboxActive) {
             quietSince = Date.now();
           } else if (
-            mailbox.failures === 0 &&
-            !this.hasOutstandingAnswers() &&
+            !mailboxPass.failing &&
+            !mailboxPass.hasOutstandingAnswers() &&
             Date.now() - quietSince >= this.relayConfig.idleExitMs
           ) {
             return 'drained';
@@ -236,6 +236,18 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     }
   }
 
+  private newMailboxPass(): MailboxPass {
+    return new MailboxPass({
+      relayConfig: this.relayConfig,
+      delivery: this.mailboxDelivery,
+      answerPoller: this.answerPoller,
+      stopPoller: this.stopPoller,
+      openQuestions: this.openQuestions,
+      log: this.log,
+      backoffMs: (failures) => this.backoffMs(failures),
+    });
+  }
+
   private missionStatusRefresh(): MissionStatusRefresher {
     return new BestEffortMissionStatusRefresh({
       scopes: new FileMissionScopeStore({ config: this.config }),
@@ -245,40 +257,6 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       log: this.log,
       intervalMs: this.relayConfig.missionPollMs,
     });
-  }
-
-  /**
-   * One pass over the mailbox side: envelopes out, then answers in when due. A failure backs this
-   * side off on its own schedule, so heartbeats keep their pace; a refused key still stops the relay.
-   * `true` when envelopes or answers moved.
-   */
-  private async relayMailbox(state: MailboxPassState): Promise<boolean> {
-    if (Date.now() < state.retryAt) {
-      return false;
-    }
-
-    try {
-      const envelopes = await this.mailboxDelivery.deliverAll();
-
-      let answers = false;
-      if (this.hasOutstandingAnswers() && Date.now() >= state.answersDueAt) {
-        state.answersDueAt = Date.now() + this.relayConfig.answerPollMs;
-        answers = await this.answerPoller.pollOnce();
-      }
-
-      state.failures = 0;
-      return envelopes || answers;
-    } catch (cause) {
-      if (cause instanceof MissionControlRefusedKeyError) {
-        throw cause;
-      }
-      if (state.failures === 0) {
-        this.log.failure({ event: 'relay', cause, now: new Date() });
-      }
-      state.failures += 1;
-      state.retryAt = Date.now() + this.backoffMs(state.failures);
-      return false;
-    }
   }
 
   private async expireStaleQuestions(): Promise<void> {
@@ -292,10 +270,6 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       });
     }
     await this.openQuestions.save();
-  }
-
-  private hasOutstandingAnswers(): boolean {
-    return this.openQuestions.size > 0 || this.openQuestions.pendingAckSize > 0;
   }
 
   private async hasUndelivered(): Promise<boolean> {
