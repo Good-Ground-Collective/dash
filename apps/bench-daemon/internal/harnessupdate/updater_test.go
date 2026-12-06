@@ -28,6 +28,10 @@ type fakeLink struct {
 	fetches    int
 	results    []standards.BenchCommandResultV2
 	reported   chan struct{}
+
+	// taken, when set, runs inside ReportResult as Dash takes a result, so a test
+	// can look at the bench at that instant instead of racing the updater's next step.
+	taken func()
 }
 
 func newFakeLink(batches ...dash.CommandBatch) *fakeLink {
@@ -62,6 +66,9 @@ func (l *fakeLink) ReportResult(_ context.Context, message standards.BenchComman
 		}
 	}
 	l.results = append(l.results, message)
+	if l.taken != nil {
+		l.taken()
+	}
 	l.reported <- struct{}{}
 	return nil
 }
@@ -433,14 +440,16 @@ func TestKeepsAResultDashDidNotTakeAndSendsItBeforeAnythingElseWithoutRunningThe
 	update := dash.CommandBatch{Commands: []dash.Command{command("c1", "claude-code")}}
 	link := newFakeLink(update, update)
 	link.reportErrs = []error{errors.New("Dash is down")}
+	var runsWhenTaken []string
+	link.taken = func() { runsWhenTaken = b.ran("claude") }
 
 	results := runFor(t, b.updater(link, nil), link, 1)
 
 	if got := results[0].Payload.CommandID; got != "c1" {
 		t.Errorf("result answers %s, want c1", got)
 	}
-	if runs := len(b.ran("claude")); runs != 2 {
-		t.Errorf("claude ran %d times, want 2 (one update and one version read), so the update ran once", runs)
+	if runs := len(runsWhenTaken); runs != 2 {
+		t.Errorf("claude had run %d times when Dash took the result, want 2 (one update and one version read), so the update ran once", runs)
 	}
 }
 
