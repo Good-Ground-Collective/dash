@@ -76,7 +76,9 @@ describe('ExternalReferences.inCss', () => {
 
     expect(urls).toEqual(['https://x.example/a.png']);
   });
+});
 
+describe('ExternalReferences.inCss with data: stylesheets', () => {
   it('reads the URLs a data: stylesheet imports in turn', () => {
     const encoded = ExternalReferences.inCss(
       '@import "data:text/css,body%7Bbackground%3Aurl%28https%3A%2F%2Fexample.com%2Fa.png%29%7D";',
@@ -107,6 +109,18 @@ describe('ExternalReferences.inCss', () => {
 
     expect(stray).toEqual(['https://example.com/a.png']);
     expect(invalid).toEqual(['https://example.com/b.png']);
+  });
+
+  it('reads each stylesheet in a deep chain of data: imports once', () => {
+    let css = '@import "https://example.com/deepest.css";';
+    for (let level = 0; level < 16; level += 1) {
+      css = `@import "data:text/css;base64,${Buffer.from(css).toString('base64')}";`;
+    }
+
+    const urls = ExternalReferences.inCss(css);
+
+    expect(urls).toHaveLength(17);
+    expect(urls).toContain('https://example.com/deepest.css');
   });
 });
 

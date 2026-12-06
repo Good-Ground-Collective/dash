@@ -61,7 +61,7 @@ export class MarkupScan {
   /** Collects the stylesheet an `<?xml-stylesheet?>` instruction names, which an SVG document loads. The tokenizer reads one as a comment outside XML mode, so both arrive here. */
   private static readInstruction(data: string, findings: MarkupFindings): void {
     if (stylesheetInstruction.test(data)) {
-      MarkupScan.addExternal(findings, [instructionHref.exec(data)?.[2] ?? '']);
+      MarkupScan.addMarkupUrl(findings, instructionHref.exec(data)?.[2] ?? '');
     }
   }
 
@@ -117,7 +117,7 @@ export class MarkupScan {
       (MarkupScan.localName(attribute) === 'href' &&
         !navigationElements.includes(MarkupScan.localName(name)))
     ) {
-      MarkupScan.addExternal(findings, [value]);
+      MarkupScan.addMarkupUrl(findings, value);
     }
     if (
       ((attribute === 'src' && ['iframe', 'frame', 'embed'].includes(name)) ||
@@ -157,7 +157,7 @@ export class MarkupScan {
         if (ExternalReferences.isScriptUrl(value)) {
           findings.scripts = true;
         }
-        MarkupScan.addExternal(findings, [value]);
+        MarkupScan.addMarkupUrl(findings, value);
       }
     }
   }
@@ -171,12 +171,14 @@ export class MarkupScan {
       if (alreadyChecked || ExternalReferences.isExternal(url)) {
         findings.externalReferences.push(url);
       }
-      if (!alreadyChecked) {
-        MarkupScan.addExternal(
-          findings,
-          ExternalReferences.inDataStylesheet(url),
-        );
-      }
     }
+  }
+
+  /** Adds a URL the markup names directly, and those a `data:text/css` stylesheet behind it loads. URLs found in CSS come with their stylesheets already read, so they go to `addExternal` alone. */
+  private static addMarkupUrl(findings: MarkupFindings, url: string): void {
+    MarkupScan.addExternal(findings, [
+      url,
+      ...ExternalReferences.inDataStylesheet(url),
+    ]);
   }
 }

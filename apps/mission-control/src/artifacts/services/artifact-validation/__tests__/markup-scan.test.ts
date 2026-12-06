@@ -198,6 +198,19 @@ describe('MarkupScan of SVG documents', () => {
     expect(found.externalReferences).toEqual(['https://example.com/a.png']);
   });
 
+  it('reports each URL of a nested data: stylesheet once', () => {
+    let css = '@import "https://example.com/deepest.css";';
+    for (let level = 0; level < 3; level += 1) {
+      css = `@import "data:text/css;base64,${Buffer.from(css).toString('base64')}";`;
+    }
+
+    const found = MarkupScan.scan(`<style>${css}</style>`);
+
+    expect(found.externalReferences).toEqual([
+      'https://example.com/deepest.css',
+    ]);
+  });
+
   it('collects an external xml:base, which every relative URL under it resolves against', () => {
     const found = MarkupScan.scan(
       '<svg xmlns="http://www.w3.org/2000/svg" xml:base="https://example.com/"><image href="image.png"/></svg>',
