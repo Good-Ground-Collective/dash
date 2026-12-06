@@ -101,3 +101,43 @@ describe('MissionCommand', () => {
     expect(MissionCommand.parse(undefined, context)).toBeUndefined();
   });
 });
+
+describe('MissionCommand stages', () => {
+  it.each<[string, MissionCommandAction | undefined]>([
+    [
+      'flight-rules mission stop && flight-rules mission start epic 663',
+      { ...startEpic, id: '663' },
+    ],
+    ['flight-rules mission start epic 663 && flight-rules mission stop', stop],
+    [
+      'flight-rules mission start epic 1 && flight-rules mission start epic 2',
+      { ...startEpic, id: '2' },
+    ],
+    [
+      'flight-rules mission stop; cd /w && flight-rules mission start epic 3',
+      { ...startEpic, id: '3', directory: '/w' },
+    ],
+  ])('resolves %j to its last action', (command, expected) => {
+    expect(MissionCommand.parse(command, context)).toEqual(expected);
+  });
+
+  it.each<[string, MissionCommandAction | undefined]>([
+    ["cat <<'EOF'\nflight-rules mission stop\nEOF", undefined],
+    ["cat <<'EOF'\nflight-rules mission start epic 1\nEOF", undefined],
+    ['cat <<"EOF"\nflight-rules mission stop\nEOF', undefined],
+    ['cat <<EOF\nflight-rules mission stop\nEOF', undefined],
+    ['cat <<-EOF\n\tflight-rules mission stop\n\tEOF', undefined],
+    [
+      'cat <<EOF\nx\nEOF\nflight-rules mission start epic 5',
+      { ...startEpic, id: '5' },
+    ],
+    [
+      'cat <<EOF && flight-rules mission start epic 6\nx\nEOF',
+      { ...startEpic, id: '6' },
+    ],
+    ['cat <<EOF\nflight-rules mission stop', undefined],
+    ['cat <<<x\nflight-rules mission stop', stop],
+  ])('treats heredoc bodies as text in %j', (command, expected) => {
+    expect(MissionCommand.parse(command, context)).toEqual(expected);
+  });
+});

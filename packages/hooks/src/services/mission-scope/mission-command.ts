@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 
 import { z } from 'zod';
 
+import { HeredocBodies } from '#src/services/mission-scope/heredoc-bodies.js';
 import {
   type MissionKind,
   missionKindSchema,
@@ -30,27 +31,29 @@ const missionIdSchema = z.string().regex(/^[\w./#:-]+$/);
 /** Recognises `flight-rules mission start|stop` inside the shell command a session ran. */
 export class MissionCommand {
   /**
-   * The mission action the command carries, or `undefined` when none of its stages is one. A start
-   * carries the directory it runs in: the context's `cwd` moved by each `cd` stage before it.
+   * The mission action the command carries, or `undefined` when none of its stages is one. When
+   * several stages are, the last in execution order wins. A start carries the directory it runs in:
+   * the context's `cwd` moved by each `cd` stage before it. Heredoc bodies are text, not stages.
    */
   static parse(
     command: string | undefined,
     context: MissionCommandContext,
   ): MissionCommandAction | undefined {
     let directory = context.cwd;
+    let last: MissionCommandAction | undefined;
 
-    for (const stage of MissionCommand.stages(command ?? '')) {
+    for (const stage of MissionCommand.stages(
+      HeredocBodies.strip(command ?? ''),
+    )) {
       const action = MissionCommand.actionOf(
         MissionCommand.afterLauncher(stage),
         directory,
       );
-      if (action !== undefined) {
-        return action;
-      }
+      last = action ?? last;
       directory = MissionCommand.afterCd(stage, directory, context);
     }
 
-    return undefined;
+    return last;
   }
 
   /**
