@@ -4,6 +4,7 @@ function dashArtifactBridge(config) {
   const modes = ['light', 'dark'];
   const root = document.documentElement;
   let lastHeight = -1;
+  let lastViewport = window.innerHeight;
 
   function post(message) {
     window.parent.postMessage({ source, nonce: config.nonce, ...message }, '*');
@@ -11,6 +12,12 @@ function dashArtifactBridge(config) {
 
   function reportHeight() {
     const height = Math.ceil(root.getBoundingClientRect().height);
+    const viewportChanged = window.innerHeight !== lastViewport;
+    lastViewport = window.innerHeight;
+    // A page sized to the viewport (min-height: 100vh) grows with the frame the parent sized to our last report, so growth that arrives with a viewport change is that echo, not new content.
+    if (viewportChanged && lastHeight >= 0 && height > lastHeight) {
+      return;
+    }
     if (height !== lastHeight) {
       lastHeight = height;
       post({ type: 'height', height });

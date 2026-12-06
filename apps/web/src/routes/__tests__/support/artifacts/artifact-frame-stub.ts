@@ -1,5 +1,14 @@
+import { readFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
+
+const bridgeSource = readFileSync(
+  new URL(
+    '../../../../../../artifact-origin/src/serving/resources/frame-bridge/frame-bridge.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
 
 const frameQuerySchema = z.object({
   theme: z.enum(['characters', 'disciplined']).catch('characters'),
@@ -33,12 +42,34 @@ export class ArtifactFrameStub {
         'frame-ancestors http://localhost:*',
       ].join('; '),
     });
-    props.response.end(ArtifactFrameStub.page(query));
+    const page = props.url.pathname.endsWith('/viewport-tall')
+      ? ArtifactFrameStub.viewportTallPage(query)
+      : ArtifactFrameStub.page(query);
+    props.response.end(page);
   }
 
   /** Whether `pathname` asks for an artifact frame. */
   static handles(pathname: string): boolean {
     return /^\/v\/[^/]+\/[^/]+$/u.test(pathname);
+  }
+
+  /** A page whose body is as tall as the viewport, with the default margins, running the origin's real bridge: the case where reporting the page's height could feed back into the frame's own viewport. */
+  private static viewportTallPage(
+    query: z.output<typeof frameQuerySchema>,
+  ): string {
+    return `<!doctype html>
+<html data-theme="${query.theme}" data-mode="${query.mode}">
+<head><meta charset="utf-8"><title>Viewport-tall artifact</title></head>
+<body style="min-height: 100vh">
+<h1>Viewport-tall artifact</h1>
+<script>
+(function () {
+${bridgeSource}
+dashArtifactBridge(${JSON.stringify({ nonce: query.nonce })});
+})();
+</script>
+</body>
+</html>`;
   }
 
   private static page(query: z.output<typeof frameQuerySchema>): string {

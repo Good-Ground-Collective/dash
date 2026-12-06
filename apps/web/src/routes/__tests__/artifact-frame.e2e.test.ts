@@ -1,7 +1,11 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
+const heightMessageSchema = z.object({
+  type: z.literal('height'),
+  height: z.number(),
+});
 const versionId = 'a0000000-0000-4000-8000-000000000001';
 
 test.describe.configure({ mode: 'serial' });
@@ -126,4 +130,44 @@ test('a choice the frame proposes is listed, and nothing else the frame or anoth
     'Choose Option B',
     'Choose Option B',
   ]);
+});
+
+test('a page as tall as its viewport settles at a bounded height instead of growing', async () => {
+  const heights: number[] = [];
+  const onConsole = (entry: ConsoleMessage): void => {
+    const text = entry.text();
+    if (text.startsWith('dash-message ')) {
+      const message = heightMessageSchema.safeParse(
+        JSON.parse(text.slice('dash-message '.length)),
+      );
+      if (message.success) {
+        heights.push(message.data.height);
+      }
+    }
+  };
+  page.on('console', onConsole);
+  await page.addInitScript(() => {
+    addEventListener('message', (event) => {
+      console.log(`dash-message ${JSON.stringify(event.data)}`);
+    });
+  });
+  await page.goto(`/artifacts/${versionId}/viewport-tall`);
+  const iframe = page.locator('iframe[title="Artifact viewport-tall"]');
+  await expect(
+    page
+      .frameLocator('iframe[title="Artifact viewport-tall"]')
+      .getByRole('heading'),
+  ).toHaveText('Viewport-tall artifact');
+  await expect.poll(() => heights.length).toBeGreaterThan(0);
+
+  const samples: number[] = [];
+  for (let index = 0; index < 6; index += 1) {
+    await page.waitForTimeout(250);
+    samples.push((await iframe.boundingBox())?.height ?? Number.NaN);
+  }
+
+  expect(Math.max(...samples)).toBeLessThan(2000);
+  expect(new Set(samples.slice(-3)).size).toBe(1);
+  expect(Math.max(...heights)).toBeLessThanOrEqual(20000);
+  page.off('console', onConsole);
 });
