@@ -13,6 +13,10 @@ import {
   MailboxAnswerPoller,
   type AnswerPoller,
 } from '#src/services/answer-poller/answer-poller.js';
+import {
+  MailboxStopPoller,
+  type StopPoller,
+} from '#src/services/stop-poller/stop-poller.js';
 import { MailboxDelivery } from '#src/services/mailbox-delivery/mailbox-delivery.js';
 import { MissionControlIngest } from '#src/services/mission-control-ingest/mission-control-ingest.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
@@ -96,6 +100,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   private readonly mailboxDelivery: MailboxDelivery;
   private readonly openQuestions: OpenQuestions;
   private readonly answerPoller: AnswerPoller;
+  private readonly stopPoller: StopPoller;
   private readonly presenceCache: PresenceCache;
   private readonly mailbox: MissionControlMailbox;
 
@@ -135,6 +140,11 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       config: valid.config,
       mailbox,
       openQuestions: this.openQuestions,
+      log: this.log,
+    });
+    this.stopPoller = new MailboxStopPoller({
+      config: valid.config,
+      mailbox,
       log: this.log,
     });
     this.presenceCache = new FilePresenceCache({
@@ -248,9 +258,9 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
   }
 
   /**
-   * One pass over the mailbox side: envelopes out, then answers in when due. A failure backs this
+   * One pass over the mailbox side: envelopes out, then answers and stop requests in when due; stops are fetched on the answer cadence and backoff, whether or not a question is open, though they never keep an idle relay running. A failure backs this
    * side off on its own schedule, so heartbeats keep their pace; a refused key still stops the relay.
-   * `true` when envelopes or answers moved.
+   * `true` when envelopes, answers or stops moved.
    */
   private async relayMailbox(state: MailboxPassState): Promise<boolean> {
     if (Date.now() < state.retryAt) {
@@ -260,14 +270,17 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     try {
       const envelopes = await this.mailboxDelivery.deliverAll();
 
-      let answers = false;
-      if (this.hasOutstandingAnswers() && Date.now() >= state.answersDueAt) {
+      let inbound = false;
+      if (Date.now() >= state.answersDueAt) {
         state.answersDueAt = Date.now() + this.relayConfig.answerPollMs;
-        answers = await this.answerPoller.pollOnce();
+        if (this.hasOutstandingAnswers()) {
+          inbound = await this.answerPoller.pollOnce();
+        }
+        inbound = (await this.stopPoller.pollOnce()) || inbound;
       }
 
       state.failures = 0;
-      return envelopes || answers;
+      return envelopes || inbound;
     } catch (cause) {
       if (cause instanceof MissionControlRefusedKeyError) {
         throw cause;
