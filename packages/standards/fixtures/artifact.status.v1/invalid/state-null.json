@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "artifact.status",
+  "id": "e1f2a3b4-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+  "emittedAt": "2026-11-27T10:15:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "artifactId": "6c1f8a42-7d3b-4e95-9a10-5b2e4c7d8f01",
+    "artifactVersion": 2,
+    "state": null,
+    "problems": [
+      {
+        "code": "external-resource",
+        "message": "The page loads a font from fonts.googleapis.com. Inline it or use a system font."
+      },
+      {
+        "code": "overflow",
+        "message": "Content is wider than the viewport by 48px.",
+        "width": "compact"
+      }
+    ]
+  }
+}
