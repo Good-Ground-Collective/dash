@@ -1,3 +1,4 @@
+import fastifyCompress from '@fastify/compress';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -11,10 +12,8 @@ import type { ArtifactBytes } from '#src/serving/services/artifact-bytes/artifac
 import { S3ArtifactBytes } from '#src/serving/services/artifact-bytes/s3-artifact-bytes.ts';
 import type { ArtifactVersions } from '#src/serving/services/artifact-versions/artifact-versions.ts';
 import { MissionControlArtifactVersions } from '#src/serving/services/artifact-versions/mission-control-artifact-versions.ts';
-import { FileFrameBridge } from '#src/serving/services/frame-bridge/file-frame-bridge.ts';
-import { FileFramePicker } from '#src/serving/services/frame-picker/file-frame-picker.ts';
 import type { FrameWrapper } from '#src/serving/services/frame-wrapping/frame-wrapper.ts';
-import { KitFrameWrapper } from '#src/serving/services/frame-wrapping/kit-frame-wrapper.ts';
+import { StandardFrameWrapper } from '#src/serving/services/frame-wrapping/standard-frame-wrapper.ts';
 
 const servingModulePropsSchema = z.object({
   versions: z.custom<ArtifactVersions>(),
@@ -47,33 +46,36 @@ export class ServingModule {
     return app;
   }
 
-  /** Adds the security headers and every route to `app`. The headers hook belongs to the root instance, so it covers errors and unknown paths too. */
+  /** Adds compression, the security headers and every route to `app`. The routes are registered once compression has loaded, because the plugin only reaches routes added after it. Both hooks belong to the root instance, so they cover errors and unknown paths too, and the headers are stamped on a response before it is compressed. */
   register(app: FastifyInstance): void {
+    app.register(fastifyCompress, { encodings: ['br', 'gzip'] });
     new ResponseHeaderHook({
       headers: new ResponseHeaders({ webOrigin: this.props.webOrigin }),
     }).register(app);
-    new HealthRoutes({ build: this.props.build }).register(app);
-    new FrameRoutes({
-      versions: this.props.versions,
-      bytes: this.props.bytes,
-      wrapper: this.props.wrapper,
-    }).register(app);
-    new ThumbnailRoutes({ bytes: this.props.bytes }).register(app);
+    app.register(async (routes) => {
+      new HealthRoutes({ build: this.props.build }).register(routes);
+      new FrameRoutes({
+        versions: this.props.versions,
+        bytes: this.props.bytes,
+        wrapper: this.props.wrapper,
+      }).register(routes);
+      new ThumbnailRoutes({ bytes: this.props.bytes }).register(routes);
+    });
   }
 
-  /** Wires the module from the environment's settings and the built kit stylesheet. */
+  /** Wires the module from the environment's settings, the built kit stylesheet and the built Mermaid script. */
   static on(props: {
     settings: OriginSettings;
     kitCss: string;
+    mermaidSource: string;
   }): ServingModule {
     const { settings } = props;
     return new ServingModule({
       versions: new MissionControlArtifactVersions(settings.missionControl),
       bytes: new S3ArtifactBytes(settings.storage),
-      wrapper: new KitFrameWrapper({
+      wrapper: new StandardFrameWrapper({
         kitCss: props.kitCss,
-        bridge: new FileFrameBridge(),
-        picker: new FileFramePicker(),
+        mermaidSource: props.mermaidSource,
       }),
       webOrigin: settings.webOrigin,
       logLevel: settings.logLevel,

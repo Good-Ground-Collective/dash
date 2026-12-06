@@ -224,3 +224,127 @@ test('a page as tall as its viewport settles at a bounded height instead of grow
   expect(Math.max(...heights)).toBeLessThanOrEqual(20000);
   page.off('console', onConsole);
 });
+
+/** A Markdown or Mermaid variant the origin writes a document for, shown in the preview page's frame. */
+class OriginDocument {
+  static frame(key: string): ReturnType<Page['frameLocator']> {
+    return page.frameLocator(`iframe[title="Artifact ${key}"]`);
+  }
+
+  static async open(key: string): Promise<void> {
+    await page.goto(`/artifacts/${versionId}/${key}`);
+    await expect(
+      OriginDocument.frame(key).locator('main.dash-prose'),
+    ).toBeVisible();
+  }
+
+  static async changeTheme(props: {
+    key: string;
+    theme: string;
+    mode: string;
+  }): Promise<void> {
+    await page.evaluate(({ key, theme, mode }) => {
+      const frame = document.querySelector<HTMLIFrameElement>(
+        `iframe[title="Artifact ${key}"]`,
+      );
+      frame?.contentWindow?.postMessage({ type: 'theme', theme, mode }, '*');
+    }, props);
+  }
+}
+
+test('a Markdown variant is a document in Dash’s look, and the markup in it stays text', async () => {
+  await OriginDocument.open('notes');
+
+  const notes = OriginDocument.frame('notes');
+  await expect(
+    notes.getByRole('heading', { name: 'Quarterly plan' }),
+  ).toBeVisible();
+  await expect(notes.getByRole('table')).toBeVisible();
+  await expect(notes.getByRole('checkbox')).toHaveCount(2);
+  await expect(notes.locator('body')).toContainText(
+    '<script>window.owned = true</script>',
+  );
+  await expect(notes.locator('body')).toContainText(
+    '[bad link](javascript:window.owned=true)',
+  );
+  await expect(notes.locator('main img')).toHaveCount(0);
+  await expect(notes.locator('main script')).toHaveCount(0);
+  expect(await notes.locator('body').evaluate(() => 'owned' in window)).toBe(
+    false,
+  );
+  await expect(notes.getByRole('link', { name: 'docs' })).toHaveAttribute(
+    'rel',
+    'noreferrer',
+  );
+});
+
+test('a Mermaid variant and a Mermaid fence in Markdown are drawn as diagrams', async () => {
+  await OriginDocument.open('diagram');
+  await expect(OriginDocument.frame('diagram').locator('svg')).toHaveCount(1);
+  await expect(OriginDocument.frame('diagram').locator('svg')).toContainText(
+    'Propose a choice',
+  );
+
+  await OriginDocument.open('notes');
+  await expect(OriginDocument.frame('notes').locator('svg')).toHaveCount(1);
+  await expect(OriginDocument.frame('notes').locator('svg')).toContainText(
+    'Publish',
+  );
+});
+
+test('a diagram is drawn again when the theme and mode change', async () => {
+  await OriginDocument.open('diagram');
+  const svg = OriginDocument.frame('diagram').locator('svg');
+  await expect(svg).toHaveCount(1);
+  const before = await svg.evaluate((element) => element.outerHTML);
+
+  await OriginDocument.changeTheme({
+    key: 'diagram',
+    theme: 'characters',
+    mode: 'dark',
+  });
+
+  await expect
+    .poll(() => svg.evaluate((element) => element.outerHTML))
+    .not.toBe(before);
+  await expect(svg).toHaveCount(1);
+});
+
+test('at the compact width only a wide code block, table or diagram scrolls', async () => {
+  await OriginDocument.open('notes');
+  const notes = OriginDocument.frame('notes');
+  await expect(notes.locator('svg')).toHaveCount(1);
+
+  const overflow = await notes.locator('html').evaluate((root) => {
+    const measure = (selector: string) => {
+      const element = document.querySelector(selector);
+      return {
+        content: element?.scrollWidth ?? 0,
+        box: element?.clientWidth ?? 0,
+      };
+    };
+    return {
+      page: root.scrollWidth - root.clientWidth,
+      code: measure('pre'),
+      diagram: measure('figure'),
+    };
+  });
+
+  expect(overflow.page).toBeLessThanOrEqual(0);
+  expect(overflow.code.content).toBeGreaterThan(overflow.code.box);
+  expect(overflow.diagram.content).toBeGreaterThan(overflow.diagram.box);
+});
+
+test('a rendered heading has an id the picker can anchor to, and repeated headings do not share one', async () => {
+  await OriginDocument.open('notes');
+  const notes = OriginDocument.frame('notes');
+
+  const ids = await notes
+    .locator('h1, h2')
+    .evaluateAll((headings) => headings.map((heading) => heading.id));
+
+  expect(ids).toEqual(['quarterly-plan', 'risks', 'flow', 'risks-1']);
+  for (const id of ids) {
+    await expect(notes.locator(`#${id}`)).toHaveCount(1);
+  }
+});

@@ -8,10 +8,10 @@ const fontProperty = /^--font-/u;
 const namedFont = /^['"]/u;
 
 /**
- * Copies from each theme file the blocks that set a theme's tokens, `[data-theme='…']` and `[data-theme='…'][data-mode='dark']`. Everything that styles Dash's own pages, such as `h1`, `.pill` and `:root[data-theme] …` rules, stays behind, as do font imports. A font token keeps only its system fallbacks, so a frame never loads a font from anywhere.
+ * Copies from each theme file the blocks that set a theme's tokens, `[data-theme='…']` and `[data-theme='…'][data-mode='dark']`. Everything that styles Dash's own pages, such as `h1`, `.pill` and `:root[data-theme] …` rules, stays behind, as do font imports. The prose styles follow the tokens untouched. A font token keeps only its system fallbacks, so a frame never loads a font from anywhere.
  */
 export class PostcssKitBuilder implements KitBuilder {
-  build(props: { themeFiles: readonly string[] }): string {
+  build(props: { themeFiles: readonly string[]; proseCss: string }): string {
     const kit = postcss.root();
     for (const themeFile of props.themeFiles) {
       postcss.parse(themeFile).each((node) => {
@@ -20,6 +20,7 @@ export class PostcssKitBuilder implements KitBuilder {
         }
       });
     }
+    kit.append(postcss.parse(props.proseCss).nodes);
     return kit.toString();
   }
 

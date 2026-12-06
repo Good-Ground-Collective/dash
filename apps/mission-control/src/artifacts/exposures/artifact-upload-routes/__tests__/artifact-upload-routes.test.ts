@@ -113,13 +113,16 @@ describe('PUT /api/agents/:reporterName/artifacts/:sha256 storing', () => {
     expect(served.store.objects.size).toBe(0);
   });
 
-  it('takes content of exactly 2 MiB', async () => {
-    const body = Buffer.alloc(artifactContentMaxBytes, 'x');
+  it.each(['text/markdown', 'text/vnd.mermaid'])(
+    'takes %s content of exactly 2 MiB',
+    async (mediaType) => {
+      const body = Buffer.alloc(artifactContentMaxBytes, 'x');
 
-    const response = await requests.put({ body, mediaType: 'text/markdown' });
+      const response = await requests.put({ body, mediaType });
 
-    expect(response.statusCode).toBe(201);
-  });
+      expect(response.statusCode).toBe(201);
+    },
+  );
 });
 
 describe('PUT /api/agents/:reporterName/artifacts/:sha256 refusals', () => {
@@ -144,15 +147,18 @@ describe('PUT /api/agents/:reporterName/artifacts/:sha256 refusals', () => {
     expect(served.store.objects.size).toBe(0);
   });
 
-  it('answers 422 too-large to content over 2 MiB that is within the headroom', async () => {
-    const body = Buffer.alloc(artifactContentMaxBytes + 1, 'x');
+  it.each(['text/markdown', 'text/vnd.mermaid'])(
+    'answers 422 too-large to %s content over 2 MiB that is within the headroom',
+    async (mediaType) => {
+      const body = Buffer.alloc(artifactContentMaxBytes + 1, 'x');
 
-    const response = await requests.put({ body, mediaType: 'text/markdown' });
+      const response = await requests.put({ body, mediaType });
 
-    expect(response.statusCode).toBe(422);
-    expect(JSON.parse(response.body)).toMatchObject({ issue: 'too-large' });
-    expect(served.store.objects.size).toBe(0);
-  });
+      expect(response.statusCode).toBe(422);
+      expect(JSON.parse(response.body)).toMatchObject({ issue: 'too-large' });
+      expect(served.store.objects.size).toBe(0);
+    },
+  );
 
   it('answers 413 to a body beyond the headroom', async () => {
     const body = Buffer.alloc(
