@@ -104,9 +104,11 @@ export class ExternalReferences {
       return Buffer.from(payload, 'base64').toString('utf8');
     }
     try {
-      return decodeURIComponent(payload);
+      return decodeURIComponent(payload.replace(/%(?![0-9a-f]{2})/gi, '%25'));
     } catch {
-      return payload;
+      return payload.replace(/%([0-9a-f]{2})/gi, (_escape, hex: string) =>
+        String.fromCharCode(Number.parseInt(hex, 16)),
+      );
     }
   }
 

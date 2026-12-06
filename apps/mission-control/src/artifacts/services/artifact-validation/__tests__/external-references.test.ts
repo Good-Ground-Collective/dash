@@ -96,6 +96,18 @@ describe('ExternalReferences.inCss', () => {
 
     expect(urls).toEqual(['https://example.com/a.png']);
   });
+
+  it('decodes the valid escapes of a data: stylesheet that also holds stray or invalid ones', () => {
+    const stray = ExternalReferences.inDataStylesheet(
+      'data:text/css,body%7Bbackground%3Aurl(https%3A%2F%2Fexample.com%2Fa.png)%7D/*%*/',
+    );
+    const invalid = ExternalReferences.inDataStylesheet(
+      'data:text/css,body%7Bbackground%3Aurl(https%3A%2F%2Fexample.com%2Fb.png)%7D/*%FF*/',
+    );
+
+    expect(stray).toEqual(['https://example.com/a.png']);
+    expect(invalid).toEqual(['https://example.com/b.png']);
+  });
 });
 
 describe('ExternalReferences.inSrcset', () => {
