@@ -23,12 +23,12 @@ Any mode can receive comments; Comment mode is the one where comments are the po
 
 ## Choosing a kind
 
-| Kind       | Fits                                                    | Notes                                                     |
-| ---------- | ------------------------------------------------------- | --------------------------------------------------------- |
-| `html`     | Layouts, interactive states, anything visual you build  | Full control. Follow the rules below.                     |
-| `image`    | A screenshot or exported picture (PNG, JPEG, WebP, SVG) | An SVG may not hold script or load anything from outside. |
-| `markdown` | A written proposal, plan or comparison table            | Dash renders it, themed. No styling to do.                |
-| `mermaid`  | A flow, sequence or state diagram                       | Dash draws it, themed. Give the diagram source only.      |
+| Kind       | Fits                                                    | Notes                                                                                                                           |
+| ---------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `html`     | Layouts, interactive states, anything visual you build  | Full control. Follow the rules below.                                                                                           |
+| `image`    | A screenshot or exported picture (PNG, JPEG, WebP, SVG) | An SVG must be well-formed XML with no entities declared in its DOCTYPE, and may not hold script or load anything from outside. |
+| `markdown` | A written proposal, plan or comparison table            | Dash renders it, themed. No styling to do.                                                                                      |
+| `mermaid`  | A flow, sequence or state diagram                       | Dash draws it, themed. Give the diagram source only.                                                                            |
 
 All variants of one artifact share a kind. Use `markdown` and `mermaid` before reaching for `html`: Dash does the layout and both widths for you.
 
