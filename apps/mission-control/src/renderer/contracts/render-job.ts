@@ -8,7 +8,11 @@ import { artifactRenderLimits } from '#src/artifacts/definitions/artifact-render
 
 /** A render the renderer took, with the bytes of the variant to draw. */
 export const renderJobSchema = z.object({
-  id: z.uuid().describe('The id the result is posted under.'),
+  id: z
+    .uuid()
+    .describe(
+      'Names this claim, not the render. A result posted under it is refused once the claim has been replaced.',
+    ),
   versionId: z.uuid(),
   variantKey: z.string(),
   mediaType: z

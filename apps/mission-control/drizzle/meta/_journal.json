@@ -575,6 +575,13 @@
       "when": 1796594166725,
       "tag": "0082_artifact_version_verdict_delivered",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796597777983,
+      "tag": "0083_artifact_render_claim_id",
+      "breakpoints": true
     }
   ]
 }

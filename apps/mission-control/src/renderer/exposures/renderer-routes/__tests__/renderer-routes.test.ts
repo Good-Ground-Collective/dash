@@ -93,7 +93,7 @@ describe('the renderer routes', () => {
 
     expect(new Set(claimed.map(({ id }) => id)).size).toBe(4);
     expect(early).toBeNull();
-    expect(late?.id).toBe(claimed[0]?.id);
+    expect(late).toMatchObject({ variantKey: 'a', width: 'compact' });
   });
 
   it('answer 404 for a job that is no render', async () => {
@@ -246,7 +246,11 @@ describe('a render that fails', () => {
 
     const retry = await served.renderer.claim();
 
-    expect(retry?.id).toBe(first?.id);
+    expect(retry).toMatchObject({
+      versionId: first?.versionId,
+      variantKey: first?.variantKey,
+      width: first?.width,
+    });
     await served.renderer.report({
       id: retry?.id ?? '',
       result: FakeRenderer.FITS,

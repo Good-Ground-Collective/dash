@@ -34,6 +34,7 @@ export class ArtifactRenderCases {
           thumbnailSha256: null,
           id: expect.any(String),
           attempts: 0,
+          claimId: null,
         },
       });
     });

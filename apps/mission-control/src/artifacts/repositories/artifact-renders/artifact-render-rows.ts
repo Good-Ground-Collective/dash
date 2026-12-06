@@ -16,6 +16,7 @@ export class ArtifactRenderRows {
       failure: row.failure,
       thumbnailSha256: row.thumbnailSha256,
       attempts: row.attempts,
+      claimId: row.claimId,
     };
   }
 }

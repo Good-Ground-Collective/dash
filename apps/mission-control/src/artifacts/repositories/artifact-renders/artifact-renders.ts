@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { and, asc, eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -5,6 +7,7 @@ import type {
   ArtifactRenderRecord,
   ArtifactRenderTarget,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import { ArtifactRenderEndings } from '#src/artifacts/repositories/artifact-renders/artifact-render-endings.ts';
 import { ArtifactRenderSettlements } from '#src/artifacts/repositories/artifact-renders/artifact-render-settlements.ts';
 import { ArtifactRenderRows } from '#src/artifacts/repositories/artifact-renders/artifact-render-rows.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
@@ -20,7 +23,7 @@ export type QueueRenderResult =
   | { outcome: 'queued' | 'exists'; render: ArtifactRenderRecord }
   | { outcome: 'versionNotFound' };
 
-/** How ending a render ended. `alreadySettled` carries the render as it stands, whichever way it ended. */
+/** How ending a render ended. `alreadySettled` carries the render as it stands, whichever way it ended. `notFound` is also the answer when a claim id was given and no render holds that claim. */
 export type EndRenderResult =
   | { outcome: 'ended'; render: ArtifactRenderRecord }
   | { outcome: 'alreadySettled'; render: ArtifactRenderRecord }
@@ -36,16 +39,16 @@ export interface ArtifactRenders {
       thumbnailSha256: string | null;
     },
   ): Promise<QueueRenderResult>;
-  /** Takes the oldest pending render nobody holds, or whose claim began before `staleBefore` and that has been claimed fewer than `maxAttempts` times, marks it claimed at `claimedAt`, counts the attempt, and answers it, or answers null when none is waiting. */
+  /** Takes the oldest pending render nobody holds, or whose claim began before `staleBefore` and that has been claimed fewer than `maxAttempts` times, marks it claimed at `claimedAt` under a new claim id, counts the attempt, and answers it, or answers null when none is waiting. */
   claim(props: {
     claimedAt: Date;
     staleBefore: Date;
     maxAttempts: number;
   }): Promise<ArtifactRenderRecord | null>;
-  /** The render with this id, or null. */
-  find(props: { id: string }): Promise<ArtifactRenderRecord | null>;
-  /** Lets go of a pending render's claim so it can be claimed again at once. Answers the render, or null when it is not pending. */
-  release(props: { id: string }): Promise<ArtifactRenderRecord | null>;
+  /** The render holding this claim, or null when the claim is unknown or has been replaced by a later one. */
+  findByClaim(props: { claimId: string }): Promise<ArtifactRenderRecord | null>;
+  /** Lets go of a pending render's claim, if it is still this one, so it can be claimed again at once. Answers the render, or null when it is not pending or another claim holds it. */
+  release(props: { claimId: string }): Promise<ArtifactRenderRecord | null>;
   /** Fails, with `failure`, the pending renders whose claim began before `staleBefore` and that were claimed `maxAttempts` times, which no claim will take again. Answers the renders it failed. */
   failExhausted(props: {
     staleBefore: Date;
@@ -57,16 +60,17 @@ export interface ArtifactRenders {
     createdBefore: Date;
     failure: string;
   }): Promise<ArtifactRenderRecord[]>;
-  /** Ends a pending render as `ok` with what the renderer measured. */
+  /** Ends a pending render as `ok` with what the renderer measured. Given a `claimId`, it ends the render only while that claim is the current one. */
   complete(
     props: ArtifactRenderTarget & {
       overflowPx: number;
       thumbnailSha256: string | null;
+      claimId?: string;
     },
   ): Promise<EndRenderResult>;
-  /** Ends a pending render as `failed`. */
+  /** Ends a pending render as `failed`. Given a `claimId`, it ends the render only while that claim is the current one. */
   fail(
-    props: ArtifactRenderTarget & { failure: string },
+    props: ArtifactRenderTarget & { failure: string; claimId?: string },
   ): Promise<EndRenderResult>;
   /** The version's renders, by variant key and then width. */
   forVersion(props: { versionId: string }): Promise<ArtifactRenderRecord[]>;
@@ -128,6 +132,7 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
         .update(artifactRenderTable)
         .set({
           claimedAt: props.claimedAt,
+          claimId: randomUUID(),
           attempts: sql`${artifactRenderTable.attempts} + 1`,
         })
         .where(eq(artifactRenderTable.id, next.id))
@@ -136,21 +141,25 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     });
   }
 
-  async find(props: { id: string }): Promise<ArtifactRenderRecord | null> {
+  async findByClaim(props: {
+    claimId: string;
+  }): Promise<ArtifactRenderRecord | null> {
     const [row] = await this.database.orm
       .select()
       .from(artifactRenderTable)
-      .where(eq(artifactRenderTable.id, props.id));
+      .where(eq(artifactRenderTable.claimId, props.claimId));
     return row === undefined ? null : ArtifactRenderRows.record(row);
   }
 
-  async release(props: { id: string }): Promise<ArtifactRenderRecord | null> {
+  async release(props: {
+    claimId: string;
+  }): Promise<ArtifactRenderRecord | null> {
     const [released] = await this.database.orm
       .update(artifactRenderTable)
-      .set({ claimedAt: null })
+      .set({ claimedAt: null, claimId: null })
       .where(
         and(
-          eq(artifactRenderTable.id, props.id),
+          eq(artifactRenderTable.claimId, props.claimId),
           eq(artifactRenderTable.status, 'pending'),
         ),
       )
@@ -199,10 +208,13 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
     props: ArtifactRenderTarget & {
       overflowPx: number;
       thumbnailSha256: string | null;
+      claimId?: string;
     },
   ): Promise<EndRenderResult> {
-    return this.end({
+    return ArtifactRenderEndings.end({
+      executor: this.database.orm,
       target: props,
+      claimId: props.claimId,
       set: {
         status: 'ok',
         overflowPx: props.overflowPx,
@@ -212,10 +224,12 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
   }
 
   async fail(
-    props: ArtifactRenderTarget & { failure: string },
+    props: ArtifactRenderTarget & { failure: string; claimId?: string },
   ): Promise<EndRenderResult> {
-    return this.end({
+    return ArtifactRenderEndings.end({
+      executor: this.database.orm,
       target: props,
+      claimId: props.claimId,
       set: { status: 'failed', failure: props.failure },
     });
   }
@@ -268,7 +282,9 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
       const [existing] = await transaction
         .select()
         .from(artifactRenderTable)
-        .where(DrizzleArtifactRenders.target(values));
+        .where(
+          ArtifactRenderEndings.target({ target: values, claimId: undefined }),
+        );
       if (existing === undefined) {
         return { outcome: 'versionNotFound' } as const;
       }
@@ -277,45 +293,5 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
         render: ArtifactRenderRows.record(existing),
       } as const;
     });
-  }
-
-  private async end(props: {
-    target: ArtifactRenderTarget;
-    set: Partial<typeof artifactRenderTable.$inferInsert>;
-  }): Promise<EndRenderResult> {
-    const [ended] = await this.database.orm
-      .update(artifactRenderTable)
-      .set(props.set)
-      .where(
-        and(
-          DrizzleArtifactRenders.target(props.target),
-          eq(artifactRenderTable.status, 'pending'),
-        ),
-      )
-      .returning();
-    if (ended !== undefined) {
-      return {
-        outcome: 'ended',
-        render: ArtifactRenderRows.record(ended),
-      };
-    }
-    const [existing] = await this.database.orm
-      .select()
-      .from(artifactRenderTable)
-      .where(DrizzleArtifactRenders.target(props.target));
-    return existing === undefined
-      ? { outcome: 'notFound' }
-      : {
-          outcome: 'alreadySettled',
-          render: ArtifactRenderRows.record(existing),
-        };
-  }
-
-  private static target(props: ArtifactRenderTarget) {
-    return and(
-      eq(artifactRenderTable.versionId, props.versionId),
-      eq(artifactRenderTable.variantKey, props.variantKey),
-      eq(artifactRenderTable.width, props.width),
-    );
   }
 }

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ArtifactFixtures } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { RenderQueueWorld } from '#src/renderer/__tests__/support/render-queue-world.ts';
+import { RenderNotFoundError } from '#src/renderer/errors.ts';
 import { FakeRenderer } from '#src/renderer/__tests__/support/fake-renderer.ts';
+
+const { envelope } = ArtifactFixtures;
 
 const noon = new Date('2026-12-05T12:00:00.000Z');
 
@@ -138,5 +142,59 @@ describe('StoredArtifactRenderJobs when settling fails after the last render end
     expect(queue.verdicts.told).toMatchObject([
       { version: { status: 'rejected' }, redelivery: false },
     ]);
+  });
+});
+
+describe('StoredArtifactRenderJobs when a result arrives under a claim that was replaced', () => {
+  async function reclaimedAfterStaling() {
+    const first = await queue.jobs.claim();
+    vi.setSystemTime(new Date(noon.getTime() + 121_000));
+    const second = await queue.jobs.claim();
+    return { first, second };
+  }
+
+  async function render() {
+    const renders = await queue.world.renders.forVersion({
+      versionId: envelope(1),
+    });
+    return renders[0];
+  }
+
+  it('refuses a failure, leaves the render pending under the newer claim with its attempts, and takes the newer claim’s drawn page', async () => {
+    const { first, second } = await reclaimedAfterStaling();
+    const before = await render();
+
+    await expect(
+      queue.jobs.report({
+        id: first?.id ?? '',
+        result: { outcome: 'failed', message: 'It threw.' },
+      }),
+    ).rejects.toBeInstanceOf(RenderNotFoundError);
+
+    expect(first?.id).not.toBe(second?.id);
+    expect(await render()).toEqual(before);
+    expect(before).toMatchObject({
+      status: 'pending',
+      claimId: second?.id,
+      attempts: 2,
+    });
+    await queue.jobs.report({
+      id: second?.id ?? '',
+      result: FakeRenderer.FITS,
+    });
+    expect(await render()).toMatchObject({ status: 'ok' });
+  });
+
+  it('refuses a drawn page', async () => {
+    const { first, second } = await reclaimedAfterStaling();
+
+    await expect(
+      queue.jobs.report({ id: first?.id ?? '', result: FakeRenderer.FITS }),
+    ).rejects.toBeInstanceOf(RenderNotFoundError);
+
+    expect(await render()).toMatchObject({
+      status: 'pending',
+      claimId: second?.id,
+    });
   });
 });

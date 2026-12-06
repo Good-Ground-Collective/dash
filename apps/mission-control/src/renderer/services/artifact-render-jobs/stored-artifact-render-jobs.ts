@@ -79,13 +79,13 @@ export class StoredArtifactRenderJobs implements ArtifactRenderJobs {
   }
 
   async report(props: { id: string; result: RenderResult }): Promise<void> {
-    const render = await this.renders.find({ id: props.id });
+    const render = await this.renders.findByClaim({ claimId: props.id });
     if (render === null) {
       throw new RenderNotFoundError();
     }
 
     if (render.status === 'pending') {
-      await this.end({ render, result: props.result });
+      await this.end({ render, claimId: props.id, result: props.result });
     }
     await this.settling.settle({ versionId: render.versionId });
   }
@@ -143,9 +143,10 @@ export class StoredArtifactRenderJobs implements ArtifactRenderJobs {
 
   private async end(props: {
     render: ArtifactRenderRecord;
+    claimId: string;
     result: RenderResult;
   }): Promise<void> {
-    const { render, result } = props;
+    const { render, claimId, result } = props;
     const target = {
       versionId: render.versionId,
       variantKey: render.variantKey,
@@ -162,13 +163,14 @@ export class StoredArtifactRenderJobs implements ArtifactRenderJobs {
       }
       await this.renders.complete({
         ...target,
+        claimId,
         overflowPx: result.overflowPx,
         thumbnailSha256: await this.thumbnails.keep({ png }),
       });
     } else if (render.attempts >= artifactRenderLimits.maxAttempts) {
-      await this.renders.fail({ ...target, failure: result.message });
+      await this.renders.fail({ ...target, claimId, failure: result.message });
     } else {
-      await this.renders.release({ id: render.id });
+      await this.renders.release({ claimId });
     }
   }
 
@@ -194,8 +196,11 @@ export class StoredArtifactRenderJobs implements ArtifactRenderJobs {
     if (stored === null) {
       return null;
     }
+    if (render.claimId === null) {
+      return null;
+    }
     return {
-      id: render.id,
+      id: render.claimId,
       versionId: render.versionId,
       variantKey: render.variantKey,
       mediaType: variant.mediaType,

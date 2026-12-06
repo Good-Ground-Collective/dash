@@ -75,23 +75,34 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
       return null;
     }
     next.claimedAt = props.claimedAt;
-    next.record = { ...next.record, attempts: next.record.attempts + 1 };
+    next.record = {
+      ...next.record,
+      attempts: next.record.attempts + 1,
+      claimId: randomUUID(),
+    };
     return next.record;
   }
 
-  async find(props: { id: string }): Promise<ArtifactRenderRecord | null> {
+  async findByClaim(props: {
+    claimId: string;
+  }): Promise<ArtifactRenderRecord | null> {
     return (
-      this.stored.find((render) => render.record.id === props.id)?.record ??
-      null
+      this.stored.find(({ record }) => record.claimId === props.claimId)
+        ?.record ?? null
     );
   }
 
-  async release(props: { id: string }): Promise<ArtifactRenderRecord | null> {
-    const render = this.stored.find(({ record }) => record.id === props.id);
+  async release(props: {
+    claimId: string;
+  }): Promise<ArtifactRenderRecord | null> {
+    const render = this.stored.find(
+      ({ record }) => record.claimId === props.claimId,
+    );
     if (render === undefined || render.record.status !== 'pending') {
       return null;
     }
     render.claimedAt = null;
+    render.record = { ...render.record, claimId: null };
     return render.record;
   }
 
@@ -141,6 +152,7 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
     props: ArtifactRenderTarget & {
       overflowPx: number;
       thumbnailSha256: string | null;
+      claimId?: string;
     },
   ): Promise<EndRenderResult> {
     return this.end(props, {
@@ -151,7 +163,7 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
   }
 
   async fail(
-    props: ArtifactRenderTarget & { failure: string },
+    props: ArtifactRenderTarget & { failure: string; claimId?: string },
   ): Promise<EndRenderResult> {
     return this.end(props, { status: 'failed', failure: props.failure });
   }
@@ -207,6 +219,7 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
       failure: null,
       thumbnailSha256: null,
       attempts: 0,
+      claimId: null,
       ...set,
     };
     this.stored.push({ record, claimedAt: null, createdAt: new Date() });
@@ -223,11 +236,14 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
   }
 
   private end(
-    target: ArtifactRenderTarget,
+    target: ArtifactRenderTarget & { claimId?: string },
     set: Partial<ArtifactRenderRecord>,
   ): EndRenderResult {
     const render = this.matching(target);
-    if (render === undefined) {
+    if (
+      render === undefined ||
+      (target.claimId !== undefined && render.record.claimId !== target.claimId)
+    ) {
       return { outcome: 'notFound' };
     }
     if (render.record.status !== 'pending') {

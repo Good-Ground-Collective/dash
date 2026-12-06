@@ -105,6 +105,7 @@ export interface ArtifactRenderRecord {
   failure: string | null;
   thumbnailSha256: string | null;
   attempts: number;
+  claimId: string | null;
 }
 
 export interface ArtifactRenderTarget {

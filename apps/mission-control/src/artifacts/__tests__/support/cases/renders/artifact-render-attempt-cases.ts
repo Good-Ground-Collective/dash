@@ -50,10 +50,13 @@ export class ArtifactRenderAttemptCases {
         throw new Error('There is a render to claim');
       }
 
-      const released = await world().renders.release({ id: claimed.id });
+      const released = await world().renders.release({
+        claimId: claimed.claimId ?? '',
+      });
       const retaken = await world().renders.claim(claimAt(0));
 
       expect(released).toMatchObject({ status: 'pending', attempts: 1 });
+      expect(released).toMatchObject({ claimId: null });
       expect(retaken).toMatchObject({ id: claimed.id, attempts: 2 });
     });
     it('releases nothing that has ended', async () => {
@@ -65,26 +68,69 @@ export class ArtifactRenderAttemptCases {
       });
 
       expect(
-        await world().renders.release({ id: claimed?.id ?? '' }),
+        await world().renders.release({ claimId: claimed?.claimId ?? '' }),
       ).toBeNull();
     });
   }
 
   private static group2(world: () => ArtifactWorld): void {
-    it('finds a render by id', async () => {
-      const queued = await world().renders.queue(RenderFixtures.target('a'));
-      if (queued.outcome !== 'queued') {
-        throw new Error('The render is queued');
-      }
+    const { claimAt } = ArtifactRenderAttemptCases;
 
-      expect(await world().renders.find({ id: queued.render.id })).toEqual(
-        queued.render,
-      );
+    it('gives each claim a new claim id and finds the render by the current one', async () => {
+      await world().renders.queue(RenderFixtures.target('a'));
+      const first = await world().renders.claim(claimAt(0));
+      const second = await world().renders.claim(claimAt(3));
+
+      expect(first?.claimId).toEqual(expect.any(String));
+      expect(second?.claimId).toEqual(expect.any(String));
+      expect(second?.claimId).not.toBe(first?.claimId);
       expect(
-        await world().renders.find({
-          id: '00000000-0000-4000-8000-00000000dead',
+        await world().renders.findByClaim({ claimId: second?.claimId ?? '' }),
+      ).toEqual(second);
+      expect(
+        await world().renders.findByClaim({ claimId: first?.claimId ?? '' }),
+      ).toBeNull();
+      expect(
+        await world().renders.findByClaim({
+          claimId: '00000000-0000-4000-8000-00000000dead',
         }),
       ).toBeNull();
+    });
+    it('changes nothing when a claim that was replaced completes, fails or releases the render', async () => {
+      await world().renders.queue(RenderFixtures.target('a'));
+      const first = await world().renders.claim(claimAt(0));
+      const second = await world().renders.claim(claimAt(3));
+      const stale = first?.claimId ?? '';
+
+      const completed = await world().renders.complete({
+        ...RenderFixtures.target('a'),
+        claimId: stale,
+        overflowPx: 0,
+        thumbnailSha256: null,
+      });
+      const failed = await world().renders.fail({
+        ...RenderFixtures.target('a'),
+        claimId: stale,
+        failure: 'x',
+      });
+      const released = await world().renders.release({ claimId: stale });
+
+      expect([completed, failed, released]).toEqual([
+        { outcome: 'notFound' },
+        { outcome: 'notFound' },
+        null,
+      ]);
+      expect(
+        await world().renders.forVersion({ versionId: envelope(1) }),
+      ).toEqual([second]);
+      expect(
+        await world().renders.complete({
+          ...RenderFixtures.target('a'),
+          claimId: second?.claimId ?? '',
+          overflowPx: 0,
+          thumbnailSha256: null,
+        }),
+      ).toMatchObject({ outcome: 'ended', render: { status: 'ok' } });
     });
   }
 

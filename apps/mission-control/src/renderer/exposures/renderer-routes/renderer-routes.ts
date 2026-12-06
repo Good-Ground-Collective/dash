@@ -18,7 +18,7 @@ const rendererRoutesPropsSchema = z.object({
 });
 
 /**
- * The renderer's two routes, for its own key with `artifact:render`. `POST /api/renderer/jobs/claim` hands it the oldest render waiting, with the variant's bytes in base64 and the width, or `{ job: null }` when none is. A job it does not finish within two minutes can be claimed again. `POST /api/renderer/jobs/:id/result` takes what it made of the job: the page's overflow and a PNG, or why the page could not be drawn, which gives the job another try until the third attempt.
+ * The renderer's two routes, for its own key with `artifact:render`. `POST /api/renderer/jobs/claim` hands it the oldest render waiting, with the variant's bytes in base64 and the width, or `{ job: null }` when none is. A job it does not finish within two minutes can be claimed again. `POST /api/renderer/jobs/:id/result` takes what it made of the job, where `:id` is the id of the claim that took it, and answers 404 for a claim that is no longer the current one, whose result changes nothing: the page's overflow and a PNG, or why the page could not be drawn, which gives the job another try until the third attempt.
  */
 export class RendererRoutes {
   private readonly authentication: AgentAuthentication;

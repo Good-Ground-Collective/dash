@@ -30,6 +30,7 @@ class AskFixtures {
       overflowPx: 0,
       failure: null,
       attempts: 1,
+      claimId: null,
       status: 'ok',
       ...props,
     };

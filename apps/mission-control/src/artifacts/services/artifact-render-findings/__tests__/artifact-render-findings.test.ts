@@ -45,6 +45,7 @@ class FindingFixtures {
       failure: null,
       thumbnailSha256: null,
       attempts: 1,
+      claimId: null,
       ...overrides,
     };
   }
