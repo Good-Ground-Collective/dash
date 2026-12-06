@@ -31,6 +31,19 @@ export type ObjectiveDetailLoaderProps = z.input<
 export type ObjectiveDetailPageEvent = AuthPageLoadEvent &
   Pick<ServerLoadEvent, 'params' | 'url'>;
 
+class ObjectiveDetailLoaderMission {
+  /** The mission only when it ran over this very objective: an epic inside a running initiative mission shows none of its own. */
+  static ownTo(props: {
+    objective: InitiativeObjective | EpicObjective;
+    mission: ObjectiveMissionReport | null;
+  }): ObjectiveMissionReport | null {
+    const { objective, mission } = props;
+    if (mission === null) return null;
+    const kind = 'epics' in objective ? 'initiative' : 'epic';
+    return mission.status.scope.kind === kind ? mission : null;
+  }
+}
+
 /** The objective, or `failed` when Mission Control didn't send the objectives. */
 export type ObjectiveDetailState =
   | { status: 'loaded'; objective: InitiativeObjective | EpicObjective }
@@ -38,7 +51,7 @@ export type ObjectiveDetailState =
 
 export interface ObjectiveDetailPageData {
   detail: ObjectiveDetailState;
-  /** The latest mission over an epic. `null` for an initiative, an epic no mission has run over, or a read that failed. */
+  /** The latest mission over this epic or initiative. `null` when no mission ran over it directly, or the read failed. */
   mission: ObjectiveMissionReport | null;
 }
 
@@ -89,7 +102,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     if (objective === null) error(404, notAnObjective);
     return {
       detail: { status: 'loaded', objective },
-      mission: 'epics' in objective ? null : mission,
+      mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
     };
   };
 

@@ -49,6 +49,7 @@ export class ObjectiveMissionCapture {
         await shoot(`${label}-${view}`);
       }
     }
+    await ObjectiveMissionCapture.captureInitiative({ ...props, post });
     await ObjectiveMissionCapture.captureStop({
       ...props,
       post,
@@ -56,6 +57,47 @@ export class ObjectiveMissionCapture {
     });
     await post('/api/needs-you/__stub/scenario?name=empty');
     await page.setViewportSize(desktop);
+  }
+
+  /** An initiative's page with a mission over it, which lists the epics in order, and a member epic's page, which has no panel. */
+  private static async captureInitiative(props: {
+    page: CaptureProps['page'];
+    testInfo: CaptureProps['testInfo'];
+    name: string;
+    post: (path: string) => Promise<APIResponse>;
+  }): Promise<void> {
+    const { page, testInfo, post } = props;
+    await post('/objectives/__stub/mission?name=initiative');
+    for (const [size, view] of [
+      [desktop, 'desktop'],
+      [phone, '390'],
+    ] as const) {
+      await page.setViewportSize(size);
+      await page.goto('/objectives/PVT_launch');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Public launch' }),
+      ).toBeVisible();
+      const panel = page.getByRole('region', { name: 'Mission' });
+      await expect(panel).toBeVisible();
+      await expect(
+        panel.locator('ol[aria-label="Epic order"] > li'),
+      ).toHaveCount(7);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await ScreenShot.attach({
+        page,
+        name: `objective-mission-initiative-${view}-${props.name}.png`,
+        testInfo,
+      });
+
+      await page.goto('/objectives/E_passkeys');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Sign-in with passkeys' }),
+      ).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Mission' })).toHaveCount(
+        0,
+      );
+    }
+    await post('/objectives/__stub/mission?name=none');
   }
 
   private static async captureStop(props: {

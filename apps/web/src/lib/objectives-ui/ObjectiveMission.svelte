@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
   import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
@@ -6,6 +7,7 @@
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import MissionBuckets from '#lib/objectives-ui/MissionBuckets.svelte';
+  import MissionEpicOrder from '#lib/objectives-ui/MissionEpicOrder.svelte';
   import MissionNextActions from '#lib/objectives-ui/MissionNextActions.svelte';
   import MissionPullTable from '#lib/objectives-ui/MissionPullTable.svelte';
   import MissionStopControl from '#lib/objectives-ui/MissionStopControl.svelte';
@@ -14,16 +16,19 @@
 
   let {
     report,
+    initiative = null,
     stopMessage = null,
   }: {
     report: ObjectiveMissionReport;
+    /** The initiative an initiative mission runs over, for its Epic order. */
+    initiative?: InitiativeObjective | null;
     /** Why Mission Control didn't take the stop the person asked for. */
     stopMessage?: string | null;
   } = $props();
 
   const needsYou = getNeedsYouSelection();
 
-  let mission = $derived(new ObjectiveMission({ report }));
+  let mission = $derived(new ObjectiveMission({ report, initiative }));
   let question = $derived(mission.openQuestion(needsYou.current.questions));
   let reported = $derived(RelativeTime.since(mission.reportedAt));
 </script>
@@ -49,7 +54,12 @@
         </time>
       </p>
 
-      {#if mission.waves.length > 0}
+      {#if mission.epicOrder.length > 0}
+        <section class="part" aria-labelledby="mission-epic-order">
+          <h3 id="mission-epic-order">Epic order</h3>
+          <MissionEpicOrder epics={mission.epicOrder} />
+        </section>
+      {:else if mission.waves.length > 0}
         <section class="part" aria-labelledby="mission-waves">
           <h3 id="mission-waves">Waves</h3>
           <MissionWaves waves={mission.waves} />

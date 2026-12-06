@@ -1,18 +1,20 @@
 import { z } from 'zod';
-import type {
-  MissionItem,
-  ObjectiveMissionReport,
-} from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
+import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { AgentWording } from '#lib/agents/agent-wording.ts';
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import type {
+  BucketedItem,
   MissionBucket,
+  MissionEpicRow,
   MissionNextAction,
   MissionPullRow,
   MissionWaiting,
   MissionWave,
 } from '#lib/objectives/mission/mission-rows.ts';
+import { MissionEpicOrder } from '#lib/objectives/mission/mission-epic-order.ts';
+import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import {
   type MissionBucketKey,
   type MissionState,
@@ -33,18 +35,20 @@ const agentActions = ['start', 'merge', 'remediate', 'close'];
 
 const listedActions = new Set(['start', 'merge', 'remediate', 'close', 'wait']);
 
-interface BucketedItem {
-  bucket: MissionBucketKey;
-  item: MissionItem;
-}
-
 export const objectiveMissionPropsSchema = z.object({
   report: z.custom<ObjectiveMissionReport>(),
+  initiative: z
+    .custom<InitiativeObjective>()
+    .nullable()
+    .default(null)
+    .describe(
+      'The initiative an initiative mission runs over; its `epics` give the Epic order.',
+    ),
 });
 
 export type ObjectiveMissionProps = z.input<typeof objectiveMissionPropsSchema>;
 
-/** A mission over an epic as the Objective page shows it: its state, waves, bucket counts, what waits on the viewer, what the orchestrator does next, and where each pull request stands. */
+/** A mission over an epic or an initiative as the Objective page shows it: its state, waves, bucket counts, what waits on the viewer, what the orchestrator does next, and where each pull request stands. */
 export class ObjectiveMission {
   readonly state: MissionState;
   readonly stateLabel: string;
@@ -53,6 +57,8 @@ export class ObjectiveMission {
   readonly stopLabel: string;
   readonly canStop: boolean;
   readonly epic: string;
+  /** For an initiative mission, its epics in the initiative's order; empty for an epic mission. */
+  readonly epicOrder: MissionEpicRow[];
   readonly harness: string;
   readonly session: string;
   readonly sessionId: string;
@@ -64,7 +70,7 @@ export class ObjectiveMission {
   readonly pulls: MissionPullRow[];
 
   constructor(props: ObjectiveMissionProps) {
-    const { report } = objectiveMissionPropsSchema.parse(props);
+    const { report, initiative } = objectiveMissionPropsSchema.parse(props);
     const { status } = report;
     const items = bucketOrder.flatMap((bucket) =>
       status[bucket].map((item) => ({ bucket, item })),
@@ -76,12 +82,23 @@ export class ObjectiveMission {
     this.stop = ObjectiveMission.stopOf(report.stop);
     this.stopLabel = MissionWording.stopLabel(this.stop);
     this.canStop = this.state !== 'complete' && this.stop === 'none';
-    this.epic = `Epic ${MissionWording.reference(status.scope.id)} ${status.scope.title}`;
+    this.epic =
+      status.scope.kind === 'initiative'
+        ? `Initiative ${status.scope.title}`
+        : `Epic ${MissionWording.reference(status.scope.id)} ${status.scope.title}`;
+    this.epicOrder =
+      status.scope.kind === 'initiative' && initiative !== null
+        ? MissionEpicOrder.of({
+            initiative,
+            items,
+            epicInFlight: status.epicInFlight,
+          })
+        : [];
     this.harness = AgentWording.harnessLabel(report.harness);
     this.session = MissionWording.shortSession(report.sessionId);
     this.sessionId = report.sessionId;
     this.reportedAt = report.reportedAt;
-    this.waves = ObjectiveMission.wavesOf(items);
+    this.waves = MissionWaveRows.of(items);
     this.buckets = bucketOrder.map((key) => ({
       key,
       label: MissionWording.bucketLabel(key),
@@ -119,40 +136,6 @@ export class ObjectiveMission {
     );
     if (status.counts.awaitingHuman > 0 && !agentCanAct) return 'waiting';
     return 'running';
-  }
-
-  private static wavesOf(items: BucketedItem[]): MissionWave[] {
-    const numbers = [...new Set(items.map(({ item }) => item.wave))].sort(
-      (a, b) => a - b,
-    );
-    const open = numbers.filter((number) =>
-      items.some(
-        ({ bucket, item }) => item.wave === number && bucket !== 'done',
-      ),
-    );
-
-    return numbers.map((number) => {
-      const members = items.filter(({ item }) => item.wave === number);
-      const standing = !open.includes(number)
-        ? 'done'
-        : number === open[0]
-          ? 'now'
-          : 'blocked';
-      return {
-        number,
-        standing,
-        label: MissionWording.standingLabel(standing),
-        total: members.length,
-        done: members.filter(({ bucket }) => bucket === 'done').length,
-        merged: members.filter(
-          ({ item }) => item.pr?.state.toLowerCase() === 'merged',
-        ).length,
-        inReview: members.filter(
-          ({ bucket, item }) =>
-            bucket !== 'done' && item.ticket.status === 'in-review',
-        ).length,
-      };
-    });
   }
 
   private static nextOf(props: {
