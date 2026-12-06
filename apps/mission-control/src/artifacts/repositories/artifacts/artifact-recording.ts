@@ -1,6 +1,7 @@
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { artifactCommentTable } from '#src/artifacts/repositories/artifact-comments/artifact-comments-table.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import type {
@@ -100,20 +101,12 @@ export class ArtifactRecording {
       .onConflictDoNothing()
       .returning();
     if (versionRow === undefined) {
-      const [racing] = await transaction
-        .select()
-        .from(artifactVersionTable)
-        .where(eq(artifactVersionTable.id, props.versionId));
-      const result: RecordVersionResult =
-        racing === undefined
-          ? { outcome: 'conflict' }
-          : await ArtifactRecording.duplicate({
-              props,
-              recorded: racing,
-              executor: transaction,
-            });
-      return { result, created };
+      return {
+        result: await ArtifactRecording.lostRace(transaction, props),
+        created,
+      };
     }
+    await ArtifactRecording.addressComments(transaction, props);
     const artifact = await ArtifactRecording.moveToVersion(transaction, props);
     return {
       result: {
@@ -123,6 +116,19 @@ export class ArtifactRecording {
       },
       created,
     };
+  }
+
+  private static async lostRace(
+    executor: DatabaseExecutor,
+    props: ArtifactVersionInput,
+  ): Promise<RecordVersionResult> {
+    const [racing] = await executor
+      .select()
+      .from(artifactVersionTable)
+      .where(eq(artifactVersionTable.id, props.versionId));
+    return racing === undefined
+      ? { outcome: 'conflict' }
+      : ArtifactRecording.duplicate({ props, recorded: racing, executor });
   }
 
   private static isUnknownQuestion(error: Error): boolean {
@@ -189,6 +195,30 @@ export class ArtifactRecording {
       .from(artifactTable)
       .where(eq(artifactTable.id, props.artifactId));
     return row;
+  }
+
+  /** Marks the artifact's open comments that the version lists in `addresses` as addressed by it. Ids that name no open comment of this artifact change nothing. */
+  private static async addressComments(
+    executor: DatabaseExecutor,
+    props: ArtifactVersionInput,
+  ): Promise<void> {
+    if (props.addresses.length === 0) {
+      return;
+    }
+    await executor
+      .update(artifactCommentTable)
+      .set({
+        status: 'addressed',
+        addressedInVersion: props.version,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(artifactCommentTable.artifactId, props.artifactId),
+          inArray(artifactCommentTable.id, props.addresses),
+          eq(artifactCommentTable.status, 'open'),
+        ),
+      );
   }
 
   private static async duplicate(props: {

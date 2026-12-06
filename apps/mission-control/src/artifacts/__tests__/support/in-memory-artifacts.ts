@@ -15,6 +15,14 @@ export class InMemoryArtifacts implements Artifacts {
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private readonly versionRecords: ArtifactVersionRecord[] = [];
   private readonly questions = new Set<string>();
+  private readonly recordedListeners: ((
+    version: ArtifactVersionRecord,
+  ) => void)[] = [];
+
+  /** Calls `listener` with each version once it is recorded, as the Postgres repository addresses comments in the same transaction. */
+  afterRecorded(listener: (version: ArtifactVersionRecord) => void): void {
+    this.recordedListeners.push(listener);
+  }
 
   /** Makes a question exist, as an `agent_question` row does for the Postgres repository. */
   knowQuestion(questionId: string): void {
@@ -73,6 +81,9 @@ export class InMemoryArtifacts implements Artifacts {
       createdAt: now,
     };
     this.versionRecords.push(version);
+    for (const listener of this.recordedListeners) {
+      listener(version);
+    }
     return { outcome: 'recorded', artifact, version };
   }
 

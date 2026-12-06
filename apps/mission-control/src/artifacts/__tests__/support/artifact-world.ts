@@ -1,7 +1,16 @@
+import { randomUUID } from 'node:crypto';
+
 import type { ArtifactVersionInput } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+import type {
+  ArtifactCommentInput,
+  ArtifactComments,
+} from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+
+/** The name the owner of both agents goes by. */
+export const artifactOwnerName = 'Ada';
 
 /** The principals in the artifact tests: two agents the same person owns. */
 export const artifactPrincipals = {
@@ -15,6 +24,7 @@ export interface ArtifactWorld {
   readonly objects: ArtifactObjects;
   readonly artifacts: Artifacts;
   readonly renders: ArtifactRenders;
+  readonly comments: ArtifactComments;
   /** Makes a question `artifactPrincipals.first` asked, and answers its id. */
   question(): Promise<string>;
 }
@@ -53,6 +63,23 @@ export class ArtifactFixtures {
         },
       ],
       addresses: [],
+      ...overrides,
+    };
+  }
+
+  /** A general comment on `artifactId` by the owner, made on version 1, with `overrides` laid over it. */
+  static comment(
+    artifactId: string,
+    overrides: Partial<ArtifactCommentInput> = {},
+  ): ArtifactCommentInput {
+    return {
+      id: randomUUID(),
+      ownerUserId: artifactPrincipals.owner,
+      artifactId,
+      version: 1,
+      variantKey: null,
+      body: 'The button looks off',
+      anchor: null,
       ...overrides,
     };
   }
