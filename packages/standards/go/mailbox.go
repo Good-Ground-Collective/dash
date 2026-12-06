@@ -72,6 +72,16 @@ func AnswerFile(sessionDirectory, questionID string) (string, error) {
 	return filepath.Join(sessionDirectory, "inbox", questionID+".answer.json"), nil
 }
 
+// StopFile is the file holding the stop request with this envelope ID, which
+// Dash writes for the agent to read.
+func StopFile(sessionDirectory, envelopeID string) (string, error) {
+	if !fileIDPattern.MatchString(envelopeID) {
+		return "", fmt.Errorf("%w: envelope id %q", ErrInvalidMailboxID, envelopeID)
+	}
+
+	return filepath.Join(sessionDirectory, "inbox", envelopeID+".stop.json"), nil
+}
+
 // SessionDescriptorFile is the optional session.json naming the session's role.
 func SessionDescriptorFile(sessionDirectory string) string {
 	return filepath.Join(sessionDirectory, "session.json")

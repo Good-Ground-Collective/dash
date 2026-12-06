@@ -28,6 +28,7 @@ type mailboxCases struct {
 		SessionDirectory      string            `json:"sessionDirectory"`
 		OutboxFile            string            `json:"outboxFile"`
 		AnswerFile            string            `json:"answerFile"`
+		StopFile              string            `json:"stopFile"`
 		SessionDescriptorFile string            `json:"sessionDescriptorFile"`
 	} `json:"sessions"`
 }
@@ -102,6 +103,11 @@ func TestSessionPaths(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			stop, err := StopFile(directory, c.EnvelopeID)
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			if directory != c.SessionDirectory {
 				t.Errorf("SessionDirectory(%q, %q) = %q, want %q", root, c.SessionID, directory, c.SessionDirectory)
 			}
@@ -110,6 +116,9 @@ func TestSessionPaths(t *testing.T) {
 			}
 			if answer != c.AnswerFile {
 				t.Errorf("AnswerFile(%q, %q) = %q, want %q", directory, c.QuestionID, answer, c.AnswerFile)
+			}
+			if stop != c.StopFile {
+				t.Errorf("StopFile(%q, %q) = %q, want %q", directory, c.EnvelopeID, stop, c.StopFile)
 			}
 			if got := SessionDescriptorFile(directory); got != c.SessionDescriptorFile {
 				t.Errorf("SessionDescriptorFile(%q) = %q, want %q", directory, got, c.SessionDescriptorFile)
@@ -128,6 +137,9 @@ func TestMailboxRefusesIDsThatCouldLeaveTheFolder(t *testing.T) {
 		}
 		if _, err := AnswerFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
 			t.Errorf("AnswerFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+		if _, err := StopFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("StopFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
 		}
 	}
 }

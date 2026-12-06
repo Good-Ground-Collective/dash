@@ -1,0 +1,56 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import type { ArtifactWidth } from '#src/artifacts/contracts/artifact-records.ts';
+import { artifactRenderStatuses } from '#src/artifacts/definitions/artifact-render-statuses/artifact-render-statuses.ts';
+import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
+
+/**
+ * Each rendering of one variant of a version at one width, queued so a renderer can check how it lays out and make its thumbnail. It is deleted with its version.
+ *
+ * A render is `pending` when queued, and `claimed_at` records when a renderer took it so another leaves it alone until the claim goes stale. It ends once, as `ok` with the `overflow_px` it measured and a `thumbnail_sha256`, or `failed` with the `failure`; neither changes again.
+ */
+export const artifactRenderTable = pgTable(
+  'artifact_render',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => artifactVersionTable.id, { onDelete: 'cascade' }),
+    variantKey: text('variant_key').notNull(),
+    width: text('width').$type<ArtifactWidth>().notNull(),
+    status: text('status', { enum: artifactRenderStatuses })
+      .notNull()
+      .default('pending'),
+    overflowPx: integer('overflow_px'),
+    failure: text('failure'),
+    thumbnailSha256: text('thumbnail_sha256'),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('artifact_render_version_variant_width_unique').on(
+      table.versionId,
+      table.variantKey,
+      table.width,
+    ),
+    check(
+      'artifact_render_width_check',
+      sql`${table.width} in ('compact', 'wide')`,
+    ),
+    check(
+      'artifact_render_status_check',
+      sql`${table.status} in ('pending', 'ok', 'failed')`,
+    ),
+  ],
+);

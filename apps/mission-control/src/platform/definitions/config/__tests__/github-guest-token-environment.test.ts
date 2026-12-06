@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { ArtifactStorageEnvironmentValues } from '#src/platform/definitions/artifact-storage/__tests__/support/artifact-storage-environment-values.ts';
 import { WebPushEnvironmentValues } from '#src/platform/definitions/config/__tests__/support/web-push-environment-values.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { ConfigError } from '#src/platform/errors.ts';
@@ -20,6 +21,7 @@ const baseEnv = {
 const productionEnv = {
   ...baseEnv,
   ...WebPushEnvironmentValues.environment(),
+  ...ArtifactStorageEnvironmentValues.environment(),
   NODE_ENV: 'production',
   BETTER_AUTH_URL: 'https://dash.doublel.studio/mc',
 };

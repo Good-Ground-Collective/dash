@@ -24,6 +24,7 @@ export {
   type AgentQuestion,
   agentQuestion,
 } from '#src/messages/agent/agent-question.js';
+export { type AgentStop, agentStop } from '#src/messages/agent/agent-stop.js';
 export {
   type ArtifactComment,
   artifactComment,
