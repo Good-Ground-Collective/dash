@@ -16,6 +16,7 @@ import type { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memo
 interface StoredRender {
   record: ArtifactRenderRecord;
   claimedAt: Date | null;
+  createdAt: Date;
 }
 
 const inMemoryArtifactRendersPropsSchema = z.object({
@@ -108,6 +109,26 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
     return exhausted.map(({ record }) => record);
   }
 
+  async failUnclaimed(props: {
+    createdBefore: Date;
+    failure: string;
+  }): Promise<ArtifactRenderRecord[]> {
+    const unclaimed = this.stored.filter(
+      (render) =>
+        render.record.status === 'pending' &&
+        render.claimedAt === null &&
+        render.createdAt < props.createdBefore,
+    );
+    for (const render of unclaimed) {
+      render.record = {
+        ...render.record,
+        status: 'failed',
+        failure: props.failure,
+      };
+    }
+    return unclaimed.map(({ record }) => record);
+  }
+
   async complete(
     props: ArtifactRenderTarget & {
       overflowPx: number;
@@ -163,7 +184,7 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
       attempts: 0,
       ...set,
     };
-    this.stored.push({ record, claimedAt: null });
+    this.stored.push({ record, claimedAt: null, createdAt: new Date() });
     return { outcome: 'queued', render: record };
   }
 

@@ -11,7 +11,9 @@ servers:
       memory-swap: 768m
       shm-size: 256m
       init: true
+      cap-drop: ALL
       cap-add: SYS_ADMIN
+      security-opt: no-new-privileges:true
 
 registry:
   server: ghcr.io

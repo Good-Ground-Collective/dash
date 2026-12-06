@@ -1,6 +1,7 @@
-import { type Browser, chromium } from 'playwright-core';
+import { type Browser, type Page, chromium } from 'playwright-core';
 import { z } from 'zod';
 
+import { renderLimits } from '#src/rendering/definitions/render-limits/render-limits.ts';
 import {
   type RenderWidth,
   renderViewports,
@@ -21,6 +22,12 @@ const chromiumPageRendererPropsSchema = z.object({
     .min(1)
     .default(10_000)
     .describe('How long loading, fonts and the screenshot may each take.'),
+  maxPngBytes: z
+    .number()
+    .int()
+    .min(1)
+    .default(renderLimits.maxPngBytes)
+    .describe('The largest picture that is reported rather than failed.'),
   rendersPerBrowser: z
     .number()
     .int()
@@ -33,9 +40,13 @@ const chromiumPageRendererPropsSchema = z.object({
 
 const overflowSchema = z
   .number()
-  .transform((value) => Math.max(0, Math.round(value)));
+  .transform((value) =>
+    Math.min(renderLimits.maxOverflowPixels, Math.max(0, Math.round(value))),
+  );
 
 const maxReportedErrors = 5;
+
+const diagramFailed = "document.querySelector('.dash-diagram-error') !== null";
 
 /** The artifact origin's document runtime swaps each Mermaid block for an empty `.dash-diagram-canvas` and fills it with the drawing, or with why it failed, so a page is drawn once none is empty. */
 const diagramsDrawn =
@@ -115,16 +126,13 @@ export class ChromiumPageRenderer implements PageRenderer {
           'document.documentElement.scrollWidth - document.documentElement.clientWidth',
         ),
       );
+      await ChromiumPageRenderer.failOnBrokenDiagram({
+        page,
+        drawsDiagrams: props.drawsDiagrams,
+      });
       const png = await page.screenshot({ type: 'png', timeout });
-
-      if (thrown.length > 0) {
-        throw new PageRenderFailedError({
-          message: ChromiumPageRenderer.summary({
-            prefix: 'The page threw',
-            errors: thrown,
-          }),
-        });
-      }
+      this.failOnOversizedPicture(png);
+      ChromiumPageRenderer.failOnThrown(thrown);
       return { overflowPx, png, consoleErrors };
     } catch (cause) {
       if (cause instanceof PageRenderFailedError) {
@@ -138,6 +146,14 @@ export class ChromiumPageRenderer implements PageRenderer {
           errors: [...thrown, ...consoleErrors],
         }),
         cause,
+      });
+    }
+  }
+
+  private failOnOversizedPicture(png: Uint8Array): void {
+    if (png.byteLength > this.props.maxPngBytes) {
+      throw new PageRenderFailedError({
+        message: `The page is too detailed to show as a thumbnail: its picture is ${(png.byteLength / 1024 / 1024).toFixed(1)} MB and the limit is ${(this.props.maxPngBytes / 1024 / 1024).toFixed(1)} MB.`,
       });
     }
   }
@@ -164,6 +180,33 @@ export class ChromiumPageRenderer implements PageRenderer {
       return browser;
     } catch (cause) {
       throw new BrowserUnavailableError({ cause });
+    }
+  }
+
+  private static async failOnBrokenDiagram(props: {
+    page: Page;
+    drawsDiagrams: boolean;
+  }): Promise<void> {
+    if (props.drawsDiagrams && (await props.page.evaluate(diagramFailed))) {
+      throw new PageRenderFailedError({
+        message: ChromiumPageRenderer.summary({
+          prefix: 'A diagram failed to draw',
+          errors: await props.page
+            .locator('.dash-diagram-error')
+            .allInnerTexts(),
+        }),
+      });
+    }
+  }
+
+  private static failOnThrown(thrown: string[]): void {
+    if (thrown.length > 0) {
+      throw new PageRenderFailedError({
+        message: ChromiumPageRenderer.summary({
+          prefix: 'The page threw',
+          errors: thrown,
+        }),
+      });
     }
   }
 

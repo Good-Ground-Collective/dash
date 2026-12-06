@@ -57,6 +57,7 @@ export interface ArtifactVersionRecord {
   addresses: string[];
   status: ArtifactVersionStatus;
   problems: ArtifactProblem[] | null;
+  verdictDeliveredAt: Date | null;
   createdAt: Date;
 }
 

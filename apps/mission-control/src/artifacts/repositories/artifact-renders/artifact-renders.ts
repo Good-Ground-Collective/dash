@@ -51,6 +51,11 @@ export interface ArtifactRenders {
     maxAttempts: number;
     failure: string;
   }): Promise<ArtifactRenderRecord[]>;
+  /** Fails, with `failure`, the pending renders that nobody holds and that were queued before `createdBefore`, which no renderer has come for. Answers the renders it failed. */
+  failUnclaimed(props: {
+    createdBefore: Date;
+    failure: string;
+  }): Promise<ArtifactRenderRecord[]>;
   /** Ends a pending render as `ok` with what the renderer measured. */
   complete(
     props: ArtifactRenderTarget & {
@@ -163,6 +168,24 @@ export class DrizzleArtifactRenders implements ArtifactRenders {
           eq(artifactRenderTable.status, 'pending'),
           lt(artifactRenderTable.claimedAt, props.staleBefore),
           gte(artifactRenderTable.attempts, props.maxAttempts),
+        ),
+      )
+      .returning();
+    return failed.map((row) => ArtifactRenderRows.record(row));
+  }
+
+  async failUnclaimed(props: {
+    createdBefore: Date;
+    failure: string;
+  }): Promise<ArtifactRenderRecord[]> {
+    const failed = await this.database.orm
+      .update(artifactRenderTable)
+      .set({ status: 'failed', failure: props.failure })
+      .where(
+        and(
+          eq(artifactRenderTable.status, 'pending'),
+          isNull(artifactRenderTable.claimedAt),
+          lt(artifactRenderTable.createdAt, props.createdBefore),
         ),
       )
       .returning();

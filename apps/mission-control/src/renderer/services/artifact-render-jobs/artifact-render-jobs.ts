@@ -8,6 +8,6 @@ export interface ArtifactRenderJobs {
   claim(): Promise<RenderJob | null>;
   /** Takes what the renderer made of a job. A drawn page ends the render with its overflow and thumbnail. A failure puts the job back for another try, until the third attempt fails for good. Then the version is settled if that was its last render. A job already ended is left as it is. Throws `RenderNotFoundError` for an id that is no render. */
   report(props: { id: string; result: RenderResult }): Promise<void>;
-  /** Fails the renders that were claimed three times and went quiet each time, which nothing will claim again, and settles their versions. Answers how many it failed. */
+  /** Fails the renders that were claimed three times and went quiet each time, and those no renderer claimed in the ten minutes since they were queued, which nothing will claim again, and settles their versions. Also tells again the verdicts that settled versions reached no one with. Answers how many renders it failed. */
   sweep(props: { now: Date }): Promise<number>;
 }

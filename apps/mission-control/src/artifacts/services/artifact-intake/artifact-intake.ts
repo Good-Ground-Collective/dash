@@ -160,6 +160,7 @@ export class StoredArtifactIntake implements ArtifactIntake {
       version,
       redelivery: true,
     });
+    await this.artifacts.markVerdictDelivered({ versionId: version.id });
     return version;
   }
 
@@ -175,6 +176,7 @@ export class StoredArtifactIntake implements ArtifactIntake {
         artifact: props.artifact,
         version: settled,
       });
+      await this.artifacts.markVerdictDelivered({ versionId: settled.id });
     }
     return settled;
   }

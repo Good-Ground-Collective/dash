@@ -65,9 +65,10 @@ marker stops the application rather than silently selecting a transport.
 service beside the proxied apps. It has `proxy: false`, so kamal-proxy never routes to it
 and it publishes no port: it only calls out, to Mission Control at
 `https://dash.doublel.studio/mc`. It runs with a 768 MB memory cap and no swap, `--init`,
-a 256 MB `/dev/shm`, and `CAP_SYS_ADMIN`, so Chromium can create the user namespace its
-sandbox needs under Docker's default seccomp profile; the process itself is the
-unprivileged `node` user. If the host's memory looks tight beside Mission Control and web,
+a 256 MB `/dev/shm`, every capability dropped (`cap-drop: ALL`) except `CAP_SYS_ADMIN`
+(`cap-add`), which Chromium needs to create the user namespace its sandbox is built on under
+Docker's default seccomp profile, and `no-new-privileges`; the process itself is the
+unprivileged `node` user, and Chromium's sandbox stays on. If the host's memory looks tight beside Mission Control and web,
 watch `docker stats dash-artifact-renderer` while an artifact with several variants is
 rendered and move the cap in the deploy file.
 
@@ -76,8 +77,9 @@ the service accounts page the way the artifact origin's `artifact:serve` key is:
 account named `artifact-renderer`, with `artifact:render` ticked, which no bench pairing
 ever grants. Give the key to CI with `gh secret set DASH_ARTIFACT_RENDERER_API_KEY --env
 production`; `.kamal/secrets` passes it to the service as `ARTIFACT_RENDERER_API_KEY`.
-Until the secret is set, `deploy` skips the renderer and Mission Control keeps
-artifacts that need a browser (every kind but images) pending.
+Until the secret is set, `deploy` skips the renderer. A render nobody claims within ten
+minutes fails with "No renderer took it in time.", so Mission Control rejects the artifact
+and its question goes back to the agent instead of waiting.
 
 ## Check public ingress before a host handoff
 

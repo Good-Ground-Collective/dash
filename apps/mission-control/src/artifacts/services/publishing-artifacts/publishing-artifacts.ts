@@ -94,6 +94,16 @@ export class PublishingArtifacts implements Artifacts {
     return this.artifacts.markRejected(props);
   }
 
+  markVerdictDelivered(props: { versionId: string }): Promise<boolean> {
+    return this.artifacts.markVerdictDelivered(props);
+  }
+
+  undeliveredVerdicts(props: {
+    limit: number;
+  }): Promise<{ artifact: ArtifactRecord; version: ArtifactVersionRecord }[]> {
+    return this.artifacts.undeliveredVerdicts(props);
+  }
+
   undeliveredStatuses(props: {
     principalId: string;
     limit: number;

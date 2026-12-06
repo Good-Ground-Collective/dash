@@ -25,6 +25,7 @@ class FindingFixtures {
       addresses: [],
       status: 'pending',
       problems: null,
+      verdictDeliveredAt: null,
       createdAt: new Date(0),
       ...overrides,
     };

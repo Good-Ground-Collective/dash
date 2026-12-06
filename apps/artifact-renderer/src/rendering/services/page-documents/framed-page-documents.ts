@@ -9,7 +9,7 @@ import type {
   PageDocuments,
 } from '#src/rendering/services/page-documents/page-documents.ts';
 
-type PageWrapper = Pick<StandardFrameWrapper, 'markdown' | 'mermaid'>;
+type PageWrapper = Pick<StandardFrameWrapper, 'html' | 'markdown' | 'mermaid'>;
 
 const framedPageDocumentsPropsSchema = z.object({
   wrapper: z.custom<PageWrapper>(),
@@ -22,7 +22,7 @@ const thumbnailFrame = {
   nonce: '',
 } as const;
 
-/** Writes Markdown and Mermaid variants into the artifact origin's own frame wrapper, the code the origin serves them with, so a thumbnail shows the rendered document and is measured as the reader will see it, never the variant's source text. The wrapped page is self-contained: the kit, the bridge, the document runtime and the diagram library are inline, so it draws with every request blocked. Anything else is HTML and is drawn as uploaded. */
+/** Writes every variant into the artifact origin's own frame wrapper, the code the origin serves them with, so a thumbnail shows the page and is measured as the reader will see it: Markdown and Mermaid as the rendered document, never the variant's source text, and HTML with the kit, the theme attributes and `window.dash` the origin adds. The wrapped page is self-contained: the kit, the bridge, the document runtime and the diagram library are inline, so it draws with every request blocked. */
 export class FramedPageDocuments implements PageDocuments {
   private readonly wrapper: PageWrapper;
 
@@ -49,7 +49,10 @@ export class FramedPageDocuments implements PageDocuments {
         drawsDiagrams: true,
       };
     }
-    return { html: text, drawsDiagrams: false };
+    return {
+      html: this.wrapper.html({ html: text, frame }),
+      drawsDiagrams: false,
+    };
   }
 
   /** The origin's wrapper over the kit and the Mermaid build its `build` wrote, which must have run before the renderer starts. */

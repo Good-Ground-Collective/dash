@@ -8,7 +8,7 @@ export const renderJobSchema = z.object({
   mediaType: z
     .string()
     .describe(
-      'Decides how the variant is drawn: Markdown and Mermaid through the artifact origin’s frame, anything else as HTML.',
+      'Decides how the variant is drawn: Markdown and Mermaid are written as documents, anything else is HTML, and all go through the artifact origin’s frame.',
     ),
   width: z.enum(['compact', 'wide']),
   content: z.base64().describe('The variant as uploaded, in base64.'),

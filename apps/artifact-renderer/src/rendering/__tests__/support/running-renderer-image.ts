@@ -18,10 +18,28 @@ const reportedResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('failed'), message: z.string() }),
 ]);
 
-const hostConfigSchema = z.object({
-  Memory: z.number(),
-  Init: z.boolean().nullable(),
-});
+const capabilityList = z
+  .array(z.string())
+  .nullable()
+  .transform((names) =>
+    (names ?? []).map((name) => name.replace(/^CAP_/u, '')),
+  );
+
+const hostConfigSchema = z
+  .object({
+    Memory: z.number(),
+    Init: z.boolean().nullable(),
+    CapDrop: capabilityList,
+    CapAdd: capabilityList,
+    SecurityOpt: z.array(z.string()).nullable(),
+  })
+  .transform((config) => ({
+    memoryBytes: config.Memory,
+    init: config.Init,
+    capDrop: config.CapDrop,
+    capAdd: config.CapAdd,
+    securityOpt: config.SecurityOpt ?? [],
+  }));
 
 const runningRendererImagePropsSchema = z.object({
   image: z.string().min(1),
@@ -53,7 +71,7 @@ export class RunningRendererImage {
     return this.props.results;
   }
 
-  /** What Docker says about the running container's memory cap and `--init`. */
+  /** What Docker says about the running container's memory cap, `--init`, capabilities and security options. */
   async hostConfig() {
     const { stdout } = await run('docker', [
       'inspect',
@@ -100,7 +118,7 @@ export class RunningRendererImage {
     return Number(stdout.trim());
   }
 
-  /** Starts the image with the `--init`, memory cap, shared memory and capability the Kamal service gets, against a Mission Control that holds `jobs`. */
+  /** Starts the image with the `--init`, memory cap, shared memory, capabilities and security options the Kamal service gets, against a Mission Control that holds `jobs`. */
   static async start(props: {
     image: string;
     jobs: SampleJob[];
@@ -127,8 +145,12 @@ export class RunningRendererImage {
         '768m',
         '--shm-size',
         '256m',
+        '--cap-drop',
+        'ALL',
         '--cap-add',
         'SYS_ADMIN',
+        '--security-opt',
+        'no-new-privileges:true',
         '--env',
         `MISSION_CONTROL_URL=${missionControl.url}`,
         '--env',

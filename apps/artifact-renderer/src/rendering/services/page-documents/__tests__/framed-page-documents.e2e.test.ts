@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PageRenderFailedError } from '#src/rendering/errors.ts';
 import { BrowsedPage } from '#src/rendering/services/page-documents/__tests__/support/browsed-page.ts';
 import { FramedPageDocuments } from '#src/rendering/services/page-documents/framed-page-documents.ts';
 import { ChromiumPageRenderer } from '#src/rendering/services/page-renderer/chromium-page-renderer.ts';
@@ -144,14 +145,111 @@ describe('a Mermaid variant drawn through the origin’s frame', () => {
   });
 });
 
-describe('an HTML variant', () => {
-  it('is drawn as uploaded, without the origin’s frame around it', () => {
-    const page = documents.of({
+describe('a malformed Mermaid variant', () => {
+  const broken = 'graph TD\n  Start --> [[[\n';
+
+  it('fails the render and says the diagram failed to draw', async () => {
+    const { html, drawsDiagrams } = documents.of({
+      content: encoder.encode(broken),
+      mediaType: 'text/vnd.mermaid',
+      width: 420,
+    });
+
+    const failure = expect(
+      renderer.render({ html, width: 'compact', drawsDiagrams }),
+    ).rejects;
+
+    await failure.toBeInstanceOf(PageRenderFailedError);
+    await failure.toThrow('A diagram failed to draw');
+  });
+
+  it('fails a Markdown variant whose mermaid block is malformed', async () => {
+    const { html, drawsDiagrams } = documents.of({
+      content: encoder.encode(`# Flow\n\n\`\`\`mermaid\n${broken}\`\`\`\n`),
+      mediaType: 'text/markdown',
+      width: 1280,
+    });
+
+    await expect(
+      renderer.render({ html, width: 'wide', drawsDiagrams }),
+    ).rejects.toThrow('A diagram failed to draw');
+  });
+
+  it('still draws a valid diagram', async () => {
+    const { html, drawsDiagrams } = documents.of({
+      content: encoder.encode(diagram),
+      mediaType: 'text/vnd.mermaid',
+      width: 420,
+    });
+
+    const drawn = await renderer.render({
+      html,
+      width: 'compact',
+      drawsDiagrams,
+    });
+
+    expect(drawn.overflowPx).toBe(0);
+  });
+});
+
+describe('an HTML variant drawn through the origin’s frame', () => {
+  const kitPage = `<!doctype html><html><head><title>Kit</title></head><body style="margin:0"><script>window.dash.ready();document.documentElement.setAttribute('data-saw-dash', typeof window.dash.select);</script><main class="dash-prose"><p>Styled</p></main><div style="width:900px;height:10px"></div></body></html>`;
+
+  const page = (width: number) =>
+    documents.of({
+      content: encoder.encode(kitPage),
+      mediaType: 'text/html',
+      width,
+    });
+
+  it('calls the origin’s wrapper with the default theme frame', () => {
+    const seen: unknown[] = [];
+    const recording = new FramedPageDocuments({
+      wrapper: {
+        html: (props) => {
+          seen.push(props.frame);
+          return props.html;
+        },
+        markdown: () => '',
+        mermaid: () => '',
+      },
+    });
+
+    recording.of({
       content: encoder.encode('<p>hi</p>'),
       mediaType: 'text/html',
       width: 420,
     });
 
-    expect(page).toEqual({ html: '<p>hi</p>', drawsDiagrams: false });
+    expect(seen).toEqual([
+      { theme: 'characters', mode: 'light', nonce: '', width: 420 },
+    ]);
+  });
+
+  it('has window.dash at init and the kit applied', async () => {
+    const shown = await browsed.show({ html: page(420).html, width: 420 });
+
+    expect(
+      await shown.page.locator('html').evaluate((root) => ({
+        theme: root.getAttribute('data-theme'),
+        saw: root.getAttribute('data-saw-dash'),
+      })),
+    ).toMatchObject({ theme: 'characters', saw: 'function' });
+    expect(
+      await shown.page.evaluate(
+        "getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()",
+      ),
+    ).not.toBe('');
+    await shown.close();
+  });
+
+  it('renders ok, not failed, and measures overflow on the framed page', async () => {
+    const drawn = await renderer.render({
+      html: page(420).html,
+      width: 'compact',
+    });
+
+    expect(drawn.overflowPx).toBe(480);
+    expect(drawn.consoleErrors).toEqual([]);
   });
 });

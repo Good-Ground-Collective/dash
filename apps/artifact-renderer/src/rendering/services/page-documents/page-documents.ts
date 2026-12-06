@@ -5,7 +5,7 @@ export interface PageDocument {
 }
 
 export interface PageDocuments {
-  /** The document to load for a variant: HTML as the agent wrote it, Markdown and Mermaid inside the page the artifact origin would serve them in. */
+  /** The document to load for a variant: the variant inside the page the artifact origin would serve it in. */
   of(props: {
     content: Uint8Array;
     mediaType: string;

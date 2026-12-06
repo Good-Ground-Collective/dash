@@ -68,6 +68,7 @@ class AskFixtures {
       addresses: [],
       status,
       problems: null,
+      verdictDeliveredAt: null,
       createdAt: new Date(0),
     });
     return {

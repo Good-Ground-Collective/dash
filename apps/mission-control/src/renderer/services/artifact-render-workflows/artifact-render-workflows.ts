@@ -14,7 +14,7 @@ const artifactRenderWorkflowsPropsSchema = z.object({
 
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
-/** Every minute, has the render queue give up on renders that were claimed three times and never answered, so a version never waits on a renderer that is gone. */
+/** Every minute, has the render queue give up on renders that were claimed three times and never answered or that no renderer claimed in time, and tell again the verdicts that did not arrive, so a version never waits on a renderer that is gone. */
 export class DbosArtifactRenderWorkflows implements WorkflowModule {
   private readonly jobs: Pick<ArtifactRenderJobs, 'sweep'>;
   private scheduled: ScheduledWorkflow | null = null;

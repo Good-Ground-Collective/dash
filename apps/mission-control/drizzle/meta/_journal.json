@@ -568,6 +568,13 @@
       "when": 1796591825436,
       "tag": "0081_artifact_render_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796594166725,
+      "tag": "0082_artifact_version_verdict_delivered",
+      "breakpoints": true
     }
   ]
 }

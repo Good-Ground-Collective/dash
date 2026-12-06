@@ -96,6 +96,34 @@ describe('ChromiumPageRenderer', () => {
   });
 });
 
+describe('ChromiumPageRenderer with a page Mission Control would turn away', () => {
+  it('reports an overflow beyond what Mission Control accepts as the most it accepts', async () => {
+    const drawn = await renderer.render({
+      html: FixturePages.wide(250_000),
+      width: 'compact',
+    });
+
+    expect(drawn.overflowPx).toBe(100_000);
+  });
+
+  it('fails a page whose picture is larger than the limit, saying so', async () => {
+    const small = new ChromiumPageRenderer({
+      loadTimeoutMilliseconds: 3000,
+      maxPngBytes: 1000,
+    });
+    try {
+      const failure = expect(
+        small.render({ html: FixturePages.fits(), width: 'compact' }),
+      ).rejects;
+
+      await failure.toBeInstanceOf(PageRenderFailedError);
+      await failure.toThrow('too detailed to show as a thumbnail');
+    } finally {
+      await small.close();
+    }
+  });
+});
+
 describe('ChromiumPageRenderer with a page that reaches for the network', () => {
   let target: FakeHttpServer;
 

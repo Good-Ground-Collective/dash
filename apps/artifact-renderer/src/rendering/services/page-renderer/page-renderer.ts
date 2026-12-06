@@ -11,7 +11,7 @@ export interface PageRender {
 }
 
 export interface PageRenderer {
-  /** Draws `html` in a fresh browser context at the width, with every network request blocked, and for a page that `drawsDiagrams`, once each diagram is drawn or has shown why it could not be. Throws `PageRenderFailedError` when the page does not load in time, throws, or crashes the browser tab, and `BrowserUnavailableError` when no browser can be started. */
+  /** Draws `html` in a fresh browser context at the width, with every network request blocked, and for a page that `drawsDiagrams`, once each diagram is drawn or has shown why it could not be. Throws `PageRenderFailedError` when the page does not load in time, throws, crashes the browser tab, has a diagram that fails to draw, or draws a picture too large for Mission Control to accept, and `BrowserUnavailableError` when no browser can be started. */
   render(props: {
     html: string;
     width: RenderWidth;

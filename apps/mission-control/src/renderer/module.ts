@@ -25,7 +25,7 @@ const rendererModulePropsSchema = z.object({
 });
 
 /**
- * The service that draws agents' artifacts in a browser. Its own key, holding `artifact:render`, claims the renders Mission Control queued for each variant and width a version declares, and posts back each page's overflow and a thumbnail. A version is settled once all of its renders have: accepted when each is `ok` within a pixel of overflow, rejected with `overflow` or `render-failed` problems otherwise. A sweep every minute gives up on renders the renderer claimed three times and never answered.
+ * The service that draws agents' artifacts in a browser. Its own key, holding `artifact:render`, claims the renders Mission Control queued for each variant and width a version declares, and posts back each page's overflow and a thumbnail. A version is settled once all of its renders have: accepted when each is `ok` within a pixel of overflow, rejected with `overflow` or `render-failed` problems otherwise. A sweep every minute gives up on renders the renderer claimed three times and never answered and on renders it never claimed within ten minutes, and tells again the verdicts that did not reach whatever waits on a settled artifact.
  */
 export class RendererModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;

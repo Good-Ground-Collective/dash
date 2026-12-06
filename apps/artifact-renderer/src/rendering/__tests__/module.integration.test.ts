@@ -116,9 +116,17 @@ describe('the artifact renderer image as it runs', () => {
   });
 
   it('holds the memory cap and init the deploy asks for', async () => {
-    expect(await running.hostConfig()).toEqual({
-      Memory: 768 * 1024 * 1024,
-      Init: true,
+    expect(await running.hostConfig()).toMatchObject({
+      memoryBytes: 768 * 1024 * 1024,
+      init: true,
+    });
+  });
+
+  it('drops every capability but the one Chromium’s sandbox needs, and never gains more', async () => {
+    expect(await running.hostConfig()).toMatchObject({
+      capDrop: ['ALL'],
+      capAdd: ['SYS_ADMIN'],
+      securityOpt: ['no-new-privileges:true'],
     });
   });
 });

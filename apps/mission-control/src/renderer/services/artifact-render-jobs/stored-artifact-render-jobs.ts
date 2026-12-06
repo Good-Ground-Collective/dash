@@ -22,6 +22,8 @@ const pngSignature = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
 
+const undeliveredVerdictsPerSweep = 50;
+
 const storedArtifactRenderJobsPropsSchema = z.object({
   renders: z.custom<ArtifactRenders>(),
   artifacts: z.custom<Artifacts>(),
@@ -88,16 +90,43 @@ export class StoredArtifactRenderJobs implements ArtifactRenderJobs {
   }
 
   async sweep(props: { now: Date }): Promise<number> {
-    const failed = await this.renders.failExhausted({
-      staleBefore: new Date(
-        props.now.getTime() - artifactRenderLimits.claimStaleAfterMilliseconds,
-      ),
-      maxAttempts: artifactRenderLimits.maxAttempts,
-      failure: 'The renderer did not finish it.',
-    });
+    const failed = [
+      ...(await this.renders.failExhausted({
+        staleBefore: new Date(
+          props.now.getTime() -
+            artifactRenderLimits.claimStaleAfterMilliseconds,
+        ),
+        maxAttempts: artifactRenderLimits.maxAttempts,
+        failure: 'The renderer did not finish it.',
+      })),
+      ...(await this.renders.failUnclaimed({
+        createdBefore: new Date(
+          props.now.getTime() -
+            artifactRenderLimits.unclaimedFailsAfterMilliseconds,
+        ),
+        failure: 'No renderer took it in time.',
+      })),
+    ];
+
+    const failures: unknown[] = [];
     const versionIds = [...new Set(failed.map(({ versionId }) => versionId))];
     for (const versionId of versionIds) {
-      await this.settling.settle({ versionId });
+      try {
+        await this.settling.settle({ versionId });
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    try {
+      await this.settling.redeliver({ limit: undeliveredVerdictsPerSweep });
+    } catch (error) {
+      failures.push(error);
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(
+        failures,
+        'The sweep failed after it gave up on renders',
+      );
     }
     return failed.length;
   }
