@@ -10,6 +10,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const (
@@ -26,6 +27,12 @@ type Link interface {
 	// AckAnswers tells Dash these answers are in their inboxes, and answers
 	// which it marked and which it ignored.
 	AckAnswers(ctx context.Context, questionIDs []string) (dash.AnswerAck, error)
+
+	// FetchStops asks for the stop requests waiting, oldest first, marking none.
+	FetchStops(ctx context.Context) ([]standards.AgentStopV1, error)
+
+	// AckStops tells Dash these stop requests are in their inboxes.
+	AckStops(ctx context.Context, stopIDs []string) (dash.StopAck, error)
 
 	// FetchPresence asks whether the owner is away; etag is the last reading's.
 	FetchPresence(ctx context.Context, etag string) (dash.Presence, error)
@@ -60,6 +67,10 @@ type Timing struct {
 //
 // When Holding is set the Poller asks only while it is held, as the hooks'
 // relay asks only while it holds the claim.
+//
+// Stop requests made in Dash are collected on the answers' cadence and with
+// the answers' trouble, and written to each session's inbox for the agent to
+// read.
 //
 // Answers and presence are asked for apart, each on its own pace and with its
 // own trouble: neither waits on the other.
@@ -105,7 +116,7 @@ type Poller struct {
 func (p *Poller) Run(ctx context.Context) {
 	var running sync.WaitGroup
 	running.Go(func() {
-		p.keep(ctx, "answers", p.pollAnswers, true, []<-chan struct{}{p.Questions.Wake(), p.Holding.Wake()}, func() time.Duration {
+		p.keep(ctx, "answers", p.pollAnswersAndStops, true, []<-chan struct{}{p.Questions.Wake(), p.Holding.Wake()}, func() time.Duration {
 			if p.Questions.Any() {
 				return orDefault(p.Timing.BusyPoll, defaultBusyPoll)
 			}

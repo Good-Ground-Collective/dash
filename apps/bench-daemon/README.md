@@ -352,6 +352,16 @@ and it starts asking at its usual pace once it takes the claim.
   session folder or an existing answer file, and a file that cannot be written,
   is logged and left unacknowledged for the next poll. The exact semantics are
   in `packages/hooks/README.md`, "Bringing answers back and caching "I'm away"".
+- **Stop requests.** On every answers poll, whether or not a question is open,
+  while the daemon holds the claim, it also fetches
+  `GET /api/agents/<reporterName>/mailbox/stops`, writes each `agent.stop` to
+  `<mailbox root>/<session>/inbox/<envelope id>.stop.json` (dot-named temporary
+  file, mode 0600, rename) and acknowledges it with
+  `POST /api/agents/<reporterName>/mailbox/stops/ack`. It does exactly what the
+  hooks' relay does, so see "Stop requests" in `packages/hooks/README.md` for
+  the wire shape and the rules for unknown sessions, files that cannot be
+  written and acknowledgement. Stops share the answers' pace, backoff and
+  slow-down after a rejected key.
 - **Presence.** `GET /api/agents/<reporterName>/presence` every 10 seconds,
   presenting the last `ETag` in `If-None-Match`. The reading is kept in
   `away.json` in the hooks' state directory as

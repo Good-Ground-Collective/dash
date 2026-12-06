@@ -19,6 +19,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const (
@@ -53,6 +54,14 @@ func (l clientLink) FetchAnswers(ctx context.Context) (dash.AnswerBatch, error) 
 
 func (l clientLink) AckAnswers(ctx context.Context, ids []string) (dash.AnswerAck, error) {
 	return l.rig.client.AckAnswers(ctx, "seth-laptop", *l.rig.key.Load(), ids)
+}
+
+func (l clientLink) FetchStops(ctx context.Context) ([]standards.AgentStopV1, error) {
+	return l.rig.client.FetchStops(ctx, "seth-laptop", *l.rig.key.Load())
+}
+
+func (l clientLink) AckStops(ctx context.Context, ids []string) (dash.StopAck, error) {
+	return l.rig.client.AckStops(ctx, "seth-laptop", *l.rig.key.Load(), ids)
 }
 
 func (l clientLink) FetchPresence(ctx context.Context, etag string) (dash.Presence, error) {
