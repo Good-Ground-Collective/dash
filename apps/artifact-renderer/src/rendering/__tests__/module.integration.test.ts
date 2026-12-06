@@ -57,7 +57,10 @@ beforeAll(async () => {
   if (
     sample.some(({ id }) => running.results.get(id)?.outcome !== 'rendered')
   ) {
-    const report = await RunningRendererImage.launchReport(image);
+    const report = [
+      await RunningRendererImage.launchReport(image),
+      await RunningRendererImage.capabilityReports(image),
+    ].join('\n');
     console.error(
       `::group::Chromium launch in the renderer image\n${report}\n::endgroup::`,
     );

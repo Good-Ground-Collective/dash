@@ -157,12 +157,15 @@ export class RunningRendererImage {
   }
 
   /** Starts the image's Chromium once with the service's options and returns what it printed, so a launch failure can be shown in full. */
-  static async launchReport(image: string): Promise<string> {
+  static async launchReport(
+    image: string,
+    options: string[] = serviceOptions,
+  ): Promise<string> {
     try {
       const { stdout, stderr } = await run('docker', [
         'run',
         '--rm',
-        ...serviceOptions,
+        ...options,
         '--entrypoint',
         'node',
         image,
@@ -176,6 +179,24 @@ export class RunningRendererImage {
         ? `${failed.data.stdout}${failed.data.stderr}`.trim()
         : String(error);
     }
+  }
+
+  /** The same launch with capability sets the deploy does not use, so a failed run shows which capability Docker's seccomp profile wanted. Diagnostic only: the service keeps `serviceOptions`. */
+  static async capabilityReports(image: string): Promise<string> {
+    const variants = {
+      'with SYS_CHROOT added': [...serviceOptions, '--cap-add', 'SYS_CHROOT'],
+      'with SYS_CHROOT in place of SYS_ADMIN': serviceOptions.map((option) =>
+        option === 'SYS_ADMIN' ? 'SYS_CHROOT' : option,
+      ),
+    };
+    const reports = await Promise.all(
+      Object.entries(variants).map(async ([name, options]) => {
+        const report = await RunningRendererImage.launchReport(image, options);
+        const started = report.includes('Chromium started');
+        return `${name}: ${started ? 'Chromium started' : 'failed'}`;
+      }),
+    );
+    return reports.join('\n');
   }
 
   /** Starts the image with the `--init`, memory cap, shared memory, capabilities and security options the Kamal service gets, against a Mission Control that holds `jobs`. */
