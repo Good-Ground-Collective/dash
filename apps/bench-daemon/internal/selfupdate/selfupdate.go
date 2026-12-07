@@ -113,7 +113,7 @@ func (u *Updater) assetName() string {
 // Check looks for a newer release without installing it, and records what it
 // found.
 func (u *Updater) Check(ctx context.Context) (Check, error) {
-	return u.run(ctx, false)
+	return u.run(ctx, false, pinnedMLDSA65Key)
 }
 
 // Update installs the newest release when it is newer than the running
@@ -121,11 +121,11 @@ func (u *Updater) Check(ctx context.Context) (Check, error) {
 // old code; the new binary starts the next time the service manager starts
 // the daemon.
 func (u *Updater) Update(ctx context.Context) (Check, error) {
-	return u.run(ctx, true)
+	return u.run(ctx, true, pinnedMLDSA65Key)
 }
 
-func (u *Updater) run(ctx context.Context, install bool) (Check, error) {
-	check, err := u.attempt(ctx, install)
+func (u *Updater) run(ctx context.Context, install bool, key []byte) (Check, error) {
+	check, err := u.attempt(ctx, install, key)
 	if err != nil {
 		check = Check{Outcome: OutcomeFailed, Error: err.Error()}
 	}
@@ -139,28 +139,28 @@ func (u *Updater) run(ctx context.Context, install bool) (Check, error) {
 	return check, err
 }
 
-func (u *Updater) attempt(ctx context.Context, install bool) (Check, error) {
+func (u *Updater) attempt(ctx context.Context, install bool, key []byte) (Check, error) {
 	current, ok := ParseVersion(u.Current)
 	if !ok {
 		return Check{}, ErrDevelopmentBuild
 	}
 
-	if pinnedMLDSA65Key != nil {
+	if key != nil {
 		var result Check
-		err := withFloorLock(ctx, u.Executable, func() error {
-			floor, err := readFloor(ctx, u.Executable, current)
+		err := withFloorLock(ctx, u.Executable, func(lock *os.File) error {
+			floor, err := readFloor(ctx, u.Executable, current, lock)
 			if err != nil {
 				return err
 			}
-			result, err = u.attemptRelease(ctx, install, current, &floor)
+			result, err = u.attemptRelease(ctx, install, current, &floor, key)
 			return err
 		})
 		return result, err
 	}
-	return u.attemptRelease(ctx, install, current, nil)
+	return u.attemptRelease(ctx, install, current, nil, key)
 }
 
-func (u *Updater) attemptRelease(ctx context.Context, install bool, current Version, floor *versionFloor) (Check, error) {
+func (u *Updater) attemptRelease(ctx context.Context, install bool, current Version, floor *versionFloor, key []byte) (Check, error) {
 	latest, err := u.latestRelease(ctx)
 	if err != nil {
 		return Check{}, err
@@ -180,14 +180,14 @@ func (u *Updater) attemptRelease(ctx context.Context, install bool, current Vers
 		return found, nil
 	}
 
-	if err := u.install(ctx, latest, floor); err != nil {
+	if err := u.install(ctx, latest, floor, key); err != nil {
 		return Check{}, fmt.Errorf("update to %s: %w", latest.Version, err)
 	}
 	found.Outcome = OutcomeUpdated
 	return found, nil
 }
 
-func (u *Updater) install(ctx context.Context, release Release, floor *versionFloor) error {
+func (u *Updater) install(ctx context.Context, release Release, floor *versionFloor, key []byte) error {
 	asset := u.assetName()
 	binaryURL, err := release.assetURL(asset)
 	if err != nil {
@@ -214,8 +214,8 @@ func (u *Updater) install(ctx context.Context, release Release, floor *versionFl
 	if err := verifySignature(u.SigningKey, checksums, signature); err != nil {
 		return err
 	}
-	if pinnedMLDSA65Key != nil {
-		if err := u.verifyMLDSA65(ctx, release, checksums, pinnedMLDSA65Key); err != nil {
+	if key != nil {
+		if err := u.verifyMLDSA65(ctx, release, checksums, key); err != nil {
 			return err
 		}
 	}

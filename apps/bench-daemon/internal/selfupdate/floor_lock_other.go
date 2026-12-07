@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-func withFloorLock(ctx context.Context, executable string, work func() error) error {
+func withFloorLock(ctx context.Context, executable string, work func(*os.File) error) error {
 	return errors.New("protected updates are unsupported on this operating system")
 }
 

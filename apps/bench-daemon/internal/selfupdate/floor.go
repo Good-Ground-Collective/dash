@@ -1,6 +1,7 @@
 package selfupdate
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -19,10 +20,20 @@ type versionFloor struct {
 
 func floorPath(executable string) string { return executable + ".version-floor" }
 
-func readFloor(ctx context.Context, executable string, current Version) (versionFloor, error) {
+func readFloor(ctx context.Context, executable string, current Version, lock *os.File) (versionFloor, error) {
 	path := floorPath(executable)
+	marker, err := io.ReadAll(io.LimitReader(lock, 2))
+	if err != nil {
+		return versionFloor{}, fmt.Errorf("read enrollment marker: %w", err)
+	}
+	if len(marker) > 0 && !bytes.Equal(marker, []byte("1")) {
+		return versionFloor{}, errors.New("invalid enrollment marker")
+	}
 	file, err := openFloorFile(ctx, path, false)
 	if errors.Is(err, os.ErrNotExist) {
+		if len(marker) != 0 {
+			return versionFloor{}, errors.New("enrolled installation is missing its version floor")
+		}
 		binary, err := os.ReadFile(executable)
 		if err != nil {
 			return versionFloor{}, fmt.Errorf("read installed executable: %w", err)
@@ -30,6 +41,9 @@ func readFloor(ctx context.Context, executable string, current Version) (version
 		digest := sha256.Sum256(binary)
 		floor := versionFloor{Version: current.String(), Digest: hex.EncodeToString(digest[:])}
 		if err := writeFloor(ctx, path, floor); err != nil {
+			return versionFloor{}, err
+		}
+		if err := markEnrollment(ctx, lock, filepath.Dir(path)); err != nil {
 			return versionFloor{}, err
 		}
 		return floor, nil
@@ -49,12 +63,34 @@ func readFloor(ctx context.Context, executable string, current Version) (version
 	if err := json.Unmarshal(content, &floor); err != nil {
 		return versionFloor{}, fmt.Errorf("parse version floor: %w", err)
 	}
+	canonical, err := json.Marshal(floor)
+	if err != nil || !bytes.Equal(content, canonical) {
+		return versionFloor{}, errors.New("invalid version floor encoding")
+	}
 	version, valid := ParseVersion(floor.Version)
 	digest, err := hex.DecodeString(floor.Digest)
 	if !valid || version.String() != floor.Version || err != nil || len(digest) != sha256.Size || hex.EncodeToString(digest) != floor.Digest {
 		return versionFloor{}, errors.New("invalid version floor")
 	}
+	if len(marker) == 0 {
+		if err := markEnrollment(ctx, lock, filepath.Dir(path)); err != nil {
+			return versionFloor{}, err
+		}
+	}
 	return floor, nil
+}
+
+func markEnrollment(ctx context.Context, lock *os.File, directory string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, err := lock.WriteAt([]byte("1"), 0); err != nil {
+		return fmt.Errorf("write enrollment marker: %w", err)
+	}
+	if err := lock.Sync(); err != nil {
+		return fmt.Errorf("sync enrollment marker: %w", err)
+	}
+	return syncDirectory(context.WithoutCancel(ctx), directory)
 }
 
 func writeFloor(ctx context.Context, path string, floor versionFloor) error {

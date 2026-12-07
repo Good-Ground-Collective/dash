@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func withFloorLock(ctx context.Context, executable string, work func() error) error {
+func withFloorLock(ctx context.Context, executable string, work func(*os.File) error) error {
 	lock, err := openFloorFile(ctx, floorPath(executable)+".lock", true)
 	if err != nil {
 		return fmt.Errorf("open version floor lock: %w", err)
@@ -35,7 +35,7 @@ func withFloorLock(ctx context.Context, executable string, work func() error) er
 		}
 	}
 	defer func() { _ = unix.Flock(int(lock.Fd()), unix.LOCK_UN) }()
-	return work()
+	return work(lock)
 }
 
 func openFloorFile(ctx context.Context, path string, create bool) (*os.File, error) {
