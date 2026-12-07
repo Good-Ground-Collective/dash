@@ -8,7 +8,7 @@ import {
   type StubObjective,
   type StubOverlay,
 } from './objectives-items.ts';
-import { ObjectivesMissionStub } from './mission/objectives-mission-stub.ts';
+import { ObjectivesAgentWorkStub } from './activity/objectives-agent-work-stub.ts';
 import { ObjectivesOrphansStub } from './objectives-orphans-stub.ts';
 import type { TaskRestager } from '#support/objectives/stub-objective-types.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
@@ -59,8 +59,8 @@ interface StubJson {
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
  * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
- * out, `POST /objectives/__stub/mission?name=…`, `/mission-updated` and `/mission-stop-delivered` serve, announce and deliver stops for `ObjectivesMissionStub`'s
- * mission over the passkeys epic, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
+ * out, `ObjectivesAgentWorkStub` serves its mission over the passkeys epic and its artifacts and waiting questions over
+ * the Public launch initiative, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
  * answers 404, and `GET`/`POST /objectives/orphans` list and resolve them like Mission Control.
  */
 export class ObjectivesStub {
@@ -70,7 +70,7 @@ export class ObjectivesStub {
   private overlays = ObjectivesStub.seededOverlays();
   private claimed = new Set<string>();
   private readonly orphans = new ObjectivesOrphansStub();
-  private readonly missions = new ObjectivesMissionStub();
+  private readonly agentWork = new ObjectivesAgentWorkStub();
   private readonly filter = new ObjectivesFilterStub();
   private readonly statusStages: StatusStagesStub;
 
@@ -88,7 +88,7 @@ export class ObjectivesStub {
     this.overlays = ObjectivesStub.seededOverlays();
     this.claimed = new Set();
     this.orphans.reset();
-    this.missions.reset();
+    this.agentWork.reset();
     this.filter.reset();
     this.statusStages.reset();
   }
@@ -182,7 +182,7 @@ export class ObjectivesStub {
     return (
       this.orphans.hook(props.url) ??
       this.statusStages.hook(props.url) ??
-      this.missions.answer({ ...props, publish: this.publish })
+      this.agentWork.answer({ ...props, publish: this.publish })
     );
   }
 

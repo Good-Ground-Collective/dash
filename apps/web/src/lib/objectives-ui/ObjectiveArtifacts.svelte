@@ -1,7 +1,38 @@
 <script lang="ts">
-  import type { ObjectiveArtifact } from '#lib/objectives/objective-detail.ts';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { getArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
+  import type {
+    ObjectiveArtifactRow,
+    ObjectiveArtifactsHeading,
+  } from '#lib/objectives/objective-activity-rows.ts';
+  import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
 
-  let { artifacts }: { artifacts: ObjectiveArtifact[] } = $props();
+  /** What the person's agents published for the objective's tickets. An artifact attached to a question opens Studio on a desktop screen and the artifact sheet on a phone; one attached to none is only listed. */
+  let {
+    artifacts,
+    heading,
+  }: {
+    artifacts: ObjectiveArtifactRow[];
+    heading: ObjectiveArtifactsHeading;
+  } = $props();
+
+  const sheet = getArtifactSheet();
+  const phone = new MediaQuery('width < 40rem', false);
+
+  function open(event: MouseEvent, artifact: ObjectiveArtifactRow): void {
+    if (!phone.current || !sheet.isRendered || artifact.questionId === null) {
+      return;
+    }
+    event.preventDefault();
+    sheet.open(
+      {
+        questionId: artifact.questionId,
+        artifactId: artifact.id,
+        variantKey: artifact.variantKey,
+      },
+      event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    );
+  }
 </script>
 
 <section
@@ -9,7 +40,14 @@
   aria-labelledby="artifacts-title"
   data-part="objective-artifacts"
 >
-  <h2 id="artifacts-title">Artifacts</h2>
+  <h2 id="artifacts-title">
+    Artifacts
+    {#if heading.count > 0}
+      <span class="summary" data-part="artifacts-summary">
+        {heading.summary}
+      </span>
+    {/if}
+  </h2>
   {#if artifacts.length === 0}
     <div class="empty">
       <span class="frame" aria-hidden="true"></span>
@@ -21,8 +59,46 @@
   {:else}
     <ul class="list">
       {#each artifacts as artifact (artifact.id)}
-        <li>
-          <a href={artifact.href}>{artifact.title}</a>
+        <li data-artifact={artifact.id}>
+          {#snippet item()}
+            <span class="thumb" aria-hidden="true">
+              {#if artifact.thumbnailUrl !== null}
+                <img
+                  src={artifact.thumbnailUrl}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
+              {/if}
+            </span>
+            <span class="text">
+              <span class="title">{artifact.title}</span>
+              <span class="meta" data-part="artifact-meta">
+                {artifact.meta}
+              </span>
+            </span>
+            <span class="comments" data-part="artifact-comments">
+              <AgentTonePill
+                label={artifact.comments}
+                tone={artifact.hasOpenComments ? 'warn' : 'ok'}
+              />
+            </span>
+          {/snippet}
+          {#if artifact.studioHref !== null}
+            <a
+              class="item"
+              href={artifact.studioHref}
+              onclick={(event) => {
+                open(event, artifact);
+              }}
+            >
+              {@render item()}
+            </a>
+          {:else}
+            <div class="item" data-openable="false">
+              {@render item()}
+            </div>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -45,6 +121,13 @@
     font-family: var(--font-display);
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-semibold);
+  }
+
+  .summary {
+    font-family: var(--font-body);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+    color: var(--ink-muted);
   }
 
   .empty {
@@ -71,11 +154,65 @@
     list-style: none;
   }
 
-  .list a {
+  .list li + li {
+    border-top: var(--border-divider) solid var(--line-divider);
+  }
+
+  .item {
     display: flex;
     align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
     min-height: var(--touch-target);
-    overflow-wrap: anywhere;
+    padding: var(--space-2) 0;
     color: var(--ink);
+    text-decoration: none;
+  }
+
+  a.item:hover .title {
+    text-decoration: underline;
+  }
+
+  .thumb {
+    display: block;
+    flex: none;
+    box-sizing: border-box;
+    width: 4.5rem;
+    height: 3rem;
+    overflow: hidden;
+    background: var(--faint);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-control);
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .text {
+    display: grid;
+    flex: 1 1 auto;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .title {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  .meta {
+    font-size: var(--font-size-xs);
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .comments {
+    flex: none;
   }
 </style>

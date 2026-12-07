@@ -89,7 +89,7 @@ export default defineConfig({
         '**/github-feed.e2e.test.ts',
         '**/github-tabs.e2e.test.ts',
         '**/objectives.e2e.test.ts',
-        '**/objective-{orphans,detail,mission}.e2e.test.ts',
+        '**/objective-{orphans,detail,mission,activity}.e2e.test.ts',
         '**/artifact-{frame,sheet}.e2e.test.ts',
         '**/objectives-{page,progress,remembered-filter,filter,jira}.e2e.test.ts',
         '**/status-mapping.e2e.test.ts',

@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { ObjectiveActivityRows } from '#lib/objectives/objective-activity-rows.ts';
+import { SampleActivity } from './support/sample-activity.ts';
+
+describe('ObjectiveActivityRows.artifacts', () => {
+  it('words each artifact as its title, agent, ticket, version and open comments', () => {
+    const [row] = ObjectiveActivityRows.artifacts({
+      artifacts: [SampleActivity.artifact()],
+      waiting: [],
+    });
+
+    expect(row).toEqual({
+      id: '10000000-0000-4000-8000-000000000001',
+      title: 'Settings page',
+      meta: 'juniper · acme/app#11 · v2',
+      thumbnailUrl: null,
+      comments: '2 open',
+      hasOpenComments: true,
+      studioHref: '/questions/20000000-0000-4000-8000-000000000001',
+      questionId: '20000000-0000-4000-8000-000000000001',
+      variantKey: 'a',
+    });
+  });
+
+  it('says none are open for an artifact with no open comment', () => {
+    const [row] = ObjectiveActivityRows.artifacts({
+      artifacts: [SampleActivity.artifact({ openComments: 0 })],
+      waiting: [],
+    });
+
+    expect(row?.comments).toBe('None open');
+    expect(row?.hasOpenComments).toBe(false);
+  });
+
+  it('leaves an artifact that is attached to no question with nowhere to open', () => {
+    const [row] = ObjectiveActivityRows.artifacts({
+      artifacts: [SampleActivity.artifact({ questionId: null })],
+      waiting: [],
+    });
+
+    expect(row?.studioHref).toBeNull();
+  });
+});
+
+describe('ObjectiveActivityRows.heading', () => {
+  it('counts the artifacts and sums their open comments', () => {
+    expect(ObjectiveActivityRows.heading(SampleActivity.of())).toEqual({
+      count: 2,
+      summary: '2 · 3 open comments',
+    });
+  });
+
+  it('uses the singular for one open comment', () => {
+    const heading = ObjectiveActivityRows.heading({
+      artifacts: [SampleActivity.artifact({ openComments: 1 })],
+      waiting: [],
+    });
+
+    expect(heading.summary).toBe('1 · 1 open comment');
+  });
+});
+
+describe('ObjectiveActivityRows.waiting', () => {
+  it('carries the question, who asked it, its ticket and the card it opens', () => {
+    expect(ObjectiveActivityRows.waiting(SampleActivity.of())).toEqual([
+      {
+        questionId: '20000000-0000-4000-8000-000000000001',
+        needsYouItemId: '30000000-0000-4000-8000-000000000001',
+        question: 'Tabs or sections?',
+        agent: 'juniper',
+        ticketLabel: 'acme/app#11',
+        ticketUrl: 'https://github.com/acme/app/issues/11',
+      },
+    ]);
+  });
+});

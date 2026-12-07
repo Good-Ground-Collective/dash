@@ -1,8 +1,10 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
+  import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+  import { NeedsYouLiveEvents } from '#lib/needs-you/needs-you-live-events.ts';
   import { MissionLiveEvents } from '#lib/objectives/mission/mission-live-events.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
@@ -19,14 +21,23 @@
   $effect(() =>
     new LiveFeedRefresh({
       stream: liveEvents,
-      definitions: [ObjectivesLiveEvents.SYNCED, MissionLiveEvents.UPDATED],
+      definitions: [
+        ObjectivesLiveEvents.SYNCED,
+        MissionLiveEvents.UPDATED,
+        ArtifactLiveEvents.COMMENTS_CHANGED,
+        NeedsYouLiveEvents.OPENED,
+        NeedsYouLiveEvents.RESOLVED,
+      ],
       refresh: () => invalidateAll(),
     }).start(),
   );
 
   let detail = $derived(
     data.detail.status === 'loaded'
-      ? new ObjectiveDetail({ objective: data.detail.objective })
+      ? new ObjectiveDetail({
+          objective: data.detail.objective,
+          activity: data.activity,
+        })
       : null,
   );
 
@@ -68,7 +79,10 @@
             />
           {/if}
         </div>
-        <ObjectiveArtifacts artifacts={detail.artifacts} />
+        <ObjectiveArtifacts
+          artifacts={detail.artifacts}
+          heading={detail.artifactsHeading}
+        />
       </div>
     </div>
   {/if}

@@ -14,6 +14,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'objectives-page', port: 4363 },
   { name: 'objective-detail', port: 4403 },
   { name: 'objective-mission', port: 4404 },
+  { name: 'objective-activity', port: 4411 },
   { name: 'artifact-frame', port: 4405 },
   { name: 'question-artifacts', port: 4406 },
   { name: 'artifact-sheet', port: 4407 },

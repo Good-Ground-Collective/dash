@@ -1,10 +1,17 @@
 import { z } from 'zod';
+import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import type {
   EpicObjective,
   EpicTask,
   InitiativeObjective,
   WorkItemStage,
 } from '#lib/api/objectives-contracts.ts';
+import {
+  type ObjectiveArtifactRow,
+  type ObjectiveArtifactsHeading,
+  ObjectiveActivityRows,
+  type ObjectiveWaitingRow,
+} from '#lib/objectives/objective-activity-rows.ts';
 import {
   type ObjectiveField,
   ObjectiveRows,
@@ -62,13 +69,6 @@ export interface WorkGroup {
   collapsed: WorkTicket[];
 }
 
-/** An artifact an agent published while working on the objective's tickets. */
-export interface ObjectiveArtifact {
-  id: string;
-  title: string;
-  href: string;
-}
-
 const groupTitles = {
   review: 'In review',
   doing: 'In progress',
@@ -90,10 +90,12 @@ const progressOrder: ProgressStage[] = ['done', 'review', 'doing', 'open'];
 
 export const objectiveDetailPropsSchema = z.object({
   objective: z.custom<Objective>(),
-  artifacts: z
-    .array(z.custom<ObjectiveArtifact>())
-    .default([])
-    .describe('Filled by the agent sessions that worked on the objective.'),
+  activity: z
+    .custom<ObjectiveActivity>()
+    .default({ artifacts: [], waiting: [] })
+    .describe(
+      'What the person’s agents published for the objective’s tickets and wait on them for.',
+    ),
 });
 
 export type ObjectiveDetailProps = z.input<typeof objectiveDetailPropsSchema>;
@@ -110,10 +112,13 @@ export class ObjectiveDetail {
   readonly groups: WorkGroup[];
   /** How many tickets Mission Control left out of the lists, which the tracker still holds. */
   readonly hiddenCount: number;
-  readonly artifacts: ObjectiveArtifact[];
+  readonly artifacts: ObjectiveArtifactRow[];
+  readonly artifactsHeading: ObjectiveArtifactsHeading;
+  /** The questions that wait on the person for this objective's tickets, newest first. */
+  readonly waiting: ObjectiveWaitingRow[];
 
   constructor(props: ObjectiveDetailProps) {
-    const { objective, artifacts } = objectiveDetailPropsSchema.parse(props);
+    const { objective, activity } = objectiveDetailPropsSchema.parse(props);
     const row = ObjectiveRows.of(objective);
     const lists = ObjectiveDetail.ticketLists(objective);
 
@@ -129,7 +134,9 @@ export class ObjectiveDetail {
       (hidden, { items, total }) => hidden + Math.max(total - items.length, 0),
       0,
     );
-    this.artifacts = artifacts;
+    this.artifacts = ObjectiveActivityRows.artifacts(activity);
+    this.artifactsHeading = ObjectiveActivityRows.heading(activity);
+    this.waiting = ObjectiveActivityRows.waiting(activity);
   }
 
   /** The objective with this tracker node id: an initiative, else the first epic that has it, since an epic can sit under several initiatives. */

@@ -19,6 +19,10 @@ import {
   overlaySchema,
 } from '#lib/api/objectives-contracts.ts';
 import {
+  type ObjectiveActivity,
+  objectiveActivitySchema,
+} from '#lib/api/objective-activity/objective-activity-contracts.ts';
+import {
   type MissionStopRequested,
   missionStopRequestedSchema,
   type ObjectiveMissionReport,
@@ -47,6 +51,8 @@ export interface ObjectivesClient {
   editOverlay(props: { id: string; changes: OverlayChanges }): Promise<Overlay>;
   /** The latest mission snapshot over an objective, `null` when none has reported. */
   mission(props: { id: string }): Promise<ObjectiveMissionReport | null>;
+  /** What the person's agents published for an objective's tickets and wait on them for. Rejects with code `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
+  activity(props: { id: string }): Promise<ObjectiveActivity>;
   /** Asks Mission Control to queue a stop for the mission's session. Rejects with code `MISSION_NOT_FOUND` (404) when no mission has reported, `MISSION_COMPLETE` (409) once every ticket is done. */
   stopMission(props: { id: string }): Promise<MissionStopRequested>;
   /** The filter the person last chose on /objectives, empty for a person who never chose. */
@@ -62,7 +68,7 @@ export interface ObjectivesClient {
   }): Promise<OrphanResolved>;
 }
 
-/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay`, `/objectives/settings` and the orphan routes with credentials, from the web server. */
+/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay`, `GET /objectives/:id/activity`, `/objectives/settings` and the orphan routes with credentials, from the web server. */
 export class HttpObjectives implements ObjectivesClient {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -120,6 +126,20 @@ export class HttpObjectives implements ObjectivesClient {
       schema: objectiveMissionResponseSchema,
     });
     return mission;
+  }
+
+  async activity(props: { id: string }): Promise<ObjectiveActivity> {
+    const path = `objectives/${encodeURIComponent(props.id)}/activity`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: objectiveActivitySchema,
+    });
   }
 
   async stopMission(props: { id: string }): Promise<MissionStopRequested> {
