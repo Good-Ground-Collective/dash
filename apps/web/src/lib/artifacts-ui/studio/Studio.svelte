@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { PinnedArtifactCommentsSvelte } from '#lib/artifacts/artifact-comments.svelte.ts';
+  import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
   import { ArtifactProposals } from '#lib/artifacts/artifact-proposals.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
   import {
@@ -46,7 +46,7 @@
     onlater: () => void;
   } = $props();
 
-  const commenting = new PinnedArtifactCommentsSvelte();
+  const commenting = new CommentPickerSvelte();
 
   let view = $state<StudioViewChoice>(StudioViewModel.COMPARE);
   let widthChoice = $state<StudioWidth | null>(null);
@@ -137,10 +137,10 @@
 
   async function postComment(body: string): Promise<boolean> {
     const picked = commenting.pending;
-    if (picked === null || artifact === null || model === null) return false;
+    if (picked === null || artifact === null) return false;
     const taken = await comments.postPinned({
       artifactId: artifact.artifactId,
-      version: model.shownVersion,
+      version: picked.version,
       variantKey: picked.variantKey,
       body,
       anchor: picked.anchor,
@@ -205,7 +205,7 @@
         comments={comments.comments ?? []}
         {commenting}
         posting={comments.posting}
-        postFailed={comments.noteFailed}
+        postFailed={comments.commentFailed}
         onpostcomment={postComment}
         {updatedTo}
         onselect={onSelect}
@@ -232,6 +232,8 @@
       onselectthread={selectThread}
       onsee={chooseVersion}
       onresolve={resolveThread}
+      resolving={comments.resolving}
+      resolveFailed={comments.resolveFailed}
       onpostnote={postNote}
       {onsend}
       {onlater}

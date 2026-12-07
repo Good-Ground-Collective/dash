@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PinnedArtifactCommentsSvelte } from '#lib/artifacts/artifact-comments.svelte.ts';
+import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
 
 const element = {
   variantKey: 'A',
+  version: 3,
   anchor: {
     selector: '#total',
     textSnippet: 'Total',
@@ -11,9 +12,9 @@ const element = {
   },
 };
 
-describe('PinnedArtifactCommentsSvelte picking', () => {
+describe('CommentPickerSvelte picking', () => {
   it('takes a pick only while picker mode is on', () => {
-    const commenting = new PinnedArtifactCommentsSvelte();
+    const commenting = new CommentPickerSvelte();
 
     commenting.pick(element);
     expect(commenting.pending).toBeNull();
@@ -24,7 +25,7 @@ describe('PinnedArtifactCommentsSvelte picking', () => {
   });
 
   it('drops the pick on cancel but stays in picker mode', () => {
-    const commenting = new PinnedArtifactCommentsSvelte();
+    const commenting = new CommentPickerSvelte();
     commenting.turnOn();
     commenting.pick(element);
 
@@ -35,7 +36,7 @@ describe('PinnedArtifactCommentsSvelte picking', () => {
   });
 
   it('toggles picker mode, and turning it off drops the pick', () => {
-    const commenting = new PinnedArtifactCommentsSvelte();
+    const commenting = new CommentPickerSvelte();
 
     commenting.toggle();
     expect(commenting.pickerOn).toBe(true);
@@ -47,7 +48,7 @@ describe('PinnedArtifactCommentsSvelte picking', () => {
   });
 
   it('ends the composer on the first Escape and picker mode on the second', () => {
-    const commenting = new PinnedArtifactCommentsSvelte();
+    const commenting = new CommentPickerSvelte();
     commenting.turnOn();
     commenting.pick(element);
 
@@ -64,9 +65,9 @@ describe('PinnedArtifactCommentsSvelte picking', () => {
   });
 });
 
-describe('PinnedArtifactCommentsSvelte pin reports', () => {
+describe('CommentPickerSvelte pin reports', () => {
   it('lists the comments any frame could not attach, and forgets a frame that reloaded', () => {
-    const commenting = new PinnedArtifactCommentsSvelte();
+    const commenting = new CommentPickerSvelte();
 
     commenting.report({
       variantKey: 'A',
@@ -85,7 +86,7 @@ describe('PinnedArtifactCommentsSvelte pin reports', () => {
   });
 
   it('replaces a frame’s earlier report with its new one', () => {
-    const commenting = new PinnedArtifactCommentsSvelte();
+    const commenting = new CommentPickerSvelte();
     commenting.report({
       variantKey: 'A',
       report: { attached: [], detached: [2] },
@@ -100,9 +101,27 @@ describe('PinnedArtifactCommentsSvelte pin reports', () => {
   });
 });
 
-describe('PinnedArtifactCommentsSvelte focus', () => {
+describe('CommentPickerSvelte hidden frames', () => {
+  it('stops counting a variant’s comments as detached once its frame is forgotten, as when it leaves the screen', () => {
+    const commenting = new CommentPickerSvelte();
+    commenting.report({
+      variantKey: 'A',
+      report: { attached: [], detached: [2] },
+    });
+    commenting.report({
+      variantKey: 'B',
+      report: { attached: [1], detached: [] },
+    });
+
+    commenting.forget('A');
+
+    expect(commenting.detached.size).toBe(0);
+  });
+});
+
+describe('CommentPickerSvelte focus', () => {
   it('records which side to scroll, and counts selecting the same one twice', () => {
-    const commenting = new PinnedArtifactCommentsSvelte();
+    const commenting = new CommentPickerSvelte();
 
     commenting.focusThread(3);
     const first = commenting.focus;

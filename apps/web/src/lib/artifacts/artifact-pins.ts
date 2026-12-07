@@ -1,5 +1,10 @@
 import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
-import type { ArtifactPinsMessage } from '#lib/artifacts/artifact-messages.ts';
+import type {
+  ArtifactAnchor,
+  ArtifactPinsMessage,
+} from '#lib/artifacts/artifact-messages.ts';
+
+type PinnedComment = ArtifactComment & { anchor: ArtifactAnchor };
 
 /** The most pins the frame draws at once. */
 const maxPins = 100;
@@ -14,7 +19,7 @@ export class ArtifactPins {
   }): ArtifactPinsMessage['pins'] {
     return props.comments
       .filter(
-        (comment) =>
+        (comment): comment is PinnedComment =>
           comment.artifactId === props.artifactId &&
           comment.variantKey === props.variantKey &&
           comment.status !== 'resolved' &&
@@ -22,8 +27,6 @@ export class ArtifactPins {
       )
       .toSorted((left, right) => left.number - right.number)
       .slice(0, maxPins)
-      .flatMap(({ number, anchor }) =>
-        anchor === null ? [] : [{ number, anchor }],
-      );
+      .map(({ number, anchor }) => ({ number, anchor }));
   }
 }

@@ -28,6 +28,8 @@
     onselectthread,
     onsee,
     onresolve,
+    resolving,
+    resolveFailed,
     onpostnote,
     onsend,
     onlater,
@@ -48,6 +50,8 @@
     onselectthread: (thread: StudioThread) => void;
     onsee: (version: number) => void;
     onresolve: (thread: StudioThread) => void;
+    resolving: ReadonlySet<string>;
+    resolveFailed: ReadonlySet<string>;
     onpostnote: (body: string) => Promise<boolean>;
     onsend: () => void;
     onlater: () => void;
@@ -104,6 +108,8 @@
         onselect={onselectthread}
         {onsee}
         {onresolve}
+        {resolving}
+        {resolveFailed}
       />
       <StudioNoteField
         {agent}

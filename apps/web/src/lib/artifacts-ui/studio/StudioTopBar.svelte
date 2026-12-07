@@ -31,7 +31,6 @@
     onwidth: (width: StudioWidth) => void;
     /** `null` goes back to following the newest version. */
     onversion: (version: number | null) => void;
-    /** Whether picker mode is on in the frames. */
     picking: boolean;
     ontogglepicker: () => void;
   } = $props();

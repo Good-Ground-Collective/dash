@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { ARTIFACT_ORIGIN } from '$app/env/public';
   import { ArtifactFrameUrl } from '#lib/artifacts/artifact-frame-url.ts';
-  import type { PinReport } from '#lib/artifacts/artifact-comments.svelte.ts';
+  import type { PinReport } from '#lib/artifacts/comment-picker.svelte.ts';
   import {
     type ArtifactAnchor,
     type ArtifactEvent,
@@ -27,6 +27,7 @@
     pins = [],
     focusPin = null,
     onloaded,
+    onclosed,
     onpicked,
     onpinsresolved,
     onpin,
@@ -44,14 +45,15 @@
     oncomment?: (text: string) => void;
     onheight?: (height: number) => void;
     onescape?: () => void;
-    /** Whether the frame's picker mode is on. */
     picker?: boolean;
     /** The comments the frame is asked to pin. */
     pins?: ArtifactPinsMessage['pins'];
     /** The pin to scroll the frame to. A new `tick` scrolls to it again. */
     focusPin?: { number: number; tick: number } | null;
-    /** The frame's document finished loading, so what it reported about pins is out of date. */
+    /** The frame's document finished loading, so what it reported about pins is out of date. Runs on every load, as when the width changes the address. */
     onloaded?: () => void;
+    /** The frame left the screen, so what it reported about pins no longer stands for anything shown. */
+    onclosed?: () => void;
     onpicked?: (anchor: ArtifactAnchor) => void;
     onpinsresolved?: (report: PinReport) => void;
     onpin?: (number: number) => void;
@@ -62,7 +64,7 @@
   let nonce = $state<string | null>(null);
   let frame = $state<HTMLIFrameElement | null>(null);
   let height = $state(0);
-  let loaded = $state(false);
+  let loads = $state(0);
   let focusedTick = untrack(() => focusPin?.tick ?? 0);
 
   let src = $derived(
@@ -80,6 +82,7 @@
 
   onMount(() => {
     nonce = crypto.randomUUID();
+    return () => onclosed?.();
   });
 
   $effect(() => {
@@ -88,18 +91,18 @@
   });
 
   $effect(() => {
-    if (loaded)
+    if (loads > 0)
       frame?.contentWindow?.postMessage(artifactMessages.picker(picker), '*');
   });
 
   $effect(() => {
-    if (loaded)
+    if (loads > 0)
       frame?.contentWindow?.postMessage(artifactMessages.pins(pins), '*');
   });
 
   $effect(() => {
     const request = focusPin;
-    if (!loaded || request === null || request.tick === focusedTick) return;
+    if (loads === 0 || request === null || request.tick === focusedTick) return;
     focusedTick = request.tick;
     frame?.contentWindow?.postMessage(
       artifactMessages.focus(request.number),
@@ -108,7 +111,7 @@
   });
 
   function onLoad(): void {
-    loaded = true;
+    loads += 1;
     onloaded?.();
   }
 

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 const pickerSource = readFileSync(
-  new URL(
-    '../../../../../../artifact-origin/src/serving/resources/frame-bridge/picker.js',
-    import.meta.url,
+  createRequire(import.meta.url).resolve(
+    '@dash/artifact-origin/frame-bridge/picker.js',
   ),
   'utf8',
 );

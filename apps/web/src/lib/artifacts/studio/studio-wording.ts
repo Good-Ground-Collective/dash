@@ -21,6 +21,8 @@ export class StudioWording {
   static readonly WHOLE_ARTIFACT = 'Whole artifact';
   static readonly RESOLVED = 'Resolved';
   static readonly RESOLVE = 'Resolve';
+  static readonly RESOLVE_FAILED =
+    'The comment could not be resolved. Try again.';
   static readonly PHONE_NO_ARTIFACT =
     'This question has no artifact to look at. Answer it from Needs you.';
   static readonly PHONE_WIDE_ONLY =
@@ -117,6 +119,11 @@ export class StudioWording {
   }): string {
     const place = `${props.on} · ${props.where}`;
     return props.snippet === null ? place : `${place} · “${props.snippet}”`;
+  }
+
+  /** “Resolve comment 3”, which names the button for someone using a screen reader. */
+  static resolveLabel(number: number): string {
+    return `${StudioWording.RESOLVE} comment ${number}`;
   }
 
   /** “See v3”, which shows the version that addressed a comment. */

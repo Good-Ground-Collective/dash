@@ -11,6 +11,8 @@
     onselect,
     onsee,
     onresolve,
+    resolving,
+    resolveFailed,
   }: {
     threads: StudioThread[];
     /** Whether Mission Control could not send the comments, so an empty list is not to be believed. */
@@ -22,6 +24,10 @@
     onselect: (thread: StudioThread) => void;
     onsee: (version: number) => void;
     onresolve: (thread: StudioThread) => void;
+    /** The ids of the comments whose Resolve is waiting on Mission Control. */
+    resolving: ReadonlySet<string>;
+    /** The ids of the comments whose last Resolve did not go through. */
+    resolveFailed: ReadonlySet<string>;
   } = $props();
 
   let list = $state<HTMLOListElement | null>(null);
@@ -72,25 +78,28 @@
         {#if thread.seeVersion !== null || thread.state !== 'resolved'}
           <div class="actions">
             {#if thread.seeVersion !== null}
-              <button
-                type="button"
-                class="action"
-                onclick={() => onsee(thread.seeVersion ?? 0)}
-              >
-                {StudioWording.see(thread.seeVersion)}
+              {@const see = thread.seeVersion}
+              <button type="button" class="action" onclick={() => onsee(see)}>
+                {StudioWording.see(see)}
               </button>
             {/if}
             {#if thread.state !== 'resolved'}
               <button
                 type="button"
                 class="action"
-                aria-label={`${StudioWording.RESOLVE} comment ${thread.number}`}
+                aria-label={StudioWording.resolveLabel(thread.number)}
+                disabled={resolving.has(thread.id)}
                 onclick={() => onresolve(thread)}
               >
                 {StudioWording.RESOLVE}
               </button>
             {/if}
           </div>
+        {/if}
+        {#if resolveFailed.has(thread.id)}
+          <p class="failed" role="alert" data-part="thread-resolve-failed">
+            {StudioWording.RESOLVE_FAILED}
+          </p>
         {/if}
       </li>
     {/each}
@@ -100,6 +109,12 @@
 <style>
   .empty {
     color: var(--ink-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .failed {
+    margin: 0;
+    color: var(--bad);
     font-size: var(--font-size-sm);
   }
 

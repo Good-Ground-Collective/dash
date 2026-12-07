@@ -1,8 +1,9 @@
 import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
 
-/** The element a person picked in a frame, and which variant's frame it is in. */
+/** The element a person picked in a frame, which variant's frame it is in, and the version that document showed, which the comment on it belongs to even if the frame has since reloaded. */
 export interface PickedElement {
   variantKey: string;
+  version: number;
   anchor: ArtifactAnchor;
 }
 
@@ -20,7 +21,7 @@ export interface CommentFocus {
 }
 
 /** Picking an element to comment on, and following its comment as pins in the frames and threads in the rail. It holds whether picker mode is on, the element just picked, what each frame reported about its pins, and which pin or thread was last selected. It sends and stores nothing: the frames, the composer and Mission Control do that. Read the properties inside a reactive scope. */
-export class PinnedArtifactCommentsSvelte {
+export class CommentPickerSvelte {
   private on = $state(false);
   private picked = $state.raw<PickedElement | null>(null);
   private reports = $state.raw<ReadonlyMap<string, PinReport>>(new Map());
@@ -97,7 +98,7 @@ export class PinnedArtifactCommentsSvelte {
     this.reports = new Map(this.reports).set(props.variantKey, props.report);
   }
 
-  /** Forgets what the frame of `variantKey` reported, because it loaded another version and has not reported on it yet. */
+  /** Forgets what the frame of `variantKey` reported, because it loaded another document or left the screen, and has not reported on what it shows now. */
   forget(variantKey: string): void {
     if (!this.reports.has(variantKey)) return;
     const next = new Map(this.reports);

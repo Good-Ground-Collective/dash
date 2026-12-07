@@ -239,6 +239,62 @@ test('a failed post says so and keeps the composer', async () => {
   );
 });
 
+test('a failed note does not show in the composer, and a failed comment does not show in the note field', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  await studio.post('artifacts/__stub/fail');
+  await studio.rail().getByRole('textbox').fill('Will fail.');
+  await studio.rail().getByRole('button', { name: 'Send note' }).click();
+  await expect(studio.rail().getByRole('alert')).toContainText(
+    'The note could not be sent',
+  );
+
+  await studio.commentButton().click();
+  await studio.frame('A').locator('#markup').click();
+
+  await expect(studio.composer().getByRole('alert')).toHaveCount(0);
+});
+
+test('a failed Resolve says so on its thread, and Resolve works again afterwards', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  await studio.post('artifacts/__stub/fail');
+  const resolve = studio.thread(1).getByRole('button', {
+    name: 'Resolve comment 1',
+  });
+
+  await resolve.click();
+
+  await expect(studio.thread(1)).toContainText(
+    'The comment could not be resolved. Try again.',
+  );
+  await expect(studio.thread(1)).not.toContainText('Resolved');
+  await resolve.click();
+  await expect(studio.thread(1)).toContainText('Resolved');
+});
+
+test('pins and picking survive a change of width, which reloads each frame', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  await studio.commentButton().click();
+  await studio.comment({
+    key: 'A',
+    selector: '#markup',
+    body: 'Show this as text.',
+  });
+  await expect(studio.pin('A', 3)).toBeVisible();
+
+  await studio
+    .topBar()
+    .getByRole('button', { name: 'Wide', exact: true })
+    .click();
+
+  await expect(studio.pin('A', 3)).toBeVisible();
+  await expect(studio.commentButton()).toHaveAttribute('aria-pressed', 'true');
+  await studio.frame('A').locator('#total-now').click();
+  await expect(studio.composer()).toBeVisible();
+});
+
 const looks = [
   { theme: 'disciplined', mode: 'light' },
   { theme: 'disciplined', mode: 'dark' },

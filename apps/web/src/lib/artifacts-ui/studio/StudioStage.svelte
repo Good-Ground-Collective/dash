@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
-  import type { PinnedArtifactCommentsSvelte } from '#lib/artifacts/artifact-comments.svelte.ts';
+  import type { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
   import { ArtifactPins } from '#lib/artifacts/artifact-pins.ts';
   import type {
     StudioFrame,
@@ -36,7 +36,7 @@
     agent: string;
     /** The comments on the question's artifacts, whose pinned ones the frames draw. */
     comments: readonly ArtifactComment[];
-    commenting: PinnedArtifactCommentsSvelte;
+    commenting: CommentPickerSvelte;
     posting: boolean;
     postFailed: boolean;
     /** Posts a comment on the element the person picked. Resolves whether Mission Control took it. */
@@ -135,8 +135,13 @@
                   })}
                   focusPin={pinFocus()}
                   onloaded={() => commenting.forget(frame.variantKey)}
+                  onclosed={() => commenting.forget(frame.variantKey)}
                   onpicked={(anchor) =>
-                    commenting.pick({ variantKey: frame.variantKey, anchor })}
+                    commenting.pick({
+                      variantKey: frame.variantKey,
+                      version: model.shownVersion,
+                      anchor,
+                    })}
                   onpinsresolved={(report) =>
                     commenting.report({ variantKey: frame.variantKey, report })}
                   onpin={(number) => commenting.focusThread(number)}
@@ -160,7 +165,7 @@
                     where={frame.title}
                     snippet={picked.anchor.textSnippet}
                     {agent}
-                    version={model.shownVersion}
+                    version={picked.version}
                     {posting}
                     failed={postFailed}
                     onpost={onpostcomment}

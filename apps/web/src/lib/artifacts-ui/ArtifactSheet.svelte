@@ -4,7 +4,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
-  import { PinnedArtifactCommentsSvelte } from '#lib/artifacts/artifact-comments.svelte.ts';
+  import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
   import { ArtifactProposals } from '#lib/artifacts/artifact-proposals.ts';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
@@ -60,7 +60,7 @@
     reads: browserComments,
     writes: browserComments,
   });
-  const commenting = new PinnedArtifactCommentsSvelte();
+  const commenting = new CommentPickerSvelte();
 
   let chosenKey = $state(untrack(() => initialVariantKey));
   let shownVersion = $state(untrack(() => artifact.version));
@@ -95,7 +95,7 @@
     if (picked === null) return false;
     const taken = await comments.postPinned({
       artifactId: artifact.artifactId,
-      version: artifact.version,
+      version: picked.version,
       variantKey: picked.variantKey,
       body,
       anchor: picked.anchor,
@@ -212,7 +212,7 @@
             comments={comments.comments ?? []}
             {commenting}
             posting={comments.posting}
-            postFailed={comments.noteFailed}
+            postFailed={comments.commentFailed}
             onpostcomment={postComment}
             {updatedTo}
             {proposal}

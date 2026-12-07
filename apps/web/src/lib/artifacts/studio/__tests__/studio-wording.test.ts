@@ -22,6 +22,10 @@ class Samples {
 const { questionWith } = Samples;
 
 describe('StudioWording', () => {
+  it('names the Resolve button for the comment it closes', () => {
+    expect(StudioWording.resolveLabel(3)).toBe('Resolve comment 3');
+  });
+
   it('writes the byline as agent, repository, ticket and age', () => {
     expect(
       StudioWording.byline({

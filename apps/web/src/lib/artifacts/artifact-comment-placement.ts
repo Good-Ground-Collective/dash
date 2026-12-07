@@ -14,7 +14,6 @@ export interface PanelCorner {
 
 /** Where the composer sits beside a picked element. */
 export class ArtifactCommentPlacement {
-  /** The width of the composer panel in pixels. */
   static readonly PANEL_WIDTH = 320;
 
   /** The tallest the composer panel is expected to be, which is what is left clear below it. */
@@ -30,6 +29,7 @@ export class ArtifactCommentPlacement {
     window: { width: number; height: number };
   }): PanelCorner {
     const { frame, box } = props;
+
     const elementLeft =
       frame.left + ArtifactCommentPlacement.clamp(box.x, 0, frame.width);
     const elementTop =
@@ -38,6 +38,7 @@ export class ArtifactCommentPlacement {
       box.width,
       frame.left + frame.width - elementLeft,
     );
+
     const panelWidth = ArtifactCommentPlacement.PANEL_WIDTH;
     const panelHeight = ArtifactCommentPlacement.PANEL_HEIGHT;
     const gap = ArtifactCommentPlacement.GAP;
@@ -45,6 +46,7 @@ export class ArtifactCommentPlacement {
     const right = elementLeft + elementWidth + gap;
     const left = elementLeft - gap - panelWidth;
     const fits = right + panelWidth <= props.window.width - margin;
+
     return {
       left: ArtifactCommentPlacement.clamp(
         fits ? right : left,

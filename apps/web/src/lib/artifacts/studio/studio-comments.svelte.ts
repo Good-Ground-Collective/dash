@@ -38,7 +38,10 @@ export class StudioCommentsSvelte {
   private readonly writes: ArtifactCommentWrites;
   private held = $state.raw<readonly ArtifactComment[] | null>(null);
   private sending = $state(false);
-  private refused = $state(false);
+  private noteRefused = $state(false);
+  private commentRefused = $state(false);
+  private resolvingIds = $state.raw<ReadonlySet<string>>(new Set());
+  private resolveFailedIds = $state.raw<ReadonlySet<string>>(new Set());
   private latestRequest = 0;
   /** Reads numbered up to this began before a note that has since posted, so they may lack it and are dropped. */
   private staleThrough = 0;
@@ -63,9 +66,24 @@ export class StudioCommentsSvelte {
     return this.sending;
   }
 
-  /** Whether the last note or comment was refused or could not be sent. */
+  /** Whether the last general note was refused or could not be sent. */
   get noteFailed(): boolean {
-    return this.refused;
+    return this.noteRefused;
+  }
+
+  /** Whether the last pinned comment was refused or could not be sent. */
+  get commentFailed(): boolean {
+    return this.commentRefused;
+  }
+
+  /** The comments whose Resolve is waiting on Mission Control, which a second press does not repeat. */
+  get resolving(): ReadonlySet<string> {
+    return this.resolvingIds;
+  }
+
+  /** The comments whose last Resolve was refused or could not be sent. */
+  get resolveFailed(): ReadonlySet<string> {
+    return this.resolveFailedIds;
   }
 
   /** Whether a comment change on `artifactId` is Studio's to show. */
@@ -106,7 +124,10 @@ export class StudioCommentsSvelte {
     version: number;
     body: string;
   }): Promise<boolean> {
-    return this.post(() => this.writes.postNote(props));
+    return this.post({
+      kind: 'note',
+      send: () => this.writes.postNote(props),
+    });
   }
 
   /** Posts a comment pinned to an element of `variantKey` on `version`. Resolves whether Mission Control took it, which is when the comment is in the list and pinned under its number. */
@@ -117,7 +138,10 @@ export class StudioCommentsSvelte {
     body: string;
     anchor: ArtifactAnchor;
   }): Promise<boolean> {
-    return this.post(() => this.writes.postPinned(props));
+    return this.post({
+      kind: 'pinned',
+      send: () => this.writes.postPinned(props),
+    });
   }
 
   /** Marks a comment resolved. Resolves whether Mission Control took it, which is when the list shows it resolved. */
@@ -125,8 +149,16 @@ export class StudioCommentsSvelte {
     artifactId: string;
     commentId: string;
   }): Promise<boolean> {
+    if (this.resolvingIds.has(props.commentId)) return false;
+    this.resolvingIds = new Set(this.resolvingIds).add(props.commentId);
+    this.resolveFailedIds = this.without(
+      this.resolveFailedIds,
+      props.commentId,
+    );
+    const startedAt = this.latestRequest;
     try {
       const resolved = await this.writes.resolve(props);
+      this.staleThrough = Math.max(this.staleThrough, startedAt);
       this.held = (this.held ?? []).map((comment) =>
         comment.id === resolved.id ? resolved : comment,
       );
@@ -137,17 +169,32 @@ export class StudioCommentsSvelte {
       );
       return true;
     } catch {
+      this.resolveFailedIds = new Set(this.resolveFailedIds).add(
+        props.commentId,
+      );
       return false;
+    } finally {
+      this.resolvingIds = this.without(this.resolvingIds, props.commentId);
     }
   }
 
-  private async post(send: () => Promise<ArtifactComment>): Promise<boolean> {
+  private without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+    const next = new Set(ids);
+    next.delete(id);
+    return next;
+  }
+
+  private async post(props: {
+    kind: 'note' | 'pinned';
+    send: () => Promise<ArtifactComment>;
+  }): Promise<boolean> {
     if (this.sending) return false;
     this.sending = true;
-    this.refused = false;
+    this.noteRefused = false;
+    this.commentRefused = false;
     try {
       const startedAt = this.latestRequest;
-      const posted = await send();
+      const posted = await props.send();
       this.staleThrough = Math.max(this.staleThrough, startedAt);
       this.posted = [
         ...this.posted,
@@ -157,7 +204,8 @@ export class StudioCommentsSvelte {
       this.held = [...others, posted];
       return true;
     } catch {
-      this.refused = true;
+      if (props.kind === 'note') this.noteRefused = true;
+      else this.commentRefused = true;
       return false;
     } finally {
       this.sending = false;

@@ -118,6 +118,7 @@ export class HttpArtifactComments
   }): Promise<ArtifactComment> {
     const headers = new Headers({ accept: 'application/json' });
     if (props.body !== null) headers.set('content-type', 'application/json');
+
     const response = await this.fetcher(this.endpoint.url(props.path), {
       method: 'POST',
       credentials: 'include',
@@ -125,6 +126,7 @@ export class HttpArtifactComments
       body: props.body === null ? null : JSON.stringify(props.body),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
+
     return this.endpoint.read({
       path: props.path,
       response,
