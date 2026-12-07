@@ -266,7 +266,12 @@ exactly as the hooks' relay does, so either can take over from the other.
 - **Which answers delete the file.** Dash answers one result per envelope.
   `created`, `duplicate` and `invalid` each delete that envelope's file, after
   Dash has answered for it; `invalid` first writes the reason and its issues to
-  `relay.log` in the hooks' state directory. A daemon stopped mid-request sends
+  `relay.log` in the hooks' state directory. For an `agent.question` it also
+  writes them into the session's inbox as `<questionId>.answer.json`, an
+  `agent.answer` with `outcome: refused` and the issues in `issues` (Dash's reason code as the one issue when it names none),
+  unless an answer file is already there, so the agent's `dash-hooks await` exits
+  with code 5 at once instead of waiting for an answer that cannot come. The file
+  stays when that write fails, and the daemon retries. A daemon stopped mid-request sends
   the batch again, and Dash answers `duplicate`.
 - **What keeps files.** A network error, a 5xx, any other refusal or an answer
   that is not one result per envelope leaves every file of the batch in place,

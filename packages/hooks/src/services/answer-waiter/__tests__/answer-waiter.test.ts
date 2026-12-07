@@ -142,3 +142,27 @@ describe('MailboxAnswerWaiter stops', () => {
     await expect(waiting).resolves.toEqual({ status: 'cancelled' });
   });
 });
+
+describe('MailboxAnswerWaiter refusals', () => {
+  it('as refused, with its issues, when the file refuses the question', async () => {
+    const content = AnswerFiles.envelope({
+      outcome: 'refused',
+      answers: [],
+      issues: [{ path: 'payload', message: 'No.' }],
+    });
+    await answers.write('session-a', content);
+    const waiter = new MailboxAnswerWaiter({
+      mailboxRoot: root,
+      sessionId: 'session-a',
+    });
+
+    const outcome = await waiter.wait({ questionId: AnswerFiles.QUESTION_ID });
+
+    expect(outcome).toEqual({
+      status: 'refused',
+      file: answers.fileOf('session-a'),
+      content,
+      issues: [{ path: 'payload', message: 'No.' }],
+    });
+  });
+});

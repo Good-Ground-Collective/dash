@@ -101,7 +101,8 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 }
 
 // deliver sends one batch and deletes the files Dash answered for, logging
-// the envelopes it refused. When Dash says the batch is too large it sends the
+// the envelopes it refused; a refused agent.question is also answered in its
+// session's inbox, so the agent waiting on it stops waiting. When Dash says the batch is too large it sends the
 // envelopes one at a time, and sets aside one that is too large on its own, so
 // the envelopes batched with it are not held up. When Dash answers 409 for the
 // batch, because one envelope needs content that never arrived, it also sends
@@ -179,6 +180,9 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) erro
 	for i, result := range results {
 		if result.Outcome == dash.OutcomeInvalid {
 			f.logRelay("Dash refused the mailbox envelope in %s (%s): %s", batch[i].path, result.Reason, describeIssues(result.Issues))
+			if err := f.refuseQuestion(batch[i], result.Reason, result.Issues); err != nil {
+				return fmt.Errorf("tell the agent its question was refused: %w", err)
+			}
 		}
 		if err := os.Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)

@@ -31,7 +31,7 @@ describe('POST /api/needs-you/:id/answer answering', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toMatchObject({
       kind: 'agent.answer',
-      schemaVersion: '1.0',
+      schemaVersion: '1.1',
       payload: {
         questionId,
         sessionId: AgentQuestionFixtures.SESSION,

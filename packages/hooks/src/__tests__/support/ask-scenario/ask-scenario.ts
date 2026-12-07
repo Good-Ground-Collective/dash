@@ -144,7 +144,7 @@ export class AskScenario {
 
   /** Asks, and when the question lands in the outbox runs `respond` with its ID, as Dash would after the relay forwards it. */
   ask(
-    respond: (questionId: string) => Promise<void>,
+    respond: (questionId: string) => Promise<string | void>,
     options: {
       subject?: MailboxDashAskRouter;
       stdin?: string;
@@ -168,7 +168,7 @@ export class AskScenario {
   async answerWith(
     questionId: string,
     answers: EnvelopeEntry[],
-    outcome: 'answered' | 'cancelled' = 'answered',
+    outcome: 'answered' | 'cancelled' | 'refused' = 'answered',
   ): Promise<string> {
     const mailbox = await this.mailbox();
     const file = mailbox.answerFile(questionId);
@@ -191,6 +191,10 @@ export class AskScenario {
           outcome,
           answeredIn: 'dash',
           answers: outcome === 'answered' ? answers : [],
+          issues:
+            outcome === 'refused'
+              ? [{ path: '', message: 'malformed' }]
+              : undefined,
         },
       }),
     );

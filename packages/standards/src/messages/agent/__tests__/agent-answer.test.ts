@@ -25,7 +25,12 @@ describe('agentAnswer limits', () => {
     agentAnswer.payload.safeParse(payload).success;
 
   it('lists the outcomes', () => {
-    expect(agentAnswerOutcomes).toEqual(['answered', 'withdrawn', 'cancelled']);
+    expect(agentAnswerOutcomes).toEqual([
+      'answered',
+      'withdrawn',
+      'cancelled',
+      'refused',
+    ]);
   });
 
   it('accepts four answers and rejects five', () => {
@@ -65,5 +70,34 @@ describe('agentAnswer limits', () => {
 
   it('rejects a questionId that is not a UUID', () => {
     expect(accepts({ ...base, questionId: 'q-1' })).toBe(false);
+  });
+});
+
+describe('agentAnswer refusals', () => {
+  const refused: Payload = {
+    ...base,
+    outcome: 'refused',
+    answers: [],
+    issues: [{ path: 'payload.artifacts.0.artifactId', message: 'No.' }],
+  };
+  const accepts = (payload: Payload) =>
+    agentAnswer.payload.safeParse(payload).success;
+
+  it('accepts a refusal with its issues', () => {
+    expect(accepts(refused)).toBe(true);
+    expect(accepts({ ...refused, issues: [] })).toBe(true);
+  });
+
+  it('limits issues to 50 with messages of 500 characters', () => {
+    const issue = (message: string) => ({ path: 'p', message });
+    expect(accepts({ ...refused, issues: [issue('m'.repeat(500))] })).toBe(
+      true,
+    );
+    expect(accepts({ ...refused, issues: [issue('m'.repeat(501))] })).toBe(
+      false,
+    );
+    expect(accepts({ ...refused, issues: Array(51).fill(issue('m')) })).toBe(
+      false,
+    );
   });
 });

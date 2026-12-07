@@ -69,6 +69,23 @@ export class WaitingArtifacts {
     return (this.counts.get(key) ?? 0) > 0;
   }
 
+  /** One issue for each of the given artifacts that this `agent.question` names, at the path that names it. */
+  static missingIssues(
+    entry: WaitingEnvelope,
+    ids: readonly string[],
+  ): { path: string; message: string }[] {
+    return WaitingArtifacts.named(entry).flatMap((id, index) =>
+      ids.includes(id)
+        ? [
+            {
+              path: `payload.artifacts.${index}.artifactId`,
+              message: 'The artifact will never arrive.',
+            },
+          ]
+        : [],
+    );
+  }
+
   /** The envelopes with every `agent.artifact` ahead of the rest, each group in its given order, so an artifact is never posted after a question naming it. */
   static suppliersFirst(
     waiting: readonly WaitingEnvelope[],

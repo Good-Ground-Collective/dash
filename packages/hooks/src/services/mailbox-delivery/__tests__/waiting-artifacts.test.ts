@@ -1,6 +1,7 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ArtifactDelivery } from '#src/__tests__/support/artifact-delivery/artifact-delivery.js';
@@ -73,6 +74,47 @@ describe('WaitingArtifacts: questions naming an artifact rejected locally', () =
     ingest.events.length = 0;
     await ArtifactDelivery.delivery(state, ingest).deliverAll();
     expect(ingest.events).toEqual([]);
+  });
+});
+
+describe('WaitingArtifacts: a question set aside is refused in its inbox', () => {
+  it('answers the question with the path that names the artifact', async () => {
+    const refusedId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
+    const sha256 = await ArtifactDelivery.content(state, '<p>big</p>');
+    await ArtifactDelivery.publish(state, { id: firstId, sha256s: [sha256] });
+    await state.writeEnvelope(
+      ArtifactDelivery.SESSION,
+      refusedId,
+      JSON.stringify({
+        kind: 'agent.question',
+        id: refusedId,
+        payload: {
+          sessionId: ArtifactDelivery.SESSION,
+          artifacts: [{ artifactId: ArtifactDelivery.ARTIFACT }],
+        },
+      }),
+    );
+    ingest.artifactsRoute.refusals.set(sha256, {
+      issue: 'too-large',
+      message: 'Content is over 2 MiB',
+    });
+
+    await ArtifactDelivery.delivery(state, ingest).deliverAll();
+
+    const mailbox = new SessionMailbox({
+      root: state.config.mailboxRoot,
+      sessionId: ArtifactDelivery.SESSION,
+    });
+    expect(
+      JSON.parse(await readFile(mailbox.answerFile(refusedId), 'utf8')),
+    ).toMatchObject({
+      kind: 'agent.answer',
+      payload: {
+        questionId: refusedId,
+        outcome: 'refused',
+        issues: [{ path: 'payload.artifacts.0.artifactId' }],
+      },
+    });
   });
 });
 

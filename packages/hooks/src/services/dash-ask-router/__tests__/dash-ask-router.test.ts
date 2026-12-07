@@ -212,6 +212,12 @@ describe('MailboxDashAskRouter cancel and failure', () => {
     });
   });
 
+  it('lets the terminal dialog appear without sending a withdraw when Dash refused the question', async () => {
+    await scenario.setRole('orchestrator');
+    await scenario.ask((id) => scenario.answerWith(id, [], 'refused'));
+    expect(await scenario.relayedKinds()).toEqual(['agent.question']);
+  });
+
   it('withdraws and fails when the answer file is not an agent.answer for the question', async () => {
     await scenario.setRole('orchestrator');
 

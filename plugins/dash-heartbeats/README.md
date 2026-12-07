@@ -38,7 +38,7 @@ So new 1.x releases reach existing installs on their own, with no plugin update.
 
 ## Waiting for answers from the Bash tool
 
-The plugin's `bin/dash-hooks` is on the Bash tool's `PATH` while the plugin is enabled, so an agent can run `dash-hooks await <questionId>` (see the [package README](../../packages/hooks/README.md#waiting-for-an-answer-to-a-non-blocking-question)). Start it in the background with `run_in_background`, keep working, and when it exits read the output file named in the wake notification: the exit code says whether the question was answered (0), timed out (2), had a bad ID (3) or was withdrawn or cancelled with no reply (4), and the output file holds the `agent.answer`, which on exit 0 is the user's reply from Dash.
+The plugin's `bin/dash-hooks` is on the Bash tool's `PATH` while the plugin is enabled, so an agent can run `dash-hooks await <questionId>` (see the [package README](../../packages/hooks/README.md#waiting-for-an-answer-to-a-non-blocking-question)). Start it in the background with `run_in_background`, keep working, and when it exits read the output file named in the wake notification: the exit code says whether the question was answered (0), timed out (2), had a bad ID (3), was withdrawn or cancelled with no reply (4) or was refused before it reached the user (5), and the output file holds the `agent.answer`, which on exit 0 is the user's reply from Dash.
 
 The same shim runs `dash-hooks away [on|off]` to read or set "I'm away" (see the [package README](../../packages/hooks/README.md#switching-im-away-from-the-command-line)); it passes every argument through, so no plugin change was needed for it.
 
