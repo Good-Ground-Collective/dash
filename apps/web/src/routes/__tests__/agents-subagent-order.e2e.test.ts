@@ -11,10 +11,12 @@ let missionControl = '';
 
 /** The orchestrator's subagent rows on the Agents page, in the order the person reads them. */
 class Subagents {
+  static session(): ReturnType<Page['locator']> {
+    return page.locator('li.session', { hasText: 'studio-hooks' });
+  }
+
   static rows(): ReturnType<Page['locator']> {
-    return page
-      .locator('li.session', { hasText: 'studio-hooks' })
-      .locator('li.subagent');
+    return Subagents.session().locator('li.subagent');
   }
 
   static async order(): Promise<(string | null)[]> {
@@ -31,15 +33,16 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   page = await context.newPage();
   const briefing = new BriefingDriver({ page, missionControl });
+
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
   await page.request.post(
     `${missionControl}/api/agents/__stub/scenario?name=several`,
   );
+
   await page.goto('/agents');
   await briefing.listening();
-  await page
-    .locator('li.session', { hasText: 'studio-hooks' })
+  await Subagents.session()
     .getByRole('button', { name: /^Subagents of/u })
     .click();
 });
