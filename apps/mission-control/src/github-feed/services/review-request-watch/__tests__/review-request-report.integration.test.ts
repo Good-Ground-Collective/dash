@@ -33,8 +33,9 @@ class RecordingReviewRequestWatch implements ReviewRequestWatch {
 const readGapMs = 60 * 60_000;
 const hookTimeoutMs = 60_000;
 
-/** Nothing is due, so the 15-minute schedule, which fires whenever the wall clock crosses a quarter hour, cannot add a finished read. */
-const reconcile = Object.assign(new HeldReconcile(), { due: [] });
+/** Has nothing due (set below), so the 15-minute schedule, which fires whenever the wall clock crosses a quarter hour, cannot add a finished read. */
+const reconcile = new HeldReconcile();
+reconcile.due = [];
 const watch = new RecordingReviewRequestWatch();
 const requests = new InMemorySyncRequestRepository();
 const workflows = new GithubReconcileWorkflows({
