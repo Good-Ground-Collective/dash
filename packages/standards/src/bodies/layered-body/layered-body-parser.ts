@@ -6,7 +6,7 @@ import {
 import {
   type LayeredBodyViews,
   layeredBodyViews,
-} from '#src/bodies/layered-body-views.js';
+} from '#src/bodies/layered-body/layered-body-views.js';
 import {
   FenceAwareMarkdownBlocks,
   type MarkdownBlocks,

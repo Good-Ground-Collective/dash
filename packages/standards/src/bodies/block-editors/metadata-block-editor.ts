@@ -4,7 +4,7 @@ import {
   layeredBodyViews,
   type MetadataMapping,
   yamlFencePattern,
-} from '#src/bodies/layered-body-views.js';
+} from '#src/bodies/layered-body/layered-body-views.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
 /** Applies an edited metadata view to an LLM Context block. Only the YAML changes: the block's other text, its fence style and its line endings stay as written. */

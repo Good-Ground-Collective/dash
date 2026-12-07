@@ -2,9 +2,9 @@ import {
   layeredBody,
   type LayeredBodyDraft,
 } from '#src/bodies/layered-body.js';
-import { parseLayeredBody } from '#src/bodies/layered-body-parser.js';
-import { renderLayeredBody } from '#src/bodies/layered-body-renderer.js';
-import { layeredBodyViews } from '#src/bodies/layered-body-views.js';
+import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
+import { renderLayeredBody } from '#src/bodies/layered-body/layered-body-renderer.js';
+import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
 
 /** A reason a body does not follow the format. `section` is the key of the section at fault: a section name such as `problemStatement`, `acceptanceCriteria` or `metadata`, or the top-level field, such as `blocks`. */
 export type LayeredBodyProblem = { section: string; message: string };

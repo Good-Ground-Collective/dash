@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { LayeredBodyGenerator } from '#src/bodies/__tests__/support/layered-body-generator.js';
+import { LayeredBodyGenerator } from '#src/bodies/layered-body/__tests__/support/layered-body-generator.js';
 import { acceptanceCriteriaBlockEditor } from '#src/bodies/block-editors/acceptance-criteria-block-editor.js';
 import { metadataBlockEditor } from '#src/bodies/block-editors/metadata-block-editor.js';
-import { parseLayeredBody } from '#src/bodies/layered-body-parser.js';
-import { renderLayeredBody } from '#src/bodies/layered-body-renderer.js';
+import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
+import { renderLayeredBody } from '#src/bodies/layered-body/layered-body-renderer.js';
 
 const blocks = [
   '## Problem Statement\n\nUsers lose their place.\n\n',

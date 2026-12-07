@@ -27,13 +27,13 @@ export {
   layeredBodyParser,
   parseLayeredBody,
   ScannerLayeredBodyParser,
-} from '#src/bodies/layered-body-parser.js';
+} from '#src/bodies/layered-body/layered-body-parser.js';
 export {
   type LayeredBodyRenderer,
   layeredBodyRenderer,
   renderLayeredBody,
   ViewSyncingLayeredBodyRenderer,
-} from '#src/bodies/layered-body-renderer.js';
+} from '#src/bodies/layered-body/layered-body-renderer.js';
 export {
   type LayeredBodyProblem,
   type LayeredBodyValidation,
@@ -41,7 +41,7 @@ export {
   layeredBodyValidator,
   validateLayeredBody,
   ZodLayeredBodyValidator,
-} from '#src/bodies/layered-body-validator.js';
+} from '#src/bodies/layered-body/layered-body-validator.js';
 export {
   FenceAwareMarkdownBlocks,
   type FenceAwareMarkdownBlocksProps,

@@ -1,4 +1,4 @@
-import { layeredBodyViews } from '#src/bodies/layered-body-views.js';
+import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
 import {
   FenceAwareMarkdownBlocks,
   type MarkdownBlocks,

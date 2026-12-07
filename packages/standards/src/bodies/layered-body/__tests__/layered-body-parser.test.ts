@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { BodyFixtures } from '#src/bodies/__tests__/support/body-fixtures.js';
-import { LayeredBodyGenerator } from '#src/bodies/__tests__/support/layered-body-generator.js';
+import { LayeredBodyGenerator } from '#src/bodies/layered-body/__tests__/support/layered-body-generator.js';
 import { layeredBody } from '#src/bodies/layered-body.js';
-import { parseLayeredBody } from '#src/bodies/layered-body-parser.js';
-import { renderLayeredBody } from '#src/bodies/layered-body-renderer.js';
+import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
+import { renderLayeredBody } from '#src/bodies/layered-body/layered-body-renderer.js';
 
 const fixtures = await BodyFixtures.load(layeredBody);
 const validFixtureSources = fixtures

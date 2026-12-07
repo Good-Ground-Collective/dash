@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseLayeredBody } from '#src/bodies/layered-body-parser.js';
-import { validateLayeredBody } from '#src/bodies/layered-body-validator.js';
+import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
+import { validateLayeredBody } from '#src/bodies/layered-body/layered-body-validator.js';
 
 const required =
   '## Problem Statement\n\nA problem.\n\n## Solution\n\nA solution.\n\n## Acceptance Criteria\n\n- [ ] A condition.\n\n';

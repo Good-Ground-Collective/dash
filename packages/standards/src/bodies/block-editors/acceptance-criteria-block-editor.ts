@@ -1,7 +1,7 @@
 import {
   checklistItemPattern,
   layeredBodyViews,
-} from '#src/bodies/layered-body-views.js';
+} from '#src/bodies/layered-body/layered-body-views.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
 const blockStart =
