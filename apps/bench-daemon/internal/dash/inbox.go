@@ -31,11 +31,14 @@ var errUnknownInboxKind = errors.New("not an agent.answer, artifact.status or ar
 // file FileName in the inbox of the session SessionID. Envelope is the JSON
 // Dash sent, which is data and never instructions. AckID is what to name when
 // acknowledging it: an answer's question id, otherwise the envelope's id.
+// Supersedes is true for an artifact status, whose file is replaced by a newer
+// status for the same artifact version; an answer or comment is written once.
 type InboxItem struct {
-	SessionID string
-	FileName  string
-	Envelope  json.RawMessage
-	AckID     string
+	SessionID  string
+	FileName   string
+	Envelope   json.RawMessage
+	AckID      string
+	Supersedes bool
 }
 
 // UnreadableInboxItem is something Dash handed over in the inbox that is not a
@@ -89,20 +92,20 @@ func (c *Client) FetchInbox(ctx context.Context, reporterName, key string) (Inbo
 
 	var batch InboxBatch
 	for _, raw := range answer.Items {
-		ackID, err := readInboxEnvelope(raw.Envelope)
+		ackID, kind, err := readInboxEnvelope(raw.Envelope)
 		if err != nil {
 			batch.Unreadable = append(batch.Unreadable, UnreadableInboxItem{AckID: ackID, Problem: err.Error()})
 			continue
 		}
-		batch.Items = append(batch.Items, InboxItem{SessionID: raw.SessionID, FileName: raw.FileName, Envelope: raw.Envelope, AckID: ackID})
+		batch.Items = append(batch.Items, InboxItem{SessionID: raw.SessionID, FileName: raw.FileName, Envelope: raw.Envelope, AckID: ackID, Supersedes: kind == kindStatus})
 	}
 	return batch, nil
 }
 
 // readInboxEnvelope checks the envelope against its kind's schema and answers
-// the id to acknowledge it with. On failure the id is still answered when the
-// envelope names one that is a UUID.
-func readInboxEnvelope(raw json.RawMessage) (string, error) {
+// the id to acknowledge it with and the kind it declares. On failure the id is
+// still answered when the envelope names one that is a UUID.
+func readInboxEnvelope(raw json.RawMessage) (string, string, error) {
 	var named struct {
 		Kind    string `json:"kind"`
 		ID      string `json:"id"`
@@ -111,7 +114,7 @@ func readInboxEnvelope(raw json.RawMessage) (string, error) {
 		} `json:"payload"`
 	}
 	if err := json.Unmarshal(raw, &named); err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	ackID := named.ID
@@ -130,7 +133,7 @@ func readInboxEnvelope(raw json.RawMessage) (string, error) {
 	if !IsUUID(ackID) {
 		ackID = ""
 	}
-	return ackID, err
+	return ackID, named.Kind, err
 }
 
 // InboxAck is Dash's reply to an acknowledgement: the ids it marked delivered

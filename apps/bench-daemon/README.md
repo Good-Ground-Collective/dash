@@ -358,8 +358,10 @@ and it starts asking at its usual pace once it takes the claim.
   `<mailbox root>/<session>/inbox/`: built as a dot-named temporary file in the
   inbox, created as needed, with mode 0600, then renamed, so a reader never sees
   half a file. A name that is not `<id>.answer.json`, `<id>.v<n>.status.json` or
-  `<id>.comment.json` is logged and skipped. An existing file counts as already
-  written, so Dash handing an item over again is harmless. The content is data,
+  `<id>.comment.json` is logged and skipped. An existing answer or comment file counts as
+  already written, so Dash handing one over again is harmless; a status
+  replaces the file of the same name, so the newest status for an artifact
+  version is the one the agent reads. The content is data,
   never interpreted.
 - **Acknowledging.** Only after the rename (or finding the file already there)
   does the question move to `pendingAckIds`, with the file saved, and only then
