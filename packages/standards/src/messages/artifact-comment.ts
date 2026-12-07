@@ -26,7 +26,7 @@ export const artifactComment = new MessageDefinition({
       .uuid()
       .optional()
       .describe(
-        'The `agent.question` the artifact was shown with, when the comment was made while it was open.',
+        'The newest open `agent.question` the artifact is attached to, when there is one. An artifact may be attached to several questions.',
       ),
     variantKey: z
       .string()

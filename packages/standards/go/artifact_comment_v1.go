@@ -43,8 +43,8 @@ type ArtifactCommentV1Payload struct {
 	// the agent.
 	Body string `json:"body"`
 
-	// The `agent.question` the artifact was shown with, when the comment was made
-	// while it was open.
+	// The newest open `agent.question` the artifact is attached to, when there is
+	// one. An artifact may be attached to several questions.
 	QuestionID *string `json:"questionId,omitempty,omitzero"`
 
 	// The harness session that made the artifact.

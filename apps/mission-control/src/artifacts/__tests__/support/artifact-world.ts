@@ -47,7 +47,6 @@ export class ArtifactFixtures {
       artifactId: ArtifactFixtures.ARTIFACT_ID,
       sessionId: 'session-1',
       agentId: null,
-      questionId: null,
       title: 'Login screen',
       kind: 'html',
       links: null,

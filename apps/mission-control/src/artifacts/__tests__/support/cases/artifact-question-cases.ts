@@ -12,6 +12,7 @@ const { envelope, version } = ArtifactFixtures;
 export class ArtifactQuestionCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactQuestionCases.linking(world);
+    ArtifactQuestionCases.severalQuestions(world);
     ArtifactQuestionCases.histories(world);
     ArtifactQuestionCases.versionDescriptions(world);
   }
@@ -42,8 +43,10 @@ export class ArtifactQuestionCases {
         (await artifacts.forQuestion({ questionId })).map(({ id }) => id),
       ).toEqual([ArtifactFixtures.ARTIFACT_ID]);
     });
+  }
 
-    it('leaves an artifact tied to another question where it is', async () => {
+  private static severalQuestions(world: () => ArtifactWorld): void {
+    it('attaches an artifact to more than one question', async () => {
       const { artifacts } = world();
       const first = await world().question();
       const second = await world().question();
@@ -60,12 +63,54 @@ export class ArtifactQuestionCases {
       const again = await link(first);
 
       expect(firstLink).toEqual([ArtifactFixtures.ARTIFACT_ID]);
-      expect(secondLink).toEqual([]);
+      expect(secondLink).toEqual([ArtifactFixtures.ARTIFACT_ID]);
       expect(again).toEqual([ArtifactFixtures.ARTIFACT_ID]);
-      expect(await artifacts.forQuestion({ questionId: first })).toHaveLength(
-        1,
-      );
-      expect(await artifacts.forQuestion({ questionId: second })).toEqual([]);
+      expect(
+        (await artifacts.forQuestion({ questionId: second })).map(
+          ({ id }) => id,
+        ),
+      ).toEqual([ArtifactFixtures.ARTIFACT_ID]);
+      expect(
+        await artifacts.questionIdsOf({
+          artifactId: ArtifactFixtures.ARTIFACT_ID,
+        }),
+      ).toEqual([first, second]);
+    });
+
+    it('reports every attached question that a history was asked for', async () => {
+      const { artifacts } = world();
+      const first = await world().question();
+      const second = await world().question();
+      await artifacts.recordVersion(version(envelope(1)));
+      for (const questionId of [first, second]) {
+        await artifacts.linkQuestion({
+          principalId: artifactPrincipals.first,
+          artifactIds: [ArtifactFixtures.ARTIFACT_ID],
+          questionId,
+        });
+      }
+
+      const histories = await artifacts.historiesForQuestions({
+        questionIds: [first, second],
+      });
+
+      expect(histories).toHaveLength(1);
+      expect(histories[0]?.questionIds).toEqual([first, second]);
+    });
+
+    it('does not attach another principal artifact', async () => {
+      const { artifacts } = world();
+      const questionId = await world().question();
+      await artifacts.recordVersion(version(envelope(1)));
+
+      const linked = await artifacts.linkQuestion({
+        principalId: artifactPrincipals.second,
+        artifactIds: [ArtifactFixtures.ARTIFACT_ID],
+        questionId,
+      });
+
+      expect(linked).toEqual([]);
+      expect(await artifacts.forQuestion({ questionId })).toEqual([]);
     });
   }
 

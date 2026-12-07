@@ -21,6 +21,7 @@ const second = artifactPrincipals.second;
 export class ArtifactCommentDeliveryCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactCommentDeliveryCases.waiting(world);
+    ArtifactCommentDeliveryCases.waitingOnSeveralQuestions(world);
     ArtifactCommentDeliveryCases.delivering(world);
   }
 
@@ -29,8 +30,13 @@ export class ArtifactCommentDeliveryCases {
       const { artifacts, comments } = world();
       const questionId = await world().question();
       await artifacts.recordVersion(
-        version(envelope(1), { sessionId: 'session-9', questionId }),
+        version(envelope(1), { sessionId: 'session-9' }),
       );
+      await artifacts.linkQuestion({
+        principalId: first,
+        artifactIds: [artifactId],
+        questionId,
+      });
       const posted = await comments.post(commentOn(artifactId));
       const id = posted.outcome === 'posted' ? posted.comment.id : '';
 
@@ -74,6 +80,30 @@ export class ArtifactCommentDeliveryCases {
       expect(seconds.map(({ comment }) => comment.artifactId)).toEqual([
         otherArtifactId,
       ]);
+    });
+  }
+
+  private static waitingOnSeveralQuestions(world: () => ArtifactWorld): void {
+    it('names the newest question the artifact is attached to', async () => {
+      const { artifacts, comments } = world();
+      const earlier = await world().question();
+      const later = await world().question();
+      await artifacts.recordVersion(version(envelope(1)));
+      for (const questionId of [earlier, later]) {
+        await artifacts.linkQuestion({
+          principalId: first,
+          artifactIds: [artifactId],
+          questionId,
+        });
+      }
+      await comments.post(commentOn(artifactId));
+
+      const waiting = await comments.undelivered({
+        principalId: first,
+        limit: 10,
+      });
+
+      expect(waiting.map(({ questionId }) => questionId)).toEqual([later]);
     });
   }
 

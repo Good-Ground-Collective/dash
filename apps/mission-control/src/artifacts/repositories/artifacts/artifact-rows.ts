@@ -14,7 +14,6 @@ export class ArtifactRows {
       principalId: row.serviceProfileId,
       sessionId: row.sessionId,
       agentId: row.agentId,
-      questionId: row.questionId,
       title: row.title,
       kind: row.kind,
       links: row.links,

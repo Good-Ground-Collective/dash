@@ -1,0 +1,89 @@
+import { and, asc, eq, inArray } from 'drizzle-orm';
+
+import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
+import { artifactQuestionTable } from '#src/artifacts/repositories/artifacts/artifact-questions-table.ts';
+import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
+import type { ArtifactRecord } from '#src/artifacts/contracts/artifact-records.ts';
+import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+
+/** Reads and writes which questions an artifact is attached to. */
+export class ArtifactQuestionLinks {
+  /** The ids of the questions the artifact is attached to, oldest link first. */
+  static async questionIdsOf(props: {
+    executor: DatabaseExecutor;
+    artifactId: string;
+  }): Promise<string[]> {
+    const rows = await props.executor
+      .select({ questionId: artifactQuestionTable.questionId })
+      .from(artifactQuestionTable)
+      .where(eq(artifactQuestionTable.artifactId, props.artifactId))
+      .orderBy(
+        asc(artifactQuestionTable.createdAt),
+        asc(artifactQuestionTable.questionId),
+      );
+    return rows.map(({ questionId }) => questionId);
+  }
+
+  /** The artifacts attached to the question, oldest first. */
+  static async artifactsOf(props: {
+    executor: DatabaseExecutor;
+    questionId: string;
+  }): Promise<ArtifactRecord[]> {
+    const rows = await props.executor
+      .select({ artifact: artifactTable })
+      .from(artifactTable)
+      .innerJoin(
+        artifactQuestionTable,
+        eq(artifactQuestionTable.artifactId, artifactTable.id),
+      )
+      .where(eq(artifactQuestionTable.questionId, props.questionId))
+      .orderBy(asc(artifactTable.createdAt), asc(artifactTable.id));
+    return rows.map(({ artifact }) => ArtifactRows.artifact(artifact));
+  }
+
+  /** Every attachment to any of the questions. */
+  static async forQuestions(props: {
+    executor: DatabaseExecutor;
+    questionIds: string[];
+  }): Promise<{ artifactId: string; questionId: string }[]> {
+    return props.executor
+      .select({
+        artifactId: artifactQuestionTable.artifactId,
+        questionId: artifactQuestionTable.questionId,
+      })
+      .from(artifactQuestionTable)
+      .where(inArray(artifactQuestionTable.questionId, props.questionIds));
+  }
+
+  /** Attaches the principal's artifacts among `artifactIds` to the question, keeping what they are attached to already, and answers the ids that are attached to it afterwards. */
+  static async attach(props: {
+    executor: DatabaseExecutor;
+    principalId: string;
+    artifactIds: string[];
+    questionId: string;
+  }): Promise<string[]> {
+    const owned = await props.executor
+      .select({ id: artifactTable.id })
+      .from(artifactTable)
+      .where(
+        and(
+          inArray(artifactTable.id, props.artifactIds),
+          eq(artifactTable.serviceProfileId, props.principalId),
+        ),
+      );
+    if (owned.length === 0) {
+      return [];
+    }
+
+    await props.executor
+      .insert(artifactQuestionTable)
+      .values(
+        owned.map(({ id }) => ({
+          artifactId: id,
+          questionId: props.questionId,
+        })),
+      )
+      .onConflictDoNothing();
+    return owned.map(({ id }) => id);
+  }
+}
