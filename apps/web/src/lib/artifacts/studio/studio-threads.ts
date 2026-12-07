@@ -32,6 +32,8 @@ export class StudioThreads {
   static of(props: {
     comments: readonly ArtifactComment[];
     artifactId: string;
+    /** The artifact's variants, which say whether a comment's variant letter is worth showing. */
+    variants: readonly { key: string; label: string }[];
     agent: string;
     /** The version the frames show, which a comment that lost its pin names. */
     shownVersion: number;
@@ -48,6 +50,7 @@ export class StudioThreads {
       .map((comment) =>
         StudioThreads.threadOf({
           comment,
+          variants: props.variants,
           agent: props.agent,
           shownVersion: props.shownVersion,
           detached: props.detached,
@@ -57,6 +60,7 @@ export class StudioThreads {
 
   private static threadOf(props: {
     comment: ArtifactComment;
+    variants: readonly { key: string; label: string }[];
     agent: string;
     shownVersion: number;
     detached: ReadonlySet<number>;
@@ -71,10 +75,7 @@ export class StudioThreads {
       number: comment.number,
       text: comment.body,
       on: StudioWording.version(comment.version),
-      where:
-        comment.variantKey === null
-          ? StudioWording.WHOLE_ARTIFACT
-          : StudioWording.variant(comment.variantKey),
+      where: StudioThreads.whereOf({ comment, variants: props.variants }),
       snippet: comment.anchor?.textSnippet ?? null,
       pinned: comment.anchor !== null,
       state,
@@ -86,6 +87,19 @@ export class StudioThreads {
         shownVersion: props.shownVersion,
       }),
     };
+  }
+
+  /** “Variant B” among several variants, the variant's own label for the only one. */
+  private static whereOf(props: {
+    comment: ArtifactComment;
+    variants: readonly { key: string; label: string }[];
+  }): string {
+    const { variantKey } = props.comment;
+    if (variantKey === null) return StudioWording.WHOLE_ARTIFACT;
+    const only = props.variants[0];
+    return StudioWording.isSingle(props.variants) && only?.key === variantKey
+      ? only.label
+      : StudioWording.variant(variantKey);
   }
 
   private static stateOf(props: {

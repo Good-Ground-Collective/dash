@@ -44,6 +44,10 @@ test('a single variant on the phone has no variant label or tabs', async () => {
   ).toBeVisible();
   await expect(sheet.getByRole('tab')).toHaveCount(0);
   await expect(sheet).not.toContainText('A · ');
+  await expect(sheet).not.toContainText('Choose A');
+  await expect(sheet.locator('[data-part="option-variant-key"]')).toHaveCount(
+    0,
+  );
   expect(await studio.overflow()).toBeLessThanOrEqual(0);
 });
 
