@@ -439,7 +439,11 @@ public key pinned in the script, then checks the download against the now
 trusted `checksums.txt`, and puts `bench-daemon` in `~/.local/bin`. It refuses
 to install when `ssh-keygen` is missing or the signature does not verify. Set `BENCH_DAEMON_INSTALL_DIR` to put it elsewhere and
 `BENCH_DAEMON_VERSION` to a tag such as `bench-daemon-v0.1.0` to pick a
-release. Then pair the bench and install the service:
+release for a fresh install. The install directory must be on a filesystem
+that supports hard links. The installer refuses an occupied destination,
+including a dangling symlink. To update an existing Dash bench, run that
+installation's `bench-daemon update` command so its verifier controls the
+replacement. For a fresh install, pair the bench and install the service:
 
 ```sh
 bench-daemon pair --api-url <url>
