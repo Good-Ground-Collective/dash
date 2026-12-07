@@ -43,6 +43,30 @@ export class ArtifactCommentDatabaseCases {
       ).rejects.toThrow();
     });
 
+    it('refuses a comment with both an element anchor and a text anchor', async () => {
+      const { artifacts, comments } = database();
+      await artifacts.recordVersion(version(envelope(1), { kind: 'document' }));
+
+      await expect(
+        comments.post(
+          commentOn(artifactId, {
+            anchor: {
+              selector: 'main',
+              textSnippet: 'Sign in',
+              box: { x: 0, y: 0, width: 10, height: 10 },
+              viewportWidth: 390,
+            },
+            textAnchor: {
+              quote: 'Sign in',
+              prefix: '',
+              suffix: '',
+              sourceLines: { start: 1, end: 1 },
+            },
+          }),
+        ),
+      ).rejects.toThrow();
+    });
+
     it('deletes comments with their artifact', async () => {
       const store = database();
       await store.artifacts.recordVersion(version(envelope(1)));

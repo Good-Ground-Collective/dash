@@ -43,6 +43,11 @@ describe.each([
     mediaType: 'text/markdown',
     source: '# Notes\n\nA line.',
   },
+  {
+    kind: 'document',
+    mediaType: 'text/markdown',
+    source: '# Design\n\nA long line.',
+  },
   { kind: 'mermaid', mediaType: 'text/vnd.mermaid', source: 'graph TD; A-->B' },
 ] as const)('an artifact of $kind', ({ kind, mediaType, source }) => {
   it('waits for a renderer to draw each variant at each width, and is accepted when none overflows', async () => {

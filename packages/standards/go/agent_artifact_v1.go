@@ -63,6 +63,7 @@ type AgentArtifactV1Payload struct {
 
 type AgentArtifactV1PayloadKind string
 
+const AgentArtifactV1PayloadKindDocument AgentArtifactV1PayloadKind = "document"
 const AgentArtifactV1PayloadKindHtml AgentArtifactV1PayloadKind = "html"
 const AgentArtifactV1PayloadKindImage AgentArtifactV1PayloadKind = "image"
 const AgentArtifactV1PayloadKindMarkdown AgentArtifactV1PayloadKind = "markdown"
@@ -72,6 +73,7 @@ var enumValues_AgentArtifactV1PayloadKind = []interface{}{
 	"html",
 	"image",
 	"markdown",
+	"document",
 	"mermaid",
 }
 

@@ -589,6 +589,13 @@
       "when": 1796661589403,
       "tag": "0084_artifact_on_many_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796675254815,
+      "tag": "0085_artifact_comment_text_anchor",
+      "breakpoints": true
     }
   ]
 }

@@ -14,19 +14,21 @@ import (
 // strictness is the part of a message's JSON Schema that go-jsonschema does not enforce
 // on the decoded structs: it reads an explicit null as a zero value, skips null array
 // entries, checks neither the bounds of array items nor the bounds of a nullable string,
-// and ignores the property names a schema forbids. scripts/generate-go.sh derives one from
-// each schema into a generated <kind>_v<major>_strict.go file, and every struct decoder,
-// the message's and each nested type's, runs it before its own checks.
+// ignores the property names a schema forbids, and ignores a `not` that forbids properties
+// together. scripts/generate-go.sh derives one from each schema into a generated
+// <kind>_v<major>_strict.go file, and every struct decoder, the message's and each nested
+// type's, runs it before its own checks.
 type strictness struct {
-	Nullable   bool                   `json:"nullable"`
-	Properties map[string]*strictness `json:"properties"`
-	Forbidden  []string               `json:"forbidden"`
-	Items      *strictness            `json:"items"`
-	MinItems   *int                   `json:"minItems"`
-	MaxItems   *int                   `json:"maxItems"`
-	MinLength  *int                   `json:"minLength"`
-	MaxLength  *int                   `json:"maxLength"`
-	Pattern    string                 `json:"pattern"`
+	Nullable    bool                   `json:"nullable"`
+	Properties  map[string]*strictness `json:"properties"`
+	Forbidden   []string               `json:"forbidden"`
+	NotTogether []string               `json:"notTogether"`
+	Items       *strictness            `json:"items"`
+	MinItems    *int                   `json:"minItems"`
+	MaxItems    *int                   `json:"maxItems"`
+	MinLength   *int                   `json:"minLength"`
+	MaxLength   *int                   `json:"maxLength"`
+	Pattern     string                 `json:"pattern"`
 
 	pattern *regexp.Regexp
 	// root names the value these rules apply to in errors: "message" for a message, or the
@@ -132,6 +134,9 @@ func (s *strictness) check(path string, value any) error {
 				return fmt.Errorf("field %s.%s: must not be present", path, name)
 			}
 		}
+		if s.allPresent(typed) {
+			return fmt.Errorf("field %s: %s must not all be present", path, strings.Join(s.NotTogether, ", "))
+		}
 		for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
 			property, ok := typed[name]
 			if !ok {
@@ -148,6 +153,20 @@ func (s *strictness) check(path string, value any) error {
 	}
 
 	return nil
+}
+
+// allPresent reports whether the object carries every property in NotTogether, which the
+// schema's not-required rule forbids together. An empty list never matches.
+func (s *strictness) allPresent(object map[string]any) bool {
+	if len(s.NotTogether) == 0 {
+		return false
+	}
+
+	return !slices.ContainsFunc(s.NotTogether, func(name string) bool {
+		_, ok := object[name]
+
+		return !ok
+	})
 }
 
 func (s *strictness) checkArray(path string, entries []any) error {

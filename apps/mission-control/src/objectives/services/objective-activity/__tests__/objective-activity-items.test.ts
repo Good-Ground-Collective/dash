@@ -50,6 +50,7 @@ describe('GET /objectives/:id/activity artifact items', () => {
       variantKey: null,
       body: 'Spacing looks off',
       anchor: null,
+      textAnchor: null,
     });
 
     const { artifacts } = await World.read(harness, World.LAUNCH);

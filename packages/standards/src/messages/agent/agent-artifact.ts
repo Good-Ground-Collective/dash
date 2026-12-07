@@ -9,6 +9,7 @@ export const agentArtifactKinds = [
   'html',
   'image',
   'markdown',
+  'document',
   'mermaid',
 ] as const;
 
@@ -29,7 +30,7 @@ export const agentArtifactMediaTypes = [
 /** One version of one artifact an agent hands Dash to look at. The content travels beside the envelope, never inside it. */
 export const agentArtifact = new MessageDefinition({
   kind: 'agent.artifact',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that made the artifact.',

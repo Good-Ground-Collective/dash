@@ -11,6 +11,13 @@ const anchor = {
   viewportWidth: 390,
 };
 
+const textAnchor = {
+  quote: 'Entries are evicted when the cache is full.',
+  prefix: '## Eviction\n\n',
+  suffix: '\n\nThe cache holds',
+  sourceLines: { start: 42, end: 43 },
+};
+
 beforeEach(async () => {
   served = await ArtifactCommentsHarness.start();
 });
@@ -134,6 +141,69 @@ describe('POST /api/artifacts/:artifactId/comments validation', () => {
 
     expect(response.statusCode).toBe(201);
   });
+});
+
+describe('POST /api/artifacts/:artifactId/comments text anchors', () => {
+  it('stores a text-anchored comment on a document and answers it with the text anchor and no element anchor', async () => {
+    const response = await served.send({
+      method: 'POST',
+      path: served.commentsPath(served.documentArtifactId),
+      payload: { version: 1, body: 'Say how long', textAnchor },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 201,
+      body: { anchor: null, textAnchor, number: 1 },
+    });
+  });
+
+  it('answers 400 for a text anchor on an artifact that is not a document and stores nothing', async () => {
+    const response = await served.send({
+      method: 'POST',
+      path: served.commentsPath(served.artifactId),
+      payload: { version: 1, body: 'Say how long', textAnchor },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 400,
+      body: { code: 'ARTIFACT_TEXT_ANCHOR_NOT_ALLOWED' },
+    });
+    expect(await served.commentCount()).toBe(0);
+  });
+
+  it.each([
+    [
+      'both an element anchor and a text anchor',
+      { version: 1, body: 'Hello', anchor, textAnchor },
+    ],
+    [
+      'a quote that ends before it starts',
+      {
+        version: 1,
+        body: 'Hello',
+        textAnchor: { ...textAnchor, sourceLines: { start: 5, end: 4 } },
+      },
+    ],
+    [
+      'an empty quote',
+      { version: 1, body: 'Hello', textAnchor: { ...textAnchor, quote: '' } },
+    ],
+  ])(
+    'answers 400 for %s on a document and stores nothing',
+    async (_, payload) => {
+      const response = await served.send({
+        method: 'POST',
+        path: served.commentsPath(served.documentArtifactId),
+        payload,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.body).not.toMatchObject({
+        code: 'ARTIFACT_TEXT_ANCHOR_NOT_ALLOWED',
+      });
+      expect(await served.commentCount()).toBe(0);
+    },
+  );
 });
 
 describe('GET /api/artifacts/:artifactId/comments', () => {

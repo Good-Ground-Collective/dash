@@ -116,6 +116,32 @@ const anchor = {
   viewportWidth: 390,
 };
 
+describe('GET /api/agents/:reporterName/inbox text anchors', () => {
+  it('carries a text anchor, with the quote and its source lines, as the one anchor of the comment', async () => {
+    const artifactId = await world.scenario.sent(
+      [ArtifactMailboxFixtures.markdown('a')],
+      'document',
+    );
+    world.later();
+    const textAnchor = {
+      quote: 'Entries are evicted when the cache is full.',
+      prefix: '## Eviction\n\n',
+      suffix: '\n\nThe cache holds',
+      sourceLines: { start: 42, end: 43 },
+    };
+    await world.arranged.comment({ artifactId, textAnchor });
+
+    const item = (await world.inbox.items()).at(-1);
+
+    expect(item?.envelope).toMatchObject({
+      kind: 'artifact.comment',
+      payload: { textAnchor },
+    });
+    expect(item?.envelope).not.toHaveProperty('payload.anchor');
+    expect(artifactComment.schema.safeParse(item?.envelope).success).toBe(true);
+  });
+});
+
 describe('GET /api/agents/:reporterName/inbox comments', () => {
   it('carries a comment as its artifact.comment, whose id is the comment’s, with the body as written', async () => {
     const artifactId = await world.scenario.sent();

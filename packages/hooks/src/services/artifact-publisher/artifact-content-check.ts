@@ -87,7 +87,9 @@ export class ArtifactContentCheck {
       return 'text/html';
     }
 
-    return kind === 'markdown' ? 'text/markdown' : 'text/vnd.mermaid';
+    return kind === 'markdown' || kind === 'document'
+      ? 'text/markdown'
+      : 'text/vnd.mermaid';
   }
 
   private static text(props: { file: string; bytes: Buffer }): string {

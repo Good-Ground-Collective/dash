@@ -5,10 +5,12 @@ import type {
   ArtifactCommentAnchor,
   ArtifactCommentDelivery,
   ArtifactCommentRecord,
+  ArtifactCommentTextAnchor,
 } from '#src/artifacts/contracts/artifact-comment-records.ts';
 import { ArtifactCommentRows } from '#src/artifacts/repositories/artifact-comments/artifact-comment-rows.ts';
 import { artifactCommentTable } from '#src/artifacts/repositories/artifact-comments/artifact-comments-table.ts';
 import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
+import { CommentedVersions } from '#src/artifacts/repositories/artifact-comments/commented-versions.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -31,12 +33,14 @@ export interface ArtifactCommentInput {
   variantKey: string | null;
   body: string;
   anchor: ArtifactCommentAnchor | null;
+  textAnchor: ArtifactCommentTextAnchor | null;
 }
 
-/** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. */
+/** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. `textAnchorNotAllowed` means the comment carries a text anchor but the version it was made on is not a `document`; nothing is stored. */
 export type PostCommentResult =
   | { outcome: 'posted'; comment: ArtifactCommentRecord }
-  | { outcome: 'notFound' };
+  | { outcome: 'notFound' }
+  | { outcome: 'textAnchorNotAllowed' };
 
 /** How resolving ended. `alreadyResolved` carries the comment as it stands. `notFound` covers a comment that is not on that artifact and an artifact that is not the owner's. */
 export type ResolveCommentResult =
@@ -47,7 +51,7 @@ export type ResolveCommentResult =
   | { outcome: 'notFound' };
 
 export interface ArtifactComments {
-  /** Stores a comment as the artifact's next numbered one, `open` and not yet delivered. Numbers count from 1 per artifact and are never reused. */
+  /** Stores a comment as the artifact's next numbered one, `open` and not yet delivered; refuses a text anchor on a version that is not a `document`. Numbers count from 1 per artifact and are never reused. */
   post(props: ArtifactCommentInput): Promise<PostCommentResult>;
   /** Every comment on the artifact, oldest first, or null when the artifact is not one of `ownerUserId`'s. */
   listForOwner(props: {
@@ -90,6 +94,9 @@ export class DrizzleArtifactComments implements ArtifactComments {
       if (artifact === undefined) {
         return { outcome: 'notFound' };
       }
+      if (!(await CommentedVersions.allowsAnchors(transaction, props))) {
+        return { outcome: 'textAnchorNotAllowed' };
+      }
 
       const [latest] = await transaction
         .select({
@@ -105,6 +112,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
         authorUserId: props.ownerUserId,
         body: props.body,
         anchor: props.anchor,
+        textAnchor: props.textAnchor,
         number: (latest?.highest ?? 0) + 1,
       });
 

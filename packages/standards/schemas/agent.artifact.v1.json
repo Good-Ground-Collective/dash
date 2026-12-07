@@ -40,7 +40,7 @@
         },
         "kind": {
           "description": "What the artifact is. Each variant's `mediaType` must agree; consumers check this.",
-          "enum": ["html", "image", "markdown", "mermaid"],
+          "enum": ["html", "image", "markdown", "document", "mermaid"],
           "type": "string"
         },
         "links": {

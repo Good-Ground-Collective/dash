@@ -232,6 +232,7 @@ describe('media types and kinds', () => {
     ['html', 'image/png'],
     ['image', 'text/html'],
     ['markdown', 'text/html'],
+    ['document', 'text/html'],
     ['mermaid', 'text/markdown'],
   ] as const)(
     'reports a %s artifact whose variant is %s',
@@ -247,6 +248,7 @@ describe('media types and kinds', () => {
     ['image', 'image/jpeg'],
     ['image', 'image/webp'],
     ['markdown', 'text/markdown'],
+    ['document', 'text/markdown'],
     ['mermaid', 'text/vnd.mermaid'],
   ] as const)(
     'passes a %s artifact whose variant is %s without reading it',
@@ -257,6 +259,7 @@ describe('media types and kinds', () => {
 
   it.each([
     ['markdown', 'text/markdown'],
+    ['document', 'text/markdown'],
     ['mermaid', 'text/vnd.mermaid'],
   ] as const)(
     'passes %s text that holds markup and links, because the origin shows it as text',

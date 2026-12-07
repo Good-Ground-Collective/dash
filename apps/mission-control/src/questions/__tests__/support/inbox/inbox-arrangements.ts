@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type {
   ArtifactCommentAnchor,
+  ArtifactCommentTextAnchor,
   ArtifactCommentRecord,
 } from '#src/artifacts/contracts/artifact-comment-records.ts';
 import type { ArtifactProblem } from '#src/artifacts/contracts/artifact-records.ts';
@@ -33,6 +34,7 @@ export class InboxArrangements {
     artifactId: string;
     body?: string;
     anchor?: ArtifactCommentAnchor;
+    textAnchor?: ArtifactCommentTextAnchor;
     variantKey?: string;
     ownerUserId?: string;
   }): Promise<ArtifactCommentRecord> {
@@ -44,6 +46,7 @@ export class InboxArrangements {
       variantKey: props.variantKey ?? null,
       body: props.body ?? 'The button looks off',
       anchor: props.anchor ?? null,
+      textAnchor: props.textAnchor ?? null,
     });
     if (result.outcome !== 'posted') {
       throw new Error('The comment was not posted');

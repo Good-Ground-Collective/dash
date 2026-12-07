@@ -11,6 +11,7 @@ import type {
   EndRenderResult,
   QueueRenderResult,
 } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
+import { drawnKinds } from '#src/artifacts/repositories/artifact-renders/artifact-render-settlements.ts';
 import type { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
 
 interface StoredRender {
@@ -189,7 +190,7 @@ export class InMemoryArtifactRenders implements ArtifactRenders {
           ({ record }) => record.versionId === id,
         );
         return (
-          ['html', 'markdown', 'mermaid'].includes(kind) &&
+          drawnKinds.some((drawn) => drawn === kind) &&
           renders.length > 0 &&
           renders.every(({ record }) => record.status !== 'pending')
         );

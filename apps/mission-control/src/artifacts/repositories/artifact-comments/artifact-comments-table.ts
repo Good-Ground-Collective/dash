@@ -11,15 +11,18 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import type { ArtifactCommentAnchor } from '#src/artifacts/contracts/artifact-comment-records.ts';
+import type {
+  ArtifactCommentAnchor,
+  ArtifactCommentTextAnchor,
+} from '#src/artifacts/contracts/artifact-comment-records.ts';
 import { artifactCommentStatuses } from '#src/artifacts/definitions/artifact-comment-statuses/artifact-comment-statuses.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
 /**
- * Each comment a person made on an artifact, pinned to an element or general. It is deleted with its artifact or its author.
+ * Each comment a person made on an artifact, pinned to an element, to a passage of a document, or general. It is deleted with its artifact or its author.
  *
- * `id` becomes the envelope id of the `artifact.comment` message that carries it to the agent. `version` is the version it was made on, and `anchor` holds what is needed to find the element again on a newer one. `number` counts the artifact's comments from 1 and labels its pin. A comment is `open` until a version lists it in `addresses`, which makes it `addressed` in that version (`addressed_in_version`), or its author resolves it. `delivered_at` stays null until the comment has been written to the agent's inbox.
+ * `id` becomes the envelope id of the `artifact.comment` message that carries it to the agent. `version` is the version it was made on, and `anchor` or `text_anchor` holds what is needed to find the element or passage again on a newer one; a comment has at most one of them. `number` counts the artifact's comments from 1 and labels its pin. A comment is `open` until a version lists it in `addresses`, which makes it `addressed` in that version (`addressed_in_version`), or its author resolves it. `delivered_at` stays null until the comment has been written to the agent's inbox.
  */
 export const artifactCommentTable = pgTable(
   'artifact_comment',
@@ -35,6 +38,7 @@ export const artifactCommentTable = pgTable(
       .references(() => userTable.id, { onDelete: 'cascade' }),
     body: text('body').notNull(),
     anchor: jsonb('anchor').$type<ArtifactCommentAnchor>(),
+    textAnchor: jsonb('text_anchor').$type<ArtifactCommentTextAnchor>(),
     number: integer('number').notNull(),
     status: text('status', { enum: artifactCommentStatuses })
       .notNull()
@@ -57,6 +61,10 @@ export const artifactCommentTable = pgTable(
     check(
       'artifact_comment_status_check',
       sql`${table.status} in ('open', 'addressed', 'resolved')`,
+    ),
+    check(
+      'artifact_comment_one_anchor_check',
+      sql`${table.anchor} is null or ${table.textAnchor} is null`,
     ),
     check(
       'artifact_comment_body_check',

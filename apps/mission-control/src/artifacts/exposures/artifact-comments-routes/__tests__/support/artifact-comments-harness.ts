@@ -51,6 +51,7 @@ export class ArtifactCommentsHarness {
   readonly otherCookie: string;
   readonly artifactId = ArtifactFixtures.ARTIFACT_ID;
   readonly graceArtifactId = ArtifactFixtures.OTHER_ARTIFACT_ID;
+  readonly documentArtifactId = ArtifactFixtures.DOCUMENT_ARTIFACT_ID;
 
   private constructor(
     props: z.input<typeof artifactCommentsHarnessPropsSchema>,
@@ -182,6 +183,12 @@ export class ArtifactCommentsHarness {
       ArtifactFixtures.version(ArtifactFixtures.envelope(2), {
         principalId: artifactPrincipals.second,
         artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
+      }),
+    );
+    await artifacts.recordVersion(
+      ArtifactFixtures.version(ArtifactFixtures.envelope(3), {
+        artifactId: ArtifactFixtures.DOCUMENT_ARTIFACT_ID,
+        kind: 'document',
       }),
     );
   }

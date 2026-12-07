@@ -61,6 +61,7 @@ describe('ArtifactContentCheck.load accepts', () => {
 
   it.each([
     ['markdown', 'text/markdown'],
+    ['document', 'text/markdown'],
     ['mermaid', 'text/vnd.mermaid'],
   ] as const)('text as %s', async (kind, mediaType) => {
     const content = await ArtifactContentCheck.load({

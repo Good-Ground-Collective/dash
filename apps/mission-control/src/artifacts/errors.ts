@@ -35,6 +35,19 @@ export class ArtifactCommentNotFoundError extends Error {
 }
 
 /** Fastify answers with `statusCode` and `code`. */
+export class ArtifactTextAnchorNotAllowedError extends Error {
+  override name = 'ArtifactTextAnchorNotAllowedError';
+  readonly statusCode = 400;
+  readonly code = 'ARTIFACT_TEXT_ANCHOR_NOT_ALLOWED';
+
+  constructor() {
+    super(
+      'A text anchor pins a comment to a passage of a document version. Comment on any other version with no anchor, or with an element anchor.',
+    );
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
 export class ArtifactCommentSignInRequiredError extends Error {
   override name = 'ArtifactCommentSignInRequiredError';
   readonly statusCode = 401;

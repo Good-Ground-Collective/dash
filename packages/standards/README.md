@@ -330,6 +330,10 @@ Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000
 
 ## Agent artifacts
 
+`agent.artifact` is at 1.1: the kind `document` is an addition to `agentArtifactKinds`, so it is a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate, like the one for `agent.answer`: the only reader of an artifact is Dash, which learns `document` in the same release as the writers that emit it, and every 1.0 message is still valid. A reader built for 1.0 rejects a `document` artifact as a whole, because the kind is not in its enum.
+
+A `document` is long-form Markdown, rendered by Dash as a reading page, where `markdown` is rendered as a page of its own design. Its source is the content: media type `text/markdown`, like `markdown`. Readers comment on a passage of a document with a text anchor (see [Artifact comments](#artifact-comments)). Existing `markdown` artifacts are unchanged.
+
 `agent.artifact` (`agentArtifact`) is how an agent hands Dash something to look at: a mockup, a diagram, a document or an image, in one or more variants and versions. It is metadata only. It describes one version of one artifact and references each variant's content by SHA-256; the bytes never travel inside the envelope (see [Session mailbox: artifact content](#session-mailbox-artifact-content)). The envelope's `id` identifies this version and `emittedAt` is when it was made.
 
 | Field        | Required | What it holds                                                                                                                 |
@@ -339,7 +343,7 @@ Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000
 | `artifactId` | yes      | A UUID that stays the same across versions                                                                                    |
 | `version`    | yes      | An integer from 1 to 999. A revision keeps `artifactId` and raises it                                                         |
 | `title`      | yes      | The artifact as titled for a reader                                                                                           |
-| `kind`       | yes      | One of `agentArtifactKinds`: `html`, `image`, `markdown` or `mermaid`                                                         |
+| `kind`       | yes      | One of `agentArtifactKinds`: `html`, `image`, `markdown`, `document` or `mermaid`                                             |
 | `widths`     | yes      | One or two of `agentArtifactWidths`: `compact` and `wide`                                                                     |
 | `links`      | no       | The same `{ repository?, branch?, ticket?, pullRequest? }` as on `agent.question`, so Objective detail can join it to tickets |
 | `variants`   | yes      | One to four alternatives, below                                                                                               |
@@ -380,7 +384,7 @@ Strings are at least one character, and limits count UTF-16 code units as descri
 The schema can't express these, because wire schemas use no `refine`. A writer must follow them and a consumer must check them:
 
 - Variant `key`s are unique within the message, and so are `widths`.
-- `kind` and each variant's `mediaType` agree: `html` with `text/html`, `markdown` with `text/markdown`, `mermaid` with `text/vnd.mermaid`, and `image` with `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml`.
+- `kind` and each variant's `mediaType` agree: `html` with `text/html`, `markdown` and `document` with `text/markdown`, `mermaid` with `text/vnd.mermaid`, and `image` with `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml`.
 - A consumer verifies `content.sha256` against the bytes of the content file, and `content.bytes` against its size, before it renders them.
 
 ## Artifact comments
@@ -398,9 +402,16 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 | `variantKey`      | no       | 1 to 32 characters: the variant commented on                                                |
 | `body`            | yes      | 1 to 4,000 characters of Markdown                                                           |
 | `anchor`          | no       | Pins the comment to an element, below. Absent for a general comment on the whole thing      |
+| `textAnchor`      | no       | Pins the comment to a passage of a `document`, below. Absent for a general comment          |
 | `author`          | yes      | `{ displayName }`, 1 to 200 characters                                                      |
 
 Each `anchor` holds `selector` (a CSS selector, 1 to 1,000 characters), `textSnippet` (the element's text, 0 to 500), `box` (`x`, `y`, `width` and `height`: non-negative CSS pixels in the document, not the viewport, each at most 100,000) and `viewportWidth` (an integer from 200 to 4,000: the viewport width the box was measured in).
+
+Each `textAnchor` pins the comment to text of a `document` artifact. The agent edits Markdown source, not the rendered page, so the anchor names the passage in the source: `quote` (the exact selected text, 1 to 2,000 characters), `prefix` and `suffix` (the source text just before and after the quote, 0 to 200 characters each, empty at the start or end of the source) and `sourceLines` (`start` and `end`: the 1-based lines of the source the quote starts and ends on, each an integer from 1 to 2,097,152). A later version moves text, so a reader re-finds a passage by matching `quote` with `prefix` and `suffix`, and uses `sourceLines` as a hint to the original place.
+
+A comment carries an `anchor`, a `textAnchor` or neither, never both. `artifact.comment` is at 1.1: `textAnchor` is an optional addition, so it is a minor bump, and every 1.0 comment is still valid. The rule that a comment never carries both anchors is in the JSON Schema (`not` over `required`), Zod and Go. A 1.0 reader strips `textAnchor` and reads the comment as a general one. The message does not name the artifact's kind, so the schema cannot restrict `textAnchor` to documents; Dash Mission Control refuses a text-anchored comment on a version that is not a `document`, judged by the version the comment was made on.
+
+The rule that `sourceLines.end` is not before `start` is checked by Zod. The JSON Schema and the generated Go types cannot express it, so a reader in another language must check it.
 
 ## Artifact status
 
@@ -484,7 +495,7 @@ A major bump (`1.4` → `2.0`) is any change that can break an existing reader o
 
 ### Keeping schemas portable
 
-Wire schemas avoid transforms and refinements that JSON Schema can't express, so the generated JSON Schema says the same thing as the Zod schema. Prefer `.min()`, `.max()`, `.regex()`, `z.enum` and `z.literal` over `.transform()`, `.refine()` and `.superRefine()`.
+Wire schemas avoid transforms and refinements that JSON Schema can't express, so the generated JSON Schema says the same thing as the Zod schema. Prefer `.min()`, `.max()`, `.regex()`, `z.enum` and `z.literal` over `.transform()`, `.refine()` and `.superRefine()`. `bench.command` and `artifact.comment` each use a `superRefine` for a rule the JSON Schema also states, through `propertyNames` and `not` respectively, and `scripts/strictness.jq` derives the Go check from that keyword.
 
 ### The package version
 

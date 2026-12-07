@@ -5,7 +5,10 @@ import { z } from 'zod';
 import type { ArtifactCommentRequest } from '#src/artifacts/contracts/artifact-comment-request.ts';
 import type { ArtifactCommentRecord } from '#src/artifacts/contracts/artifact-comment-records.ts';
 import { ArtifactCommentEvents } from '#src/artifacts/definitions/artifact-comment-events/artifact-comment-events.ts';
-import { ArtifactCommentNotFoundError } from '#src/artifacts/errors.ts';
+import {
+  ArtifactCommentNotFoundError,
+  ArtifactTextAnchorNotAllowedError,
+} from '#src/artifacts/errors.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
@@ -14,7 +17,7 @@ const publishingArtifactCommentingPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** What a person does with comments on the artifacts their agents made. Each method rejects with `ArtifactCommentNotFoundError` for an artifact, or a comment, that is not theirs. */
+/** What a person does with comments on the artifacts their agents made. Each method rejects with `ArtifactCommentNotFoundError` for an artifact, or a comment, that is not theirs. `post` also rejects with `ArtifactTextAnchorNotAllowedError` for a text anchor on a version that is not a `document`. */
 export interface ArtifactCommenting {
   /** Stores a new `open` comment, waiting for delivery to the agent, and tells the owner their comments changed. */
   post(props: {
@@ -59,9 +62,13 @@ export class PublishingArtifactCommenting implements ArtifactCommenting {
       variantKey: request.variantKey ?? null,
       body: request.body,
       anchor: request.anchor ?? null,
+      textAnchor: request.textAnchor ?? null,
     });
     if (result.outcome === 'notFound') {
       throw new ArtifactCommentNotFoundError();
+    }
+    if (result.outcome === 'textAnchorNotAllowed') {
+      throw new ArtifactTextAnchorNotAllowedError();
     }
 
     this.announce(props);

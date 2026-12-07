@@ -85,6 +85,24 @@ export class ArtifactRenderSettlementCases {
         await world().renders.versionsWithEndedRenders({ limit: 10 }),
       ).toEqual([]);
     });
+    it('finds a document version once its renders have ended', async () => {
+      await world().artifacts.recordVersion(
+        version(envelope(2), {
+          artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
+          kind: 'document',
+        }),
+      );
+      await world().renders.recordRendered({
+        versionId: envelope(2),
+        variantKey: 'a',
+        width: 'compact',
+        ...measured,
+      });
+
+      expect(
+        await world().renders.versionsWithEndedRenders({ limit: 10 }),
+      ).toEqual([envelope(2)]);
+    });
     it('answers at most the limit, oldest first', async () => {
       await world().artifacts.recordVersion(
         version(envelope(2), {

@@ -22,7 +22,7 @@ import { GitRemoteLinks } from '#src/services/artifact-publisher/git-remote-link
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 
 /** The `dash-hooks artifact` usage, printed by `--help` and listed in `dash-hooks --help`. */
-export const artifactUsage = `dash-hooks artifact [<file>] --kind html|image|markdown|mermaid --widths compact,wide --title <title>
+export const artifactUsage = `dash-hooks artifact [<file>] --kind html|image|markdown|document|mermaid --widths compact,wide --title <title>
                      [--variant <key>=<label>=<file> ...]
                      [--artifact <artifactId>] [--addresses <commentId,...>]
                      [--repository <owner/name>] [--branch <name>] [--ticket <ref>] [--pull-request <ref>]

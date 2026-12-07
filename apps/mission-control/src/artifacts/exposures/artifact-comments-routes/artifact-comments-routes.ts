@@ -25,7 +25,7 @@ const artifactCommentsRoutesPropsSchema = z.object({
  * The comments a signed-in person makes on the artifacts their agents made: `POST` and `GET` on
  * `/api/artifacts/:artifactId/comments`, and `POST .../comments/:commentId/resolve`. Writes are
  * JSON from a Dash web origin only. An artifact that is not the person's answers 404, the same as
- * one that does not exist.
+ * one that does not exist. A text anchor on a version that is not a `document` answers 400.
  */
 export class ArtifactCommentsRoutes {
   private readonly commenting: ArtifactCommenting;
@@ -136,6 +136,7 @@ export class ArtifactCommentsRoutes {
       authorName: comment.authorName,
       body: comment.body,
       anchor: comment.anchor,
+      textAnchor: comment.textAnchor,
       number: comment.number,
       status: comment.status,
       addressedInVersion: comment.addressedInVersion,

@@ -50,7 +50,7 @@ export const artifactTable = pgTable(
     ),
     check(
       'artifact_kind_check',
-      sql`${table.kind} in ('html', 'image', 'markdown', 'mermaid')`,
+      sql`${table.kind} in ('html', 'image', 'markdown', 'document', 'mermaid')`,
     ),
   ],
 );

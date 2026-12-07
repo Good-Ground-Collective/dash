@@ -6,6 +6,10 @@ export type ArtifactCommentAnchor = NonNullable<
   ArtifactComment['payload']['anchor']
 >;
 
+export type ArtifactCommentTextAnchor = NonNullable<
+  ArtifactComment['payload']['textAnchor']
+>;
+
 /** One comment on an artifact as the thread rail shows it. */
 export interface ArtifactCommentRecord {
   id: string;
@@ -16,6 +20,7 @@ export interface ArtifactCommentRecord {
   authorName: string;
   body: string;
   anchor: ArtifactCommentAnchor | null;
+  textAnchor: ArtifactCommentTextAnchor | null;
   number: number;
   status: ArtifactCommentStatus;
   addressedInVersion: number | null;

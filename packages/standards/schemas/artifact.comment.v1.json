@@ -15,9 +15,13 @@
     },
     "kind": { "const": "artifact.comment", "type": "string" },
     "payload": {
+      "not": {
+        "properties": { "anchor": {}, "textAnchor": {} },
+        "required": ["anchor", "textAnchor"]
+      },
       "properties": {
         "anchor": {
-          "description": "Pins the comment to an element. Absent for a general comment on the whole artifact.",
+          "description": "Pins the comment to an element. Absent for a general comment on the whole artifact, and when `textAnchor` is set.",
           "properties": {
             "box": {
               "description": "The element's bounding box in CSS pixels, measured in the document, not the viewport.",
@@ -93,6 +97,48 @@
           "maxLength": 256,
           "minLength": 1,
           "type": "string"
+        },
+        "textAnchor": {
+          "description": "Pins the comment to a passage of a `document` artifact. Absent for a general comment, and when `anchor` is set; consumers re-find the passage by quote, prefix and suffix when a later version moves it.",
+          "properties": {
+            "prefix": {
+              "description": "The source text just before the quote, trimmed to fit. Empty at the start of the source.",
+              "maxLength": 200,
+              "type": "string"
+            },
+            "quote": {
+              "description": "The exact text the comment is about, as in the source.",
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "sourceLines": {
+              "description": "Where the quote sits in the Markdown source.",
+              "properties": {
+                "end": {
+                  "description": "The line the quote ends on. Not before `start`; consumers check this.",
+                  "maximum": 2097152,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "start": {
+                  "description": "The line the quote starts on, counting the first line as 1.",
+                  "maximum": 2097152,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": ["start", "end"],
+              "type": "object"
+            },
+            "suffix": {
+              "description": "The source text just after the quote, trimmed to fit. Empty at the end of the source.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          "required": ["quote", "prefix", "suffix", "sourceLines"],
+          "type": "object"
         },
         "variantKey": {
           "description": "The variant commented on, when the artifact has several.",
