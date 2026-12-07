@@ -5,6 +5,7 @@
   import { StudioThreads } from '#lib/artifacts/studio/studio-threads.ts';
   import {
     StudioViewModel,
+    type StudioViewChoice,
     type StudioWidth,
   } from '#lib/artifacts/studio/studio-view-model.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
@@ -41,7 +42,7 @@
     onlater: () => void;
   } = $props();
 
-  let view = $state<string>(StudioViewModel.COMPARE);
+  let view = $state<StudioViewChoice>(StudioViewModel.COMPARE);
   let widthChoice = $state<StudioWidth | null>(null);
   let viewing = $state<number | null>(null);
   let proposed = $state<{ kind: 'pick' | 'note'; answers: string } | null>(

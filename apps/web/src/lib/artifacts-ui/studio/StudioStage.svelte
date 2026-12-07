@@ -52,7 +52,7 @@
       {/if}
     </div>
   {/if}
-  <div class="frames" data-view={model.view}>
+  <div class="frames" data-view={model.view.kind}>
     {#each model.frames as frame (frame.variantKey)}
       <section
         class="column"

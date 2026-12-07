@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { StudioViewModel } from '#lib/artifacts/studio/studio-view-model.ts';
+import {
+  StudioViewModel,
+  type StudioViewChoice,
+} from '#lib/artifacts/studio/studio-view-model.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import type {
   NeedsYouAsk,
@@ -35,9 +38,13 @@ const artifact: NeedsYouAskArtifact = {
 };
 
 class Models {
+  static only(variantKey: string): StudioViewChoice {
+    return { kind: 'variant', variantKey };
+  }
+
   static of(
     props: {
-      view?: string;
+      view?: StudioViewChoice;
       width?: 'compact' | 'wide' | null;
       viewing?: number | null;
       artifact?: NeedsYouAskArtifact;
@@ -46,14 +53,15 @@ class Models {
     return StudioViewModel.of({
       ask: askedAbout,
       artifact: props.artifact ?? artifact,
-      view: props.view ?? 'compare',
+      view: props.view ?? StudioViewModel.COMPARE,
       width: props.width ?? null,
       viewing: props.viewing ?? null,
     });
   }
 }
 
-const modelOf = Models.of;
+const { of: modelOf, only } = Models;
+const compare = StudioViewModel.COMPARE;
 
 describe('StudioViewModel views', () => {
   it('offers Compare and one view per variant, and compares every variant by default', () => {
@@ -64,7 +72,12 @@ describe('StudioViewModel views', () => {
       'A only',
       'B only',
     ]);
-    expect(model.view).toBe('compare');
+    expect(model.view).toEqual(compare);
+    expect(model.views.map(({ selected }) => selected)).toEqual([
+      true,
+      false,
+      false,
+    ]);
     expect(model.frames.map(({ variantKey }) => variantKey)).toEqual([
       'A',
       'B',
@@ -72,24 +85,58 @@ describe('StudioViewModel views', () => {
   });
 
   it('shows one variant alone for its view', () => {
-    const model = modelOf({ view: 'B' });
+    const model = modelOf({ view: only('B') });
 
-    expect(model.view).toBe('B');
+    expect(model.view).toEqual(only('B'));
+    expect(model.views.map(({ selected }) => selected)).toEqual([
+      false,
+      false,
+      true,
+    ]);
     expect(model.frames.map(({ variantKey }) => variantKey)).toEqual(['B']);
   });
 
   it('falls back to Compare for a variant the artifact does not have', () => {
-    expect(modelOf({ view: 'Z' }).view).toBe('compare');
+    expect(modelOf({ view: only('Z') }).view).toEqual(compare);
   });
 
   it('has nothing to switch for a single variant', () => {
-    const [only] = artifact.variants;
-    if (only === undefined) throw new Error('The sample has variants');
+    const [sole] = artifact.variants;
+    if (sole === undefined) throw new Error('The sample has variants');
 
-    const model = modelOf({ artifact: { ...artifact, variants: [only] } });
+    const model = modelOf({ artifact: { ...artifact, variants: [sole] } });
 
     expect(model.views).toEqual([]);
     expect(model.frames).toHaveLength(1);
+  });
+});
+
+describe('StudioViewModel views of a variant keyed `compare`', () => {
+  it('keeps a variant keyed `compare` apart from the Compare view', () => {
+    const [first] = artifact.variants;
+    if (first === undefined) throw new Error('The sample has variants');
+    const keyedCompare: NeedsYouAskArtifact = {
+      ...artifact,
+      variants: [first, { ...first, key: 'compare', label: 'Side by side' }],
+    };
+
+    const all = modelOf({ artifact: keyedCompare });
+    const alone = modelOf({ artifact: keyedCompare, view: only('compare') });
+
+    expect(new Set(all.views.map(({ id }) => id)).size).toBe(3);
+    expect(all.frames.map(({ variantKey }) => variantKey)).toEqual([
+      'A',
+      'compare',
+    ]);
+    expect(alone.view).toEqual(only('compare'));
+    expect(alone.views.map(({ selected }) => selected)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(alone.frames.map(({ variantKey }) => variantKey)).toEqual([
+      'compare',
+    ]);
   });
 });
 
@@ -119,7 +166,7 @@ describe('StudioViewModel frames', () => {
     const model = StudioViewModel.of({
       ask: plain,
       artifact,
-      view: 'compare',
+      view: compare,
       width: null,
       viewing: null,
     });
@@ -257,9 +304,9 @@ describe('StudioViewModel frames of an older version', () => {
   });
 
   it('does not request a variant the shown version lacks, falling back to Compare', () => {
-    const model = modelOf({ artifact: changed, viewing: 1, view: 'B' });
+    const model = modelOf({ artifact: changed, viewing: 1, view: only('B') });
 
-    expect(model.view).toBe('compare');
+    expect(model.view).toEqual(compare);
     expect(model.frames.map(({ variantKey }) => variantKey)).toEqual([
       'A',
       'C',

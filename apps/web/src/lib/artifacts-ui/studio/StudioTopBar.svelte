@@ -1,6 +1,9 @@
 <script lang="ts">
-  import type { StudioModel } from '#lib/artifacts/studio/studio-view-model.ts';
-  import type { StudioWidth } from '#lib/artifacts/studio/studio-view-model.ts';
+  import type {
+    StudioModel,
+    StudioViewChoice,
+    StudioWidth,
+  } from '#lib/artifacts/studio/studio-view-model.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
@@ -21,7 +24,7 @@
     backHref: string;
     /** `null` when the question has no artifact. */
     model: StudioModel | null;
-    onview: (choice: string) => void;
+    onview: (choice: StudioViewChoice) => void;
     onwidth: (width: StudioWidth) => void;
     /** `null` goes back to following the newest version. */
     onversion: (version: number | null) => void;
@@ -54,10 +57,10 @@
           role="group"
           aria-label={StudioWording.VIEW_LABEL}
         >
-          {#each model.views as option (option.choice)}
+          {#each model.views as option (option.id)}
             <button
               type="button"
-              aria-pressed={model.view === option.choice}
+              aria-pressed={option.selected}
               onclick={() => onview(option.choice)}
             >
               {option.label}

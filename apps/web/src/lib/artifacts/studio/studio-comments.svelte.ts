@@ -4,6 +4,8 @@ import type {
   ArtifactCommentReads,
   ArtifactCommentWrites,
 } from '#lib/api/artifact-comments/http-artifact-comments.ts';
+import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
+import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 
 export const studioCommentsSveltePropsSchema = z.object({
   initial: z
@@ -37,6 +39,10 @@ export class StudioCommentsSvelte {
   private sending = $state(false);
   private refused = $state(false);
   private latestRequest = 0;
+  /** Reads numbered up to this began before a note that has since posted, so they may lack it and are dropped. */
+  private staleThrough = 0;
+  /** Posted notes, each with the last read that may have begun before it posted. A read no later than that may still lack the note, so the note is kept beside it. */
+  private posted: { comment: ArtifactComment; through: number }[] = [];
 
   constructor(props: StudioCommentsSvelteProps) {
     const valid = studioCommentsSveltePropsSchema.parse(props);
@@ -66,15 +72,28 @@ export class StudioCommentsSvelte {
     return this.artifactIds.includes(artifactId);
   }
 
-  /** Reads every artifact's comments again. A list that was asked for before a later refresh or a posted note is dropped, so it cannot bring back an older list. */
+  /** Reads the comments again whenever Mission Control says one of these artifacts' comments changed, and whenever the stream opens, the first time included: the stream does not replay, so a change between the page's read and the subscription would otherwise go unseen. Returns the function that stops following. */
+  follow(stream: LiveEventStream): () => void {
+    return stream.subscribe({
+      definition: ArtifactLiveEvents.COMMENTS_CHANGED,
+      onEvent: ({ artifactId }) => {
+        if (this.follows(artifactId)) void this.refresh();
+      },
+      onOpen: () => void this.refresh(),
+    });
+  }
+
+  /** Reads every artifact's comments again. A list that was asked for before a later refresh, or before a note that has since posted, is dropped, so it cannot bring back an older list. A list asked for while a note was posting is kept, with the note added if the list does not have it yet. */
   async refresh(): Promise<void> {
     const request = ++this.latestRequest;
     try {
       const lists = await Promise.all(
         this.artifactIds.map((artifactId) => this.reads.list({ artifactId })),
       );
-      if (request !== this.latestRequest) return;
-      this.held = lists.flat();
+      if (request !== this.latestRequest || request <= this.staleThrough) {
+        return;
+      }
+      this.held = this.withPosted({ listed: lists.flat(), request });
     } catch {
       return;
     }
@@ -90,8 +109,13 @@ export class StudioCommentsSvelte {
     this.sending = true;
     this.refused = false;
     try {
+      const startedAt = this.latestRequest;
       const posted = await this.writes.postNote(props);
-      this.latestRequest++;
+      this.staleThrough = Math.max(this.staleThrough, startedAt);
+      this.posted = [
+        ...this.posted,
+        { comment: posted, through: this.latestRequest },
+      ];
       const others = (this.held ?? []).filter(({ id }) => id !== posted.id);
       this.held = [...others, posted];
       return true;
@@ -101,5 +125,18 @@ export class StudioCommentsSvelte {
     } finally {
       this.sending = false;
     }
+  }
+
+  /** `listed` with each posted note it may not have caught up with yet. A note leaves once a read that began after it posted returns, since that read speaks for it. */
+  private withPosted(props: {
+    listed: readonly ArtifactComment[];
+    request: number;
+  }): readonly ArtifactComment[] {
+    const { listed, request } = props;
+    this.posted = this.posted.filter(
+      ({ comment, through }) =>
+        request <= through && !listed.some(({ id }) => id === comment.id),
+    );
+    return [...listed, ...this.posted.map(({ comment }) => comment)];
   }
 }

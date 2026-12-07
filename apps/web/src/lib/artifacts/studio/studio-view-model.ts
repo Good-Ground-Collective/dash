@@ -7,12 +7,17 @@ import type {
 
 export type StudioWidth = 'compact' | 'wide';
 
-/** `compare` shows every variant side by side; a variant key shows that one alone. */
-export type StudioViewChoice = string;
+/** Compare shows every variant side by side; a variant view shows that one alone. Compare is not a variant key, so a variant keyed `compare` stays a variant. */
+export type StudioViewChoice =
+  | { readonly kind: 'compare' }
+  | { readonly kind: 'variant'; readonly variantKey: string };
 
 export interface StudioViewOption {
+  /** Tells the options apart in a keyed list, whatever the variants are keyed. */
+  id: string;
   choice: StudioViewChoice;
   label: string;
+  selected: boolean;
 }
 
 export interface StudioWidthOption {
@@ -74,7 +79,7 @@ interface StudioVersionEntry {
 
 /** Works out what Studio shows from the artifact and what the person chose, so the page only draws it. */
 export class StudioViewModel {
-  static readonly COMPARE: StudioViewChoice = 'compare';
+  static readonly COMPARE: StudioViewChoice = { kind: 'compare' };
   /** The CSS pixel width of a compact frame. A wide frame takes its column. */
   static readonly COMPACT_PIXELS = 420;
 
@@ -101,13 +106,14 @@ export class StudioViewModel {
     const latest = artifact.version;
 
     return {
-      views: StudioViewModel.viewOptions(shown.variants),
+      views: StudioViewModel.viewOptions({ variants: shown.variants, view }),
       view,
       widths,
       width,
       frames: shown.variants
         .filter(
-          (variant) => view === StudioViewModel.COMPARE || variant.key === view,
+          (variant) =>
+            view.kind === 'compare' || variant.key === view.variantKey,
         )
         .map((variant) => {
           const choice = ArtifactVariantChoices.find(ask, {
@@ -135,15 +141,24 @@ export class StudioViewModel {
     };
   }
 
-  private static viewOptions(
-    variants: StudioVariantEntry[],
-  ): StudioViewOption[] {
+  private static viewOptions(props: {
+    variants: StudioVariantEntry[];
+    view: StudioViewChoice;
+  }): StudioViewOption[] {
+    const { variants, view } = props;
     if (variants.length < 2) return [];
     return [
-      { choice: StudioViewModel.COMPARE, label: StudioWording.COMPARE },
+      {
+        id: 'compare',
+        choice: StudioViewModel.COMPARE,
+        label: StudioWording.COMPARE,
+        selected: view.kind === 'compare',
+      },
       ...variants.map((variant) => ({
-        choice: variant.key,
+        id: `variant:${variant.key}`,
+        choice: { kind: 'variant' as const, variantKey: variant.key },
         label: StudioWording.only(variant.key),
+        selected: view.kind === 'variant' && view.variantKey === variant.key,
       })),
     ];
   }
@@ -152,9 +167,12 @@ export class StudioViewModel {
     variants: StudioVariantEntry[];
     asked: StudioViewChoice;
   }): StudioViewChoice {
-    const single = props.variants.length < 2;
-    const known = props.variants.some((variant) => variant.key === props.asked);
-    return single || !known ? StudioViewModel.COMPARE : props.asked;
+    const { asked } = props;
+    if (asked.kind === 'compare' || props.variants.length < 2) {
+      return StudioViewModel.COMPARE;
+    }
+    const known = props.variants.some(({ key }) => key === asked.variantKey);
+    return known ? asked : StudioViewModel.COMPARE;
   }
 
   private static widthOptions(

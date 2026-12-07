@@ -5,7 +5,6 @@
   import { API_BASE_URL } from '$app/env/public';
   import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
   import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
-  import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
@@ -93,17 +92,7 @@
     if (live !== undefined) held = live;
   });
 
-  $effect(() =>
-    stream.subscribe({
-      definition: ArtifactLiveEvents.COMMENTS_CHANGED,
-      onEvent: ({ artifactId }) => {
-        if (comments.follows(artifactId)) void comments.refresh();
-      },
-      onOpen: ({ reconnected }) => {
-        if (reconnected) void comments.refresh();
-      },
-    }),
-  );
+  $effect(() => comments.follow(stream));
 
   onMount(() =>
     new ClockRefresh({
