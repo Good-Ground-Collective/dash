@@ -4,6 +4,7 @@ import ArtifactCardHarness from '#lib/artifacts/__tests__/support/ArtifactCardHa
 import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import QuestionBlock from '#lib/questions-ui/QuestionBlock.svelte';
 import { QuestionDraftSvelte } from '#lib/questions/answering/draft/question-draft.svelte.ts';
 
 const [ask] = SampleNeedsYouItems.questionWithArtifacts({
@@ -246,6 +247,88 @@ describe('ArtifactsWording comments', () => {
     expect(ArtifactsWording.commentGoes({ agent: 'juniper', version: 3 })).toBe(
       'Goes to juniper with the element and v3',
     );
+  });
+});
+
+class RenderedBlock {
+  static block(props: { single: boolean; hideSingleKey: boolean }): string {
+    const item = SampleNeedsYouItems.questionWithArtifacts({
+      id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      openedAt: '2026-12-04T11:56:00.000Z',
+    });
+    const [ask] = item.asks;
+    const question = ask?.questions[0];
+    if (ask === undefined || question === undefined) {
+      throw new Error('The sample item asks a question');
+    }
+    const artifacts = (ask.artifacts ?? []).map((artifact) => ({
+      ...artifact,
+      variants: props.single
+        ? artifact.variants.slice(0, 1)
+        : artifact.variants,
+    }));
+    return render(QuestionBlock, {
+      props: {
+        question,
+        index: 0,
+        draft: new QuestionDraftSvelte({ ask }),
+        locked: false,
+        struck: false,
+        artifacts,
+        hideSingleKey: props.hideSingleKey,
+      },
+    }).body;
+  }
+
+  static keys(props: { single: boolean; hideSingleKey: boolean }): number {
+    return (
+      RenderedBlock.block(props).match(/data-part="option-variant-key"/gu) ?? []
+    ).length;
+  }
+}
+
+const [blockAsk] = SampleNeedsYouItems.questionWithArtifacts({
+  id: 'aaaaaaaa-0000-4000-8000-000000000001',
+  openedAt: '2026-12-04T11:56:00.000Z',
+}).asks;
+const sampleArtifacts = blockAsk?.artifacts ?? [];
+const sampleOptions = blockAsk?.questions[0]?.options ?? [];
+
+describe('ArtifactsWording.comparedOptionKey', () => {
+  it('hides the key of an option whose artifact has a single variant', () => {
+    const [first] = sampleArtifacts;
+    const single =
+      first === undefined
+        ? []
+        : [{ ...first, variants: first.variants.slice(0, 1) }];
+
+    expect(
+      sampleOptions.map((option) =>
+        ArtifactsWording.comparedOptionKey({ option, artifacts: single }),
+      ),
+    ).toEqual([null, null, null]);
+    expect(
+      sampleOptions.map((option) =>
+        ArtifactsWording.comparedOptionKey({
+          option,
+          artifacts: sampleArtifacts,
+        }),
+      ),
+    ).toEqual(['A', 'B', null]);
+  });
+});
+
+describe('QuestionBlock option key marks', () => {
+  it('hides the variant key for a single variant when Studio asks', () => {
+    expect(RenderedBlock.keys({ single: true, hideSingleKey: true })).toBe(0);
+  });
+
+  it('keeps the variant key on a Needs you card for a single variant', () => {
+    expect(RenderedBlock.keys({ single: true, hideSingleKey: false })).toBe(1);
+  });
+
+  it('keeps both keys for several variants, in Studio too', () => {
+    expect(RenderedBlock.keys({ single: false, hideSingleKey: true })).toBe(2);
   });
 });
 

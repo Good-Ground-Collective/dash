@@ -3,6 +3,8 @@ import type {
   NeedsYouAskOption,
 } from '#lib/needs-you/needs-you-ask-contracts.ts';
 
+import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
+
 type ArtifactVariant = NeedsYouAskArtifact['variants'][number];
 
 /** The words an artifact on a question card shows, and which render of it the card draws. */
@@ -118,6 +120,19 @@ export class ArtifactsWording {
     return artifact?.variants.some((held) => held.key === variant.key) === true
       ? variant.key
       : null;
+  }
+
+  /** The key an option shows beside it: `optionKey`, except `null` when its artifact has only one variant, where a letter would suggest a comparison that is not there. */
+  static comparedOptionKey(props: {
+    option: NeedsYouAskOption;
+    artifacts: readonly NeedsYouAskArtifact[];
+  }): string | null {
+    const key = ArtifactsWording.optionKey(props);
+    if (key === null) return null;
+    const artifact = props.artifacts.find(
+      (candidate) => candidate.artifactId === props.option.variant?.artifactId,
+    );
+    return StudioWording.isSingle(artifact?.variants ?? []) ? null : key;
   }
 
   /** Where Studio shows the question, on the web origin. */

@@ -1,0 +1,69 @@
+{
+  "format": "layered-body",
+  "blocks": [
+    {
+      "kind": "problemStatement",
+      "heading": "Problem Statement",
+      "markdown": "## Problem Statement\n\nUsers lose their place when the list reloads.\n\n"
+    },
+    {
+      "kind": "solution",
+      "heading": "Solution",
+      "markdown": "## Solution\n\nKeep the scroll position across reloads.\n\n"
+    },
+    {
+      "kind": "acceptanceCriteria",
+      "heading": "Acceptance Criteria",
+      "markdown": "## Acceptance Criteria\n\n- [ ] The scroll position survives a reload.\n- [x] A test covers it.\n\n"
+    },
+    {
+      "kind": "technicalWriteup",
+      "heading": "High-level technical writeup",
+      "markdown": "## High-level technical writeup\n\n**Context:** epic #12\n\nStore the offset in session storage.\n\n### Decisions\n\n- **Session storage.** It clears with the tab.\n\n"
+    },
+    {
+      "kind": "guidedWalkthrough",
+      "heading": "Guided Walkthrough",
+      "markdown": "<details><summary>Guided Walkthrough</summary>\n\n1. Read `src/list.ts`.\n2. Add the offset.\n\n</details>\n\n"
+    },
+    {
+      "kind": "metadata",
+      "heading": "LLM Context",
+      "markdown": "<details>\n<summary>LLM Context</summary>\n<!-- flight-rules:metadata -->\n\n```yaml\nsize: ticket\n```\n\n</details>\n"
+    }
+  ],
+  "sections": {
+    "problemStatement": "Users lose their place when the list reloads.",
+    "solution": "Keep the scroll position across reloads.",
+    "acceptanceCriteria": "- [ ] The scroll position survives a reload.\n- [x] A test covers it.",
+    "technicalWriteup": "**Context:** epic #12\n\nStore the offset in session storage.\n\n### Decisions\n\n- **Session storage.** It clears with the tab.",
+    "guidedWalkthrough": "1. Read `src/list.ts`.\n2. Add the offset."
+  },
+  "acceptanceCriteriaItems": [
+    {
+      "text": "The scroll position survives a reload.",
+      "done": false
+    },
+    {
+      "text": "A test covers it.",
+      "done": true
+    }
+  ],
+  "level": "ticket",
+  "technicalWriteup": {
+    "context": "epic #12",
+    "subsections": [
+      {
+        "heading": "Decisions",
+        "markdown": "- **Session storage.** It clears with the tab."
+      }
+    ]
+  },
+  "metadata": {
+    "size": "ticket",
+    "labels": ["a", "b"],
+    "parent": {
+      "key": "X-1"
+    }
+  }
+}

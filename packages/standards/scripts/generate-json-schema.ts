@@ -5,50 +5,76 @@ import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
 import { z } from 'zod';
 
-import { messageRegistry, type RegisteredMessage } from '#src/registry.js';
+import { bodyFormatRegistry } from '#src/bodies/registry.js';
+import { messageRegistry } from '#src/registry.js';
 
 type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
-/** Writes `schemas/<kind>.v<major>.json` for every message in the registry, replacing what was there. */
+type Output = {
+  directory: string;
+  name: string;
+  schema: z.ZodType;
+};
+
+/** Writes `schemas/<kind>.v<major>.json` for every message in the registry and `schemas/bodies/<name>.v<major>.json` for every body format, replacing what was there. */
 class JsonSchemaGenerator {
   static readonly OUTPUT_DIRECTORY = fileURLToPath(
     new URL('../schemas', import.meta.url),
   );
 
+  static readonly BODIES_DIRECTORY = path.join(
+    JsonSchemaGenerator.OUTPUT_DIRECTORY,
+    'bodies',
+  );
+
   static async writeAll(): Promise<void> {
+    const outputs: Output[] = [
+      ...messageRegistry.map((definition) => ({
+        directory: JsonSchemaGenerator.OUTPUT_DIRECTORY,
+        name: `${definition.kind}.v${JsonSchemaGenerator.major(definition.version)}.json`,
+        schema: definition.schema,
+      })),
+      ...bodyFormatRegistry.map((definition) => ({
+        directory: JsonSchemaGenerator.BODIES_DIRECTORY,
+        name: `${definition.name}.v${JsonSchemaGenerator.major(definition.version)}.json`,
+        schema: definition.schema,
+      })),
+    ];
+
     const files = new Map<string, string>();
-    for (const definition of messageRegistry) {
+    for (const output of outputs) {
       files.set(
-        JsonSchemaGenerator.fileName(definition),
-        await JsonSchemaGenerator.render(definition),
+        path.join(output.directory, output.name),
+        await JsonSchemaGenerator.render(output),
       );
     }
 
-    await mkdir(JsonSchemaGenerator.OUTPUT_DIRECTORY, { recursive: true });
-    for (const stale of await readdir(JsonSchemaGenerator.OUTPUT_DIRECTORY)) {
-      if (stale.endsWith('.json') && !files.has(stale)) {
-        await rm(path.join(JsonSchemaGenerator.OUTPUT_DIRECTORY, stale));
+    for (const directory of [
+      JsonSchemaGenerator.OUTPUT_DIRECTORY,
+      JsonSchemaGenerator.BODIES_DIRECTORY,
+    ]) {
+      await mkdir(directory, { recursive: true });
+      for (const stale of await readdir(directory)) {
+        const file = path.join(directory, stale);
+        if (stale.endsWith('.json') && !files.has(file)) {
+          await rm(file);
+        }
       }
     }
 
-    for (const [name, contents] of files) {
-      await writeFile(
-        path.join(JsonSchemaGenerator.OUTPUT_DIRECTORY, name),
-        contents,
-      );
+    for (const [file, contents] of files) {
+      await writeFile(file, contents);
     }
   }
 
-  static fileName(definition: RegisteredMessage): string {
-    const major = definition.version.slice(0, definition.version.indexOf('.'));
-
-    return `${definition.kind}.v${major}.json`;
+  static major(version: string): string {
+    return version.slice(0, version.indexOf('.'));
   }
 
   /** Keys are sorted at every depth, so the output depends only on what the schema says. */
-  static async render(definition: RegisteredMessage): Promise<string> {
-    const jsonSchema = z.toJSONSchema(definition.schema, {
+  static async render(output: Output): Promise<string> {
+    const jsonSchema = z.toJSONSchema(output.schema, {
       target: 'draft-2020-12',
       io: 'input',
     });
@@ -61,10 +87,7 @@ class JsonSchemaGenerator {
     });
 
     const config = await resolveConfig(
-      path.join(
-        JsonSchemaGenerator.OUTPUT_DIRECTORY,
-        JsonSchemaGenerator.fileName(definition),
-      ),
+      path.join(output.directory, output.name),
     );
 
     return format(JSON.stringify(jsonSchema, [...keys].sort()), {

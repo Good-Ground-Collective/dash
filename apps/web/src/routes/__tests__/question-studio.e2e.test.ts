@@ -133,6 +133,7 @@ test('a single variant is reviewed directly: no variant label, no comparison con
   await expect(
     bar.getByRole('button', { name: 'Wide', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-part="option-variant-key"]')).toHaveCount(0);
   await expect(iframe).not.toHaveAttribute('src', /width=/u);
   const frame = await iframe.boundingBox();
   const stage = await page.locator('[data-part="studio-stage"]').boundingBox();
