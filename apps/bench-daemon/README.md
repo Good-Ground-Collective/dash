@@ -271,7 +271,11 @@ exactly as the hooks' relay does, so either can take over from the other.
   `agent.answer` with `outcome: refused` and the issues in `issues` (Dash's reason code as the one issue when it names none),
   unless an answer file is already there, so the agent's `dash-hooks await` exits
   with code 5 at once instead of waiting for an answer that cannot come. The file
-  stays when that write fails, and the daemon retries. A daemon stopped mid-request sends
+  stays when that write fails, and the daemon retries. An `id-in-use` refusal
+  is only logged: Dash gives it when another key holds the question's id, so
+  the question may be open in Needs you after the relay and the daemon took over
+  from each other, and its agent must keep waiting. A lone envelope Dash
+  answers `413` for is refused as `too-large` before it is set aside. A daemon stopped mid-request sends
   the batch again, and Dash answers `duplicate`.
 - **What keeps files.** A network error, a 5xx, any other refusal or an answer
   that is not one result per envelope leaves every file of the batch in place,
@@ -298,6 +302,13 @@ exactly as the hooks' relay does, so either can take over from the other.
   that is missing or over 2 MiB, never works: the daemon writes a rejected
   `artifact.status` into that session's inbox as
   `<artifactId>.v<version>.status.json`, deletes the envelope and sends the rest.
+  An `agent.question` that names such an artifact, in the same batch or in a
+  later one while the daemon runs, is answered in its inbox as refused, with the
+  issue `The artifact will never arrive.` at the path that names the artifact,
+  and set aside, since Dash would answer `409` for it on every pass. The
+  refusal is written first, so one that cannot be written leaves the question
+  to be sent again. The hooks' relay refuses such a question the same way; it
+  also catches one whose artifact was rejected before the relay started.
   A refused key behaves as it does for the mailbox; a network error, a 5xx, or a
   `409` from the mailbox (content it was told Dash holds is gone, so the confirmed
   hashes are forgotten) keeps every file and retries. A `409` for a batch of

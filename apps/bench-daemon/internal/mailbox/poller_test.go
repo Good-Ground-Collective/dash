@@ -450,7 +450,7 @@ func TestForwarderDoesNotAwaitAQuestionDashRefused(t *testing.T) {
 	forwarder := r.forwarder()
 	forwarder.Questions = awaiting
 
-	r.server.ClaimMailboxID("dash_bench_OTHER", firstQuestion)
+	r.server.RefuseMailboxID(firstQuestion, "malformed")
 	path := r.write(t, "s1", firstQuestion+".json", fmt.Sprintf(`{"schemaVersion":"1.0","kind":"agent.question","id":%q,"payload":{"sessionId":"s1"}}`, firstQuestion))
 	stop := r.start(t, forwarder)
 	waitFor(t, "the file to be deleted", func() bool {
@@ -474,7 +474,7 @@ func TestForwarderDoesNotAwaitAQuestionDashRefused(t *testing.T) {
 	if answer.Payload.Outcome != standards.AgentAnswerV1PayloadOutcomeRefused || answer.Payload.QuestionID != firstQuestion {
 		t.Errorf("answer = %+v, want a refusal of question %s", answer.Payload, firstQuestion)
 	}
-	want := []standards.AgentAnswerV1PayloadIssuesElem{{Message: "id-in-use"}}
+	want := []standards.AgentAnswerV1PayloadIssuesElem{{Path: "payload", Message: "refused by the test"}}
 	if diff := cmp.Diff(want, answer.Payload.Issues); diff != "" {
 		t.Errorf("issues mismatch (-want +got):\n%s", diff)
 	}

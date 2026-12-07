@@ -3,9 +3,10 @@ package mailbox
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
-	"unicode/utf8"
+	"unicode/utf16"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
@@ -14,6 +15,7 @@ import (
 )
 
 const (
+	maxSessionID      = 256
 	maxRefusalIssues  = 50
 	maxRefusalPath    = 500
 	maxRefusalMessage = 500
@@ -22,8 +24,11 @@ const (
 // refuseQuestion tells the agent waiting on an agent.question that Dash refused
 // it, by writing a refused agent.answer to the question's answer file in its
 // session's inbox, so the wait ends instead of running to its timeout. It does
-// nothing for any other envelope or a question whose id is not a UUID, and it
-// never replaces an answer that is already there.
+// nothing for the reason id-in-use, which Dash gives when another key holds
+// the question's id and so can be given for a question that is open in Needs
+// you after the relay and the daemon took over from each other, for any other envelope, a question whose id is not a UUID, or one
+// whose session id an agent.answer cannot carry, and it never replaces an
+// answer that is already there.
 func (f *Forwarder) refuseQuestion(file envelopeFile, reason string, issues []dash.HeartbeatIssue) error {
 	var question struct {
 		Kind    string `json:"kind"`
@@ -35,7 +40,7 @@ func (f *Forwarder) refuseQuestion(file envelopeFile, reason string, issues []da
 	if err := json.Unmarshal(file.raw, &question); err != nil {
 		return nil
 	}
-	if question.Kind != "agent.question" || !dash.IsUUID(question.ID) || question.Payload.SessionID == "" {
+	if reason == "id-in-use" || question.Kind != "agent.question" || !dash.IsUUID(question.ID) || !validSessionID(question.Payload.SessionID) {
 		return nil
 	}
 
@@ -90,9 +95,81 @@ func refusalAnswer(questionID, sessionID, reason string, issues []dash.Heartbeat
 	}
 }
 
+// clip keeps text within limit characters, counted in UTF-16 code units as the
+// standards schemas count them, without splitting a character.
 func clip(text string, limit int) string {
-	if utf8.RuneCountInString(text) <= limit {
-		return text
+	units := 0
+	for i, r := range text {
+		units += utf16.RuneLen(r)
+		if units > limit {
+			return text[:i]
+		}
 	}
-	return string([]rune(text)[:limit])
+	return text
+}
+
+// validSessionID reports whether an agent.answer can carry sessionID: 1 to 256
+// characters, counted as clip counts them.
+func validSessionID(sessionID string) bool {
+	return sessionID != "" && clip(sessionID, maxSessionID) == sessionID
+}
+
+var errArtifactNeverArrives = errors.New("names an artifact that will never arrive")
+
+func rejectedKey(session, artifactID string) string { return session + "\x00" + artifactID }
+
+// noteRejected remembers that an artifact was rejected locally and deleted.
+func (f *Forwarder) noteRejected(session, artifactID string) {
+	if f.rejected == nil {
+		f.rejected = map[string]struct{}{}
+	}
+	f.rejected[rejectedKey(session, artifactID)] = struct{}{}
+}
+
+// refuseMissingArtifacts takes out of the batch every agent.question naming an
+// artifact that was rejected locally, since that artifact will never arrive
+// and Dash would answer 409 for the question on every pass. Each is answered
+// in its session's inbox as refused, with an issue at the path that names the
+// artifact, and only then set aside, so a refusal that cannot be written
+// leaves the file to be tried again. It answers the files still to send.
+func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[string]struct{}) ([]envelopeFile, error) {
+	if len(f.rejected) == 0 {
+		return batch, nil
+	}
+
+	var kept []envelopeFile
+	for _, file := range batch {
+		var question struct {
+			Kind    string `json:"kind"`
+			Payload struct {
+				Artifacts []struct {
+					ArtifactID string `json:"artifactId"`
+				} `json:"artifacts"`
+			} `json:"payload"`
+		}
+		if err := json.Unmarshal(file.raw, &question); err != nil || question.Kind != "agent.question" {
+			kept = append(kept, file)
+			continue
+		}
+
+		var issues []dash.HeartbeatIssue
+		for i, named := range question.Payload.Artifacts {
+			if _, gone := f.rejected[rejectedKey(sessionOf(file.path), named.ArtifactID)]; gone {
+				issues = append(issues, dash.HeartbeatIssue{
+					Path:    fmt.Sprintf("payload.artifacts.%d.artifactId", i),
+					Message: "The artifact will never arrive.",
+				})
+			}
+		}
+		if len(issues) == 0 {
+			kept = append(kept, file)
+			continue
+		}
+
+		if err := f.refuseQuestion(file, "artifact-missing", issues); err != nil {
+			return nil, fmt.Errorf("tell the agent its question was refused: %w", err)
+		}
+		f.setAside(file.path, errArtifactNeverArrives, ignored)
+	}
+	return kept, nil
 }

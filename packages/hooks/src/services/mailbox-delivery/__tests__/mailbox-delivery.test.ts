@@ -118,6 +118,35 @@ describe('MailboxDelivery refused questions', () => {
       issues: [{ path: 'payload', message: 'rejected by the test' }],
     });
   });
+
+  it('answers a lone oversized question in its inbox as too large', async () => {
+    ingest.mailboxBodyLimit = 2_000;
+    const id = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
+    await state.writeEnvelope(
+      'session-aaa',
+      id,
+      JSON.stringify({
+        kind: 'agent.question',
+        id,
+        payload: { sessionId: 'session-aaa', text: 'x'.repeat(5_000) },
+      }),
+    );
+
+    await DeliveryFixture.delivery().deliverAll();
+
+    const mailbox = new SessionMailbox({
+      root: state.config.mailboxRoot,
+      sessionId: 'session-aaa',
+    });
+    expect(
+      agentAnswer.schema.parse(
+        JSON.parse(await readFile(mailbox.answerFile(id), 'utf8')),
+      ).payload,
+    ).toMatchObject({
+      outcome: 'refused',
+      issues: [{ path: '', message: 'too-large' }],
+    });
+  });
 });
 
 describe('MailboxDelivery batching and bad files', () => {

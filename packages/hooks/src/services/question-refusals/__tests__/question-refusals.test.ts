@@ -83,12 +83,12 @@ describe('MailboxQuestionRefusals', () => {
 
   it('carries the reason code as the one issue when Dash named none', async () => {
     await RefusalFixture.refuse(RefusalFixture.QUESTION, {
-      reason: 'id-in-use',
+      reason: 'unknown-kind',
       issues: [],
     });
 
     expect((await RefusalFixture.written()).issues).toEqual([
-      { path: '', message: 'id-in-use' },
+      { path: '', message: 'unknown-kind' },
     ]);
   });
 
@@ -120,6 +120,15 @@ describe('MailboxQuestionRefusals', () => {
 });
 
 describe('MailboxQuestionRefusals for an envelope that is not a refusable question', () => {
+  it('writes nothing for id-in-use, which another key holding the id can cause while the question is open', async () => {
+    await RefusalFixture.refuse(RefusalFixture.QUESTION, {
+      reason: 'id-in-use',
+      issues: [],
+    });
+
+    expect(await TestRelay.exists(mailbox.answerFile(questionId))).toBe(false);
+  });
+
   it.each([
     [
       'an envelope of another kind',
@@ -130,6 +139,10 @@ describe('MailboxQuestionRefusals for an envelope that is not a refusable questi
       { ...RefusalFixture.QUESTION, id: 'q-1' },
     ],
     ['a question with no session', { ...RefusalFixture.QUESTION, payload: {} }],
+    [
+      'a question whose session id an agent.answer cannot carry',
+      { ...RefusalFixture.QUESTION, payload: { sessionId: 's'.repeat(257) } },
+    ],
   ])('writes nothing for %s', async (_name, envelope) => {
     await RefusalFixture.refuse(envelope);
 

@@ -1,9 +1,9 @@
-import { readFile, rename, rm } from 'node:fs/promises';
-import path from 'node:path';
+import { readFile, rm } from 'node:fs/promises';
 
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
+import { OutboxSetAside } from '#src/services/mailbox-delivery/outbox-set-aside.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import {
   MailboxContentMissingError,
@@ -25,6 +25,7 @@ import {
   MailboxQuestionRefusals,
   type QuestionRefusals,
 } from '#src/services/question-refusals/question-refusals.js';
+import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
 import { deliveredEnvelopeSchema } from '#src/services/open-questions/delivered-envelope.js';
 import type { OpenQuestions } from '#src/services/open-questions/open-questions.js';
 
@@ -71,7 +72,7 @@ export class MailboxDelivery {
   private readonly uploader: ArtifactUploader;
   private readonly batchSize: number;
   private readonly refusals: QuestionRefusals;
-  private readonly stuck = new Set<string>();
+  private readonly outbox: OutboxSetAside;
 
   constructor(props: MailboxDeliveryProps) {
     const valid = mailboxDeliveryPropsSchema.parse(props);
@@ -82,6 +83,7 @@ export class MailboxDelivery {
     this.openQuestions = valid.openQuestions;
     this.uploader = valid.uploader;
     this.batchSize = valid.batchSize;
+    this.outbox = new OutboxSetAside({ log: valid.log });
     this.refusals = new MailboxQuestionRefusals({
       mailboxRoot: valid.config.mailboxRoot,
     });
@@ -140,7 +142,7 @@ export class MailboxDelivery {
 
   private async waitingFiles(): Promise<string[]> {
     return (await MailboxOutbox.waiting(this.config.mailboxRoot)).filter(
-      (file) => !this.stuck.has(file),
+      (file) => !this.outbox.isStuck(file),
     );
   }
 
@@ -164,7 +166,7 @@ export class MailboxDelivery {
           continue;
         }
         if (
-          await this.setAside(
+          await this.outbox.setAside(
             file,
             (movedTo) =>
               new UnreadableMailboxFileError({
@@ -182,7 +184,7 @@ export class MailboxDelivery {
       if (parsed.success) {
         waiting.push({ file, envelope: parsed.data });
       } else if (
-        await this.setAside(
+        await this.outbox.setAside(
           file,
           (movedTo) => new UnreadableMailboxFileError({ file, movedTo }),
         )
@@ -194,53 +196,34 @@ export class MailboxDelivery {
     return { waiting, setAside };
   }
 
-  private async setAside(
-    file: string,
-    describe: (movedTo: string) => Error,
-  ): Promise<boolean> {
-    const movedTo = path.join(
-      path.dirname(file),
-      `.${path.basename(file)}.bad`,
-    );
-    try {
-      await rename(file, movedTo);
-    } catch (cause) {
-      this.stuck.add(file);
-      this.log.failure({
-        event: 'relay',
-        cause: new UnreadableMailboxFileError({
-          file,
-          movedTo,
-          reason: String(cause),
-        }),
-        now: new Date(),
-      });
-      return false;
-    }
-    this.log.failure({
-      event: 'relay',
-      cause: describe(movedTo),
-      now: new Date(),
-    });
-    return true;
-  }
-
   private async setAsideQuestion(
     entry: WaitingEnvelope,
     artifactIds: string[],
   ): Promise<void> {
     const { file } = entry;
-    await this.setAside(
-      file,
-      (movedTo) =>
-        new QuestionArtifactMissingError({ file, movedTo, artifactIds }),
-    );
-    await this.refusals.refuse({
-      file,
-      envelope: entry.envelope,
+    await this.refuseThenSetAside({
+      entry,
       reason: 'artifact-missing',
       issues: WaitingArtifacts.missingIssues(entry, artifactIds),
+      describe: (movedTo) =>
+        new QuestionArtifactMissingError({ file, movedTo, artifactIds }),
     });
+  }
+
+  /** Tells the question's agent it was refused, then sets the file aside, so a refusal that cannot be written leaves the file to be tried again. */
+  private async refuseThenSetAside(props: {
+    entry: WaitingEnvelope;
+    reason: string;
+    issues: QuestionIssue[];
+    describe: (movedTo: string) => Error;
+  }): Promise<void> {
+    await this.refusals.refuse({
+      file: props.entry.file,
+      envelope: props.entry.envelope,
+      reason: props.reason,
+      issues: props.issues,
+    });
+    await this.outbox.setAside(props.entry.file, props.describe);
   }
 
   private async sendBatch(
@@ -279,11 +262,13 @@ export class MailboxDelivery {
       }
       const [only] = batch;
       if (batch.length === 1 && only !== undefined) {
-        await this.setAside(
-          only.file,
-          (movedTo) =>
+        await this.refuseThenSetAside({
+          entry: only,
+          reason: 'too-large',
+          issues: [],
+          describe: (movedTo) =>
             new OversizedMailboxFileError({ file: only.file, movedTo }),
-        );
+        });
         return;
       }
       for (const envelope of batch) {

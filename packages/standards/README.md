@@ -308,7 +308,7 @@ Rules the schema does not enforce, because wire schemas avoid refinements (see K
 - Every label in `selected` must match a label the question offered.
 - An `answers` entry with `selected: []` and no `other` is a skipped question. It is valid and consumers accept it; it is kept so `answers` stays one entry per question, in order.
 
-`agent.answer` is at 1.1: the outcome `refused` and the optional `issues` are additions, so it is a minor bump. Every 1.0 answer is still valid and Mission Control still takes 1.0 answers from an outbox; a 1.0 reader does not know `refused`, and only reads it as an unknown outcome.
+`agent.answer` is at 1.1: the outcome `refused` and the optional `issues` are additions, so it is a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate: only a forwarder writes `refused`, into an inbox, and Dash never sends it anywhere that parses it as a 1.0 answer. Every 1.0 answer is still valid, and Mission Control still takes 1.0 answers from an outbox. A reader built for 1.0 rejects a `refused` message as a whole, because the outcome is not in its enum. It does not read it as an unknown outcome: an older `dash-hooks await` finds an answer file it cannot parse and exits 1.
 
 Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000, counted as described under Length limits.
 

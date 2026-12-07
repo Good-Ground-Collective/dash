@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
@@ -115,6 +115,41 @@ describe('WaitingArtifacts: a question set aside is refused in its inbox', () =>
         issues: [{ path: 'payload.artifacts.0.artifactId' }],
       },
     });
+  });
+});
+
+describe('WaitingArtifacts: a refusal that cannot be written', () => {
+  it('leaves the question in the outbox to be tried again instead of setting it aside', async () => {
+    const refusedId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
+    const sha256 = await ArtifactDelivery.content(state, '<p>big</p>');
+    await ArtifactDelivery.publish(state, { id: firstId, sha256s: [sha256] });
+    const question = await state.writeEnvelope(
+      ArtifactDelivery.SESSION,
+      refusedId,
+      JSON.stringify({
+        kind: 'agent.question',
+        id: refusedId,
+        payload: {
+          sessionId: ArtifactDelivery.SESSION,
+          artifacts: [{ artifactId: ArtifactDelivery.ARTIFACT }],
+        },
+      }),
+    );
+    const mailbox = new SessionMailbox({
+      root: state.config.mailboxRoot,
+      sessionId: ArtifactDelivery.SESSION,
+    });
+    await writeFile(mailbox.inboxDirectory, 'not a folder');
+    ingest.artifactsRoute.refusals.set(sha256, {
+      issue: 'too-large',
+      message: 'Content is over 2 MiB',
+    });
+
+    await expect(
+      ArtifactDelivery.delivery(state, ingest).deliverAll(),
+    ).rejects.toThrow();
+
+    expect(await TestRelay.exists(question)).toBe(true);
   });
 });
 

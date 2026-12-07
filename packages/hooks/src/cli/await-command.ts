@@ -11,6 +11,7 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { AwaitUsageError, UnreadableAnswerError } from '#src/errors.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
 import { awaitTimeoutMs } from '#src/services/open-questions/open-question-lifetime.js';
 
 const maxTimeoutSeconds = awaitTimeoutMs / 1000;
@@ -95,9 +96,7 @@ export class AwaitCommand {
     }
   }
 
-  private static describeIssues(
-    issues: { path: string; message: string }[],
-  ): string {
+  private static describeIssues(issues: QuestionIssue[]): string {
     return issues.length === 0
       ? ' no reason was given.'
       : issues

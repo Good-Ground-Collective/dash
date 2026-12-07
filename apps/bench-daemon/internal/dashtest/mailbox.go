@@ -23,6 +23,7 @@ type mailboxStore struct {
 	reporters   []string
 	deliveries  int
 	owners      map[string]string
+	refusals    map[string]string
 	questions   []string
 	artifacts   []string
 	refusedKeys int
@@ -102,6 +103,18 @@ func (s *Server) ClaimMailboxID(key, id string) {
 		s.mailbox.owners = map[string]string{}
 	}
 	s.mailbox.owners[id] = key
+}
+
+// RefuseMailboxID makes the mailbox route answer an envelope with this id
+// `invalid` for the reason, with one issue, as Mission Control does for an
+// envelope it finds wrong.
+func (s *Server) RefuseMailboxID(id, reason string) {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	if s.mailbox.refusals == nil {
+		s.mailbox.refusals = map[string]string{}
+	}
+	s.mailbox.refusals[id] = reason
 }
 
 // SetMailboxAcceptsAnswers makes the mailbox route store an agent.answer, and
@@ -224,6 +237,10 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 	}
 	if envelope.ID == "" {
 		return `{"outcome":"invalid","reason":"malformed","issues":[{"path":"id","message":"required"}]}`
+	}
+
+	if reason, refused := m.refusals[envelope.ID]; refused {
+		return fmt.Sprintf(`{"outcome":"invalid","reason":%q,"issues":[{"path":"payload","message":"refused by the test"}]}`, reason)
 	}
 
 	owner, taken := m.owners[envelope.ID]

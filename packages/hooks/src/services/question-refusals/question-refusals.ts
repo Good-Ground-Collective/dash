@@ -6,6 +6,8 @@ import { SessionMailbox } from '@good-ground-collective/agentic-communication-st
 import { z } from 'zod';
 
 import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
+import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
+import { RefusalIssues } from '#src/services/question-refusals/refusal-issues.js';
 
 const refusedQuestionSchema = z.object({
   kind: z.literal('agent.question'),
@@ -17,17 +19,9 @@ const mailboxQuestionRefusalsPropsSchema = z.object({
   mailboxRoot: z.string().startsWith('/'),
 });
 
-const maxIssues = 50;
-
-/** One problem found with a question, as an `agent.answer` carries it. */
-export interface QuestionIssue {
-  path: string;
-  message: string;
-}
-
 /** Tells the agent that is waiting on a question that it was refused, so the wait ends instead of running to its timeout. */
 export interface QuestionRefusals {
-  /** Writes the refusal into the inbox of the session whose outbox holds `file`, as the answer to the question `envelope` is. Does nothing when `envelope` is not an `agent.question`, and never replaces an answer that is already there. */
+  /** Writes the refusal into the inbox of the session whose outbox holds `file`, as the answer to the question `envelope` is. Does nothing when the reason is `id-in-use`: Mission Control says that when another key already holds the question's id, and since the relay and the bench daemon take over from each other under their own keys, the question may well be open in Needs you, so the agent must keep waiting. Does nothing when `envelope` is not an `agent.question` or its refusal cannot be a valid `agent.answer` (such as a session ID too long for one), so a malformed envelope never stops delivery, and never replaces an answer that is already there. */
   refuse(props: {
     file: string;
     envelope: unknown;
@@ -52,7 +46,7 @@ export class MailboxQuestionRefusals implements QuestionRefusals {
     issues: QuestionIssue[];
   }): Promise<void> {
     const question = refusedQuestionSchema.safeParse(props.envelope);
-    if (!question.success) {
+    if (!question.success || props.reason === 'id-in-use') {
       return;
     }
 
@@ -60,7 +54,7 @@ export class MailboxQuestionRefusals implements QuestionRefusals {
       root: this.mailboxRoot,
       sessionId: path.basename(path.dirname(path.dirname(props.file))),
     });
-    const answer = agentAnswer.schema.parse({
+    const answer = agentAnswer.schema.safeParse({
       schemaVersion: agentAnswer.version,
       kind: 'agent.answer',
       id: randomUUID(),
@@ -70,33 +64,17 @@ export class MailboxQuestionRefusals implements QuestionRefusals {
         sessionId: question.data.payload.sessionId,
         outcome: 'refused',
         answeredIn: 'dash',
-        issues: QuestionRefusal.issuesOf(props),
+        issues: RefusalIssues.of(props),
         answers: [],
       },
     });
+    if (!answer.success) {
+      return;
+    }
 
     await InboxFile.writeOnce(
       mailbox.answerFile(question.data.id),
-      JSON.stringify(answer),
+      JSON.stringify(answer.data),
     );
-  }
-}
-
-/** Shapes what Mission Control said into the `issues` of a refusal. */
-class QuestionRefusal {
-  /** The issues Mission Control named, within the schema limits. When it named none, one issue with an empty path whose message is the reason code, so a reader can still say why. */
-  static issuesOf(props: {
-    reason: string;
-    issues: QuestionIssue[];
-  }): QuestionIssue[] {
-    const named =
-      props.issues.length > 0
-        ? props.issues
-        : [{ path: '', message: props.reason || 'refused' }];
-
-    return named.slice(0, maxIssues).map((issue) => ({
-      path: issue.path.slice(0, 500),
-      message: issue.message.slice(0, 500),
-    }));
   }
 }

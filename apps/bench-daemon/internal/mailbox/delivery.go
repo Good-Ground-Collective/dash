@@ -110,10 +110,13 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 // still gets 409 keeps its file, and the error is returned only after the last
 // envelope so the next pass tries the kept one again.
 func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
-	err := f.deliverBatch(ctx, batch)
+	err := f.deliverBatch(ctx, batch, ignored)
 	switch {
 	case dash.TooLarge(err):
 		if len(batch) == 1 {
+			if refuseErr := f.refuseQuestion(batch[0], "too-large", nil); refuseErr != nil {
+				return fmt.Errorf("tell the agent its question was refused: %w", refuseErr)
+			}
 			f.setAside(batch[0].path, err, ignored)
 			return nil
 		}
@@ -146,8 +149,12 @@ func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored m
 // in one request and deletes the files Dash answered for. A 409 means Dash
 // lacks content it was told it holds, so what was confirmed is forgotten and
 // asked for again on the next pass.
-func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) error {
+func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
 	batch, err := f.prepareContent(ctx, batch)
+	if err != nil {
+		return err
+	}
+	batch, err = f.refuseMissingArtifacts(batch, ignored)
 	if err != nil {
 		return err
 	}

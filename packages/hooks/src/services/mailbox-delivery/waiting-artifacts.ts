@@ -2,6 +2,8 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
+import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
+
 export interface WaitingEnvelope {
   file: string;
   envelope: unknown;
@@ -73,7 +75,7 @@ export class WaitingArtifacts {
   static missingIssues(
     entry: WaitingEnvelope,
     ids: readonly string[],
-  ): { path: string; message: string }[] {
+  ): QuestionIssue[] {
     return WaitingArtifacts.named(entry).flatMap((id, index) =>
       ids.includes(id)
         ? [
