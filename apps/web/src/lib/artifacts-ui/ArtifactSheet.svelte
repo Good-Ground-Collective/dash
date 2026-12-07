@@ -95,18 +95,12 @@
     comments.clearCommentFailure();
   });
 
-  async function postComment(body: string): Promise<boolean> {
-    const picked = commenting.pending;
-    if (picked === null) return false;
-    const taken = await comments.postPinned({
+  function postComment(body: string): Promise<boolean> {
+    return commenting.postPick({
+      comments,
       artifactId: artifact.artifactId,
-      version: picked.version,
-      variantKey: picked.variantKey,
       body,
-      anchor: picked.anchor,
     });
-    if (taken) commenting.cancelPick(picked);
-    return taken;
   }
 
   function onSelect(optionLabel: string): void {
