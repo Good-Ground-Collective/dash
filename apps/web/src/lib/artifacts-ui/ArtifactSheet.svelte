@@ -105,7 +105,7 @@
       body,
       anchor: picked.anchor,
     });
-    if (taken) commenting.cancel();
+    if (taken) commenting.cancelPick(picked);
     return taken;
   }
 

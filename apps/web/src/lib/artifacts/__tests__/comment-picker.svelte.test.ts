@@ -35,6 +35,26 @@ describe('CommentPickerSvelte picking', () => {
     expect(commenting.pickerOn).toBe(true);
   });
 
+  it('drops a pick on cancelPick only while it is still the pending one', () => {
+    const commenting = new CommentPickerSvelte();
+    commenting.turnOn();
+    commenting.pick(element);
+    const first = commenting.pending;
+    if (first === null) throw new Error('expected a pick');
+
+    commenting.cancel();
+    const newer = { ...element, variantKey: 'B' };
+    commenting.pick(newer);
+    commenting.cancelPick(first);
+
+    expect(commenting.pending).toEqual(newer);
+
+    const current = commenting.pending;
+    if (current === null) throw new Error('expected a pick');
+    commenting.cancelPick(current);
+    expect(commenting.pending).toBeNull();
+  });
+
   it('toggles picker mode, and turning it off drops the pick', () => {
     const commenting = new CommentPickerSvelte();
 

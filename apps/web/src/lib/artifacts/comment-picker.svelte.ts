@@ -80,6 +80,11 @@ export class CommentPickerSvelte {
     this.picked = null;
   }
 
+  /** Drops the picked element only while `element` is still it, so a comment that finishes posting after a newer pick leaves that pick alone. */
+  cancelPick(element: PickedElement): void {
+    if (this.picked === element) this.picked = null;
+  }
+
   /** Handles Escape, from the keyboard or relayed by a frame: it closes the composer first, then ends picker mode. Returns whether it had something to end. */
   escape(): boolean {
     if (this.picked !== null) {

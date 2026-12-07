@@ -47,6 +47,8 @@ export class StudioCommentsSvelte {
   private staleThrough = 0;
   /** Posted notes, each with the last read that may have begun before it posted. A read no later than that may still lack the note, so the note is kept beside it. */
   private posted: { comment: ArtifactComment; through: number }[] = [];
+  /** Resolved comments, each with the last read that may have begun before the resolve finished. A read no later than that may still list the comment open, so it is shown resolved. */
+  private resolved: { comment: ArtifactComment; through: number }[] = [];
 
   constructor(props: StudioCommentsSvelteProps) {
     const valid = studioCommentsSveltePropsSchema.parse(props);
@@ -107,7 +109,7 @@ export class StudioCommentsSvelte {
     });
   }
 
-  /** Reads every artifact's comments again. A list that was asked for before a later refresh, or before a note that has since posted, is dropped, so it cannot bring back an older list. A list asked for while a note was posting is kept, with the note added if the list does not have it yet. */
+  /** Reads every artifact's comments again. A list that was asked for before a later refresh, or before a note that has since posted, is dropped, so it cannot bring back an older list. A list asked for while a note was posting or a comment was being resolved is kept, with the note added if the list does not have it yet and the comment shown resolved. */
   async refresh(): Promise<void> {
     const request = ++this.latestRequest;
     try {
@@ -161,8 +163,13 @@ export class StudioCommentsSvelte {
       props.commentId,
     );
     try {
+      const startedAt = this.latestRequest;
       const resolved = await this.writes.resolve(props);
-      this.staleThrough = Math.max(this.staleThrough, this.latestRequest);
+      this.staleThrough = Math.max(this.staleThrough, startedAt);
+      this.resolved = [
+        ...this.resolved.filter(({ comment }) => comment.id !== resolved.id),
+        { comment: resolved, through: this.latestRequest },
+      ];
       this.held = (this.held ?? []).map((comment) =>
         comment.id === resolved.id ? resolved : comment,
       );
@@ -221,7 +228,15 @@ export class StudioCommentsSvelte {
     listed: readonly ArtifactComment[];
     request: number;
   }): readonly ArtifactComment[] {
-    const { listed, request } = props;
+    this.resolved = this.resolved.filter(
+      ({ through }) => props.request <= through,
+    );
+    const listed = props.listed.map(
+      (comment) =>
+        this.resolved.find((entry) => entry.comment.id === comment.id)
+          ?.comment ?? comment,
+    );
+    const { request } = props;
     this.posted = this.posted.filter(
       ({ comment, through }) =>
         request <= through && !listed.some(({ id }) => id === comment.id),

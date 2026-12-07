@@ -295,34 +295,29 @@ describe('StudioCommentsSvelte resolving in flight', () => {
 
 describe('StudioCommentsSvelte reads during a resolve', () => {
   it('keeps a comment resolved when a read that began during the resolve returns it open afterwards', async () => {
-    let releaseRead: (list: ArtifactComment[]) => void = () => undefined;
-    let releaseResolve: (comment: ArtifactComment) => void = () => undefined;
+    const read = Promise.withResolvers<ArtifactComment[]>();
+    const write = Promise.withResolvers<ArtifactComment>();
     const comments = new StudioCommentsSvelte({
       initial: [first],
       artifactIds: [artifactId],
-      reads: {
-        list: () =>
-          new Promise<ArtifactComment[]>((resolve) => {
-            releaseRead = resolve;
-          }),
-      },
+      reads: { list: () => read.promise },
       writes: {
         ...new FakeCommentsBackend().writes,
-        resolve: () =>
-          new Promise<ArtifactComment>((resolve) => {
-            releaseResolve = resolve;
-          }),
+        resolve: () => write.promise,
       },
     });
 
     const resolving = comments.resolve({ artifactId, commentId: first.id });
     const reading = comments.refresh();
-    releaseResolve({ ...first, status: 'resolved' });
+    write.resolve({ ...first, status: 'resolved' });
     await resolving;
-    releaseRead([first]);
+    read.resolve([first, second]);
     await reading;
 
-    expect(comments.comments?.[0]?.status).toBe('resolved');
+    expect(comments.comments).toEqual([
+      { ...first, status: 'resolved' },
+      second,
+    ]);
   });
 
   it('tracks a resolve while it is in flight, refuses a second, and remembers a failure', async () => {
