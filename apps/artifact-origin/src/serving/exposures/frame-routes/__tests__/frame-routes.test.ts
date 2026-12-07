@@ -148,6 +148,30 @@ describe('GET /v/:versionId/:variantKey for a Markdown variant', () => {
   });
 });
 
+describe('GET /v/:versionId/:variantKey for a document variant', () => {
+  it('writes a reading page whose blocks carry their source lines', async () => {
+    const response = await app.inject({
+      url: `/v/${ServingFixtures.DOCUMENT_VERSION_ID}/doc`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain(
+      '<main class="dash-prose dash-reading"><h1 id="plan" data-source-lines="1-1">Plan</h1>',
+    );
+    expect(response.body).toContain('<p data-source-lines="3-3">First');
+    expect(response.body).toContain('<table data-source-lines="5-7">');
+  });
+
+  it('leaves a Markdown variant of a markdown artifact without source lines', async () => {
+    const response = await app.inject({
+      url: ServingFixtures.frameUrl('notes'),
+    });
+
+    expect(response.body).not.toContain('data-source-lines');
+    expect(response.body).not.toContain('dash-reading');
+  });
+});
+
 describe('GET /v/:versionId/:variantKey for a Mermaid variant', () => {
   it('puts the escaped diagram source in a page with Mermaid inlined ahead of the runtime', async () => {
     const response = await app.inject({

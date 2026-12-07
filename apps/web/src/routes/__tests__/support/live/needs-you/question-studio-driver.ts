@@ -83,6 +83,11 @@ export class QuestionStudioDriver {
     );
   }
 
+  /** The frame of the `document` the `studio-document` scenario shows. */
+  documentFrame(): ReturnType<Page['frameLocator']> {
+    return this.page.frameLocator('iframe[title="Rollout notes, Plan"]');
+  }
+
   option(name: RegExp | string): ReturnType<Page['getByRole']> {
     return this.rail().getByRole('button', { name });
   }
@@ -164,7 +169,7 @@ export class QuestionStudioDriver {
   async open(
     props: {
       size?: { width: number; height: number };
-      scenario?: 'studio' | 'studio-two' | 'studio-single';
+      scenario?: 'studio' | 'studio-two' | 'studio-single' | 'studio-document';
       query?: string;
     } = {},
   ): Promise<void> {

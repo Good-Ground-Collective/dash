@@ -73,22 +73,24 @@
           {/each}
         </div>
       {/if}
-      <div
-        class="segmented"
-        role="group"
-        aria-label={StudioWording.WIDTH_LABEL}
-      >
-        {#each model.widths as option (option.width)}
-          <button
-            type="button"
-            aria-pressed={model.width === option.width}
-            disabled={!option.enabled}
-            onclick={() => onwidth(option.width)}
-          >
-            {option.label}
-          </button>
-        {/each}
-      </div>
+      {#if model.widths.length > 0}
+        <div
+          class="segmented"
+          role="group"
+          aria-label={StudioWording.WIDTH_LABEL}
+        >
+          {#each model.widths as option (option.width)}
+            <button
+              type="button"
+              aria-pressed={model.width === option.width}
+              disabled={!option.enabled}
+              onclick={() => onwidth(option.width)}
+            >
+              {option.label}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <StudioVersionMenu
         label={model.versionLabel}
         versions={model.versions}

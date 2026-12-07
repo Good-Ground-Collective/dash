@@ -143,6 +143,47 @@ test('a single variant is reviewed directly: no variant label, no comparison con
   expect(frame.width).toBeGreaterThan(stage.width * 0.8);
 });
 
+test('a document opens as a reading page: no width toggle, no variant label, wide blocks scroll in their box', async () => {
+  await studio.open({ scenario: 'studio-document' });
+
+  const iframe = page.locator('iframe[title="Rollout notes, Plan"]');
+  await expect(iframe).toBeVisible();
+  const document = studio.documentFrame();
+  await expect(
+    document.getByRole('heading', { name: 'Rollout notes' }),
+  ).toBeVisible();
+  const bar = studio.topBar();
+  for (const name of ['Compact', 'Wide', 'Compare']) {
+    await expect(bar.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+  await expect(bar.getByRole('group', { name: 'Width' })).toHaveCount(0);
+  await expect(studio.column('A')).toHaveCount(0);
+  await expect(page.locator('[data-part="studio-frame"]')).not.toContainText(
+    'A · ',
+  );
+
+  const column = await document.locator('main.dash-reading').boundingBox();
+  const frame = await iframe.boundingBox();
+  if (column === null || frame === null) {
+    throw new Error('The reading column and the frame need bounding boxes.');
+  }
+  expect(frame.width).toBeGreaterThan(900);
+  expect(column.width).toBeLessThanOrEqual(44 * 16 + 1);
+  expect(column.x).toBeGreaterThan(0);
+
+  await expect(
+    document.locator('p[data-source-lines]').first(),
+  ).toHaveAttribute('data-source-lines', '3-3');
+  for (const selector of ['table', 'pre']) {
+    const box = document.locator(selector).first();
+    const { scroll, client } = await box.evaluate((element) => ({
+      scroll: element.scrollWidth,
+      client: element.clientWidth,
+    }));
+    expect(scroll).toBeGreaterThanOrEqual(client);
+  }
+});
+
 test('an older version loads in every frame and marks the view, and the newest comes back', async () => {
   await studio.open();
   await studio.expectFrames();

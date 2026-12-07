@@ -53,16 +53,28 @@ export class KitFrameWrapper implements FrameWrapper {
 
   markdown(props: { markdown: string; frame: FrameQuery }): string {
     const rendered = this.markdownRenderer.render({ markdown: props.markdown });
-    return this.document({
+    return this.page({
       frame: props.frame,
       body: `<main class="dash-prose">${rendered.html}</main>`,
       withDiagrams: rendered.hasDiagrams,
     });
   }
 
+  document(props: { markdown: string; frame: FrameQuery }): string {
+    const rendered = this.markdownRenderer.render({
+      markdown: props.markdown,
+      sourceLines: true,
+    });
+    return this.page({
+      frame: props.frame,
+      body: `<main class="dash-prose dash-reading">${rendered.html}</main>`,
+      withDiagrams: rendered.hasDiagrams,
+    });
+  }
+
   mermaid(props: { diagram: string; frame: FrameQuery }): string {
     const source = KitFrameWrapper.escapeText(props.diagram);
-    return this.document({
+    return this.page({
       frame: props.frame,
       body: `<main class="dash-prose dash-diagram-page"><figure class="dash-diagram"><pre class="mermaid">${source}</pre></figure></main>`,
       withDiagrams: true,
@@ -85,7 +97,7 @@ export class KitFrameWrapper implements FrameWrapper {
     ].join('');
   }
 
-  private document(props: {
+  private page(props: {
     frame: FrameQuery;
     body: string;
     withDiagrams: boolean;

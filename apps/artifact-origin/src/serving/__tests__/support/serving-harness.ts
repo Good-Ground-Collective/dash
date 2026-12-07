@@ -16,6 +16,7 @@ export class ServingFixtures {
   static readonly WEB_ORIGIN = 'https://dash.example.test';
   static readonly KIT_CSS = "[data-theme='disciplined'] { --ink: #111; }";
   static readonly VERSION_ID = '30000000-0000-4000-8000-000000000001';
+  static readonly DOCUMENT_VERSION_ID = '30000000-0000-4000-8000-000000000002';
   static readonly THUMBNAIL_SHA = 'c'.repeat(64);
   static readonly HTML =
     '<!doctype html><html lang="en"><head><title>Login</title><style>body{color:red}</style></head><body><h1>Sign in</h1></body></html>';
@@ -26,6 +27,8 @@ export class ServingFixtures {
     '# Notes\n\n<script>alert(1)</script>\n\n| a | b |\n|---|---|\n| 1 | 2 |\n';
   static readonly MARKDOWN_WITH_DIAGRAM =
     '# Flow\n\n```mermaid\ngraph TD\n  A --> B\n```\n';
+  static readonly DOCUMENT =
+    '# Plan\n\nFirst paragraph.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n';
   static readonly MERMAID = 'graph TD\n  A["<b>Start</b>"] --> B\n';
 
   /** The path that asks for `variantKey` of `VERSION_ID`, with `query` after it. */
@@ -75,6 +78,13 @@ export class ServingHarness {
         ServingFixtures.variant('diagram', 'text/vnd.mermaid', 'owner/mermaid'),
         ServingFixtures.variant('gone', 'text/html', 'owner/missing'),
       ],
+    });
+
+    bytes.put('owner/doc', new TextEncoder().encode(ServingFixtures.DOCUMENT));
+    versions.add({
+      versionId: ServingFixtures.DOCUMENT_VERSION_ID,
+      kind: 'document',
+      variants: [ServingFixtures.variant('doc', 'text/markdown', 'owner/doc')],
     });
 
     return new ServingModule({

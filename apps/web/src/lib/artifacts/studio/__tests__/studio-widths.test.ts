@@ -93,3 +93,31 @@ describe('StudioWidths as StudioViewModel applies them across versions', () => {
     expect(at(null)).toBe('compact');
   });
 });
+
+describe('StudioWidths for a document', () => {
+  const reading: NeedsYouAskArtifact = {
+    ...base,
+    kind: 'document',
+    widths: ['wide'],
+  };
+
+  it('offers no width to choose, whatever the artifact declares', () => {
+    expect(StudioWidths.reads(reading)).toBe(true);
+    expect(StudioWidths.reads(base)).toBe(false);
+    expect(StudioWidths.options(reading)).toEqual([]);
+  });
+
+  it('fills the stage in Studio: Wide with no pixel width, even when Compact is asked', () => {
+    const model = StudioViewModel.of({
+      ask,
+      artifact: reading,
+      view: StudioViewModel.COMPARE,
+      width: 'compact',
+      viewing: null,
+    });
+
+    expect(model.widths).toEqual([]);
+    expect(model.width).toBe('wide');
+    expect(model.frames.every(({ pixels }) => pixels === null)).toBe(true);
+  });
+});

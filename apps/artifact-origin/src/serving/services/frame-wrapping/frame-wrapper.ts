@@ -6,6 +6,8 @@ export interface FrameWrapper {
   html(props: { html: string; frame: FrameQuery }): string;
   /** A page that shows the Markdown as a document in the kit's prose styles, with any fenced `mermaid` block drawn as a diagram. Raw HTML in the Markdown stays text. */
   markdown(props: { markdown: string; frame: FrameQuery }): string;
+  /** A reading page for a `document` artifact: the Markdown in the kit's prose styles, each block carrying its source line range as `data-source-lines`. */
+  document(props: { markdown: string; frame: FrameQuery }): string;
   /** A page that draws the Mermaid diagram in the frame's theme and mode. */
   mermaid(props: { diagram: string; frame: FrameQuery }): string;
   /** A minimal page that shows the image at its natural size. */
