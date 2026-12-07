@@ -81,3 +81,15 @@ describe('StudioWording', () => {
     ).toBe('v3 · Whole artifact');
   });
 });
+
+describe('StudioWording.frameTitle', () => {
+  it('titles a frame with its key among several variants and by label alone when single', () => {
+    const variant = { key: 'A', label: 'Dense table' };
+    expect(StudioWording.frameTitle(variant, { single: false })).toBe(
+      'A · Dense table',
+    );
+    expect(StudioWording.frameTitle(variant, { single: true })).toBe(
+      'Dense table',
+    );
+  });
+});
