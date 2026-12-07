@@ -65,6 +65,20 @@ describe('CommentPickerSvelte picking', () => {
   });
 });
 
+describe('CommentPickerSvelte Escape from a frame', () => {
+  it('ends picker mode and the composer together, as the frame has ended its own picker', () => {
+    const commenting = new CommentPickerSvelte();
+    commenting.turnOn();
+    commenting.pick(element);
+
+    expect(commenting.escapeFromFrame()).toBe(true);
+    expect(commenting.pending).toBeNull();
+    expect(commenting.pickerOn).toBe(false);
+
+    expect(commenting.escapeFromFrame()).toBe(false);
+  });
+});
+
 describe('CommentPickerSvelte pin reports', () => {
   it('lists the comments any frame could not attach, and forgets a frame that reloaded', () => {
     const commenting = new CommentPickerSvelte();

@@ -43,6 +43,23 @@ test('Escape turns picker mode off, from the page and from inside a frame', asyn
   await expect(studio.pickerBar()).toHaveCount(0);
 });
 
+test('Escape inside a frame with the composer open leaves the Comment control and the frame in agreement', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  await studio.commentButton().click();
+  await studio.frame('A').locator('#markup').click();
+  await expect(studio.composer()).toBeVisible();
+
+  await studio.iframe('A').focus();
+  await page.keyboard.press('Escape');
+
+  await expect(studio.composer()).toHaveCount(0);
+  await expect(studio.commentButton()).toHaveAttribute('aria-pressed', 'false');
+  await expect(studio.pickerBar()).toHaveCount(0);
+  await studio.frame('A').locator('#markup').click();
+  await expect(studio.composer()).toHaveCount(0);
+});
+
 test('picker mode is on in every visible frame', async () => {
   await studio.open();
   await studio.expectFrames();
@@ -224,7 +241,7 @@ test('a comment made elsewhere appears in the rail without a reload', async () =
   await expect(studio.rail()).toContainText('Seen from the phone');
 });
 
-test('a failed post says so and keeps the composer', async () => {
+test('a failed post says so and keeps the composer, and the next pick starts without it', async () => {
   await studio.open();
   await studio.expectFrames();
   await studio.commentButton().click();
@@ -237,6 +254,12 @@ test('a failed post says so and keeps the composer', async () => {
   await expect(studio.composer()).toContainText(
     'The comment could not be sent. Try again.',
   );
+
+  await studio.composer().getByRole('button', { name: 'Cancel' }).click();
+  await studio.frame('B').locator('#markup').click();
+
+  await expect(studio.composer()).toBeVisible();
+  await expect(studio.composer().getByRole('alert')).toHaveCount(0);
 });
 
 test('a failed note does not show in the composer, and a failed comment does not show in the note field', async () => {

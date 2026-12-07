@@ -93,6 +93,13 @@ export class CommentPickerSvelte {
     return false;
   }
 
+  /** Handles Escape relayed by a frame. A frame with its picker on ends it on Escape itself, so this ends picker mode and any pending pick to keep Dash's control in step with the frame. Returns whether it had something to end. */
+  escapeFromFrame(): boolean {
+    const had = this.active;
+    this.turnOff();
+    return had;
+  }
+
   /** Records what the frame of `variantKey` reported after it was sent its pins, replacing its earlier report. */
   report(props: { variantKey: string; report: PinReport }): void {
     this.reports = new Map(this.reports).set(props.variantKey, props.report);

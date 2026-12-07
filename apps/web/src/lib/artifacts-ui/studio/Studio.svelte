@@ -135,6 +135,11 @@
     );
   }
 
+  $effect(() => {
+    void commenting.pending;
+    comments.clearCommentFailure();
+  });
+
   async function postComment(body: string): Promise<boolean> {
     const picked = commenting.pending;
     if (picked === null || artifact === null) return false;

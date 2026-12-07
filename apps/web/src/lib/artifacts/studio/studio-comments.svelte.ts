@@ -86,6 +86,11 @@ export class StudioCommentsSvelte {
     return this.resolveFailedIds;
   }
 
+  /** Forgets that the last pinned comment failed, as a new pick or a cancelled composer starts over. */
+  clearCommentFailure(): void {
+    this.commentRefused = false;
+  }
+
   /** Whether a comment change on `artifactId` is Studio's to show. */
   follows(artifactId: string): boolean {
     return this.artifactIds.includes(artifactId);
@@ -155,10 +160,9 @@ export class StudioCommentsSvelte {
       this.resolveFailedIds,
       props.commentId,
     );
-    const startedAt = this.latestRequest;
     try {
       const resolved = await this.writes.resolve(props);
-      this.staleThrough = Math.max(this.staleThrough, startedAt);
+      this.staleThrough = Math.max(this.staleThrough, this.latestRequest);
       this.held = (this.held ?? []).map((comment) =>
         comment.id === resolved.id ? resolved : comment,
       );

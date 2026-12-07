@@ -145,7 +145,7 @@
                   onpinsresolved={(report) =>
                     commenting.report({ variantKey: frame.variantKey, report })}
                   onpin={(number) => commenting.focusThread(number)}
-                  onescape={() => commenting.escape()}
+                  onescape={() => commenting.escapeFromFrame()}
                 />
               {/key}
             {/if}

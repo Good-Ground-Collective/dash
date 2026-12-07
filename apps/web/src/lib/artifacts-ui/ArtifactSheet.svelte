@@ -90,6 +90,11 @@
     if (apply()) proposal = kind;
   }
 
+  $effect(() => {
+    void commenting.pending;
+    comments.clearCommentFailure();
+  });
+
   async function postComment(body: string): Promise<boolean> {
     const picked = commenting.pending;
     if (picked === null) return false;
@@ -220,7 +225,7 @@
             onselect={onSelect}
             oncomment={onComment}
             onescape={() => {
-              if (!commenting.escape()) onClose();
+              if (!commenting.escapeFromFrame()) onClose();
             }}
           />
 

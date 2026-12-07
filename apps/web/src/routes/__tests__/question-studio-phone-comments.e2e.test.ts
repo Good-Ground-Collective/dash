@@ -95,6 +95,23 @@ test('Cancel closes the composer and keeps tap-to-select on', async () => {
   );
 });
 
+test('a failed comment does not carry into the composer of the next tap', async () => {
+  await studio.open({ size: phone });
+  await studio.phoneCommentToggle().tap();
+  await studio.post('artifacts/__stub/fail');
+  await page.frameLocator('iframe').locator('#markup').tap();
+  const composer = studio.phoneComposer();
+  await composer.getByRole('textbox').fill('Will fail.');
+  await composer.getByRole('button', { name: 'Comment' }).tap();
+  await expect(composer.getByRole('alert')).toBeVisible();
+
+  await composer.getByRole('button', { name: 'Cancel' }).tap();
+  await page.frameLocator('iframe').locator('#markup').tap();
+
+  await expect(studio.phoneComposer()).toBeVisible();
+  await expect(studio.phoneComposer().getByRole('alert')).toHaveCount(0);
+});
+
 test('a comment made on the phone shows live in Studio with its pin', async () => {
   await studio.open({ size: phone });
   await studio.phoneCommentToggle().tap();
