@@ -101,6 +101,7 @@ export default defineConfig({
         '**/question-studio*.e2e.test.ts',
         '**/agents.e2e.test.ts',
         '**/agents-waiting.e2e.test.ts',
+        '**/agents-subagent-order.e2e.test.ts',
         '**/since-yesterday.e2e.test.ts',
         '**/watched-checks.e2e.test.ts',
         '**/bench-settings.e2e.test.ts',
