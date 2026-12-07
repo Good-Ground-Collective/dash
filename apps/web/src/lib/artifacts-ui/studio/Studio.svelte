@@ -81,6 +81,7 @@
     StudioThreads.of({
       comments: comments.comments ?? [],
       artifactId: artifact?.artifactId ?? '',
+      variants: artifact?.variants ?? [],
       agent,
       shownVersion: model?.shownVersion ?? artifact?.version ?? 0,
       detached: commenting.detached,

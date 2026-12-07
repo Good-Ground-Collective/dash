@@ -83,6 +83,7 @@
           {locked}
           struck={closing?.nobodyWaiting === true}
           artifacts={card.ask.artifacts ?? []}
+          hideSingleKey
         />
       {/each}
       <div role="status">

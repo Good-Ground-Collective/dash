@@ -22,12 +22,18 @@ class Samples {
 }
 
 const { comment } = Samples;
+const two = [
+  { key: 'A', label: 'Dense table' },
+  { key: 'B', label: 'Grouped' },
+];
+const one = [{ key: 'A', label: 'Dense table' }];
 
 describe('StudioThreads', () => {
   it('lists a general note as sent to the agent, with what to expect next', () => {
     const [thread] = StudioThreads.of({
       comments: [comment({})],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 3,
       detached: new Set<number>(),
@@ -59,6 +65,7 @@ describe('StudioThreads', () => {
         }),
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 3,
       detached: new Set<number>(),
@@ -84,6 +91,7 @@ describe('StudioThreads filtering', () => {
         }),
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 3,
       detached: new Set<number>(),
@@ -108,6 +116,7 @@ describe('StudioThreads progress', () => {
         }),
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 3,
       detached: new Set<number>(),
@@ -134,6 +143,7 @@ describe('StudioThreads order', () => {
         comment({}),
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 3,
       detached: new Set<number>(),
@@ -159,6 +169,7 @@ describe('StudioThreads detached comments', () => {
         }),
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 4,
       detached: new Set([1]),
@@ -189,6 +200,7 @@ describe('StudioThreads detached comments', () => {
         }),
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 4,
       detached: new Set([1, 2]),
@@ -213,6 +225,7 @@ describe('StudioThreads See vN', () => {
         }),
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
       agent: 'juniper',
       shownVersion: 3,
       detached: new Set<number>(),
@@ -220,5 +233,33 @@ describe('StudioThreads See vN', () => {
 
     expect(addressed?.seeVersion).toBe(3);
     expect(resolved?.seeVersion).toBeNull();
+  });
+});
+
+describe('StudioThreads single variant', () => {
+  it('labels a thread by the only variant, without its letter', () => {
+    const [thread] = StudioThreads.of({
+      comments: [comment({ variantKey: 'A' })],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: one,
+      agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
+    });
+
+    expect(thread?.where).toBe('Dense table');
+  });
+
+  it('keeps the letter for a stored comment on a variant that is gone', () => {
+    const [thread] = StudioThreads.of({
+      comments: [comment({ variantKey: 'B' })],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: one,
+      agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
+    });
+
+    expect(thread?.where).toBe('Variant B');
   });
 });

@@ -16,6 +16,7 @@
     locked,
     struck,
     artifacts = [],
+    hideSingleKey = false,
   }: {
     question: NeedsYouAskQuestion;
     /** Where the question sits in the ask, which the draft keeps its answer under. */
@@ -26,6 +27,8 @@
     /** Whether nobody is waiting on the question any more. */
     struck: boolean;
     artifacts?: readonly NeedsYouAskArtifact[];
+    /** Whether an option of an artifact with one variant leaves out the variant's key, as Studio reviews it directly. A card keeps the key. */
+    hideSingleKey?: boolean;
   } = $props();
 
   const keyedOptions = 4;
@@ -66,7 +69,10 @@
   <div class="answers" data-preview={preview !== null}>
     <ul class="options" data-multi={question.multiSelect} data-quick={quick}>
       {#each question.options as option, optionIndex (optionIndex)}
-        {@const variantKey = ArtifactsWording.optionKey({ option, artifacts })}
+        {@const keyed = { option, artifacts }}
+        {@const variantKey = hideSingleKey
+          ? ArtifactsWording.comparedOptionKey(keyed)
+          : ArtifactsWording.optionKey(keyed)}
         <li
           class="option"
           data-recommended={option.label === question.recommended}
