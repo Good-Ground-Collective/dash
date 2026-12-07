@@ -171,8 +171,12 @@ export class ServiceAccountKindChangeError extends APIError {
   constructor(props: { from: string; to: string }) {
     super('BAD_REQUEST', {
       code: 'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
-      message: `A ${props.from} account can't become a ${props.to} account. Only a bench can become a service. Create a new account instead.`,
+      message: `${ServiceAccountKindChangeError.withArticle(props.from)} account can't become ${ServiceAccountKindChangeError.withArticle(props.to).toLowerCase()} account. Only a bench can become a service. Create a new account instead.`,
     });
+  }
+
+  private static withArticle(kind: string): string {
+    return `${/^[aeiou]/iu.test(kind) ? 'An' : 'A'} ${kind}`;
   }
 }
 

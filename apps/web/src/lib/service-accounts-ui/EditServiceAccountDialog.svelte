@@ -33,6 +33,16 @@
   let scopes = $state<string[]>([]);
   let becomesService = $state(false);
 
+  /** What infrastructure starts with: it reports nothing, so no heartbeats or telemetry. */
+  const serviceScopes: readonly SelectableApiKeyScope[] = ['artifact:serve'];
+
+  const chooseService = (checked: boolean): void => {
+    becomesService = checked;
+    scopes = [
+      ...(checked || account === null ? serviceScopes : account.scopes),
+    ];
+  };
+
   let chosenScopes: SelectableApiKeyScope[] = $derived(
     selectableApiKeyScopeSchema.options.filter((scope) =>
       scopes.includes(scope),
@@ -92,6 +102,21 @@
           </Dialog.Description>
 
           <form class="auth-form" onsubmit={submit}>
+            {#if account !== null}
+              <dl class="kind">
+                <dt>Kind</dt>
+                <dd>
+                  {serviceAccountWording.kindLabel(
+                    becomesService ? 'service' : account.kind,
+                  )}
+                  {#if !becomesService && serviceAccountWording.identifier(account) !== null}
+                    <span class="muted">
+                      · {serviceAccountWording.identifier(account)}
+                    </span>
+                  {/if}
+                </dd>
+              </dl>
+            {/if}
             <div class="auth-field">
               <label for="edit-account-name">Name</label>
               <input
@@ -116,7 +141,10 @@
 
             {#if account?.kind === 'bench'}
               <label class="convert">
-                <Checkbox.Root bind:checked={becomesService}>
+                <Checkbox.Root
+                  checked={becomesService}
+                  onCheckedChange={chooseService}
+                >
                   {#snippet child({ props: boxProps, checked })}
                     <button
                       {...boxProps}
@@ -148,12 +176,6 @@
                   </span>
                 </span>
               </label>
-            {/if}
-
-            {#if account !== null}
-              <p class="muted kind-note">
-                {serviceAccountWording.identity(account)}
-              </p>
             {/if}
 
             {#if error}
@@ -221,8 +243,19 @@
     color: var(--ink-muted);
   }
 
-  .kind-note {
-    font-size: var(--font-size-xs);
+  .kind {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .kind dt {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .kind dd {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .convert {

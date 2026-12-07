@@ -265,9 +265,17 @@ test('a bench made a service leaves the benches and keeps its key', async () => 
   await page.goto('/settings/service-accounts');
   await page.getByRole('button', { name: 'Edit Studio Mac' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit service account' });
-  await dialog
-    .getByRole('checkbox', { name: /Make this a service account/u })
-    .click();
+  await expect(dialog.getByText('Kind', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Bench · studio-mac')).toBeVisible();
+  const convert = dialog.getByRole('checkbox', { name: /Make this a serv/u });
+  const scope = (name: RegExp) => dialog.getByRole('checkbox', { name });
+  await convert.click();
+  await expect(scope(/Artifact serving/u)).toBeChecked();
+  await expect(scope(/Heartbeats/u)).not.toBeChecked();
+  await expect(scope(/Telemetry/u)).not.toBeChecked();
+  await convert.click();
+  await expect(scope(/Heartbeats/u)).toBeChecked();
+  await convert.click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
 
   await expect(dialog).toBeHidden();
@@ -321,8 +329,8 @@ test('a stale session confirms with a passkey, then issues the key with the acco
   await expect(page.getByLabel('API key')).toHaveValue(/^dash_dev_/u);
   await page.getByRole('button', { name: 'I’ve stored it' }).click();
   const keys = page.getByRole('list', { name: 'Keys for Studio Mac' });
-  await expect(keys.getByText('Heartbeats')).toBeVisible();
-  await expect(keys.getByText('Telemetry')).toBeVisible();
+  await expect(keys.getByText('Artifact serving').first()).toBeVisible();
+  await expect(keys.getByText('Heartbeats')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Confirm with a passkey' }),
   ).toBeHidden();

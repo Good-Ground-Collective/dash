@@ -8,6 +8,11 @@ import { ServiceAccountKindChangeError } from '#src/auth/errors.ts';
 import type { ServicePrincipalChange } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { ServiceAccountKinds } from '#src/auth/services/service-accounts/service-account-kinds.ts';
 
+const benchOnlyScopes: ReadonlySet<ApiKeyScope> = new Set([
+  'heartbeat:write',
+  'telemetry:write',
+]);
+
 /** What an owner's edit does to a stored account. */
 export class ServiceAccountEdits {
   /** The stored account after the edit. Throws `ServiceAccountKindChangeError` for any kind change other than a bench becoming a service. */
@@ -43,7 +48,7 @@ export class ServiceAccountEdits {
     throw new ServiceAccountKindChangeError({ from, to: props.to });
   }
 
-  /** The chosen scopes plus the ones only a bench pairing can grant, which the form can't offer and so mustn't drop. A service has no bench to pair, so it keeps none. */
+  /** The chosen scopes plus the ones only a bench pairing can grant, which the form can't offer and so mustn't drop. A service has no bench to pair, so it keeps none, and it can't report heartbeats or telemetry, so it drops those too. */
   private static scopes(props: {
     principal: ServicePrincipal;
     input: { scopes: ApiKeyScope[] };
@@ -54,6 +59,9 @@ export class ServiceAccountEdits {
       : props.principal.scopes.filter(
           (scope) => pairingOnlyScopeSchema.safeParse(scope).success,
         );
-    return [...new Set([...props.input.scopes, ...pairingOnly])];
+    const chosen = props.becomesService
+      ? props.input.scopes.filter((scope) => !benchOnlyScopes.has(scope))
+      : props.input.scopes;
+    return [...new Set([...chosen, ...pairingOnly])];
   }
 }

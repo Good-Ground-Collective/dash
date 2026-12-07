@@ -278,7 +278,9 @@ describe('turning a bench into a service', () => {
       id: created.serviceAccount.id,
       scopes: ['heartbeat:write', 'bench:harness-update'],
     });
-    const changes = { scopes: ['heartbeat:write' as const] };
+    const changes = {
+      scopes: ['heartbeat:write' as const, 'artifact:serve' as const],
+    };
 
     const edited = await owner.edit({ created, changes });
     const converted = await owner.edit({
@@ -293,10 +295,11 @@ describe('turning a bench into a service', () => {
 
     expect((await owner.accountIn(edited)).scopes).toEqual([
       'heartbeat:write',
+      'artifact:serve',
       'bench:harness-update',
     ]);
     expect((await owner.accountIn(converted)).scopes).toEqual([
-      'heartbeat:write',
+      'artifact:serve',
     ]);
     expect(reused.status).toBe(200);
   });
@@ -327,7 +330,9 @@ describe('kind changes other than a bench becoming a service', () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({
         code: 'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
-        message: expect.stringContaining(`A ${from} account can't become`),
+        message: expect.stringContaining(
+          `${from === 'agent' ? 'An' : 'A'} ${from} account can't become a ${to} account`,
+        ),
       });
     },
   );
