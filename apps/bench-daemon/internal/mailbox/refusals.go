@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 	"unicode/utf16"
 
@@ -23,12 +26,16 @@ const (
 
 // refuseQuestion tells the agent waiting on an agent.question that Dash refused
 // it, by writing a refused agent.answer to the question's answer file in its
-// session's inbox, so the wait ends instead of running to its timeout. It does
-// nothing for the reason id-in-use, which Dash gives when another key holds
-// the question's id and so can be given for a question that is open in Needs
-// you after the relay and the daemon took over from each other, for any other envelope, a question whose id is not a UUID, or one
-// whose session id an agent.answer cannot carry, and it never replaces an
-// answer that is already there.
+// session's inbox, so the wait ends instead of running to its timeout.
+//
+// It writes nothing for the reason id-in-use. Dash gives that reason when
+// another key holds the question's id, which also happens for a question that
+// is open in Needs you after the relay and the daemon took over from each
+// other, and that agent must keep waiting.
+//
+// It also writes nothing for an envelope that is not an agent.question, a
+// question whose id is not a UUID, or one whose session id an agent.answer
+// cannot carry, and it never replaces an answer that is already there.
 func (f *Forwarder) refuseQuestion(file envelopeFile, reason string, issues []dash.HeartbeatIssue) error {
 	var question struct {
 		Kind    string `json:"kind"`
@@ -118,6 +125,35 @@ var errArtifactNeverArrives = errors.New("names an artifact that will never arri
 
 func rejectedKey(session, artifactID string) string { return session + "\x00" + artifactID }
 
+// forgetRejected forgets a rejected artifact once the agent has published it
+// again and Dash has taken the new version.
+func (f *Forwarder) forgetRejected(session, artifactID string) {
+	delete(f.rejected, rejectedKey(session, artifactID))
+}
+
+// artifactWaiting is true when an agent.artifact for the artifact is waiting in
+// the session's outbox, since it may be a corrected version that will arrive.
+func (f *Forwarder) artifactWaiting(session, artifactID string) bool {
+	entries, err := os.ReadDir(filepath.Join(session, "outbox"))
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(session, "outbox", name))
+		if err != nil {
+			continue
+		}
+		if artifact, ok := readArtifact(raw); ok && artifact.artifactID == artifactID {
+			return true
+		}
+	}
+	return false
+}
+
 // noteRejected remembers that an artifact was rejected locally and deleted.
 func (f *Forwarder) noteRejected(session, artifactID string) {
 	if f.rejected == nil {
@@ -131,10 +167,11 @@ func (f *Forwarder) noteRejected(session, artifactID string) {
 // and Dash would answer 409 for the question on every pass. Each is answered
 // in its session's inbox as refused, with an issue at the path that names the
 // artifact, and only then set aside, so a refusal that cannot be written
-// leaves the file to be tried again. It answers the files still to send.
-func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[string]struct{}) ([]envelopeFile, error) {
+// leaves the file in the outbox to be tried again on the next pass, without
+// holding up the rest. It answers the files still to send.
+func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[string]struct{}) []envelopeFile {
 	if len(f.rejected) == 0 {
-		return batch, nil
+		return batch
 	}
 
 	var kept []envelopeFile
@@ -154,7 +191,8 @@ func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[str
 
 		var issues []dash.HeartbeatIssue
 		for i, named := range question.Payload.Artifacts {
-			if _, gone := f.rejected[rejectedKey(sessionOf(file.path), named.ArtifactID)]; gone {
+			_, gone := f.rejected[rejectedKey(sessionOf(file.path), named.ArtifactID)]
+			if gone && !f.artifactWaiting(sessionOf(file.path), named.ArtifactID) {
 				issues = append(issues, dash.HeartbeatIssue{
 					Path:    fmt.Sprintf("payload.artifacts.%d.artifactId", i),
 					Message: "The artifact will never arrive.",
@@ -166,10 +204,21 @@ func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[str
 			continue
 		}
 
-		if err := f.refuseQuestion(file, "artifact-missing", issues); err != nil {
-			return nil, fmt.Errorf("tell the agent its question was refused: %w", err)
+		if f.tryRefuseQuestion(file, "artifact-missing", issues) {
+			f.setAside(file.path, errArtifactNeverArrives, ignored)
 		}
-		f.setAside(file.path, errArtifactNeverArrives, ignored)
 	}
-	return kept, nil
+	return kept
+}
+
+// tryRefuseQuestion writes the refusal and answers whether it is written. One
+// that cannot be written is logged and leaves only that file in the outbox, to
+// be tried again on the next pass, so one session's unwritable inbox never
+// holds up the others.
+func (f *Forwarder) tryRefuseQuestion(file envelopeFile, reason string, issues []dash.HeartbeatIssue) bool {
+	if err := f.refuseQuestion(file, reason, issues); err != nil {
+		f.logRelay("could not tell the agent its question was refused, so %s stays in the outbox: %v", file.path, err)
+		return false
+	}
+	return true
 }

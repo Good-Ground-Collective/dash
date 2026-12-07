@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -130,5 +131,45 @@ func TestForwarderRefusesAQuestionNamingAnArtifactItRejected(t *testing.T) {
 	waitFor(t, "the question to be set aside", func() bool { return !fileExists(path) })
 	if got := r.server.MailboxQuestions(); len(got) != 0 {
 		t.Errorf("Dash stored %v, want the refused question never posted", got)
+	}
+}
+
+func TestForwarderStopsRefusingAfterTheAgentPublishesACorrectedArtifact(t *testing.T) {
+	r := newRig(t)
+	r.server.RefuseArtifactUploads(http.StatusUnprocessableEntity, "too-large")
+	bad := r.writeContent(t, refusedSession, "# too big")
+	rejected := r.write(t, refusedSession, "a-1.json", artifactEnvelope("a-1", artifactOne, 1, refusedSession, bad))
+	r.start(t, r.contentForwarder())
+	waitFor(t, "the first version to be rejected", func() bool { return !fileExists(rejected) })
+
+	r.server.RefuseArtifactUploads(0, "")
+	good := r.writeContent(t, refusedSession, "# fixed")
+	r.write(t, refusedSession, "a-2.json", artifactEnvelope("a-2", artifactOne, 2, refusedSession, good))
+	waitFor(t, "the corrected version to be taken", func() bool { return len(r.server.MailboxArtifacts()) == 1 })
+	r.write(t, refusedSession, refusedQuestion+".json", sessionQuestion(`,"artifacts":[{"artifactId":"`+artifactOne+`"}]`))
+
+	waitFor(t, "the question to be sent", func() bool { return len(r.server.MailboxQuestions()) == 1 })
+	if fileExists(r.answerFile()) {
+		t.Error("the question was refused although the artifact was published again")
+	}
+}
+
+func TestForwarderDeliversAnotherSessionWhileOneInboxCannotBeWritten(t *testing.T) {
+	r := newRig(t)
+	r.server.RefuseMailboxID(refusedQuestion, "malformed")
+	stuck := r.write(t, refusedSession, refusedQuestion+".json", sessionQuestion(""))
+	if err := os.WriteFile(filepath.Join(r.root, refusedSession, "inbox"), []byte("not a folder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := r.writeQuestion(t, "s2", firstQuestion)
+	r.start(t, r.forwarder())
+
+	waitFor(t, "the other session's question to be delivered", func() bool { return !fileExists(other) })
+
+	if !fileExists(stuck) {
+		t.Error("the question whose refusal could not be written was deleted")
+	}
+	if got := r.server.MailboxQuestions(); !slices.Contains(got, firstQuestion) {
+		t.Errorf("Dash stored %v, want it to hold %s from the other session", got, firstQuestion)
 	}
 }

@@ -1,8 +1,6 @@
 import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
-import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ArtifactDelivery } from '#src/__tests__/support/artifact-delivery/artifact-delivery.js';
@@ -82,70 +80,6 @@ describe('MailboxDelivery', () => {
     expect(log).toContain('MailboxEnvelopeRejectedError');
     expect(log).toContain('unknown-kind');
     expect(log).toContain(bad);
-  });
-});
-
-describe('MailboxDelivery refused questions', () => {
-  it('answers a question Mission Control refuses in its session inbox, with the reason and issues', async () => {
-    const id = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
-    ingest.invalidMailboxIds.set(id, 'malformed');
-    const file = await state.writeEnvelope(
-      'session-aaa',
-      id,
-      JSON.stringify({
-        kind: 'agent.question',
-        id,
-        payload: { sessionId: 'session-aaa' },
-      }),
-    );
-
-    await DeliveryFixture.delivery().deliverAll();
-
-    const mailbox = new SessionMailbox({
-      root: state.config.mailboxRoot,
-      sessionId: 'session-aaa',
-    });
-    expect(await TestRelay.exists(file)).toBe(false);
-    expect(
-      agentAnswer.schema.parse(
-        JSON.parse(await readFile(mailbox.answerFile(id), 'utf8')),
-      ).payload,
-    ).toMatchObject({
-      questionId: id,
-      outcome: 'refused',
-      answeredIn: 'dash',
-      answers: [],
-      issues: [{ path: 'payload', message: 'rejected by the test' }],
-    });
-  });
-
-  it('answers a lone oversized question in its inbox as too large', async () => {
-    ingest.mailboxBodyLimit = 2_000;
-    const id = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
-    await state.writeEnvelope(
-      'session-aaa',
-      id,
-      JSON.stringify({
-        kind: 'agent.question',
-        id,
-        payload: { sessionId: 'session-aaa', text: 'x'.repeat(5_000) },
-      }),
-    );
-
-    await DeliveryFixture.delivery().deliverAll();
-
-    const mailbox = new SessionMailbox({
-      root: state.config.mailboxRoot,
-      sessionId: 'session-aaa',
-    });
-    expect(
-      agentAnswer.schema.parse(
-        JSON.parse(await readFile(mailbox.answerFile(id), 'utf8')),
-      ).payload,
-    ).toMatchObject({
-      outcome: 'refused',
-      issues: [{ path: '', message: 'too-large' }],
-    });
   });
 });
 

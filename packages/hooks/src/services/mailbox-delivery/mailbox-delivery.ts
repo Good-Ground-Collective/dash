@@ -210,20 +210,33 @@ export class MailboxDelivery {
     });
   }
 
-  /** Tells the question's agent it was refused, then sets the file aside, so a refusal that cannot be written leaves the file to be tried again. */
+  /** Tells the question's agent it was refused, then sets the file aside. A refusal that cannot be written leaves the file in the outbox. */
   private async refuseThenSetAside(props: {
     entry: WaitingEnvelope;
     reason: string;
     issues: QuestionIssue[];
     describe: (movedTo: string) => Error;
   }): Promise<void> {
-    await this.refusals.refuse({
-      file: props.entry.file,
-      envelope: props.entry.envelope,
-      reason: props.reason,
-      issues: props.issues,
-    });
-    await this.outbox.setAside(props.entry.file, props.describe);
+    const written = await this.tryRefuse({ ...props, ...props.entry });
+    if (written) {
+      await this.outbox.setAside(props.entry.file, props.describe);
+    }
+  }
+
+  /** Writes the refusal and answers whether it is written. One that cannot be written is logged and leaves only that file in the outbox, to be tried again on the next pass, so one session's unwritable inbox never holds up the others. */
+  private async tryRefuse(props: {
+    file: string;
+    envelope: unknown;
+    reason: string;
+    issues: QuestionIssue[];
+  }): Promise<boolean> {
+    try {
+      await this.refusals.refuse(props);
+      return true;
+    } catch (cause) {
+      this.log.failure({ event: 'relay', cause, now: new Date() });
+      return false;
+    }
   }
 
   private async sendBatch(
@@ -316,16 +329,15 @@ export class MailboxDelivery {
     for (const [index, result] of results.entries()) {
       const file = batch[index]?.file ?? '';
       if (result.outcome === 'invalid') {
-        await this.refusals.refuse({
-          file,
-          envelope: batch[index]?.envelope,
-          ...result,
-        });
         this.log.failure({
           event: 'relay',
           cause: new MailboxEnvelopeRejectedError({ file, ...result }),
           now: new Date(),
         });
+        const envelope = batch[index]?.envelope;
+        if (!(await this.tryRefuse({ file, envelope, ...result }))) {
+          continue;
+        }
       }
       await rm(file, { force: true });
     }

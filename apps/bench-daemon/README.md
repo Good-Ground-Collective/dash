@@ -271,7 +271,8 @@ exactly as the hooks' relay does, so either can take over from the other.
   `agent.answer` with `outcome: refused` and the issues in `issues` (Dash's reason code as the one issue when it names none),
   unless an answer file is already there, so the agent's `dash-hooks await` exits
   with code 5 at once instead of waiting for an answer that cannot come. The file
-  stays when that write fails, and the daemon retries. An `id-in-use` refusal
+  stays when that write fails, which is logged and retried on the next pass
+  without holding up the other sessions. An `id-in-use` refusal
   is only logged: Dash gives it when another key holds the question's id, so
   the question may be open in Needs you after the relay and the daemon took over
   from each other, and its agent must keep waiting. A lone envelope Dash
@@ -306,8 +307,10 @@ exactly as the hooks' relay does, so either can take over from the other.
   later one while the daemon runs, is answered in its inbox as refused, with the
   issue `The artifact will never arrive.` at the path that names the artifact,
   and set aside, since Dash would answer `409` for it on every pass. The
-  refusal is written first, so one that cannot be written leaves the question
-  to be sent again. The hooks' relay refuses such a question the same way; it
+  refusal is written first, so one that cannot be written leaves only that
+  question in the outbox, logged and tried again on the next pass. A question
+  is dropped from this once the agent publishes the artifact again and Dash
+  takes it, or while another envelope for the artifact waits in the outbox. The hooks' relay refuses such a question the same way; it
   also catches one whose artifact was rejected before the relay started.
   A refused key behaves as it does for the mailbox; a network error, a 5xx, or a
   `409` from the mailbox (content it was told Dash holds is gone, so the confirmed

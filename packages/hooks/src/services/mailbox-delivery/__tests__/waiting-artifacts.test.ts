@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
@@ -139,17 +139,22 @@ describe('WaitingArtifacts: a refusal that cannot be written', () => {
       root: state.config.mailboxRoot,
       sessionId: ArtifactDelivery.SESSION,
     });
-    await writeFile(mailbox.inboxDirectory, 'not a folder');
+    await mkdir(
+      path.join(
+        mailbox.inboxDirectory,
+        `.${refusedId}.answer.json.${process.pid}.tmp`,
+      ),
+      { recursive: true },
+    );
     ingest.artifactsRoute.refusals.set(sha256, {
       issue: 'too-large',
       message: 'Content is over 2 MiB',
     });
 
-    await expect(
-      ArtifactDelivery.delivery(state, ingest).deliverAll(),
-    ).rejects.toThrow();
+    await ArtifactDelivery.delivery(state, ingest).deliverAll();
 
     expect(await TestRelay.exists(question)).toBe(true);
+    expect(await state.relayLog()).toContain('EISDIR');
   });
 });
 

@@ -15,8 +15,18 @@ export class RefusalIssues {
         : [{ path: '', message: props.reason || 'refused' }];
 
     return named.slice(0, maxIssues).map((issue) => ({
-      path: issue.path.slice(0, 500),
-      message: issue.message.slice(0, 500),
+      path: RefusalIssues.clip(issue.path),
+      message: RefusalIssues.clip(issue.message),
     }));
+  }
+
+  /** The text cut to 500 code units, dropping a character the cut would split in half. */
+  private static clip(text: string): string {
+    const cut = text.slice(0, 500);
+    const last = cut.charCodeAt(cut.length - 1);
+    const splitsPair =
+      last >= 0xd800 && last <= 0xdbff && text.length > cut.length;
+
+    return splitsPair ? cut.slice(0, -1) : cut;
   }
 }
