@@ -1,7 +1,7 @@
 <script lang="ts">
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { QuestionPageData } from '#lib/server/questions/question-loader.ts';
-  import StudioQuestion from '#lib/artifacts-ui/StudioQuestion.svelte';
+  import StudioQuestion from '#lib/artifacts-ui/studio/StudioQuestion.svelte';
 
   /** `/questions/:id`: the open question the loader found, or the line that says Mission Control could not send it. The question is keyed so a Studio link followed from another question starts over. */
   let { data }: { data: QuestionPageData } = $props();

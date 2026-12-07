@@ -20,7 +20,7 @@
   import { getQuestionSender } from '#lib/questions/answering/sending/question-sender-context.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import ArtifactSheet from '#lib/artifacts-ui/ArtifactSheet.svelte';
-  import Studio from '#lib/artifacts-ui/Studio.svelte';
+  import Studio from '#lib/artifacts-ui/studio/Studio.svelte';
 
   /** One open question on its own page. On a screen wide enough to compare it is Studio; below 40rem it is the artifact sheet's phone layout, so a Studio link opened on a phone works. Both answer from the shell's drafts, and both follow the live feed: a new version reloads the frames and a new comment joins the rail, keeping the draft and what was chosen. The question the page loaded with stays on show while the live feed catches up and once it has been answered. */
   let {

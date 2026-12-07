@@ -13,9 +13,9 @@
   import type { QuestionClosingLine } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
-  import StudioRail from '#lib/artifacts-ui/StudioRail.svelte';
-  import StudioStage from '#lib/artifacts-ui/StudioStage.svelte';
-  import StudioTopBar from '#lib/artifacts-ui/StudioTopBar.svelte';
+  import StudioRail from '#lib/artifacts-ui/studio/StudioRail.svelte';
+  import StudioStage from '#lib/artifacts-ui/studio/StudioStage.svelte';
+  import StudioTopBar from '#lib/artifacts-ui/studio/StudioTopBar.svelte';
 
   /** Studio, for a screen wide enough to compare: the variants of a question's artifact side by side or one alone, at the compact or the wide width and at any version, with the question, its comments and Send in a rail beside them. The artifact can only propose: “Choose this” and a pick from inside a frame fill in the rail, and nothing goes to the agent until the person presses Send. The view, width and version are the person's to choose, and a new version of the artifact reloads the frames where they are, keeping the draft and what was chosen. */
   let {
@@ -49,6 +49,7 @@
   );
   let proposedNote = $state<string | null>(null);
   let shownLatest = $state(untrack(() => artifact?.version ?? 0));
+  /** The version the frames were just reloaded to, set only while they show the newest version so it never stands over an earlier one. */
   let updatedTo = $state<number | null>(null);
 
   let agent = $derived(QuestionWording.agent(card));
@@ -81,8 +82,13 @@
     const latest = artifact?.version ?? 0;
     if (latest === untrack(() => shownLatest)) return;
     shownLatest = latest;
-    updatedTo = latest;
+    updatedTo = untrack(() => viewing) === null ? latest : null;
   });
+
+  function chooseVersion(version: number | null): void {
+    viewing = version;
+    updatedTo = null;
+  }
 
   function propose(kind: 'pick' | 'note', apply: () => boolean): void {
     if (locked) return;
@@ -136,9 +142,15 @@
     {now}
     {backHref}
     {model}
-    onview={(choice) => (view = choice)}
-    onwidth={(width) => (widthChoice = width)}
-    onversion={(version) => (viewing = version)}
+    onview={(choice) => {
+      view = choice;
+      updatedTo = null;
+    }}
+    onwidth={(width) => {
+      widthChoice = width;
+      updatedTo = null;
+    }}
+    onversion={chooseVersion}
   />
   <div class="body">
     {#if artifact !== null && model !== null}
@@ -149,7 +161,7 @@
         onselect={onSelect}
         oncomment={onComment}
         onchoose={onChoose}
-        onlatest={() => (viewing = null)}
+        onlatest={() => chooseVersion(null)}
       />
     {:else}
       <p class="none">{StudioWording.NO_ARTIFACT}</p>

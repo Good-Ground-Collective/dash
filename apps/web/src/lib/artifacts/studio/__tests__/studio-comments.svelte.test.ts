@@ -92,6 +92,53 @@ describe('StudioCommentsSvelte', () => {
   });
 });
 
+describe('StudioCommentsSvelte out-of-order reads', () => {
+  it('keeps the newer list when an older read resolves after it', async () => {
+    const releases: ((list: ArtifactComment[]) => void)[] = [];
+    const comments = new StudioCommentsSvelte({
+      initial: [],
+      artifactIds: [artifactId],
+      reads: {
+        list: () =>
+          new Promise<ArtifactComment[]>((resolve) => releases.push(resolve)),
+      },
+      writes: new Backend().writes,
+    });
+
+    const older = comments.refresh();
+    const newer = comments.refresh();
+    releases[1]?.([first, second]);
+    await newer;
+    releases[0]?.([first]);
+    await older;
+
+    expect(comments.comments).toEqual([first, second]);
+  });
+
+  it('keeps a posted note when a read that began before the post resolves after it', async () => {
+    const backend = new Backend();
+    let release: (list: ArtifactComment[]) => void = () => undefined;
+    const comments = new StudioCommentsSvelte({
+      initial: [first],
+      artifactIds: [artifactId],
+      reads: {
+        list: () =>
+          new Promise<ArtifactComment[]>((resolve) => {
+            release = resolve;
+          }),
+      },
+      writes: backend.writes,
+    });
+
+    const reading = comments.refresh();
+    await comments.postNote({ artifactId, version: 3, body: 'A note' });
+    release([first]);
+    await reading;
+
+    expect(comments.comments).toEqual([first, second]);
+  });
+});
+
 describe('StudioCommentsSvelte posting', () => {
   it('posts a note on the version and lists it at once', async () => {
     const backend = new Backend();

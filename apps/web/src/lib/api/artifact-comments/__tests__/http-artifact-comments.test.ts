@@ -23,7 +23,11 @@ const stored = {
 class RecordingFetch {
   readonly calls: { url: string; init: RequestInit | undefined }[] = [];
 
-  constructor(private readonly response: () => Response) {}
+  private readonly response: () => Response;
+
+  constructor(props: { response: () => Response }) {
+    this.response = props.response;
+  }
 
   readonly fetch: typeof fetch = async (input, init) => {
     this.calls.push({ url: String(input), init });
@@ -33,9 +37,9 @@ class RecordingFetch {
 
 describe('HttpArtifactComments', () => {
   it('lists the comments of an artifact with credentials', async () => {
-    const recording = new RecordingFetch(() =>
-      Response.json({ comments: [stored] }),
-    );
+    const recording = new RecordingFetch({
+      response: () => Response.json({ comments: [stored] }),
+    });
     const client = new HttpArtifactComments({
       baseUrl: 'https://api.example.test',
       fetch: recording.fetch,
@@ -52,9 +56,9 @@ describe('HttpArtifactComments', () => {
   });
 
   it('posts a general note as the version and the body, with no anchor', async () => {
-    const recording = new RecordingFetch(() =>
-      Response.json(stored, { status: 201 }),
-    );
+    const recording = new RecordingFetch({
+      response: () => Response.json(stored, { status: 201 }),
+    });
     const client = new HttpArtifactComments({
       baseUrl: 'https://api.example.test',
       fetch: recording.fetch,

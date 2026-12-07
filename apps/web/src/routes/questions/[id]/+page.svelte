@@ -1,5 +1,5 @@
 <script lang="ts">
-  import StudioPage from '#lib/artifacts-ui/StudioPage.svelte';
+  import StudioPage from '#lib/artifacts-ui/studio/StudioPage.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();

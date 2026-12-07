@@ -10,8 +10,8 @@
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import QuestionAnswerBar from '#lib/questions-ui/QuestionAnswerBar.svelte';
   import QuestionBlock from '#lib/questions-ui/QuestionBlock.svelte';
-  import StudioNoteField from '#lib/artifacts-ui/StudioNoteField.svelte';
-  import StudioThreadList from '#lib/artifacts-ui/StudioThreadList.svelte';
+  import StudioNoteField from '#lib/artifacts-ui/studio/StudioNoteField.svelte';
+  import StudioThreadList from '#lib/artifacts-ui/studio/StudioThreadList.svelte';
 
   /** The column at Studio's right edge, where the person answers: the agent's context, the question with its options as large buttons, the comments with a field for a general note, and Later and Send. A pick proposed from a frame fills the buttons in and says nothing is sent until Send. */
   let {

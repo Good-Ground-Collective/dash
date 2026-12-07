@@ -5,7 +5,6 @@ import type {
   NeedsYouAskArtifact,
 } from '#lib/needs-you/needs-you-ask-contracts.ts';
 
-/** The widths an artifact can be shown at. */
 export type StudioWidth = 'compact' | 'wide';
 
 /** `compare` shows every variant side by side; a variant key shows that one alone. */
@@ -28,7 +27,6 @@ export interface StudioVersionOption {
   label: string;
 }
 
-/** One variant in its own frame. */
 export interface StudioFrame {
   variantKey: string;
   title: string;

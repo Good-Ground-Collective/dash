@@ -2,7 +2,6 @@ import type { QuestionClosingLine } from '#lib/questions/answering/closing/quest
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { QuestionWording } from '#lib/questions/question-wording.ts';
 
-/** The words Studio shows. */
 export class StudioWording {
   static readonly BACK = 'Needs you';
   static readonly COMPARE = 'Compare';
@@ -46,17 +45,14 @@ export class StudioWording {
       .join(' · ');
   }
 
-  /** “Variant A”. */
   static variant(key: string): string {
     return `Variant ${key}`;
   }
 
-  /** “A only”. */
   static only(variantKey: string): string {
     return `${variantKey} only`;
   }
 
-  /** “A · Dense table”. */
   static frameTitle(variant: { key: string; label: string }): string {
     return `${variant.key} · ${variant.label}`;
   }
@@ -66,7 +62,6 @@ export class StudioWording {
     return `${artifactTitle} · ${StudioWording.SANDBOXED}`;
   }
 
-  /** “v3”. */
   static version(version: number): string {
     return `v${version}`;
   }
@@ -91,17 +86,14 @@ export class StudioWording {
     return `Updated to ${StudioWording.version(version)}`;
   }
 
-  /** “Comments · 2”. */
   static commentsHeading(count: number): string {
     return `Comments · ${count}`;
   }
 
-  /** The placeholder of the general-note field. */
   static notePlaceholder(agent: string): string {
     return `General note for ${agent}`;
   }
 
-  /** What the person is told after a note was posted. */
   static noteSent(agent: string): string {
     return `Sent to ${agent}`;
   }

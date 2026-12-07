@@ -36,6 +36,7 @@ export class StudioCommentsSvelte {
   private held = $state.raw<readonly ArtifactComment[] | null>(null);
   private sending = $state(false);
   private refused = $state(false);
+  private latestRequest = 0;
 
   constructor(props: StudioCommentsSvelteProps) {
     const valid = studioCommentsSveltePropsSchema.parse(props);
@@ -50,7 +51,7 @@ export class StudioCommentsSvelte {
     return this.held;
   }
 
-  /** Whether a note is on its way. */
+  /** A second `postNote` is refused while this is true. */
   get posting(): boolean {
     return this.sending;
   }
@@ -65,11 +66,14 @@ export class StudioCommentsSvelte {
     return this.artifactIds.includes(artifactId);
   }
 
+  /** Reads every artifact's comments again. A list that was asked for before a later refresh or a posted note is dropped, so it cannot bring back an older list. */
   async refresh(): Promise<void> {
+    const request = ++this.latestRequest;
     try {
       const lists = await Promise.all(
         this.artifactIds.map((artifactId) => this.reads.list({ artifactId })),
       );
+      if (request !== this.latestRequest) return;
       this.held = lists.flat();
     } catch {
       return;
@@ -87,6 +91,7 @@ export class StudioCommentsSvelte {
     this.refused = false;
     try {
       const posted = await this.writes.postNote(props);
+      this.latestRequest++;
       const others = (this.held ?? []).filter(({ id }) => id !== posted.id);
       this.held = [...others, posted];
       return true;

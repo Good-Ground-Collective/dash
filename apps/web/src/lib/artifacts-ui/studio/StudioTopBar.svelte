@@ -4,7 +4,7 @@
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
-  import StudioVersionMenu from '#lib/artifacts-ui/StudioVersionMenu.svelte';
+  import StudioVersionMenu from '#lib/artifacts-ui/studio/StudioVersionMenu.svelte';
 
   /** The bar across the top of Studio: the way back to Needs you, who asked what and when, then the switches for the view, the width and the version. Without an artifact to switch, only the first half shows. */
   let {

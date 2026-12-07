@@ -186,6 +186,46 @@ test('a new version reloads the frames in place, keeping the draft and the view'
     'true',
   );
   await expect(studio.column('A')).toHaveCount(0);
+
+  await studio
+    .topBar()
+    .getByRole('button', { name: 'v4 of 4', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'v1', exact: true }).click();
+  await expect(page.locator('[data-part="studio-updated"]')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Back to v4' }).click();
+  await expect(page.locator('[data-part="studio-updated"]')).toHaveCount(0);
+});
+
+test('a new version that arrives while an earlier one is shown does not say Updated', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  await studio
+    .topBar()
+    .getByRole('button', { name: 'v3 of 3', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'v1', exact: true }).click();
+  await expect(studio.iframe('B')).toHaveAttribute(
+    'src',
+    new RegExp(`/v/${ids.v1}/B\\?`, 'u'),
+  );
+
+  await studio.stack.post('open?item=ask-studio-revised');
+
+  await expect(page.getByText('Viewing v1 of 4')).toBeVisible();
+  await expect(studio.iframe('B')).toHaveAttribute(
+    'src',
+    new RegExp(`/v/${ids.v1}/B\\?`, 'u'),
+  );
+  await expect(page.locator('[data-part="studio-updated"]')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Back to v4' }).click();
+  await expect(studio.iframe('B')).toHaveAttribute(
+    'src',
+    new RegExp(`/v/${ids.v4}/B\\?`, 'u'),
+  );
+  await expect(page.locator('[data-part="studio-updated"]')).toHaveCount(0);
 });
 
 test('a proposal from inside a frame selects the option and sends nothing until Send', async () => {
