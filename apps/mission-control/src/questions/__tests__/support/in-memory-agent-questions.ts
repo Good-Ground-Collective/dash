@@ -137,7 +137,10 @@ export class InMemoryAgentQuestions
     refs: ReadonlySet<string>;
   }): Promise<AgentQuestionTicketMatch[]> {
     const candidates = [...this.stored.values()]
-      .filter((question) => question.status === 'open')
+      .filter(
+        (question) =>
+          question.status === 'open' && question.needsYouItemId !== null,
+      )
       .toSorted(
         (left, right) =>
           right.openedAt.getTime() - left.openedAt.getTime() ||
@@ -158,6 +161,23 @@ export class InMemoryAgentQuestions
 
     return TicketRef.matching(candidates, props.refs).map(
       ({ question, ref, reporterName }) => ({ question, ref, reporterName }),
+    );
+  }
+
+  async openAmong(props: {
+    ownerUserId: string;
+    questionIds: readonly string[];
+  }): Promise<Set<string>> {
+    return new Set(
+      props.questionIds.filter((id) => {
+        const question = this.stored.get(id);
+        return (
+          question?.status === 'open' &&
+          question.needsYouItemId !== null &&
+          this.reporters.get(question.principalId)?.ownerUserId ===
+            props.ownerUserId
+        );
+      }),
     );
   }
 

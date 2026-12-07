@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -15,11 +15,16 @@ const drizzleAgentQuestionTicketsPropsSchema = z.object({
 
 /** The questions agents ask about tickets. */
 export interface AgentQuestionTickets {
-  /** The open questions asked by accounts `ownerUserId` owns whose `links.ticket` is one of `refs` (see `TicketRef`), newest first. */
+  /** The open questions asked by accounts `ownerUserId` owns whose `links.ticket` is one of `refs` (see `TicketRef`), newest first. A held question, which has no Needs you item until its artifact is released, is left out: nothing asks the person yet. */
   openForTicketRefs(props: {
     ownerUserId: string;
     refs: ReadonlySet<string>;
   }): Promise<AgentQuestionTicketMatch[]>;
+  /** The ids among `questionIds` of open questions asked by accounts `ownerUserId` owns that a Needs you item asks the person, which are the ones Studio and the sheet can open. */
+  openAmong(props: {
+    ownerUserId: string;
+    questionIds: readonly string[];
+  }): Promise<Set<string>>;
 }
 
 export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
@@ -49,6 +54,7 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
         and(
           eq(serviceProfileTable.ownerUserId, props.ownerUserId),
           eq(agentQuestionTable.status, 'open'),
+          isNotNull(agentQuestionTable.needsYouItemId),
         ),
       )
       .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
@@ -61,5 +67,30 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
     return TicketRef.matching(candidates, props.refs).map(
       ({ question, ref, reporterName }) => ({ question, ref, reporterName }),
     );
+  }
+
+  async openAmong(props: {
+    ownerUserId: string;
+    questionIds: readonly string[];
+  }): Promise<Set<string>> {
+    if (props.questionIds.length === 0) {
+      return new Set();
+    }
+    const rows = await this.database.orm
+      .select({ id: agentQuestionTable.id })
+      .from(agentQuestionTable)
+      .innerJoin(
+        serviceProfileTable,
+        eq(serviceProfileTable.principalId, agentQuestionTable.reportedBy),
+      )
+      .where(
+        and(
+          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          eq(agentQuestionTable.status, 'open'),
+          isNotNull(agentQuestionTable.needsYouItemId),
+          inArray(agentQuestionTable.id, [...props.questionIds]),
+        ),
+      );
+    return new Set(rows.map(({ id }) => id));
   }
 }

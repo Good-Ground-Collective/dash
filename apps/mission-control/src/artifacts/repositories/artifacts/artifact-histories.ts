@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, exists, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import type {
   ArtifactHistory,
   ArtifactTicketMatch,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import { ArtifactTicketSources } from '#src/artifacts/definitions/artifact-ticket-sources/artifact-ticket-sources.ts';
 import { ArtifactRenderRows } from '#src/artifacts/repositories/artifact-renders/artifact-render-rows.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
@@ -36,7 +37,7 @@ export class ArtifactHistories {
     });
   }
 
-  /** The newest artifacts, at most `limit`, that accounts `ownerUserId` owns reported for one of `refs`, newest first, each with its versions and renders. An artifact's ticket is its own `links.ticket`, or when it has none the ticket of the question it is about. An artifact with no accepted version is left out. */
+  /** The newest artifacts, at most `limit`, that accounts `ownerUserId` owns reported for one of `refs`, newest first, each with its versions and renders. An artifact is as its newest accepted version shows it: that version's `links.ticket`, or when it names none the ticket of the question the artifact is about, and the time that version was recorded. An artifact with no accepted version is left out. */
   static async forTicketRefs(props: {
     executor: DatabaseExecutor;
     ownerUserId: string;
@@ -46,42 +47,29 @@ export class ArtifactHistories {
     if (props.refs.size === 0) {
       return [];
     }
-    const candidates = await props.executor
-      .select({
-        artifact: artifactTable,
-        reporterName: userTable.name,
-        ticket: sql<
-          string | null
-        >`coalesce(${artifactTable.links}->>'ticket', ${agentQuestionTable.message}->'payload'->'links'->>'ticket')`,
-      })
-      .from(artifactTable)
-      .innerJoin(
-        serviceProfileTable,
-        eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
-      )
-      .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
-      .leftJoin(
-        agentQuestionTable,
-        eq(agentQuestionTable.id, artifactTable.questionId),
-      )
-      .where(
-        and(
-          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
-          exists(
-            props.executor
-              .select({ one: sql`1` })
-              .from(artifactVersionTable)
-              .where(
-                and(
-                  eq(artifactVersionTable.artifactId, artifactTable.id),
-                  eq(artifactVersionTable.status, 'accepted'),
-                ),
-              ),
-          ),
+    const owned = await ArtifactHistories.ownedBy(props);
+    const accepted = await ArtifactHistories.acceptedVersionsOf({
+      executor: props.executor,
+      artifactIds: owned.map(({ artifact }) => artifact.id),
+    });
+    const candidates = owned.flatMap((row) => {
+      const source = ArtifactTicketSources.of({
+        versions: accepted.filter(
+          ({ artifactId }) => artifactId === row.artifact.id,
         ),
-      )
-      .orderBy(desc(artifactTable.updatedAt), desc(artifactTable.id));
-    const matches = TicketRef.matching(candidates, props.refs).slice(
+        questionTicket: row.questionTicket,
+      });
+      return source === null
+        ? []
+        : [{ ...row, ticket: source.ticket, orderedAt: source.orderedAt }];
+    });
+    const newestFirst = candidates.toSorted(
+      (left, right) =>
+        right.orderedAt.getTime() - left.orderedAt.getTime() ||
+        right.artifact.id.localeCompare(left.artifact.id),
+    );
+
+    const matches = TicketRef.matching(newestFirst, props.refs).slice(
       0,
       props.limit,
     );
@@ -96,6 +84,57 @@ export class ArtifactHistories {
       );
       return history === undefined ? [] : [{ history, ref, reporterName }];
     });
+  }
+
+  /** The artifacts of the accounts `ownerUserId` owns, each with its reporter's name and the ticket of its question. */
+  private static async ownedBy(props: {
+    executor: DatabaseExecutor;
+    ownerUserId: string;
+  }) {
+    return props.executor
+      .select({
+        artifact: artifactTable,
+        reporterName: userTable.name,
+        questionTicket: sql<
+          string | null
+        >`${agentQuestionTable.message}->'payload'->'links'->>'ticket'`,
+      })
+      .from(artifactTable)
+      .innerJoin(
+        serviceProfileTable,
+        eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
+      )
+      .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
+      .leftJoin(
+        agentQuestionTable,
+        eq(agentQuestionTable.id, artifactTable.questionId),
+      )
+      .where(eq(serviceProfileTable.ownerUserId, props.ownerUserId));
+  }
+
+  /** What the accepted versions of the artifacts say about their tickets and when they were recorded. */
+  private static async acceptedVersionsOf(props: {
+    executor: DatabaseExecutor;
+    artifactIds: string[];
+  }) {
+    if (props.artifactIds.length === 0) {
+      return [];
+    }
+    return props.executor
+      .select({
+        artifactId: artifactVersionTable.artifactId,
+        status: artifactVersionTable.status,
+        version: artifactVersionTable.version,
+        links: artifactVersionTable.links,
+        createdAt: artifactVersionTable.createdAt,
+      })
+      .from(artifactVersionTable)
+      .where(
+        and(
+          inArray(artifactVersionTable.artifactId, props.artifactIds),
+          eq(artifactVersionTable.status, 'accepted'),
+        ),
+      );
   }
 
   private static async withVersions(props: {

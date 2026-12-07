@@ -1,47 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   adaId,
   fixedNow,
   graceId,
-  thumbnailOrigin,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/objective-activity-world.ts';
+import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/activity/objective-activity-world.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
-import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { Seeded } from '#src/objectives/__tests__/support/activity/objective-activity-seeded.ts';
 
-const running: ObjectivesHarness[] = [];
-
-class Seeded {
-  static async harness(): Promise<ObjectivesHarness> {
-    const harness = new ObjectivesHarness();
-    running.push(harness);
-    await World.seed(harness);
-    return harness;
-  }
-
-  /** A question of the given ticket that an artifact can be attached to. */
-  static async question(
-    harness: ObjectivesHarness,
-    ticket: string,
-  ): Promise<string> {
-    const questionId = await World.ask(harness, { ticket });
-    harness.artifacts.knowQuestion(questionId);
-    harness.artifactTickets.knowQuestionTicket({ questionId, ticket });
-    return questionId;
-  }
-}
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
-});
-
-afterEach(async () => {
-  await Promise.all(running.splice(0).map(async (harness) => harness.stop()));
-  vi.useRealTimers();
-});
+Seeded.install();
 
 describe('GET /objectives/:id/activity joins artifacts to tickets', () => {
   it('by a GitHub issue URL, however it is written', async () => {
@@ -163,62 +133,6 @@ describe('GET /objectives/:id/activity leaves out', () => {
   });
 });
 
-describe('GET /objectives/:id/activity artifact items', () => {
-  it('carry the agent, newest version, open comments, thumbnail and question', async () => {
-    const harness = await Seeded.harness();
-    const questionId = await Seeded.question(harness, World.TICKET_URL);
-    const artifactId = await World.publish(harness, {
-      ticket: World.TICKET_URL,
-      title: 'Settings page',
-      questionId,
-      rendered: true,
-    });
-    await harness.artifactComments.post({
-      id: randomUUID(),
-      ownerUserId: adaId,
-      artifactId,
-      version: 1,
-      variantKey: null,
-      body: 'Spacing looks off',
-      anchor: null,
-    });
-
-    const { artifacts } = await World.read(harness, World.LAUNCH);
-
-    expect(artifacts).toEqual([
-      {
-        artifactId,
-        title: 'Settings page',
-        kind: 'html',
-        agent: 'Juniper',
-        ticket: { label: 'acme/app#11', url: World.TICKET_URL },
-        version: 1,
-        openComments: 1,
-        thumbnailUrl: expect.stringMatching(
-          `^${thumbnailOrigin}/t/[0-9a-f]{64}\\.png$`,
-        ),
-        variantKey: 'a',
-        questionId,
-        updatedAt: fixedNow.toISOString(),
-      },
-    ]);
-  });
-
-  it('name a subagent by its id, and have no thumbnail while nothing is rendered', async () => {
-    const harness = await Seeded.harness();
-    await World.publish(harness, {
-      ticket: World.TICKET_URL,
-      agentId: 'a1b2c3d4',
-    });
-
-    const { artifacts } = await World.read(harness, World.LAUNCH);
-
-    expect(artifacts).toMatchObject([
-      { agent: 'a1b2c3d4', thumbnailUrl: null, questionId: null },
-    ]);
-  });
-});
-
 describe('GET /objectives/:id/activity artifact cap', () => {
   it('lists the newest 20, newest first', async () => {
     const harness = await Seeded.harness();
@@ -235,67 +149,6 @@ describe('GET /objectives/:id/activity artifact cap', () => {
     expect(artifacts.map(({ artifactId }) => artifactId)).toEqual(
       published.slice(2).reverse(),
     );
-  });
-});
-
-describe('GET /objectives/:id/activity waiting', () => {
-  it('lists the open questions about the objective’s tickets, newest first', async () => {
-    const harness = await Seeded.harness();
-    const older = await World.ask(harness, {
-      ticket: World.TICKET_URL,
-      question: 'Tabs or sections?',
-      needsYouItemId: randomUUID(),
-    });
-    vi.setSystemTime(new Date(fixedNow.getTime() + 1000));
-    const newer = await World.ask(harness, {
-      ticket: World.JIRA_TICKET_URL,
-      question: 'Which currency?',
-      agentId: 'a1b2c3d4',
-    });
-    await World.ask(harness, { ticket: World.DOCS_TICKET_URL });
-
-    const { waiting } = await World.read(harness, World.LAUNCH);
-
-    expect(waiting).toEqual([
-      {
-        questionId: newer,
-        needsYouItemId: null,
-        question: 'Which currency?',
-        agent: 'a1b2c3d4',
-        ticket: { label: 'DL-13', url: World.JIRA_TICKET_URL },
-      },
-      {
-        questionId: older,
-        needsYouItemId: expect.any(String),
-        question: 'Tabs or sections?',
-        agent: 'Juniper',
-        ticket: { label: 'acme/app#11', url: World.TICKET_URL },
-      },
-    ]);
-  });
-
-  it('leaves out a question that is answered, and one asked by someone else’s agent', async () => {
-    const harness = await Seeded.harness();
-    const answered = await World.ask(harness, { ticket: World.TICKET_URL });
-    await harness.agentQuestions.answer(
-      answered,
-      AgentQuestionFixtures.answerMessage(answered),
-      adaId,
-    );
-    const strangerAgent = randomUUID();
-    harness.agentQuestions.knowReporter({
-      principalId: strangerAgent,
-      ownerUserId: graceId,
-      name: 'Other agent',
-    });
-    await World.ask(harness, {
-      ticket: World.TICKET_URL,
-      principalId: strangerAgent,
-    });
-
-    const { waiting } = await World.read(harness, World.LAUNCH);
-
-    expect(waiting).toEqual([]);
   });
 });
 

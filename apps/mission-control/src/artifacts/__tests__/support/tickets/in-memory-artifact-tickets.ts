@@ -4,6 +4,7 @@ import { artifactPrincipals } from '#src/artifacts/__tests__/support/artifact-wo
 import type { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
 import type { ArtifactTicketMatch } from '#src/artifacts/contracts/artifact-records.ts';
 import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
+import { ArtifactTicketSources } from '#src/artifacts/definitions/artifact-ticket-sources/artifact-ticket-sources.ts';
 import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
 
 const inMemoryArtifactTicketsPropsSchema = z.object({
@@ -74,33 +75,27 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
   }
 
   private async candidates(ownerUserId: string) {
-    const newestFirst = this.artifacts
-      .all()
-      .toSorted(
-        (left, right) =>
-          right.updatedAt.getTime() - left.updatedAt.getTime() ||
-          right.id.localeCompare(left.id),
-      );
     const candidates = [];
-    for (const artifact of newestFirst) {
+    for (const artifact of this.artifacts.all()) {
       const reporter = this.reporters.get(artifact.principalId);
-      const versions = await this.artifacts.versions({
-        artifactId: artifact.id,
+      const source = ArtifactTicketSources.of({
+        versions: await this.artifacts.versions({ artifactId: artifact.id }),
+        questionTicket:
+          this.questionTickets.get(artifact.questionId ?? '') ?? null,
       });
-      if (
-        reporter?.ownerUserId === ownerUserId &&
-        versions.some(({ status }) => status === 'accepted')
-      ) {
+      if (reporter?.ownerUserId === ownerUserId && source !== null) {
         candidates.push({
           artifact,
           reporterName: reporter.name,
-          ticket:
-            artifact.links?.ticket ??
-            this.questionTickets.get(artifact.questionId ?? '') ??
-            null,
+          ticket: source.ticket,
+          orderedAt: source.orderedAt,
         });
       }
     }
-    return candidates;
+    return candidates.toSorted(
+      (left, right) =>
+        right.orderedAt.getTime() - left.orderedAt.getTime() ||
+        right.artifact.id.localeCompare(left.artifact.id),
+    );
   }
 }

@@ -20,6 +20,7 @@ interface Subject {
   reset(): Promise<void>;
   questions(): AgentQuestionRepository;
   tickets(): AgentQuestionTickets;
+  needsYouItemId(): Promise<string>;
 }
 
 class StudioMacQuestions {
@@ -58,6 +59,8 @@ const subjects: Subject[] = [
     reset: () => AgentQuestionsDatabase.required(store).reset(),
     questions: () => AgentQuestionsDatabase.required(store).questions,
     tickets: () => AgentQuestionsDatabase.required(store).tickets,
+    needsYouItemId: () =>
+      AgentQuestionsDatabase.required(store).needsYouItemId(),
   },
   {
     label: 'in-memory',
@@ -67,6 +70,7 @@ const subjects: Subject[] = [
     },
     questions: () => memory,
     tickets: () => memory,
+    needsYouItemId: async () => randomUUID(),
   },
 ];
 
@@ -74,9 +78,9 @@ class Asked {
   static async about(
     subject: Subject,
     ticket: string | undefined,
-    principalId: string = questionIds.studioMac,
+    needsYouItemId: string | null,
   ): Promise<string> {
-    const recording = AgentQuestionFixtures.recording({ principalId });
+    const recording = AgentQuestionFixtures.recording({ needsYouItemId });
     if (ticket !== undefined) {
       recording.message.payload.links = { ticket };
     }
@@ -90,11 +94,13 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
     'lists the open questions of the ticket, newest first, with their reporter',
     async () => {
       await subject.reset();
-      const older = await Asked.about(subject, ticketUrl);
+      const item = await subject.needsYouItemId();
+      const older = await Asked.about(subject, ticketUrl, item);
       await new Promise((resolve) => setTimeout(resolve, 20));
       const newer = await Asked.about(
         subject,
         'http://www.github.com/ACME/app/issues/11/',
+        item,
       );
 
       const matches = await subject
@@ -116,11 +122,12 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
     'leaves out closed questions, other tickets, no ticket, and other people’s accounts',
     async () => {
       await subject.reset();
-      const closed = await Asked.about(subject, ticketUrl);
+      const item = await subject.needsYouItemId();
+      const closed = await Asked.about(subject, ticketUrl, item);
       await subject.questions().close(closed, 'withdrawn', 'terminal');
-      await Asked.about(subject, 'https://github.com/acme/app/issues/12');
-      await Asked.about(subject, undefined);
-      await Asked.about(subject, ticketUrl);
+      await Asked.about(subject, 'https://github.com/acme/app/issues/12', item);
+      await Asked.about(subject, undefined, item);
+      await Asked.about(subject, ticketUrl, item);
 
       const mine = await subject
         .tickets()
@@ -134,3 +141,48 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
     },
   );
 });
+
+describe.each(subjects)(
+  'questions a Needs you item asks ($label)',
+  (subject) => {
+    it.skipIf(subject.skip)(
+      'leaves out a held question until its artifact is released',
+      async () => {
+        await subject.reset();
+        const item = await subject.needsYouItemId();
+        await Asked.about(subject, ticketUrl, null);
+        const released = await Asked.about(subject, ticketUrl, item);
+
+        const matches = await subject
+          .tickets()
+          .openForTicketRefs({ ownerUserId: questionIds.ada, refs });
+
+        expect(matches.map(({ question }) => question.id)).toEqual([released]);
+      },
+    );
+
+    it.skipIf(subject.skip)(
+      'tells which of the questions are open and asked by a Needs you item',
+      async () => {
+        await subject.reset();
+        const item = await subject.needsYouItemId();
+        const open = await Asked.about(subject, ticketUrl, item);
+        const held = await Asked.about(subject, ticketUrl, null);
+        const answered = await Asked.about(subject, ticketUrl, item);
+        await subject.questions().close(answered, 'withdrawn', 'terminal');
+
+        const found = await subject.tickets().openAmong({
+          ownerUserId: questionIds.ada,
+          questionIds: [open, held, answered, randomUUID()],
+        });
+        const someoneElses = await subject.tickets().openAmong({
+          ownerUserId: randomUUID(),
+          questionIds: [open],
+        });
+
+        expect([...found]).toEqual([open]);
+        expect(someoneElses.size).toBe(0);
+      },
+    );
+  },
+);

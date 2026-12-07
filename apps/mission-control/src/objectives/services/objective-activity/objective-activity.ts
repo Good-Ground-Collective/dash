@@ -1,24 +1,19 @@
 import { z } from 'zod';
 
-import type { NeedsYouAskArtifact } from '#src/agents/contracts/needs-you-ask.ts';
 import { NeedsYouItemAskArtifacts } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-ask-artifacts.ts';
-import type {
-  ArtifactHistory,
-  ArtifactTicketMatch,
-} from '#src/artifacts/contracts/artifact-records.ts';
+import type { ArtifactTicketMatch } from '#src/artifacts/contracts/artifact-records.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import type {
   ObjectiveActivityArtifact,
   ObjectiveActivityReport,
-  ObjectiveActivityWaiting,
   ObjectiveTicket,
 } from '#src/objectives/contracts/objective-activity.ts';
 import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import { ObjectiveActivityItems } from '#src/objectives/services/objective-activity/objective-activity-items.ts';
 import { ObjectiveTickets } from '#src/objectives/services/objective-activity/objective-tickets.ts';
-import type { AgentQuestionTicketMatch } from '#src/questions/contracts/agent-question-ticket-match.ts';
 import type { AgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 
 /** How many artifacts an objective's activity lists. */
@@ -83,18 +78,29 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
     ]);
 
     return {
-      artifacts: await this.artifactItems({ matches, tickets }),
-      waiting: TrackedObjectiveActivity.waitingItems({ waiting, tickets }),
+      artifacts: await this.artifactItems({
+        ownerUserId: props.userId,
+        matches,
+        tickets,
+      }),
+      waiting: ObjectiveActivityItems.waiting({ waiting, tickets }),
     };
   }
 
   private async artifactItems(props: {
+    ownerUserId: string;
     matches: readonly ArtifactTicketMatch[];
     tickets: ReadonlyMap<string, ObjectiveTicket>;
   }): Promise<ObjectiveActivityArtifact[]> {
     const histories = props.matches.map(({ history }) => history);
     const openComments = await this.comments.openCounts({
       artifactIds: histories.map(({ artifact }) => artifact.id),
+    });
+    const openQuestions = await this.questions.openAmong({
+      ownerUserId: props.ownerUserId,
+      questionIds: histories.flatMap(({ artifact }) =>
+        artifact.questionId === null ? [] : [artifact.questionId],
+      ),
     });
     const shown = NeedsYouItemAskArtifacts.of({
       histories,
@@ -109,33 +115,13 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
       const ticket = props.tickets.get(ref);
       return artifact === undefined || ticket === undefined
         ? []
-        : TrackedObjectiveActivity.artifactItem({
+        : ObjectiveActivityItems.artifact({
             history,
             artifact,
             ticket,
             reporterName,
+            openQuestions,
           });
-    });
-  }
-
-  private static waitingItems(props: {
-    waiting: readonly AgentQuestionTicketMatch[];
-    tickets: ReadonlyMap<string, ObjectiveTicket>;
-  }): ObjectiveActivityWaiting[] {
-    return props.waiting.flatMap(({ question, ref, reporterName }) => {
-      const ticket = props.tickets.get(ref);
-      const first = question.message.payload.questions[0];
-      return ticket === undefined || first === undefined
-        ? []
-        : [
-            {
-              questionId: question.id,
-              needsYouItemId: question.needsYouItemId,
-              question: first.question,
-              agent: question.agentId ?? reporterName,
-              ticket,
-            },
-          ];
     });
   }
 
@@ -150,36 +136,5 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
       }
     }
     return tickets;
-  }
-
-  private static artifactItem(props: {
-    history: ArtifactHistory;
-    artifact: NeedsYouAskArtifact;
-    ticket: ObjectiveTicket;
-    reporterName: string;
-  }): ObjectiveActivityArtifact[] {
-    const { history, artifact } = props;
-    const variant = artifact.variants[0];
-    if (variant === undefined) {
-      return [];
-    }
-
-    const wideOnly =
-      artifact.widths.length > 0 && !artifact.widths.includes('compact');
-    return [
-      {
-        artifactId: artifact.artifactId,
-        title: artifact.title,
-        kind: artifact.kind,
-        agent: history.artifact.agentId ?? props.reporterName,
-        ticket: props.ticket,
-        version: artifact.version,
-        openComments: artifact.openComments,
-        thumbnailUrl: variant.thumbnails[wideOnly ? 'wide' : 'compact'] ?? null,
-        variantKey: variant.key,
-        questionId: history.artifact.questionId,
-        updatedAt: history.artifact.updatedAt.toISOString(),
-      },
-    ];
   }
 }

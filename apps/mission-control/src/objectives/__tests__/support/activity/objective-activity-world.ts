@@ -152,7 +152,7 @@ export class ObjectiveActivityWorld {
     return artifactId;
   }
 
-  /** A question of Ada's agent about `ticket`, open and linked to a Needs you item. */
+  /** A question of Ada's agent about `ticket`, open and linked to a Needs you item unless `needsYouItemId` is null, which holds it. */
   static async ask(
     harness: ObjectivesHarness,
     props: {
@@ -192,7 +192,10 @@ export class ObjectiveActivityWorld {
       principalId: props.principalId ?? juniperId,
       sessionId: 'session-1',
       agentId: props.agentId ?? null,
-      needsYouItemId: props.needsYouItemId ?? null,
+      needsYouItemId:
+        props.needsYouItemId === undefined
+          ? randomUUID()
+          : props.needsYouItemId,
       message,
     });
     return id;

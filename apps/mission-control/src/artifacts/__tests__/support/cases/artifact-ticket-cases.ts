@@ -19,6 +19,7 @@ export class ArtifactTicketCases {
     ArtifactTicketCases.matching(world);
     ArtifactTicketCases.scoping(world);
     ArtifactTicketCases.ordering(world);
+    ArtifactTicketCases.newestVersion(world);
   }
 
   private static async accepted(
@@ -142,6 +143,44 @@ export class ArtifactTicketCases {
       expect(matches.map(({ history }) => history.artifact.id)).toEqual([
         ArtifactFixtures.OTHER_ARTIFACT_ID,
       ]);
+    });
+  }
+
+  private static newestVersion(world: () => ArtifactWorld): void {
+    it('takes the ticket and the place in the order from the newest accepted version, not a pending upload', async () => {
+      const otherTicket = new Set(['acme/app#12']);
+      await ArtifactTicketCases.accepted(world(), 1, {
+        links: { ticket: ticketUrl },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await ArtifactTicketCases.accepted(world(), 2, {
+        artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
+        links: { ticket: ticketUrl },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await world().artifacts.recordVersion(
+        version(envelope(3), {
+          version: 2,
+          links: { ticket: 'https://github.com/acme/app/issues/12' },
+        }),
+      );
+
+      const forFirst = await world().tickets.forTicketRefs({
+        ownerUserId: artifactPrincipals.owner,
+        refs,
+        limit: 20,
+      });
+      const forSecond = await world().tickets.forTicketRefs({
+        ownerUserId: artifactPrincipals.owner,
+        refs: otherTicket,
+        limit: 20,
+      });
+
+      expect(forFirst.map(({ history }) => history.artifact.id)).toEqual([
+        ArtifactFixtures.OTHER_ARTIFACT_ID,
+        ArtifactFixtures.ARTIFACT_ID,
+      ]);
+      expect(forSecond).toEqual([]);
     });
   }
 }
