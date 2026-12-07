@@ -36,6 +36,11 @@ export const objectiveActivityArtifactSchema = z.object({
     .string()
     .min(1)
     .describe('The first variant, which the sheet opens at.'),
+  widths: z
+    .array(z.enum(['compact', 'wide']))
+    .describe(
+      'The widths the shown version declares. Only `wide` means a phone cannot show it live.',
+    ),
   questionId: z
     .uuid()
     .nullable()

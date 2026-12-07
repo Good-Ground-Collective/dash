@@ -108,6 +108,7 @@ export class ObjectiveActivityWorld {
       agentId?: string | null;
       rendered?: boolean;
       accepted?: boolean;
+      widths?: ('compact' | 'wide')[];
     },
   ): Promise<string> {
     const artifactId = randomUUID();
@@ -124,7 +125,7 @@ export class ObjectiveActivityWorld {
       kind: 'html',
       links: props.ticket === undefined ? null : { ticket: props.ticket },
       version: props.version ?? 1,
-      widths: ['compact', 'wide'],
+      widths: props.widths ?? ['compact', 'wide'],
       variants: [
         {
           key: 'a',

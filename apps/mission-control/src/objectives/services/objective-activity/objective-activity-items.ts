@@ -63,6 +63,7 @@ export class ObjectiveActivityItems {
         openComments: artifact.openComments,
         thumbnailUrl: variant.thumbnails[wideOnly ? 'wide' : 'compact'] ?? null,
         variantKey: variant.key,
+        widths: artifact.widths,
         questionId:
           history.artifact.questionId !== null &&
           props.openQuestions.has(history.artifact.questionId)

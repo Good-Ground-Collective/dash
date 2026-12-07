@@ -14,6 +14,21 @@ import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-qu
 
 ObjectiveActivitySeeded.install();
 
+describe('GET /objectives/:id/activity artifact widths', () => {
+  it('carry the widths the shown version declares, so a wide-only artifact is known', async () => {
+    const harness = await ObjectiveActivitySeeded.harness();
+    await World.publish(harness, {
+      ticket: World.TICKET_URL,
+      title: 'Wide dashboard',
+      widths: ['wide'],
+    });
+
+    const { artifacts } = await World.read(harness, World.LAUNCH);
+
+    expect(artifacts.map(({ widths }) => widths)).toEqual([['wide']]);
+  });
+});
+
 describe('GET /objectives/:id/activity artifact items', () => {
   it('carry the agent, newest version, open comments, thumbnail and question', async () => {
     const harness = await ObjectiveActivitySeeded.harness();
@@ -52,6 +67,7 @@ describe('GET /objectives/:id/activity artifact items', () => {
           `^${thumbnailOrigin}/t/[0-9a-f]{64}\\.png$`,
         ),
         variantKey: 'a',
+        widths: ['compact', 'wide'],
         questionId,
         updatedAt: fixedNow.toISOString(),
       },
