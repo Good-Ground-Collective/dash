@@ -199,28 +199,33 @@ describe.skipIf(databaseUrl === null)(
       ]);
     });
 
-    it('lists open items newest first', async () => {
-      const { needsYou } = AgentRecordsDatabase.required(store);
-      await needsYou.open({ ...session, agentId: 'a', question, kind });
-      await needsYou.open({ ...session, agentId: 'b', question, kind });
+    it('lists open items newest first, even within one millisecond', async () => {
+      const records = AgentRecordsDatabase.required(store);
+      const agentIds = ['a', 'b', 'c', 'd', 'e', 'f'];
+      await records.openInOrder(
+        agentIds.map((agentId) => ({ ...session, agentId, question, kind })),
+        0.000_05,
+      );
 
-      const items = await needsYou.listOpen(viewer);
+      const items = await records.needsYou.listOpen(viewer);
 
-      expect(items).toMatchObject([{ agentId: 'b' }, { agentId: 'a' }]);
+      expect(items).toMatchObject(
+        agentIds.toReversed().map((agentId) => ({ agentId })),
+      );
     });
 
     it('lists at most the 100 newest open items', async () => {
-      const { needsYou } = AgentRecordsDatabase.required(store);
-      for (let index = 0; index < 101; index += 1) {
-        await needsYou.open({
+      const records = AgentRecordsDatabase.required(store);
+      await records.openInOrder(
+        Array.from({ length: 101 }, (_, index) => ({
           ...session,
           agentId: `agent-${index}`,
           question,
           kind,
-        });
-      }
+        })),
+      );
 
-      const items = await needsYou.listOpen(viewer);
+      const items = await records.needsYou.listOpen(viewer);
 
       expect(items).toHaveLength(100);
       expect(items[0]).toMatchObject({ agentId: 'agent-100' });

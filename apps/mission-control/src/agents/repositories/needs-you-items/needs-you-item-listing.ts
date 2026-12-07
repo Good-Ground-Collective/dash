@@ -13,33 +13,30 @@ const openItemLimit = 100;
 
 /** The open items a person is shown. */
 export class NeedsYouItemListing {
-  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together: every agent item, and only `userId`'s own major break and mention items. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question, a major break or a mention out of the list. */
+  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together, ordered by the database to the microsecond `opened_at` keeps: every agent item, and only `userId`'s own major break and mention items. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question, a major break or a mention out of the list. */
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
     thumbnailOrigin: string | null;
   }): Promise<NeedsYouItem[]> {
     const { executor } = props;
-    const [attention, lost] = await Promise.all([
-      NeedsYouItemListing.newestOpen({
-        executor,
-        userId: props.userId,
-        kind: inArray(needsYouItemTable.kind, [
-          'needs_input',
-          'major_break',
-          'mention',
-        ]),
-      }),
-      NeedsYouItemListing.newestOpen({
-        executor,
-        userId: props.userId,
-        kind: eq(needsYouItemTable.kind, 'stopped_responding'),
-      }),
-    ]);
-    const rows = [...attention, ...lost].toSorted(
-      (a, b) =>
-        b.openedAt.getTime() - a.openedAt.getTime() || b.id.localeCompare(a.id),
-    );
+    const rows = await NeedsYouItemListing.newestOpen({
+      executor,
+      userId: props.userId,
+      kind: inArray(needsYouItemTable.kind, [
+        'needs_input',
+        'major_break',
+        'mention',
+      ]),
+    })
+      .unionAll(
+        NeedsYouItemListing.newestOpen({
+          executor,
+          userId: props.userId,
+          kind: eq(needsYouItemTable.kind, 'stopped_responding'),
+        }),
+      )
+      .orderBy(desc(needsYouItemTable.openedAt), desc(needsYouItemTable.id));
 
     const agentItems = await NeedsYouItemAsks.attach({
       executor,
