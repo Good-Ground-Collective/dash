@@ -14,7 +14,8 @@ import (
 // strictness is the part of a message's JSON Schema that go-jsonschema does not enforce
 // on the decoded structs: it reads an explicit null as a zero value, skips null array
 // entries, checks neither the bounds of array items nor the bounds of a nullable string,
-// and ignores the property names a schema forbids. scripts/generate-go.sh derives one from
+// ignores the property names a schema forbids, and ignores a `not` that forbids properties
+// together. scripts/generate-go.sh derives one from
 // each schema into a generated <kind>_v<major>_strict.go file, and every struct decoder,
 // the message's and each nested type's, runs it before its own checks.
 type strictness struct {
@@ -154,8 +155,8 @@ func (s *strictness) check(path string, value any) error {
 	return nil
 }
 
-// allPresent reports whether the object carries every property the schema allows no more
-// than one of together: the rule is broken only when there is a list and all of it is there.
+// allPresent reports whether the object carries every property in NotTogether, which the
+// schema's not-required rule forbids together. An empty list never matches.
 func (s *strictness) allPresent(object map[string]any) bool {
 	if len(s.NotTogether) == 0 {
 		return false

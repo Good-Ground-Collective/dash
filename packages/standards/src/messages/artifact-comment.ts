@@ -8,7 +8,7 @@ const cssPixels = z.number().min(0).max(100000);
 const sourceLine = z.number().int().min(1).max(2097152);
 
 /** The payload keys that pin a comment to something, of which a comment carries at most one. */
-export const artifactCommentAnchorKeys = ['anchor', 'textAnchor'] as const;
+const artifactCommentAnchorKeys = ['anchor', 'textAnchor'] as const;
 
 type AnchoredFields = {
   anchor?: unknown;
@@ -25,6 +25,7 @@ export const artifactCommentAnchorCheck = z.superRefine<AnchoredFields>(
         message: 'A comment carries an `anchor` or a `textAnchor`, never both.',
       });
     }
+
     const lines = payload.textAnchor?.sourceLines;
     if (lines !== undefined && lines.end < lines.start) {
       context.addIssue({

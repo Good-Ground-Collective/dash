@@ -1,11 +1,17 @@
 import { and, asc, eq, exists, inArray, notExists } from 'drizzle-orm';
 
+import type { ArtifactKind } from '#src/artifacts/contracts/artifact-records.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
 /** The kinds a browser draws, whose versions wait on their renders. */
-const drawnKinds = ['html', 'markdown', 'document', 'mermaid'] as const;
+export const drawnKinds = [
+  'html',
+  'markdown',
+  'document',
+  'mermaid',
+] as const satisfies readonly ArtifactKind[];
 
 /** Which versions are waiting to be settled although every render they have has ended. */
 export class ArtifactRenderSettlements {

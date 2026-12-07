@@ -1,3 +1,4 @@
+import { agentArtifactKinds } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 const timestampSchema = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
@@ -35,7 +36,7 @@ export const needsYouAskArtifactSchema = z.object({
       'The id of the newest accepted version, which the live frame loads. Absent from a Mission Control that predates it.',
     ),
   title: z.string(),
-  kind: z.enum(['html', 'image', 'markdown', 'document', 'mermaid']),
+  kind: z.enum(agentArtifactKinds),
   widths: z.array(z.enum(['compact', 'wide'])),
   version: z.number().int().describe('The newest accepted version shown.'),
   versions: z.number().int().describe('How many accepted versions there are.'),
