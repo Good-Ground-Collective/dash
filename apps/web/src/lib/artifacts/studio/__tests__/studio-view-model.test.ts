@@ -108,6 +108,8 @@ describe('StudioViewModel views', () => {
 
     expect(model.views).toEqual([]);
     expect(model.frames).toHaveLength(1);
+    expect(model).toMatchObject({ single: true, width: 'wide' });
+    expect(model.frames[0]?.title).toBe(sole.label);
   });
 });
 

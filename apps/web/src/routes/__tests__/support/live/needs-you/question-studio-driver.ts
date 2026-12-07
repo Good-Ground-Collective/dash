@@ -164,7 +164,7 @@ export class QuestionStudioDriver {
   async open(
     props: {
       size?: { width: number; height: number };
-      scenario?: 'studio' | 'studio-two';
+      scenario?: 'studio' | 'studio-two' | 'studio-single';
       query?: string;
     } = {},
   ): Promise<void> {

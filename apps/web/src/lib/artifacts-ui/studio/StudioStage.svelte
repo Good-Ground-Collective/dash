@@ -86,12 +86,12 @@
       {/if}
     </div>
   {/if}
-  <div class="frames" data-view={model.view.kind}>
+  <div class="frames" data-view={model.view.kind} data-single={model.single}>
     {#each model.frames as frame (frame.variantKey)}
       {@const picked = commenting.pending}
       <section
         class="column"
-        aria-label={`Variant ${frame.variantKey}`}
+        aria-label={model.single ? frame.title : `Variant ${frame.variantKey}`}
         data-part="studio-frame"
         data-variant={frame.variantKey}
       >
@@ -251,6 +251,10 @@
     align-items: flex-start;
     min-width: 0;
     min-height: 0;
+  }
+
+  .frames[data-single='true'] .column {
+    align-items: center;
   }
 
   .pane {

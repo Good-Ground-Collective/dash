@@ -118,6 +118,28 @@ test('A only and B only show one variant alone, and Compare brings both back', a
   await expect(studio.column('B')).toHaveCount(1);
 });
 
+test('a single variant is reviewed directly: no variant label, no comparison controls, the stage width', async () => {
+  await studio.open({ scenario: 'studio-single' });
+
+  const iframe = page.locator('iframe[title="Benches layout, Dense table"]');
+  await expect(iframe).toBeVisible();
+  const column = studio.column('A');
+  await expect(column).toContainText('Dense table');
+  await expect(column).not.toContainText('A · ');
+  const bar = studio.topBar();
+  for (const name of ['Compare', 'A only']) {
+    await expect(bar.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+  await expect(
+    bar.getByRole('button', { name: 'Wide', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(iframe).not.toHaveAttribute('src', /width=/u);
+  const frame = await iframe.boundingBox();
+  const stage = await page.locator('[data-part="studio-stage"]').boundingBox();
+  expect(frame?.width).toBeGreaterThan(420);
+  expect(frame?.width).toBeGreaterThan((stage?.width ?? 0) * 0.8);
+});
+
 test('an older version loads in every frame and marks the view, and the newest comes back', async () => {
   await studio.open();
   await studio.expectFrames();

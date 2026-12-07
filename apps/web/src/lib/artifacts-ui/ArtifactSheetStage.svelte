@@ -155,7 +155,9 @@
 
 {#if commenting.pending !== null && variant !== undefined}
   {@const picked = commenting.pending}
-  {@const where = StudioWording.frameTitle(variant)}
+  {@const where = StudioWording.frameTitle(variant, {
+    single: artifact.variants.length === 1,
+  })}
   <ArtifactCommentBottomSheet
     label={ArtifactsWording.commentOn(where)}
     oncancel={() => commenting.cancel()}

@@ -56,8 +56,12 @@ export class StudioWording {
     return `${variantKey} only`;
   }
 
-  static frameTitle(variant: { key: string; label: string }): string {
-    return `${variant.key} · ${variant.label}`;
+  /** “A · Dense table” among several variants; just “Dense table” for the only one, which is a direct review and not a choice. */
+  static frameTitle(
+    variant: { key: string; label: string },
+    props: { single: boolean },
+  ): string {
+    return props.single ? variant.label : `${variant.key} · ${variant.label}`;
   }
 
   /** “Benches layout · sandboxed”, what the frame is. */
