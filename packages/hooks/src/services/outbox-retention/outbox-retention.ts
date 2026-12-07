@@ -85,9 +85,10 @@ export class OutboxRetention {
   }
 
   /**
-   * Deletes each session folder under the mailbox root, never the reader lease folder `readers.d`, whose newest entry, the folder itself, every
-   * subfolder (`outbox/`, `inbox/`, ...) and every file in them, is older than the cutoff. A folder it
-   * can't read completely is kept. Mailbox writers hold no lock, so nothing is removed recursively:
+   * Deletes each session folder under the mailbox root whose newest entry, the folder itself, every
+   * subfolder (`outbox/`, `inbox/`, ...) and every file in them, is older than the cutoff. The reader
+   * lease folder `readers.d` is not a session folder and is never touched. A folder it can't read
+   * completely is kept. Mailbox writers hold no lock, so nothing is removed recursively:
    *
    * 1. Scan the folder, listing its files and subfolders and taking the newest mtime. Only a folder
    *    whose newest mtime is older than the cutoff goes on.

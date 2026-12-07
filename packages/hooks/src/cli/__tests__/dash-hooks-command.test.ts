@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
+import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
@@ -139,7 +140,10 @@ describe('dash-hooks hook path with the old Mission Control origin configured', 
       .spyOn(MetricsTeeLauncher, 'startIfNeeded')
       .mockReturnValue('started');
 
-    await DashHooksCommand['startRelay'](scenario.state.config);
+    await DashHooksCommand['startRelay']({
+      config: scenario.state.config,
+      relayConfig: await RelayConfig.load(),
+    });
     await DashHooksCommand['startTee'](scenario.state.config);
 
     expect(relay.mock.calls[0]?.[0].relayConfig?.apiBase).toBe(
@@ -152,10 +156,11 @@ describe('dash-hooks hook path with the old Mission Control origin configured', 
   });
 });
 
-describe('dash-hooks reader lease on every hook event', () => {
-  const now = new Date('2026-12-07T10:00:00.000Z');
+/** The relay's configuration and the lease a hook event renews, in the scenario's scratch state. */
+class HookLease {
+  static readonly NOW = new Date('2026-12-07T10:00:00.000Z');
 
-  async function configureRelay(): Promise<RelayConfig> {
+  static async configureRelay(): Promise<RelayConfig> {
     const configHome = scenario.state.directory;
     await mkdir(path.join(configHome, 'dash'));
     await writeFile(
@@ -176,12 +181,24 @@ describe('dash-hooks reader lease on every hook event', () => {
     return relayConfig;
   }
 
-  function leaseFresh(at: Date): boolean {
-    return ReaderLeases.anyFresh(scenario.state.config.mailboxRoot, at);
+  static async renew(): Promise<void> {
+    await HookReaderLease.renew({
+      config: scenario.state.config,
+      relayConfig: await RelayConfig.load(),
+    });
   }
 
+  static fresh(afterMs = 0): boolean {
+    return ReaderLeases.anyFresh(
+      scenario.state.config.mailboxRoot,
+      new Date(HookLease.NOW.getTime() + afterMs),
+    );
+  }
+}
+
+describe('dash-hooks reader lease on every hook event', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'], now });
+    vi.useFakeTimers({ toFake: ['Date'], now: HookLease.NOW });
   });
 
   afterEach(() => {
@@ -190,33 +207,42 @@ describe('dash-hooks reader lease on every hook event', () => {
   });
 
   it('keeps a lease fresh for ten minutes when the relay is configured', async () => {
-    await configureRelay();
+    await HookLease.configureRelay();
 
-    await DashHooksCommand['renewReaderLease'](scenario.state.config);
+    await HookLease.renew();
 
-    expect(leaseFresh(new Date(now.getTime() + 9 * 60_000))).toBe(true);
-    expect(leaseFresh(new Date(now.getTime() + 10 * 60_000))).toBe(false);
+    expect(HookLease.fresh(9 * 60_000)).toBe(true);
+    expect(HookLease.fresh(10 * 60_000)).toBe(false);
   });
 
   it('writes no lease when no relay is configured', async () => {
     vi.stubEnv('XDG_CONFIG_HOME', scenario.state.directory);
 
-    await DashHooksCommand['renewReaderLease'](scenario.state.config);
+    await HookLease.renew();
 
-    expect(leaseFresh(now)).toBe(false);
+    expect(HookLease.fresh()).toBe(false);
+  });
+
+  it('writes no lease while the bench daemon is installed and the relay defers to it', async () => {
+    await HookLease.configureRelay();
+    await scenario.state.installBenchService();
+
+    await HookLease.renew();
+
+    expect(HookLease.fresh()).toBe(false);
   });
 
   it('writes no lease once Mission Control has refused the key', async () => {
-    const relayConfig = await configureRelay();
+    const relayConfig = await HookLease.configureRelay();
     await RelayHaltRecord.record({
       haltPath: scenario.state.config.relayHaltPath,
       fingerprint: relayConfig.fingerprint,
       status: 401,
-      now,
+      now: HookLease.NOW,
     });
 
-    await DashHooksCommand['renewReaderLease'](scenario.state.config);
+    await HookLease.renew();
 
-    expect(leaseFresh(now)).toBe(false);
+    expect(HookLease.fresh()).toBe(false);
   });
 });

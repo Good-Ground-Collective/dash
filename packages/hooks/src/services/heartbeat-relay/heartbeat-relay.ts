@@ -9,7 +9,7 @@ import {
 import { CachedApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import { BestEffortPresenceRefresh } from '#src/services/heartbeat-relay/presence-refresh.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
-import { BestEffortReaderLeaseRefresh } from '#src/services/reader-lease/reader-lease-refresh.js';
+import { ReaderLeaseRenewer } from '#src/services/reader-lease/reader-lease-renewer.js';
 import {
   MailboxAnswerPoller,
   type AnswerPoller,
@@ -204,14 +204,14 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       log: this.log,
       intervalMs: this.relayConfig.presencePollMs,
     });
-    const lease = this.newReaderLease();
     const missionStatus = this.missionStatusRefresh();
     await this.openQuestions.load();
+    const lease = this.startReaderLease();
 
     try {
       for (;;) {
         if (this.mustHandOver()) {
-          await lease.remove();
+          await lease.retire();
           return 'deferred';
         }
         if (!this.lock.holdsLock()) {
@@ -224,7 +224,6 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
 
           const mailboxActive = await mailboxPass.run();
           await presence.refreshIfDue();
-          await lease.refreshIfDue();
           await missionStatus.refreshIfDue();
 
           if (heartbeats || mailboxActive) {
@@ -234,7 +233,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
             !mailboxPass.hasOutstandingAnswers() &&
             Date.now() - quietSince >= this.relayConfig.idleExitMs
           ) {
-            await lease.renew(BestEffortReaderLeaseRefresh.IDLE_TTL_MS);
+            await lease.park();
             return 'drained';
           }
           failures = 0;
@@ -242,7 +241,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         } catch (cause) {
           if (cause instanceof MissionControlRefusedKeyError) {
             await this.halt(cause);
-            await lease.remove();
+            await lease.retire();
             return 'halted';
           }
           if (failures === 0) {
@@ -254,6 +253,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       }
     } finally {
       missionStatus.stop();
+      await lease.stop();
     }
   }
 
@@ -269,11 +269,13 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     });
   }
 
-  private newReaderLease(): BestEffortReaderLeaseRefresh {
-    return BestEffortReaderLeaseRefresh.forRelay({
+  /** Starts renewing the relay's reader lease on a timer of its own, while the lock is held. */
+  private startReaderLease(): ReaderLeaseRenewer {
+    return ReaderLeaseRenewer.startForRelay({
       config: this.config,
       relayConfig: this.relayConfig,
       log: this.log,
+      holdsLock: () => this.lock.holdsLock(),
     });
   }
 

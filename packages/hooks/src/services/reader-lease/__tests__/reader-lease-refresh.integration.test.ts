@@ -163,60 +163,120 @@ describe('BestEffortReaderLeaseRefresh expiry', () => {
   });
 });
 
-describe('OutboxHeartbeatRelay reader lease', () => {
-  let state: ScratchState;
-  let ingest: FakeIngest;
-  let probe: LeaseProbe;
+/** A relay's scratch state and fake Mission Control, with fake timers on, and the lease the relay keeps. */
+class RelayLeaseRig {
+  readonly state = new ScratchState();
+  readonly probe = new LeaseProbe(this.state);
+  readonly ingest: FakeIngest;
 
-  beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
-    state = new ScratchState();
-    ingest = await FakeIngest.start();
-    TestRelay.bind({ state, ingest });
-    probe = new LeaseProbe(state);
-  });
+  private constructor(ingest: FakeIngest) {
+    this.ingest = ingest;
+    TestRelay.bind({ state: this.state, ingest });
+  }
 
-  afterEach(async () => {
+  async tearDown(): Promise<void> {
     try {
       await FakeTimers.runUntil(TestRelay.settled());
     } finally {
       vi.restoreAllMocks();
       vi.useRealTimers();
-      await ingest.stop();
-      await state.remove();
+      await this.ingest.stop();
+      await this.state.remove();
     }
+  }
+
+  /** Lets ten seconds of fake time pass `steps` times, each followed by real turns for the relay's I/O, and expects the lease fresh after each. */
+  async expectFreshEveryTenSeconds(steps: number): Promise<void> {
+    for (let step = 0; step < steps; step += 1) {
+      await vi.advanceTimersByTimeAsync(10_000);
+      await FakeTimers.untilTurnsPass(20);
+
+      expect(this.probe.freshAfter()).toBe(true);
+    }
+  }
+
+  static async start(): Promise<RelayLeaseRig> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    return new RelayLeaseRig(await FakeIngest.start());
+  }
+}
+
+describe('OutboxHeartbeatRelay reader lease', () => {
+  let rig: RelayLeaseRig;
+
+  beforeEach(async () => {
+    rig = await RelayLeaseRig.start();
+  });
+
+  afterEach(async () => {
+    await rig.tearDown();
   });
 
   it('keeps the lease fresh while running, and for ten minutes after an idle exit', async () => {
     const running = TestRelay.start();
     await FakeTimers.fire(running, 1);
 
-    expect(probe.freshAfter()).toBe(true);
-    expect(probe.freshAfter(59_000)).toBe(true);
+    expect(rig.probe.freshAfter()).toBe(true);
+    expect(rig.probe.freshAfter(59_000)).toBe(true);
 
     expect(await FakeTimers.runUntil(running)).toBe('drained');
 
-    expect(probe.freshAfter(9 * 60_000)).toBe(true);
-    expect(probe.freshAfter(10 * 60_000)).toBe(false);
+    expect(rig.probe.freshAfter(9 * 60_000)).toBe(true);
+    expect(rig.probe.freshAfter(10 * 60_000)).toBe(false);
   });
 
   it('removes the lease when Mission Control refuses the key', async () => {
-    ingest.mode = 'refuse';
-    await state.writeEnvelope('session-aaa', 'q-1');
+    rig.ingest.mode = 'refuse';
+    await rig.state.writeEnvelope('session-aaa', 'q-1');
 
     expect(await TestRelay.run()).toBe('halted');
 
-    expect(probe.freshAfter()).toBe(false);
+    expect(rig.probe.freshAfter()).toBe(false);
   });
 
   it('removes the lease when the bench daemon asks the relay to hand over', async () => {
     const running = TestRelay.start();
     await FakeTimers.fire(running, 1);
-    expect(probe.freshAfter()).toBe(true);
-    await state.installBenchService();
+    expect(rig.probe.freshAfter()).toBe(true);
+    await rig.state.installBenchService();
 
     expect(await FakeTimers.runUntil(running)).toBe('deferred');
 
-    expect(probe.freshAfter()).toBe(false);
+    expect(rig.probe.freshAfter()).toBe(false);
+  });
+});
+
+describe('OutboxHeartbeatRelay reader lease while delivery is stuck', () => {
+  let rig: RelayLeaseRig;
+
+  beforeEach(async () => {
+    rig = await RelayLeaseRig.start();
+    await rig.state.writeTurns(1);
+  });
+
+  afterEach(async () => {
+    await rig.tearDown();
+  });
+
+  it('keeps the lease fresh for ninety seconds while every delivery fails', async () => {
+    await rig.ingest.stop();
+
+    const running = TestRelay.start();
+    await FakeTimers.untilTurnsPass(50);
+    await rig.expectFreshEveryTenSeconds(9);
+
+    await rig.ingest.restart();
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
+  });
+
+  it('keeps the lease fresh for ninety seconds while one delivery stays unanswered', async () => {
+    rig.ingest.holdResponses();
+
+    const running = TestRelay.start();
+    await rig.ingest.untilRequestHeld();
+    await rig.expectFreshEveryTenSeconds(9);
+
+    rig.ingest.releaseResponses();
+    expect(await FakeTimers.runUntil(running)).toBe('drained');
   });
 });
