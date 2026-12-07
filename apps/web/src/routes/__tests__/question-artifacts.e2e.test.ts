@@ -98,6 +98,19 @@ test('a Choose question is answered from the card with the option keys', async (
   expect(sent?.body.answers).toEqual([{ selected: ['Grouped by bench'] }]);
 });
 
+test('keys pressed on a focused thumbnail answer its own question, not the next unanswered one', async () => {
+  await stack.open('ok', 'mockups-pair');
+
+  await stack
+    .dialog()
+    .getByRole('button', { name: 'Choose B: Grouped by bench' })
+    .click();
+  await page.keyboard.press('1');
+
+  await expect(stack.variant('A')).toHaveAttribute('data-selected', 'true');
+  await expect(stack.option(/^1 This week/u, true)).toHaveCount(0);
+});
+
 test('Other and Later still answer without opening anything', async () => {
   await stack.open('ok', 'mockups');
 

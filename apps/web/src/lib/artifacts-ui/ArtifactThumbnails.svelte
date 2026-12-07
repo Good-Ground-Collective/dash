@@ -96,6 +96,8 @@
                 aria-pressed={selected}
                 aria-label={ArtifactsWording.choose(variant)}
                 onclick={() => draft.pick(choice.block, choice.option)}
+                onfocus={() => draft.focus(choice.block)}
+                onblur={() => draft.focus(null)}
               >
                 {@render picture()}
               </button>

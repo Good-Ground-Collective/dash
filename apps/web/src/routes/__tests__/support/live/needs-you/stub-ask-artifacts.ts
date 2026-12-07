@@ -49,6 +49,7 @@ export class StubAskArtifacts {
     'ask-mockups',
     'ask-mockups-revised',
     'ask-wide',
+    'ask-mockups-pair',
   ] as const;
 
   static readonly SESSIONS = [
@@ -68,6 +69,15 @@ export class StubAskArtifacts {
       benchId: 'mac-mini',
       harness: 'claude-code',
       hue: 'amber',
+      machine: 'mac-mini',
+    },
+    {
+      reportedBy,
+      sessionId: 'session-ask-pair-35',
+      reporterName: 'wren',
+      benchId: 'mac-mini',
+      harness: 'claude-code',
+      hue: 'teal',
       machine: 'mac-mini',
     },
   ] satisfies StubSession[];
@@ -97,6 +107,31 @@ export class StubAskArtifacts {
         text,
         asks: [StubAskArtifacts.wideMockups()],
       },
+      'ask-mockups-pair': {
+        sessionId: 'session-ask-pair-35',
+        id: 'b0000000-0000-4000-8000-000000000035',
+        agentId: 'wren',
+        text,
+        asks: [StubAskArtifacts.mockupsPair()],
+      },
+    };
+  }
+
+  /** The mockup choice followed by a second question with no artifact, so keys 1 to 4 have two questions to go to. */
+  static mockupsPair(): StubAskBody {
+    const mockups = StubAskArtifacts.mockups({ version: 1, openComments: 0 });
+    return {
+      ...mockups,
+      questionId: 'c0000000-0000-4000-8000-000000000036',
+      questions: [
+        ...mockups.questions,
+        {
+          question: 'Ship it this week?',
+          header: 'Timing',
+          multiSelect: false,
+          options: [{ label: 'This week' }, { label: 'Next week' }],
+        },
+      ],
     };
   }
 

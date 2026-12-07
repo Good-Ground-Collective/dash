@@ -18,6 +18,7 @@ const scenarioSchema = z.enum([
   'boundary',
   'mockups',
   'wide-mockups',
+  'mockups-pair',
 ]);
 
 const scenarioItems = {
@@ -31,6 +32,7 @@ const scenarioItems = {
   boundary: ['ask-boundary'],
   mockups: ['ask-mockups'],
   'wide-mockups': ['ask-wide'],
+  'mockups-pair': ['ask-mockups-pair'],
 } satisfies Record<z.infer<typeof scenarioSchema>, string[]>;
 
 /** The shared event stream the stub publishes on. */
