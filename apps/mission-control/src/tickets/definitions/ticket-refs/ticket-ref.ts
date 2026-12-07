@@ -37,6 +37,12 @@ const ticketRefSchema = z.union([
 const githubIssueLabelPattern =
   /^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/issues\/(\d+)/iu;
 
+const githubRefPattern = /^(.+)#(\d+)$/u;
+
+const likeSpecialCharacters = /[\\%_]/gu;
+
+const likeEndings = ['', '/%', '?%', '#%'] as const;
+
 const jiraKeyPattern = /\/browse\/([A-Za-z][A-Za-z0-9_]*-\d+)/u;
 
 /**
@@ -62,6 +68,35 @@ export class TicketRef {
     }
     const jira = jiraKeyPattern.exec(url);
     return jira?.[1]?.toUpperCase() ?? url;
+  }
+
+  /**
+   * `ILIKE` patterns that every written form of the tickets `refs` matches: the shorthand and the
+   * issue URL of a GitHub issue, the browse URL of a Jira issue. A pattern is anchored after the
+   * number or key, so `acme/app#12` never matches `acme/app#123`. Match them against the ticket
+   * with its trailing whitespace removed, as `TicketRef.of` trims it; `TicketRef.matching` is still
+   * the exact match.
+   */
+  static likePatterns(refs: Iterable<string>): string[] {
+    const patterns = new Set<string>();
+    for (const ref of refs) {
+      const github = githubRefPattern.exec(ref);
+      const forms =
+        github === null
+          ? [ref]
+          : [
+              `${github[1] ?? ''}#${github[2] ?? ''}`,
+              `${github[1] ?? ''}/issues/${github[2] ?? ''}`,
+            ];
+      for (const form of forms) {
+        for (const ending of likeEndings) {
+          patterns.add(
+            `%${form.replace(likeSpecialCharacters, '\\$&')}${ending}`,
+          );
+        }
+      }
+    }
+    return [...patterns];
   }
 
   /** The items whose `ticket` is one of `refs`, in their order, each with the form it matched by. */

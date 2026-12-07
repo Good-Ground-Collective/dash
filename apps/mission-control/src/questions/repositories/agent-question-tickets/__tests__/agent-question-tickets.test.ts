@@ -142,6 +142,41 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
   );
 });
 
+describe.each(subjects)('questions near a ticket ($label)', (subject) => {
+  it.skipIf(subject.skip)(
+    'takes a repository with an underscore as written, with trailing whitespace, and not a longer number or a lookalike name',
+    async () => {
+      await subject.reset();
+      const item = await subject.needsYouItemId();
+      const underscored = await Asked.about(
+        subject,
+        'https://github.com/acme/my_app/issues/11',
+        item,
+      );
+      await Asked.about(
+        subject,
+        'https://github.com/acme/my-app/issues/11',
+        item,
+      );
+      const padded = await Asked.about(subject, 'acme/my_app#11\n\t', item);
+      await Asked.about(
+        subject,
+        'https://github.com/acme/my_app/issues/111',
+        item,
+      );
+
+      const matches = await subject.tickets().openForTicketRefs({
+        ownerUserId: questionIds.ada,
+        refs: new Set(['acme/my_app#11']),
+      });
+
+      expect(matches.map(({ question }) => question.id).toSorted()).toEqual(
+        [underscored, padded].toSorted(),
+      );
+    },
+  );
+});
+
 describe.each(subjects)(
   'questions a Needs you item asks ($label)',
   (subject) => {

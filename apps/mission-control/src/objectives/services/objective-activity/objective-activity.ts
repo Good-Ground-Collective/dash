@@ -9,7 +9,7 @@ import type {
   ObjectiveActivityReport,
   ObjectiveTicket,
 } from '#src/objectives/contracts/objective-activity.ts';
-import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { ObjectiveActivityItems } from '#src/objectives/services/objective-activity/objective-activity-items.ts';

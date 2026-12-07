@@ -17,6 +17,7 @@ const refs = new Set(['acme/app#11']);
 export class ArtifactTicketCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactTicketCases.matching(world);
+    ArtifactTicketCases.lookalikes(world);
     ArtifactTicketCases.scoping(world);
     ArtifactTicketCases.ordering(world);
     ArtifactTicketCases.newestVersion(world);
@@ -87,6 +88,26 @@ export class ArtifactTicketCases {
       const matches = await world().tickets.forTicketRefs({
         ownerUserId: artifactPrincipals.owner,
         refs,
+        limit: 20,
+      });
+
+      expect(matches).toEqual([]);
+    });
+  }
+
+  private static lookalikes(world: () => ArtifactWorld): void {
+    it('does not take a ticket numbered like a longer one, or a repository that only looks alike', async () => {
+      await ArtifactTicketCases.accepted(world(), 1, {
+        links: { ticket: 'https://github.com/acme/app/issues/111' },
+      });
+      await ArtifactTicketCases.accepted(world(), 2, {
+        artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
+        links: { ticket: 'https://github.com/acme/my-app/issues/11' },
+      });
+
+      const matches = await world().tickets.forTicketRefs({
+        ownerUserId: artifactPrincipals.owner,
+        refs: new Set(['acme/app#11', 'acme/my_app#11']),
         limit: 20,
       });
 

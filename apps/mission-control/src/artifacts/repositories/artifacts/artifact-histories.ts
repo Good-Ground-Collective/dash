@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 
 import type {
   ArtifactHistory,
@@ -12,9 +12,12 @@ import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/arti
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+
+/** Trailing whitespace, which `TicketRef.of` trims before it matches. */
+const trailingWhitespace = String.raw`\s+$`;
 
 /** Reads artifacts together with their versions and renders. */
 export class ArtifactHistories {
@@ -47,11 +50,17 @@ export class ArtifactHistories {
     if (props.refs.size === 0) {
       return [];
     }
-    const owned = await ArtifactHistories.ownedBy(props);
+
+    const owned = await ArtifactHistories.ownedBy({
+      executor: props.executor,
+      ownerUserId: props.ownerUserId,
+      patterns: TicketRef.likePatterns(props.refs),
+    });
     const accepted = await ArtifactHistories.acceptedVersionsOf({
       executor: props.executor,
       artifactIds: owned.map(({ artifact }) => artifact.id),
     });
+
     const candidates = owned.flatMap((row) => {
       const source = ArtifactTicketSources.of({
         versions: accepted.filter(
@@ -63,6 +72,7 @@ export class ArtifactHistories {
         ? []
         : [{ ...row, ticket: source.ticket, orderedAt: source.orderedAt }];
     });
+
     const newestFirst = candidates.toSorted(
       (left, right) =>
         right.orderedAt.getTime() - left.orderedAt.getTime() ||
@@ -88,18 +98,23 @@ export class ArtifactHistories {
     });
   }
 
-  /** The artifacts of the accounts `ownerUserId` owns, each with its reporter's name and the ticket of its question. */
+  /** The artifacts of the accounts `ownerUserId` owns that have an accepted version or a question whose ticket matches any of the `ILIKE` `patterns`, each with its reporter's name and the ticket of its question. */
   private static async ownedBy(props: {
     executor: DatabaseExecutor;
     ownerUserId: string;
+    patterns: string[];
   }) {
+    const anyPattern = sql`any(array[${sql.join(
+      props.patterns.map((pattern) => sql`${pattern}`),
+      sql`, `,
+    )}]::text[])`;
+    const questionTicket = sql`${agentQuestionTable.message}->'payload'->'links'->>'ticket'`;
+
     return props.executor
       .select({
         artifact: artifactTable,
         reporterName: userTable.name,
-        questionTicket: sql<
-          string | null
-        >`${agentQuestionTable.message}->'payload'->'links'->>'ticket'`,
+        questionTicket: sql<string | null>`${questionTicket}`,
       })
       .from(artifactTable)
       .innerJoin(
@@ -111,7 +126,15 @@ export class ArtifactHistories {
         agentQuestionTable,
         eq(agentQuestionTable.id, artifactTable.questionId),
       )
-      .where(eq(serviceProfileTable.ownerUserId, props.ownerUserId));
+      .where(
+        and(
+          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          or(
+            sql`regexp_replace(${questionTicket}, ${trailingWhitespace}, '') ilike ${anyPattern}`,
+            sql`exists (select 1 from ${artifactVersionTable} where ${artifactVersionTable.artifactId} = ${artifactTable.id} and ${artifactVersionTable.status} = 'accepted' and regexp_replace(${artifactVersionTable.links}->>'ticket', ${trailingWhitespace}, '') ilike ${anyPattern})`,
+          ),
+        ),
+      );
   }
 
   /** What the accepted versions of the artifacts say about their tickets and when they were recorded. */

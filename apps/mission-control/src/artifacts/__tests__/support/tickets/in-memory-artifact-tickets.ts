@@ -5,7 +5,7 @@ import type { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memo
 import type { ArtifactTicketMatch } from '#src/artifacts/contracts/artifact-records.ts';
 import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import { ArtifactTicketSources } from '#src/artifacts/definitions/artifact-ticket-sources/artifact-ticket-sources.ts';
-import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 
 const inMemoryArtifactTicketsPropsSchema = z.object({
   artifacts:
@@ -60,6 +60,7 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
     limit: number;
   }): Promise<ArtifactTicketMatch[]> {
     const candidates = await this.candidates(props.ownerUserId);
+
     const matches = TicketRef.matching(candidates, props.refs).slice(
       0,
       props.limit,
@@ -78,13 +79,16 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
 
   private async candidates(ownerUserId: string) {
     const candidates = [];
+
     for (const artifact of this.artifacts.all()) {
       const reporter = this.reporters.get(artifact.principalId);
+
       const source = ArtifactTicketSources.of({
         versions: await this.artifacts.versions({ artifactId: artifact.id }),
         questionTicket:
           this.questionTickets.get(artifact.questionId ?? '') ?? null,
       });
+
       if (reporter?.ownerUserId === ownerUserId && source !== null) {
         candidates.push({
           artifact,
@@ -94,6 +98,7 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
         });
       }
     }
+
     return candidates.toSorted(
       (left, right) =>
         right.orderedAt.getTime() - left.orderedAt.getTime() ||
