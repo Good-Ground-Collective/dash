@@ -44,6 +44,10 @@ type Release struct {
 	SignatureNamespace string
 	SignedText         string
 	SignatureText      string
+
+	// MLDSASignature supplies a detached checksums.txt.mldsa65 asset.
+	// A nil value omits the asset from the release listing.
+	MLDSASignature []byte
 }
 
 // Server serves a list of releases and their assets.
@@ -97,6 +101,10 @@ func NewPaged(t *testing.T, perPage int, releases ...Release) *Server {
 				continue
 			}
 			name := r.PathValue("name")
+			if name == "checksums.txt.mldsa65" && release.MLDSASignature != nil {
+				_, _ = w.Write(release.MLDSASignature)
+				return
+			}
 			if name == "checksums.txt.sig" && signed(release) {
 				_, _ = w.Write([]byte(signature(release)))
 				return
@@ -128,6 +136,9 @@ func (s *Server) assets(release Release) []map[string]string {
 	}
 	if signed(release) {
 		assets = append(assets, s.asset(release.Tag, "checksums.txt.sig"))
+	}
+	if release.MLDSASignature != nil {
+		assets = append(assets, s.asset(release.Tag, "checksums.txt.mldsa65"))
 	}
 	return assets
 }
