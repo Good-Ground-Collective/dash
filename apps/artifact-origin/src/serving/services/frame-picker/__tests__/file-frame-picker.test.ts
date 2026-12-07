@@ -139,6 +139,26 @@ describe('picking an element', () => {
   });
 });
 
+describe('Escape with the picker off', () => {
+  it('is told to the parent, so Dash can close what shows the frame', async () => {
+    const { framed } = session;
+    framed.fire({ selector: '#go', type: 'keydown', init: { key: 'Escape' } });
+    await framed.settled();
+
+    expect(framed.posted.filter(({ type }) => type === 'key')).toEqual([
+      { source: 'dash-artifact', nonce: nonce, type: 'key', key: 'Escape' },
+    ]);
+  });
+
+  it('ignores any other key', async () => {
+    const { framed } = session;
+    framed.fire({ selector: '#go', type: 'keydown', init: { key: 'a' } });
+    await framed.settled();
+
+    expect(framed.posted.filter(({ type }) => type === 'key')).toEqual([]);
+  });
+});
+
 describe('the picker’s overlay and exits', () => {
   beforeEach(() => {
     session.turnPickerOn();

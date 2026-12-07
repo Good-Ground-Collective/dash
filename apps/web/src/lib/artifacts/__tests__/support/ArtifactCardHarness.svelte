@@ -24,6 +24,7 @@
     {draft}
     locked={attached.locked}
     {phone}
+    onopen={canOpen ? () => {} : null}
   />
 {/snippet}
 

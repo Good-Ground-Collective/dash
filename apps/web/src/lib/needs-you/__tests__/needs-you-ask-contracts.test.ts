@@ -23,6 +23,7 @@ const ask = {
 
 const artifact = {
   artifactId,
+  versionId: 'e0000000-0000-4000-8000-000000000001',
   title: 'Login screen',
   kind: 'html',
   widths: ['compact', 'wide'],
@@ -48,6 +49,15 @@ describe('needsYouAskSchema artifacts', () => {
     expect(
       parsed.questions[0]?.options.map(({ variant }) => variant?.key),
     ).toEqual(['a', 'b']);
+  });
+
+  it('still parses an artifact from a Mission Control that sends no versionId', () => {
+    const { versionId: _versionId, ...older } = artifact;
+
+    const parsed = needsYouAskSchema.parse({ ...ask, artifacts: [older] });
+
+    expect(parsed.artifacts?.[0]?.versionId).toBeUndefined();
+    expect(parsed.artifacts?.[0]?.title).toBe('Login screen');
   });
 
   it('leaves artifacts out of an ask that has none', () => {

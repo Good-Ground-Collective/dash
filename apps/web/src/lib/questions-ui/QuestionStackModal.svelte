@@ -3,7 +3,10 @@
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { ArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
-  import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
+  import {
+    ArtifactVariantChoices,
+    type ArtifactVariantRef,
+  } from '#lib/artifacts/artifact-variant-choices.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
@@ -85,19 +88,33 @@
 
   function openSheet(props: {
     card: OpenQuestion;
+    variant: ArtifactVariantRef | null;
+    trigger: HTMLElement;
+  }): void {
+    const { card, trigger } = props;
+    if (props.variant === null) return;
+    sheet.open(
+      { questionId: card.ask.questionId, ...props.variant },
+      opener ?? trigger,
+    );
+    onClose();
+  }
+
+  function openBestVariant(props: {
+    card: OpenQuestion;
     draft: QuestionDraft;
     trigger: HTMLElement;
   }): void {
-    const { card, draft, trigger } = props;
-    const variant = ArtifactVariantChoices.requested({
-      ask: card.ask,
-      picked: (block) => draft.picked(block),
+    const { card, draft } = props;
+    openSheet({
+      card,
+      trigger: props.trigger,
+      variant: ArtifactVariantChoices.requested({
+        ask: card.ask,
+        picked: (block) => draft.picked(block),
+        phone: phone.current,
+      }),
     });
-    if (variant === null) return;
-    sheet.open(
-      { questionId: card.ask.questionId, ...variant },
-      opener ?? trigger,
-    );
   }
 
   function later(): void {
@@ -113,6 +130,9 @@
       {draft}
       locked={attached.locked}
       phone={phone.current}
+      onopen={sheet.isRendered
+        ? (variant, trigger) => openSheet({ card, variant, trigger })
+        : null}
     />
   {/if}
 {/snippet}
@@ -203,7 +223,7 @@
                   artifacts: card.ask.artifacts ?? [],
                   phone: phone.current,
                 })
-                  ? (trigger) => openSheet({ card, draft, trigger })
+                  ? (trigger) => openBestVariant({ card, draft, trigger })
                   : null}
                 onSend={() => sender.send({ question: card, draft })}
                 onLater={later}

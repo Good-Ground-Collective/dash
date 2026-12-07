@@ -161,6 +161,38 @@ describe('ArtifactThumbnails', () => {
   });
 });
 
+describe('ArtifactThumbnails when a sheet is drawn', () => {
+  it('open the sheet at their variant, named for it, and keep the picked option highlighted', () => {
+    const html = Rendered.card({ canOpen: true, pick: 1 });
+
+    expect(html).toContain('aria-label="Open Dense table"');
+    expect(html).toContain('aria-label="Open Grouped by bench"');
+    expect(html).not.toContain('aria-label="Choose B: Grouped by bench"');
+    expect(html).toMatch(/data-variant="B"\s+data-selected="true"/u);
+  });
+
+  it('keep picking the option on a phone for a wide-only artifact, which the sheet cannot show', () => {
+    const html = Rendered.card({
+      canOpen: true,
+      phone: true,
+      sample: { wide: true },
+    });
+
+    expect(html).not.toContain('aria-label="Open Dense table"');
+    expect(html).toContain('aria-label="Choose A: Dense table"');
+  });
+
+  it('name the button that opens a variant', () => {
+    expect(
+      ArtifactsWording.openVariant({
+        key: 'A',
+        label: 'Dense table',
+        thumbnails: {},
+      }),
+    ).toBe('Open Dense table');
+  });
+});
+
 describe('ArtifactThumbnails on wide-only artifacts and the Open button', () => {
   it('draws the wide render of a wide-only artifact', () => {
     const html = Rendered.card({ sample: { wide: true } });

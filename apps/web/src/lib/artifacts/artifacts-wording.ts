@@ -37,6 +37,11 @@ export class ArtifactsWording {
     return `Preview of ${variant.label}, ${artifact.title} ${ArtifactsWording.version(artifact.version)}`;
   }
 
+  /** The name of the thumbnail button that opens the sheet at a variant: “Open Dense table”. */
+  static openVariant(variant: ArtifactVariant): string {
+    return `Open ${variant.label}`;
+  }
+
   /** The name of the button that picks the option a variant stands for. */
   static choose(variant: ArtifactVariant): string {
     return `Choose ${variant.key}: ${variant.label}`;

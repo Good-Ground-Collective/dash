@@ -1,21 +1,28 @@
 <script lang="ts">
-  import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
+  import {
+    ArtifactVariantChoices,
+    type ArtifactVariantRef,
+  } from '#lib/artifacts/artifact-variant-choices.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
 
-  /** The artifacts a question is about, as static thumbnails: each one's title, version and open comments over a row of its variants. A variant that a Choose option stands for lights up with that option, and tapping it picks the option. On a phone, an artifact designed only for the wide width offers "Open on desktop", which copies the Studio link. */
+  /** The artifacts a question is about, as static thumbnails: each one's title, version and open comments over a row of its variants. A variant that a Choose option stands for lights up with that option. Tapping a thumbnail opens the sheet at that variant; where the sheet can't show the artifact, or isn't drawn, tapping it picks the option instead. On a phone, an artifact designed only for the wide width offers "Open on desktop", which copies the Studio link. */
   let {
     ask,
     draft,
     locked,
     phone,
+    onopen,
   }: {
     ask: NeedsYouAsk;
     draft: QuestionDraft;
     /** Whether the answer can no longer change, which leaves the thumbnails to look at. */
     locked: boolean;
     phone: boolean;
+    /** Opens the sheet at a variant, given the button that was pressed. `null` while nothing draws the sheet, which leaves a thumbnail picking its option instead. */
+    onopen:
+      ((variant: ArtifactVariantRef, trigger: HTMLElement) => void) | null;
   } = $props();
 
   let artifacts = $derived(ask.artifacts ?? []);
@@ -61,6 +68,9 @@
           variantKey: variant.key,
         })}
         {@const url = ArtifactsWording.thumbnailUrl({ artifact, variant })}
+        {@const opens =
+          onopen !== null &&
+          ArtifactsWording.opensInSheet({ artifacts: [artifact], phone })}
         {@const selected =
           choice !== null && draft.picked(choice.block).includes(choice.option)}
         <li>
@@ -89,7 +99,23 @@
                 </span>
               {/if}
             {/snippet}
-            {#if choice !== null && !locked}
+            {#if opens}
+              <button
+                type="button"
+                class="frame"
+                aria-label={ArtifactsWording.openVariant(variant)}
+                onclick={(event) =>
+                  onopen?.(
+                    {
+                      artifactId: artifact.artifactId,
+                      variantKey: variant.key,
+                    },
+                    event.currentTarget,
+                  )}
+              >
+                {@render picture()}
+              </button>
+            {:else if choice !== null && !locked}
               <button
                 type="button"
                 class="frame"

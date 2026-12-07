@@ -54,3 +54,91 @@ describe('ArtifactVariantChoices', () => {
     ).toBeNull();
   });
 });
+
+class MixedWidths {
+  static readonly WIDE_ID = 'd0000000-0000-4000-8000-0000000000aa';
+
+  static ask(wideFirst: boolean) {
+    if (ask === undefined) throw new Error('The sample item asks a question');
+    const [compact] = ask.artifacts ?? [];
+    if (compact === undefined)
+      throw new Error('The sample ask has an artifact');
+    const wide = {
+      ...compact,
+      artifactId: MixedWidths.WIDE_ID,
+      widths: ['wide' as const],
+      variants: compact.variants.map((variant) => ({
+        ...variant,
+        key: `W${variant.key}`,
+      })),
+    };
+    const question = ask.questions[0];
+    if (question === undefined)
+      throw new Error('The sample ask has a question');
+    return {
+      ...ask,
+      artifacts: wideFirst ? [wide, compact] : [compact, wide],
+      questions: [
+        {
+          ...question,
+          options: [
+            ...question.options,
+            {
+              label: 'Wide one',
+              variant: { artifactId: wide.artifactId, key: 'WA' },
+            },
+          ],
+        },
+      ],
+    };
+  }
+}
+
+describe('ArtifactVariantChoices.requested for an ask with a wide-only artifact', () => {
+  const wideOption = 3;
+
+  it('on a phone falls back to the compact artifact when the pick is a wide-only variant', () => {
+    expect(
+      ArtifactVariantChoices.requested({
+        ask: MixedWidths.ask(true),
+        picked: () => [wideOption - 1],
+        phone: true,
+      }),
+    ).toEqual({ artifactId, variantKey: 'A' });
+  });
+
+  it('on a phone skips a wide-only artifact that comes first when nothing is picked', () => {
+    expect(
+      ArtifactVariantChoices.requested({
+        ask: MixedWidths.ask(true),
+        picked: () => [],
+        phone: true,
+      }),
+    ).toEqual({ artifactId, variantKey: 'A' });
+  });
+
+  it('on a phone still honours a pick on the compact artifact', () => {
+    expect(
+      ArtifactVariantChoices.requested({
+        ask: MixedWidths.ask(true),
+        picked: () => [1],
+        phone: true,
+      }),
+    ).toEqual({ artifactId, variantKey: 'B' });
+  });
+
+  it('on a desktop screen is unchanged: the pick, else the first artifact', () => {
+    expect(
+      ArtifactVariantChoices.requested({
+        ask: MixedWidths.ask(true),
+        picked: () => [wideOption - 1],
+      }),
+    ).toEqual({ artifactId: MixedWidths.WIDE_ID, variantKey: 'WA' });
+    expect(
+      ArtifactVariantChoices.requested({
+        ask: MixedWidths.ask(true),
+        picked: () => [],
+      }),
+    ).toEqual({ artifactId: MixedWidths.WIDE_ID, variantKey: 'WA' });
+  });
+});

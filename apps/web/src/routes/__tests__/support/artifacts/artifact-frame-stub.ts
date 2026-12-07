@@ -3,6 +3,7 @@ import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
 
 import { OriginDocumentStub } from '#support/artifacts/origin-document-stub.ts';
+import { SheetFramePage } from '#support/artifacts/sheet-frame-page.ts';
 
 const bridgeSource = readFileSync(
   new URL(
@@ -69,6 +70,12 @@ export class ArtifactFrameStub {
       return this.originDocuments.page({
         variantKey: props.variantKey,
         frame: props.query,
+      });
+    }
+    if (SheetFramePage.handles(props.variantKey)) {
+      return SheetFramePage.of({
+        variantKey: props.variantKey,
+        ...props.query,
       });
     }
     return props.variantKey === 'viewport-tall'

@@ -143,6 +143,22 @@
   background: transparent;
 }
 
+:root[data-theme='disciplined'] [data-part='sheet-mode'] {
+  border-color: var(--ink);
+  background: transparent;
+}
+
+:root[data-theme='disciplined'] [data-part='sheet-mode'][data-mode='comment'] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink);
+}
+
+:root[data-theme='disciplined'] [data-part='sheet-mode'][data-mode='choose'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
 :root[data-theme='disciplined']
   [data-part='waiting-on-you']
   .pill[data-tone='warn'] {

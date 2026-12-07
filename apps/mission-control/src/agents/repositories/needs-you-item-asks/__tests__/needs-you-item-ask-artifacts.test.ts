@@ -41,7 +41,7 @@ class AskFixtures {
     thumbnailOrigin: string | null,
   ) {
     const [artifact] = NeedsYouItemAskArtifacts.forQuestion({
-      histories: [AskFixtures.history(renders)],
+      histories: [AskFixtures.historyOf(renders)],
       openComments: new Map(),
       thumbnailOrigin,
       questionId: AskFixtures.QUESTION_ID,
@@ -49,7 +49,7 @@ class AskFixtures {
     return artifact?.variants[0]?.thumbnails;
   }
 
-  private static history(renders: ArtifactRenderRecord[]): ArtifactHistory {
+  static historyOf(renders: ArtifactRenderRecord[]): ArtifactHistory {
     const version = (n: number, status: 'accepted' | 'rejected') => ({
       id: `version-${n}`,
       artifactId: AskFixtures.ARTIFACT_ID,
@@ -124,6 +124,20 @@ describe('NeedsYouItemAskArtifacts thumbnails', () => {
     expect(thumbnailsOf([compact, failed], origin)).toEqual({
       compact: `${origin}/t/${sha('c')}.png`,
     });
+  });
+});
+
+describe('NeedsYouItemAskArtifacts version', () => {
+  it('names the newest accepted version, which the live frame loads', () => {
+    const [artifact] = NeedsYouItemAskArtifacts.forQuestion({
+      histories: [AskFixtures.historyOf([])],
+      openComments: new Map(),
+      thumbnailOrigin: null,
+      questionId: AskFixtures.QUESTION_ID,
+    });
+
+    expect(artifact?.versionId).toBe('version-1');
+    expect(artifact?.version).toBe(1);
   });
 });
 

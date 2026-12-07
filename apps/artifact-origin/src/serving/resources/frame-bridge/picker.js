@@ -538,6 +538,16 @@ function dashArtifactPicker(config) {
     },
     true,
   );
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (!pickerOn && event.key === 'Escape') {
+        post({ type: 'key', key: 'Escape' });
+      }
+    },
+    true,
+  );
+
   for (const type of pickerEvents) {
     const handler = pickerHandlers[type];
     window.addEventListener(
