@@ -3,12 +3,22 @@ set -eu
 
 repo=Good-Ground-Collective/dash
 install_dir=${BENCH_DAEMON_INSTALL_DIR:-$HOME/.local/bin}
+case $install_dir in
+  /*) ;;
+  *) install_dir=$PWD/$install_dir ;;
+esac
 signing_key='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM9U1uQ8Sca9pnpa8uMd+E/HSSjeEEAXjvGR6CM2/ao3 bench-daemon-release'
 signing_namespace=bench-daemon-release
 
 fail() {
   echo "install.sh: $1" >&2
   exit 1
+}
+
+refuse_existing_install() {
+  if [ -e "$install_dir/bench-daemon" ] || [ -L "$install_dir/bench-daemon" ]; then
+    fail "refusing to replace $install_dir/bench-daemon. If this is your installed Dash bench, run its 'bench-daemon update' command. Version pins apply only to fresh installs."
+  fi
 }
 
 detect_os() {
@@ -64,6 +74,7 @@ verify_checksum() {
 }
 
 main() {
+  refuse_existing_install
   os=$(detect_os)
   arch=$(detect_arch)
   asset=bench-daemon-$os-$arch
@@ -71,7 +82,8 @@ main() {
   tag=${BENCH_DAEMON_VERSION:-$(latest_tag)}
   [ -n "$tag" ] || fail "no bench-daemon release found in $repo"
 
-  workdir=$(mktemp -d)
+  mkdir -p "$install_dir"
+  workdir=$(mktemp -d "$install_dir/.bench-install.XXXXXXXX")
   trap 'rm -rf "$workdir"' EXIT
 
   base=https://github.com/$repo/releases/download/$tag
@@ -84,9 +96,14 @@ main() {
   verify_release_header "$workdir" "$tag"
   verify_checksum "$workdir" "$asset"
 
-  mkdir -p "$install_dir"
   chmod 755 "$workdir/$asset"
-  mv "$workdir/$asset" "$install_dir/bench-daemon"
+  mv "$workdir/$asset" "$workdir/bench-daemon"
+  # Link into the parent directory so the final basename is created atomically
+  # only if absent, even when another installer finishes during the download.
+  if ! ln "$workdir/bench-daemon" "$install_dir/"; then
+    refuse_existing_install
+    fail "could not create $install_dir/bench-daemon with a hard link"
+  fi
   echo "Installed $install_dir/bench-daemon"
 
   case ":$PATH:" in
