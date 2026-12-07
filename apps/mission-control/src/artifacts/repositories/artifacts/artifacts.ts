@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -16,6 +16,7 @@ import type {
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import { ArtifactStatuses } from '#src/artifacts/repositories/artifacts/artifact-statuses.ts';
 import { ArtifactVerdictDeliveries } from '#src/artifacts/repositories/artifacts/artifact-verdict-deliveries.ts';
+import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifact-question-links/artifact-question-links.ts';
 import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -33,7 +34,6 @@ export interface ArtifactVersionInput {
   artifactId: string;
   sessionId: string;
   agentId: string | null;
-  questionId: string | null;
   title: string;
   kind: ArtifactKind;
   links: ArtifactLinks | null;
@@ -44,7 +44,7 @@ export interface ArtifactVersionInput {
 }
 
 /**
- * How recording a version ended. `recorded` and `duplicate` carry the artifact as it now stands; `duplicate` means this envelope was recorded before and nothing changed. `conflict` means the envelope id, or the artifact's version number, is held by a different message. `foreignArtifact` means another principal owns the artifact id. `unknownQuestion` means `questionId` names no question. Unless a version is recorded, no artifact is kept: a call that created one rolls it back.
+ * How recording a version ended. `recorded` and `duplicate` carry the artifact as it now stands; `duplicate` means this envelope was recorded before and nothing changed. `conflict` means the envelope id, or the artifact's version number, is held by a different message. `foreignArtifact` means another principal owns the artifact id. Unless a version is recorded, no artifact is kept: a call that created one rolls it back.
  */
 export type RecordVersionResult =
   | {
@@ -53,8 +53,7 @@ export type RecordVersionResult =
       version: ArtifactVersionRecord;
     }
   | { outcome: 'conflict' }
-  | { outcome: 'foreignArtifact' }
-  | { outcome: 'unknownQuestion' };
+  | { outcome: 'foreignArtifact' };
 
 /** How settling a pending version ended. `alreadySettled` carries the version as it stands, whichever way it was settled. */
 export type SettleVersionResult =
@@ -111,13 +110,15 @@ export interface Artifacts {
     principalId: string;
     versionIds: string[];
   }): Promise<string[]>;
-  /** The artifacts made for a question, oldest first. */
+  /** The ids of the questions the artifact is attached to, oldest link first. */
+  questionIdsOf(props: { artifactId: string }): Promise<string[]>;
+  /** The artifacts attached to a question, oldest first. */
   forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]>;
-  /** The artifacts made for any of the questions, each with its versions, oldest first. */
+  /** The artifacts attached to any of the questions, oldest first, each with its versions, oldest first, and the questions among `questionIds` it is attached to. */
   historiesForQuestions(props: {
     questionIds: string[];
   }): Promise<ArtifactHistory[]>;
-  /** Links the principal's artifacts among `artifactIds` to the question, leaving any already linked to another question as it is. Answers the ids of the artifacts that are linked to this question afterwards, so a caller can tell when another question took one first. */
+  /** Attaches the principal's artifacts among `artifactIds` to the question, in addition to any question they are attached to already. Answers the ids of the artifacts that are attached to this question afterwards, so a caller can tell when one was not the principal's. */
   linkQuestion(props: {
     principalId: string;
     artifactIds: string[];
@@ -276,12 +277,17 @@ export class DrizzleArtifacts implements Artifacts {
   }
 
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(artifactTable)
-      .where(eq(artifactTable.questionId, props.questionId))
-      .orderBy(asc(artifactTable.createdAt), asc(artifactTable.id));
-    return rows.map((row) => ArtifactRows.artifact(row));
+    return ArtifactQuestionLinks.artifactsOf({
+      executor: this.database.orm,
+      questionId: props.questionId,
+    });
+  }
+
+  async questionIdsOf(props: { artifactId: string }): Promise<string[]> {
+    return ArtifactQuestionLinks.questionIdsOf({
+      executor: this.database.orm,
+      artifactId: props.artifactId,
+    });
   }
 
   async historiesForQuestions(props: {
@@ -301,21 +307,10 @@ export class DrizzleArtifacts implements Artifacts {
     if (props.artifactIds.length === 0) {
       return [];
     }
-    const linked = await this.database.orm
-      .update(artifactTable)
-      .set({ questionId: props.questionId })
-      .where(
-        and(
-          inArray(artifactTable.id, props.artifactIds),
-          eq(artifactTable.serviceProfileId, props.principalId),
-          or(
-            isNull(artifactTable.questionId),
-            eq(artifactTable.questionId, props.questionId),
-          ),
-        ),
-      )
-      .returning({ id: artifactTable.id });
-    return linked.map(({ id }) => id);
+    return ArtifactQuestionLinks.link({
+      executor: this.database.orm,
+      ...props,
+    });
   }
 
   private async settle(props: {

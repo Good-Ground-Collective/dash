@@ -74,12 +74,12 @@ class AskFixtures {
       createdAt: new Date(0),
     });
     return {
+      questionIds: [AskFixtures.QUESTION_ID],
       artifact: {
         id: AskFixtures.ARTIFACT_ID,
         principalId: 'principal',
         sessionId: 'session',
         agentId: null,
-        questionId: AskFixtures.QUESTION_ID,
         title: 'Login',
         kind: 'html',
         links: null,

@@ -35,7 +35,6 @@ export class ObjectiveActivitySeeded {
     ticket: string,
   ): Promise<string> {
     const questionId = await World.ask(harness, { ticket });
-    harness.artifacts.knowQuestion(questionId);
     harness.artifactTickets.knowQuestionTicket({ questionId, ticket });
     return questionId;
   }

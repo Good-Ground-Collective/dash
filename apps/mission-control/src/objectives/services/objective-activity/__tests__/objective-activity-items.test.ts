@@ -108,7 +108,6 @@ describe('GET /objectives/:id/activity artifacts of questions', () => {
       ticket: World.TICKET_URL,
       needsYouItemId: null,
     });
-    harness.artifacts.knowQuestion(held);
     await harness.agentQuestions.answer(
       answered,
       AgentQuestionFixtures.answerMessage(answered),

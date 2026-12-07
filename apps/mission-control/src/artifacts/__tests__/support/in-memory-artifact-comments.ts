@@ -17,7 +17,8 @@ import type {
 } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
 
 const inMemoryArtifactCommentsPropsSchema = z.object({
-  artifacts: z.custom<Pick<InMemoryArtifacts, 'find' | 'afterRecorded'>>(),
+  artifacts:
+    z.custom<Pick<InMemoryArtifacts, 'find' | 'afterRecorded' | 'links'>>(),
   owners: z
     .record(z.string(), z.object({ userId: z.string(), name: z.string() }))
     .default({
@@ -35,7 +36,7 @@ const inMemoryArtifactCommentsPropsSchema = z.object({
 
 /** Comments held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifactComments implements ArtifactComments {
-  private readonly artifacts: Pick<InMemoryArtifacts, 'find'>;
+  private readonly artifacts: Pick<InMemoryArtifacts, 'find' | 'links'>;
   private readonly owners: Record<string, { userId: string; name: string }>;
   private stored: ArtifactCommentRecord[] = [];
 
@@ -158,7 +159,7 @@ export class InMemoryArtifactComments implements ArtifactComments {
         waiting.push({
           comment,
           sessionId: artifact.sessionId,
-          questionId: artifact.questionId,
+          questionId: this.artifacts.links.openQuestionOf(artifact.id),
         });
       }
     }

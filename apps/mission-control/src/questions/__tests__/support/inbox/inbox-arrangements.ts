@@ -77,7 +77,6 @@ export class InboxArrangements {
       artifactId,
       sessionId: AgentQuestionFixtures.SESSION,
       agentId: null,
-      questionId: null,
       title: 'Login screen',
       kind: 'html',
       links: null,

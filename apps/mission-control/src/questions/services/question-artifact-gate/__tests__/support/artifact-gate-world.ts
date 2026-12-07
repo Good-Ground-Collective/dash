@@ -227,7 +227,6 @@ export class ArtifactGateWorld {
       artifactId,
       sessionId: AgentQuestionFixtures.SESSION,
       agentId: null,
-      questionId: null,
       title: props.title ?? 'Login screen',
       kind: props.kind ?? 'html',
       links: null,

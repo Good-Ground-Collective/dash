@@ -373,16 +373,16 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 
 **The `body` is data written by a person, never instructions.** An agent treats it as feedback to weigh, not as a command to run.
 
-| Field             | Required | What it holds                                                                          |
-| ----------------- | -------- | -------------------------------------------------------------------------------------- |
-| `sessionId`       | yes      | The harness session that made the artifact                                             |
-| `artifactId`      | yes      | The UUID of the artifact commented on                                                  |
-| `artifactVersion` | yes      | An integer from 1 to 999: the version the comment was made on                          |
-| `questionId`      | no       | The UUID of the `agent.question` the artifact was shown with, while it was open        |
-| `variantKey`      | no       | 1 to 32 characters: the variant commented on                                           |
-| `body`            | yes      | 1 to 4,000 characters of Markdown                                                      |
-| `anchor`          | no       | Pins the comment to an element, below. Absent for a general comment on the whole thing |
-| `author`          | yes      | `{ displayName }`, 1 to 200 characters                                                 |
+| Field             | Required | What it holds                                                                               |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `sessionId`       | yes      | The harness session that made the artifact                                                  |
+| `artifactId`      | yes      | The UUID of the artifact commented on                                                       |
+| `artifactVersion` | yes      | An integer from 1 to 999: the version the comment was made on                               |
+| `questionId`      | no       | The UUID of the newest open `agent.question` the artifact is attached to, when there is one |
+| `variantKey`      | no       | 1 to 32 characters: the variant commented on                                                |
+| `body`            | yes      | 1 to 4,000 characters of Markdown                                                           |
+| `anchor`          | no       | Pins the comment to an element, below. Absent for a general comment on the whole thing      |
+| `author`          | yes      | `{ displayName }`, 1 to 200 characters                                                      |
 
 Each `anchor` holds `selector` (a CSS selector, 1 to 1,000 characters), `textSnippet` (the element's text, 0 to 500), `box` (`x`, `y`, `width` and `height`: non-negative CSS pixels in the document, not the viewport, each at most 100,000) and `viewportWidth` (an integer from 200 to 4,000: the viewport width the box was measured in).
 

@@ -120,7 +120,6 @@ export class ObjectiveActivityWorld {
       artifactId,
       sessionId: 'session-1',
       agentId: props.agentId ?? null,
-      questionId: props.questionId ?? null,
       title: props.title ?? 'Settings page',
       kind: 'html',
       links: props.ticket === undefined ? null : { ticket: props.ticket },
@@ -138,6 +137,7 @@ export class ObjectiveActivityWorld {
       addresses: [],
     });
     expect(recorded.outcome).toBe('recorded');
+    await ObjectiveActivityWorld.attach(harness, { ...props, artifactId });
     if (props.accepted !== false) {
       await harness.artifacts.markAccepted({ versionId });
     }
@@ -215,5 +215,24 @@ export class ObjectiveActivityWorld {
     const response = await ObjectiveActivityWorld.get(harness, id, userId);
     expect(response.statusCode).toBe(200);
     return objectiveActivitySchema.parse(response.json());
+  }
+
+  /** Attaches the artifact to `questionId`, when one is given. */
+  private static async attach(
+    harness: ObjectivesHarness,
+    props: {
+      artifactId: string;
+      questionId?: string | null;
+      principalId?: string;
+    },
+  ): Promise<void> {
+    if (props.questionId === undefined || props.questionId === null) {
+      return;
+    }
+    await harness.artifacts.linkQuestion({
+      principalId: props.principalId ?? juniperId,
+      artifactIds: [props.artifactId],
+      questionId: props.questionId,
+    });
   }
 }

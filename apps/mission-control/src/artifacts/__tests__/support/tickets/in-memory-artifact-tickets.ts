@@ -9,14 +9,16 @@ import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts
 
 const inMemoryArtifactTicketsPropsSchema = z.object({
   artifacts:
-    z.custom<Pick<InMemoryArtifacts, 'all' | 'versions' | 'historiesOf'>>(),
+    z.custom<
+      Pick<InMemoryArtifacts, 'all' | 'versions' | 'historiesOf' | 'links'>
+    >(),
 });
 
-/** Artifacts found by their ticket in memory, with the same rules as the Postgres repository. The accounts that report them, and the tickets of their questions, are known as `service_profile` and `agent_question` rows are to it. */
+/** Artifacts found by their ticket in memory, with the same rules as the Postgres repository. The accounts that report them, and the tickets of the questions they are attached to, are known as `service_profile` and `agent_question` rows are to it. */
 export class InMemoryArtifactTickets implements ArtifactTickets {
   private readonly artifacts: Pick<
     InMemoryArtifacts,
-    'all' | 'versions' | 'historiesOf'
+    'all' | 'versions' | 'historiesOf' | 'links'
   >;
   private readonly questionTickets = new Map<string, string>();
   private readonly reporters = new Map<
@@ -76,14 +78,21 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
     });
   }
 
+  /** The ticket of the newest question the artifact is attached to that names one. */
+  private questionTicketOf(artifactId: string): string | null {
+    const tickets = this.artifacts.links
+      .questionIdsOf(artifactId)
+      .flatMap((id) => this.questionTickets.get(id) ?? []);
+    return tickets.at(-1) ?? null;
+  }
+
   private async candidates(ownerUserId: string) {
     const candidates = [];
     for (const artifact of this.artifacts.all()) {
       const reporter = this.reporters.get(artifact.principalId);
       const source = ArtifactTicketSources.of({
         versions: await this.artifacts.versions({ artifactId: artifact.id }),
-        questionTicket:
-          this.questionTickets.get(artifact.questionId ?? '') ?? null,
+        questionTicket: this.questionTicketOf(artifact.id),
       });
       if (reporter?.ownerUserId === ownerUserId && source !== null) {
         candidates.push({

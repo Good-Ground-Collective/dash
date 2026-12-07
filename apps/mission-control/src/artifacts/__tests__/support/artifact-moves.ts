@@ -15,7 +15,6 @@ export class ArtifactMoves {
         principalId: props.principalId,
         sessionId: props.sessionId,
         agentId: props.agentId,
-        questionId: props.questionId,
         title: props.title,
         kind: props.kind,
         links: props.links,
@@ -33,7 +32,6 @@ export class ArtifactMoves {
       kind: props.kind,
       links: props.links,
       latestVersion: props.version,
-      questionId: props.questionId ?? existing.questionId,
       updatedAt: now,
     };
   }
