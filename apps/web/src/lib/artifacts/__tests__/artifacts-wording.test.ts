@@ -35,6 +35,28 @@ describe('ArtifactsWording', () => {
     );
   });
 
+  it('opens the sheet on a phone only when an artifact fits the compact width', () => {
+    const [wideAsk] = SampleNeedsYouItems.questionWithArtifacts({
+      id: 'aaaaaaaa-0000-4000-8000-000000000002',
+      openedAt: '2026-12-04T11:56:00.000Z',
+      wide: true,
+    }).asks;
+    const wide = wideAsk?.artifacts ?? [];
+
+    expect(ArtifactsWording.opensInSheet({ artifacts, phone: true })).toBe(
+      true,
+    );
+    expect(
+      ArtifactsWording.opensInSheet({ artifacts: wide, phone: false }),
+    ).toBe(true);
+    expect(
+      ArtifactsWording.opensInSheet({ artifacts: wide, phone: true }),
+    ).toBe(false);
+    expect(ArtifactsWording.opensInSheet({ artifacts: [], phone: false })).toBe(
+      false,
+    );
+  });
+
   it('gives a key only to an option whose variant is on the card', () => {
     const keys = options.map((option) =>
       ArtifactsWording.optionKey({ option, artifacts }),

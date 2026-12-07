@@ -4,6 +4,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import type { ArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
+  import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
@@ -198,7 +199,10 @@
                 {draft}
                 {closing}
                 onOpen={sheet.isRendered &&
-                (card.ask.artifacts?.length ?? 0) > 0
+                ArtifactsWording.opensInSheet({
+                  artifacts: card.ask.artifacts ?? [],
+                  phone: phone.current,
+                })
                   ? (trigger) => openSheet({ card, draft, trigger })
                   : null}
                 onSend={() => sender.send({ question: card, draft })}

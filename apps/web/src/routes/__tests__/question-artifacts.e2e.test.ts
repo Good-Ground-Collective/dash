@@ -148,6 +148,16 @@ test('a wide-only artifact on a phone shows its thumbnail, the answers and Open 
   await expect(stack.dialog()).toHaveCount(0, { timeout: 8000 });
 });
 
+test('the copied Studio link opens the question on a desktop screen', async () => {
+  await stack.open('ok', 'wide-mockups');
+  await page.goto('/questions/c0000000-0000-4000-8000-000000000034');
+
+  await expect(page).toHaveURL(/\/\?needsYou=open$/u);
+  await expect(
+    stack.dialog().getByRole('img', { name: /Preview of Dense table/u }),
+  ).toBeVisible();
+});
+
 test('a wide-only artifact on a desktop screen does not offer Open on desktop', async () => {
   await stack.open('ok', 'wide-mockups');
 

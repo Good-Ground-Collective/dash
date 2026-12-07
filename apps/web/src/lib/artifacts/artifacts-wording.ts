@@ -47,6 +47,18 @@ export class ArtifactsWording {
     return artifact.widths.length > 0 && !artifact.widths.includes('compact');
   }
 
+  /** Whether the sheet can show the question's artifacts on this screen. A phone can't show an artifact built only for the wide width, so when every artifact is wide-only the card offers "Open on desktop" instead of Open. */
+  static opensInSheet(props: {
+    artifacts: readonly NeedsYouAskArtifact[];
+    phone: boolean;
+  }): boolean {
+    if (props.artifacts.length === 0) return false;
+    if (!props.phone) return true;
+    return props.artifacts.some(
+      (artifact) => !ArtifactsWording.isWideOnly(artifact),
+    );
+  }
+
   /** The thumbnail a card draws for a variant: the compact render, or the wide one for a wide-only artifact. `null` while that render is not finished. */
   static thumbnailUrl(props: {
     artifact: NeedsYouAskArtifact;
