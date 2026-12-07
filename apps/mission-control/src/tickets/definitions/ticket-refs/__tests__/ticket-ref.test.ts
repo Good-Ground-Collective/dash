@@ -136,6 +136,9 @@ describe('TicketRef.likePatterns for Jira issues', () => {
         refs,
       ),
     ).toBe(true);
+    expect(
+      LikePatterns.covers('https://acme.atlassian.net:443/browse/WEB-7', refs),
+    ).toBe(true);
   });
 
   it('does not match a key with more digits', () => {

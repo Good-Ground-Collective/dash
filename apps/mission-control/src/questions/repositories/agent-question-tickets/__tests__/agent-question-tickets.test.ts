@@ -195,6 +195,31 @@ describe.each(subjects)('questions under many tickets ($label)', (subject) => {
       expect(matches.map(({ question }) => question.id)).toEqual([asked]);
     },
   );
+
+  it.skipIf(subject.skip)(
+    'takes a Jira issue whose link names the default port',
+    async () => {
+      await subject.reset();
+      const item = await subject.needsYouItemId();
+      const asked = await Asked.about(
+        subject,
+        'https://acme.atlassian.net:443/browse/web-7',
+        item,
+      );
+      await Asked.about(
+        subject,
+        'https://other.atlassian.net/browse/WEB-7',
+        item,
+      );
+
+      const matches = await subject.tickets().openForTicketRefs({
+        ownerUserId: questionIds.ada,
+        refs: new Set(['acme.atlassian.net/browse/WEB-7']),
+      });
+
+      expect(matches.map(({ question }) => question.id)).toEqual([asked]);
+    },
+  );
 });
 
 describe.each(subjects)(

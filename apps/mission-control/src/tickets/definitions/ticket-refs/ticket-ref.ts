@@ -72,8 +72,10 @@ export class TicketRef {
 
   /**
    * `ILIKE` patterns that every written form of the tickets `refs` matches: the shorthand and the
-   * issue URL of a GitHub issue, the browse URL of a Jira issue. A pattern is anchored after the
-   * number or key, so `acme/app#12` never matches `acme/app#123`. Match them against the ticket
+   * issue URL of a GitHub issue, and `/browse/<KEY>` for a Jira issue, leaving its site to the
+   * exact match because `new URL` rewrites a site (a default port, an international name) in ways
+   * a pattern can't follow. A pattern is anchored after the number or key, so `acme/app#12` never
+   * matches `acme/app#123`. Match them against the ticket
    * with its trailing whitespace removed, as `TicketRef.of` trims it; `TicketRef.matching` is still
    * the exact match.
    */
@@ -83,7 +85,7 @@ export class TicketRef {
       const github = githubRefPattern.exec(ref);
       const forms =
         github === null
-          ? [ref]
+          ? [ref.slice(ref.indexOf('/browse/'))]
           : [
               `${github[1] ?? ''}#${github[2] ?? ''}`,
               `${github[1] ?? ''}/issues/${github[2] ?? ''}`,
