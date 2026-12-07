@@ -18,7 +18,9 @@ import type {
 
 const inMemoryArtifactCommentsPropsSchema = z.object({
   artifacts:
-    z.custom<Pick<InMemoryArtifacts, 'find' | 'afterRecorded' | 'links'>>(),
+    z.custom<
+      Pick<InMemoryArtifacts, 'find' | 'versions' | 'afterRecorded' | 'links'>
+    >(),
   owners: z
     .record(z.string(), z.object({ userId: z.string(), name: z.string() }))
     .default({
@@ -36,7 +38,10 @@ const inMemoryArtifactCommentsPropsSchema = z.object({
 
 /** Comments held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifactComments implements ArtifactComments {
-  private readonly artifacts: Pick<InMemoryArtifacts, 'find' | 'links'>;
+  private readonly artifacts: Pick<
+    InMemoryArtifacts,
+    'find' | 'versions' | 'links'
+  >;
   private readonly owners: Record<string, { userId: string; name: string }>;
   private stored: ArtifactCommentRecord[] = [];
 
@@ -78,11 +83,16 @@ export class InMemoryArtifactComments implements ArtifactComments {
     if (owner?.userId !== props.ownerUserId) {
       return { outcome: 'notFound' };
     }
-    const artifact = await this.artifacts.find({
-      artifactId: props.artifactId,
-    });
-    if (props.textAnchor !== null && artifact?.kind !== 'document') {
-      return { outcome: 'textAnchorNotAllowed' };
+    if (props.textAnchor !== null) {
+      const versions = await this.artifacts.versions({
+        artifactId: props.artifactId,
+      });
+      const commented = versions.find(
+        ({ version }) => version === props.version,
+      );
+      if (commented?.kind !== 'document') {
+        return { outcome: 'textAnchorNotAllowed' };
+      }
     }
     const now = new Date();
     const comment: ArtifactCommentRecord = {

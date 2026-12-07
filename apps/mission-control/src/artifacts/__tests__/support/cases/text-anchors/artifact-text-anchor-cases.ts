@@ -53,5 +53,21 @@ export class ArtifactTextAnchorCases {
         }),
       ).toEqual([]);
     });
+
+    it('judges a text anchor by the kind of the version commented on, not the newest', async () => {
+      const { artifacts, comments } = world();
+      await artifacts.recordVersion(version(envelope(1), { kind: 'document' }));
+      await artifacts.recordVersion(version(envelope(2), { version: 2 }));
+
+      const onDocument = await comments.post(
+        commentOn(artifactId, { version: 1, textAnchor }),
+      );
+      const onHtml = await comments.post(
+        commentOn(artifactId, { version: 2, textAnchor }),
+      );
+
+      expect(onDocument.outcome).toBe('posted');
+      expect(onHtml).toEqual({ outcome: 'textAnchorNotAllowed' });
+    });
   }
 }

@@ -10,6 +10,7 @@ import type {
 import { ArtifactCommentRows } from '#src/artifacts/repositories/artifact-comments/artifact-comment-rows.ts';
 import { artifactCommentTable } from '#src/artifacts/repositories/artifact-comments/artifact-comments-table.ts';
 import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
+import { CommentedVersions } from '#src/artifacts/repositories/artifact-comments/commented-versions.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -35,7 +36,7 @@ export interface ArtifactCommentInput {
   textAnchor: ArtifactCommentTextAnchor | null;
 }
 
-/** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. `textAnchorNotAllowed` means the comment carries a text anchor but the artifact is not a `document`; nothing is stored. */
+/** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. `textAnchorNotAllowed` means the comment carries a text anchor but the version it was made on is not a `document`; nothing is stored. */
 export type PostCommentResult =
   | { outcome: 'posted'; comment: ArtifactCommentRecord }
   | { outcome: 'notFound' }
@@ -50,7 +51,7 @@ export type ResolveCommentResult =
   | { outcome: 'notFound' };
 
 export interface ArtifactComments {
-  /** Stores a comment as the artifact's next numbered one, `open` and not yet delivered; refuses a text anchor on an artifact that is not a `document`. Numbers count from 1 per artifact and are never reused. */
+  /** Stores a comment as the artifact's next numbered one, `open` and not yet delivered; refuses a text anchor on a version that is not a `document`. Numbers count from 1 per artifact and are never reused. */
   post(props: ArtifactCommentInput): Promise<PostCommentResult>;
   /** Every comment on the artifact, oldest first, or null when the artifact is not one of `ownerUserId`'s. */
   listForOwner(props: {
@@ -93,7 +94,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
       if (artifact === undefined) {
         return { outcome: 'notFound' };
       }
-      if (props.textAnchor !== null && artifact.kind !== 'document') {
+      if (!(await CommentedVersions.allowsAnchors(transaction, props))) {
         return { outcome: 'textAnchorNotAllowed' };
       }
 
@@ -300,7 +301,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
     props: { ownerUserId: string; artifactId: string },
   ) {
     return executor
-      .select({ id: artifactTable.id, kind: artifactTable.kind })
+      .select({ id: artifactTable.id })
       .from(artifactTable)
       .innerJoin(
         serviceProfileTable,
