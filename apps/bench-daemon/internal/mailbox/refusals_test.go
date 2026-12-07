@@ -171,6 +171,38 @@ func TestForwarderSendsAQuestionWhoseArtifactDashHoldsAnEarlierVersionOf(t *test
 	}
 }
 
+func TestForwarderDoesNotRefuseForAnotherArtifactDashSaysIsMissing(t *testing.T) {
+	r := newRig(t)
+	good := r.writeContent(t, refusedSession, "# first")
+	r.write(t, refusedSession, "a-1.json", artifactEnvelope("a-1", artifactOne, 1, refusedSession, good))
+	r.start(t, r.contentForwarder())
+	waitFor(t, "the first version to be taken", func() bool { return len(r.server.MailboxArtifacts()) == 1 })
+
+	r.server.RefuseArtifactUploads(http.StatusUnprocessableEntity, "too-large")
+	bad := r.writeContent(t, refusedSession, "# second, too big")
+	rejected := r.write(t, refusedSession, "a-2.json", artifactEnvelope("a-2", artifactOne, 2, refusedSession, bad))
+	waitFor(t, "the second version to be rejected", func() bool { return !fileExists(rejected) })
+	path := r.write(t, refusedSession, refusedQuestion+".json", sessionQuestion(`,"artifacts":[{"artifactId":"`+artifactOne+`"},{"artifactId":"`+artifactTwo+`"}]`))
+
+	waitFor(t, "Dash to answer 409 for the other artifact", func() bool { return r.server.MailboxUnarrived() > 1 })
+	if fileExists(r.answerFile()) || !fileExists(path) {
+		t.Error("the question was refused although only the other artifact is missing and it may still arrive")
+	}
+}
+
+func TestForwarderSendsNothingWhenEveryEnvelopeInABatchWasRejectedHere(t *testing.T) {
+	r := newRig(t)
+	r.server.RefuseArtifactUploads(http.StatusUnprocessableEntity, "too-large")
+	bad := r.writeContent(t, refusedSession, "# too big")
+	rejected := r.write(t, refusedSession, "a-1.json", artifactEnvelope("a-1", artifactOne, 1, refusedSession, bad))
+	r.start(t, r.contentForwarder())
+
+	waitFor(t, "the artifact to be rejected", func() bool { return !fileExists(rejected) })
+	if got := r.server.MailboxBatches(); len(got) != 0 {
+		t.Errorf("Dash got batches %v, want no request for an emptied batch", got)
+	}
+}
+
 func TestForwarderDeliversAnotherSessionAndDropsTheFileWhoseInboxCannotBeWritten(t *testing.T) {
 	r := newRig(t)
 	r.server.RefuseMailboxID(refusedQuestion, "malformed")

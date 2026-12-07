@@ -268,16 +268,17 @@ exactly as the hooks' relay does, so either can take over from the other.
   Dash has answered for it; `invalid` first writes the reason and its issues to
   `relay.log` in the hooks' state directory. For an `agent.question` it also
   writes them into the session's inbox as `<questionId>.answer.json`, an
-  `agent.answer` with `outcome: refused` and the issues in `issues` (Dash's reason code as the one issue when it names none),
-  unless an answer file is already there, so the agent's `dash-hooks await` exits
-  with code 5 at once instead of waiting for an answer that cannot come. When
-  that write fails it is logged and the file is deleted all the same, so a
-  lasting fault cannot keep the daemon busy. An `id-in-use` refusal
-  is only logged: Dash gives it when another key holds the question's id, so
-  the question may be open in Needs you after the relay and the daemon took over
-  from each other, and its agent must keep waiting. A lone envelope Dash
-  answers `413` for is refused as `too-large` before it is set aside. A daemon stopped mid-request sends
-  the batch again, and Dash answers `duplicate`.
+  `agent.answer` with `outcome: refused` and the issues in `issues` (Dash's
+  reason code as the one issue when it names none), unless an answer file is
+  already there, so the agent's `dash-hooks await` exits with code 5 at once
+  instead of waiting for an answer that cannot come. When that write fails it is
+  logged and the file is deleted all the same, so a lasting fault cannot keep
+  the daemon busy. An `id-in-use` refusal is only logged: Dash gives it when
+  another key holds the question's id, so the question may be open in Needs you
+  after the relay and the daemon took over from each other, and its agent must
+  keep waiting. A lone envelope Dash answers `413` for is refused as `too-large`
+  before it is set aside. A daemon stopped mid-request sends the batch again,
+  and Dash answers `duplicate`.
 - **What keeps files.** A network error, a 5xx, any other refusal or an answer
   that is not one result per envelope leaves every file of the batch in place,
   and the daemon retries, waiting twice as long after each failure from 1
@@ -307,10 +308,11 @@ exactly as the hooks' relay does, so either can take over from the other.
   later one while the daemon runs, is answered in its inbox as refused, with the
   issue `The artifact will never arrive.` at the path that names the artifact,
   and set aside, but only once Dash has answered `409` for that question on its
-  own, since Dash may hold an accepted earlier version of the artifact and take
-  the question. The refusal is written first; one that cannot be written is
-  logged and the question is set aside all the same, as an unwritable inbox
-  cannot carry an answer either. A question is not refused once the agent
+  own and named that artifact in the answer's `artifactIds`, since Dash may
+  hold an accepted earlier version of the artifact and take the question. The
+  refusal is written first; one that cannot be written is logged and the
+  question is set aside all the same, as an unwritable inbox cannot carry an
+  answer either. A question is not refused once the agent
   publishes the artifact again and Dash takes it, or while another envelope for
   the artifact waits in the outbox. The hooks' relay refuses such a question the
   same way, and also catches one whose artifact was rejected before the relay

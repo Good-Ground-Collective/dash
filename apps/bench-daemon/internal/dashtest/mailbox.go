@@ -29,6 +29,7 @@ type mailboxStore struct {
 	artifacts   []string
 	refusedKeys int
 	tooLarge    int
+	unarrived   int
 
 	acceptsAnswers bool
 }
@@ -38,6 +39,14 @@ func (s *Server) MailboxBatches() []int {
 	s.mailbox.mu.Lock()
 	defer s.mailbox.mu.Unlock()
 	return slices.Clone(s.mailbox.batches)
+}
+
+// MailboxUnarrived counts the batches answered 409 because an envelope names
+// an artifact Mission Control has not stored.
+func (s *Server) MailboxUnarrived() int {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return s.mailbox.unarrived
 }
 
 // MailboxReporters are the reporter names the mailbox batches were sent under, one per batch.
@@ -173,6 +182,7 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if gone := s.mailbox.unstoredArtifacts(body.Messages); len(gone) > 0 {
+		s.mailbox.unarrived++
 		w.WriteHeader(http.StatusConflict)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"statusCode": http.StatusConflict, "code": "ARTIFACT_CONTENT_MISSING", "error": "Conflict",

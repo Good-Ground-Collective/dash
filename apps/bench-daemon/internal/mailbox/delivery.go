@@ -126,15 +126,15 @@ func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored m
 }
 
 // refuseIfArtifactGone handles an envelope Dash answered 409 for on its own.
-// Only then is an artifact the question names known to be missing from Dash,
-// rather than held at an earlier accepted version. When that artifact was
-// rejected here and nothing waiting will replace it, the question is refused
-// and set aside; otherwise the 409 stands and the file is tried again.
+// Only the artifacts that 409 names are known to be missing from Dash. One it
+// holds at an earlier accepted version is not among them. When a missing one
+// was rejected here and nothing waiting will replace it, the question is
+// refused and set aside. Otherwise the 409 stands and the file is tried again.
 func (f *Forwarder) refuseIfArtifactGone(file envelopeFile, cause error, ignored map[string]struct{}) error {
-	if kept := f.refuseMissingArtifacts([]envelopeFile{file}, ignored); len(kept) > 0 {
-		return cause
+	if f.refuseGoneArtifacts(file, dash.MissingArtifacts(cause), ignored) {
+		return nil
 	}
-	return nil
+	return cause
 }
 
 // setAsideOversized answers a question too large for Dash as refused, then sets
@@ -184,6 +184,10 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, igno
 	if err != nil {
 		return err
 	}
+	if len(batch) == 0 {
+		return nil
+	}
+
 	envelopes := make([]json.RawMessage, len(batch))
 	for i, file := range batch {
 		envelopes[i] = file.raw

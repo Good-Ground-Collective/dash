@@ -3,11 +3,7 @@ package mailbox
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 	"time"
 	"unicode/utf16"
 
@@ -119,95 +115,6 @@ func clip(text string, limit int) string {
 // characters, counted as clip counts them.
 func validSessionID(sessionID string) bool {
 	return sessionID != "" && clip(sessionID, maxSessionID) == sessionID
-}
-
-var errArtifactNeverArrives = errors.New("names an artifact that will never arrive")
-
-func rejectedKey(session, artifactID string) string { return session + "\x00" + artifactID }
-
-// forgetRejected forgets a rejected artifact once the agent has published it
-// again and Dash has taken the new version.
-func (f *Forwarder) forgetRejected(session, artifactID string) {
-	delete(f.rejected, rejectedKey(session, artifactID))
-}
-
-// artifactWaiting is true when an agent.artifact for the artifact is waiting in
-// the session's outbox, since it may be a corrected version that will arrive.
-func (f *Forwarder) artifactWaiting(session, artifactID string) bool {
-	entries, err := os.ReadDir(filepath.Join(session, "outbox"))
-	if err != nil {
-		return false
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(session, "outbox", name))
-		if err != nil {
-			continue
-		}
-		if artifact, ok := readArtifact(raw); ok && artifact.artifactID == artifactID {
-			return true
-		}
-	}
-	return false
-}
-
-// noteRejected remembers that an artifact was rejected locally and deleted.
-func (f *Forwarder) noteRejected(session, artifactID string) {
-	if f.rejected == nil {
-		f.rejected = map[string]struct{}{}
-	}
-	f.rejected[rejectedKey(session, artifactID)] = struct{}{}
-}
-
-// refuseMissingArtifacts takes out of the batch every agent.question naming an
-// artifact that was rejected locally, since that artifact will never arrive
-// and Dash would answer 409 for the question on every pass. Each is answered
-// in its session's inbox as refused, with an issue at the path that names the
-// artifact, and only then set aside. A refusal that cannot be written
-// is logged and does not stop the file being set aside. It answers the files
-// still to send.
-func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[string]struct{}) []envelopeFile {
-	if len(f.rejected) == 0 {
-		return batch
-	}
-
-	var kept []envelopeFile
-	for _, file := range batch {
-		var question struct {
-			Kind    string `json:"kind"`
-			Payload struct {
-				Artifacts []struct {
-					ArtifactID string `json:"artifactId"`
-				} `json:"artifacts"`
-			} `json:"payload"`
-		}
-		if err := json.Unmarshal(file.raw, &question); err != nil || question.Kind != "agent.question" {
-			kept = append(kept, file)
-			continue
-		}
-
-		var issues []dash.HeartbeatIssue
-		for i, named := range question.Payload.Artifacts {
-			_, gone := f.rejected[rejectedKey(sessionOf(file.path), named.ArtifactID)]
-			if gone && !f.artifactWaiting(sessionOf(file.path), named.ArtifactID) {
-				issues = append(issues, dash.HeartbeatIssue{
-					Path:    fmt.Sprintf("payload.artifacts.%d.artifactId", i),
-					Message: "The artifact will never arrive.",
-				})
-			}
-		}
-		if len(issues) == 0 {
-			kept = append(kept, file)
-			continue
-		}
-
-		f.refuseOrLog(file, "artifact-missing", issues)
-		f.setAside(file.path, errArtifactNeverArrives, ignored)
-	}
-	return kept
 }
 
 // refuseOrLog writes the refusal. One that cannot be written is logged and the
