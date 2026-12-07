@@ -63,7 +63,7 @@ describe('StudioWidths', () => {
   });
 });
 
-describe('StudioViewModel default width across versions', () => {
+describe('StudioWidths as StudioViewModel applies them across versions', () => {
   it('follows the shown version: Wide for a one-variant v1, Compact for a two-variant latest', () => {
     const [first] = base.variants;
     if (first === undefined) throw new Error('The sample has variants');

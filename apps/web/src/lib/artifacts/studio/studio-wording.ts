@@ -56,7 +56,7 @@ export class StudioWording {
     return `${variantKey} only`;
   }
 
-  /** Whether the variants are one, which is reviewed directly: a direct review and not a choice. */
+  /** One variant is reviewed directly, not chosen between: Studio and the phone sheet drop the variant letter and comparison controls for it. */
   static isSingle(variants: readonly unknown[]): boolean {
     return variants.length === 1;
   }
