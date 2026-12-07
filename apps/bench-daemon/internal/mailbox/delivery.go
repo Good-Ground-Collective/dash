@@ -27,12 +27,13 @@ type envelopeFile struct {
 // deliverAll sends every session's outbox files, at most maxBatch envelopes to
 // a request and in order of session folder then file name, and deletes a file
 // only once Dash has answered for its envelope. It returns the first error that
-// stops it, leaving that batch's files in place to be sent again. ignored holds
-// the files that could not be set aside, which are skipped.
-func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{}) error {
+// stops it, leaving that batch's files in place to be sent again. sent is
+// whether Dash accepted a request, which a pass with nothing to send never
+// makes. ignored holds the files that could not be set aside, which are skipped.
+func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{}) (sent bool, err error) {
 	paths, err := f.outboxFiles(ignored)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	var batch []envelopeFile
@@ -54,14 +55,18 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 			continue
 		}
 		if err := f.deliver(ctx, batch, ignored); err != nil {
-			return err
+			return sent, err
 		}
+		sent = true
 		batch = nil
 	}
 	if len(batch) == 0 {
-		return nil
+		return sent, nil
 	}
-	return f.deliver(ctx, batch, ignored)
+	if err := f.deliver(ctx, batch, ignored); err != nil {
+		return sent, err
+	}
+	return true, nil
 }
 
 // outboxFiles lists the complete outbox files in order. Writers build a file

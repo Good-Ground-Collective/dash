@@ -221,7 +221,9 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	if timing.MaxBackoff == 0 {
 		timing.MaxBackoff = d.Timing.MaxBackoff
 	}
+	lease := &mailbox.ReaderLeaseKeeper{Root: d.MailboxRoot, Holding: holding, Out: out}
 	poller := &mailbox.Poller{
+		Lease:     lease,
 		Link:      benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
 		Root:      d.MailboxRoot,
 		AwayCache: d.HooksState.AwayCache(),
@@ -238,7 +240,6 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	var polled sync.WaitGroup
 	polled.Go(func() { poller.Run(running) })
 
-	lease := &mailbox.ReaderLeaseKeeper{Root: d.MailboxRoot, Holding: holding, Out: out}
 	polled.Go(func() { lease.Run(running) })
 
 	if missionReporter := d.missionReporter(client, reporter, tracker, holding, out); missionReporter != nil {

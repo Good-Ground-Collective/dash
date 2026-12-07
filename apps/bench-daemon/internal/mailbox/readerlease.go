@@ -19,6 +19,8 @@ const (
 	// ReaderName is the name the bench daemon's lease file is kept under.
 	ReaderName = "bench-daemon"
 
+	leaseSourceForwarder = "forwarder"
+
 	defaultLeaseRenew = 10 * time.Second
 	defaultLeaseTTL   = time.Minute
 	leaseTimeFormat   = "2006-01-02T15:04:05.000Z"
@@ -53,12 +55,12 @@ type ReaderLeaseKeeper struct {
 
 	mu        sync.Mutex
 	written   bool
-	suspended bool
+	rejecting map[string]struct{}
 	failing   bool
 }
 
 // Run renews the lease on its own tick while Holding is set and the lease is
-// not suspended, removes it when either stops holding, and removes it before
+// not refused by Dash, removes it when either stops holding, and removes it before
 // returning once ctx ends, which is not an error. It does not wait on
 // Holding.Wake: that wake is single-slot and belongs to the pollers, so the
 // lease is first written at most one Renew after the claim is taken.
@@ -75,20 +77,27 @@ func (l *ReaderLeaseKeeper) Run(ctx context.Context) {
 	}
 }
 
-// Suspend stops the lease being kept while Dash refuses the bench key, and
-// removes the file this keeper wrote; Suspend(false) lets the next renewal write
-// it again.
-func (l *ReaderLeaseKeeper) Suspend(suspended bool) {
+// Rejected records whether Dash refused the bench key to source, the component
+// that last talked to Dash for it. The lease is not kept, and the file this
+// keeper wrote is removed, while any source is refused; a source clears its own
+// refusal only once Dash has accepted a request from it, so one that has
+// nothing to ask does not clear another's.
+func (l *ReaderLeaseKeeper) Rejected(source string, rejected bool) {
 	if l == nil {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	l.suspended = suspended
-	if suspended {
-		l.removeIfWritten()
+	if !rejected {
+		delete(l.rejecting, source)
+		return
 	}
+	if l.rejecting == nil {
+		l.rejecting = map[string]struct{}{}
+	}
+	l.rejecting[source] = struct{}{}
+	l.removeIfWritten()
 }
 
 // Remove deletes the lease file if this keeper wrote it, so a keeper that never
@@ -108,7 +117,7 @@ func (l *ReaderLeaseKeeper) renewIfHeld() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if !l.Holding.Held() || l.suspended {
+	if !l.Holding.Held() || len(l.rejecting) > 0 {
 		l.removeIfWritten()
 		return
 	}

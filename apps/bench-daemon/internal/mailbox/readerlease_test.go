@@ -3,6 +3,7 @@ package mailbox_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -227,4 +228,31 @@ func TestReaderLeaseFolderIsNotASession(t *testing.T) {
 	if got, want := string(content), `{"reader":"hooks-relay"}`; got != want {
 		t.Errorf("hooks-relay.json = %q, want %q", got, want)
 	}
+}
+
+func TestReaderLeaseIsRemovedWhenPollingRejectsTheKeyEvenThoughEmptyForwardingPassesSucceed(t *testing.T) {
+	p := newPollerRig(t)
+	p.server.RefuseAnswerRoutes(http.StatusForbidden)
+	holding := &mailbox.Holding{}
+	keeper := &mailbox.ReaderLeaseKeeper{Root: p.root, Holding: holding, Renew: 2 * time.Millisecond}
+	p.poller.Holding = holding
+	p.poller.Lease = keeper
+	forwarder := p.forwarder()
+	forwarder.Holding = holding
+	forwarder.Lease = keeper
+	ctx, cancel := context.WithCancel(t.Context())
+	done := startKeeper(ctx, keeper)
+	stopPoller := p.run(t)
+	stopForwarder := p.start(t, forwarder)
+
+	waitFor(t, "the poller to be refused", func() bool { return p.server.AnswerFetches() >= 1 })
+	waitFor(t, "the lease to be removed", func() bool { return !fileExists(leaseFile(t, p.root)) })
+	neverExists(t, "the lease came back while polling is refused", leaseFile(t, p.root), 100*time.Millisecond)
+
+	p.server.RefuseAnswerRoutes(0)
+	waitFor(t, "the lease to be written once polling works", func() bool { return fileExists(leaseFile(t, p.root)) })
+	stopForwarder()
+	stopPoller()
+	cancel()
+	<-done
 }

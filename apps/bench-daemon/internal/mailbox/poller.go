@@ -105,6 +105,11 @@ type Poller struct {
 	// Nil means no claim is needed.
 	Holding *Holding
 
+	// Lease, when set, is told when Dash refuses the bench key to a call and
+	// when it accepts one, so the reader lease is not kept while answers cannot
+	// be fetched. Nil means there is none.
+	Lease *ReaderLeaseKeeper
+
 	// Now is the current time. A nil Now means time.Now.
 	Now func() time.Time
 
@@ -164,6 +169,7 @@ func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context
 				p.say("Dash rejected the bench key, asking for %s again later: %v", what, err)
 			}
 			rejected = true
+			p.Lease.Rejected(what, true)
 			failures = 0
 			wait = orDefault(p.Timing.RejectedPoll, 10*time.Minute)
 		case err != nil:
@@ -181,6 +187,7 @@ func (p *Poller) keep(ctx context.Context, what string, ask func(context.Context
 			}
 			failures = 0
 			rejected = false
+			p.Lease.Rejected(what, false)
 			usualPace = true
 		}
 
