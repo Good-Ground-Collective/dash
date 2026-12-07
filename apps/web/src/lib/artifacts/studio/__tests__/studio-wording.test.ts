@@ -22,6 +22,10 @@ class Samples {
 const { questionWith } = Samples;
 
 describe('StudioWording', () => {
+  it('names the Resolve button for the comment it closes', () => {
+    expect(StudioWording.resolveLabel(3)).toBe('Resolve comment 3');
+  });
+
   it('writes the byline as agent, repository, ticket and age', () => {
     expect(
       StudioWording.byline({
@@ -50,5 +54,30 @@ describe('StudioWording', () => {
   it('writes the way back to the newest version and the live update', () => {
     expect(StudioWording.backTo(3)).toBe('Back to v3');
     expect(StudioWording.updatedTo(4)).toBe('Updated to v4');
+  });
+
+  it('writes what a comment that lost its pin says, and the way to the version that answered it', () => {
+    expect(StudioWording.notAttached(4)).toBe('Not attached in v4');
+    expect(StudioWording.notAttachedDetail({ made: 2, shown: 4 })).toBe(
+      'Made on v2. Nothing in v4 matches that element, so it has no pin.',
+    );
+    expect(StudioWording.see(3)).toBe('See v3');
+  });
+
+  it('writes where a comment was made, with the element’s text when it is pinned', () => {
+    expect(
+      StudioWording.threadMeta({
+        on: 'v2',
+        where: 'Variant A',
+        snippet: 'Tool',
+      }),
+    ).toBe('v2 · Variant A · “Tool”');
+    expect(
+      StudioWording.threadMeta({
+        on: 'v3',
+        where: 'Whole artifact',
+        snippet: null,
+      }),
+    ).toBe('v3 · Whole artifact');
   });
 });

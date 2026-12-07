@@ -10,7 +10,15 @@ import { QuestionStackDriver } from '#support/live/needs-you/question-stack-driv
 
 const postedSchema = z.object({
   posted: z.array(
-    z.object({ artifactId: z.string(), version: z.number(), body: z.string() }),
+    z.object({
+      artifactId: z.string(),
+      version: z.number(),
+      body: z.string(),
+      variantKey: z.string().optional(),
+      anchor: z
+        .object({ selector: z.string(), textSnippet: z.string() })
+        .optional(),
+    }),
   ),
 });
 
@@ -81,6 +89,64 @@ export class QuestionStudioDriver {
     return this.rail().locator('[data-part="studio-proposal"]');
   }
 
+  /** The Comment button in Studio's top bar. */
+  commentButton(): ReturnType<Page['getByRole']> {
+    return this.topBar().getByRole('button', { name: 'Comment', exact: true });
+  }
+
+  pickerBar(): ReturnType<Page['locator']> {
+    return this.page.locator('[data-part="picker-bar"]');
+  }
+
+  composer(): ReturnType<Page['locator']> {
+    return this.page.locator('[data-part="comment-composer"]');
+  }
+
+  /** The sheet that stands in for Studio below 40rem. */
+  phoneSheet(): ReturnType<Page['getByRole']> {
+    return this.page.getByRole('dialog', {
+      name: 'Sheet: Which layout should the Benches page use?',
+    });
+  }
+
+  phoneCommentToggle(): ReturnType<Page['getByRole']> {
+    return this.phoneSheet().getByRole('button', { name: 'Comment…' });
+  }
+
+  /** The bottom sheet the phone's comment form is in. */
+  phoneComposer(): ReturnType<Page['locator']> {
+    return this.page.locator('[data-part="comment-bottom-sheet"]');
+  }
+
+  /** The numbered pin the phone sheet's one frame draws. */
+  phonePin(number: number): ReturnType<Page['locator']> {
+    return this.page
+      .frameLocator('iframe')
+      .locator('.pin', { hasText: String(number) });
+  }
+
+  /** The numbered pin the frame of `key` draws for the comment numbered `number`. */
+  pin(key: 'A' | 'B', number: number): ReturnType<Page['locator']> {
+    return this.frame(key).locator('.pin', { hasText: String(number) });
+  }
+
+  /** The rail's thread for the comment numbered `number`. */
+  thread(number: number): ReturnType<Page['locator']> {
+    return this.rail().locator(`[data-thread-number="${number}"]`);
+  }
+
+  /** Picks the element at `selector` in the frame of `key`, then writes and posts a comment on it. */
+  async comment(props: {
+    key: 'A' | 'B';
+    selector: string;
+    body: string;
+  }): Promise<void> {
+    await this.frame(props.key).locator(props.selector).click();
+    await this.composer().getByRole('textbox').fill(props.body);
+    await this.composer().getByRole('button', { name: 'Comment' }).click();
+    await expect(this.composer()).toHaveCount(0);
+  }
+
   async post(path: string): Promise<void> {
     await this.page.request.post(`${this.missionControl}/api/${path}`);
   }
@@ -124,12 +190,15 @@ export class QuestionStudioDriver {
     browser: Browser;
     baseURL: string | undefined;
     testInfo: TestInfo;
+    /** Whether the page has a touchscreen, so `tap` sends touch pointer events. */
+    touch?: boolean;
   }): Promise<QuestionStudioDriver> {
     const missionControl = projectSettingsSchema.parse(
       props.testInfo.project.metadata,
     ).missionControlUrl;
     const context = await props.browser.newContext({
       baseURL: props.baseURL ?? '',
+      hasTouch: props.touch ?? false,
     });
     const page = await context.newPage();
     const briefing = new BriefingDriver({ page, missionControl });
