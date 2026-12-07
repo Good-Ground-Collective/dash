@@ -1,9 +1,17 @@
+import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-memory-artifact-comments.ts';
+import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
+import { InMemoryArtifactTickets } from '#src/artifacts/__tests__/support/tickets/in-memory-artifact-tickets.ts';
+import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
 import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
+import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import {
+  adaId,
+  agentId,
   FakeTaskTracker,
   fixedNow,
   ObjectivesFixtures,
   ownedId,
+  thumbnailOrigin,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   InMemoryObjectiveOverlays,
@@ -34,11 +42,32 @@ export class ObjectivesHarness {
   readonly orphans = new InMemoryObjectiveOrphans({ overlays: this.overlays });
   readonly statusStages = new InMemoryStatusStages({ records: this.records });
   readonly liveEvents = new InProcessLiveEvents();
+  readonly artifacts = new InMemoryArtifacts();
+  readonly artifactTickets = new InMemoryArtifactTickets({
+    artifacts: this.artifacts,
+  });
+  readonly renders = new InMemoryArtifactRenders({ artifacts: this.artifacts });
+  readonly artifactComments = new InMemoryArtifactComments({
+    artifacts: this.artifacts,
+    owners: { [agentId]: { userId: adaId, name: 'Juniper' } },
+  });
+  readonly agentQuestions = new InMemoryAgentQuestions();
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
 
   constructor() {
+    const reporter = {
+      principalId: agentId,
+      ownerUserId: adaId,
+      name: 'Juniper',
+    };
+    this.artifactTickets.knowReporter(reporter);
+    this.agentQuestions.knowReporter(reporter);
     this.module = new ObjectivesModule({
+      artifacts: this.artifactTickets,
+      artifactComments: this.artifactComments,
+      agentQuestions: this.agentQuestions,
+      thumbnailOrigin,
       tracking: new ObjectiveTracking({
         trackers: [
           {

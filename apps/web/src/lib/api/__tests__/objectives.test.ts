@@ -114,3 +114,84 @@ describe('HttpObjectives filter', () => {
     expect(recording.calls[1]?.init?.body).toBe(JSON.stringify(chosen));
   });
 });
+
+describe('HttpObjectives activity', () => {
+  it('reads an objective’s activity from its own path, with dates as dates', async () => {
+    const recording = new RecordingFetch({
+      response: () =>
+        Response.json({
+          artifacts: [
+            {
+              artifactId: '10000000-0000-4000-8000-000000000001',
+              title: 'Settings page',
+              kind: 'html',
+              agent: 'juniper',
+              ticket: {
+                label: 'acme/app#11',
+                url: 'https://github.com/acme/app/issues/11',
+              },
+              version: 2,
+              openComments: 1,
+              thumbnailUrl: null,
+              variantKey: 'a',
+              widths: ['compact', 'wide'],
+              questionId: null,
+              updatedAt: '2026-12-05T10:00:00.000Z',
+            },
+          ],
+          waiting: [],
+        }),
+    });
+    const client = new HttpObjectives({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+
+    const activity = await client.activity({ id: 'PVT 1' });
+
+    expect(recording.calls[0]?.url).toBe(
+      'https://api.example.test/objectives/PVT%201/activity',
+    );
+    expect(activity.artifacts[0]?.updatedAt).toEqual(
+      new Date('2026-12-05T10:00:00Z'),
+    );
+  });
+});
+
+describe('HttpObjectives activity of later kinds', () => {
+  it('still parses an artifact of a kind it was not written for, as it reads none', async () => {
+    const client = new HttpObjectives({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({
+            artifacts: [
+              {
+                artifactId: '10000000-0000-4000-8000-000000000001',
+                title: 'Settings page',
+                kind: 'video',
+                agent: 'juniper',
+                ticket: {
+                  label: 'acme/app#11',
+                  url: 'https://github.com/acme/app/issues/11',
+                },
+                version: 2,
+                openComments: 0,
+                thumbnailUrl: null,
+                variantKey: 'a',
+                widths: ['compact', 'wide'],
+                questionId: null,
+                updatedAt: '2026-12-05T10:00:00.000Z',
+              },
+            ],
+            waiting: [],
+          }),
+      }).fetch,
+    });
+
+    const activity = await client.activity({ id: 'PVT 1' });
+
+    expect(activity.artifacts).toHaveLength(1);
+    expect(activity.artifacts[0]).not.toHaveProperty('kind');
+  });
+});

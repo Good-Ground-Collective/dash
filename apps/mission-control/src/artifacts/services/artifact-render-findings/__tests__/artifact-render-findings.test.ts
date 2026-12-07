@@ -20,6 +20,7 @@ class FindingFixtures {
       version: 1,
       title: input.title,
       kind: 'html',
+      links: null,
       widths: ['compact', 'wide'],
       variants: input.variants,
       addresses: [],

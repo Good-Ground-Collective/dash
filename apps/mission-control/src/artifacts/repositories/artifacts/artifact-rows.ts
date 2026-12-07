@@ -33,6 +33,7 @@ export class ArtifactRows {
       version: row.version,
       title: row.title,
       kind: row.kind,
+      links: row.links,
       widths: row.widths,
       variants: row.variants,
       addresses: row.addresses,

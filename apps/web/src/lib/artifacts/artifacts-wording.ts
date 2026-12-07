@@ -72,13 +72,13 @@ export class ArtifactsWording {
   }
 
   /** Whether the artifact was only designed for the wide width, which a phone can't show live. */
-  static isWideOnly(artifact: NeedsYouAskArtifact): boolean {
+  static isWideOnly(artifact: Pick<NeedsYouAskArtifact, 'widths'>): boolean {
     return artifact.widths.length > 0 && !artifact.widths.includes('compact');
   }
 
   /** Whether the sheet can show the question's artifacts on this screen. A phone can't show an artifact built only for the wide width, so when every artifact is wide-only the card offers "Open on desktop" instead of Open. */
   static opensInSheet(props: {
-    artifacts: readonly NeedsYouAskArtifact[];
+    artifacts: readonly Pick<NeedsYouAskArtifact, 'widths'>[];
     phone: boolean;
   }): boolean {
     if (props.artifacts.length === 0) return false;

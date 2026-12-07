@@ -3,8 +3,11 @@
     ObjectiveDetail,
     WorkGroup,
   } from '#lib/objectives/objective-detail.ts';
+  import { getQuestionStack } from '#lib/questions/question-stack.ts';
 
   let { detail }: { detail: ObjectiveDetail } = $props();
+
+  const questionStack = getQuestionStack();
 
   let expanded = $state<Record<string, boolean>>({});
 
@@ -18,6 +21,39 @@
   <header class="title-row">
     <h2 id="work-title">Work</h2>
   </header>
+  {#if detail.waiting.length > 0}
+    <section class="group" aria-labelledby="work-waiting" data-group="waiting">
+      <h3 id="work-waiting">
+        <span class="mark waiting" aria-hidden="true"></span>
+        Waiting on you
+        <span class="count">{detail.waiting.length}</span>
+      </h3>
+      <ul class="tickets">
+        {#each detail.waiting as item (item.questionId)}
+          <li class="ask" data-question={item.questionId}>
+            <span class="what">
+              <span class="question">{item.question}</span>
+              <span class="from">
+                {item.agent} ·
+                <a href={item.ticketUrl} target="_blank" rel="noreferrer">
+                  {item.ticketLabel}
+                </a>
+              </span>
+            </span>
+            <button
+              type="button"
+              class="answer"
+              onclick={() => {
+                questionStack.open({ questionId: item.questionId });
+              }}
+            >
+              Answer
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   {#each detail.groups as group (group.key)}
     <section
       class="group"
@@ -129,6 +165,67 @@
 
   .mark.doing {
     background: var(--ink-muted);
+  }
+
+  .mark.waiting {
+    border-color: var(--warn);
+    background: var(--warn);
+  }
+
+  .ask {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+  }
+
+  .what {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--font-size-sm);
+  }
+
+  .question {
+    overflow-wrap: anywhere;
+    font-weight: var(--font-weight-semibold);
+    color: var(--ink);
+  }
+
+  .from {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-1);
+    font-size: var(--font-size-xs);
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .from a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    color: inherit;
+  }
+
+  .answer {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    padding: 0 var(--space-4);
+    border: var(--border-hairline) solid var(--ink);
+    border-radius: var(--radius-control);
+    background: var(--ink);
+    color: var(--surface);
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+    cursor: pointer;
   }
 
   .tickets {

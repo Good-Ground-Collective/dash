@@ -66,7 +66,7 @@
 
   async function backToStack(itemId?: string): Promise<void> {
     await sheet.close();
-    stack.open(itemId);
+    stack.open(itemId === undefined ? undefined : { itemId });
   }
 
   function later(): void {
