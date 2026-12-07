@@ -4,7 +4,10 @@ import {
   type ApiKeyScope,
   pairingOnlyScopeSchema,
 } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
-import { ServiceAccountKindChangeError } from '#src/auth/errors.ts';
+import {
+  ServiceAccountKindChangeError,
+  ServiceAccountScopesRequiredError,
+} from '#src/auth/errors.ts';
 import type { ServicePrincipalChange } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { ServiceAccountKinds } from '#src/auth/services/service-accounts/service-account-kinds.ts';
 
@@ -15,7 +18,7 @@ const benchOnlyScopes: ReadonlySet<ApiKeyScope> = new Set([
 
 /** What an owner's edit does to a stored account. */
 export class ServiceAccountEdits {
-  /** The stored account after the edit. Throws `ServiceAccountKindChangeError` for any kind change other than a bench becoming a service. */
+  /** The stored account after the edit. Throws `ServiceAccountKindChangeError` for any kind change other than a bench becoming a service, and `ServiceAccountScopesRequiredError` when a bench becoming a service would keep no scopes. */
   static apply(props: {
     principal: ServicePrincipal;
     input: ServiceAccountChanges;
@@ -62,6 +65,9 @@ export class ServiceAccountEdits {
     const chosen = props.becomesService
       ? props.input.scopes.filter((scope) => !benchOnlyScopes.has(scope))
       : props.input.scopes;
+    if (props.becomesService && chosen.length === 0) {
+      throw new ServiceAccountScopesRequiredError();
+    }
     return [...new Set([...chosen, ...pairingOnly])];
   }
 }
