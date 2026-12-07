@@ -1,0 +1,24 @@
+{
+  "format": "pull-request-body",
+  "blocks": [
+    {
+      "kind": "whatWasChanged",
+      "heading": "What Was Changed",
+      "markdown": "## What Was Changed\n\n- Change number 1.\n- Change number 2.\n- Change number 3.\n- Change number 4.\n- Change number 5.\n- Change number 6.\n\n"
+    },
+    {
+      "kind": "whyWasItChanged",
+      "heading": "Why Was It Changed",
+      "markdown": "## Why Was It Changed\n\nUploads failed on a flaky network with no second try.\n\n"
+    }
+  ],
+  "whatWasChanged": [
+    "Change number 1.",
+    "Change number 2.",
+    "Change number 3.",
+    "Change number 4.",
+    "Change number 5.",
+    "Change number 6."
+  ],
+  "whyWasItChanged": "Uploads failed on a flaky network with no second try."
+}
