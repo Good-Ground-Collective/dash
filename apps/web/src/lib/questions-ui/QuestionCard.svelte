@@ -8,7 +8,7 @@
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import QuestionBlock from '#lib/questions-ui/QuestionBlock.svelte';
 
-  /** One open question: who asked and where it comes from, the context they wrote, then every question with its options to answer by tapping or with the keys 1 to 4. */
+  /** One open question: who asked and where it comes from, the context they wrote, what they attached, then every question with its options to answer by tapping or with the keys 1 to 4. */
   let {
     question,
     now,
@@ -21,8 +21,8 @@
     draft: QuestionDraft;
     /** How the question ended, once it no longer needs an answer. The options stay as they were, out of reach. */
     closing?: QuestionClosingLine | null;
-    /** Room for a file the agent or the person attaches. Nothing is drawn when it is not given. */
-    attachment?: Snippet;
+    /** Room under the context for what the agent attached, told whether the answer can still change. Nothing is drawn when it is not given. */
+    attachment?: Snippet<[{ locked: boolean }]> | undefined;
   } = $props();
 
   const optionKeys = ['1', '2', '3', '4'];
@@ -96,6 +96,12 @@
 
   <ContextBody source={question.ask.context} />
 
+  {#if attachment !== undefined}
+    <div class="attachment" data-part="question-attachment">
+      {@render attachment({ locked })}
+    </div>
+  {/if}
+
   {#each question.ask.questions as block, index (index)}
     <QuestionBlock
       question={block}
@@ -103,17 +109,12 @@
       {draft}
       {locked}
       struck={closing?.nobodyWaiting ?? false}
+      artifacts={question.ask.artifacts ?? []}
     />
   {/each}
 
   {#if closing === null}
     <p class="waiting">{QuestionWording.waiting(question)}</p>
-  {/if}
-
-  {#if attachment !== undefined}
-    <div class="attachment" data-part="question-attachment">
-      {@render attachment()}
-    </div>
   {/if}
 </article>
 
@@ -155,6 +156,13 @@
   .byline {
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
+  }
+
+  .attachment {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
   }
 
   .waiting {

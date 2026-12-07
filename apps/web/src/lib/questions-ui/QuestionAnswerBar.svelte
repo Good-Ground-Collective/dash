@@ -1,21 +1,25 @@
 <script lang="ts">
+  import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import { QuestionAnswerWording } from '#lib/questions/answering/draft/question-answer-wording.ts';
   import type { QuestionClosingLine } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
 
-  /** The bar under a card. It sums up the picks beside Later and Send, then turns into a status line when the question stops needing an answer, or when the send fails and the answer is kept for Retry. */
+  /** The bar under a card. It sums up the picks beside Open, Later and Send, then turns into a status line when the question stops needing an answer, or when the send fails and the answer is kept for Retry. */
   let {
     agent,
     draft,
     closing,
     onSend,
     onLater,
+    onOpen = null,
   }: {
     agent: string;
     draft: QuestionDraft;
     closing: QuestionClosingLine | null;
     onSend: () => void;
     onLater: () => void;
+    /** Opens the question's artifact in the sheet, given the button that was pressed. `null` while nothing draws the sheet, which leaves Open out. */
+    onOpen?: ((trigger: HTMLElement) => void) | null;
   } = $props();
 
   let sending = $derived(draft.sendState === 'sending');
@@ -37,6 +41,19 @@
 {:else}
   <footer class="bar">
     <p class="summary" data-part="question-summary">{draft.summary}</p>
+    {#if onOpen !== null}
+      <button
+        type="button"
+        class="open"
+        data-part="question-open"
+        onclick={(event) => onOpen(event.currentTarget)}
+      >
+        {ArtifactsWording.OPEN}
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 17 17 7M8 7h9v9" />
+        </svg>
+      </button>
+    {/if}
     <button type="button" class="later" onclick={onLater}>Later</button>
     <button
       type="button"
@@ -104,6 +121,7 @@
     background: var(--bad);
   }
 
+  .open,
   .later,
   .send,
   .retry {
@@ -116,6 +134,24 @@
     font: inherit;
     font-weight: var(--font-weight-medium);
     cursor: pointer;
+  }
+
+  .open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .open svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
   }
 
   .retry {
@@ -154,6 +190,7 @@
       flex-basis: 100%;
     }
 
+    .open,
     .later {
       flex: 1 1 0;
       min-height: 3rem;

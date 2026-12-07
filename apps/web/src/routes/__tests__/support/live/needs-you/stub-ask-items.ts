@@ -1,4 +1,8 @@
 import { missionSessionId } from '#support/objectives/mission/objectives-mission-stub.ts';
+import {
+  StubAskArtifacts,
+  type StubAskArtifact,
+} from './stub-ask-artifacts.ts';
 import type { StubAgentNeedsYouItem, StubSession } from './needs-you-items.ts';
 
 /** The full question an agent asked through its mailbox. */
@@ -14,15 +18,21 @@ export interface StubNeedsYouAsk {
     question: string;
     header: string;
     multiSelect: boolean;
-    options: { label: string; description?: string; preview?: string }[];
+    options: {
+      label: string;
+      description?: string;
+      preview?: string;
+      variant?: { artifactId: string; key: string };
+    }[];
     recommended?: string;
   }[];
+  artifacts?: StubAskArtifact[];
   blocking: boolean;
   questionId: string;
   openedAt: string;
 }
 
-type StubAskBody = Omit<StubNeedsYouAsk, 'openedAt'>;
+export type StubAskBody = Omit<StubNeedsYouAsk, 'openedAt'>;
 
 /** An agent item whose mailbox question reached Mission Control. */
 export type StubAskNeedsYouItem = StubAgentNeedsYouItem & {
@@ -191,6 +201,7 @@ const sessions = [
     hue: 'teal',
     machine: 'mac-mini',
   },
+  ...StubAskArtifacts.SESSIONS,
   {
     reportedBy,
     sessionId: missionSessionId,
@@ -210,6 +221,7 @@ export class StubAskItems {
     'ask-repeat',
     'ask-many',
     'ask-boundary',
+    ...StubAskArtifacts.NAMES,
   ] as const;
 
   /** The session behind an ask item, `null` for any other session. */
@@ -282,6 +294,7 @@ export class StubAskItems {
         text: 'Ship the table behind a flag?',
         asks: [newerAsk, layoutAsk],
       },
+      ...StubAskArtifacts.asked(),
       'ask-boundary': {
         sessionId: missionSessionId,
         id: 'b0000000-0000-4000-8000-000000000021',

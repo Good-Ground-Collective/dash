@@ -42,6 +42,8 @@
   import CheckInspectorHost from '#lib/github-feed-ui/CheckInspectorHost.svelte';
   import { LiveQuestionClosings } from '#lib/questions/answering/closing/live-question-closings.ts';
   import { setQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
+  import { setArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
+  import { ShellArtifactSheetSvelte } from '#lib/artifacts/shell-artifact-sheet.svelte.ts';
   import { setQuestionStack } from '#lib/questions/question-stack.ts';
   import { ShellQuestionStackSvelte } from '#lib/questions/shell-question-stack.svelte.ts';
   import QuestionStackHost from '#lib/questions-ui/QuestionStackHost.svelte';
@@ -56,6 +58,8 @@
 
   const checkInspector = new ShellCheckInspectorSvelte();
   setCheckInspector(checkInspector);
+
+  setArtifactSheet(new ShellArtifactSheetSvelte());
 
   const questionStack = new ShellQuestionStackSvelte();
   setQuestionStack(questionStack);

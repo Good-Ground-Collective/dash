@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeEventSource } from '#lib/live/__tests__/support/fake-event-source.ts';
+import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { Wire } from '#lib/needs-you/__tests__/support/wire.ts';
 import { Following } from '#lib/needs-you/__tests__/support/following.ts';
@@ -114,5 +115,109 @@ describe('LiveNeedsYou answer during a resync', () => {
     expect(reads.calls).toBe(3);
     const listed = feed.items.find((item) => item.id === asking.id);
     expect(listed).toMatchObject({ asks: [{ questionId: older }] });
+  });
+});
+
+const artifactId = 'd0000000-0000-4000-8000-000000000001';
+const mockups = SampleNeedsYouItems.questionWithArtifacts({
+  id: 'aaaaaaaa-0000-4000-8000-000000000020',
+  openedAt: '2026-11-27T12:00:00.000Z',
+  openComments: 2,
+});
+
+class OpenComments {
+  static of(feed: { items: readonly NeedsYouItem[] }): number[] {
+    return feed.items.flatMap((item) =>
+      'asks' in item
+        ? (item.asks ?? []).flatMap((ask) =>
+            (ask.artifacts ?? []).map((artifact) => artifact.openComments),
+          )
+        : [],
+    );
+  }
+}
+
+describe('LiveNeedsYou artifact comments', () => {
+  beforeEach(() => {
+    FakeEventSource.INSTANCES = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('re-reads the open items when the comments of an artifact on an open question change', async () => {
+    const { feed, reads } = Following.of({ initial: [mockups] });
+    feed.start();
+    reads.answers = [
+      [
+        SampleNeedsYouItems.questionWithArtifacts({
+          id: mockups.id,
+          openedAt: '2026-11-27T12:00:00.000Z',
+          openComments: 3,
+        }),
+      ],
+    ];
+
+    FakeEventSource.latest().send({
+      type: 'artifact.comments-changed',
+      data: JSON.stringify({ artifactId }),
+    });
+    await Following.flush();
+
+    expect(reads.calls).toBe(1);
+    expect(OpenComments.of(feed)).toEqual([3]);
+  });
+
+  it('ignores comments on an artifact no open question has', async () => {
+    const { feed, reads } = Following.of({ initial: [mockups] });
+    feed.start();
+
+    FakeEventSource.latest().send({
+      type: 'artifact.comments-changed',
+      data: JSON.stringify({
+        artifactId: 'd0000000-0000-4000-8000-000000000099',
+      }),
+    });
+    await Following.flush();
+
+    expect(reads.calls).toBe(0);
+    expect(OpenComments.of(feed)).toEqual([2]);
+  });
+});
+
+describe('LiveNeedsYou new artifact version', () => {
+  beforeEach(() => {
+    FakeEventSource.INSTANCES = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('updates the same item in place when Mission Control announces the question again', () => {
+    const { feed } = Following.of({ initial: [mockups] });
+    feed.start();
+
+    FakeEventSource.latest().send({
+      type: 'needs-you.opened',
+      data: Wire.frame(
+        SampleNeedsYouItems.questionWithArtifacts({
+          id: mockups.id,
+          openedAt: '2026-11-27T12:00:00.000Z',
+          version: 4,
+          openComments: 0,
+        }),
+      ),
+    });
+
+    expect(feed.items).toHaveLength(1);
+    expect(OpenComments.of(feed)).toEqual([0]);
   });
 });
