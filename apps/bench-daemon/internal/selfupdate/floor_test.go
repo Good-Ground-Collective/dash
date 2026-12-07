@@ -23,18 +23,23 @@ import (
 
 type fixtureUpdater struct {
 	*Updater
-	key []byte
+	key        []byte
+	syncMarker func(*os.File) error
 }
 
-func (u *fixtureUpdater) Update(ctx context.Context) (Check, error) { return u.run(ctx, true, u.key) }
-func (u *fixtureUpdater) Check(ctx context.Context) (Check, error)  { return u.run(ctx, false, u.key) }
+func (u *fixtureUpdater) Update(ctx context.Context) (Check, error) {
+	return u.run(ctx, true, u.key, u.syncMarker)
+}
+func (u *fixtureUpdater) Check(ctx context.Context) (Check, error) {
+	return u.run(ctx, false, u.key, u.syncMarker)
+}
 
 func fixtureFloor(t *testing.T, u *fixtureUpdater) (versionFloor, error) {
 	t.Helper()
 	var floor versionFloor
 	err := withFloorLock(t.Context(), u.Executable, func(lock *os.File) error {
 		var err error
-		floor, err = readFloor(t.Context(), u.Executable, Version{1, 0, 0}, lock)
+		floor, err = readFloor(t.Context(), u.Executable, Version{1, 0, 0}, lock, (*os.File).Sync)
 		return err
 	})
 	return floor, err
@@ -54,7 +59,7 @@ func floorFixture(t *testing.T, version, binary string) (*fixtureUpdater, func(s
 	if err := os.WriteFile(path, []byte("original"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	u := &fixtureUpdater{key: key.PublicKey().Bytes(), Updater: &Updater{Current: "1.0.0", OS: "linux", Arch: "amd64", Repo: releasetest.Repo, SigningKey: ssh.PublicKeyLine(), Executable: path}}
+	u := &fixtureUpdater{key: key.PublicKey().Bytes(), syncMarker: (*os.File).Sync, Updater: &Updater{Current: "1.0.0", OS: "linux", Arch: "amd64", Repo: releasetest.Repo, SigningKey: ssh.PublicKeyLine(), Executable: path}}
 	setRelease := func(version, binary string) {
 		t.Helper()
 		release := releasetest.Release{Tag: "bench-daemon-v" + version, Binaries: map[string]string{"bench-daemon-linux-amd64": binary}, SignWith: ssh}
@@ -116,7 +121,7 @@ func TestFloorRejectsMalformedRecord(t *testing.T) {
 func TestConcurrentStaleUpdaterCannotReplaceNewerVersion(t *testing.T) {
 	u, setRelease := floorFixture(t, "2.0.0", "newer")
 	olderUpdater := *u.Updater
-	older := fixtureUpdater{Updater: &olderUpdater, key: u.key}
+	older := fixtureUpdater{Updater: &olderUpdater, key: u.key, syncMarker: u.syncMarker}
 	setRelease("1.5.0", "older")
 	older.APIURL, u.APIURL = u.APIURL, older.APIURL
 	entered, proceed := make(chan struct{}), make(chan struct{})
@@ -442,5 +447,54 @@ func TestIndependentFloorFixturesUpdateConcurrently(t *testing.T) {
 				t.Fatalf("binary = %q, %v, want %q", got, err, binary)
 			}
 		})
+	}
+}
+
+func TestEnrollmentSyncFailureMustBeRetriedBeforeUpdate(t *testing.T) {
+	u, _ := floorFixture(t, "2.0.0", "verified")
+	syncError := errors.New("marker sync failed")
+	calls := 0
+	u.syncMarker = func(lock *os.File) error {
+		calls++
+		marker := make([]byte, 1)
+		if _, err := lock.ReadAt(marker, 0); err != nil || string(marker) != "1" {
+			t.Fatalf("marker during sync = %q, %v; want visible marker", marker, err)
+		}
+		if calls <= 2 {
+			return syncError
+		}
+		return lock.Sync()
+	}
+	digest := sha256.Sum256([]byte("original"))
+	original, err := json.Marshal(versionFloor{Version: "1.0.0", Digest: hex.EncodeToString(digest[:])})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for attempt := 1; attempt <= 2; attempt++ {
+		if _, err := u.Update(t.Context()); !errors.Is(err, syncError) {
+			t.Fatalf("attempt %d error = %v, want marker sync failure", attempt, err)
+		}
+		floor, err := os.ReadFile(floorPath(u.Executable))
+		if err != nil || string(floor) != string(original) {
+			t.Fatalf("attempt %d floor = %q, %v; want %q", attempt, floor, err, original)
+		}
+		binary, err := os.ReadFile(u.Executable)
+		if err != nil || string(binary) != "original" {
+			t.Fatalf("attempt %d binary = %q, %v; want original", attempt, binary, err)
+		}
+		marker, err := os.ReadFile(floorPath(u.Executable) + ".lock")
+		if err != nil || string(marker) != "1" {
+			t.Fatalf("attempt %d marker = %q, %v; want 1", attempt, marker, err)
+		}
+	}
+	if _, err := u.Update(t.Context()); err != nil {
+		t.Fatalf("retry after marker sync recovery: %v", err)
+	}
+	if calls != 3 {
+		t.Fatalf("sync calls = %d, want 3", calls)
+	}
+	binary, err := os.ReadFile(u.Executable)
+	if err != nil || string(binary) != "verified" {
+		t.Fatalf("binary = %q, %v; want verified", binary, err)
 	}
 }

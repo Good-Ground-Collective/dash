@@ -113,7 +113,7 @@ func (u *Updater) assetName() string {
 // Check looks for a newer release without installing it, and records what it
 // found.
 func (u *Updater) Check(ctx context.Context) (Check, error) {
-	return u.run(ctx, false, pinnedMLDSA65Key)
+	return u.run(ctx, false, pinnedMLDSA65Key, (*os.File).Sync)
 }
 
 // Update installs the newest release when it is newer than the running
@@ -121,11 +121,11 @@ func (u *Updater) Check(ctx context.Context) (Check, error) {
 // old code; the new binary starts the next time the service manager starts
 // the daemon.
 func (u *Updater) Update(ctx context.Context) (Check, error) {
-	return u.run(ctx, true, pinnedMLDSA65Key)
+	return u.run(ctx, true, pinnedMLDSA65Key, (*os.File).Sync)
 }
 
-func (u *Updater) run(ctx context.Context, install bool, key []byte) (Check, error) {
-	check, err := u.attempt(ctx, install, key)
+func (u *Updater) run(ctx context.Context, install bool, key []byte, syncMarker func(*os.File) error) (Check, error) {
+	check, err := u.attempt(ctx, install, key, syncMarker)
 	if err != nil {
 		check = Check{Outcome: OutcomeFailed, Error: err.Error()}
 	}
@@ -139,7 +139,7 @@ func (u *Updater) run(ctx context.Context, install bool, key []byte) (Check, err
 	return check, err
 }
 
-func (u *Updater) attempt(ctx context.Context, install bool, key []byte) (Check, error) {
+func (u *Updater) attempt(ctx context.Context, install bool, key []byte, syncMarker func(*os.File) error) (Check, error) {
 	current, ok := ParseVersion(u.Current)
 	if !ok {
 		return Check{}, ErrDevelopmentBuild
@@ -148,7 +148,7 @@ func (u *Updater) attempt(ctx context.Context, install bool, key []byte) (Check,
 	if key != nil {
 		var result Check
 		err := withFloorLock(ctx, u.Executable, func(lock *os.File) error {
-			floor, err := readFloor(ctx, u.Executable, current, lock)
+			floor, err := readFloor(ctx, u.Executable, current, lock, syncMarker)
 			if err != nil {
 				return err
 			}

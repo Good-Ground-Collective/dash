@@ -20,7 +20,7 @@ type versionFloor struct {
 
 func floorPath(executable string) string { return executable + ".version-floor" }
 
-func readFloor(ctx context.Context, executable string, current Version, lock *os.File) (versionFloor, error) {
+func readFloor(ctx context.Context, executable string, current Version, lock *os.File, syncMarker func(*os.File) error) (versionFloor, error) {
 	path := floorPath(executable)
 	marker, err := io.ReadAll(io.LimitReader(lock, 2))
 	if err != nil {
@@ -43,7 +43,7 @@ func readFloor(ctx context.Context, executable string, current Version, lock *os
 		if err := writeFloor(ctx, path, floor); err != nil {
 			return versionFloor{}, err
 		}
-		if err := markEnrollment(ctx, lock, filepath.Dir(path)); err != nil {
+		if err := markEnrollment(ctx, lock, filepath.Dir(path), syncMarker); err != nil {
 			return versionFloor{}, err
 		}
 		return floor, nil
@@ -72,22 +72,20 @@ func readFloor(ctx context.Context, executable string, current Version, lock *os
 	if !valid || version.String() != floor.Version || err != nil || len(digest) != sha256.Size || hex.EncodeToString(digest) != floor.Digest {
 		return versionFloor{}, errors.New("invalid version floor")
 	}
-	if len(marker) == 0 {
-		if err := markEnrollment(ctx, lock, filepath.Dir(path)); err != nil {
-			return versionFloor{}, err
-		}
+	if err := markEnrollment(ctx, lock, filepath.Dir(path), syncMarker); err != nil {
+		return versionFloor{}, err
 	}
 	return floor, nil
 }
 
-func markEnrollment(ctx context.Context, lock *os.File, directory string) error {
+func markEnrollment(ctx context.Context, lock *os.File, directory string, syncMarker func(*os.File) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if _, err := lock.WriteAt([]byte("1"), 0); err != nil {
 		return fmt.Errorf("write enrollment marker: %w", err)
 	}
-	if err := lock.Sync(); err != nil {
+	if err := syncMarker(lock); err != nil {
 		return fmt.Errorf("sync enrollment marker: %w", err)
 	}
 	return syncDirectory(context.WithoutCancel(ctx), directory)
